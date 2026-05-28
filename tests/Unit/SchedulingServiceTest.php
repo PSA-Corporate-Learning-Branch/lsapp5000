@@ -142,18 +142,18 @@ class SchedulingServiceTest extends TestCase
 
         // Verify a real class was created
         $cls = $this->db->query(
-            "SELECT * FROM classes WHERE Status = 'Requested' ORDER BY ClassID DESC LIMIT 1"
+            "SELECT * FROM classes WHERE status = 'Requested' ORDER BY class_id DESC LIMIT 1"
         )->fetch();
         $this->assertNotNull($cls);
-        $this->assertSame('COURSE001', $cls['CourseID']);
-        $this->assertSame('2026-09-07', $cls['StartDate']);
+        $this->assertSame('COURSE001', $cls['course_id']);
+        $this->assertSame('2026-09-07', $cls['start_date']);
 
-        // Facilitator should be linked via classes_people junction (Role=Facilitator)
+        // Facilitator should be linked via classes_people junction (role=Facilitator)
         $facilStmt = $this->db->prepare(
             "SELECT p.IDIR FROM classes_people cp JOIN people p ON p.id = cp.person_id"
-            . " WHERE cp.ClassID = ? AND cp.Role = 'Facilitator'"
+            . " WHERE cp.class_id = ? AND cp.role = 'Facilitator'"
         );
-        $facilStmt->execute([$cls['ClassID']]);
+        $facilStmt->execute([$cls['class_id']]);
         $this->assertContains('TEST001', $facilStmt->fetchAll(\PDO::FETCH_COLUMN));
 
         // Verify term is now submitted
@@ -163,7 +163,7 @@ class SchedulingServiceTest extends TestCase
 
     public function testSubmitFinalizedTermSetsEndDateForMultiDayCourse(): void
     {
-        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
         finalizeTerm($this->db, 2);
         respondToAssignment($this->db, 3, 'confirmed', '', 'TEST001');
 
@@ -171,11 +171,11 @@ class SchedulingServiceTest extends TestCase
         $this->assertSame('success', $result['type']);
 
         $cls = $this->db->query(
-            "SELECT StartDate, EndDate, CourseDays FROM classes WHERE Status = 'Requested' ORDER BY ClassID DESC LIMIT 1"
+            "SELECT start_date, end_date, course_days FROM classes WHERE status = 'Requested' ORDER BY class_id DESC LIMIT 1"
         )->fetch();
-        $this->assertSame('2026-09-07', $cls['StartDate']);
-        $this->assertSame('2026-09-08', $cls['EndDate']);
-        $this->assertSame('Mon Tue', $cls['CourseDays']);
+        $this->assertSame('2026-09-07', $cls['start_date']);
+        $this->assertSame('2026-09-08', $cls['end_date']);
+        $this->assertSame('Mon Tue', $cls['course_days']);
     }
 
     public function testCannotDeleteFinalizedTerm(): void
@@ -199,7 +199,7 @@ class SchedulingServiceTest extends TestCase
     public function testAddSchedulingClass(): void
     {
         $result = addSchedulingClass($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-05-05',
             'start_time' => '09:00',
             'end_time' => '16:30',
@@ -214,7 +214,7 @@ class SchedulingServiceTest extends TestCase
     public function testAddClassRequiresCourseAndDate(): void
     {
         $result = addSchedulingClass($this->db, 1, [
-            'CourseID' => '',
+            'course_id' => '',
             'start_date' => '',
         ], 'TEST002');
         $this->assertSame('danger', $result['type']);
@@ -246,7 +246,7 @@ class SchedulingServiceTest extends TestCase
 
     public function testGetClassesForWeekExpandsMultiDayClassAcrossCoveredDays(): void
     {
-        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
         $classes = getSchedulingClassesForWeek($this->db, 1, '2026-05-04');
 
         $this->assertArrayHasKey('2026-05-05', $classes);
@@ -327,7 +327,7 @@ class SchedulingServiceTest extends TestCase
         // Adding another class on the same day asking for slot 1 should get
         // bumped to the first free slot (3).
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE003',
+            'course_id' => 'COURSE003',
             'start_date' => '2026-05-04',
             'start_time' => '13:00',
             'end_time' => '16:00',
@@ -339,7 +339,7 @@ class SchedulingServiceTest extends TestCase
 
         $slot = (int)$this->db->query(
             "SELECT time_slot FROM scheduling_classes
-             WHERE term_id=1 AND CourseID='COURSE003' AND start_date='2026-05-04'"
+             WHERE term_id=1 AND course_id='COURSE003' AND start_date='2026-05-04'"
         )->fetchColumn();
         $this->assertSame(3, $slot);
     }
@@ -349,12 +349,12 @@ class SchedulingServiceTest extends TestCase
         // Seed fixture has 2026-05-04 slot 1 (COURSE001) and slot 2 (COURSE002).
         // Pre-fill 2026-05-11 slot 1 too, but leave 2026-05-18 and 2026-05-25 alone.
         $this->db->exec(
-            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+            "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (1, 'COURSE001', '2026-05-11', '09:00', '12:00', 1, 'Teams', 'TEST002')"
         );
 
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE003',
+            'course_id' => 'COURSE003',
             'start_date' => '2026-05-04',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -384,13 +384,13 @@ class SchedulingServiceTest extends TestCase
         // Fill every slot on 2026-05-11 so the weekly series can't place there.
         for ($s = 1; $s <= 5; $s++) {
             $this->db->exec(
-                "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+                "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
                  VALUES (1, 'COURSE001', '2026-05-11', '09:00', '12:00', $s, 'Teams', 'TEST002')"
             );
         }
 
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE003',
+            'course_id' => 'COURSE003',
             'start_date' => '2026-05-04',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -402,7 +402,7 @@ class SchedulingServiceTest extends TestCase
 
         // And nothing should be left over in the DB for COURSE003 in term 1
         $count = (int)$this->db->query(
-            "SELECT COUNT(*) FROM scheduling_classes WHERE term_id=1 AND CourseID='COURSE003'"
+            "SELECT COUNT(*) FROM scheduling_classes WHERE term_id=1 AND course_id='COURSE003'"
         )->fetchColumn();
         $this->assertSame(0, $count);
     }
@@ -410,7 +410,7 @@ class SchedulingServiceTest extends TestCase
     public function testAddRecurringCreatesMultipleClasses(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-05-04',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -431,7 +431,7 @@ class SchedulingServiceTest extends TestCase
     public function testRecurringClassesShareSeriesId(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-06-01',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -453,7 +453,7 @@ class SchedulingServiceTest extends TestCase
     public function testShiftSeriesForward(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-05-04',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -481,7 +481,7 @@ class SchedulingServiceTest extends TestCase
     public function testShiftSeriesResetsConfirmations(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-06-01',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -513,7 +513,7 @@ class SchedulingServiceTest extends TestCase
     public function testUpdateSeriesTimesResetsConfirmations(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-07-06',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -539,7 +539,7 @@ class SchedulingServiceTest extends TestCase
     {
         // Create a Friday series
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-05-08',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -563,7 +563,7 @@ class SchedulingServiceTest extends TestCase
     public function testDeleteSeries(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-07-06',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -585,7 +585,7 @@ class SchedulingServiceTest extends TestCase
     public function testUpdateSeriesTimes(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-06-01',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -609,7 +609,7 @@ class SchedulingServiceTest extends TestCase
     public function testAddRecurringNoneCreatesSingle(): void
     {
         $result = addRecurringSchedulingClasses($this->db, 1, [
-            'CourseID' => 'COURSE001',
+            'course_id' => 'COURSE001',
             'start_date' => '2026-05-04',
             'start_time' => '09:00',
             'end_time' => '12:00',
@@ -629,7 +629,7 @@ class SchedulingServiceTest extends TestCase
 
         $assignments = getClassAssignments($this->db, 2);
         $this->assertCount(1, $assignments);
-        $this->assertSame('TEST001', $assignments[0]['IDIR']);
+        $this->assertSame('TEST001', $assignments[0]['idir']);
         $this->assertSame('pending', $assignments[0]['status']);
     }
 

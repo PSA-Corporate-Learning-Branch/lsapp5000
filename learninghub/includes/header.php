@@ -1,7 +1,7 @@
 <?php
 $hubBase = LEARNINGHUB_BASE_PATH;
 $appBase = APP_BASE_PATH;
-$currentUser = hubGetCurrentUser();
+$currentUser = hubGetAuthenticatedIdir();
 ?>
 <!doctype html>
 <html lang="en-US" data-bs-theme="auto">

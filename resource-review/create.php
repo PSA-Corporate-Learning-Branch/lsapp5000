@@ -6,13 +6,13 @@ $reviewBase = RESOURCE_REVIEW_BASE_PATH;
 
 // Load form options from database
 $courses = $db->query("
-    SELECT c.CourseID, c.CourseName, t.name AS Topics, a.name AS Audience, dm.name AS Method, p.name AS PartnerName
+    SELECT c.course_id, c.course_name, t.name AS topic, a.name AS audience, dm.name AS method, p.name AS partner_name
     FROM courses c
-    LEFT JOIN partners p ON c.LearningHubPartner = p.id
+    LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     LEFT JOIN audiences a ON a.id = c.audience_id
     LEFT JOIN topics t ON t.id = c.topic_id
-    WHERE c.Status = 'Active' ORDER BY c.CourseName
+    WHERE c.status = 'Active' ORDER BY c.course_name
 ")->fetchAll(PDO::FETCH_ASSOC);
 $topics = $db->query("SELECT name FROM topics ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
 $audiences = $db->query("SELECT name FROM audiences ORDER BY display_order, name")->fetchAll(PDO::FETCH_COLUMN);
@@ -24,24 +24,24 @@ $formAction = 'create';
 // Pre-fill from course if provided via query string
 if (!empty($_GET['courseid'])) {
     $stmt = $db->prepare("
-        SELECT c.CourseID, c.CourseName, t.name AS Topics, a.name AS Audience, dm.name AS Method, p.name as PartnerName
+        SELECT c.course_id, c.course_name, t.name AS topic, a.name AS audience, dm.name AS method, p.name as partner_name
         FROM courses c
-        LEFT JOIN partners p ON c.LearningHubPartner = p.id
+        LEFT JOIN partners p ON c.learninghub_partner_id = p.id
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         LEFT JOIN audiences a ON a.id = c.audience_id
         LEFT JOIN topics t ON t.id = c.topic_id
-        WHERE c.CourseID = ?
+        WHERE c.course_id = ?
     ");
     $stmt->execute([$_GET['courseid']]);
     $prefill = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($prefill) {
         $review['resource_type'] = 'Corporate catalog course';
-        $review['course_id'] = $prefill['CourseID'];
-        $review['resource_name'] = $prefill['CourseName'];
-        $review['topic'] = $prefill['Topics'];
-        $review['audience'] = $prefill['Audience'];
-        $review['delivery_method'] = $prefill['Method'];
-        $review['resource_owner'] = $prefill['PartnerName'];
+        $review['course_id'] = $prefill['course_id'];
+        $review['resource_name'] = $prefill['course_name'];
+        $review['topic'] = $prefill['topic'];
+        $review['audience'] = $prefill['audience'];
+        $review['delivery_method'] = $prefill['method'];
+        $review['resource_owner'] = $prefill['partner_name'];
     }
 }
 

@@ -34,7 +34,7 @@ class CoursesPeoplePersonIdTest extends TestCase
         $this->assertArrayNotHasKey('IDIR', $byName);
         $this->assertArrayHasKey('person_id', $byName);
         $this->assertSame(1, (int)$byName['person_id']['notnull']);
-        $this->assertSame(['CourseID', 'person_id', 'Role', 'Date'], array_values($pkCols));
+        $this->assertSame(['course_id', 'person_id', 'role', 'date'], array_values($pkCols));
     }
 
     public function testAddCourseTeamMemberWritesPersonIdOnly(): void
@@ -44,7 +44,7 @@ class CoursesPeoplePersonIdTest extends TestCase
 
         $row = $this->db->query("
             SELECT person_id FROM courses_people
-            WHERE CourseID = 'COURSE003' AND person_id = 3
+            WHERE course_id = 'COURSE003' AND person_id = 3
         ")->fetch();
 
         $this->assertNotFalse($row);
@@ -75,15 +75,15 @@ class CoursesPeoplePersonIdTest extends TestCase
     public function testJoinViaPersonIdResolvesFixtureSeeds(): void
     {
         $rows = $this->db->query("
-            SELECT cp.CourseID, p.IDIR, p.Name
+            SELECT cp.course_id, p.IDIR, p.Name
             FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            ORDER BY cp.CourseID, p.IDIR
+            ORDER BY cp.course_id, p.IDIR
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         $this->assertCount(3, $rows, 'Fixture should yield 3 joinable rows via person_id');
         foreach ($rows as $r) {
-            $this->assertNotEmpty($r['IDIR']);
+            $this->assertNotEmpty($r['idir']);
         }
     }
 }

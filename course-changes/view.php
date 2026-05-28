@@ -16,10 +16,10 @@ if (!$id) {
 $stmt = $db->prepare("
     SELECT
         cc.*,
-        c.CourseName,
-        c.CourseID
+        c.course_name,
+        c.course_id
     FROM courses_changes cc
-    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);
@@ -74,15 +74,15 @@ if (!empty($request['category'])) {
 $courseTeamByRole = [];
 if (!empty($request['courseid'])) {
     $teamStmt = $db->prepare("
-        SELECT cp.Role, p.IDIR, cp.Date, p.Name, p.Email, p.preferred_name, p.last_name
+        SELECT cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ? AND cp.ended_at IS NULL
-        ORDER BY cp.Role, cp.Date DESC
+        WHERE cp.course_id = ? AND cp.ended_at IS NULL
+        ORDER BY cp.role, cp.date DESC
     ");
     $teamStmt->execute([$request['courseid']]);
     foreach ($teamStmt->fetchAll() as $m) {
-        $courseTeamByRole[$m['Role']][] = $m;
+        $courseTeamByRole[$m['role']][] = $m;
     }
 }
 $hasSteward = isset($courseTeamByRole['Course Steward']);
@@ -129,10 +129,10 @@ include __DIR__ . '/../includes/header.php';
                     ?>
                 <div class="mb-2 p-2 bg-body-secondary rounded">
                     <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['IDIR']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['idir']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
                     <div class="small text-body-secondary">
-                        <?php if ($current['Email']) : ?>
-                            <a href="mailto:<?= htmlspecialchars($current['Email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['Email']) ?></a>
+                        <?php if ($current['email']) : ?>
+                            <a href="mailto:<?= htmlspecialchars($current['email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['email']) ?></a>
                         <?php endif; ?>
                     </div>
                     <?php if (!empty($previous)) : ?>
@@ -140,7 +140,7 @@ include __DIR__ . '/../includes/header.php';
                         <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
                         <?php foreach ($previous as $prev) : ?>
                         <div class="small text-body-secondary ms-3">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
                         </div>
                         <?php endforeach; ?>
                     </details>
@@ -216,9 +216,9 @@ include __DIR__ . '/../includes/header.php';
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div>
                             <h1 class="h4 mb-1">
-                                <?php if ($request['CourseName']) : ?>
-                                    <a href="../course.php?id=<?= htmlspecialchars($request['CourseID']) ?>" class="text-decoration-none">
-                                        <?= htmlspecialchars($request['CourseName']) ?>
+                                <?php if ($request['course_name']) : ?>
+                                    <a href="../course.php?id=<?= htmlspecialchars($request['course_id']) ?>" class="text-decoration-none">
+                                        <?= htmlspecialchars($request['course_name']) ?>
                                     </a>
                                 <?php else : ?>
                                     Change Request

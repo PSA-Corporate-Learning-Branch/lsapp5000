@@ -30,31 +30,31 @@ class FeedPublishTest extends TestCase
         array $overrides = []
     ): void {
         $defaults = [
-            'Status' => 'Active',
+            'status' => 'Active',
             'hub_published' => 1,
-            'HubIncludeSync' => 'Yes',
-            'LearningHubPartner' => $partner,
-            'CourseName' => $name,
-            'CourseDescription' => 'Test description',
-            'Platform' => 'PSA Learning System',
-            'ELMCourseID' => '12345',
-            'Keywords' => 'test,feed',
-            'CourseNameSlug' => 'feed-test-course',
-            'ItemCode' => 'ITEM-TEST-1',
+            'hub_include_sync' => 1,
+            'learninghub_partner_id' => $partner,
+            'course_name' => $name,
+            'course_description' => 'Test description',
+            'platform' => 'PSA Learning System',
+            'elm_course_id' => '12345',
+            'keywords' => 'test,feed',
+            'course_name_slug' => 'feed-test-course',
+            'item_code' => 'ITEM-TEST-1',
         ];
         $data = array_merge($defaults, $overrides);
 
         $this->db->prepare("
-            INSERT INTO courses (CourseID, CourseName, Status, hub_published, HubIncludeSync,
-                LearningHubPartner, CourseDescription, Platform, ELMCourseID,
-                Keywords, CourseNameSlug, ItemCode)
+            INSERT INTO courses (course_id, course_name, status, hub_published, hub_include_sync,
+                learninghub_partner_id, course_description, platform, elm_course_id,
+                keywords, course_name_slug, item_code)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ")->execute([
-            $courseId, $data['CourseName'], $data['Status'], $data['hub_published'],
-            $data['HubIncludeSync'], $data['LearningHubPartner'], $data['CourseDescription'],
-            $data['Platform'], $data['ELMCourseID'], $data['Keywords'],
-            $data['CourseNameSlug'],
-            $data['ItemCode'],
+            $courseId, $data['course_name'], $data['status'], $data['hub_published'],
+            $data['hub_include_sync'], $data['learninghub_partner_id'], $data['course_description'],
+            $data['platform'], $data['elm_course_id'], $data['keywords'],
+            $data['course_name_slug'],
+            $data['item_code'],
         ]);
     }
 
@@ -65,25 +65,25 @@ class FeedPublishTest extends TestCase
         $this->insertFeedCourse();
 
         $courses = $this->db->query("
-            SELECT c.*, p.name AS PartnerName
+            SELECT c.*, p.name AS partner_name
             FROM courses c
-            LEFT JOIN partners p ON c.LearningHubPartner = p.id
-            WHERE c.Status = 'Active'
+            LEFT JOIN partners p ON c.learninghub_partner_id = p.id
+            WHERE c.status = 'Active'
               AND c.hub_published = 1
-              AND c.LearningHubPartner IS NOT NULL
+              AND c.learninghub_partner_id IS NOT NULL
         ")->fetchAll();
 
         $this->assertCount(1, $courses);
-        $this->assertEquals('Feed Test Course', $courses[0]['CourseName']);
+        $this->assertEquals('Feed Test Course', $courses[0]['course_name']);
     }
 
     public function testInactiveCourseExcluded(): void
     {
-        $this->insertFeedCourse('INACTIVE1', 'Inactive', '1', ['Status' => 'Inactive']);
+        $this->insertFeedCourse('INACTIVE1', 'Inactive', '1', ['status' => 'Inactive']);
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
         ")->fetchColumn();
 
         $this->assertEquals(0, $count);
@@ -95,7 +95,7 @@ class FeedPublishTest extends TestCase
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
         ")->fetchColumn();
 
         $this->assertEquals(0, $count);
@@ -103,14 +103,14 @@ class FeedPublishTest extends TestCase
 
     public function testNoPartnerExcluded(): void
     {
-        $this->insertFeedCourse('NOPART1', 'No Partner', '1', ['LearningHubPartner' => null]);
+        $this->insertFeedCourse('NOPART1', 'No Partner', '1', ['learninghub_partner_id' => null]);
 
         // Need to update directly since the insert helper won't set NULL through prepared stmt
-        $this->db->exec("UPDATE courses SET LearningHubPartner = NULL WHERE CourseID = 'NOPART1'");
+        $this->db->exec("UPDATE courses SET learninghub_partner_id = NULL WHERE course_id = 'NOPART1'");
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
         ")->fetchColumn();
 
         $this->assertEquals(0, $count);
@@ -120,15 +120,15 @@ class FeedPublishTest extends TestCase
     {
         $past = date('Y-m-d', strtotime('-1 day'));
         $this->insertFeedCourse('EXPIRED1', 'Expired Course', '1');
-        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE CourseID = 'EXPIRED1'")
+        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE course_id = 'EXPIRED1'")
             ->execute([$past]);
 
         // The feed-publish WHERE clause is what gates inclusion.
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
               AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
-              AND CourseID = 'EXPIRED1'
+              AND course_id = 'EXPIRED1'
         ")->fetchColumn();
 
         $this->assertEquals(0, $count, 'Expired course should be excluded from the feed query');
@@ -138,17 +138,56 @@ class FeedPublishTest extends TestCase
     {
         $future = date('Y-m-d', strtotime('+30 days'));
         $this->insertFeedCourse('FUTUREEXP', 'Future Expiration', '1');
-        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE CourseID = 'FUTUREEXP'")
+        $this->db->prepare("UPDATE courses SET hub_expires_at = ? WHERE course_id = 'FUTUREEXP'")
             ->execute([$future]);
 
         $count = $this->db->query("
             SELECT COUNT(*) FROM courses
-            WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
               AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
-              AND CourseID = 'FUTUREEXP'
+              AND course_id = 'FUTUREEXP'
         ")->fetchColumn();
 
         $this->assertEquals(1, $count, 'Course with future expiration should stay on the feed');
+    }
+
+    private function effectiveDateGateCount(string $courseId): int
+    {
+        return (int)$this->db->query("
+            SELECT COUNT(*) FROM courses
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
+              AND (effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))
+              AND course_id = '" . $courseId . "'
+        ")->fetchColumn();
+    }
+
+    public function testFutureEffectiveDateExcluded(): void
+    {
+        $future = date('Y-m-d', strtotime('+30 days'));
+        $this->insertFeedCourse('EFFFUT', 'Not Yet Effective', '1');
+        $this->db->prepare("UPDATE courses SET effective_date = ? WHERE course_id = 'EFFFUT'")
+            ->execute([$future]);
+
+        $this->assertEquals(0, $this->effectiveDateGateCount('EFFFUT'), 'Course with a future effective date should be excluded from the feed');
+    }
+
+    public function testPastEffectiveDateIncluded(): void
+    {
+        $past = date('Y-m-d', strtotime('-1 day'));
+        $this->insertFeedCourse('EFFPAST', 'Already Effective', '1');
+        $this->db->prepare("UPDATE courses SET effective_date = ? WHERE course_id = 'EFFPAST'")
+            ->execute([$past]);
+
+        $this->assertEquals(1, $this->effectiveDateGateCount('EFFPAST'), 'Course with a past effective date should stay on the feed');
+    }
+
+    public function testUnparseableEffectiveDateIncluded(): void
+    {
+        $this->insertFeedCourse('EFFJUNK', 'Legacy Free Text Date', '1');
+        $this->db->prepare("UPDATE courses SET effective_date = ? WHERE course_id = 'EFFJUNK'")
+            ->execute(['asap']);
+
+        $this->assertEquals(1, $this->effectiveDateGateCount('EFFJUNK'), 'Legacy unparseable effective date must not gate the course off the feed');
     }
 
     // --- Registration URL logic ---
@@ -156,9 +195,9 @@ class FeedPublishTest extends TestCase
     public function testElmCourseGetsElmRegistrationUrl(): void
     {
         $course = [
-            'Platform' => 'PSA Learning System',
-            'HubIncludeSync' => 'Yes',
-            'ELMCourseID' => '99999',
+            'platform' => 'PSA Learning System',
+            'hub_include_sync' => 1,
+            'elm_course_id' => '99999',
         ];
 
         $url = buildFeedRegistrationUrl($course);
@@ -169,9 +208,9 @@ class FeedPublishTest extends TestCase
     public function testNonElmCourseGetsCustomRegistrationUrl(): void
     {
         $course = [
-            'Platform' => 'Moodle',
-            'HubIncludeSync' => 'no',
-            'RegistrationLink' => 'https://example.com/register',
+            'platform' => 'Moodle',
+            'hub_include_sync' => 0,
+            'registration_link' => 'https://example.com/register',
         ];
 
         $this->assertEquals('https://example.com/register', buildFeedRegistrationUrl($course));
@@ -188,10 +227,10 @@ class FeedPublishTest extends TestCase
             UPDATE courses SET hub_persistent = 1,
                 hub_persist_state = 'inactive',
                 hub_persist_message = 'This course is paused.'
-            WHERE CourseID = 'PERSIST1'
+            WHERE course_id = 'PERSIST1'
         ");
 
-        $course = $this->db->query("SELECT * FROM courses WHERE CourseID = 'PERSIST1'")->fetch();
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'PERSIST1'")->fetch();
 
         $this->assertEquals(1, (int)$course['hub_persistent']);
         $this->assertEquals('inactive', $course['hub_persist_state']);
@@ -277,11 +316,11 @@ class FeedPublishTest extends TestCase
         // Insert a course with a byte sequence that's invalid UTF-8
         $badDescription = "Test \x80\x81 bad bytes";
         $this->insertFeedCourse('UTF8BAD', 'Bad UTF-8', '1', [
-            'CourseDescription' => $badDescription,
+            'course_description' => $badDescription,
         ]);
 
-        $course = $this->db->query("SELECT CourseDescription FROM courses WHERE CourseID = 'UTF8BAD'")->fetch();
-        $desc = $course['CourseDescription'];
+        $course = $this->db->query("SELECT course_description FROM courses WHERE course_id = 'UTF8BAD'")->fetch();
+        $desc = $course['course_description'];
 
         // After mb_convert_encoding, should be valid UTF-8 and json_encode should work
         $cleaned = mb_convert_encoding($desc, 'UTF-8', 'UTF-8');

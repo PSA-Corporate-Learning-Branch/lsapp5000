@@ -56,7 +56,7 @@ try {
     // Get the authenticated user
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $changedBy = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+    $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     $timelineStmt->execute([
         $changeid,
@@ -72,7 +72,7 @@ try {
     // Close GitHub issue when request is closed
     if ($progress === 'Closed') {
         try {
-            $ghStmt = $db->prepare("SELECT cc.github_issue_number, c.repository_url FROM courses_changes cc JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+            $ghStmt = $db->prepare("SELECT cc.github_issue_number, c.repository_url FROM courses_changes cc JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
             $ghStmt->execute([$changeid]);
             $ghData = $ghStmt->fetch();
 
@@ -89,13 +89,13 @@ try {
     }
 
     // Send notifications
-    $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {
         $emailContext = [
             'changeid' => $changeid,
-            'course_name' => $changeData['CourseName'] ?? $changeData['courseid'],
+            'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
             'category' => $changeData['category'],
             'scope' => $changeData['scope'],
             'progress' => $progress,
@@ -105,7 +105,7 @@ try {
         // Gather stakeholder emails (creator + assignee)
         $stakeholders = [];
         if ($changeData['created_by']) {
-            $creatorStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+            $creatorStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
             $creatorStmt->execute([$changeData['created_by'], $changeData['created_by']]);
             $creatorEmail = $creatorStmt->fetchColumn();
             if ($creatorEmail) {
@@ -113,7 +113,7 @@ try {
             }
         }
         if ($changeData['assign_to']) {
-            $assignStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+            $assignStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
             $assignStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
             $assignEmail = $assignStmt->fetchColumn();
             if ($assignEmail) {

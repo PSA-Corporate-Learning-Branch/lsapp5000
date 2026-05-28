@@ -28,6 +28,18 @@ echo
 echo "Storage directory: $STORAGE_DIR"
 echo
 
+# Install the local-first CI pre-push hook (one-time per clone)
+if [ -d ".git" ] && [ -d ".githooks" ]; then
+    current_hooks_path=$(git config --get core.hooksPath || echo "")
+    if [ "$current_hooks_path" != ".githooks" ]; then
+        echo "Installing pre-push hook (.githooks/pre-push)..."
+        git config core.hooksPath .githooks
+        echo "  → 'git push' will now run 'composer ci' locally first."
+        echo "  → Bypass with 'git push --no-verify' (last resort)."
+        echo
+    fi
+fi
+
 # Check if required files exist
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "Error: Schema file '$SCHEMA_FILE' not found!"
@@ -156,6 +168,9 @@ if [ $? -eq 0 ]; then
     echo "Migrating course links to normalized table..."
     php tools/migrate_existing_links.php
 
+    echo "Dropping legacy columns (post-link-migration cleanup)..."
+    php tools/migrate_drop_dead_columns.php
+
     echo "Importing resource reviews from legacy JSON..."
     php tools/migrate_resource_reviews.php
 
@@ -229,6 +244,21 @@ if [ $? -eq 0 ]; then
     # which would clobber the post-Phase-4 triggers seeded from schema.sql.
     echo "Backfilling people.id surrogate..."
     php tools/migrate_people_id_surrogate.php
+
+    echo "Cleaning up FK orphans from legacy import..."
+    php tools/cleanup_fk_orphans.php
+
+    echo "Adding ON DELETE CASCADE to classes_changes/classes_notes..."
+    php tools/migrate_fk_cascade.php
+
+    echo "Adding CHECK constraints..."
+    php tools/migrate_check_constraints.php
+
+    echo "Migrating course changes 'In Review' status..."
+    php tools/migrate_course_changes_progress_in_review.php
+
+    echo "Migrating course link types..."
+    php tools/migrate_link_types.php
 
     echo
     echo "✓ Setup completed successfully!"

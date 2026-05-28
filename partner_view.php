@@ -29,9 +29,9 @@ if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
 
 // Get partner contacts (left join people to get profile image and link)
 $contactStmt = $db->prepare("
-    SELECT pc.*, p.profile_image, p.IDIR as people_idir, p.Title as people_title
+    SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
     FROM partner_contacts pc
-    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.IDIR)
+    LEFT JOIN people p ON p.id = pc.person_id
     WHERE pc.partner_id = ?
     ORDER BY pc.name
 ");
@@ -40,24 +40,24 @@ $contacts = $contactStmt->fetchAll();
 
 // Get associated courses
 $courseStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, c.CourseShort, c.CourseNameSlug, c.Status, dm.name AS Method, c.Platform,
-           c.RegistrationLink, c.hub_published, c.ELMCourseID
+    SELECT c.course_id, c.course_name, c.course_short, c.course_name_slug, c.status, dm.name AS method, c.platform,
+           c.registration_link, c.hub_published, c.elm_course_id
     FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-    WHERE c.LearningHubPartner = ?
-    ORDER BY c.CourseName
+    WHERE c.learninghub_partner_id = ?
+    ORDER BY c.course_name
 ");
 $courseStmt->execute([$partner_id]);
 $allCourses = $courseStmt->fetchAll();
 
-$activeCourses = array_filter($allCourses, fn($c) => $c['Status'] === 'Active');
-$inactiveCourses = array_filter($allCourses, fn($c) => $c['Status'] === 'Inactive');
-$draftCourses = array_filter($allCourses, fn($c) => in_array($c['Status'], ['Draft', 'Request', 'Requested']));
+$activeCourses = array_filter($allCourses, fn($c) => $c['status'] === 'Active');
+$inactiveCourses = array_filter($allCourses, fn($c) => $c['status'] === 'Inactive');
+$draftCourses = array_filter($allCourses, fn($c) => in_array($c['status'], ['Draft', 'Request', 'Requested']));
 
 // Group active courses by platform
 $coursesByPlatform = [];
 foreach ($activeCourses as $course) {
-    $platform = $course['Platform'] ?: 'No Platform';
+    $platform = $course['platform'] ?: 'No Platform';
     $coursesByPlatform[$platform][] = $course;
 }
 ksort($coursesByPlatform);
@@ -229,19 +229,19 @@ include 'includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($draftCourses as $course) :
-                                        $statusBadge = match ($course['Status']) {
+                                        $statusBadge = match ($course['status']) {
                                             'Draft' => 'bg-secondary-subtle text-body-emphasis',
                                             'Request', 'Requested' => 'bg-warning-subtle text-warning-emphasis',
                                             default => 'bg-secondary-subtle text-body-emphasis',
                                         }; ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($course['CourseName']) ?>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                         </td>
-                                        <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
-                                        <td class="text-body-secondary"><?= htmlspecialchars($course['Platform'] ?: '—') ?></td>
+                                        <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['status']) ?></span></td>
+                                        <td class="text-body-secondary"><?= htmlspecialchars($course['platform'] ?: '—') ?></td>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -282,20 +282,20 @@ include 'includes/header.php';
                                 </thead>
                                 <tbody>
                                     <?php foreach ($courses as $course) :
-                                        $hubUrl = (!empty($course['CourseNameSlug']) && (int)($course['hub_published'] ?? 0) === 1)
-                                            ? 'https://corporatelearning.gww.gov.bc.ca/learninghub/course/' . htmlspecialchars($course['CourseNameSlug']) . '/'
+                                        $hubUrl = (!empty($course['course_name_slug']) && (int)($course['hub_published'] ?? 0) === 1)
+                                            ? 'https://corporatelearning.gww.gov.bc.ca/learninghub/course/' . htmlspecialchars($course['course_name_slug']) . '/'
                                             : '';
                                         ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($course['CourseName']) ?>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                             <?php if ($hubUrl) : ?>
                                                 <span class="badge bg-success-subtle text-success-emphasis ms-1">HUB</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="text-body-secondary"><?= htmlspecialchars($course['Method'] ?: '—') ?></td>
+                                        <td class="text-body-secondary"><?= htmlspecialchars($course['method'] ?: '—') ?></td>
                                         <td class="text-end">
                                             <?php if ($hubUrl) : ?>
                                                 <a href="<?= $hubUrl ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="View on LearningHUB"><i class="bi bi-box-arrow-up-right"></i></a>
@@ -327,11 +327,11 @@ include 'includes/header.php';
                                         <?php foreach ($inactiveCourses as $course) : ?>
                                         <tr>
                                             <td>
-                                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['course_name']) ?>
                                                 </a>
                                             </td>
-                                            <td class="text-body-secondary"><?= htmlspecialchars($course['Platform'] ?: '—') ?></td>
+                                            <td class="text-body-secondary"><?= htmlspecialchars($course['platform'] ?: '—') ?></td>
                                         </tr>
                                         <?php endforeach; ?>
                                     </tbody>

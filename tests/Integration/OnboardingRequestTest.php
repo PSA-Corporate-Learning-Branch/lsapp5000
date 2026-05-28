@@ -38,7 +38,7 @@ class OnboardingRequestTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\NEWUSER']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Access Request Pending', $response['body']);
         $this->assertStringContainsString('new.user@gov.bc.ca', $response['body']);
     }

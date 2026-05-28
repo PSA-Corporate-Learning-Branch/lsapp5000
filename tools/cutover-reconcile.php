@@ -134,7 +134,7 @@ $checks = [
     ],
     [
         'label' => 'Active courses',
-        'sql'   => "SELECT COUNT(*) FROM courses WHERE Status = 'Active'",
+        'sql'   => "SELECT COUNT(*) FROM courses WHERE status = 'Active'",
         'min'   => 200,
     ],
     [
@@ -149,7 +149,7 @@ $checks = [
     ],
     [
         'label' => 'Future classes (next 90d)',
-        'sql'   => "SELECT COUNT(*) FROM classes WHERE StartDate >= date('now') AND StartDate <= date('now', '+90 days')",
+        'sql'   => "SELECT COUNT(*) FROM classes WHERE start_date >= date('now') AND start_date <= date('now', '+90 days')",
         'min'   => 1,
     ],
     [
@@ -159,7 +159,7 @@ $checks = [
     ],
     [
         'label' => 'People with team',
-        'sql'   => "SELECT COUNT(*) FROM people WHERE Role IS NOT NULL AND Role != ''",
+        'sql'   => "SELECT COUNT(*) FROM people WHERE role IS NOT NULL AND role != ''",
         'min'   => 30,
     ],
     [
@@ -211,16 +211,16 @@ echo "--- Integrity checks ---\n";
 // Hard checks — non-zero here means broken data, fail the cutover.
 $hardChecks = [
     [
-        'label' => 'Courses with NULL CourseID',
-        'sql'   => "SELECT COUNT(*) FROM courses WHERE CourseID IS NULL OR CourseID = ''",
+        'label' => 'Courses with NULL course_id',
+        'sql'   => "SELECT COUNT(*) FROM courses WHERE course_id IS NULL OR course_id = ''",
     ],
     [
-        'label' => 'People with NULL IDIR',
-        'sql'   => "SELECT COUNT(*) FROM people WHERE IDIR IS NULL OR IDIR = ''",
+        'label' => 'People with NULL idir',
+        'sql'   => "SELECT COUNT(*) FROM people WHERE idir IS NULL OR idir = ''",
     ],
     [
         'label' => 'Classes with NULL StartDate',
-        'sql'   => "SELECT COUNT(*) FROM classes WHERE StartDate IS NULL OR StartDate = ''",
+        'sql'   => "SELECT COUNT(*) FROM classes WHERE start_date IS NULL OR start_date = ''",
     ],
 ];
 
@@ -230,11 +230,11 @@ $hardChecks = [
 $softChecks = [
     [
         'label' => 'Classes with bad date format',
-        'sql'   => "SELECT COUNT(*) FROM classes WHERE StartDate IS NOT NULL AND StartDate != '' AND StartDate NOT LIKE '____-__-__%'",
+        'sql'   => "SELECT COUNT(*) FROM classes WHERE start_date IS NOT NULL AND start_date != '' AND start_date NOT LIKE '____-__-__%'",
     ],
     [
         'label' => 'Orphan courses_people (no course)',
-        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN courses c ON c.CourseID = cp.CourseID WHERE c.CourseID IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM courses_people cp LEFT JOIN courses c ON c.course_id = cp.CourseID WHERE c.course_id IS NULL",
     ],
     [
         'label' => 'Orphan courses_people (no person)',
@@ -242,7 +242,7 @@ $softChecks = [
     ],
     [
         'label' => 'Orphan classes (no course)',
-        'sql'   => "SELECT COUNT(*) FROM classes cl LEFT JOIN courses c ON c.CourseID = cl.CourseID WHERE c.CourseID IS NULL",
+        'sql'   => "SELECT COUNT(*) FROM classes cl LEFT JOIN courses c ON c.course_id = cl.course_id WHERE c.course_id IS NULL",
     ],
 ];
 

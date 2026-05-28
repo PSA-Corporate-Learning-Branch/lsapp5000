@@ -110,10 +110,13 @@ $rows = $db->query(
     "SELECT ClassID, Facilitating FROM backup.classes WHERE Facilitating IS NOT NULL AND TRIM(Facilitating) != ''"
 )->fetchAll(PDO::FETCH_ASSOC);
 
-$classExists = $db->prepare("SELECT 1 FROM classes WHERE ClassID = ?");
+// Live DB: read snake_case `classes`. (backup.classes is the pre-E.2
+// source DB attached above — it stays PascalCase because the backup is
+// a frozen snapshot of the old shape.)
+$classExists = $db->prepare("SELECT 1 FROM classes WHERE class_id = ?");
 $lookup = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
 $insert = $db->prepare(
-    "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+    "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
 );
 
 $classesSeen = 0;

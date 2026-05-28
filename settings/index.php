@@ -52,6 +52,9 @@ $base = APP_BASE_PATH;
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/backup-status.php">Backup Status</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/data-import.php">Live Legacy Import</a>
+                    </li>
                 </ul>
             </div>
 
@@ -199,6 +202,31 @@ $base = APP_BASE_PATH;
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/scheduler.php" class="btn btn-sm btn-outline-primary">
                                     Manage
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Live Legacy Import Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-arrow-repeat"></i> Live Legacy Import</h2>
+                                <p class="card-text text-body-secondary">
+                                    Import data directly from the production legacy app (lsapp).
+                                </p>
+                                <div class="mb-3">
+                                    <?php
+                                    $legacyDir = dirname(__DIR__) . '/../lsapp/data/';
+                                    if (is_dir($legacyDir)) : ?>
+                                        <span class="badge bg-success">Legacy Available</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-secondary">Legacy Not Found</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/data-import.php" class="btn btn-sm btn-outline-warning">
+                                    Import
                                 </a>
                             </div>
                         </div>

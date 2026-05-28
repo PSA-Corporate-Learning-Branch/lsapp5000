@@ -141,7 +141,7 @@ class NotificationDigestTest extends TestCase
     {
         $person = findActivePersonByEmail($this->db, 'test1@example.com');
         $this->assertIsArray($person);
-        $this->assertSame('TEST001', $person['IDIR']);
+        $this->assertSame('TEST001', $person['idir']);
     }
 
     public function testFindActivePersonByEmailReturnsNullForNoMatch(): void

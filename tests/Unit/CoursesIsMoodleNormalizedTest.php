@@ -13,51 +13,51 @@ class CoursesIsMoodleNormalizedTest extends TestCase
         $columns = $this->db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC);
         $col = null;
         foreach ($columns as $c) {
-            if ($c['name'] === 'isMoodle') {
+            if ($c['name'] === 'is_moodle') {
                 $col = $c;
                 break;
             }
         }
 
-        $this->assertNotNull($col, 'courses.isMoodle column should exist');
+        $this->assertNotNull($col, 'courses.is_moodle column should exist');
         $this->assertSame('INTEGER', strtoupper($col['type']));
         $this->assertSame('0', (string)$col['dflt_value']);
         $this->assertSame(1, (int)$col['notnull']);
 
         $sql = $this->db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='courses'")->fetchColumn();
         $this->assertMatchesRegularExpression(
-            '/isMoodle\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*isMoodle\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
+            '/is_moodle\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\(\s*is_moodle\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/i',
             $sql,
-            'isMoodle CHECK constraint should match (0, 1)'
+            'is_moodle CHECK constraint should match (0, 1)'
         );
     }
 
     public function testDefaultValueIsZero(): void
     {
         $courseId = 'TEST-MOODLE-' . bin2hex(random_bytes(4));
-        $this->db->exec("INSERT INTO courses (CourseID, CourseName) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
+        $this->db->exec("INSERT INTO courses (course_id, course_name) VALUES (" . $this->db->quote($courseId) . ", 'default test')");
 
-        $val = $this->db->query("SELECT isMoodle FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $val = $this->db->query("SELECT is_moodle FROM courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame(0, (int)$val);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public function testCanSetToOne(): void
     {
         $courseId = 'TEST-MOODLE-' . bin2hex(random_bytes(4));
-        $this->db->prepare("INSERT INTO courses (CourseID, CourseName, isMoodle) VALUES (?, ?, ?)")
+        $this->db->prepare("INSERT INTO courses (course_id, course_name, is_moodle) VALUES (?, ?, ?)")
             ->execute([$courseId, 'set-to-1 test', 1]);
 
-        $val = $this->db->query("SELECT isMoodle FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $val = $this->db->query("SELECT is_moodle FROM courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame(1, (int)$val);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public function testInvalidStringValueIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, CourseName, isMoodle) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO courses (course_id, course_name, is_moodle) VALUES (?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

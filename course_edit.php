@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'course_short' => sanitizeText($_POST['course_short'] ?? ''),
         'item_code' => trim($_POST['item_code'] ?? ''),
         'status' => $_POST['status'] ?? '',
+        'effective_date' => trim($_POST['effective_date'] ?? ''),
         'course_description' => sanitizeText($_POST['course_description'] ?? ''),
         'course_abstract' => sanitizeText($_POST['course_abstract'] ?? ''),
         'topic_id' => $_POST['topic_id'] ?? '',
@@ -38,12 +39,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'legacy_content_folder' => trim($_POST['legacy_content_folder'] ?? ''),
         'legacy_content_source' => trim($_POST['legacy_content_source'] ?? 'learning'),
         'hub_expiration_date' => trim($_POST['hub_expiration_date'] ?? ''),
-        'open_access_optin' => $_POST['open_access_optin'] ?? '',
+        'open_access_optin' => isset($_POST['open_access_optin']) ? 1 : 0,
         'course_name_slug' => trim($_POST['course_name_slug'] ?? ''),
         'chefs_form_id' => trim($_POST['chefs_form_id'] ?? ''),
         'learning_hub_partner' => $_POST['learning_hub_partner'] ?? '',
         'elm_course_id' => trim($_POST['elm_course_id'] ?? ''),
         'hub_include_persist' => $_POST['hub_include_persist'] ?? '',
+        'hub_persist_state' => $_POST['hub_persist_state'] ?? '',
         'hub_persist_message' => sanitizeText($_POST['hub_persist_message'] ?? ''),
         'course_model' => $_POST['course_model'] ?? 'catalog',
         'is_moodle' => $_POST['is_moodle'] ?? '',
@@ -68,26 +70,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
                     $currentUser = getAuthenticatedUser();
-                    $editorStmt = $db->prepare("SELECT Email, Name FROM people WHERE IDIR = ?");
+                    $editorStmt = $db->prepare("SELECT email, name FROM people WHERE idir = ?");
                     $editorStmt->execute([$currentUser]);
                     $editor = $editorStmt->fetch(PDO::FETCH_ASSOC);
 
                     $teamStmt = $db->prepare("
-                        SELECT DISTINCT p.Email FROM courses_people cp
+                        SELECT DISTINCT p.email FROM courses_people cp
                         JOIN people p ON p.id = cp.person_id
-                        WHERE cp.CourseID = ? AND cp.Role IN ('Course Steward', 'Developer')
+                        WHERE cp.course_id = ? AND cp.role IN ('Course Steward', 'Developer')
                           AND cp.ended_at IS NULL
-                          AND p.Email IS NOT NULL AND p.Email != ''
+                          AND p.email IS NOT NULL AND p.email != ''
                     ");
                     $teamStmt->execute([$courseId]);
-                    $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
+                    $teamEmails = array_column($teamStmt->fetchAll(), 'email');
 
                     $context = [
                         'course_name' => $formData['course_name'],
                         'course_id' => $courseId,
-                        'modified_by_name' => $editor['Name'] ?? $currentUser,
+                        'modified_by_name' => $editor['name'] ?? $currentUser,
                         'course_url' => APP_BASE_PATH . '/course.php?id=' . urlencode($courseId),
-                        'submitter_email' => $editor['Email'] ?? '',
+                        'submitter_email' => $editor['email'] ?? '',
                     ];
                     triggerEmailEvent('course.updated', $context, $teamEmails);
                 }
@@ -104,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Get course details
 if ($courseId) {
     $courseStmt = $db->prepare("
-        SELECT c.*, 
+        SELECT c.*,
                t.name as topic_name,
                a.name as audience_name,
                dm.name as delivery_method_name
@@ -112,7 +114,7 @@ if ($courseId) {
         LEFT JOIN topics t ON c.topic_id = t.id
         LEFT JOIN audiences a ON c.audience_id = a.id
         LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
-        WHERE c.CourseID = :id
+        WHERE c.course_id = :id
     ");
     $courseStmt->execute([':id' => $courseId]);
     $course = $courseStmt->fetch();
@@ -170,7 +172,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php
-                $isElmCourse = $courseId && ($course['Platform'] ?? '') === 'PSA Learning System' && !empty($course['ELMCourseID']);
+                $isElmCourse = $courseId && ($course['platform'] ?? '') === 'PSA Learning System' && !empty($course['elm_course_id']);
                 $elmLock = $isElmCourse ? ' disabled' : '';
                 ?>
 
@@ -178,20 +180,20 @@ include 'includes/header.php';
                 <div class="alert alert-info small" role="alert">
                     <strong>ELM-synced course.</strong> Some fields are locked. Edit via
                     <a href="<?= APP_BASE_PATH ?>/course-changes/create.php?courseid=<?= htmlspecialchars(urlencode($courseId)) ?>" class="alert-link">change request</a> or
-                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="alert-link">ELM</a>.
+                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['elm_course_id']) ?>" target="_blank" rel="noopener" class="alert-link">ELM</a>.
                 </div>
                 <?php endif; ?>
 
                 <?php
                 $partnerName = '';
                 $partnerContacts = [];
-                if ($courseId && !empty($course['LearningHubPartner'])) {
+                if ($courseId && !empty($course['learninghub_partner_id'])) {
                     $pStmt = $db->prepare("SELECT name FROM partners WHERE id = :id");
-                    $pStmt->execute([':id' => $course['LearningHubPartner']]);
+                    $pStmt->execute([':id' => $course['learninghub_partner_id']]);
                     $partnerName = $pStmt->fetchColumn() ?: '';
                     if ($partnerName && $partnerName !== 'PSA Corporate Learning Branch') {
                         $cStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE partner_id = :id ORDER BY name");
-                        $cStmt->execute([':id' => $course['LearningHubPartner']]);
+                        $cStmt->execute([':id' => $course['learninghub_partner_id']]);
                         $partnerContacts = $cStmt->fetchAll(PDO::FETCH_ASSOC);
                     }
                 }
@@ -221,7 +223,7 @@ include 'includes/header.php';
                     <select class="form-select form-select-sm" id="learning_hub_partner" name="learning_hub_partner" form="course-form">
                         <option value="">None</option>
                         <?php foreach ($partnerOptions as $po) : ?>
-                            <option value="<?= $po['id'] ?>" <?= ($course['LearningHubPartner'] ?? '') == $po['id'] ? 'selected' : '' ?>><?= htmlspecialchars($po['name']) ?></option>
+                            <option value="<?= $po['id'] ?>" <?= ($course['learninghub_partner_id'] ?? '') == $po['id'] ? 'selected' : '' ?>><?= htmlspecialchars($po['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -248,19 +250,19 @@ include 'includes/header.php';
                     </div>
                 </div>
                 <div class="form-check mb-3">
-                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="Yes" form="course-form"
-                           <?= in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true']) ? 'checked' : '' ?>>
+                    <input type="checkbox" class="form-check-input" id="open_access_optin" name="open_access_optin" value="1" form="course-form"
+                           <?= !empty($course['open_access_optin']) ? 'checked' : '' ?>>
                     <label for="open_access_optin" class="form-check-label small">Open Access</label>
                 </div>
                 <div class="mb-3">
                     <label for="elm_course_id" class="form-label small">ELM Course ID</label>
                     <input type="text" class="form-control form-control-sm" id="elm_course_id" name="elm_course_id" form="course-form"
-                           value="<?= htmlspecialchars($course['ELMCourseID'] ?? '') ?>">
+                           value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>">
                 </div>
                 <div class="mb-3">
                     <label for="chefs_form_id" class="form-label small">CHEFS Form ID</label>
                     <input type="text" class="form-control form-control-sm" id="chefs_form_id" name="chefs_form_id" form="course-form"
-                           value="<?= htmlspecialchars($course['CHEFSFormID'] ?? '') ?>">
+                           value="<?= htmlspecialchars($course['chefs_form_id'] ?? '') ?>">
                 </div>
                 <!-- Course Model: hidden until feature is fully implemented -->
                 <input type="hidden" name="course_model" value="<?= htmlspecialchars($course['course_model'] ?? 'catalog') ?>" form="course-form">
@@ -282,23 +284,37 @@ include 'includes/header.php';
                            <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $elmLock ?>>
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
+                <?php if ($isElmCourse) : ?>
+                    <div class="form-text small mb-3">Locked because this is a PSA Learning System (ELM) course &mdash; the ELM sync controls whether it appears on the HUB. To remove it, make any active classes for this course inactive, or close it <strong>in ELM.</strong></div>
+                <?php endif; ?>
                 <!-- URL Slug: auto-generated, not user-editable -->
-                <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['CourseNameSlug'] ?? '') ?>" form="course-form">
+                <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['course_name_slug'] ?? '') ?>" form="course-form">
                 <style>.form-check:has(#hub_include_persist:not(:checked)) ~ .persist-message { display: none; }</style>
-                <div class="form-check mb-3">
+                <div class="form-check mb-1">
                     <input type="checkbox" class="form-check-input" id="hub_include_persist" name="hub_include_persist" value="1" form="course-form"
                            <?= (int)($course['hub_persistent'] ?? 0) === 1 ? 'checked' : '' ?>>
                     <label for="hub_include_persist" class="form-check-label small">Persist on HUB</label>
                 </div>
+                <div class="form-text small mb-3">Keep this course on the HUB even after it leaves the ELM feed, instead of dropping it.</div>
+                <div class="mb-3 persist-message">
+                    <label for="hub_persist_state" class="form-label small">Persist State</label>
+                    <select class="form-select form-select-sm" id="hub_persist_state" name="hub_persist_state" form="course-form">
+                        <option value="active" <?= ($course['hub_persist_state'] ?? 'active') !== 'inactive' ? 'selected' : '' ?>>Active &mdash; Launch button shown</option>
+                        <option value="inactive" <?= ($course['hub_persist_state'] ?? '') === 'inactive' ? 'selected' : '' ?>>Retired &mdash; Launch button replaced by the message</option>
+                    </select>
+                    <div class="form-text small"><strong>Active</strong> keeps the course launchable on the HUB. <strong>Retired</strong> hides the Launch button and shows the message below instead &mdash; use it when the course is no longer available, and always pair it with a message explaining why.</div>
+                </div>
                 <div class="mb-3 persist-message">
                     <label for="hub_persist_message" class="form-label small">Persist Message</label>
-                    <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
-                           value="<?= htmlspecialchars($course['hub_persist_message'] ?? '') ?>">
+                    <textarea class="form-control" id="hub_persist_message" name="hub_persist_message" form="course-form"
+                              rows="3" data-easymde data-easymde-min-height="120px"><?= htmlspecialchars($course['hub_persist_message'] ?? '') ?></textarea>
+                    <div class="form-text small">Supports Markdown. Shown to learners on the HUB &mdash; on an <strong>Active</strong> course it appears as a note alongside the Launch button; on a <strong>Retired</strong> course it replaces the Launch button.</div>
                 </div>
                 <div class="mb-3">
                     <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
                     <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
                            value="<?= htmlspecialchars($course['hub_expires_at'] ?? '') ?>">
+                    <div class="form-text small">Course drops off the HUB on this date (not the day after). <strong>Overrides persistence</strong> &mdash; an expired course is removed entirely, with no Retired message shown.</div>
                 </div>
                 </div>
 
@@ -312,7 +328,7 @@ include 'includes/header.php';
                         <ol class="breadcrumb mb-3">
                             <li class="breadcrumb-item"><a href="courses.php">Courses</a></li>
                             <?php if ($courseId) : ?>
-                                <li class="breadcrumb-item"><a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></a></li>
+                                <li class="breadcrumb-item"><a href="course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>"><?= htmlspecialchars($course['course_short'] ?? $course['course_name']) ?></a></li>
                                 <li class="breadcrumb-item active" aria-current="page">Edit</li>
                             <?php else : ?>
                                 <li class="breadcrumb-item active" aria-current="page">Add Course</li>
@@ -363,8 +379,8 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="course_name" class="form-label">Course Name <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="course_name" name="course_name"
-                                                       value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>" required<?= $elmLock ?>><?php if ($isElmCourse) :
-                                                            ?><input type="hidden" name="course_name" value="<?= htmlspecialchars($course['CourseName'] ?? '') ?>"><?php
+                                                       value="<?= htmlspecialchars($course['course_name'] ?? '') ?>" required<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                            ?><input type="hidden" name="course_name" value="<?= htmlspecialchars($course['course_name'] ?? '') ?>"><?php
                                                               endif; ?>
                                             </div>
                                         </div>
@@ -372,7 +388,7 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="course_short" class="form-label">Short Name <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="course_short" name="course_short" 
-                                                       value="<?= htmlspecialchars($course['CourseShort'] ?? '') ?>" required>
+                                                       value="<?= htmlspecialchars($course['course_short'] ?? '') ?>" required>
                                             </div>
                                         </div>
                                     </div>
@@ -382,24 +398,30 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="item_code" class="form-label">ELM Item Code</label>
                                                 <input type="text" class="form-control" id="item_code" name="item_code" 
-                                                       value="<?= htmlspecialchars($course['ItemCode'] ?? '') ?>">
+                                                       value="<?= htmlspecialchars($course['item_code'] ?? '') ?>">
                                             </div>
                                         </div>
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <label for="status" class="form-label">Status <span class="text-danger">*</span></label>
                                                 <?php if ($isElmCourse) :
-                                                    ?><input type="hidden" name="status" value="<?= htmlspecialchars($course['Status'] ?? '') ?>"><?php
+                                                    ?><input type="hidden" name="status" value="<?= htmlspecialchars($course['status'] ?? '') ?>"><?php
                                                 endif; ?>
                                                 <select class="form-select" id="status" name="<?= $isElmCourse ? '' : 'status' ?>" required<?= $elmLock ?>>
                                                     <option value="">Select status...</option>
-                                                    <option value="Active" <?= ($course['Status'] ?? '') === 'Active' ? 'selected' : '' ?>>Active</option>
-                                                    <option value="Inactive" <?= ($course['Status'] ?? '') === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
-                                                    <option value="Draft" <?= ($course['Status'] ?? '') === 'Draft' ? 'selected' : '' ?>>Draft</option>
-                                                    <option value="Requested" <?= ($course['Status'] ?? '') === 'Requested' ? 'selected' : '' ?>>Requested</option>
-                                                    <option value="In Development" <?= ($course['Status'] ?? '') === 'In Development' ? 'selected' : '' ?>>In Development</option>
-                                                    <option value="Retired" <?= ($course['Status'] ?? '') === 'Retired' ? 'selected' : '' ?>>Retired</option>
+                                                    <option value="Active" <?= ($course['status'] ?? '') === 'Active' ? 'selected' : '' ?>>Active</option>
+                                                    <option value="Inactive" <?= ($course['status'] ?? '') === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
+                                                    <option value="Draft" <?= ($course['status'] ?? '') === 'Draft' ? 'selected' : '' ?>>Draft</option>
+                                                    <option value="Requested" <?= ($course['status'] ?? '') === 'Requested' ? 'selected' : '' ?>>Requested</option>
+                                                    <option value="In Development" <?= ($course['status'] ?? '') === 'In Development' ? 'selected' : '' ?>>In Development</option>
+                                                    <option value="Retired" <?= ($course['status'] ?? '') === 'Retired' ? 'selected' : '' ?>>Retired</option>
                                                 </select>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label for="effective_date" class="form-label">Effective Date</label>
+                                                <input type="date" class="form-control" id="effective_date" name="effective_date"
+                                                       value="<?= htmlspecialchars($course['effective_date'] ?? '') ?>">
+                                                <div class="form-text small">A course can&rsquo;t be set Active before this date, and it won&rsquo;t publish to the LearningHUB until it passes.</div>
                                             </div>
                                         </div>
                                     </div>
@@ -460,13 +482,13 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="platform" class="form-label">Platform</label>
                                                 <?php if ($isElmCourse) :
-                                                    ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['Platform'] ?? '') ?>"><?php
+                                                    ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['platform'] ?? '') ?>"><?php
                                                 endif; ?>
                                                 <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
                                                     <option value="">— Select —</option>
                                                     <?php
                                                     $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
-                                                    $currentPlatform = $course['Platform'] ?? '';
+                                                    $currentPlatform = $course['platform'] ?? '';
                                                     foreach ($platformOptions as $plat) :
                                                         // Match against name or slug (id), case-insensitive — tolerates
                                                         // legacy rows where Platform holds a slug or differs in case.
@@ -486,23 +508,23 @@ include 'includes/header.php';
                                     <div class="mb-3">
                                         <label for="course_description" class="form-label">Course Description</label>
                                         <?php if ($isElmCourse) :
-                                            ?><input type="hidden" name="course_description" value="<?= htmlspecialchars($course['CourseDescription'] ?? '') ?>"><?php
+                                            ?><input type="hidden" name="course_description" value="<?= htmlspecialchars($course['course_description'] ?? '') ?>"><?php
                                         endif; ?>
                                         <textarea class="form-control" id="course_description" name="<?= $isElmCourse ? '' : 'course_description' ?>"
-                                                  rows="4"<?= $isElmCourse ? $elmLock : ' data-easymde' ?>><?= htmlspecialchars($course['CourseDescription'] ?? '') ?></textarea>
+                                                  rows="4"<?= $isElmCourse ? $elmLock : ' data-easymde' ?>><?= htmlspecialchars($course['course_description'] ?? '') ?></textarea>
                                     </div>
                                     
                                     <div class="mb-3">
                                         <label for="course_abstract" class="form-label">Course Abstract</label>
                                         <textarea class="form-control" id="course_abstract" name="course_abstract"
-                                                  rows="3" data-easymde><?= htmlspecialchars($course['CourseAbstract'] ?? '') ?></textarea>
+                                                  rows="3" data-easymde><?= htmlspecialchars($course['course_abstract'] ?? '') ?></textarea>
                                     </div>
                                     
                                     <div class="mb-0">
                                         <label for="keywords" class="form-label">Keywords</label>
                                         <input type="text" class="form-control" id="keywords" name="keywords"
-                                               value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
-                                                    ?><input type="hidden" name="keywords" value="<?= htmlspecialchars($course['Keywords'] ?? '') ?>"><?php
+                                               value="<?= htmlspecialchars($course['keywords'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="keywords" value="<?= htmlspecialchars($course['keywords'] ?? '') ?>"><?php
                                                       endif; ?>
                                         <div class="form-text">Comma-separated keywords for search</div>
                                     </div>
@@ -523,21 +545,21 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="min_enroll" class="form-label">Min Enrollment</label>
                                                 <input type="number" class="form-control" id="min_enroll" name="min_enroll" 
-                                                       value="<?= htmlspecialchars($course['MinEnroll'] ?? '') ?>" min="0">
+                                                       value="<?= htmlspecialchars($course['min_enroll'] ?? '') ?>" min="0">
                                             </div>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="mb-3">
                                                 <label for="max_enroll" class="form-label">Max Enrollment</label>
                                                 <input type="number" class="form-control" id="max_enroll" name="max_enroll" 
-                                                       value="<?= htmlspecialchars($course['MaxEnroll'] ?? '') ?>" min="0">
+                                                       value="<?= htmlspecialchars($course['max_enroll'] ?? '') ?>" min="0">
                                             </div>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="mb-3">
                                                 <label for="class_days" class="form-label">Duration (Days)</label>
                                                 <input type="text" class="form-control" id="class_days" name="class_days" 
-                                                       value="<?= htmlspecialchars($course['ClassDays'] ?? '') ?>">
+                                                       value="<?= htmlspecialchars($course['class_days'] ?? '') ?>">
                                             </div>
                                         </div>
                                     </div>
@@ -547,14 +569,14 @@ include 'includes/header.php';
                                             <div class="mb-3">
                                                 <label for="start_time" class="form-label">Start Time</label>
                                                 <input type="time" class="form-control" id="start_time" name="start_time" 
-                                                       value="<?= htmlspecialchars($course['StartTime'] ?? '') ?>">
+                                                       value="<?= htmlspecialchars($course['start_time'] ?? '') ?>">
                                             </div>
                                         </div>
                                         <div class="col-md-6">
                                             <div class="mb-0">
                                                 <label for="end_time" class="form-label">End Time</label>
                                                 <input type="time" class="form-control" id="end_time" name="end_time" 
-                                                       value="<?= htmlspecialchars($course['EndTime'] ?? '') ?>">
+                                                       value="<?= htmlspecialchars($course['end_time'] ?? '') ?>">
                                             </div>
                                         </div>
                                     </div>

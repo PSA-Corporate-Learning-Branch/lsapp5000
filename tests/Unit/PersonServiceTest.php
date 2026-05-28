@@ -31,38 +31,25 @@ class PersonServiceTest extends TestCase
         $this->assertSame('TEST001A', $result['new_idir']);
 
         $person = $this->fetchPerson(1);
-        $this->assertSame('TEST001A', $person['IDIR']);
+        $this->assertSame('TEST001A', $person['idir']);
     }
 
-    public function testRenameCascadesToCoursesRequestedBy(): void
+    public function testRenameDoesNotTouchPersonFks(): void
     {
-        $this->db->exec("UPDATE courses SET RequestedBy = 'TEST001' WHERE CourseID = 'COURSE001'");
-        $this->db->exec("UPDATE courses SET RequestedBy = 'OTHER999' WHERE CourseID = 'COURSE002'");
+        $this->db->exec("UPDATE courses SET requested_by_person_id = 1, modified_by_person_id = 1 WHERE course_id = 'COURSE001'");
+        $this->db->exec("UPDATE classes SET requested_by_person_id = 1, modified_by_person_id = 1, assigned_person_id = 1 WHERE class_id = 'CLASS001'");
 
         $result = renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE001'")->fetch();
-        $this->assertSame('TEST001A', $row['RequestedBy']);
+        $course = $this->db->query("SELECT requested_by_person_id, modified_by_person_id FROM courses WHERE course_id = 'COURSE001'")->fetch();
+        $this->assertSame(1, (int)$course['requested_by_person_id'], 'FK by people.id is rename-immune by design');
+        $this->assertSame(1, (int)$course['modified_by_person_id'], 'FK by people.id is rename-immune by design');
 
-        $row = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE002'")->fetch();
-        $this->assertSame('OTHER999', $row['RequestedBy']);
-    }
-
-    public function testRenameCascadesToClassesRequestedByAndShipper(): void
-    {
-        $this->db->exec("UPDATE classes SET RequestedBy = 'TEST001', Shipper = 'TEST001' WHERE ClassID = 'CLASS001'");
-        $this->db->exec("UPDATE classes SET RequestedBy = 'OTHER999', Shipper = 'OTHER999' WHERE ClassID = 'CLASS002'");
-
-        renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
-
-        $row = $this->db->query("SELECT RequestedBy, Shipper FROM classes WHERE ClassID = 'CLASS001'")->fetch();
-        $this->assertSame('TEST001A', $row['RequestedBy']);
-        $this->assertSame('TEST001A', $row['Shipper']);
-
-        $row = $this->db->query("SELECT RequestedBy, Shipper FROM classes WHERE ClassID = 'CLASS002'")->fetch();
-        $this->assertSame('OTHER999', $row['RequestedBy']);
-        $this->assertSame('OTHER999', $row['Shipper']);
+        $class = $this->db->query("SELECT requested_by_person_id, modified_by_person_id, assigned_person_id FROM classes WHERE class_id = 'CLASS001'")->fetch();
+        $this->assertSame(1, (int)$class['requested_by_person_id']);
+        $this->assertSame(1, (int)$class['modified_by_person_id']);
+        $this->assertSame(1, (int)$class['assigned_person_id']);
     }
 
     public function testRenameUpdatesPartnerContactsForLinkedPerson(): void
@@ -77,16 +64,6 @@ class PersonServiceTest extends TestCase
         $external = $this->db->query("SELECT idir FROM partner_contacts WHERE name = 'External Contact'")->fetchColumn();
         $this->assertSame('TEST001A', $internal);
         $this->assertSame('TEST001', $external);
-    }
-
-    public function testRenameCascadeIsCaseInsensitive(): void
-    {
-        $this->db->exec("UPDATE courses SET RequestedBy = 'test001' WHERE CourseID = 'COURSE001'");
-
-        renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
-
-        $requestedBy = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE001'")->fetchColumn();
-        $this->assertSame('TEST001A', $requestedBy);
     }
 
     public function testRenameDoesNotRewriteAuditLogActor(): void
@@ -118,21 +95,21 @@ class PersonServiceTest extends TestCase
         $this->assertSame('danger', $result['type']);
 
         $person = $this->fetchPerson(1);
-        $this->assertSame('TEST001', $person['IDIR'], 'IDIR must not change on validation failure');
+        $this->assertSame('TEST001', $person['idir'], 'IDIR must not change on validation failure');
     }
 
     public function testRenameRejectsEmptyIdir(): void
     {
         $result = renamePersonIdir($this->db, 1, '', 'TEST002');
         $this->assertSame('danger', $result['type']);
-        $this->assertSame('TEST001', $this->fetchPerson(1)['IDIR']);
+        $this->assertSame('TEST001', $this->fetchPerson(1)['idir']);
     }
 
     public function testRenameRejectsInvalidFormat(): void
     {
         $result = renamePersonIdir($this->db, 1, 'has spaces', 'TEST002');
         $this->assertSame('danger', $result['type']);
-        $this->assertSame('TEST001', $this->fetchPerson(1)['IDIR']);
+        $this->assertSame('TEST001', $this->fetchPerson(1)['idir']);
     }
 
     public function testRenameRejectsNoOpSameIdir(): void
@@ -147,14 +124,15 @@ class PersonServiceTest extends TestCase
         $this->assertSame('danger', $result['type']);
     }
 
-    public function testRenameRollsBackOnFailure(): void
+    public function testRenameLeavesPartnerContactsUnchangedOnFailure(): void
     {
-        $this->db->exec("UPDATE courses SET RequestedBy = 'TEST001' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("INSERT INTO partners (id, name) VALUES (1, 'Test Partner')");
+        $this->db->exec("INSERT INTO partner_contacts (partner_id, idir, person_id, name) VALUES (1, 'TEST001', 1, 'X')");
 
         $result = renamePersonIdir($this->db, 1, 'test002', 'TEST002');
         $this->assertSame('danger', $result['type']);
 
-        $requestedBy = $this->db->query("SELECT RequestedBy FROM courses WHERE CourseID = 'COURSE001'")->fetchColumn();
-        $this->assertSame('TEST001', $requestedBy, 'Cascade must roll back when validation rejects the rename');
+        $idir = $this->db->query("SELECT idir FROM partner_contacts WHERE name = 'X'")->fetchColumn();
+        $this->assertSame('TEST001', $idir, 'Validation failure must not touch partner_contacts.idir');
     }
 }

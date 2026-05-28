@@ -14,37 +14,41 @@ $whereConditions = [];
 $params = [];
 
 // Status filter
-$whereConditions[] = "Status = :status";
+$whereConditions[] = "c.status = :status";
 $params[':status'] = $status;
 
 // Search functionality
 if (!empty($search)) {
-    $whereConditions[] = "(CourseName LIKE :search OR CourseShort LIKE :search2 OR RequestedBy LIKE :search3)";
+    $whereConditions[] = "(c.course_name LIKE :search OR c.course_short LIKE :search2 OR rb.Name LIKE :search3 OR rb.IDIR LIKE :search4)";
     $params[':search'] = "%{$search}%";
     $params[':search2'] = "%{$search}%";
     $params[':search3'] = "%{$search}%";
+    $params[':search4'] = "%{$search}%";
 }
 
 $whereClause = implode(' AND ', $whereConditions);
 
 // Build ORDER BY clause
 $orderBy = match ($sortBy) {
-    'name' => 'CourseName ASC',
-    'requester' => 'RequestedBy ASC, CourseName ASC',
-    'oldest' => 'Requested ASC',
-    default => 'Requested DESC' // newest
+    'name' => 'c.course_name ASC',
+    'requester' => 'rb.Name ASC, c.course_name ASC',
+    'oldest' => 'c.requested ASC',
+    default => 'c.requested DESC' // newest
 };
 
 // Get requested courses
 $sql = "
-    SELECT c.*, 
+    SELECT c.*,
            t.name as topic_name,
            a.name as audience_name,
-           dm.name as delivery_method_name
+           dm.name as delivery_method_name,
+           rb.idir as requested_by_idir,
+           rb.name as requested_by_name
     FROM courses c
     LEFT JOIN topics t ON c.topic_id = t.id
-    LEFT JOIN audiences a ON c.audience_id = a.id  
+    LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
+    LEFT JOIN people rb ON c.requested_by_person_id = rb.id
     WHERE {$whereClause}
     ORDER BY {$orderBy}
 ";
@@ -52,10 +56,6 @@ $sql = "
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $courses = $stmt->fetchAll();
-
-// Get all unique requesters for filter
-$requestersStmt = $db->query("SELECT DISTINCT RequestedBy FROM courses WHERE Status = 'Requested' AND RequestedBy IS NOT NULL ORDER BY RequestedBy");
-$requesters = $requestersStmt->fetchAll(PDO::FETCH_COLUMN);
 
 $page_title = 'Requested Courses';
 include 'includes/header.php';
@@ -129,17 +129,17 @@ include 'includes/header.php';
                     <div class="card bg-body-tertiary-subtle h-100">
                         <div class="card-header d-flex justify-content-between align-items-start">
                             <div>
-                                <h2 class="h6 mb-1"><?= htmlspecialchars($course['CourseName']) ?></h2>
-                                <small class="text-body-secondary"><?= htmlspecialchars($course['CourseShort']) ?></small>
+                                <h2 class="h6 mb-1"><?= htmlspecialchars($course['course_name']) ?></h2>
+                                <small class="text-body-secondary"><?= htmlspecialchars($course['course_short']) ?></small>
                             </div>
-                            <span class="badge <?= $course['Status'] === 'Requested' ? 'bg-warning-subtle text-warning-emphasis' : ($course['Status'] === 'Active' ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis') ?>">
-                                <?= htmlspecialchars($course['Status']) ?>
+                            <span class="badge <?= $course['status'] === 'Requested' ? 'bg-warning-subtle text-warning-emphasis' : ($course['status'] === 'Active' ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis') ?>">
+                                <?= htmlspecialchars($course['status']) ?>
                             </span>
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
-                                <?php if ($course['CourseDescription']) : ?>
-                                    <p class="text-body-emphasis small mb-2"><?= nl2br(htmlspecialchars(substr($course['CourseDescription'], 0, 150))) ?><?= strlen($course['CourseDescription']) > 150 ? '...' : '' ?></p>
+                                <?php if ($course['course_description']) : ?>
+                                    <p class="text-body-emphasis small mb-2"><?= nl2br(htmlspecialchars(substr($course['course_description'], 0, 150))) ?><?= strlen($course['course_description']) > 150 ? '...' : '' ?></p>
                                 <?php endif; ?>
                                 
                                 <div class="d-flex flex-wrap gap-1 mb-2">
@@ -157,15 +157,15 @@ include 'includes/header.php';
                             
                             <div class="row text-center border-top pt-2">
                                 <div class="col-4">
-                                    <div class="text-body-emphasis fw-semibold"><?= $course['MinEnroll'] ?? 'N/A' ?></div>
+                                    <div class="text-body-emphasis fw-semibold"><?= $course['min_enroll'] ?? 'N/A' ?></div>
                                     <small class="text-body-secondary">Min</small>
                                 </div>
                                 <div class="col-4">
-                                    <div class="text-body-emphasis fw-semibold"><?= $course['MaxEnroll'] ?? 'N/A' ?></div>
+                                    <div class="text-body-emphasis fw-semibold"><?= $course['max_enroll'] ?? 'N/A' ?></div>
                                     <small class="text-body-secondary">Max</small>
                                 </div>
                                 <div class="col-4">
-                                    <div class="text-body-emphasis fw-semibold"><?= $course['ClassDays'] ?? '1' ?></div>
+                                    <div class="text-body-emphasis fw-semibold"><?= $course['class_days'] ?? '1' ?></div>
                                     <small class="text-body-secondary">Days</small>
                                 </div>
                             </div>
@@ -173,18 +173,20 @@ include 'includes/header.php';
                         <div class="card-footer bg-body-secondary-subtle">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
+                                    <?php if (!empty($course['requested_by_name']) || !empty($course['requested_by_idir'])) : ?>
                                     <small class="text-body-secondary">
-                                        Requested by: <span class="text-body-emphasis"><?= htmlspecialchars($course['RequestedBy']) ?></span>
+                                        Requested by: <span class="text-body-emphasis"><?= htmlspecialchars($course['requested_by_name'] ?: $course['requested_by_idir']) ?></span>
                                     </small>
-                                    <?php if ($course['Requested']) : ?>
+                                    <?php endif; ?>
+                                    <?php if ($course['requested']) : ?>
                                         <br><small class="text-body-secondary">
-                                            <?= date('M j, Y', strtotime($course['Requested'])) ?>
+                                            <?= date('M j, Y', strtotime($course['requested'])) ?>
                                         </small>
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex gap-1">
-                                    <a href="course.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-info btn-sm">View</a>
-                                    <a href="course_edit.php?id=<?= $course['CourseID'] ?>" class="btn btn-outline-warning btn-sm">Edit</a>
+                                    <a href="course.php?id=<?= $course['course_id'] ?>" class="btn btn-outline-info btn-sm">View</a>
+                                    <a href="course_edit.php?id=<?= $course['course_id'] ?>" class="btn btn-outline-warning btn-sm">Edit</a>
                                 </div>
                             </div>
                         </div>

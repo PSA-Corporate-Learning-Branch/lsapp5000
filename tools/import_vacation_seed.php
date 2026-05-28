@@ -63,7 +63,7 @@ if (strpos($sql, 'person_idir') !== false) {
         '/INSERT INTO leave_entries \(person_idir, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by\) VALUES \(\'([^\']+)\', (\d+), \'([^\']+)\', \'([^\']+)\', \'([^\']+)\', \'([^\']+)\', \'((?:[^\']|\'\')*)\', \'([^\']+)\', \'[^\']+\'\);/',
         function (array $m): string {
             return sprintf(
-                "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by_id) SELECT id, %d, '%s', '%s', '%s', '%s', '%s', '%s', NULL FROM people WHERE IDIR = '%s' COLLATE NOCASE;",
+                "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by_id) SELECT id, %d, '%s', '%s', '%s', '%s', '%s', '%s', NULL FROM people WHERE idir = '%s' COLLATE NOCASE;",
                 (int)$m[2],
                 $m[3],
                 $m[4],

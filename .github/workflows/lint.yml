@@ -1,10 +1,23 @@
 name: Lint
 
+# Local-first CI: backstop for `composer lint` (PHP CodeSniffer / PSR-12).
+# Developers run `composer ci` locally before pushing.
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
+  # Push-trigger temporarily disabled to conserve Actions minutes.
+  # Re-enable by uncommenting when the billing cycle resets.
+  # push:
+  #   branches: [ main ]
+  #   paths:
+  #     - '**/*.php'
+  #     - composer.json
+  #     - composer.lock
+  #     - phpcs.xml
+  #     - .github/workflows/lint.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   phpcs:

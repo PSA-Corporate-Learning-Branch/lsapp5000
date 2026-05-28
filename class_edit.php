@@ -20,53 +20,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $stmt = $db->prepare("
         UPDATE classes SET
-            Status = :status,
-            Dedicated = :dedicated,
-            ItemCode = :item_code,
-            StartDate = :start_date,
-            EndDate = :end_date,
-            StartTime = :start_time,
-            EndTime = :end_time,
-            DeliveryMethod = :delivery_method,
-            Assigned = :assigned,
-            MinEnroll = :min_enroll,
-            MaxEnroll = :max_enroll,
-            Enrolled = :enrolled,
-            ReservedSeats = :reserved,
-            PendingApproval = :pending,
-            Waitlisted = :waitlisted,
-            Dropped = :dropped,
-            VenueID = :venue_id,
-            VenueName = :venue_name,
-            VenueCity = :venue_city,
-            VenueAddress = :venue_address,
-            VenuePostalCode = :venue_postal,
-            VenueContactName = :venue_contact,
-            VenuePhone = :venue_phone,
-            VenueEmail = :venue_email,
-            VenueAttention = :venue_attention,
-            venueCost = :venue_cost,
-            VenueNotified = :venue_notified,
-            ShipDate = :ship_date,
-            Shipper = :shipper,
-            ShippingStatus = :shipping_status,
-            Boxes = :boxes,
-            Weight = :weight,
-            Courier = :courier,
-            TrackingOut = :tracking_out,
-            TrackingIn = :tracking_in,
-            PickupIn = :pickup_in,
-            CheckedBy = :checked_by,
-            WebinarLink = :webinar_link,
-            WebinarDate = :webinar_date,
-            AttendanceReturned = :attendance,
-            EvaluationsReturned = :evals_returned,
-            EvaluationsSent = :evals_sent,
-            EvaluationsLink = :evals_link,
-            RequestNotes = :request_notes,
-            Modified = :modified,
-            ModifiedBy = :modified_by
-        WHERE ClassID = :class_id
+            status = :status,
+            dedicated = :dedicated,
+            item_code = :item_code,
+            start_date = :start_date,
+            end_date = :end_date,
+            start_time = :start_time,
+            end_time = :end_time,
+            delivery_method = :delivery_method,
+            assigned_person_id = (SELECT id FROM people WHERE idir = :assigned_idir COLLATE NOCASE),
+            min_enroll = :min_enroll,
+            max_enroll = :max_enroll,
+            enrolled = :enrolled,
+            reserved_seats = :reserved,
+            pending_approval = :pending,
+            waitlisted = :waitlisted,
+            dropped = :dropped,
+            venue_id = :venue_id,
+            venue_name = :venue_name,
+            venue_city = :venue_city,
+            venue_address = :venue_address,
+            venue_postal_code = :venue_postal,
+            venue_contact_name = :venue_contact,
+            venue_phone = :venue_phone,
+            venue_email = :venue_email,
+            venue_attention = :venue_attention,
+            venue_cost = :venue_cost,
+            venue_notified = :venue_notified,
+            ship_date = :ship_date,
+            shipping_status = :shipping_status,
+            boxes = :boxes,
+            weight = :weight,
+            courier = :courier,
+            tracking_out = :tracking_out,
+            tracking_in = :tracking_in,
+            pickup_in = :pickup_in,
+            webinar_link = :webinar_link,
+            webinar_date = :webinar_date,
+            attendance_returned = :attendance,
+            evaluations_returned = :evals_returned,
+            evaluations_sent = :evals_sent,
+            evaluations_link = :evals_link,
+            request_notes = :request_notes,
+            modified = :modified,
+            modified_by_person_id = (SELECT id FROM people WHERE idir = :modified_by_idir COLLATE NOCASE)
+        WHERE class_id = :class_id
     ");
 
     $stmt->execute([
@@ -79,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':start_time' => $_POST['StartTime'] ?? '',
         ':end_time' => $_POST['EndTime'] ?? '',
         ':delivery_method' => $_POST['DeliveryMethod'] ?? '',
-        ':assigned' => $_POST['Assigned'] ?? '',
+        ':assigned_idir' => $_POST['Assigned'] ?? '',
         ':min_enroll' => (int)($_POST['MinEnroll'] ?? 0),
         ':max_enroll' => (int)($_POST['MaxEnroll'] ?? 0),
         ':enrolled' => (int)($_POST['Enrolled'] ?? 0),
@@ -99,7 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':venue_cost' => trim($_POST['VenueCost'] ?? ''),
         ':venue_notified' => isset($_POST['VenueNotified']) ? 'Yes' : 'Not',
         ':ship_date' => $_POST['ShipDate'] ?? '',
-        ':shipper' => $_POST['Shipper'] ?? '',
         ':shipping_status' => $_POST['ShippingStatus'] ?? '',
         ':boxes' => (int)($_POST['Boxes'] ?? 0),
         ':weight' => (float)($_POST['Weight'] ?? 0),
@@ -107,7 +104,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':tracking_out' => trim($_POST['TrackingOut'] ?? ''),
         ':tracking_in' => trim($_POST['TrackingIn'] ?? ''),
         ':pickup_in' => trim($_POST['PickupIn'] ?? ''),
-        ':checked_by' => $_POST['CheckedBy'] ?? '',
         ':webinar_link' => trim($_POST['WebinarLink'] ?? ''),
         ':webinar_date' => $_POST['WebinarDate'] ?? '',
         ':attendance' => isset($_POST['AttendanceReturned']) ? 'Yes' : 'Not',
@@ -116,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':evals_link' => trim($_POST['EvaluationsLink'] ?? ''),
         ':request_notes' => sanitizeText($_POST['RequestNotes'] ?? ''),
         ':modified' => date('Y-m-d H:i:s'),
-        ':modified_by' => $currentUser,
+        ':modified_by_idir' => $currentUser,
     ]);
 
     require_once __DIR__ . '/includes/class_service.php';
@@ -127,13 +123,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Load class
 $classStmt = $db->prepare("
-    SELECT cl.*, c.CourseName, c.CourseShort,
-           (SELECT GROUP_CONCAT(p.IDIR, ',')
+    SELECT cl.*, c.course_name, c.course_short,
+           (SELECT GROUP_CONCAT(p.idir, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
+              WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
+           assigned_p.idir AS assigned_idir,
+           rb_p.idir AS requested_by_idir,
+           rb_p.name AS requested_by_name
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
-    WHERE cl.ClassID = :id
+    JOIN courses c ON cl.course_id = c.course_id
+    LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
+    LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id
+    WHERE cl.class_id = :id
 ");
 $classStmt->execute([':id' => $classId]);
 $class = $classStmt->fetch();
@@ -144,10 +145,10 @@ if (!$class) {
 }
 
 // Load venues for dropdown
-$venues = $db->query("SELECT VenueID, VenueName, City FROM venues WHERE Active = 1 ORDER BY VenueName")->fetchAll(PDO::FETCH_ASSOC);
+$venues = $db->query("SELECT venue_id, venue_name, city FROM venues WHERE active = 1 ORDER BY venue_name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Load people for assignment dropdowns
-$people = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+$people = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Delivery methods
 $deliveryMethods = $db->query("SELECT name FROM delivery_methods ORDER BY display_order")->fetchAll(PDO::FETCH_COLUMN);
@@ -158,7 +159,7 @@ $statuses = ['Draft', 'Requested', 'Pending', 'Active', 'Closed', 'Inactive', 'D
 // Shipping statuses
 $shippingStatuses = ['To Ship', 'Shipped', 'Arrived', 'Returned', 'No Ship'];
 
-$page_title = 'Edit Class — ' . htmlspecialchars($class['CourseName']);
+$page_title = 'Edit Class — ' . htmlspecialchars($class['course_name']);
 include 'includes/header.php';
 ?>
 
@@ -166,7 +167,7 @@ include 'includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/classes.php">Classes</a></li>
-            <li class="breadcrumb-item"><a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
+            <li class="breadcrumb-item"><a href="<?= $base ?>/class.php?id=<?= htmlspecialchars(urlencode($classId)) ?>"><?= htmlspecialchars($class['course_short'] ?: $class['course_name']) ?></a></li>
             <li class="breadcrumb-item active">Edit</li>
         </ol>
     </nav>
@@ -177,10 +178,10 @@ include 'includes/header.php';
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h1 class="h4 mb-1"><?= htmlspecialchars($class['CourseName']) ?></h1>
+                <h1 class="h4 mb-1"><?= htmlspecialchars($class['course_name']) ?></h1>
                 <small class="text-body-secondary">
-                    Requested <?= htmlspecialchars($class['Requested'] ?? 'N/A') ?>
-                    by <?= htmlspecialchars($class['RequestedBy'] ?? 'N/A') ?>
+                    Requested <?= htmlspecialchars($class['requested'] ?? 'N/A') ?>
+                    by <?= htmlspecialchars($class['requested_by_name'] ?: $class['requested_by_idir'] ?: 'N/A') ?>
                 </small>
             </div>
             <div class="d-flex gap-2">
@@ -195,7 +196,7 @@ include 'includes/header.php';
                 <label for="Status" class="form-label">Status</label>
                 <select class="form-select" id="Status" name="Status">
                     <?php foreach ($statuses as $s) : ?>
-                        <option <?= ($class['Status'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option>
+                        <option <?= ($class['status'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -204,23 +205,23 @@ include 'includes/header.php';
                 <select class="form-select" id="DeliveryMethod" name="DeliveryMethod">
                     <option value="">—</option>
                     <?php foreach ($deliveryMethods as $dm) : ?>
-                        <option <?= ($class['DeliveryMethod'] ?? '') === $dm ? 'selected' : '' ?>><?= htmlspecialchars($dm) ?></option>
+                        <option <?= ($class['delivery_method'] ?? '') === $dm ? 'selected' : '' ?>><?= htmlspecialchars($dm) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-2">
                 <label for="Facilitating" class="form-label">Facilitating</label>
                 <input type="text" class="form-control" id="Facilitating" name="Facilitating"
-                       value="<?= htmlspecialchars($class['Facilitating'] ?? '') ?>">
+                       value="<?= htmlspecialchars($class['facilitating'] ?? '') ?>">
             </div>
             <div class="col-md-2">
                 <label for="Assigned" class="form-label">Assigned</label>
                 <select class="form-select" id="Assigned" name="Assigned">
                     <option value="">Unassigned</option>
                     <?php foreach ($people as $p) : ?>
-                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                <?= ($class['Assigned'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($p['Name']) ?>
+                        <option value="<?= htmlspecialchars($p['idir']) ?>"
+                                <?= ($class['assigned_idir'] ?? '') === $p['idir'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($p['name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -228,17 +229,17 @@ include 'includes/header.php';
             <div class="col-md-1">
                 <label for="MinEnroll" class="form-label">Min</label>
                 <input type="number" class="form-control" id="MinEnroll" name="MinEnroll"
-                       value="<?= (int)($class['MinEnroll'] ?? 0) ?>">
+                       value="<?= (int)($class['min_enroll'] ?? 0) ?>">
             </div>
             <div class="col-md-1">
                 <label for="MaxEnroll" class="form-label">Max</label>
                 <input type="number" class="form-control" id="MaxEnroll" name="MaxEnroll"
-                       value="<?= (int)($class['MaxEnroll'] ?? 0) ?>">
+                       value="<?= (int)($class['max_enroll'] ?? 0) ?>">
             </div>
             <div class="col-md-2">
                 <div class="form-check mt-4">
                     <input type="checkbox" class="form-check-input" id="Dedicated" name="Dedicated"
-                           <?= ($class['Dedicated'] ?? '') === 'Dedicated' ? 'checked' : '' ?>>
+                           <?= ($class['dedicated'] ?? '') === 'Dedicated' ? 'checked' : '' ?>>
                     <label class="form-check-label" for="Dedicated">Dedicated</label>
                 </div>
             </div>
@@ -249,27 +250,27 @@ include 'includes/header.php';
             <div class="col-md-2">
                 <label for="ItemCode" class="form-label">Item Code</label>
                 <input type="text" class="form-control" id="ItemCode" name="ItemCode"
-                       value="<?= htmlspecialchars($class['ItemCode'] ?? '') ?>">
+                       value="<?= htmlspecialchars($class['item_code'] ?? '') ?>">
             </div>
             <div class="col-md-2">
                 <label for="StartDate" class="form-label">Start Date</label>
                 <input type="date" class="form-control" id="StartDate" name="StartDate"
-                       value="<?= htmlspecialchars($class['StartDate'] ?? '') ?>">
+                       value="<?= htmlspecialchars($class['start_date'] ?? '') ?>">
             </div>
             <div class="col-md-2">
                 <label for="EndDate" class="form-label">End Date</label>
                 <input type="date" class="form-control" id="EndDate" name="EndDate"
-                       value="<?= htmlspecialchars($class['EndDate'] ?? '') ?>">
+                       value="<?= htmlspecialchars($class['end_date'] ?? '') ?>">
             </div>
             <div class="col-md-2">
                 <label for="StartTime" class="form-label">Start Time</label>
                 <input type="time" class="form-control" id="StartTime" name="StartTime"
-                       value="<?= htmlspecialchars($class['StartTime'] ?? '') ?>">
+                       value="<?= htmlspecialchars($class['start_time'] ?? '') ?>">
             </div>
             <div class="col-md-2">
                 <label for="EndTime" class="form-label">End Time</label>
                 <input type="time" class="form-control" id="EndTime" name="EndTime"
-                       value="<?= htmlspecialchars($class['EndTime'] ?? '') ?>">
+                       value="<?= htmlspecialchars($class['end_time'] ?? '') ?>">
             </div>
         </div>
 
@@ -278,27 +279,27 @@ include 'includes/header.php';
             <div class="col-md-2">
                 <label for="Enrolled" class="form-label">Enrolled</label>
                 <input type="number" class="form-control" id="Enrolled" name="Enrolled"
-                       value="<?= (int)($class['Enrolled'] ?? 0) ?>">
+                       value="<?= (int)($class['enrolled'] ?? 0) ?>">
             </div>
             <div class="col-md-2">
                 <label for="ReservedSeats" class="form-label">Reserved</label>
                 <input type="number" class="form-control" id="ReservedSeats" name="ReservedSeats"
-                       value="<?= (int)($class['ReservedSeats'] ?? 0) ?>">
+                       value="<?= (int)($class['reserved_seats'] ?? 0) ?>">
             </div>
             <div class="col-md-2">
                 <label for="PendingApproval" class="form-label">Pending</label>
                 <input type="number" class="form-control" id="PendingApproval" name="PendingApproval"
-                       value="<?= (int)($class['PendingApproval'] ?? 0) ?>">
+                       value="<?= (int)($class['pending_approval'] ?? 0) ?>">
             </div>
             <div class="col-md-2">
                 <label for="Waitlisted" class="form-label">Waitlisted</label>
                 <input type="number" class="form-control" id="Waitlisted" name="Waitlisted"
-                       value="<?= (int)($class['Waitlisted'] ?? 0) ?>">
+                       value="<?= (int)($class['waitlisted'] ?? 0) ?>">
             </div>
             <div class="col-md-2">
                 <label for="Dropped" class="form-label">Dropped</label>
                 <input type="number" class="form-control" id="Dropped" name="Dropped"
-                       value="<?= (int)($class['Dropped'] ?? 0) ?>">
+                       value="<?= (int)($class['dropped'] ?? 0) ?>">
             </div>
         </div>
 
@@ -316,9 +317,9 @@ include 'includes/header.php';
                             <select class="form-select" id="VenueSelect" name="VenueID">
                                 <option value="">— Custom / TBD —</option>
                                 <?php foreach ($venues as $v) : ?>
-                                    <option value="<?= (int)$v['VenueID'] ?>"
-                                            <?= (int)($class['VenueID'] ?? 0) === (int)$v['VenueID'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($v['VenueName']) ?> (<?= htmlspecialchars($v['City']) ?>)
+                                    <option value="<?= (int)$v['venue_id'] ?>"
+                                            <?= (int)($class['venue_id'] ?? 0) === (int)$v['venue_id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($v['venue_name']) ?> (<?= htmlspecialchars($v['city']) ?>)
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -327,47 +328,47 @@ include 'includes/header.php';
                         <div class="mb-2">
                             <label for="VenueName" class="form-label">Venue Name</label>
                             <input type="text" class="form-control" id="VenueName" name="VenueName"
-                                   value="<?= htmlspecialchars($class['VenueName'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_name'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenueCity" class="form-label">City</label>
                             <input type="text" class="form-control" id="VenueCity" name="VenueCity"
-                                   value="<?= htmlspecialchars($class['VenueCity'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_city'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenueAddress" class="form-label">Address</label>
                             <input type="text" class="form-control" id="VenueAddress" name="VenueAddress"
-                                   value="<?= htmlspecialchars($class['VenueAddress'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_address'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenuePostalCode" class="form-label">Postal Code</label>
                             <input type="text" class="form-control" id="VenuePostalCode" name="VenuePostalCode"
-                                   value="<?= htmlspecialchars($class['VenuePostalCode'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_postal_code'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenueContactName" class="form-label">Contact Name</label>
                             <input type="text" class="form-control" id="VenueContactName" name="VenueContactName"
-                                   value="<?= htmlspecialchars($class['VenueContactName'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_contact_name'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenuePhone" class="form-label">Phone</label>
                             <input type="text" class="form-control" id="VenuePhone" name="VenuePhone"
-                                   value="<?= htmlspecialchars($class['VenuePhone'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_phone'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenueEmail" class="form-label">Email</label>
                             <input type="email" class="form-control" id="VenueEmail" name="VenueEmail"
-                                   value="<?= htmlspecialchars($class['VenueEmail'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_email'] ?? '') ?>">
                         </div>
                         <div class="mb-2">
                             <label for="VenueAttention" class="form-label">Attention</label>
                             <input type="text" class="form-control" id="VenueAttention" name="VenueAttention"
-                                   value="<?= htmlspecialchars($class['VenueAttention'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_attention'] ?? '') ?>">
                         </div>
                         <div class="mb-0">
                             <label for="VenueCost" class="form-label">Venue Cost</label>
                             <input type="text" class="form-control" id="VenueCost" name="VenueCost"
-                                   value="<?= htmlspecialchars($class['venueCost'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['venue_cost'] ?? '') ?>">
                         </div>
                     </div>
                 </fieldset>
@@ -380,7 +381,7 @@ include 'includes/header.php';
                     <div class="p-3 bg-body-tertiary-subtle rounded">
                         <div class="form-check mb-3">
                             <input type="checkbox" class="form-check-input" id="VenueNotified" name="VenueNotified"
-                                   <?= ($class['VenueNotified'] ?? '') === 'Yes' ? 'checked' : '' ?>>
+                                   <?= ($class['venue_notified'] ?? '') === 'Yes' ? 'checked' : '' ?>>
                             <label class="form-check-label" for="VenueNotified">Venue Notified</label>
                         </div>
 
@@ -389,7 +390,7 @@ include 'includes/header.php';
                             <select class="form-select" id="ShippingStatus" name="ShippingStatus">
                                 <option value="">—</option>
                                 <?php foreach ($shippingStatuses as $ss) : ?>
-                                    <option <?= ($class['ShippingStatus'] ?? '') === $ss ? 'selected' : '' ?>><?= $ss ?></option>
+                                    <option <?= ($class['shipping_status'] ?? '') === $ss ? 'selected' : '' ?>><?= $ss ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -398,71 +399,44 @@ include 'includes/header.php';
                             <div class="col-6">
                                 <label for="ShipDate" class="form-label">Ship Date</label>
                                 <input type="date" class="form-control" id="ShipDate" name="ShipDate"
-                                       value="<?= htmlspecialchars($class['ShipDate'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($class['ship_date'] ?? '') ?>">
                             </div>
-                            <div class="col-6">
-                                <label for="Shipper" class="form-label">Shipper</label>
-                                <select class="form-select" id="Shipper" name="Shipper">
-                                    <option value="">Unassigned</option>
-                                    <?php foreach ($people as $p) : ?>
-                                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                                <?= ($class['Shipper'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($p['Name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label for="Boxes" class="form-label">Boxes</label>
                                 <input type="number" class="form-control" id="Boxes" name="Boxes"
-                                       value="<?= (int)($class['Boxes'] ?? 0) ?>">
-                            </div>
-                            <div class="col-6">
-                                <label for="Weight" class="form-label">Weight</label>
-                                <input type="text" class="form-control" id="Weight" name="Weight"
-                                       value="<?= htmlspecialchars($class['Weight'] ?? '') ?>">
+                                       value="<?= (int)($class['boxes'] ?? 0) ?>">
                             </div>
                         </div>
 
                         <div class="mb-3">
-                            <label for="CheckedBy" class="form-label">Checked By</label>
-                            <select class="form-select" id="CheckedBy" name="CheckedBy">
-                                <option value="">Not Checked</option>
-                                <?php foreach ($people as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"
-                                            <?= ($class['CheckedBy'] ?? '') === $p['IDIR'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($p['Name']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label for="Weight" class="form-label">Weight</label>
+                            <input type="text" class="form-control" id="Weight" name="Weight"
+                                   value="<?= htmlspecialchars($class['weight'] ?? '') ?>">
                         </div>
 
                         <div class="mb-3">
                             <label for="Courier" class="form-label">Courier</label>
                             <input type="text" class="form-control" id="Courier" name="Courier"
-                                   value="<?= htmlspecialchars($class['Courier'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['courier'] ?? '') ?>">
                         </div>
 
                         <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label for="TrackingOut" class="form-label">Tracking Out</label>
                                 <input type="text" class="form-control" id="TrackingOut" name="TrackingOut"
-                                       value="<?= htmlspecialchars($class['TrackingOut'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($class['tracking_out'] ?? '') ?>">
                             </div>
                             <div class="col-6">
                                 <label for="TrackingIn" class="form-label">Tracking In</label>
                                 <input type="text" class="form-control" id="TrackingIn" name="TrackingIn"
-                                       value="<?= htmlspecialchars($class['TrackingIn'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($class['tracking_in'] ?? '') ?>">
                             </div>
                         </div>
 
                         <div class="mb-0">
                             <label for="PickupIn" class="form-label">Incoming Pickup #</label>
                             <input type="text" class="form-control" id="PickupIn" name="PickupIn"
-                                   value="<?= htmlspecialchars($class['PickupIn'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['pickup_in'] ?? '') ?>">
                         </div>
                     </div>
                 </fieldset>
@@ -477,40 +451,40 @@ include 'includes/header.php';
                             <div class="col-6">
                                 <label for="WebinarDate" class="form-label">Webinar Date</label>
                                 <input type="date" class="form-control" id="WebinarDate" name="WebinarDate"
-                                       value="<?= htmlspecialchars($class['WebinarDate'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($class['webinar_date'] ?? '') ?>">
                             </div>
                             <div class="col-6">
                                 <label for="WebinarLink" class="form-label">Webinar Link</label>
                                 <input type="url" class="form-control" id="WebinarLink" name="WebinarLink"
-                                       value="<?= htmlspecialchars($class['WebinarLink'] ?? '') ?>">
+                                       value="<?= htmlspecialchars($class['webinar_link'] ?? '') ?>">
                             </div>
                         </div>
 
                         <div class="mb-3">
                             <label for="EvaluationsLink" class="form-label">Evaluations Link</label>
                             <input type="url" class="form-control" id="EvaluationsLink" name="EvaluationsLink"
-                                   value="<?= htmlspecialchars($class['EvaluationsLink'] ?? '') ?>">
+                                   value="<?= htmlspecialchars($class['evaluations_link'] ?? '') ?>">
                         </div>
 
                         <div class="row g-2 mb-3">
                             <div class="col-4">
                                 <div class="form-check">
                                     <input type="checkbox" class="form-check-input" id="EvaluationsSent" name="EvaluationsSent"
-                                           <?= ($class['EvaluationsSent'] ?? '') === 'Yes' ? 'checked' : '' ?>>
+                                           <?= ($class['evaluations_sent'] ?? '') === 'Yes' ? 'checked' : '' ?>>
                                     <label class="form-check-label" for="EvaluationsSent">Evals Sent</label>
                                 </div>
                             </div>
                             <div class="col-4">
                                 <div class="form-check">
                                     <input type="checkbox" class="form-check-input" id="EvaluationsReturned" name="EvaluationsReturned"
-                                           <?= ($class['EvaluationsReturned'] ?? '') === 'Yes' ? 'checked' : '' ?>>
+                                           <?= ($class['evaluations_returned'] ?? '') === 'Yes' ? 'checked' : '' ?>>
                                     <label class="form-check-label" for="EvaluationsReturned">Evals Returned</label>
                                 </div>
                             </div>
                             <div class="col-4">
                                 <div class="form-check">
                                     <input type="checkbox" class="form-check-input" id="AttendanceReturned" name="AttendanceReturned"
-                                           <?= ($class['AttendanceReturned'] ?? '') === 'Yes' ? 'checked' : '' ?>>
+                                           <?= ($class['attendance_returned'] ?? '') === 'Yes' ? 'checked' : '' ?>>
                                     <label class="form-check-label" for="AttendanceReturned">Roster Returned</label>
                                 </div>
                             </div>
@@ -518,7 +492,7 @@ include 'includes/header.php';
 
                         <div class="mb-0">
                             <label for="RequestNotes" class="form-label">Request Notes</label>
-                            <textarea class="form-control" id="RequestNotes" name="RequestNotes" rows="5"><?= htmlspecialchars($class['RequestNotes'] ?? '') ?></textarea>
+                            <textarea class="form-control" id="RequestNotes" name="RequestNotes" rows="5"><?= htmlspecialchars($class['request_notes'] ?? '') ?></textarea>
                             <div class="form-text text-warning-emphasis">
                                 These are the original request notes. Use the Notes feature on the class page for admin notes.
                             </div>

@@ -20,10 +20,10 @@ foreach ($teams as $team) {
 $peopleStmt = $db->query("
     SELECT p.*, t.name AS team_name
     FROM people p
-    INNER JOIN teams t ON p.Role = t.id
-    WHERE p.Status = 'Active'
+    INNER JOIN teams t ON p.role = t.id
+    WHERE p.status = 'Active'
     AND t.is_branch = 1
-    ORDER BY p.Role, p.Director DESC, p.Name ASC
+    ORDER BY p.role, p.director DESC, p.name ASC
 ");
 $allPeople = $peopleStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -33,8 +33,8 @@ foreach ($teams as $team) {
     $teamMembers[$team['id']] = [];
 }
 foreach ($allPeople as $person) {
-    if (isset($teamMembers[$person['Role']])) {
-        $teamMembers[$person['Role']][] = $person;
+    if (isset($teamMembers[$person['role']])) {
+        $teamMembers[$person['role']][] = $person;
     }
 }
 
@@ -60,7 +60,7 @@ $expandAll = isset($_GET['expand']);
 // Find the Executive Director across all teams (by Director field, not team assignment)
 $executiveDirector = null;
 foreach ($allPeople as $p) {
-    if (($p['Director'] ?? '') === 'Executive Director') {
+    if (($p['director'] ?? '') === 'Executive Director') {
         $executiveDirector = $p;
         break;
     }
@@ -68,9 +68,9 @@ foreach ($allPeople as $p) {
 
 // Remove ED from their team's member list so they don't appear twice
 if ($executiveDirector) {
-    $edTeam = $executiveDirector['Role'];
+    $edTeam = $executiveDirector['role'];
     if (isset($teamMembers[$edTeam])) {
-        $teamMembers[$edTeam] = array_filter($teamMembers[$edTeam], fn($p) => $p['IDIR'] !== $executiveDirector['IDIR']);
+        $teamMembers[$edTeam] = array_filter($teamMembers[$edTeam], fn($p) => $p['idir'] !== $executiveDirector['idir']);
     }
 }
 
@@ -130,9 +130,9 @@ include 'includes/header.php';
                 <div class="card mb-4 border-primary-subtle">
                     <div class="card-body p-4">
                         <div class="d-flex align-items-center gap-4">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                            <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                                 <?php if (!empty($executiveDirector['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['idir']) ?>"
                                          alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
                                          class="rounded-circle border border-2 border-primary-subtle" width="96" height="96" style="object-fit: cover;">
                                 <?php else : ?>
@@ -142,13 +142,13 @@ include 'includes/header.php';
                             <div>
                                 <span class="badge bg-primary-subtle text-primary-emphasis mb-1">Executive Director</span>
                                 <h2 class="h4 mb-0">
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
                                 </h2>
-                                <?php if ($executiveDirector['Title']) : ?>
-                                    <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
+                                <?php if ($executiveDirector['title']) : ?>
+                                    <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['title']) ?></div>
                                 <?php endif; ?>
-                                <?php if ($executiveDirector['Email'] ?? '') : ?>
-                                    <div class="small mt-1"><a href="mailto:<?= htmlspecialchars($executiveDirector['Email']) ?>" class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Email']) ?></a></div>
+                                <?php if ($executiveDirector['email'] ?? '') : ?>
+                                    <div class="small mt-1"><a href="mailto:<?= htmlspecialchars($executiveDirector['email']) ?>" class="text-body-secondary"><?= htmlspecialchars($executiveDirector['email']) ?></a></div>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -163,8 +163,8 @@ include 'includes/header.php';
                     $isOpen = $expandAll || in_array($team['id'], $selectedTeams);
 
                     // Separate director(s) from other members
-                    $directors = array_filter($members, fn($p) => !empty($p['Director']));
-                    $staff = array_filter($members, fn($p) => empty($p['Director']));
+                    $directors = array_filter($members, fn($p) => !empty($p['director']));
+                    $staff = array_filter($members, fn($p) => empty($p['director']));
                     ?>
                     <details class="card mb-3 team-section" id="team-<?= htmlspecialchars($team['id']) ?>" <?= $isOpen ? 'open' : '' ?>>
                         <summary class="team-summary card-header d-flex justify-content-between align-items-center">
@@ -182,7 +182,7 @@ include 'includes/header.php';
                             <div class="d-flex align-items-center gap-2">
                                 <span class="text-body-secondary small d-none d-lg-inline"><?= htmlspecialchars(displayName($dir)) ?></span>
                                 <?php if (!empty($dir['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($dir['IDIR']) ?>"
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($dir['idir']) ?>"
                                          alt="" class="rounded-circle" width="28" height="28" style="object-fit: cover;">
                                 <?php else : ?>
                                     <?= profilePlaceholder(displayName($dir), 28) ?>
@@ -197,24 +197,24 @@ include 'includes/header.php';
                                     <?php foreach ($directors as $dir) : ?>
                                     <div class="d-flex align-items-center gap-3">
                                         <?php if (!empty($dir['profile_image'])) : ?>
-                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($dir['IDIR']) ?>"
+                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($dir['idir']) ?>"
                                                  alt="" class="rounded-circle" width="64" height="64" style="object-fit: cover;">
                                         <?php else : ?>
                                             <?= profilePlaceholder(displayName($dir), 64) ?>
                                         <?php endif; ?>
                                         <div>
                                             <div class="d-flex align-items-center gap-2">
-                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($dir['IDIR']) ?>" class="text-decoration-none fw-semibold fs-6"><?= htmlspecialchars(displayName($dir)) ?></a>
-                                                <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($dir['Director']) ?></span>
+                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($dir['idir']) ?>" class="text-decoration-none fw-semibold fs-6"><?= htmlspecialchars(displayName($dir)) ?></a>
+                                                <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($dir['director']) ?></span>
                                                 <?php if (!empty($dir['contractor_org'])) : ?>
                                                     <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($dir['contractor_org']) ?></span>
                                                 <?php endif; ?>
                                             </div>
-                                            <?php if ($dir['Title']) : ?>
-                                                <div class="text-body-secondary"><?= htmlspecialchars($dir['Title']) ?></div>
+                                            <?php if ($dir['title']) : ?>
+                                                <div class="text-body-secondary"><?= htmlspecialchars($dir['title']) ?></div>
                                             <?php endif; ?>
-                                            <?php if ($dir['Email']) : ?>
-                                                <div class="small"><a href="mailto:<?= htmlspecialchars($dir['Email']) ?>" class="text-body-secondary"><?= htmlspecialchars($dir['Email']) ?></a></div>
+                                            <?php if ($dir['email']) : ?>
+                                                <div class="small"><a href="mailto:<?= htmlspecialchars($dir['email']) ?>" class="text-body-secondary"><?= htmlspecialchars($dir['email']) ?></a></div>
                                             <?php endif; ?>
                                         </div>
                                     </div>
@@ -231,11 +231,11 @@ include 'includes/header.php';
                                         <h3 class="h6 text-body-secondary mb-2">Members <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($staff) ?></span></h3>
                                         <div class="d-flex flex-column gap-2">
                                             <?php foreach ($staff as $person) : ?>
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>" class="text-decoration-none">
                                                 <div class="p-2 rounded-3 border person-card d-flex gap-3 align-items-center">
                                                     <div class="flex-shrink-0">
                                                         <?php if (!empty($person['profile_image'])) : ?>
-                                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>"
+                                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['idir']) ?>"
                                                                  alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                                         <?php else : ?>
                                                             <?= profilePlaceholder(displayName($person), 40) ?>
@@ -246,8 +246,8 @@ include 'includes/header.php';
                                                         <?php if (!empty($person['contractor_org'])) : ?>
                                                             <span class="badge bg-info-subtle text-info-emphasis ms-1"><?= htmlspecialchars($person['contractor_org']) ?></span>
                                                         <?php endif; ?>
-                                                        <?php if ($person['Title']) : ?>
-                                                            <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($person['Title']) ?></div>
+                                                        <?php if ($person['title']) : ?>
+                                                            <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($person['title']) ?></div>
                                                         <?php endif; ?>
                                                     </div>
                                                 </div>

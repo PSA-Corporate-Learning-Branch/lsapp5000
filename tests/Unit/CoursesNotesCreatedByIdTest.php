@@ -34,7 +34,7 @@ class CoursesNotesCreatedByIdTest extends TestCase
         $result = addCourseNote($this->db, 'COURSE001', 'A pilot note', 'TEST002');
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT created_by_id FROM courses_notes WHERE Note = 'A pilot note'")->fetch();
+        $row = $this->db->query("SELECT created_by_id FROM courses_notes WHERE note = 'A pilot note'")->fetch();
         $this->assertSame(2, (int)$row['created_by_id']);
     }
 
@@ -66,7 +66,7 @@ class CoursesNotesCreatedByIdTest extends TestCase
         // TEST002 (the canonical owner) is allowed
         $result = editCourseNote($this->db, $noteId, 'Edit by TEST002', 'TEST002');
         $this->assertSame('success', $result['type']);
-        $note = $this->db->query("SELECT Note FROM courses_notes WHERE id = $noteId")->fetchColumn();
+        $note = $this->db->query("SELECT note FROM courses_notes WHERE id = $noteId")->fetchColumn();
         $this->assertSame('Edit by TEST002', $note);
     }
 }

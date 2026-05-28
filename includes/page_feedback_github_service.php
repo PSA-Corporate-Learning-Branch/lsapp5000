@@ -148,7 +148,7 @@ function buildPageFeedbackIssueLabels(array $thread): array
 
     $labels[] = 'page:' . normalizePageFeedbackLabelPath((string)($thread['page_path'] ?? ''));
     $labels[] = 'priority:' . (string)($thread['priority'] ?? 'normal');
-    $labels[] = 'status:' . (string)($thread['status'] ?? 'open');
+    $labels[] = 'status:' . (string)($thread['status'] ?? 'new');
 
     return array_values(array_unique($labels));
 }
@@ -175,14 +175,14 @@ function attributePageFeedbackAuthor(PDO $db, string $idir): string
     }
 
     try {
-        $stmt = $db->prepare("SELECT Name, github_handle FROM people WHERE IDIR = :idir LIMIT 1");
+        $stmt = $db->prepare("SELECT name, github_handle FROM people WHERE idir = :idir LIMIT 1");
         $stmt->execute([':idir' => $idir]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         $row = false;
     }
 
-    $name = is_array($row) ? trim((string)($row['Name'] ?? '')) : '';
+    $name = is_array($row) ? trim((string)($row['name'] ?? '')) : '';
     $handle = is_array($row) ? trim((string)($row['github_handle'] ?? '')) : '';
     // Strip any leading '@' the user may have stored.
     $handle = ltrim($handle, '@');
@@ -294,7 +294,7 @@ function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
             'title' => $title,
             'body' => $body,
             'labels' => $labels,
-            'state' => mapPageFeedbackStatusToGitHubState((string)($thread['status'] ?? 'open')),
+            'state' => mapPageFeedbackStatusToGitHubState((string)($thread['status'] ?? 'new')),
         ];
         $result = updateGitHubIssue($repo['owner'], $repo['repo'], $issueNumber, $payload);
     } else {
@@ -450,8 +450,6 @@ function pushPendingPageFeedbackComments(PDO $db, int $threadId): array
  */
 function mapPageFeedbackStatusToGitHubState(string $status): string
 {
-    // in_review is not terminal — it's "ready for review", so keep the
-    // GitHub issue open while reviewers are still looking at it.
     return in_array($status, ['closed', 'archived'], true) ? 'closed' : 'open';
 }
 
@@ -940,18 +938,19 @@ function markPageFeedbackCommentSyncStatus(PDO $db, int $commentId, string $stat
  * Map a remote GitHub issue state to a local feedback status.
  *
  * - GitHub closed an active thread → closed.
- * - GitHub reopened a closed thread → open.
- * - Otherwise local wins (preserves in_progress, in_review, archived).
+ * - GitHub reopened a closed thread → backlog (the kanban's "ready to work
+ *   on" lane; safer than putting it back into the untriaged "new" lane).
+ * - Otherwise local wins (preserves new, in_progress, archived).
  */
 function mapGitHubIssueStateToPageFeedbackStatus(string $githubState, string $currentStatus): string
 {
-    $openLocal = ['open', 'in_progress', 'in_review'];
+    $openLocal = ['new', 'backlog', 'in_progress'];
 
     if ($githubState === 'closed' && in_array($currentStatus, $openLocal, true)) {
         return 'closed';
     }
     if ($githubState === 'open' && $currentStatus === 'closed') {
-        return 'open';
+        return 'backlog';
     }
     return $currentStatus;
 }
@@ -1014,7 +1013,7 @@ function pullPageFeedbackThreadFromGitHub(PDO $db, int $threadId): array
     $current = getPageFeedbackThread($db, $threadId);
     $mappedStatus = mapGitHubIssueStateToPageFeedbackStatus(
         (string)($issueResult['data']['state'] ?? ''),
-        (string)($current['status'] ?? 'open')
+        (string)($current['status'] ?? 'new')
     );
     if ($mappedStatus !== (string)$current['status']) {
         // pushToGitHub=false: a pull-driven status flip mustn't echo the

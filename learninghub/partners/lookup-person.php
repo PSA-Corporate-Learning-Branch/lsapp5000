@@ -15,6 +15,13 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once hubIncludesDir() . '/db_connection.php';
 
+$currentUser = hubGetAuthenticatedIdir();
+if (!$currentUser) {
+    http_response_code(403);
+    echo 'Authentication required';
+    exit;
+}
+
 $hubBase = LEARNINGHUB_BASE_PATH;
 $idir = trim($_GET['idir'] ?? $_GET['contact_idir'] ?? '');
 $redirect = $_GET['redirect'] ?? ($hubBase . '/partners/new-partner-form.php');
@@ -41,16 +48,16 @@ if ($existing) {
     $prefill['title'] = $existing['title'] ?? '';
 } else {
     // Try the people table
-    $pStmt = $db->prepare("SELECT Name, preferred_name, last_name, Email, Title FROM people WHERE LOWER(IDIR) = LOWER(?) LIMIT 1");
+    $pStmt = $db->prepare("SELECT name, preferred_name, last_name, email, title FROM people WHERE LOWER(idir) = LOWER(?) LIMIT 1");
     $pStmt->execute([$idir]);
     $person = $pStmt->fetch(PDO::FETCH_ASSOC);
 
     if ($person) {
         $prefill['name'] = displayName($person);
-        $prefill['email'] = $person['Email'] ?? '';
-        $prefill['title'] = $person['Title'] ?? '';
+        $prefill['email'] = $person['email'] ?? '';
+        $prefill['title'] = $person['title'] ?? '';
     } else {
-        // Fall back to demographic API
+        // Fall back to demographic API for authenticated users
         require_once hubIncludesDir() . '/demographic_client.php';
         $apiRecord = queryDemographicAPI($idir);
         if ($apiRecord) {

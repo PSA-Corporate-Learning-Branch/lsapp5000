@@ -104,16 +104,16 @@ if ($view === 'month') {
     $rangeStart = $monthGridStart;
     $rangeEnd = $monthGridEnd;
     $stmt = $db->prepare(
-        "SELECT sc.*, c.CourseName, c.CourseShort, c.ClassDays
+        "SELECT sc.*, c.course_name, c.course_short, c.class_days
          FROM scheduling_classes sc
-         JOIN courses c ON sc.CourseID = c.CourseID
+         JOIN courses c ON sc.course_id = c.course_id
          WHERE sc.term_id = ? AND sc.start_date <= ?
          ORDER BY sc.start_date, sc.time_slot"
     );
     $stmt->execute([$termId, $rangeEnd]);
     $weekClasses = [];
     foreach ($stmt->fetchAll() as $row) {
-        foreach (schedulingDatesWithinRange($row['start_date'], (string)($row['ClassDays'] ?? ''), $rangeStart, $rangeEnd) as $date) {
+        foreach (schedulingDatesWithinRange($row['start_date'], (string)($row['class_days'] ?? ''), $rangeStart, $rangeEnd) as $date) {
             $weekClasses[$date][$row['time_slot']][] = $row;
         }
     }
@@ -147,11 +147,11 @@ $assignmentsByClass = [];
 if ($classIds) {
     $placeholders = implode(',', array_fill(0, count($classIds), '?'));
     $astmt = $db->prepare(
-        "SELECT sa.*, p.Name AS person_name, p.preferred_name"
+        "SELECT sa.*, p.name AS person_name, p.preferred_name"
         . " FROM scheduling_assignments sa"
         . " JOIN people p ON p.id = sa.person_id"
         . " WHERE sa.scheduling_class_id IN ($placeholders)" // nosemgrep
-        . " ORDER BY sa.role, p.Name"
+        . " ORDER BY sa.role, p.name"
     );
     $astmt->execute($classIds);
     foreach ($astmt->fetchAll() as $a) {
@@ -430,8 +430,8 @@ if (!$isHtmxRequest) : ?>
                                 <div class="fw-semibold text-truncate">
                                     <a href="<?= $base ?>/scheduling/edit-class.php?id=<?= (int)$cls['id'] ?>"
                                        class="text-decoration-none text-body-emphasis"
-                                       title="<?= htmlspecialchars($cls['CourseName']) ?>">
-                                        <?= htmlspecialchars($cls['CourseShort'] ?: mb_strimwidth($cls['CourseName'], 0, 20, '...')) ?>
+                                       title="<?= htmlspecialchars($cls['course_name']) ?>">
+                                        <?= htmlspecialchars($cls['course_short'] ?: mb_strimwidth($cls['course_name'], 0, 20, '...')) ?>
                                     </a>
                                 </div>
                                 <div class="text-body-secondary" style="font-size: 0.7rem;">
@@ -538,9 +538,9 @@ if (!$isHtmxRequest) : ?>
                             <a href="<?= $base ?>/scheduling/edit-class.php?id=<?= (int)$cls['id'] ?>"
                                class="d-block text-decoration-none text-body-emphasis text-truncate rounded px-1 mb-1 border bg-body-secondary-subtle"
                                style="font-size: 0.65rem; line-height: 1.2;"
-                               title="<?= htmlspecialchars($cls['CourseName']) ?> (<?= htmlspecialchars($cls['start_time']) ?>&ndash;<?= htmlspecialchars($cls['end_time']) ?>)">
+                               title="<?= htmlspecialchars($cls['course_name']) ?> (<?= htmlspecialchars($cls['start_time']) ?>&ndash;<?= htmlspecialchars($cls['end_time']) ?>)">
                                 <span class="text-body-secondary"><?= htmlspecialchars(substr($cls['start_time'], 0, 5)) ?></span>
-                                    <?= htmlspecialchars($cls['CourseShort'] ?: mb_strimwidth($cls['CourseName'], 0, 12, '…')) ?>
+                                    <?= htmlspecialchars($cls['course_short'] ?: mb_strimwidth($cls['course_name'], 0, 12, '…')) ?>
                             </a>
                                 <?php endforeach;
                             endforeach;

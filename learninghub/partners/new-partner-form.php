@@ -2,13 +2,23 @@
 require_once __DIR__ . '/../includes/auth.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
-$currentUser = hubGetCurrentUser();
+$currentUser = hubGetAuthenticatedIdir();
 $message = '';
 $messageType = '';
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     hubRequireCSRF();
+
+    // Rate limit: max 3 submissions per session per hour
+    $now = time();
+    $submissions = $_SESSION['partner_form_submissions'] ?? [];
+    $submissions = array_filter($submissions, fn($t) => $t > $now - 3600);
+    if (count($submissions) >= 3) {
+        $message = 'Too many submissions. Please try again later.';
+        $messageType = 'warning';
+        goto render;
+    }
 
     $name = sanitizeText($_POST['name'] ?? '');
     $description = sanitizeText($_POST['description'] ?? '');
@@ -61,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Add the primary contact
             $stmt = $db->prepare("
                 INSERT INTO partner_contacts (partner_id, name, email, idir, person_id, title, added_at)
-                VALUES (:partner_id, :name, :email, :idir, (SELECT id FROM people WHERE IDIR = :idir_lookup COLLATE NOCASE), :title, :added_at)
+                VALUES (:partner_id, :name, :email, :idir, (SELECT id FROM people WHERE idir = :idir_lookup COLLATE NOCASE), :title, :added_at)
             ");
             $stmt->execute([
                 ':partner_id' => $newPartnerId,
@@ -85,6 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'admin_url' => APP_BASE_PATH . '/partners/?view=' . $newPartnerId,
             ]);
 
+            $submissions[] = $now;
+            $_SESSION['partner_form_submissions'] = $submissions;
+
             $message = 'Thank you for your partnership request. We will review it and get back to you as soon as possible.';
             $messageType = 'success';
         } catch (PDOException $e) {
@@ -99,6 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+render:
 // Pre-fill contact info for current user (unless POST data exists)
 $contactPrefill = null;
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
@@ -118,16 +132,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
         ];
     } else {
         // Fast: check people table
-        $pStmt = $db->prepare("SELECT Name, preferred_name, last_name, Email, Title FROM people WHERE LOWER(IDIR) = LOWER(?) LIMIT 1");
+        $pStmt = $db->prepare("SELECT name, preferred_name, last_name, email, title FROM people WHERE LOWER(idir) = LOWER(?) LIMIT 1");
         $pStmt->execute([$currentUser]);
         $person = $pStmt->fetch(PDO::FETCH_ASSOC);
 
         if ($person) {
             $contactPrefill = [
                 'name' => displayName($person),
-                'email' => $person['Email'] ?? '',
+                'email' => $person['email'] ?? '',
                 'idir' => $currentUser,
-                'title' => $person['Title'] ?? '',
+                'title' => $person['title'] ?? '',
             ];
         } else {
             // Check session for cached API lookup

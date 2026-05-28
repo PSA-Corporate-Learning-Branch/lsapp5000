@@ -286,6 +286,9 @@ function buildCourseArray($course, $categories, $learningPartner, $keywords, $gr
 function writeCsv($filename, $headers, $data)
 {
     $fp = fopen($filename, 'w');
+    if ($fp === false) {
+        throw new RuntimeException("Unable to open file for writing: $filename");
+    }
     fputcsv($fp, $headers, ',', '"', '\\');
     foreach ($data as $fields) {
         fputcsv($fp, csvSafeRow($fields), ',', '"', '\\');

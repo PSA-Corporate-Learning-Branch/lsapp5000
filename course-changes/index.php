@@ -46,7 +46,7 @@ $conditions = [];
 $params = [];
 
 if ($search) {
-    $conditions[] = "(c.CourseName LIKE :search OR cc.changeid LIKE :search OR cc.description LIKE :search OR cc.created_by LIKE :search)";
+    $conditions[] = "(c.course_name LIKE :search OR cc.changeid LIKE :search OR cc.description LIKE :search OR cc.created_by LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -100,7 +100,7 @@ if (!in_array($sortOrder, $validSorts)) {
     $sortOrder = 'created';
 }
 $orderBy = match ($sortOrder) {
-    'course' => "c.CourseName $sqlDir, cc.date_created DESC",
+    'course' => "c.course_name $sqlDir, cc.date_created DESC",
     'category' => "cc.category $sqlDir, cc.date_created DESC",
     'scope' => "CASE cc.scope WHEN 'Major' THEN 1 WHEN 'Moderate' THEN 2 WHEN 'Minor' THEN 3 ELSE 4 END " . ($sortDir === 'desc' ? 'DESC' : 'ASC') . ", cc.date_created DESC",
     'progress' => "CASE cc.progress WHEN 'Not Started' THEN 1 WHEN 'In Progress' THEN 2 WHEN 'In Review' THEN 3 WHEN 'Ready to Publish' THEN 4 WHEN 'Closed' THEN 5 ELSE 6 END " . ($sortDir === 'desc' ? 'DESC' : 'ASC') . ", cc.date_created DESC",
@@ -111,9 +111,9 @@ $orderBy = match ($sortOrder) {
 $query = "
     SELECT
         cc.*,
-        c.CourseName
+        c.course_name
     FROM courses_changes cc
-    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     $whereClause
     ORDER BY $orderBy
 ";
@@ -319,9 +319,9 @@ include __DIR__ . '/../includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ($request['CourseName']) : ?>
+                                            <?php if ($request['course_name']) : ?>
                                                 <a href="../course.php?id=<?= htmlspecialchars($request['courseid']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($request['CourseName']) ?>
+                                                    <?= htmlspecialchars($request['course_name']) ?>
                                                 </a>
                                             <?php else : ?>
                                                 <span class="text-body-secondary">Unknown Course</span>

@@ -18,30 +18,30 @@ if ($isTaxHtmx || $isCalHtmx) {
 $base = APP_BASE_PATH;
 
 // Active / inactive course counts
-$activeCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
-$inactiveCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status != 'Active'")->fetchColumn();
-$hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active' AND hub_published = 1")->fetchColumn();
+$activeCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'Active'")->fetchColumn();
+$inactiveCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status != 'Active'")->fetchColumn();
+$hubCoursesCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'Active' AND hub_published = 1")->fetchColumn();
 
-// Upcoming classes (StartDate >= today)
+// Upcoming classes (start_date >= today)
 $upcomingClassesTotal = $db->query("
-    SELECT COUNT(*) FROM classes WHERE StartDate >= date('now')
+    SELECT COUNT(*) FROM classes WHERE start_date >= date('now')
 ")->fetchColumn();
 
 // Upcoming classes in next 30 days
 $upcomingClasses30 = $db->query("
     SELECT COUNT(*) FROM classes
-    WHERE StartDate >= date('now') AND StartDate <= date('now', '+30 days')
+    WHERE start_date >= date('now') AND start_date <= date('now', '+30 days')
 ")->fetchColumn();
 
 // People / instructors
-$peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE Status = 'Active'")->fetchColumn();
+$peopleCount = $db->query("SELECT COUNT(*) FROM people WHERE status = 'Active'")->fetchColumn();
 $instructorsCount = $db->query("SELECT COUNT(DISTINCT person_id) FROM courses_people")->fetchColumn();
 
 // Teams with member counts and descriptions
 $teamsList = $db->query("
-    SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.IDIR) as member_count
+    SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.idir) as member_count
     FROM teams t
-    LEFT JOIN people p ON p.Role = t.id AND p.Status = 'Active'
+    LEFT JOIN people p ON p.role = t.id AND p.status = 'Active'
     WHERE t.is_branch = 1
     GROUP BY t.id
     ORDER BY t.sort_order
@@ -51,62 +51,62 @@ $teamsList = $db->query("
 $teamDirectorsMap = [];
 $executiveDirector = null;
 $dirStmt = $db->query("
-    SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image, p.Role, p.Director
+    SELECT p.idir, p.name, p.preferred_name, p.last_name, p.title, p.profile_image, p.role, p.director
     FROM people p
-    INNER JOIN teams t ON p.Role = t.id AND t.is_branch = 1
-    WHERE p.Status = 'Active'
-      AND (p.Director IN ('Director', 'Executive Director') OR p.Director LIKE 'Expanded Leadership%')
-    ORDER BY p.Director DESC, p.Name ASC
+    INNER JOIN teams t ON p.role = t.id AND t.is_branch = 1
+    WHERE p.status = 'Active'
+      AND (p.director IN ('Director', 'Executive Director') OR p.director LIKE 'Expanded Leadership%')
+    ORDER BY p.director DESC, p.name ASC
 ");
 foreach ($dirStmt as $d) {
-    if ($d['Director'] === 'Executive Director') {
+    if ($d['director'] === 'Executive Director') {
         $executiveDirector = $d;
     }
-    $teamDirectorsMap[$d['Role']][] = $d;
+    $teamDirectorsMap[$d['role']][] = $d;
 }
 
 // Topics with active course counts
 $topicsList = $db->query("
-    SELECT t.name, t.description, COUNT(c.CourseID) as course_count
+    SELECT t.name, t.description, COUNT(c.course_id) as course_count
     FROM topics t
-    LEFT JOIN courses c ON c.topic_id = t.id AND c.Status = 'Active'
+    LEFT JOIN courses c ON c.topic_id = t.id AND c.status = 'Active'
     GROUP BY t.id, t.name
     ORDER BY t.display_order, t.name
 ")->fetchAll();
 
 // Audiences with active course counts
 $audiencesList = $db->query("
-    SELECT a.name, a.description, COUNT(c.CourseID) as course_count
+    SELECT a.name, a.description, COUNT(c.course_id) as course_count
     FROM audiences a
-    LEFT JOIN courses c ON c.audience_id = a.id AND c.Status = 'Active'
+    LEFT JOIN courses c ON c.audience_id = a.id AND c.status = 'Active'
     GROUP BY a.id, a.name
     ORDER BY a.display_order, a.name
 ")->fetchAll();
 
 // Delivery methods with active course counts
 $deliveryMethodsList = $db->query("
-    SELECT dm.name, dm.description, COUNT(c.CourseID) as course_count
+    SELECT dm.name, dm.description, COUNT(c.course_id) as course_count
     FROM delivery_methods dm
-    LEFT JOIN courses c ON c.delivery_method_id = dm.id AND c.Status = 'Active'
+    LEFT JOIN courses c ON c.delivery_method_id = dm.id AND c.status = 'Active'
     GROUP BY dm.id, dm.name
     ORDER BY dm.display_order, dm.name
 ")->fetchAll();
 
 // Partners with active course counts (include id for linking)
 $partnersList = $db->query("
-    SELECT p.id, p.name, p.description, COUNT(c.CourseID) as course_count
+    SELECT p.id, p.name, p.description, COUNT(c.course_id) as course_count
     FROM partners p
-    LEFT JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active'
+    LEFT JOIN courses c ON c.learninghub_partner_id = p.id AND c.status = 'Active'
     WHERE p.status = 'active' AND p.name != 'Unknown'
     GROUP BY p.id, p.name
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
 
-// Platforms with active course counts (courses.Platform stores name, not id)
+// Platforms with active course counts (courses.platform stores name, not id)
 $platformsList = $db->query("
-    SELECT p.id, p.name, p.description, p.link, COUNT(c.CourseID) as course_count
+    SELECT p.id, p.name, p.description, p.link, COUNT(c.course_id) as course_count
     FROM platforms p
-    INNER JOIN courses c ON c.Platform = p.name AND c.Status = 'Active'
+    INNER JOIN courses c ON c.platform = p.name AND c.status = 'Active'
     GROUP BY p.id, p.name
     HAVING course_count > 0
     ORDER BY course_count DESC, p.name
@@ -115,9 +115,9 @@ $platformsList = $db->query("
 // Card counts for platform and feature sections (single query)
 $cardCounts = $db->query("
     SELECT
-        SUM(CASE WHEN hub_published = 1 AND Status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
-        SUM(CASE WHEN Platform = 'PSA Learning System' AND Status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
-        SUM(CASE WHEN isMoodle = 1 AND Status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
+        SUM(CASE WHEN hub_published = 1 AND status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
+        SUM(CASE WHEN platform = 'PSA Learning System' AND status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
+        SUM(CASE WHEN is_moodle = 1 AND status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
     FROM courses
 ")->fetch();
 $reviewCount = (int)$db->query("SELECT COUNT(*) FROM resource_reviews")->fetchColumn();
@@ -136,7 +136,7 @@ $courseTeamRoles = $db->query("
     SELECT ctr.name, ctr.description, ctr.importance, ctr.sort_order,
            COUNT(DISTINCT cp.person_id) as people_count
     FROM course_team_roles ctr
-    LEFT JOIN courses_people cp ON cp.Role = ctr.name
+    LEFT JOIN courses_people cp ON cp.role = ctr.name
     GROUP BY ctr.id
     HAVING people_count > 0
     ORDER BY ctr.sort_order
@@ -157,21 +157,21 @@ for ($d = 0; $d < 5; $d++) {
 }
 
 $calClasses = $db->prepare("
-    SELECT cl.ClassID, cl.CourseName, cl.StartDate, cl.EndDate, cl.StartTime, cl.EndTime,
-           cl.VenueName, cl.VenueCity, cl.DeliveryMethod, cl.WebinarLink, cl.Enrolled
+    SELECT cl.class_id, cl.course_name, cl.start_date, cl.end_date, cl.start_time, cl.end_time,
+           cl.venue_name, cl.venue_city, cl.delivery_method, cl.webinar_link, cl.enrolled
     FROM classes cl
-    WHERE cl.StartDate <= ?
-      AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= ?
-      AND cl.DeliveryMethod IN ('Webinar', 'Blended', 'Classroom')
-      AND cl.Status = 'Active'
-    ORDER BY cl.StartDate, cl.StartTime
+    WHERE cl.start_date <= ?
+      AND COALESCE(NULLIF(cl.end_date, ''), cl.start_date) >= ?
+      AND cl.delivery_method IN ('Webinar', 'Blended', 'Classroom')
+      AND cl.status = 'Active'
+    ORDER BY cl.start_date, cl.start_time
 ");
 $calClasses->execute([$calWeekEnd, $calWeekStart]);
 $calClassRows = $calClasses->fetchAll();
 
 $calClassesByDay = [];
 foreach ($calClassRows as $c) {
-    foreach (classDatesWithinRange($c['StartDate'] ?? null, $c['EndDate'] ?? null, $calWeekStart, $calWeekEnd) as $date) {
+    foreach (classDatesWithinRange($c['start_date'] ?? null, $c['end_date'] ?? null, $calWeekStart, $calWeekEnd) as $date) {
         $calClassesByDay[$date][] = $c;
     }
 }
@@ -179,7 +179,7 @@ foreach ($calClassRows as $c) {
 $calHolidays = getHolidays($db, $calWeekStart, $calWeekEnd);
 
 $currentUser = getCurrentUser();
-$calShowTimeOff = canViewTeamCalendar($db, $currentUser['IDIR']);
+$calShowTimeOff = canViewTeamCalendar($db, $currentUser['idir']);
 $calLeaveByPerson = [];
 $calFlexByPerson = [];
 $calPeople = [];
@@ -195,7 +195,7 @@ if ($calShowTimeOff) {
         if (!empty($p['flex_schedule'])) {
             foreach ($calWeekDays as $wd) {
                 if (isFlexDay($wd, $p['flex_schedule'])) {
-                    $calFlexByPerson[$p['IDIR']][$wd] = true;
+                    $calFlexByPerson[$p['idir']][$wd] = true;
                 }
             }
         }
@@ -204,14 +204,14 @@ if ($calShowTimeOff) {
 
 // Facilitated classes volume — last 12 months
 $fcRaw = $db->query("
-    SELECT strftime('%Y-%m', c.StartDate) as month, COUNT(DISTINCT c.ClassID) as class_count
+    SELECT strftime('%Y-%m', c.start_date) as month, COUNT(DISTINCT c.class_id) as class_count
     FROM classes c
-    JOIN classes_people cp ON cp.ClassID = c.ClassID
-    WHERE cp.Role = 'Facilitator' AND cp.ended_at IS NULL
-      AND c.Status IN ('Active', 'Closed')
-      AND c.StartDate >= date('now', '-11 months', 'start of month')
-      AND c.StartDate < date('now', '+1 month', 'start of month')
-    GROUP BY strftime('%Y-%m', c.StartDate)
+    JOIN classes_people cp ON cp.class_id = c.class_id
+    WHERE cp.role = 'Facilitator' AND cp.ended_at IS NULL
+      AND c.status IN ('Active', 'Closed')
+      AND c.start_date >= date('now', '-11 months', 'start of month')
+      AND c.start_date < date('now', '+1 month', 'start of month')
+    GROUP BY strftime('%Y-%m', c.start_date)
     ORDER BY month
 ")->fetchAll();
 
@@ -233,12 +233,12 @@ $fcTotal = array_sum($fcValues);
 
 // Service request volume — last 12 months
 $srRaw = $db->query("
-    SELECT substr(DateRequested, 1, 7) as month, COUNT(*) as request_count
+    SELECT substr(date_requested, 1, 7) as month, COUNT(*) as request_count
     FROM classes_changes
-    WHERE DateRequested IS NOT NULL AND DateRequested != ''
-    AND DateRequested >= date('now', '-11 months', 'start of month')
-    AND DateRequested < date('now', '+1 month', 'start of month')
-    GROUP BY substr(DateRequested, 1, 7)
+    WHERE date_requested IS NOT NULL AND date_requested != ''
+    AND date_requested >= date('now', '-11 months', 'start of month')
+    AND date_requested < date('now', '+1 month', 'start of month')
+    GROUP BY substr(date_requested, 1, 7)
     ORDER BY month
 ")->fetchAll();
 
@@ -260,13 +260,13 @@ $srTotal = array_sum($srValues);
 
 // Top GitHub contributors
 $topContributors = $db->query("
-    SELECT IDIR, Name, preferred_name, last_name, Title, profile_image, github_handle,
+    SELECT idir, name, preferred_name, last_name, title, profile_image, github_handle,
            github_commits, github_prs, github_issues,
            (github_commits + github_prs + github_issues) as total_activity
     FROM people
     WHERE github_handle IS NOT NULL AND github_handle != ''
     AND github_commits + github_prs + github_issues > 0
-    AND Status = 'Active'
+    AND status = 'Active'
     ORDER BY total_activity DESC
     LIMIT 3
 ")->fetchAll(PDO::FETCH_ASSOC);
@@ -279,12 +279,12 @@ $dashboardRoles = [
     'Developer' => ['icon' => 'bi-code-slash', 'color' => 'success'],
 ];
 $topByRoleStmt = $db->prepare("
-    SELECT p.IDIR, p.Name, p.preferred_name, p.last_name, p.Title, p.profile_image,
+    SELECT p.idir, p.name, p.preferred_name, p.last_name, p.title, p.profile_image,
            COUNT(*) as course_count
     FROM courses_people cp
     JOIN people p ON p.id = cp.person_id
-    JOIN courses c ON cp.CourseID = c.CourseID
-    WHERE cp.Role = ? AND p.Status = 'Active' AND c.Status = 'Active'
+    JOIN courses c ON cp.course_id = c.course_id
+    WHERE cp.role = ? AND p.status = 'Active' AND c.status = 'Active'
     AND cp.ended_at IS NULL
     GROUP BY cp.person_id
     ORDER BY course_count DESC
@@ -335,8 +335,8 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         foreach ($calWeekDays as $wd) {
             $awayCount = 0;
             foreach ($calPeople as $p) {
-                $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
-                $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
+                $hasLeave = !empty($calLeaveByPerson[$p['idir']][$wd]);
+                $hasFlex = !empty($calFlexByPerson[$p['idir']][$wd]);
                 if ($hasLeave || $hasFlex) {
                     $awayCount++;
                 }
@@ -410,27 +410,27 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                     <div class="text-center text-body-secondary small py-3">Holiday</div>
                                 <?php endif; ?>
                                 <?php foreach ($dayClasses as $cl) :
-                                    $dmIcon = match ($cl['DeliveryMethod']) {
+                                    $dmIcon = match ($cl['delivery_method']) {
                                         'Webinar' => 'bi-camera-video',
                                         'Classroom' => 'bi-building',
                                         'Blended' => 'bi-layers',
                                         default => 'bi-calendar-event',
                                     };
-                                    $dmColor = match ($cl['DeliveryMethod']) {
+                                    $dmColor = match ($cl['delivery_method']) {
                                         'Webinar' => 'primary',
                                         'Classroom' => 'success',
                                         'Blended' => 'info',
                                         default => 'secondary',
                                     };
                                     $location = classLocation($cl); ?>
-                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>"
+                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>"
                                        class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-2 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
                                         <div class="d-flex align-items-center gap-2">
                                             <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 1.4rem;" aria-hidden="true"></i>
                                             <div style="min-width: 0;">
-                                                <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['CourseName'] ?? 'Unknown') ?></div>
-                                                <?php if (!empty($cl['StartTime'])) : ?>
-                                                    <div class="text-body-secondary" style="font-size: 0.65rem;"><?= htmlspecialchars($cl['StartTime']) ?><?= !empty($cl['EndTime']) ? '–' . htmlspecialchars($cl['EndTime']) : '' ?></div>
+                                                <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['course_name'] ?? 'Unknown') ?></div>
+                                                <?php if (!empty($cl['start_time'])) : ?>
+                                                    <div class="text-body-secondary" style="font-size: 0.65rem;"><?= htmlspecialchars($cl['start_time']) ?><?= !empty($cl['end_time']) ? '–' . htmlspecialchars($cl['end_time']) : '' ?></div>
                                                 <?php endif; ?>
                                                 <?php if ($location) : ?>
                                                     <div class="text-body-secondary text-truncate" style="font-size: 0.65rem;"><?= htmlspecialchars($location) ?></div>
@@ -456,8 +456,8 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                             $holiday = $calHolidays[$wd] ?? null;
                             $dayAwayPeople = [];
                             foreach ($calPeople as $p) {
-                                $hasLeave = !empty($calLeaveByPerson[$p['IDIR']][$wd]);
-                                $hasFlex = !empty($calFlexByPerson[$p['IDIR']][$wd]);
+                                $hasLeave = !empty($calLeaveByPerson[$p['idir']][$wd]);
+                                $hasFlex = !empty($calFlexByPerson[$p['idir']][$wd]);
                                 if ($hasLeave || $hasFlex) {
                                     $dayAwayPeople[] = $p;
                                 }
@@ -471,7 +471,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                 <?php else : ?>
                                     <?php foreach ($dayAwayPeople as $awayPerson) : ?>
                                         <div class="text-truncate" style="font-size: 0.7rem;">
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(shortName($awayPerson)) ?></a>
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(shortName($awayPerson)) ?></a>
                                         </div>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -512,8 +512,8 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     // Count collaborators (active people not on a branch team)
     $collaboratorCount = (int)$db->query("
         SELECT COUNT(*) FROM people
-        WHERE Status = 'Active'
-        AND (Role IS NULL OR Role = '' OR Role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
+        WHERE status = 'Active'
+        AND (role IS NULL OR role = '' OR role NOT IN (SELECT id FROM teams WHERE is_branch = 1))
     ")->fetchColumn();
 
     ?>
@@ -524,9 +524,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <div class="card h-100 bg-body-tertiary">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center gap-4">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                             <?php if (!empty($executiveDirector['profile_image'])) : ?>
-                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['IDIR']) ?>"
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($executiveDirector['idir']) ?>"
                                      alt="<?= htmlspecialchars(displayName($executiveDirector)) ?>"
                                      class="rounded-circle" width="96" height="96" style="object-fit: cover;">
                             <?php else : ?>
@@ -536,10 +536,10 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         <div>
                             <span class="badge bg-secondary-subtle text-body-emphasis fs-6 mb-1">Executive Director</span>
                             <h2 class="h5 mb-0">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['IDIR']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($executiveDirector['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($executiveDirector)) ?></a>
                             </h2>
-                            <?php if ($executiveDirector['Title']) : ?>
-                                <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['Title']) ?></div>
+                            <?php if ($executiveDirector['title']) : ?>
+                                <div class="text-body-secondary"><?= htmlspecialchars($executiveDirector['title']) ?></div>
                             <?php endif; ?>
                             <div class="text-body-secondary small mt-1">Corporate Learning Branch</div>
                         </div>
@@ -557,7 +557,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             } ?>
             <?php $directors = $teamDirectorsMap[$team['id']] ?? [];
             if ($executiveDirector) {
-                $directors = array_filter($directors, fn($m) => $m['IDIR'] !== $executiveDirector['IDIR']);
+                $directors = array_filter($directors, fn($m) => $m['idir'] !== $executiveDirector['idir']);
             }
             ?>
             <div class="col-xl-4 col-md-6">
@@ -574,9 +574,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         <?php endif; ?>
                         <?php foreach ($directors as $d) : ?>
                             <div class="d-flex align-items-center gap-2 mt-3">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($d['idir']) ?>" aria-label="<?= htmlspecialchars(displayName($d)) ?>">
                                     <?php if (!empty($d['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['IDIR']) ?>"
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($d['idir']) ?>"
                                              alt="<?= htmlspecialchars(displayName($d)) ?>"
                                              class="rounded-circle" width="44" height="44" style="object-fit: cover;">
                                     <?php else : ?>
@@ -584,9 +584,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                     <?php endif; ?>
                                 </a>
                                 <div>
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['IDIR']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
-                                    <?php if (!empty($d['Title'])) : ?>
-                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['Title']) ?></div>
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($d['idir']) ?>" class="text-decoration-none fw-semibold small"><?= htmlspecialchars(displayName($d)) ?></a>
+                                    <?php if (!empty($d['title'])) : ?>
+                                        <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($d['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -638,9 +638,9 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
 
     <?php
     $topPartners = $db->query("
-        SELECT p.id, p.name, p.description, COUNT(c.CourseID) as course_count
+        SELECT p.id, p.name, p.description, COUNT(c.course_id) as course_count
         FROM partners p
-        JOIN courses c ON c.LearningHubPartner = p.id AND c.Status = 'Active' AND c.hub_published = 1
+        JOIN courses c ON c.learninghub_partner_id = p.id AND c.status = 'Active' AND c.hub_published = 1
         WHERE p.status = 'active' AND p.name != 'Unknown' AND p.name != 'PSA Corporate Learning Branch'
         GROUP BY p.id
         ORDER BY course_count DESC
@@ -884,54 +884,55 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
     <!-- Top Facilitators -->
     <?php
     $topFacilitators = $db->query("
-        SELECT p.IDIR, COUNT(DISTINCT cp.ClassID) AS class_count
+        SELECT p.idir, COUNT(DISTINCT cp.class_id) AS class_count
         FROM classes_people cp
         JOIN people p ON p.id = cp.person_id
-        JOIN classes c ON c.ClassID = cp.ClassID
-        WHERE cp.Role = 'Facilitator'
+        JOIN classes c ON c.class_id = cp.class_id
+        WHERE cp.role = 'Facilitator'
           AND cp.ended_at IS NULL
-          AND c.Status IN ('Active', 'Closed')
-          AND c.StartDate >= date('now', '-12 months')
-        GROUP BY p.IDIR
+          AND c.status IN ('Active', 'Closed')
+          AND c.start_date >= date('now', '-12 months')
+        GROUP BY p.idir
         ORDER BY class_count DESC
         LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $topFacil = [];
     foreach ($topFacilitators as $row) {
-        $topFacil[$row['IDIR']] = (int)$row['class_count'];
+        $topFacil[$row['idir']] = (int)$row['class_count'];
     }
 
     $topFacilPeople = [];
     if (!empty($topFacil)) {
         $idirList = array_keys($topFacil);
         $ph = implode(',', array_fill(0, count($idirList), '?'));
-        $pfStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
+        $pfStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE idir IN ($ph)");
         $pfStmt->execute($idirList);
         foreach ($pfStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $topFacilPeople[$p['IDIR']] = $p;
+            $topFacilPeople[$p['idir']] = $p;
         }
     }
     ?>
     <?php
     $topAdmins = $db->query("
-        SELECT CompletedBy, COUNT(*) as request_count
-        FROM classes_changes
-        WHERE CompletedBy IS NOT NULL AND CompletedBy != ''
-        AND DateRequested >= date('now', '-12 months')
-        GROUP BY CompletedBy
+        SELECT p.idir AS completed_by_idir, COUNT(*) as request_count
+        FROM classes_changes cc
+        JOIN people p ON p.id = cc.completed_by_person_id
+        WHERE cc.completed_by_person_id IS NOT NULL
+        AND cc.date_requested >= date('now', '-12 months')
+        GROUP BY p.idir
         ORDER BY request_count DESC
         LIMIT 3
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $topAdminPeople = [];
     if (!empty($topAdmins)) {
-        $adminIdirs = array_column($topAdmins, 'CompletedBy');
+        $adminIdirs = array_column($topAdmins, 'completed_by_idir');
         $ph = implode(',', array_fill(0, count($adminIdirs), '?'));
-        $paStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR IN ($ph)");
+        $paStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE idir IN ($ph)");
         $paStmt->execute($adminIdirs);
         foreach ($paStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $topAdminPeople[$p['IDIR']] = $p;
+            $topAdminPeople[$p['idir']] = $p;
         }
     }
 
@@ -1077,7 +1078,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                     <div class="row g-3">
                     <?php $rank = 0; foreach ($topAdmins as $admin) :
                         $rank++;
-                        $aIdir = $admin['CompletedBy'];
+                        $aIdir = $admin['completed_by_idir'];
                         $aCount = (int)$admin['request_count'];
                         $ap = $topAdminPeople[$aIdir] ?? null;
                         if (!$ap) {
@@ -1154,13 +1155,13 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         };
     ?>
                     <div class="col">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($contrib['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($contrib['idir']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
                                     1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
                                                               } ?></sup></div>
                                 <?php if (!empty($contrib['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contrib['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contrib['idir']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>
                                     <div class="mb-1"><?= profilePlaceholder(displayName($contrib), 48) ?></div>
                                 <?php endif; ?>
@@ -1201,13 +1202,13 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                         };
     ?>
                     <div class="col">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
                             <div class="card-body text-center py-3 d-flex flex-column align-items-center justify-content-end">
                                 <div class="rounded-circle bg-<?= $medalColor ?>-subtle text-<?= $medalColor ?>-emphasis d-inline-flex align-items-center justify-content-center fw-bold mb-1" style="width: 2rem; height: 2rem;"><?= $rank ?><sup class="ms-0" style="font-size: 0.55em;"><?= match ($rank) {
                                     1 => 'st', 2 => 'nd', 3 => 'rd', default => 'th'
                                                               } ?></sup></div>
                                 <?php if (!empty($person['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['IDIR']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($person['idir']) ?>" alt="" class="rounded-circle mb-1" width="48" height="48" style="object-fit: cover;">
                                 <?php else : ?>
                                     <div class="mb-1"><?= profilePlaceholder(displayName($person), 48) ?></div>
                                 <?php endif; ?>

@@ -6,6 +6,8 @@ Assessment documents are organized by theme:
 
 - [API Architecture](overall-technical/api-architecture.md)
 - [Current-State Technical Assessment](overall-technical/current-state-technical-assessment-2026-04-10.md)
+- [Database Normalization Review (2026-05-10)](overall-technical/database-normalization-review-2026-05-10.md)
+- [Database Normalization Review — Addendum (2026-05-19)](overall-technical/database-normalization-review-addendum-2026-05-19.md)
 - [Development Challenges](overall-technical/development-challenges.md)
 - [Framework Assessment](overall-technical/framework-assessment.md)
 - [Independent Technical Assessment](overall-technical/independent-technical-assessment-2026-04-09.md)
@@ -39,6 +41,7 @@ Assessment documents are organized by theme:
 - [ELM XML Import Plan](features-and-workflows/elm-xml-import-plan.md)
 - [Learning Inventory Content Indexing Plan](features-and-workflows/learning-inventory-content-indexing-plan.md)
 - [Learning Folder Report](features-and-workflows/learning_folder_report.md)
+- [Surveys Sub-App Assessment (2026-05-27)](features-and-workflows/surveys-subapp-assessment-2026-05-27.md)
 - [Vacation Calendar Subapp Assessment](features-and-workflows/vacation-calendar-subapp-assessment-2026-04-10.md)
 
 ## Operations and Infrastructure

@@ -17,13 +17,13 @@ if ($action === 'create') {
     $courseFallback = null;
     if ($courseId) {
         $stmt = $db->prepare("
-            SELECT c.CourseName, t.name AS Topics, a.name AS Audience, dm.name AS Method, p.name as PartnerName
+            SELECT c.course_name, t.name AS topic, a.name AS audience, dm.name AS method, p.name as partner_name
             FROM courses c
-            LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             LEFT JOIN audiences a ON a.id = c.audience_id
             LEFT JOIN topics t ON t.id = c.topic_id
-            WHERE c.CourseID = ?
+            WHERE c.course_id = ?
         ");
         $stmt->execute([$courseId]);
         $courseFallback = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -31,7 +31,7 @@ if ($action === 'create') {
 
     $resourceName = sanitizeText($_POST['resource_name'] ?? '');
     if (!$resourceName && $courseFallback) {
-        $resourceName = $courseFallback['CourseName'] ?? 'Untitled';
+        $resourceName = $courseFallback['course_name'] ?? 'Untitled';
     }
     if (!$resourceName) {
         $_SESSION['review_error'] = 'Resource name is required.';
@@ -86,11 +86,11 @@ if ($action === 'create') {
         sanitizeText($_POST['resource_type'] ?? 'Corporate catalog course'),
         $courseId,
         $resourceName,
-        sanitizeText($_POST['resource_owner'] ?? '') ?: ($courseFallback['PartnerName'] ?? null),
-        sanitizeText($_POST['delivery_method'] ?? '') ?: ($courseFallback['Method'] ?? null),
+        sanitizeText($_POST['resource_owner'] ?? '') ?: ($courseFallback['partner_name'] ?? null),
+        sanitizeText($_POST['delivery_method'] ?? '') ?: ($courseFallback['method'] ?? null),
         sanitizeText($_POST['duration'] ?? '') ?: null,
-        sanitizeText($_POST['audience'] ?? '') ?: ($courseFallback['Audience'] ?? null),
-        sanitizeText($_POST['topic'] ?? '') ?: ($courseFallback['Topics'] ?? null),
+        sanitizeText($_POST['audience'] ?? '') ?: ($courseFallback['audience'] ?? null),
+        sanitizeText($_POST['topic'] ?? '') ?: ($courseFallback['topic'] ?? null),
         sanitizeText($_POST['learning_outcomes'] ?? '') ?: null,
         sanitizeText($_POST['notes'] ?? '') ?: null,
         sanitizeText($_POST['measurable_outcomes'] ?? '') ?: null,

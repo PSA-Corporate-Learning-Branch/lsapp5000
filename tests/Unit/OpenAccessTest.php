@@ -38,13 +38,13 @@ class OpenAccessTest extends TestCase
     {
         $this->db->exec("
             UPDATE courses
-            SET OpenAccessOptin = 'Yes',
-                CourseShort = 'Test Course 1',
-                CourseDescription = 'External-friendly description',
-                PreWork = 'https://example.com/prework'
-            WHERE CourseID = 'COURSE001'
+            SET open_access_optin = 1,
+                course_short = 'Test Course 1',
+                course_description = 'External-friendly description',
+                pre_work = 'https://example.com/prework'
+            WHERE course_id = 'COURSE001'
         ");
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'No' WHERE CourseID = 'COURSE002'");
+        $this->db->exec("UPDATE courses SET open_access_optin = 0 WHERE course_id = 'COURSE002'");
 
         $result = publishOpenAccessPages($this->db, $this->publishDir);
 
@@ -60,11 +60,11 @@ class OpenAccessTest extends TestCase
 
     public function testPublishRemovesStaleFilesForCoursesNoLongerOptedIn(): void
     {
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'Yes', CourseShort = 'Test Course 1' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET open_access_optin = 1, course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
         publishOpenAccessPages($this->db, $this->publishDir);
         $this->assertFileExists($this->publishDir . 'test-course-1.php');
 
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'No' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET open_access_optin = 0 WHERE course_id = 'COURSE001'");
         $result = publishOpenAccessPages($this->db, $this->publishDir);
 
         $this->assertSame([], $result['published']);
@@ -75,7 +75,7 @@ class OpenAccessTest extends TestCase
     public function testPublishPreservesIndexPhp(): void
     {
         file_put_contents($this->publishDir . 'index.php', '<?php // landing');
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'No'");
+        $this->db->exec("UPDATE courses SET open_access_optin = 0");
 
         publishOpenAccessPages($this->db, $this->publishDir);
 
@@ -84,7 +84,7 @@ class OpenAccessTest extends TestCase
 
     public function testGeneratedFileRejectsInvalidCodeAndAcceptsValidCode(): void
     {
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'Yes', CourseShort = 'Test Course 1' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET open_access_optin = 1, course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
 
         publishOpenAccessPages($this->db, $this->publishDir);
 
@@ -99,16 +99,31 @@ class OpenAccessTest extends TestCase
         $this->assertStringContainsString('Open Access', $allowed);
     }
 
+    public function testGeneratedFileIncludesSecurityHeaders(): void
+    {
+        $this->db->exec("UPDATE courses SET open_access_optin = 1, course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
+
+        publishOpenAccessPages($this->db, $this->publishDir);
+
+        $source = file_get_contents($this->publishDir . 'test-course-1.php');
+        $this->assertStringContainsString("X-Content-Type-Options: nosniff", $source);
+        $this->assertStringContainsString("X-Frame-Options: DENY", $source);
+        $this->assertStringContainsString("Referrer-Policy:", $source);
+        $this->assertStringContainsString("Content-Security-Policy:", $source);
+        $this->assertStringContainsString("Permissions-Policy:", $source);
+        $this->assertStringContainsString("Strict-Transport-Security:", $source);
+    }
+
     public function testGeneratedFileShowsOnlyFutureActiveClassesAndTodayJoinLinks(): void
     {
         $today = date('Y-m-d');
         $future = date('Y-m-d', strtotime('+7 days'));
         $past = date('Y-m-d', strtotime('-7 days'));
 
-        $this->db->exec("UPDATE courses SET OpenAccessOptin = 'Yes', CourseShort = 'Test Course 1' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET open_access_optin = 1, course_short = 'Test Course 1' WHERE course_id = 'COURSE001'");
         $this->db->exec("
             INSERT INTO classes (
-                ClassID, CourseID, Status, StartDate, StartTime, EndTime, Enrolled, MaxEnroll, WebinarLink, DeliveryMethod
+                class_id, course_id, status, start_date, start_time, end_time, enrolled, max_enroll, webinar_link, delivery_method
             ) VALUES
                 ('OA-TODAY', 'COURSE001', 'Active', '$today', '9:00 AM', '10:00 AM', 5, 20, 'https://teams.microsoft.com/l/meetup-join/today', 'Webinar'),
                 ('OA-FUTURE', 'COURSE001', 'Active', '$future', '1:00 PM', '2:00 PM', 10, 20, 'https://teams.microsoft.com/l/meetup-join/future', 'Webinar'),

@@ -27,9 +27,9 @@ class PeopleApiHelperTest extends TestCase
         require_once __DIR__ . '/../../includes/auth.php';
         require_once __DIR__ . '/../../includes/people_api_helpers.php';
 
-        $this->db->exec("UPDATE people SET role_level = 1, Super = '0' WHERE IDIR = 'TEST002'");
+        $this->db->exec("UPDATE people SET role_level = 1, super = '0' WHERE idir = 'TEST002'");
         $this->db->exec("
-            INSERT INTO people (IDIR, Role, Name, Email, Status, Super, Title, role_level)
+            INSERT INTO people (idir, role, name, email, status, super, title, role_level)
             VALUES ('TESTSUPER', 'Admin', 'Super User', 'super@example.com', 'Active', '1', 'Superadmin', 2)
         ");
     }
@@ -48,23 +48,23 @@ class PeopleApiHelperTest extends TestCase
     private function samplePerson(): array
     {
         return [
-            'IDIR' => 'TEST001',
-            'Name' => 'Test User 1',
+            'idir' => 'TEST001',
+            'name' => 'Test User 1',
             'preferred_name' => 'Tester',
             'first_name' => 'Test',
             'last_name' => 'User',
-            'Email' => 'test1@example.com',
-            'Status' => 'Active',
-            'Title' => 'Instructor',
-            'Role' => 'Instructor',
+            'email' => 'test1@example.com',
+            'status' => 'Active',
+            'title' => 'Instructor',
+            'role' => 'Instructor',
             'team_name' => 'Team Alpha',
-            'Phone' => '555-1111',
-            'Pronouns' => 'they/them',
-            'Colors' => 'blue',
-            'Director' => 'Director Name',
+            'phone' => '555-1111',
+            'pronouns' => 'they/them',
+            'colors' => 'blue',
+            'director' => 'Director Name',
             'role_level' => 2,
-            'Super' => '1',
-            'GUID' => 'GUID-123',
+            'super' => '1',
+            'guid' => 'GUID-123',
             'audit_flag' => 'not_found',
             'last_audited_at' => '2026-04-01 10:00:00',
             'level1_program' => 'Program',
@@ -74,7 +74,7 @@ class PeopleApiHelperTest extends TestCase
             'github_handle' => 'tester',
             'contractor_org' => 'Contractor Inc',
             'profile_image' => 'test.jpg',
-            'iStore' => 'yes',
+            'istore' => 'yes',
             'kepler' => 'yes',
         ];
     }
@@ -84,9 +84,9 @@ class PeopleApiHelperTest extends TestCase
         $_SERVER['REMOTE_USER'] = 'IDIR\\TEST003';
         $filtered = filterPersonForResponse($this->samplePerson(), false);
 
-        $this->assertArrayHasKey('Email', $filtered);
-        $this->assertArrayNotHasKey('Phone', $filtered);
-        $this->assertArrayNotHasKey('GUID', $filtered);
+        $this->assertArrayHasKey('email', $filtered);
+        $this->assertArrayNotHasKey('phone', $filtered);
+        $this->assertArrayNotHasKey('guid', $filtered);
         $this->assertArrayNotHasKey('role_level', $filtered);
         $this->assertArrayNotHasKey('audit_flag', $filtered);
     }
@@ -96,9 +96,9 @@ class PeopleApiHelperTest extends TestCase
         $_SERVER['REMOTE_USER'] = 'IDIR\\TEST001';
         $filtered = filterPersonForResponse($this->samplePerson(), true);
 
-        $this->assertSame('555-1111', $filtered['Phone']);
-        $this->assertSame('they/them', $filtered['Pronouns']);
-        $this->assertArrayNotHasKey('GUID', $filtered);
+        $this->assertSame('555-1111', $filtered['phone']);
+        $this->assertSame('they/them', $filtered['pronouns']);
+        $this->assertArrayNotHasKey('guid', $filtered);
         $this->assertArrayNotHasKey('audit_flag', $filtered);
         $this->assertArrayNotHasKey('role_level', $filtered);
     }
@@ -110,11 +110,11 @@ class PeopleApiHelperTest extends TestCase
 
         $filtered = filterPersonForResponse($this->samplePerson(), true);
 
-        $this->assertSame('Director Name', $filtered['Director']);
+        $this->assertSame('Director Name', $filtered['director']);
         $this->assertSame('Branch', $filtered['level3_branch']);
         $this->assertSame(2, $filtered['role_level']);
-        $this->assertSame('555-1111', $filtered['Phone']);
-        $this->assertArrayNotHasKey('GUID', $filtered);
+        $this->assertSame('555-1111', $filtered['phone']);
+        $this->assertArrayNotHasKey('guid', $filtered);
         $this->assertArrayNotHasKey('audit_flag', $filtered);
     }
 
@@ -125,7 +125,7 @@ class PeopleApiHelperTest extends TestCase
 
         $filtered = filterPersonForResponse($this->samplePerson(), true);
 
-        $this->assertSame('GUID-123', $filtered['GUID']);
+        $this->assertSame('GUID-123', $filtered['guid']);
         $this->assertSame('not_found', $filtered['audit_flag']);
         $this->assertSame('Program', $filtered['level1_program']);
         $this->assertSame('tester', $filtered['github_handle']);

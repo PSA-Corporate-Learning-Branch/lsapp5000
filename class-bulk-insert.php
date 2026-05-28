@@ -14,11 +14,11 @@ if (!$courseId) {
 }
 
 $courseStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, dm.name AS Method, c.MinEnroll, c.MaxEnroll,
-           c.StartTime, c.EndTime, c.ClassDays
+    SELECT c.course_id, c.course_name, dm.name AS method, c.min_enroll, c.max_enroll,
+           c.start_time, c.end_time, c.class_days
     FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-    WHERE c.CourseID = ?
+    WHERE c.course_id = ?
 ");
 $courseStmt->execute([$courseId]);
 $course = $courseStmt->fetch();
@@ -29,23 +29,23 @@ if (!$course) {
 }
 
 $authUser = getCurrentUser();
-$userIdir = $authUser['IDIR'] ?? '';
+$userIdir = $authUser['idir'] ?? '';
 $flashMessage = '';
 $flashType = '';
 
-$deliveryMethod = $course['Method'] ?? '';
+$deliveryMethod = $course['method'] ?? '';
 $isClassroom = $deliveryMethod === 'Classroom' || str_starts_with($deliveryMethod, 'Blended');
 $isOnline = $deliveryMethod !== 'Classroom';
 $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated Pathway';
 
 // Get active people for facilitator datalist
 $peopleStmt = $db->query("
-    SELECT IDIR, Name FROM people
-    WHERE Role IS NOT NULL AND Role != ''
-    ORDER BY Name
+    SELECT idir, name FROM people
+    WHERE role IS NOT NULL AND role != ''
+    ORDER BY name
 ");
 $allPeople = $peopleStmt->fetchAll();
-$idirs = array_column($allPeople, 'IDIR');
+$idirs = array_column($allPeople, 'idir');
 
 // Handle form submission — loop over array fields for bulk insert
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
@@ -53,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     $insertedCount = 0;
 
     if (is_array($dates)) {
-        $now = date('YmdHis');
+        $idPrefix = date('YmdHis');
+        $timestamp = date('Y-m-d H:i:s');
 
         foreach ($dates as $i => $startDate) {
             $startDate = trim($startDate);
@@ -61,10 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 continue;
             }
 
-            $startTime = $_POST['StartTime'][$i] ?? ($course['StartTime'] ?: '08:30');
-            $endTime = $_POST['EndTime'][$i] ?? ($course['EndTime'] ?: '16:30');
-            $minEnroll = (int)($_POST['MinEnroll'][$i] ?? ($course['MinEnroll'] ?: 1));
-            $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['MaxEnroll'] ?: 1000));
+            $startTime = $_POST['StartTime'][$i] ?? ($course['start_time'] ?: '08:30');
+            $endTime = $_POST['EndTime'][$i] ?? ($course['end_time'] ?: '16:30');
+            $minEnroll = (int)($_POST['MinEnroll'][$i] ?? ($course['min_enroll'] ?: 1));
+            $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['max_enroll'] ?: 1000));
             $dedicated = ($_POST['Dedicated'][$i] ?? '') === 'Dedicated' ? 'Dedicated' : 'ELM';
             $webinarLink = trim($_POST['WebinarLink'][$i] ?? '');
             $venueCity = sanitizeText($_POST['VenueCity'][$i] ?? '');
@@ -81,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 $facilitatorsClean = trim($facilitatorsClean . ' ' . str_replace(',', ' ', strip_tags($facilitatorsInput)));
             }
 
-            $classIdNew = $now . '-' . $i;
+            $classIdNew = $idPrefix . '-' . $i;
             $combinedTimes = $startTime . ' - ' . $endTime;
 
             $shipDate = '';
@@ -89,28 +90,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
             $stmt = $db->prepare("
                 INSERT INTO classes
-                    (ClassID, Status, Requested, RequestedBy, Dedicated, CourseID, CourseName,
-                     ItemCode, StartDate, EndDate, Times, MinEnroll, MaxEnroll, ShipDate,
-                     WebinarLink, WebinarDate, CourseDays, Enrolled, ReservedSeats,
-                     PendingApproval, Waitlisted, Dropped, VenueID, VenueName, VenueCity,
-                     VenueAddress, VenuePostalCode, VenueContactName, VenuePhone, VenueEmail,
-                     VenueAttention, RequestNotes, Modified, ModifiedBy, DeliveryMethod,
-                     CourseCategory, ShippingStatus, StartTime, EndTime)
-                VALUES (?, 'Requested', ?, ?, ?, ?, ?,
+                    (class_id, status, requested, requested_by_person_id, dedicated, course_id, course_name,
+                     item_code, start_date, end_date, times, min_enroll, max_enroll, ship_date,
+                     webinar_link, webinar_date, course_days, enrolled, reserved_seats,
+                     pending_approval, waitlisted, dropped, venue_id, venue_name, venue_city,
+                     venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,
+                     venue_attention, request_notes, modified, modified_by_person_id, delivery_method,
+                     shipping_status, start_time, end_time)
+                VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?, ?, ?,
                         '', ?, ?, ?, ?, ?, ?,
                         ?, ?, ?, 0, 0,
                         0, 0, 0, NULL, '', ?,
                         '', '', '', '', '',
-                        '', ?, ?, ?, ?,
-                        ?, ?, ?, ?)
+                        '', ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?,
+                        ?, ?, ?)
             ");
             $stmt->execute([
-                $classIdNew, $now, $userIdir, $dedicated, $courseId, $course['CourseName'],
+                $classIdNew, $timestamp, $userIdir, $dedicated, $courseId, $course['course_name'],
                 $startDate, $startDate, $combinedTimes, $minEnroll, $maxEnroll, $shipDate,
-                $webinarLink, $startDate, $course['ClassDays'] ?: '1',
+                $webinarLink, $startDate, $course['class_days'] ?: '1',
                 $venueCity,
-                $requestNotes, $now, $userIdir, $deliveryMethod,
-                '', $shippingStatus, $startTime, $endTime,
+                $requestNotes, $timestamp, $userIdir, $deliveryMethod,
+                $shippingStatus, $startTime, $endTime,
             ]);
             setClassFacilitators($db, $classIdNew, $facilitatorsClean);
             $insertedCount++;
@@ -136,11 +137,11 @@ if (isset($_GET['msg'])) {
 
 // Get upcoming classes for this course
 $classesStmt = $db->prepare("
-    SELECT ClassID, Status, StartDate, EndDate, Times, VenueCity, Dedicated
+    SELECT class_id, status, start_date, end_date, times, venue_city, dedicated
     FROM classes
-    WHERE CourseID = ?
-      AND (EndDate >= date('now') OR Status = 'Requested')
-    ORDER BY StartDate
+    WHERE course_id = ?
+      AND (end_date >= date('now') OR status = 'Requested')
+    ORDER BY start_date
 ");
 $classesStmt->execute([$courseId]);
 $upcomingClasses = $classesStmt->fetchAll();
@@ -159,23 +160,23 @@ include 'includes/header.php';
                 <?php endif; ?>
                 <?php foreach ($upcomingClasses as $uc) : ?>
                 <div class="my-1 p-2 bg-body-secondary rounded-3">
-                    <?php if ($uc['Status'] === 'Inactive') : ?>
+                    <?php if ($uc['status'] === 'Inactive') : ?>
                         <span class="badge bg-warning text-dark">CANCELLED</span>
                     <?php else : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($uc['Status']) ?></span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($uc['status']) ?></span>
                     <?php endif; ?>
-                    <a href="<?= $base ?>/class.php?id=<?= urlencode($uc['ClassID']) ?>">
-                        <?php if ($uc['StartDate']) : ?>
-                            <?= date('D M j, Y', strtotime($uc['StartDate'])) ?>
+                    <a href="<?= $base ?>/class.php?id=<?= urlencode($uc['class_id']) ?>">
+                        <?php if ($uc['start_date']) : ?>
+                            <?= date('D M j, Y', strtotime($uc['start_date'])) ?>
                         <?php else : ?>
                             <span class="text-warning-emphasis">TBD</span>
                         <?php endif; ?>
                     </a>
-                    <?php if ($uc['Dedicated'] === 'Dedicated') : ?>
+                    <?php if ($uc['dedicated'] === 'Dedicated') : ?>
                         <span class="badge bg-info-subtle text-info-emphasis">Dedicated</span>
                     <?php endif; ?>
-                    <?php if ($uc['VenueCity']) : ?>
-                        <br><small class="text-body-secondary"><?= htmlspecialchars($uc['VenueCity']) ?></small>
+                    <?php if ($uc['venue_city']) : ?>
+                        <br><small class="text-body-secondary"><?= htmlspecialchars($uc['venue_city']) ?></small>
                     <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
@@ -197,7 +198,7 @@ include 'includes/header.php';
                 </nav>
                 <h1>Request New Class Dates<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
                 <h2 class="h4">
-                    <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"><?= htmlspecialchars($course['CourseName']) ?></a>
+                    <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>"><?= htmlspecialchars($course['course_name']) ?></a>
                 </h2>
                 <p class="text-body-secondary mb-4">
                     Delivery method: <?= htmlspecialchars($deliveryMethod ?: 'N/A') ?>
@@ -229,12 +230,12 @@ include 'includes/header.php';
                                 <div class="col-lg-3">
                                     <label for="st-1" class="form-label mb-0">Start time</label>
                                     <input class="form-control" id="st-1" type="time"
-                                           name="StartTime[]" value="<?= htmlspecialchars($course['StartTime'] ?: '08:30') ?>" step="900">
+                                           name="StartTime[]" value="<?= htmlspecialchars($course['start_time'] ?: '08:30') ?>" step="900">
                                 </div>
                                 <div class="col-lg-3">
                                     <label for="et-1" class="form-label mb-0">End time</label>
                                     <input class="form-control" id="et-1" type="time"
-                                           name="EndTime[]" value="<?= htmlspecialchars($course['EndTime'] ?: '16:30') ?>" step="900">
+                                           name="EndTime[]" value="<?= htmlspecialchars($course['end_time'] ?: '16:30') ?>" step="900">
                                 </div>
                                 <?php endif; ?>
                             </div>
@@ -244,12 +245,12 @@ include 'includes/header.php';
                                 <div class="col-lg-2">
                                     <label for="MinEnroll-1" class="form-label mb-0">Min</label>
                                     <input class="form-control" id="MinEnroll-1" type="number"
-                                           name="MinEnroll[]" value="<?= (int)($course['MinEnroll'] ?: 1) ?>">
+                                           name="MinEnroll[]" value="<?= (int)($course['min_enroll'] ?: 1) ?>">
                                 </div>
                                 <div class="col-lg-2">
                                     <label for="MaxEnroll-1" class="form-label mb-0">Max</label>
                                     <input class="form-control" id="MaxEnroll-1" type="number"
-                                           name="MaxEnroll[]" value="<?= (int)($course['MaxEnroll'] ?: 30) ?>">
+                                           name="MaxEnroll[]" value="<?= (int)($course['max_enroll'] ?: 30) ?>">
                                 </div>
                                 <?php endif; ?>
                                 <?php if ($isOnline) : ?>
@@ -323,7 +324,7 @@ include 'includes/header.php';
                                     </div>
                                     <datalist id="people-list">
                                         <?php foreach ($allPeople as $p) : ?>
-                                        <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?></option>
+                                        <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
                                         <?php endforeach; ?>
                                     </datalist>
                                     <input type="hidden" id="Facilitating-1" name="Facilitating[]" value="">

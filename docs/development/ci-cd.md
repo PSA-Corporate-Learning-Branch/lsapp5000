@@ -1,18 +1,57 @@
 # CI/CD and Developer Tooling
 
-All automated checks run via GitHub Actions on push to `main`/`develop` and on pull requests to `main`.
+**This project is local-first.** The checks that used to run on every PR now
+run **only on `main` pushes** as a backstop. Developers run the same checks
+locally via `composer ci` before pushing — and `.githooks/pre-push` enforces
+that automatically once installed.
+
+The rationale is in [Local-First CI](#why-local-first-ci) below. The short
+version: PR checks, post-merge checks, and local checks were all running the
+same scans on the same code, three times. Compute waste, no extra signal.
+
+## Required Setup (One-Time Per Clone)
+
+Install the pre-push hook so `composer ci` runs before every `git push`:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+This is also handled automatically by `./scripts/setup.sh` for new clones.
+
+After this, every `git push` runs lint, PHPStan, security scan, and PHPUnit
+on your laptop first. If any fail, the push is aborted before it leaves the
+machine. Bypass with `git push --no-verify` if you absolutely have to — that
+should be vanishingly rare and ideally always followed by a fix-forward push.
+
+## Running Checks Locally
+
+The umbrella command is `composer ci` — that's what the pre-push hook runs
+and what main's CI is mirroring. Individual commands are below.
+
+```bash
+composer ci                  # The whole bundle (~6–8 min cold)
+```
 
 ## GitHub Workflows
 
 | Workflow | Trigger | What It Does |
 |----------|---------|-------------|
-| **Tests** (`tests.yml`) | Push, PR | Runs PHPUnit across PHP 8.2, 8.3, 8.4 |
-| **Static Analysis** (`static-analysis.yml`) | Push, PR | PHPStan level 5 type checking |
-| **Lint** (`lint.yml`) | Push, PR | PHP CodeSniffer PSR-12 validation |
-| **Security** (`security.yml`) | Push, PR, weekly schedule, manual | Composer audit, secret scanning, OWASP Top 10 checks |
-| **Lighthouse** (`lighthouse.yml`) | Push, PR (PHP file changes) | Lighthouse accessibility audit on 84 seeded UI routes (100% threshold) |
-| **axe-core** (`axe.yml`) | Push, PR (PHP file changes) | WCAG 2.1 AA compliance in both light and dark color modes on 84 seeded UI routes |
-| **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures 50 page screenshots for documentation |
+| **Tests** (`tests.yml`) | Push to `main`, manual | Runs PHPUnit + PHP syntax check |
+| **Static Analysis** (`static-analysis.yml`) | Push to `main`, manual | PHPStan level 5 type checking |
+| **Lint** (`lint.yml`) | Push to `main`, manual | PHP CodeSniffer PSR-12 validation |
+| **Security** (`security.yml`) | Push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
+| **Lighthouse** (`lighthouse.yml`) | Push to `main` (UI file changes), manual | Lighthouse accessibility audit on seeded UI routes (100% threshold) |
+| **axe-core** (`axe.yml`) | Push to `main` (UI file changes), manual | WCAG 2.1 AA compliance in both light and dark color modes |
+| **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures page screenshots for documentation |
+
+Each workflow has `concurrency.cancel-in-progress: true` keyed on workflow +
+ref, so back-to-back pushes auto-cancel older in-flight runs rather than
+holding runners until they get killed mid-job.
+
+**No CI runs on pull requests.** Reviewers see the diff and trust that the
+author's `composer ci` passed (the pre-push hook enforces it). When main
+breaks despite that, the main-push CI is the alert.
 
 ## Running Locally
 
@@ -109,3 +148,37 @@ When adding a new page to the application:
 3. If the page needs test data, add fixtures to `scripts/seed-lighthouse-data.php`
 4. Choose an appropriate `waitFor` selector (`.card`, `.container-fluid`, `form`, etc.)
 5. For long pages, add `maxHeight: 2000` to prevent oversized screenshots
+
+## Why Local-First CI
+
+The traditional pattern — "CI gates every PR, runs again post-merge" — runs
+the same scans 2–3 times on the same code with the same outcome. For this
+project we pay for Actions minutes and the duplication has near-zero signal
+value, so we've opted out:
+
+1. **Local first** — developers run `composer ci` before every push. The
+   `.githooks/pre-push` hook makes this automatic.
+2. **CI as backstop** — main-branch pushes re-run the same checks. If they
+   fail, the alert is that someone bypassed the hook or hit an
+   environment-specific issue. Fix-forward with a follow-up commit.
+3. **Heavy scans on `workflow_dispatch`** — accessibility (axe-core,
+   Lighthouse) and security (Semgrep, Nuclei) can be triggered manually
+   when needed. Security also runs on a weekly schedule.
+
+This is a deliberate departure from the "every PR is gated by CI" norm.
+Trade-offs we accept:
+
+- **Discipline** — bypassing the hook with `--no-verify` pushes unchecked
+  code. Don't do it casually; if you have to, push a follow-up fix
+  immediately after.
+- **Environment drift** — if main passes locally but the CI runner has a
+  different PHP version, package version, or seed data, the main-push CI
+  will catch it after-the-fact. Treat the failure as the regression and
+  fix-forward.
+- **Reviewer trust** — there's no green checkmark on PRs to confirm "tests
+  pass." Reviewers read the diff; authors confirm in the PR description
+  that `composer ci` passed locally.
+
+If the discipline ever breaks down, the simplest reversal is to add
+`pull_request: branches: [ main ]` back to the workflows — the YAML blocks
+were intentionally kept self-contained for this reason.

@@ -111,7 +111,7 @@ $first = $classes[0] ?? null;
 $seriesFacilitators = [];
 if ($seriesId) {
     $facStmt = $db->prepare(
-        "SELECT p.IDIR, sa.role, p.Name AS person_name, p.preferred_name,"
+        "SELECT p.idir, sa.role, p.name AS person_name, p.preferred_name,"
         . " COUNT(*) AS class_count,"
         . " SUM(CASE WHEN sa.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,"
         . " SUM(CASE WHEN sa.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,"
@@ -121,14 +121,14 @@ if ($seriesId) {
         . " JOIN scheduling_classes sc ON sa.scheduling_class_id = sc.id"
         . " WHERE sc.series_id = ?"
         . " GROUP BY sa.person_id, sa.role"
-        . " ORDER BY sa.role, p.Name"
+        . " ORDER BY sa.role, p.name"
     );
     $facStmt->execute([$seriesId]);
     $seriesFacilitators = $facStmt->fetchAll();
 }
 
 $people = $db->query(
-    "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
+    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 $flash = getFlash();
@@ -137,7 +137,7 @@ $messageType = $flash['type'] ?? 'info';
 
 $dayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-$page_title = 'Edit Series — ' . ($first['CourseName'] ?? 'Unknown');
+$page_title = 'Edit Series — ' . ($first['course_name'] ?? 'Unknown');
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -161,7 +161,7 @@ include __DIR__ . '/../includes/header.php';
 
         <div class="col-md-9 p-4">
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <h1 class="mb-2">Edit Series: <?= htmlspecialchars($first['CourseName'] ?? '') ?></h1>
+                <h1 class="mb-2">Edit Series: <?= htmlspecialchars($first['course_name'] ?? '') ?></h1>
                 <p class="text-body-secondary mb-0">
                     <?= (int)count($classes) /* nosemgrep: echoed-request */ ?> classes &middot;
                     <?= htmlspecialchars($first['start_time']) ?>&ndash;<?= htmlspecialchars($first['end_time']) ?> &middot;
@@ -224,7 +224,7 @@ include __DIR__ . '/../includes/header.php';
                                     <?= csrfField() ?>
                                     <input type="hidden" name="series" value="<?= htmlspecialchars($seriesId) ?>">
                                     <input type="hidden" name="action" value="remove_facilitator">
-                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($sf['IDIR']) ?>">
+                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($sf['idir']) ?>">
                                     <input type="hidden" name="facilitator_role" value="<?= htmlspecialchars($sf['role']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove from all classes">
                                         <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove</span>
@@ -251,8 +251,8 @@ include __DIR__ . '/../includes/header.php';
                                    aria-label="Person to assign">
                             <datalist id="people-list">
                                 <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
-                                    <?= htmlspecialchars($p['Name']) ?>
+                                <option value="<?= htmlspecialchars($p['idir']) ?>">
+                                    <?= htmlspecialchars($p['name']) ?>
                                 </option>
                                 <?php endforeach; ?>
                             </datalist>

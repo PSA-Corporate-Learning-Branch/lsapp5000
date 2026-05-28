@@ -12,7 +12,7 @@ if (!$venueId) {
     exit;
 }
 
-$stmt = $db->prepare("SELECT * FROM venues WHERE VenueID = ?");
+$stmt = $db->prepare("SELECT * FROM venues WHERE venue_id = ?");
 $stmt->execute([$venueId]);
 $venue = $stmt->fetch();
 
@@ -23,37 +23,37 @@ if (!$venue) {
 
 // Get upcoming classes at this venue
 $upcomingStmt = $db->prepare("
-    SELECT cl.ClassID, cl.CourseID, c.CourseName, cl.StartDate, cl.EndDate,
-           cl.StartTime, cl.Status, cl.Enrolled, cl.MaxEnroll, cl.DeliveryMethod
+    SELECT cl.class_id, cl.course_id, c.course_name, cl.start_date, cl.end_date,
+           cl.start_time, cl.status, cl.enrolled, cl.max_enroll, cl.delivery_method
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
-    WHERE cl.VenueID = ?
-    AND cl.StartDate >= date('now')
-    ORDER BY cl.StartDate ASC
+    JOIN courses c ON cl.course_id = c.course_id
+    WHERE cl.venue_id = ?
+    AND cl.start_date >= date('now')
+    ORDER BY cl.start_date ASC
 ");
 $upcomingStmt->execute([$venueId]);
 $upcomingClasses = $upcomingStmt->fetchAll();
 
 // Get past classes at this venue (last 12 months)
 $pastStmt = $db->prepare("
-    SELECT cl.ClassID, cl.CourseID, c.CourseName, cl.StartDate, cl.EndDate,
-           cl.Status, cl.Enrolled, cl.MaxEnroll
+    SELECT cl.class_id, cl.course_id, c.course_name, cl.start_date, cl.end_date,
+           cl.status, cl.enrolled, cl.max_enroll
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
-    WHERE cl.VenueID = ?
-    AND cl.StartDate < date('now')
-    AND cl.StartDate >= date('now', '-12 months')
-    ORDER BY cl.StartDate DESC
+    JOIN courses c ON cl.course_id = c.course_id
+    WHERE cl.venue_id = ?
+    AND cl.start_date < date('now')
+    AND cl.start_date >= date('now', '-12 months')
+    ORDER BY cl.start_date DESC
 ");
 $pastStmt->execute([$venueId]);
 $pastClasses = $pastStmt->fetchAll();
 
 // Total class count all time
-$totalClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE VenueID = ?");
+$totalClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE venue_id = ?");
 $totalClasses->execute([$venueId]);
 $totalClassCount = (int)$totalClasses->fetchColumn();
 
-$page_title = htmlspecialchars($venue['VenueName'] ?? 'Venue');
+$page_title = htmlspecialchars($venue['venue_name'] ?? 'Venue');
 include 'includes/header.php';
 ?>
 
@@ -61,7 +61,7 @@ include 'includes/header.php';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/venues.php">Venues</a></li>
-            <li class="breadcrumb-item active"><?= htmlspecialchars($venue['VenueName'] ?? '') ?></li>
+            <li class="breadcrumb-item active"><?= htmlspecialchars($venue['venue_name'] ?? '') ?></li>
         </ol>
     </nav>
 
@@ -73,34 +73,34 @@ include 'includes/header.php';
                     <div class="text-center mb-3">
                         <i class="bi bi-geo-alt-fill fs-1"></i>
                     </div>
-                    <h1 class="h4 card-title text-center"><?= htmlspecialchars($venue['VenueName'] ?? '') ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                    <h1 class="h4 card-title text-center"><?= htmlspecialchars($venue['venue_name'] ?? '') ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
 
                     <hr>
 
                     <dl class="row mb-0">
-                        <?php if ($venue['Address']) : ?>
+                        <?php if ($venue['address']) : ?>
                         <dt class="col-sm-4">Address</dt>
                         <dd class="col-sm-8">
-                            <?= htmlspecialchars($venue['Address'] ?? '') ?>
-                            <?php if ($venue['City'] || $venue['StateProvince'] || $venue['ZIPPostal']) : ?>
-                                <br><?= htmlspecialchars($venue['City'] ?? '') ?><?= $venue['StateProvince'] ? ', ' . htmlspecialchars($venue['StateProvince']) : '' ?> <?= htmlspecialchars($venue['ZIPPostal'] ?? '') ?>
+                            <?= htmlspecialchars($venue['address'] ?? '') ?>
+                            <?php if ($venue['city'] || $venue['state_province'] || $venue['zip_postal']) : ?>
+                                <br><?= htmlspecialchars($venue['city'] ?? '') ?><?= $venue['state_province'] ? ', ' . htmlspecialchars($venue['state_province']) : '' ?> <?= htmlspecialchars($venue['zip_postal'] ?? '') ?>
                             <?php endif; ?>
                         </dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['Region']) : ?>
+                        <?php if ($venue['region']) : ?>
                         <dt class="col-sm-4">Region</dt>
                         <dd class="col-sm-8">
-                            <a href="<?= $base ?>/venues.php?region=<?= urlencode($venue['Region']) ?>"><?= htmlspecialchars($venue['Region'] ?? '') ?></a>
+                            <a href="<?= $base ?>/venues.php?region=<?= urlencode($venue['region']) ?>"><?= htmlspecialchars($venue['region'] ?? '') ?></a>
                         </dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['ContactName']) : ?>
+                        <?php if ($venue['contact_name']) : ?>
                         <dt class="col-sm-4">Contact</dt>
                         <dd class="col-sm-8">
-                            <?= htmlspecialchars($venue['ContactName'] ?? '') ?>
-                            <?php if ($venue['BusinessPhone']) : ?>
-                                <br><a href="tel:<?= htmlspecialchars($venue['BusinessPhone'] ?? '') ?>"><?= htmlspecialchars($venue['BusinessPhone'] ?? '') ?></a>
+                            <?= htmlspecialchars($venue['contact_name'] ?? '') ?>
+                            <?php if ($venue['business_phone']) : ?>
+                                <br><a href="tel:<?= htmlspecialchars($venue['business_phone'] ?? '') ?>"><?= htmlspecialchars($venue['business_phone'] ?? '') ?></a>
                             <?php endif; ?>
                             <?php if ($venue['email']) : ?>
                                 <br><a href="mailto:<?= htmlspecialchars($venue['email'] ?? '') ?>"><?= htmlspecialchars($venue['email'] ?? '') ?></a>
@@ -108,14 +108,14 @@ include 'includes/header.php';
                         </dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['CancellationPolicy']) : ?>
+                        <?php if ($venue['cancellation_policy']) : ?>
                         <dt class="col-sm-4">Cancellation</dt>
-                        <dd class="col-sm-8"><?= htmlspecialchars($venue['CancellationPolicy'] ?? '') ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars($venue['cancellation_policy'] ?? '') ?></dd>
                         <?php endif; ?>
 
-                        <?php if ($venue['UnionStatus']) : ?>
+                        <?php if ($venue['union_status']) : ?>
                         <dt class="col-sm-4">Union</dt>
-                        <dd class="col-sm-8"><?= htmlspecialchars($venue['UnionStatus'] ?? '') ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars($venue['union_status'] ?? '') ?></dd>
                         <?php endif; ?>
                     </dl>
                 </div>
@@ -166,20 +166,20 @@ include 'includes/header.php';
                                 <?php foreach ($upcomingClasses as $cl) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['CourseID']) ?>" class="text-decoration-none">
-                                            <?= htmlspecialchars($cl['CourseName'] ?? '') ?>
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['course_id']) ?>" class="text-decoration-none">
+                                            <?= htmlspecialchars($cl['course_name'] ?? '') ?>
                                         </a>
                                     </td>
                                     <td>
-                                        <?= $cl['StartDate'] ? date('M j, Y', strtotime($cl['StartDate'])) : 'TBD' ?>
-                                        <?php if ($cl['StartTime']) : ?>
-                                            <br><small class="text-body-secondary"><?= htmlspecialchars($cl['StartTime'] ?? '') ?></small>
+                                        <?= $cl['start_date'] ? date('M j, Y', strtotime($cl['start_date'])) : 'TBD' ?>
+                                        <?php if ($cl['start_time']) : ?>
+                                            <br><small class="text-body-secondary"><?= htmlspecialchars($cl['start_time'] ?? '') ?></small>
                                         <?php endif; ?>
                                     </td>
-                                    <td><?= htmlspecialchars($cl['DeliveryMethod'] ?? '—') ?></td>
-                                    <td><?= $cl['Enrolled'] ?? 0 ?> / <?= $cl['MaxEnroll'] ?? 'N/A' ?></td>
+                                    <td><?= htmlspecialchars($cl['delivery_method'] ?? '—') ?></td>
+                                    <td><?= $cl['enrolled'] ?? 0 ?> / <?= $cl['max_enroll'] ?? 'N/A' ?></td>
                                     <td>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>" class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -212,19 +212,19 @@ include 'includes/header.php';
                                 <?php foreach ($pastClasses as $cl) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['CourseID']) ?>" class="text-decoration-none">
-                                            <?= htmlspecialchars($cl['CourseName'] ?? '') ?>
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($cl['course_id']) ?>" class="text-decoration-none">
+                                            <?= htmlspecialchars($cl['course_name'] ?? '') ?>
                                         </a>
                                     </td>
-                                    <td><?= $cl['StartDate'] ? date('M j, Y', strtotime($cl['StartDate'])) : 'TBD' ?></td>
+                                    <td><?= $cl['start_date'] ? date('M j, Y', strtotime($cl['start_date'])) : 'TBD' ?></td>
                                     <td>
-                                        <span class="badge bg-<?= ($cl['Status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-subtle text-<?= ($cl['Status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-emphasis">
-                                            <?= htmlspecialchars($cl['Status'] ?? 'N/A') ?>
+                                        <span class="badge bg-<?= ($cl['status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-subtle text-<?= ($cl['status'] ?? '') === 'Active' ? 'success' : 'secondary' ?>-emphasis">
+                                            <?= htmlspecialchars($cl['status'] ?? 'N/A') ?>
                                         </span>
                                     </td>
-                                    <td><?= $cl['Enrolled'] ?? 0 ?> / <?= $cl['MaxEnroll'] ?? 'N/A' ?></td>
+                                    <td><?= $cl['enrolled'] ?? 0 ?> / <?= $cl['max_enroll'] ?? 'N/A' ?></td>
                                     <td>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['ClassID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>" class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

@@ -40,8 +40,8 @@ function findActivePersonByEmail(PDO $db, string $email): ?array
     $stmt = $db->prepare("
         SELECT *
         FROM people
-        WHERE Email = ?
-          AND Status = 'Active'
+        WHERE email = ?
+          AND status = 'Active'
         LIMIT 2
     ");
     $stmt->execute([$email]);
@@ -95,7 +95,7 @@ function stageDigestItem(
     ");
     $stmt->execute([
         (int)$person['id'],
-        $person['Email'],
+        $person['email'],
         $template['id'] ?? null,
         $template['slug'],
         $template['event_trigger'],
@@ -183,18 +183,18 @@ function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false):
     }
 
     $personsStmt = $db->prepare("
-        SELECT DISTINCT ndi.person_id, p.IDIR
+        SELECT DISTINCT ndi.person_id, p.idir
         FROM notification_digest_items ndi
         JOIN people p ON p.id = ndi.person_id
         WHERE ndi.digest_date = ? AND ndi.status = 'pending'
-        ORDER BY p.IDIR
+        ORDER BY p.idir
     ");
     $personsStmt->execute([$digestDate]);
     $persons = $personsStmt->fetchAll();
 
     foreach ($persons as $person) {
         $personId = (int)$person['person_id'];
-        $idir = $person['IDIR'];
+        $idir = $person['idir'];
 
         $itemsStmt = $db->prepare("
             SELECT * FROM notification_digest_items

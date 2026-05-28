@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
     $record = queryDemographicAPI($idir);
 
     if ($record === null) {
-        $db->prepare("UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE IDIR = ?")->execute([$idir]);
+        $db->prepare("UPDATE people SET last_audited_at = datetime('now', 'localtime'), audit_flag = 'not_found' WHERE idir = ?")->execute([$idir]);
         $auditMessage = 'No record found in the employee directory for this IDIR.';
         $auditMessageType = 'warning';
     } else {
@@ -47,8 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiJobcode = $record['jobcode_desc'] ?? '';
         $apiGuid = $record['GUID'] ?? '';
 
-        // Look up current Role for sub-team preservation
-        $currentRow = $db->prepare("SELECT Role FROM people WHERE IDIR = ?");
+        // Look up current role for sub-team preservation
+        $currentRow = $db->prepare("SELECT role FROM people WHERE idir = ?");
         $currentRow->execute([$idir]);
         $existingRole = $currentRow->fetchColumn();
 
@@ -57,21 +57,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
 
         $stmt = $db->prepare("
             UPDATE people
-            SET Name = COALESCE(NULLIF(:name, ''), Name),
+            SET name = COALESCE(NULLIF(:name, ''), name),
                 first_name = COALESCE(NULLIF(:first_name, ''), first_name),
                 last_name = COALESCE(NULLIF(:last_name, ''), last_name),
-                Email = COALESCE(NULLIF(:email, ''), Email),
-                Title = COALESCE(NULLIF(:title, ''), Title),
-                Status = :status,
+                email = COALESCE(NULLIF(:email, ''), email),
+                title = COALESCE(NULLIF(:title, ''), title),
+                status = :status,
                 level1_program = COALESCE(NULLIF(:l1_program, ''), level1_program),
                 level2_division = COALESCE(NULLIF(:l2_division, ''), level2_division),
                 level3_branch = COALESCE(NULLIF(:branch, ''), level3_branch),
                 jobcode_desc = COALESCE(NULLIF(:jobcode, ''), jobcode_desc),
-                GUID = COALESCE(NULLIF(:guid, ''), GUID),
-                Role = COALESCE(:role, Role),
+                guid = COALESCE(NULLIF(:guid, ''), guid),
+                role = COALESCE(:role, role),
                 last_audited_at = datetime('now', 'localtime'),
                 audit_flag = :flag
-            WHERE IDIR = :idir
+            WHERE idir = :idir
         ");
         $stmt->execute([
             ':idir' => $idir,
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $auditMessageType = 'success';
 
         // Also sync GitHub stats if handle is set
-        $personRow = $db->prepare("SELECT github_handle FROM people WHERE IDIR = ?");
+        $personRow = $db->prepare("SELECT github_handle FROM people WHERE idir = ?");
         $personRow->execute([$idir]);
         $ghHandle = $personRow->fetchColumn();
         if ($ghHandle) {
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
 }
 
 // Get person details
-$stmt = $db->prepare("SELECT * FROM people WHERE IDIR = ?");
+$stmt = $db->prepare("SELECT * FROM people WHERE idir = ?");
 $stmt->execute([$idir]);
 $person = $stmt->fetch();
 
@@ -116,7 +116,7 @@ if (!$person) {
     exit();
 }
 
-$page_title = htmlspecialchars($person['Name']) . ' - Profile';
+$page_title = htmlspecialchars($person['name']) . ' - Profile';
 
 // Pick up flash message from edit
 $editMessage = '';
@@ -132,42 +132,41 @@ $canEdit = isAdmin() || getAuthenticatedUser() === $idir;
 
 // Get courses this person is currently a team member of (not retired)
 $coursesStmt = $db->prepare("
-    SELECT c.*, cp.Role, cp.Date
+    SELECT c.*, cp.role, cp.date
     FROM courses_people cp
-    JOIN courses c ON c.CourseID = cp.CourseID
+    JOIN courses c ON c.course_id = cp.course_id
     JOIN people pp ON pp.id = cp.person_id
-    WHERE pp.IDIR = ? COLLATE NOCASE AND c.Status = 'Active'
+    WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
-    ORDER BY cp.Role, c.CourseName
+    ORDER BY cp.role, c.course_name
 ");
 $coursesStmt->execute([$idir]);
 $courses = $coursesStmt->fetchAll();
 
 // Get only CURRENT role assignments (ended_at IS NULL means still on the team)
 $currentRolesStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, cp.Role, cp.Date
+    SELECT c.course_id, c.course_name, cp.role, cp.date
     FROM courses_people cp
-    JOIN courses c ON c.CourseID = cp.CourseID
+    JOIN courses c ON c.course_id = cp.course_id
     JOIN people pp ON pp.id = cp.person_id
-    WHERE pp.IDIR = ? COLLATE NOCASE AND c.Status = 'Active'
+    WHERE pp.idir = ? COLLATE NOCASE AND c.status = 'Active'
     AND cp.ended_at IS NULL
-    ORDER BY cp.Role, c.CourseName
+    ORDER BY cp.role, c.course_name
 ");
 $currentRolesStmt->execute([$idir]);
 $currentRoles = $currentRolesStmt->fetchAll();
 
 // Get classes this person is teaching/facilitating (via classes_people junction)
 $classesStmt = $db->prepare("
-    SELECT cl.*, c.CourseName, v.VenueName, v.City as VenueCity
+    SELECT cl.*, c.course_name
     FROM classes cl
-    JOIN classes_people cp ON cp.ClassID = cl.ClassID
+    JOIN classes_people cp ON cp.class_id = cl.class_id
     JOIN people p ON p.id = cp.person_id
-    LEFT JOIN courses c ON cl.CourseID = c.CourseID
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
-    WHERE p.IDIR = ? COLLATE NOCASE
-      AND cp.Role = 'Facilitator'
+    LEFT JOIN courses c ON cl.course_id = c.course_id
+    WHERE p.idir = ? COLLATE NOCASE
+      AND cp.role = 'Facilitator'
       AND cp.ended_at IS NULL
-    ORDER BY cl.StartDate DESC
+    ORDER BY cl.start_date DESC
 ");
 $classesStmt->execute([$idir]);
 $allFacilClasses = $classesStmt->fetchAll();
@@ -177,14 +176,14 @@ $upcomingClasses = [];
 $pastClasses = [];
 $today = date('Y-m-d');
 foreach ($allFacilClasses as $cls) {
-    if (($cls['StartDate'] ?? '9999') >= $today) {
+    if (($cls['start_date'] ?? '9999') >= $today) {
         $upcomingClasses[] = $cls;
     } else {
         $pastClasses[] = $cls;
     }
 }
 // Upcoming sorted ascending, past sorted descending (already DESC from query)
-usort($upcomingClasses, fn($a, $b) => ($a['StartDate'] ?? '') <=> ($b['StartDate'] ?? ''));
+usort($upcomingClasses, fn($a, $b) => ($a['start_date'] ?? '') <=> ($b['start_date'] ?? ''));
 $classes = $allFacilClasses; // keep for count
 
 // Calendar data for facilitated classes
@@ -205,13 +204,13 @@ if ($facilCalMonth > 12) {
 $facilCalClasses = [];
 if ($facilClassTab === 'calendar') {
     foreach ($allFacilClasses as $cls) {
-        if (empty($cls['StartDate'])) {
+        if (empty($cls['start_date'])) {
             continue;
         }
-        $clsMonth = (int)date('n', strtotime($cls['StartDate']));
-        $clsYear = (int)date('Y', strtotime($cls['StartDate']));
+        $clsMonth = (int)date('n', strtotime($cls['start_date']));
+        $clsYear = (int)date('Y', strtotime($cls['start_date']));
         if ($clsMonth === $facilCalMonth && $clsYear === $facilCalYear) {
-            $day = (int)date('j', strtotime($cls['StartDate']));
+            $day = (int)date('j', strtotime($cls['start_date']));
             $facilCalClasses[$day][] = $cls;
         }
     }
@@ -219,31 +218,30 @@ if ($facilClassTab === 'calendar') {
 
 // Get classes requested by this person
 $requestedClassesStmt = $db->prepare("
-    SELECT cl.*, c.CourseName, v.VenueName
+    SELECT cl.*, c.course_name
     FROM classes cl
-    LEFT JOIN courses c ON cl.CourseID = c.CourseID
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
-    WHERE cl.RequestedBy = ?
-    ORDER BY cl.StartDate DESC
+    LEFT JOIN courses c ON cl.course_id = c.course_id
+    WHERE cl.requested_by_person_id = ?
+    ORDER BY cl.start_date DESC
 ");
-$requestedClassesStmt->execute([$person['Name']]);
+$requestedClassesStmt->execute([$person['id']]);
 $requestedClasses = $requestedClassesStmt->fetchAll();
 
 // Get courses requested by this person
 $requestedCoursesStmt = $db->prepare("
     SELECT *
     FROM courses
-    WHERE RequestedBy = ?
-    ORDER BY CourseName
+    WHERE requested_by_person_id = ?
+    ORDER BY course_name
 ");
-$requestedCoursesStmt->execute([$person['Name']]);
+$requestedCoursesStmt->execute([$person['id']]);
 $requestedCourses = $requestedCoursesStmt->fetchAll();
 
 // Get open course change requests assigned to this person
 $openChangesStmt = $db->prepare("
-    SELECT cc.*, c.CourseName
+    SELECT cc.*, c.course_name
     FROM courses_changes cc
-    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     WHERE cc.assign_to = ?
     AND cc.progress != 'Closed'
     ORDER BY cc.urgent DESC, cc.date_created DESC
@@ -257,7 +255,7 @@ $functionsStmt = $db->prepare("
     FROM functions_people fp
     JOIN functions f ON fp.function_id = f.id
     JOIN people p ON p.id = fp.person_id
-    WHERE p.IDIR = ? COLLATE NOCASE
+    WHERE p.idir = ? COLLATE NOCASE
     ORDER BY f.category, f.name
 ");
 $functionsStmt->execute([$idir]);
@@ -324,10 +322,10 @@ if ($isHtmxRequest || $isMainTabHtmx) {
 <?php
 // Resolve team name once for use in both sidebar and card
 $teamName = '';
-if (!empty($person['Role'])) {
+if (!empty($person['role'])) {
     $teamStmt = $db->prepare("SELECT name FROM teams WHERE id = ?");
-    $teamStmt->execute([$person['Role']]);
-    $teamName = $teamStmt->fetchColumn() ?: $person['Role'];
+    $teamStmt->execute([$person['role']]);
+    $teamName = $teamStmt->fetchColumn() ?: $person['role'];
 }
 ?>
 
@@ -362,7 +360,7 @@ if (!empty($person['Role'])) {
             <?php if (!empty($currentRoles)) :
                 $roleGroups = [];
                 foreach ($currentRoles as $c) {
-                    $roleGroups[$c['Role']][] = $c;
+                    $roleGroups[$c['role']][] = $c;
                 }
                 ?>
             <div data-pf-anchor="person-course-team-roles">
@@ -410,12 +408,12 @@ if (!empty($person['Role'])) {
                     <?php endif; ?>
                     <tr>
                         <th class="text-body-secondary text-nowrap pe-3">IDIR</th>
-                        <td><code><?= htmlspecialchars($person['IDIR']) ?></code></td>
+                        <td><code><?= htmlspecialchars($person['idir']) ?></code></td>
                     </tr>
-                    <?php if (isAdmin() && !empty($person['GUID'])) : ?>
+                    <?php if (isAdmin() && !empty($person['guid'])) : ?>
                     <tr>
                         <th class="text-body-secondary text-nowrap pe-3">GUID</th>
-                        <td><code><?= htmlspecialchars($person['GUID']) ?></code></td>
+                        <td><code><?= htmlspecialchars($person['guid']) ?></code></td>
                     </tr>
                     <?php endif; ?>
                     <?php if (!empty($person['last_audited_at'])) : ?>
@@ -473,12 +471,12 @@ if (!empty($person['Role'])) {
                     <div class="card mb-4">
                         <div class="card-body">
                             <div class="mb-3">
-                                <?php if ($person['Status'] === 'Active') : ?>
+                                <?php if ($person['status'] === 'Active') : ?>
                                     <span class="badge bg-success">Active</span>
                                 <?php else : ?>
-                                    <span class="badge bg-secondary"><?= htmlspecialchars($person['Status']) ?></span>
+                                    <span class="badge bg-secondary"><?= htmlspecialchars($person['status']) ?></span>
                                 <?php endif; ?>
-                                <?php if ($person['Super'] === 'Yes') : ?>
+                                <?php if ($person['super'] === 'Yes') : ?>
                                     <span class="badge bg-warning-subtle text-warning-emphasis">Super User</span>
                                 <?php endif; ?>
                                 <?php if (!empty($person['contractor_org'])) : ?>
@@ -498,24 +496,24 @@ if (!empty($person['Role'])) {
                                     <?= profilePlaceholder(displayName($person), 120) ?>
                                 <?php endif; ?>
                             </div>
-                            <?php if (!empty($person['Pronouns']) && $person['Pronouns'] !== 'Unspecified') : ?>
-                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['Pronouns']) ?></p>
+                            <?php if (!empty($person['pronouns']) && $person['pronouns'] !== 'Unspecified') : ?>
+                                <p class="text-center text-body-secondary small mb-0"><?= htmlspecialchars($person['pronouns']) ?></p>
                             <?php endif; ?>
                             <h1 class="h5 text-center mb-0"><?= htmlspecialchars(displayName($person)) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
-                            <?php if (!empty($person['Title'])) : ?>
-                                <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['Title']) ?></p>
+                            <?php if (!empty($person['title'])) : ?>
+                                <p class="text-center text-body-secondary mb-0"><?= htmlspecialchars($person['title']) ?></p>
                             <?php endif; ?>
 
                             <hr>
 
                             <dl class="row mb-0">
-                                <?php if (!empty($person['Email'])) : ?>
+                                <?php if (!empty($person['email'])) : ?>
                                 <dt class="col-sm-4">Email</dt>
-                                <dd class="col-sm-8"><a href="mailto:<?= htmlspecialchars($person['Email']) ?>"><?= htmlspecialchars($person['Email']) ?></a></dd>
+                                <dd class="col-sm-8"><a href="mailto:<?= htmlspecialchars($person['email']) ?>"><?= htmlspecialchars($person['email']) ?></a></dd>
                                 <?php endif; ?>
 
                                 <?php
-                                $viewingOwnProfile = (getAuthenticatedUser() === $person['IDIR']);
+                                $viewingOwnProfile = (getAuthenticatedUser() === $person['idir']);
                                 $notifyMode = $person['email_notification_mode'] ?? 'instant';
                                 if (($viewingOwnProfile || isAdmin()) && $notifyMode === 'daily_digest') :
                                     require_once __DIR__ . '/includes/app_settings.php';
@@ -528,15 +526,15 @@ if (!empty($person['Role'])) {
                                 </dd>
                                 <?php endif; ?>
 
-                                <?php if (!empty($person['Phone'])) : ?>
+                                <?php if (!empty($person['phone'])) : ?>
                                 <dt class="col-sm-4">Phone</dt>
-                                <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['Phone']) ?>"><?= htmlspecialchars($person['Phone']) ?></a></dd>
+                                <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['phone']) ?>"><?= htmlspecialchars($person['phone']) ?></a></dd>
                                 <?php endif; ?>
 
                                 <?php if ($teamName) : ?>
                                 <dt class="col-sm-4">Team</dt>
                                 <dd class="col-sm-8">
-                                    <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['Role']) ?>">
+                                    <a href="<?= APP_BASE_PATH ?>/teams.php?team[]=<?= urlencode($person['role']) ?>">
                                         <?= htmlspecialchars($teamName) ?>
                                     </a>
                                 </dd>
@@ -557,9 +555,9 @@ if (!empty($person['Role'])) {
                                 </dd>
                                 <?php endif; ?>
 
-                                <?php if (!empty($person['Director'])) : ?>
+                                <?php if (!empty($person['director'])) : ?>
                                 <dt class="col-sm-4">Director</dt>
-                                <dd class="col-sm-8"><?= htmlspecialchars($person['Director']) ?></dd>
+                                <dd class="col-sm-8"><?= htmlspecialchars($person['director']) ?></dd>
                                 <?php endif; ?>
                             </dl>
 
@@ -647,7 +645,7 @@ if (!empty($person['Role'])) {
                         <div class="card-footer bg-body-tertiary">
                             <div class="d-flex gap-2">
                                 <?php if ($canEdit) : ?>
-                                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['IDIR']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
+                                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['idir']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
                                         <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
                                     </a>
                                 <?php endif; ?>
@@ -709,7 +707,7 @@ if (!empty($person['Role'])) {
                         <?php if (!empty($courses)) :
                             $coursesByRole = [];
                             foreach ($courses as $c) {
-                                $coursesByRole[$c['Role'] ?: 'Unassigned'][] = $c;
+                                $coursesByRole[$c['role'] ?: 'Unassigned'][] = $c;
                             }
                             ?>
                             <?php foreach ($coursesByRole as $roleName => $roleCourses) :
@@ -734,8 +732,8 @@ if (!empty($person['Role'])) {
                                         <?php foreach ($roleCourses as $course) : ?>
                                         <tr>
                                             <td>
-                                                <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                <a href="course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['course_name']) ?>
                                                 </a>
                                             </td>
                                         </tr>
@@ -826,10 +824,10 @@ if (!empty($person['Role'])) {
                                         endif; ?>
                                     </div>
                                         <?php foreach (array_slice($dayCls, 0, 2) as $c) :
-                                            $sc = match ($c['Status'] ?? '') {
+                                            $sc = match ($c['status'] ?? '') {
                                                 'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
                                             }; ?>
-                                    <a href="class.php?id=<?= urlencode($c['ClassID']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $sc ?>-subtle text-<?= $sc ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($c['CourseName'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($c['CourseName'] ?? '', 0, 20, '...')) ?></a>
+                                    <a href="class.php?id=<?= urlencode($c['class_id']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $sc ?>-subtle text-<?= $sc ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($c['course_name'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($c['course_name'] ?? '', 0, 20, '...')) ?></a>
                                         <?php endforeach; ?>
                                         <?php if (count($dayCls) > 2) :
                                             ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($dayCls) - 2 ?></span><?php
@@ -861,7 +859,7 @@ if (!empty($person['Role'])) {
                                 </thead>
                                 <tbody>
                                     <?php foreach ($displayClasses as $class) :
-                                        $statusBg = match ($class['Status'] ?? '') {
+                                        $statusBg = match ($class['status'] ?? '') {
                                             'Active' => 'success',
                                             'Cancelled', 'Inactive' => 'danger',
                                             'Closed' => 'secondary',
@@ -870,15 +868,15 @@ if (!empty($person['Role'])) {
     ?>
                                     <tr>
                                         <td class="text-nowrap">
-                                            <?php if (!empty($class['StartDate'])) : ?>
-                                            <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none"><?= date('M j, Y', strtotime($class['StartDate'])) ?></a>
+                                            <?php if (!empty($class['start_date'])) : ?>
+                                            <a href="class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none"><?= date('M j, Y', strtotime($class['start_date'])) ?></a>
                                             <?php else : ?>
-                                            <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none text-warning">TBD</a>
+                                            <a href="class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none text-warning">TBD</a>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?= htmlspecialchars($class['CourseName'] ?? 'Unknown') ?></td>
+                                        <td><?= htmlspecialchars($class['course_name'] ?? 'Unknown') ?></td>
                                         <td><?= htmlspecialchars(classLocation($class)) ?></td>
-                                        <td><span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span></td>
+                                        <td><span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['status'] ?? 'Unknown') ?></span></td>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -928,7 +926,7 @@ if (!empty($person['Role'])) {
                                         <tr>
                                             <td>
                                                 <a href="<?= APP_BASE_PATH ?>/course-changes/view.php?id=<?= urlencode($change['changeid']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($change['CourseName'] ?? $change['courseid']) ?>
+                                                    <?= htmlspecialchars($change['course_name'] ?? $change['courseid']) ?>
                                                 </a>
                                                 <?php if ($change['category']) : ?>
                                                     <br><span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($change['category']) ?></span>
@@ -970,26 +968,26 @@ if (!empty($person['Role'])) {
                                         <?php foreach ($requestedClasses as $class) : ?>
                                         <tr>
                                             <td>
-                                                <a href="class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($class['CourseName'] ?? 'Unknown') ?>
+                                                <a href="class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($class['course_name'] ?? 'Unknown') ?>
                                                 </a>
                                             </td>
                                             <td>
-                                                <?php if (!empty($class['StartDate'])) : ?>
-                                                    <?= date('M j, Y', strtotime($class['StartDate'])) ?>
+                                                <?php if (!empty($class['start_date'])) : ?>
+                                                    <?= date('M j, Y', strtotime($class['start_date'])) ?>
                                                 <?php else : ?>
                                                     <span class="text-body-secondary">TBD</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
                                                 <?php
-                                                $statusBg = match ($class['Status'] ?? '') {
+                                                $statusBg = match ($class['status'] ?? '') {
                                                     'Confirmed' => 'success',
                                                     'Tentative' => 'warning',
                                                     default => 'secondary',
                                                 };
     ?>
-                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'Unknown') ?></span>
+                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($class['status'] ?? 'Unknown') ?></span>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
@@ -1020,20 +1018,20 @@ if (!empty($person['Role'])) {
                                         <?php foreach ($requestedCourses as $course) : ?>
                                         <tr>
                                             <td>
-                                                <a href="course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['CourseName']) ?>
+                                                <a href="course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($course['course_name']) ?>
                                                 </a>
                                             </td>
                                             <td>
-                                                <?php if (!empty($course['Requested'])) : ?>
-                                                    <?= date('M j, Y', strtotime($course['Requested'])) ?>
+                                                <?php if (!empty($course['requested'])) : ?>
+                                                    <?= date('M j, Y', strtotime($course['requested'])) ?>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
                                                 <?php
-                                                $statusBg = $course['Status'] === 'Active' ? 'success' : 'secondary';
+                                                $statusBg = $course['status'] === 'Active' ? 'success' : 'secondary';
                                                 ?>
-                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['Status'] ?? 'Unknown') ?></span>
+                                                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['status'] ?? 'Unknown') ?></span>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>

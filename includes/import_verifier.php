@@ -35,9 +35,9 @@ function getImportMappings(): array
             'source'       => 'venues.csv',
             'type'         => 'csv',
             'table'        => 'venues',
-            'pk'           => ['VenueID'],
-            'aliases'      => ['Union' => 'UnionStatus'],
-            'numericCols'  => ['VenueID', 'Votes'],
+            'pk'           => ['venue_id'],
+            'aliases'      => ['Union' => 'union_status'],
+            'numericCols'  => ['venue_id', 'votes'],
         ],
         [
             'source'         => 'courses.csv',
@@ -47,7 +47,7 @@ function getImportMappings(): array
             'aliases'        => [],
             'numericCols'    => ['MinEnroll', 'MaxEnroll', 'LearningHubPartner'],
             // ELM SYNCBOT and in-app edits update these post-import.
-            'driftColumns'   => ['Modified', 'modifiedby', 'ELMCourseID', 'Levels',
+            'driftColumns'   => ['Modified', 'modified_by_person_id', 'ELMCourseID', 'Levels',
                                  'hub_published', 'HubIncludeSync', 'Keywords'],
         ],
         [
@@ -59,22 +59,36 @@ function getImportMappings(): array
             'numericCols'    => ['MinEnroll', 'MaxEnroll', 'Enrolled', 'ReservedSeats',
                                  'PendingApproval', 'Waitlisted', 'Dropped', 'Boxes', 'Weight'],
             // In-app edits during the testing window touch these.
-            'driftColumns'   => ['Modified', 'ModifiedBy'],
+            'driftColumns'   => ['Modified', 'modified_by_person_id'],
         ],
         [
             'source'       => 'changes-class.csv',
             'type'         => 'csv',
             'table'        => 'classes_changes',
-            'pk'           => ['creqID'],
-            'aliases'      => [],
+            'pk'           => ['id'],
+            'aliases'      => [
+                'creqID' => 'id',
+                'ClassID' => 'class_id',
+                'CourseName' => 'course_name',
+                'StartDate' => 'start_date',
+                'DateRequested' => 'date_requested',
+                'CompletedDate' => 'completed_date',
+                'RequestType' => 'request_type',
+                'RequestedBy' => 'requested_by_person_id',
+                'CompletedBy' => 'completed_by_person_id',
+            ],
             'numericCols'  => [],
         ],
         [
             'source'       => 'notes.csv',
             'type'         => 'csv',
             'table'        => 'classes_notes',
-            'pk'           => ['creqID'],
-            'aliases'      => [],
+            'pk'           => ['id'],
+            'aliases'      => [
+                'creqID' => 'id',
+                'ClassID' => 'class_id',
+                'NotedBy' => 'noted_by_person_id',
+            ],
             'numericCols'  => [],
         ],
         [
@@ -132,11 +146,11 @@ function getImportMappings(): array
 function getEmptyToNullColumns(): array
 {
     return [
-        'CourseID', 'ClassID', 'VenueID',
-        'MinEnroll', 'MaxEnroll', 'Enrolled',
-        'ReservedSeats', 'PendingApproval', 'Waitlisted',
-        'Dropped', 'Boxes', 'Weight', 'Votes',
-        'LearningHubPartner',
+        'course_id', 'class_id', 'venue_id',
+        'min_enroll', 'max_enroll', 'enrolled',
+        'reserved_seats', 'pending_approval', 'waitlisted',
+        'dropped', 'boxes', 'weight', 'Votes',
+        'learninghub_partner_id',
     ];
 }
 
@@ -990,23 +1004,29 @@ function runForeignKeyChecks(PDO $db, string $table): array
 {
     $issues = [];
 
+    // refColumn names must match the current canonical schema. courses
+    // was renamed in Phase E.1 (CourseID -> course_id), venues in Phase E.2
+    // (VenueID -> venue_id), and the classes table itself + its
+    // junction/audit tables (classes_changes/_notes/people) in Phase E.3
+    // (ClassID -> class_id). When other tables get renamed in later
+    // phases, update the refColumn entries here too.
     $checks = [
         'classes' => [
-            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
-            ['column' => 'VenueID',  'refTable' => 'venues',  'refColumn' => 'VenueID'],
+            ['column' => 'course_id', 'refTable' => 'courses', 'refColumn' => 'course_id'],
+            ['column' => 'venue_id',  'refTable' => 'venues',  'refColumn' => 'venue_id'],
         ],
         'classes_changes' => [
-            ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
+            ['column' => 'class_id', 'refTable' => 'classes', 'refColumn' => 'class_id'],
         ],
         'classes_notes' => [
-            ['column' => 'ClassID', 'refTable' => 'classes', 'refColumn' => 'ClassID'],
+            ['column' => 'class_id', 'refTable' => 'classes', 'refColumn' => 'class_id'],
         ],
         'courses_people' => [
-            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'CourseID'],
+            ['column' => 'CourseID', 'refTable' => 'courses', 'refColumn' => 'course_id'],
             ['column' => 'IDIR',     'refTable' => 'people',  'refColumn' => 'IDIR'],
         ],
         'courses_development_partners' => [
-            ['column' => 'course_id',              'refTable' => 'courses',              'refColumn' => 'CourseID'],
+            ['column' => 'course_id',              'refTable' => 'courses',              'refColumn' => 'course_id'],
             ['column' => 'development_partner_id', 'refTable' => 'development_partners', 'refColumn' => 'id'],
         ],
     ];
@@ -1036,7 +1056,16 @@ function runForeignKeyChecks(PDO $db, string $table): array
                 ];
             }
         } catch (PDOException $e) {
-            // Table might not exist yet; skip
+            // Surface the failure so a misconfigured refColumn doesn't
+            // silently mask FK-orphan detection (which is what masked the
+            // CourseID -> course_id drift after Phase E.1 closeout).
+            $issues[] = [
+                'column'   => $col,
+                'refTable' => $refTable,
+                'refCol'   => $refCol,
+                'count'    => 0,
+                'error'    => $e->getMessage(),
+            ];
         }
     }
 
@@ -1124,7 +1153,11 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
     fclose($fh);
 
     $db5k = [];
-    foreach ($db->query('SELECT ItemCode, Enrolled, ReservedSeats, PendingApproval, Waitlisted, Dropped, Status FROM classes WHERE ItemCode IS NOT NULL AND ItemCode != ""') as $r) {
+    // Aliased back to PascalCase keys to match the legacy CSV field names this
+    // verifier compares against (Enrolled / ReservedSeats / PendingApproval /
+    // Waitlisted / Dropped). The CSV header — not the storage table — drives
+    // those names.
+    foreach ($db->query('SELECT item_code AS ItemCode, enrolled AS Enrolled, reserved_seats AS ReservedSeats, pending_approval AS PendingApproval, waitlisted AS Waitlisted, dropped AS Dropped, status AS Status FROM classes WHERE item_code IS NOT NULL AND item_code != ""') as $r) {
         $db5k[$r['ItemCode']] = $r;
     }
 
@@ -1194,8 +1227,24 @@ function runCrossSystemComparison(PDO $db, string $legacyDir): array
     }
     fclose($fh);
 
+    // Read from courses with explicit PascalCase aliases so the result row
+    // keys line up with the CSV-header keys used by the comparison below.
     $dbCourses = [];
-    foreach ($db->query('SELECT * FROM courses') as $r) {
+    $query = "SELECT
+            course_id           AS CourseID,
+            course_name         AS CourseName,
+            status              AS Status,
+            course_description  AS CourseDescription,
+            course_abstract     AS CourseAbstract,
+            keywords            AS Keywords,
+            item_code           AS ItemCode,
+            platform            AS Platform,
+            learninghub_partner_id AS LearningHubPartner,
+            elm_course_id       AS ELMCourseID,
+            min_enroll          AS MinEnroll,
+            max_enroll          AS MaxEnroll
+        FROM courses";
+    foreach ($db->query($query) as $r) {
         $dbCourses[$r['CourseID']] = $r;
     }
 

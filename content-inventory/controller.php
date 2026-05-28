@@ -10,7 +10,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 
-requireAuth(true);
+requireAuth(false);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . APP_BASE_PATH . '/content-inventory/');
@@ -30,6 +30,14 @@ $returnUrl = $_POST['return_url'] ?? $base . '/content-inventory/queue.php' . $s
 // Validate return URL is internal
 if (!str_starts_with($returnUrl, $base)) {
     $returnUrl = $base . '/content-inventory/queue.php';
+}
+
+// Deletion approval actions are super-only; flagging is open to any authenticated user.
+$approvalActions = ['approve', 'reject', 'approve_batch', 'reject_batch'];
+if (in_array($action, $approvalActions, true) && !isSuperUser()) {
+    setFlash('Only super users can approve or reject deletion requests.', 'warning');
+    header('Location: ' . $returnUrl);
+    exit;
 }
 
 function generateBatchId(): string

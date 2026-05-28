@@ -66,36 +66,36 @@ class CsvImportTest extends TestCase
         $people = $stmt->fetchAll();
 
         $this->assertCount(2, $people);
-        $this->assertEquals('CSV001', $people[0]['IDIR']);
-        $this->assertEquals('CSV Test User 1', $people[0]['Name']);
-        $this->assertEquals('CSV002', $people[1]['IDIR']);
-        $this->assertEquals('Admin', $people[1]['Role']);
+        $this->assertEquals('CSV001', $people[0]['idir']);
+        $this->assertEquals('CSV Test User 1', $people[0]['name']);
+        $this->assertEquals('CSV002', $people[1]['idir']);
+        $this->assertEquals('Admin', $people[1]['role']);
     }
 
     public function testImportVenuesCsv(): void
     {
         $csvPath = $this->testDataDir . 'venues.csv';
-        $this->importCsv($csvPath, 'venues', ['VenueID', 'VenueName', 'City', 'Active']);
+        $this->importCsv($csvPath, 'venues', ['venue_id', 'venue_name', 'city', 'active']);
 
-        $stmt = $this->db->query("SELECT * FROM venues WHERE VenueID > 100 ORDER BY VenueID");
+        $stmt = $this->db->query("SELECT * FROM venues WHERE venue_id > 100 ORDER BY venue_id");
         $venues = $stmt->fetchAll();
 
         $this->assertCount(2, $venues);
-        $this->assertEquals('CSV Venue 1', $venues[0]['VenueName']);
-        $this->assertEquals('Victoria', $venues[0]['City']);
+        $this->assertEquals('CSV Venue 1', $venues[0]['venue_name']);
+        $this->assertEquals('Victoria', $venues[0]['city']);
     }
 
     public function testImportCoursesCsv(): void
     {
         $csvPath = $this->testDataDir . 'courses.csv';
-        $this->importCsv($csvPath, 'courses', ['CourseID', 'CourseName', 'Status']);
+        $this->importCsv($csvPath, 'courses', ['course_id', 'course_name', 'status']);
 
-        $stmt = $this->db->query("SELECT * FROM courses WHERE CourseID LIKE 'CSV_%' ORDER BY CourseID");
+        $stmt = $this->db->query("SELECT * FROM courses WHERE course_id LIKE 'CSV_%' ORDER BY course_id");
         $courses = $stmt->fetchAll();
 
         $this->assertCount(2, $courses);
-        $this->assertEquals('CSV Test Course 1', $courses[0]['CourseName']);
-        $this->assertEquals('Draft', $courses[1]['Status']);
+        $this->assertEquals('CSV Test Course 1', $courses[0]['course_name']);
+        $this->assertEquals('Draft', $courses[1]['status']);
     }
 
     public function testHandleEmptyCsv(): void
@@ -124,8 +124,8 @@ class CsvImportTest extends TestCase
         $people = $stmt->fetchAll();
 
         $this->assertCount(2, $people);
-        $this->assertEquals('User with, comma', $people[0]['Name']);
-        $this->assertEquals('User with "quotes"', $people[1]['Name']);
+        $this->assertEquals('User with, comma', $people[0]['name']);
+        $this->assertEquals('User with "quotes"', $people[1]['name']);
     }
 
     private function importCsv(string $csvPath, string $tableName, array $columns): void

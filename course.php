@@ -53,10 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = deleteCourseNote($db, (int)($_POST['note_id'] ?? 0), $currentUser);
             break;
         case 'add_link':
-            $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', $_POST['title'] ?? '', $_POST['description'] ?? '', $currentUser);
+            $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
             break;
         case 'edit_link':
-            $result = editCourseLink($db, (int)($_POST['link_id'] ?? 0), $_POST['url'] ?? '', $_POST['title'] ?? '', $_POST['description'] ?? '', $currentUser);
+            $result = editCourseLink($db, (int)($_POST['link_id'] ?? 0), $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
             break;
         case 'delete_link':
             $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
@@ -149,14 +149,14 @@ $courseStmt = $db->prepare("
     SELECT c.*, p.name AS partner_name, p.slug AS partner_slug,
            plat.name AS platform_name,
            dm.slug AS delivery_method_slug, dm.name AS delivery_method_name,
-           a.name AS Audience, t.name AS Topics
+           a.name AS audience, t.name AS topic
     FROM courses c
-    LEFT JOIN partners p ON c.LearningHubPartner = p.id
-    LEFT JOIN platforms plat ON c.Platform = plat.id
+    LEFT JOIN partners p ON c.learninghub_partner_id = p.id
+    LEFT JOIN platforms plat ON c.platform = plat.id
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
     LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN topics t ON c.topic_id = t.id
-    WHERE c.CourseID = :id
+    WHERE c.course_id = :id
 ");
 $courseStmt->execute([':id' => $courseId]);
 $course = $courseStmt->fetch();
@@ -166,17 +166,17 @@ if (!$course) {
     exit;
 }
 
-// Look up RequestedBy and modifiedby people
+// Look up requested_by and modified_by people via FK
 $courseRequestedByPerson = null;
-if (!empty($course['RequestedBy']) && $course['RequestedBy'] !== 'Imported') {
-    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $rbStmt->execute([$course['RequestedBy']]);
+if (!empty($course['requested_by_person_id'])) {
+    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
+    $rbStmt->execute([$course['requested_by_person_id']]);
     $courseRequestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $courseModifiedByPerson = null;
-if (!empty($course['modifiedby'])) {
-    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $mbStmt->execute([$course['modifiedby']]);
+if (!empty($course['modified_by_person_id'])) {
+    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
+    $mbStmt->execute([$course['modified_by_person_id']]);
     $courseModifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
 
@@ -193,14 +193,13 @@ $devPartners = $devPartnersStmt->fetchAll();
 
 // Get all classes for this course
 $classesStmt = $db->prepare("
-    SELECT c.*, v.VenueName, v.City, v.Address,
-           (SELECT GROUP_CONCAT(p.IDIR, ',')
+    SELECT c.*,
+           (SELECT GROUP_CONCAT(p.idir, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.ClassID = c.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
+              WHERE cp.class_id = c.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes c
-    LEFT JOIN venues v ON c.VenueID = v.VenueID
-    WHERE c.CourseID = :courseId
-    ORDER BY c.StartDate DESC
+    WHERE c.course_id = :courseId
+    ORDER BY c.start_date DESC
 ");
 $classesStmt->execute([':courseId' => $courseId]);
 $allCourseClasses = $classesStmt->fetchAll();
@@ -211,13 +210,13 @@ $courseUpcoming = [];
 $coursePast = [];
 $todayDate = date('Y-m-d');
 foreach ($allCourseClasses as $cls) {
-    if (($cls['StartDate'] ?? '9999') >= $todayDate) {
+    if (($cls['start_date'] ?? '9999') >= $todayDate) {
         $courseUpcoming[] = $cls;
     } else {
         $coursePast[] = $cls;
     }
 }
-usort($courseUpcoming, fn($a, $b) => ($a['StartDate'] ?? '') <=> ($b['StartDate'] ?? ''));
+usort($courseUpcoming, fn($a, $b) => ($a['start_date'] ?? '') <=> ($b['start_date'] ?? ''));
 
 // Class tab
 $courseClassTab = $_GET['cl_tab'] ?? 'upcoming';
@@ -237,11 +236,11 @@ if ($courseCalMonth > 12) {
 $courseCalClasses = [];
 if ($courseClassTab === 'calendar') {
     foreach ($allCourseClasses as $cls) {
-        if (empty($cls['StartDate'])) {
+        if (empty($cls['start_date'])) {
             continue;
         }
-        if ((int)date('n', strtotime($cls['StartDate'])) === $courseCalMonth && (int)date('Y', strtotime($cls['StartDate'])) === $courseCalYear) {
-            $day = (int)date('j', strtotime($cls['StartDate']));
+        if ((int)date('n', strtotime($cls['start_date'])) === $courseCalMonth && (int)date('Y', strtotime($cls['start_date'])) === $courseCalYear) {
+            $day = (int)date('j', strtotime($cls['start_date']));
             $courseCalClasses[$day][] = $cls;
         }
     }
@@ -279,11 +278,11 @@ $activityStmt = $db->prepare("
     JOIN courses_changes cc ON ct.changeid = cc.changeid
     WHERE cc.courseid = :cid1 AND ct.field = 'comment'
     UNION ALL
-    SELECT 'class_note' AS type, cn.creqID AS timestamp, '' AS actor,
-           cn.Note AS detail, cn.ClassID AS ref_id, 'Class Note' AS ref_label
+    SELECT 'class_note' AS type, cn.id AS timestamp, '' AS actor,
+           cn.note AS detail, cn.class_id AS ref_id, 'Class Note' AS ref_label
     FROM classes_notes cn
-    JOIN classes cl ON cn.ClassID = cl.ClassID
-    WHERE cl.CourseID = :cid2
+    JOIN classes cl ON cn.class_id = cl.class_id
+    WHERE cl.course_id = :cid2
     UNION ALL
     SELECT 'audit' AS type, al.created_at AS timestamp, al.actor AS actor,
            COALESCE(al.changes_json, al.context_json) AS detail,
@@ -302,16 +301,24 @@ $activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $
 $activityTimeline = $activityStmt->fetchAll();
 
 // Get course links
-$linksStmt = $db->prepare("SELECT * FROM courses_links WHERE CourseID = ? ORDER BY sort_order, title");
+$linksStmt = $db->prepare("
+    SELECT cl.*, lt.name AS link_type_name, lt.url_type, p.idir AS created_by
+    FROM courses_links cl
+    LEFT JOIN link_types lt ON lt.id = cl.link_type_id
+    LEFT JOIN people p ON p.id = cl.created_by_id
+    WHERE cl.course_id = ?
+    ORDER BY cl.sort_order, lt.display_order, lt.name
+");
 $linksStmt->execute([$courseId]);
 $courseLinks = $linksStmt->fetchAll();
+$linkTypes = $db->query("SELECT id, name, url_type FROM link_types ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Get course notes
 $notesStmt = $db->prepare("
-    SELECT cn.*, p.Name AS author_name, p.preferred_name, p.last_name
+    SELECT cn.*, p.name AS author_name, p.preferred_name, p.last_name
     FROM courses_notes cn
     LEFT JOIN people p ON p.id = cn.created_by_id
-    WHERE cn.CourseID = ?
+    WHERE cn.course_id = ?
     ORDER BY cn.created_at DESC
 ");
 $notesStmt->execute([$courseId]);
@@ -334,26 +341,26 @@ $parsedown->setSafeMode(true);
 
 // Build launch URL
 $launchUrl = null;
-if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) {
-    $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['ELMCourseID'];
-} elseif ($course['RegistrationLink']) {
-    $launchUrl = $course['RegistrationLink'];
+if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
+    $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['elm_course_id'];
+} elseif ($course['registration_link']) {
+    $launchUrl = $course['registration_link'];
 } else {
-    $eLearningLinkStmt = $db->prepare("SELECT url FROM courses_links WHERE CourseID = :id AND title = 'eLearning / Webinar Link' ORDER BY sort_order, id LIMIT 1");
+    $eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
     $eLearningLinkStmt->execute([':id' => $courseId]);
     $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
     if ($eLearningLinkUrl) {
         $launchUrl = $eLearningLinkUrl;
-    } elseif ($course['PathLive']) {
-        $launchUrl = $course['PathLive'];
+    } elseif ($course['path_live']) {
+        $launchUrl = $course['path_live'];
     }
 }
 
 // Look up survey if course has a CHEFS form ID
 $surveyLink = null;
-if (!empty($course['CHEFSFormID'])) {
+if (!empty($course['chefs_form_id'])) {
     $svStmt = getSurveysDb()->prepare("SELECT id, name FROM surveys WHERE form_id = ?");
-    $svStmt->execute([$course['CHEFSFormID']]);
+    $svStmt->execute([$course['chefs_form_id']]);
     $surveyRow = $svStmt->fetch();
     if ($surveyRow) {
         $surveyLink = ['id' => $surveyRow['id'], 'name' => $surveyRow['name']];
@@ -372,7 +379,7 @@ $reviewsStmt->execute([$courseId]);
 $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Determine the display platform name
-$platformDisplay = $course['platform_name'] ?? $course['Platform'] ?? null;
+$platformDisplay = $course['platform_name'] ?? $course['platform'] ?? null;
 
 // Fetch GitHub repo stats if repository_url is set
 $repoStats = null;
@@ -383,7 +390,7 @@ if (!empty($course['repository_url'])) {
     }
 }
 
-$page_title = $course['CourseName'];
+$page_title = $course['course_name'];
 
 // Scheduling tab is relevant for live-session delivery methods regardless of
 // which learning partner owns the course.
@@ -431,10 +438,10 @@ if ($mainTab === 'scheduling') {
     //  - plus any term of any status that already has classes for this course
     $stStmt = $db->prepare(
         "SELECT t.id, t.name, t.status, t.start_date, t.end_date,"
-        . " (SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id AND CourseID = ?) AS class_count"
+        . " (SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id AND course_id = ?) AS class_count"
         . " FROM scheduling_terms t"
         . " WHERE t.status IN ('draft', 'open')"
-        . "    OR EXISTS (SELECT 1 FROM scheduling_classes sc WHERE sc.term_id = t.id AND sc.CourseID = ?)"
+        . "    OR EXISTS (SELECT 1 FROM scheduling_classes sc WHERE sc.term_id = t.id AND sc.course_id = ?)"
         . " ORDER BY t.start_date DESC"
     );
     $stStmt->execute([$courseId, $courseId]);
@@ -490,8 +497,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 <?php endif; ?>
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
-                <?php if ($course['Platform'] === 'PSA Learning System' && $course['ELMCourseID']) : ?>
-                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                <?php if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) : ?>
+                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['elm_course_id']) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Edit in ELM
                     </a>
                 <?php endif; ?>
@@ -505,7 +512,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Request New Class
                 </a>
                     <?php
-                    $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE CourseID = ? AND StartDate IS NOT NULL");
+                    $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE course_id = ? AND start_date IS NOT NULL");
                     $hasScheduledClasses->execute([$courseId]);
                     if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
                 <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-outline-secondary">
@@ -516,23 +523,17 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </div>
 
             <!-- Scheduling -->
-            <?php if ($course['ClassDays'] || $course['StartTime'] || $course['EndTime'] || $course['MinEnroll'] || $course['MaxEnroll']) : ?>
+            <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
             <div class="p-2 bg-body-secondary rounded small" data-pf-anchor="course-scheduling">
-                <?php if ($course['ClassDays']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['ClassDays']) ?> day(s)</span></div>
+                <?php if ($course['class_days']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['class_days']) ?> day(s)</span></div>
                 <?php endif; ?>
-                <?php if ($course['StartTime'] || $course['EndTime']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['StartTime'] ?? '') ?> &ndash; <?= htmlspecialchars($course['EndTime'] ?? '') ?></span></div>
+                <?php if ($course['start_time'] || $course['end_time']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['start_time'] ?? '') ?> &ndash; <?= htmlspecialchars($course['end_time'] ?? '') ?></span></div>
                 <?php endif; ?>
-                <?php if ($course['ClassTimes'] && $course['ClassTimes'] !== ($course['StartTime'] . ' - ' . $course['EndTime'])) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Class Times</span><span><?= htmlspecialchars($course['ClassTimes']) ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['MinEnroll'] || $course['MaxEnroll']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['MinEnroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['MaxEnroll'] ?? 0) ?: '?' ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['MinMax'] && $course['MinMax'] !== ($course['MinEnroll'] . '/' . $course['MaxEnroll'])) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Min/Max</span><span><?= htmlspecialchars($course['MinMax']) ?></span></div>
+                <?php if ($course['min_enroll'] || $course['max_enroll']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['min_enroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['max_enroll'] ?? 0) ?: '?' ?></span></div>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
@@ -544,7 +545,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <i class="bi bi-building fs-3 text-body-secondary" aria-hidden="true"></i>
                     <div>
                         <div class="text-body-secondary small">Corporate Partner</div>
-                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['LearningHubPartner'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['learninghub_partner_id'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -572,13 +573,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             if ($isExternalPartner) :
                 // Show partner contacts instead of course team
                 $partnerContactStmt = $db->prepare("
-                    SELECT pc.*, p.profile_image, p.IDIR as people_idir, p.Title as people_title
+                    SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
                     FROM partner_contacts pc
-                    LEFT JOIN people p ON LOWER(pc.idir) = LOWER(p.IDIR)
+                    LEFT JOIN people p ON p.id = pc.person_id
                     WHERE pc.partner_id = ?
                     ORDER BY pc.name
                 ");
-                $partnerContactStmt->execute([(int)$course['LearningHubPartner']]);
+                $partnerContactStmt->execute([(int)$course['learninghub_partner_id']]);
                 $partnerContacts = $partnerContactStmt->fetchAll();
                 ?>
             <div data-pf-anchor="course-partner-contacts">
@@ -636,12 +637,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             // Get ALL people for this course (active and retired).
             // ended_at IS NULL means the member is still on the team.
                 $allTeamStmt = $db->prepare("
-                SELECT cp.Role, p.IDIR, cp.Date, cp.ended_at,
-                       p.Name, p.Email, p.preferred_name, p.last_name, p.Title, p.profile_image
+                SELECT cp.role, p.idir, cp.date, cp.ended_at,
+                       p.name, p.email, p.preferred_name, p.last_name, p.title, p.profile_image
                 FROM courses_people cp
                 JOIN people p ON p.id = cp.person_id
-                WHERE cp.CourseID = ?
-                ORDER BY cp.Role, cp.Date DESC
+                WHERE cp.course_id = ?
+                ORDER BY cp.role, cp.date DESC
             ");
                 $allTeamStmt->execute([$courseId]);
                 $allTeamMembers = $allTeamStmt->fetchAll();
@@ -650,7 +651,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $teamByRole = [];
                 foreach ($allTeamMembers as $m) {
                     if ($m['ended_at'] === null) {
-                        $teamByRole[$m['Role']][] = $m;
+                        $teamByRole[$m['role']][] = $m;
                     }
                 }
 
@@ -667,7 +668,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
                 $personMap = [];
                 foreach ($allTeamMembers as $m) {
-                    $idir = $m['IDIR'];
+                    $idir = $m['idir'];
                     if (!isset($personMap[$idir])) {
                         $personMap[$idir] = [
                         'info' => $m,
@@ -676,7 +677,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         ];
                     }
                     if ($m['ended_at'] === null) {
-                        $personMap[$idir]['roles'][$m['Role']] = $m['Date'];
+                        $personMap[$idir]['roles'][$m['role']] = $m['date'];
                     } else {
                         $personMap[$idir]['history'][] = $m;
                     }
@@ -743,8 +744,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </a>
                             <div style="min-width: 0; flex: 1;">
                                 <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($person)) ?></a>
-                                <?php if ($person['Title']) : ?>
-                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['Title']) ?></div>
+                                <?php if ($person['title']) : ?>
+                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['title']) ?></div>
                                 <?php endif; ?>
                                 <div class="d-flex flex-wrap gap-1 mt-1 align-items-center">
                                     <?php foreach ($roles as $role => $date) : ?>
@@ -783,19 +784,19 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none text-truncate" style="min-width: 0; flex: 1;">
                                 <?= htmlspecialchars(displayName($person)) ?>
                             </a>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['Role']) ?></span>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['role']) ?></span>
                             <span class="text-body-tertiary" style="font-size: 0.7rem;">
-                                <?= htmlspecialchars(substr($prev['Date'], 0, 10)) ?>–<?= htmlspecialchars(substr((string)$prev['ended_at'], 0, 10)) ?>
+                                <?= htmlspecialchars(substr($prev['date'], 0, 10)) ?>–<?= htmlspecialchars(substr((string)$prev['ended_at'], 0, 10)) ?>
                             </span>
                             <?php if (isAdmin()) : ?>
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
                                   hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                  hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['Role']) ?>?">
+                                  hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['role']) ?>?">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="reinstate_team_member">
-                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
-                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
-                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
+                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['role']) ?>">
+                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['date']) ?>">
                                 <button type="submit" class="btn btn-sm text-success py-0 px-1 border-0" aria-label="Reinstate" title="Reinstate"><i class="bi bi-arrow-counterclockwise"></i></button>
                             </form>
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
@@ -803,9 +804,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                   hx-confirm="Permanently delete this historical entry? (Use only to undo a mistaken add — retiring preserves the record.)">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete_team_history">
-                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev['IDIR']) ?>">
-                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['Role']) ?>">
-                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['Date']) ?>">
+                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
+                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['role']) ?>">
+                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['date']) ?>">
                                 <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Permanently delete" title="Permanently delete"><i class="bi bi-trash3"></i></button>
                             </form>
                             <?php endif; ?>
@@ -827,9 +828,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                    list="people-list">
                             <datalist id="people-list">
                                 <?php
-                                $pplList = $db->query("SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll();
+                                $pplList = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll();
                                 foreach ($pplList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?></option>
+                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
                                 <?php endforeach; ?>
                             </datalist>
                         </div>
@@ -903,7 +904,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php
             $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
             $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
-            $hubSync = strtolower($course['HubIncludeSync'] ?? '') === 'yes';
+            $hubSync = !empty($course['hub_include_sync']);
             ?>
             <?php if (isAdmin()) : ?>
             <div class="mt-4 p-2 bg-body-secondary rounded" data-pf-anchor="course-learninghub">
@@ -925,9 +926,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($hubPersist && !empty($course['hub_persist_state'])) : ?>
+                <?php if ($hubPersist && ($course['hub_persist_state'] ?? '') === 'inactive') : ?>
                     <div class="small text-body-secondary mt-1">
-                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['hub_persist_state']) ?></span>
+                        <span class="badge bg-warning-subtle text-warning-emphasis">Retired</span>
+                        <span class="ms-1">Launch button replaced by the message below</span>
                     </div>
                 <?php endif; ?>
                 <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>
@@ -936,9 +938,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if (!empty($course['hub_expires_at'])) : ?>
                     <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_expires_at']) ?></div>
                 <?php endif; ?>
-                <?php if ($hubInclude && $course['CourseNameSlug']) : ?>
+                <?php if ($hubInclude && $course['course_name_slug']) : ?>
                     <div class="small mt-1">
-                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['course_name_slug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
                             <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
                         </a>
                     </div>
@@ -947,7 +949,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <!-- Open Access -->
                 <?php
-                $openAccess = in_array(strtolower($course['OpenAccessOptin'] ?? ''), ['yes', 'on', '1', 'true'], true);
+                $openAccess = !empty($course['open_access_optin']);
                 ?>
             <div class="mt-2 p-2 bg-body-secondary rounded" data-pf-anchor="course-open-access">
                 <div class="d-flex justify-content-between align-items-center">
@@ -979,7 +981,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <div class="mb-2 p-2 bg-body-secondary rounded">
                     <div class="d-flex justify-content-between align-items-start">
                         <div class="text-truncate">
-                            <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['title']) ?></a>
+                            <?php if (($link['url_type'] ?? 'url') === 'path') : ?>
+                                <div class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Path') ?></div>
+                                <code class="small text-break"><?= htmlspecialchars($link['url']) ?></code>
+                            <?php else : ?>
+                                <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></a>
+                            <?php endif; ?>
                             <?php if ($link['description']) : ?>
                                 <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($link['description']) ?></div>
                             <?php endif; ?>
@@ -1006,8 +1013,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="edit_link">
                                 <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                <input type="text" name="title" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['title']) ?>" required>
-                                <input type="url" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" required>
+                                <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                                    <?php foreach ($linkTypes as $lt) : ?>
+                                        <option value="<?= $lt['id'] ?>" <?= (int)$link['link_type_id'] === (int)$lt['id'] ? 'selected' : '' ?>><?= htmlspecialchars($lt['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required>
                                 <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)">
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                             </form>
@@ -1027,8 +1038,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                           hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_link">
-                        <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="Title" required>
-                        <input type="url" name="url" class="form-control form-control-sm mb-1" placeholder="https://..." required>
+                        <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                            <option value="">-- Select Type --</option>
+                            <?php foreach ($linkTypes as $lt) : ?>
+                                <option value="<?= $lt['id'] ?>"><?= htmlspecialchars($lt['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required>
                         <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)">
                         <button type="submit" class="btn btn-sm btn-success w-100">Add Link</button>
                     </form>
@@ -1040,74 +1056,70 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             } ?>
 
             <!-- History -->
-            <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['Requested'] || $course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
+            <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['requested'] || $course['effective_date'] || $course['responsibility'] || $course['service_line']) : ?>
             <div data-pf-anchor="course-history">
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
                 <?php
-                $showRequestedCard = $courseRequestedByPerson || !empty($course['Requested']);
-                $showModifiedCard = $courseModifiedByPerson || !empty($course['Modified']);
+                $showRequestedCard = $courseRequestedByPerson || !empty($course['requested']);
+                $showModifiedCard = $courseModifiedByPerson || !empty($course['modified_at']);
                 ?>
                 <?php if ($showRequestedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
-                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['Requested']) ? ' ' . date('M j, Y', strtotime($course['Requested'])) : '' ?></div>
-                    <?php if ($courseRequestedByPerson) : ?>
+                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['requested']) ? ' ' . date('M j, Y', strtotime($course['requested'])) : '' ?></div>
+                    <?php if ($courseRequestedByPerson && strcasecmp($courseRequestedByPerson['idir'], 'Imported') === 0) : ?>
+                    <div class="small text-body-secondary">Imported from legacy system</div>
+                    <?php elseif ($courseRequestedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseRequestedByPerson['profile_image'])) : ?>
-                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
                         <?php else : ?>
                             <?= profilePlaceholder(displayName($courseRequestedByPerson), 36) ?>
                         <?php endif; ?>
                     </a>
                     <div style="min-width: 0;">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseRequestedByPerson)) ?></a>
-                        <?php if ($courseRequestedByPerson['Title']) : ?>
-                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseRequestedByPerson['Title']) ?></div>
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseRequestedByPerson)) ?></a>
+                        <?php if ($courseRequestedByPerson['title']) : ?>
+                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseRequestedByPerson['title']) ?></div>
                         <?php endif; ?>
                     </div>
                 </div>
-                    <?php elseif ($course['RequestedBy'] === 'Imported') : ?>
-                    <div class="small text-body-secondary">Imported from legacy system</div>
-                    <?php elseif (!empty($course['RequestedBy'])) : ?>
-                    <div class="small text-body-secondary"><?= htmlspecialchars($course['RequestedBy']) ?></div>
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
 
                 <?php if ($showModifiedCard) : ?>
             <div class="p-2 bg-body-tertiary rounded mb-2">
-                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['Modified']) ? ' ' . date('M j, Y', strtotime($course['Modified'])) : '' ?></div>
+                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['modified_at']) ? ' ' . date('M j, Y', strtotime($course['modified_at'])) : '' ?></div>
                     <?php if ($courseModifiedByPerson) : ?>
                 <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
                         <?php if (!empty($courseModifiedByPerson['profile_image'])) : ?>
-                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
                         <?php else : ?>
                             <?= profilePlaceholder(displayName($courseModifiedByPerson), 36) ?>
                         <?php endif; ?>
                     </a>
                     <div style="min-width: 0;">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseModifiedByPerson)) ?></a>
-                        <?php if ($courseModifiedByPerson['Title']) : ?>
-                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseModifiedByPerson['Title']) ?></div>
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseModifiedByPerson)) ?></a>
+                        <?php if ($courseModifiedByPerson['title']) : ?>
+                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseModifiedByPerson['title']) ?></div>
                         <?php endif; ?>
                     </div>
                 </div>
-                    <?php elseif (!empty($course['modifiedby'])) : ?>
-                    <div class="small text-body-secondary"><?= htmlspecialchars($course['modifiedby']) ?></div>
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
-                <?php if ($course['EffectiveDate'] || $course['Responsibility'] || $course['ServiceLine']) : ?>
+                <?php if ($course['effective_date'] || $course['responsibility'] || $course['service_line']) : ?>
             <div class="p-2 bg-body-secondary rounded small">
-                    <?php if ($course['EffectiveDate']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['EffectiveDate']) ?></span></div>
+                    <?php if ($course['effective_date']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['effective_date']) ?></span></div>
                     <?php endif; ?>
-                    <?php if ($course['Responsibility']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['Responsibility']) ?></span></div>
+                    <?php if ($course['responsibility']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['responsibility']) ?></span></div>
                     <?php endif; ?>
-                    <?php if ($course['ServiceLine']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['ServiceLine']) ?></span></div>
+                    <?php if ($course['service_line']) : ?>
+                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['service_line']) ?></span></div>
                     <?php endif; ?>
             </div>
                 <?php endif; ?>
@@ -1128,30 +1140,40 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <nav aria-label="breadcrumb">
                     <ol class="breadcrumb mb-0">
                         <li class="breadcrumb-item"><a href="<?= $base ?>/courses.php" class="text-decoration-none">Courses</a></li>
-                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['CourseShort'] ?? $course['CourseName']) ?></li>
+                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($course['course_short'] ?? $course['course_name']) ?></li>
                     </ol>
                 </nav>
             </div>
+            <?php $pendingEffective = pendingEffectiveDate($course['effective_date'] ?? ''); ?>
+            <?php if ($pendingEffective !== null) : ?>
+                <div class="alert alert-warning d-flex align-items-center mb-3" role="alert">
+                    <i class="bi bi-calendar-event me-2 fs-5" aria-hidden="true"></i>
+                    <div>
+                        <strong>Not yet effective.</strong>
+                        This course becomes effective on <strong><?= htmlspecialchars($pendingEffective) ?></strong>. It can&rsquo;t be set Active and won&rsquo;t publish to the LearningHUB until then.
+                    </div>
+                </div>
+            <?php endif; ?>
             <div class="mb-2">
                 <?php
-                $statusBg = match ($course['Status'] ?? '') {
+                $statusBg = match ($course['status'] ?? '') {
                     'Active' => 'success',
                     'Inactive', 'Cancelled' => 'secondary',
                     'Requested' => 'warning',
                     default => 'info',
                 };
                 ?>
-                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['Status'] ?? 'Unknown') ?></span>
+                <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['status'] ?? 'Unknown') ?></span>
             </div>
-            <h1 class="h4 mb-2"><?= htmlspecialchars($course['CourseName']) ?></h1>
-            <?php if ($course['CourseShort'] && $course['CourseShort'] !== $course['CourseName']) : ?>
-                <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['CourseShort']) ?></p>
+            <h1 class="h4 mb-2"><?= htmlspecialchars($course['course_name']) ?></h1>
+            <?php if ($course['course_short'] && $course['course_short'] !== $course['course_name']) : ?>
+                <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['course_short']) ?></p>
             <?php endif; ?>
-            <?php if (!empty($course['ItemCode'])) : ?>
+            <?php if (!empty($course['item_code'])) : ?>
                 <p class="text-body-secondary mb-2 small">
                     <span class="text-uppercase">Item Code:</span>
-                    <code class="text-body-emphasis"><?= htmlspecialchars($course['ItemCode']) ?></code>
-                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                    <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
+                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
                 </p>
             <?php endif; ?>
 
@@ -1210,8 +1232,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php
                 $taxWidgets = [
                 ['value' => $course['delivery_method_name'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
-                ['value' => $course['Topics'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
-                ['value' => $course['Audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
+                ['value' => $course['topic'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
+                ['value' => $course['audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
                 ['value' => $platformDisplay,   'label' => 'Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],
                 ];
                 ?>
@@ -1244,10 +1266,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
                     <!-- Description -->
-                    <?php if ($course['CourseDescription']) : ?>
+                    <?php if ($course['course_description']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
-                        <div class="card-body" style="font-size: 1.05rem; line-height: 1.7;"><?= $parsedown->text($course['CourseDescription']) ?></div>
+                        <div class="card-body" style="font-size: 1.05rem; line-height: 1.7;"><?= $parsedown->text($course['course_description']) ?></div>
                     </div>
                     <?php endif; ?>
 
@@ -1262,19 +1284,19 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
 
                     <!-- Prerequisites -->
-                    <?php if ($course['Prerequisites']) : ?>
+                    <?php if ($course['prerequisites']) : ?>
                     <div class="card mb-3 border-warning-subtle">
                         <div class="card-header bg-warning-subtle"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Prerequisites</h2></div>
-                        <div class="card-body"><?= htmlspecialchars($course['Prerequisites']) ?></div>
+                        <div class="card-body"><?= htmlspecialchars($course['prerequisites']) ?></div>
                     </div>
                     <?php endif; ?>
 
                     <!-- Keywords -->
-                    <?php if ($course['Keywords']) : ?>
+                    <?php if ($course['keywords']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Keywords</h2></div>
                         <div class="card-body">
-                            <?php foreach (preg_split('/[,;]+/', $course['Keywords']) as $keyword) : ?>
+                            <?php foreach (preg_split('/[,;]+/', $course['keywords']) as $keyword) : ?>
                                 <?php
                                 $keyword = trim($keyword);
                                 if (!$keyword) {
@@ -1375,7 +1397,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <div class="text-body-secondary"><?= $parsedown->text($note['Note']) ?></div>
+                                    <div class="text-body-secondary"><?= $parsedown->text($note['note']) ?></div>
 
                                     <?php if ($isOwner || isAdmin()) : ?>
                                         <div id="<?= $editId ?>" class="d-none mt-2">
@@ -1384,7 +1406,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_note">
                                                 <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit course note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['Note']) ?></textarea>
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit course note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['note']) ?></textarea>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
                                         </div>
@@ -1467,10 +1489,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($cDayCls) ?></span><?php
                                                                                                            endif; ?></div>
                                 <?php foreach (array_slice($cDayCls, 0, 2) as $cc) :
-                                    $ccS = match ($cc['Status'] ?? '') {
+                                    $ccS = match ($cc['status'] ?? '') {
                                         'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
                                     }; ?>
-                                <a href="<?= $base ?>/class.php?id=<?= urlencode($cc['ClassID']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $ccS ?>-subtle text-<?= $ccS ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars(classLocation($cc)) ?>"><?= htmlspecialchars(classLocation($cc)) ?></a>
+                                <a href="<?= $base ?>/class.php?id=<?= urlencode($cc['class_id']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $ccS ?>-subtle text-<?= $ccS ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars(classLocation($cc)) ?>"><?= htmlspecialchars(classLocation($cc)) ?></a>
                                 <?php endforeach; ?>
                                 <?php if (count($cDayCls) > 2) :
                                     ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($cDayCls) - 2 ?></span><?php
@@ -1502,40 +1524,40 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 </thead>
                                 <tbody>
                                     <?php foreach ($displayList as $class) :
-                                        $classStatusBg = match ($class['Status'] ?? '') {
+                                        $classStatusBg = match ($class['status'] ?? '') {
                                             'Active' => 'success', 'Cancelled' => 'danger', 'Closed','Completed' => 'secondary', default => 'warning'
                                         };
                                         // Resolve facilitator names
                                         $facilLinks = [];
-    if (!empty($class['Facilitating'])) {
-        $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['Facilitating'])));
+    if (!empty($class['facilitating'])) {
+        $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['facilitating'])));
         foreach ($facilIdirs as $fi) {
-            $fpRow = $db->prepare("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE IDIR = ?");
+            $fpRow = $db->prepare("SELECT idir, name, preferred_name, last_name FROM people WHERE idir = ?");
             $fpRow->execute([$fi]);
             $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
             $name = $fpData ? shortName($fpData) : $fi;
-            $idir = $fpData['IDIR'] ?? $fi;
+            $idir = $fpData['idir'] ?? $fi;
             $facilLinks[] = '<a href="' . $base . '/person.php?id=' . urlencode($idir) . '" class="text-decoration-none">' . htmlspecialchars($name) . '</a>';
         }
     }
     ?>
                                     <tr>
                                         <td class="text-nowrap">
-                                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['ClassID']) ?>" class="text-decoration-none">
-                                            <?php if ($class['StartDate']) : ?>
-                                                <?= date('M j, Y', strtotime($class['StartDate'])) ?>
+                                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none">
+                                            <?php if ($class['start_date']) : ?>
+                                                <?= date('M j, Y', strtotime($class['start_date'])) ?>
                                             <?php else : ?>
                                                 <span class="text-warning">TBD</span>
                                             <?php endif; ?>
                                             </a>
                                         </td>
                                         <td><?= htmlspecialchars(classLocation($class)) ?></td>
-                                        <td><span class="badge bg-<?= $classStatusBg ?>-subtle text-<?= $classStatusBg ?>-emphasis"><?= htmlspecialchars($class['Status'] ?? 'N/A') ?></span></td>
+                                        <td><span class="badge bg-<?= $classStatusBg ?>-subtle text-<?= $classStatusBg ?>-emphasis"><?= htmlspecialchars($class['status'] ?? 'N/A') ?></span></td>
                                         <td class="small"><?= !empty($facilLinks) ? implode(', ', $facilLinks) : '—' ?></td>
                                         <td>
-                                            <?= (int)($class['Enrolled'] ?? 0) ?>/<?= (int)($class['MaxEnroll'] ?? 0) ?: '?' ?>
-                                            <?php if (($class['Waitlisted'] ?? 0) > 0) : ?>
-                                                <small class="text-warning ms-1"><?= (int)$class['Waitlisted'] ?> wait</small>
+                                            <?= (int)($class['enrolled'] ?? 0) ?>/<?= (int)($class['max_enroll'] ?? 0) ?: '?' ?>
+                                            <?php if (($class['waitlisted'] ?? 0) > 0) : ?>
+                                                <small class="text-warning ms-1"><?= (int)$class['waitlisted'] ?> wait</small>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -2066,7 +2088,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
     if ($event['type'] === 'team_change' && $detail && $detail[0] === '{') {
         $ctx = json_decode($detail, true);
         if ($ctx) {
-            $detail = ($ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
+            // New rows: snake_case ('role'); historical rows: PascalCase ('Role').
+            $detail = ($ctx['role'] ?? $ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
         }
     }
     ?>
@@ -2126,21 +2149,21 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                         <?php foreach ($courseSchedulers as $sc) :
                                             $scName = trim(($sc['preferred_name'] ?? '') . ' ' . ($sc['last_name'] ?? ''));
                                             if (!$scName) {
-                                                $scName = $sc['Name'] ?? $sc['IDIR'];
+                                                $scName = $sc['name'] ?? $sc['idir'];
                                             }
                                             ?>
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($sc['IDIR']) ?>"
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($sc['idir']) ?>"
                                                class="d-inline-flex align-items-center gap-1 text-decoration-none">
                                                 <?php if (!empty($sc['profile_image'])) : ?>
-                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($sc['IDIR']) ?>"
+                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($sc['idir']) ?>"
                                                          alt="" class="rounded-circle" width="24" height="24"
                                                          style="object-fit: cover;">
                                                 <?php else : ?>
                                                     <?= profilePlaceholder($scName, 24) ?>
                                                 <?php endif; ?>
                                                 <span class="fw-semibold small"><?= htmlspecialchars($scName) ?></span>
-                                                <?php if (!empty($sc['Title'])) : ?>
-                                                    <span class="small text-body-secondary">· <?= htmlspecialchars($sc['Title']) ?></span>
+                                                <?php if (!empty($sc['title'])) : ?>
+                                                    <span class="small text-body-secondary">· <?= htmlspecialchars($sc['title']) ?></span>
                                                 <?php endif; ?>
                                             </a>
                                         <?php endforeach; ?>
@@ -2342,7 +2365,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <div class="text-body-secondary"><?= $parsedown->text($snote['Note']) ?></div>
+                                    <div class="text-body-secondary"><?= $parsedown->text($snote['note']) ?></div>
 
                                     <?php if ($sIsOwner || isAdmin()) : ?>
                                         <div id="<?= $sEditId ?>" class="d-none mt-2">
@@ -2352,7 +2375,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="edit_scheduling_note">
                                                 <input type="hidden" name="note_id" value="<?= $snote['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit scheduling note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['Note']) ?></textarea>
+                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit scheduling note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['note']) ?></textarea>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
                                         </div>

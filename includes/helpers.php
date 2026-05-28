@@ -13,7 +13,7 @@
  * and returns that instead of the physical venue. For classroom/other delivery
  * methods, returns the venue name and city.
  *
- * @param array $class Class record with DeliveryMethod, WebinarLink, VenueName, City/VenueCity
+ * @param array $class Class record with DeliveryMethod, WebinarLink, and either snake_case venues fields (venue_name, city) from a JOIN or the classes snapshot columns (VenueName, VenueCity)
  * @return string Display-ready location string
  */
 /**
@@ -36,8 +36,8 @@ function shortName(array $person): string
 
 function classLocation(array $class): string
 {
-    $method = strtolower($class['DeliveryMethod'] ?? '');
-    $link = $class['WebinarLink'] ?? '';
+    $method = strtolower($class['delivery_method'] ?? $class['DeliveryMethod'] ?? '');
+    $link = $class['webinar_link'] ?? $class['WebinarLink'] ?? '';
 
     if (str_contains($method, 'webinar') || str_contains($method, 'virtual')) {
         if ($link) {
@@ -59,8 +59,8 @@ function classLocation(array $class): string
         return 'Self-paced';
     }
 
-    $venue = $class['VenueName'] ?? '';
-    $city = $class['City'] ?? $class['VenueCity'] ?? '';
+    $venue = $class['venue_name'] ?? $class['VenueName'] ?? '';
+    $city = $class['venue_city'] ?? $class['city'] ?? $class['VenueCity'] ?? '';
 
     if ($venue && $city) {
         return $venue . ', ' . $city;
@@ -108,6 +108,26 @@ function docInfoIcon(string $docPath, string $label = 'View documentation'): str
         . ' title="' . $labelEsc . '" aria-label="' . $labelEsc . '">'
         . '<i class="bi bi-info-circle" aria-hidden="true"></i>'
         . '</a>';
+}
+
+/**
+ * If a course's effective date is a valid ISO (Y-m-d) date still in the future,
+ * return it; otherwise return null. Null covers empty values, today/past dates,
+ * and any legacy free-text that can't be parsed as a real date — i.e. "no
+ * pending-effective gate applies". Used to keep activation, HUB publishing, and
+ * the course-page banner consistent on what counts as "not yet effective".
+ */
+function pendingEffectiveDate(?string $effectiveDate): ?string
+{
+    $value = trim((string)$effectiveDate);
+    if ($value === '') {
+        return null;
+    }
+    $parsed = DateTime::createFromFormat('!Y-m-d', $value);
+    if (!$parsed || $parsed->format('Y-m-d') !== $value) {
+        return null;
+    }
+    return $parsed > new DateTime('today') ? $value : null;
 }
 
 function isSafeExternalUrl(string $url): bool

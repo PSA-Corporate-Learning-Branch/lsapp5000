@@ -28,7 +28,7 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
                f.recurrence_pattern
         FROM course_scheduling_config csc
         LEFT JOIN scheduling_frequencies f ON f.id = csc.frequency_id
-        WHERE csc.CourseID = ?
+        WHERE csc.course_id = ?
     ");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch();
@@ -41,14 +41,14 @@ function getCourseSchedulingConfig(PDO $db, string $courseId): ?array
 function getCourseSchedulers(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare("
-        SELECT DISTINCT p.IDIR, cp.Date,
-               p.Name, p.preferred_name, p.last_name,
-               p.Title, p.profile_image
+        SELECT DISTINCT p.idir, cp.date,
+               p.name, p.preferred_name, p.last_name,
+               p.title, p.profile_image
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ? AND cp.Role = 'Scheduler'
+        WHERE cp.course_id = ? AND cp.role = 'Scheduler'
           AND cp.ended_at IS NULL
-        ORDER BY p.last_name, p.Name
+        ORDER BY p.last_name, p.name
     ");
     $stmt->execute([$courseId]);
     return $stmt->fetchAll();
@@ -90,9 +90,9 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
 
     $stmt = $db->prepare("
         INSERT INTO course_scheduling_config
-            (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+            (course_id, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
         VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
-        ON CONFLICT(CourseID) DO UPDATE SET
+        ON CONFLICT(course_id) DO UPDATE SET
             frequency_id       = excluded.frequency_id,
             webinar_platform   = excluded.webinar_platform,
             tech_support       = excluded.tech_support,
@@ -416,12 +416,12 @@ function createCourseSeriesInTerm(
     $pattern = (string)$config['recurrence_pattern'];
 
     $courseStmt = $db->prepare(
-        "SELECT c.CourseID, c.ClassDays, c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll,
+        "SELECT c.course_id, c.class_days, c.start_time, c.end_time, c.min_enroll, c.max_enroll,
                 dm.name AS delivery_method_name, p.name AS platform_name
          FROM courses c
          LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
-         LEFT JOIN platforms p ON c.Platform = p.id
-         WHERE c.CourseID = ?"
+         LEFT JOIN platforms p ON c.platform = p.id
+         WHERE c.course_id = ?"
     );
     $courseStmt->execute([$courseId]);
     $course = $courseStmt->fetch();
@@ -450,22 +450,22 @@ function createCourseSeriesInTerm(
     }
 
     $baseData = [
-        'CourseID' => $courseId,
-        'start_time' => $course['StartTime'] ?: '09:00',
-        'end_time' => $course['EndTime'] ?: '12:00',
+        'course_id' => $courseId,
+        'start_time' => $course['start_time'] ?: '09:00',
+        'end_time' => $course['end_time'] ?: '12:00',
         'delivery_method' => $course['delivery_method_name'] ?? '',
         'dedicated' => 'ELM',
         'venue_city' => '',
         'webinar_link' => '',
         'platform' => $course['platform_name'] ?? ($config['webinar_platform'] ?? ''),
-        'min_enroll' => $course['MinEnroll'] ?? null,
-        'max_enroll' => $course['MaxEnroll'] ?? null,
+        'min_enroll' => $course['min_enroll'] ?? null,
+        'max_enroll' => $course['max_enroll'] ?? null,
         'notes' => '',
     ];
 
     $seriesId = 'SER-' . date('YmdHis') . '-' . bin2hex(random_bytes(4));
     $preferredSlot = 1;
-    $durationDays = schedulingDurationDays((string)($course['ClassDays'] ?? ''));
+    $durationDays = schedulingDurationDays((string)($course['class_days'] ?? ''));
     $placedIds = [];
     $bumpedNotes = [];
     $skippedNotes = [];
@@ -533,9 +533,9 @@ function createCourseSeriesInTerm(
     // Auto-assign facilitators from the course team to every placed class.
     if ($placedIds) {
         $facStmt = $db->prepare(
-            "SELECT DISTINCT p.IDIR FROM courses_people cp
+            "SELECT DISTINCT p.idir FROM courses_people cp
              JOIN people p ON p.id = cp.person_id
-             WHERE cp.CourseID = ? AND cp.Role = 'Facilitator'
+             WHERE cp.course_id = ? AND cp.role = 'Facilitator'
                AND cp.ended_at IS NULL"
         );
         $facStmt->execute([$courseId]);
@@ -591,11 +591,11 @@ function createCourseSeriesInTerm(
 function listCourseSchedulingNotes(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare("
-        SELECT n.*, p.Name AS author_name, p.preferred_name AS author_preferred_name,
+        SELECT n.*, p.name AS author_name, p.preferred_name AS author_preferred_name,
                p.last_name AS author_last_name, p.profile_image AS author_profile_image
         FROM course_scheduling_notes n
         LEFT JOIN people p ON p.id = n.created_by_id
-        WHERE n.CourseID = ?
+        WHERE n.course_id = ?
         ORDER BY n.created_at DESC, n.id DESC
     ");
     $stmt->execute([$courseId]);
@@ -611,14 +611,14 @@ function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personIdStmt->execute([$userId]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
         return ['message' => 'Author not found.', 'type' => 'danger'];
     }
     $stmt = $db->prepare(
-        "INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)"
+        "INSERT INTO course_scheduling_notes (course_id, note, created_by_id) VALUES (?, ?, ?)"
     );
     $stmt->execute([$courseId, $text, (int)$personId]);
     return ['message' => 'Scheduling note added.', 'type' => 'success'];
@@ -634,7 +634,7 @@ function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $us
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
-        SELECT p.IDIR FROM course_scheduling_notes n
+        SELECT p.idir FROM course_scheduling_notes n
         LEFT JOIN people p ON p.id = n.created_by_id
         WHERE n.id = ?
     ");
@@ -642,7 +642,7 @@ function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $us
     $owner = $stmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
         $upd = $db->prepare(
-            "UPDATE course_scheduling_notes SET Note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
+            "UPDATE course_scheduling_notes SET note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
         );
         $upd->execute([$text, $noteId]);
         return ['message' => 'Scheduling note updated.', 'type' => 'success'];
@@ -659,7 +659,7 @@ function deleteCourseSchedulingNote(PDO $db, int $noteId, string $userId): array
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
-        SELECT p.IDIR FROM course_scheduling_notes n
+        SELECT p.idir FROM course_scheduling_notes n
         LEFT JOIN people p ON p.id = n.created_by_id
         WHERE n.id = ?
     ");

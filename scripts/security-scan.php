@@ -99,42 +99,56 @@ $dangerousFunctions = [
     'assert' => 'Code injection risk (with string argument)',
 ];
 
-// Admin/setup scripts where exec() is expected
-$adminScripts = ['setup', 'wipe', 'import', 'clean_and_import', 'security-scan'];
+// Directories and files where exec-family functions are expected (CLI tools, backend infra, super-admin pages)
+$execAllowedPrefixes = ['tools/', 'scripts/', 'includes/scheduler.php', 'includes/db_connection.php', 'includes/secondary_db.php', 'sync/', 'settings/'];
 
 $dangerousFound = [];
 
 foreach ($phpFiles as $file) {
-    $content = file_get_contents($file);
+    $rawContent = file_get_contents($file);
     $relativePath = str_replace($projectRoot . DIRECTORY_SEPARATOR, '', $file);
-    $basename = basename($file, '.php');
 
-    // Skip admin/setup scripts for exec-family functions
-    $isAdminScript = false;
-    foreach ($adminScripts as $admin) {
-        if (stripos($basename, $admin) !== false) {
-            $isAdminScript = true;
+    // Extract only PHP code, dropping inline HTML, comments, and docblocks, so a
+    // function name mentioned in a comment or in markup doesn't trigger a false
+    // positive. The tokenizer also keeps matches out of unrelated string content.
+    $content = '';
+    foreach (@token_get_all($rawContent) as $token) {
+        if (is_array($token)) {
+            if (in_array($token[0], [T_COMMENT, T_DOC_COMMENT, T_INLINE_HTML, T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG], true)) {
+                continue;
+            }
+            $content .= $token[1];
+        } else {
+            $content .= $token;
+        }
+    }
+
+    $isBackendScript = false;
+    foreach ($execAllowedPrefixes as $prefix) {
+        if (str_starts_with($relativePath, $prefix)) {
+            $isBackendScript = true;
             break;
         }
     }
 
     foreach ($dangerousFunctions as $func => $risk) {
-        // Skip exec-family in admin scripts
-        if ($isAdminScript && in_array($func, ['exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'popen'])) {
+        if ($isBackendScript && in_array($func, ['exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'popen'])) {
             continue;
         }
-        if (preg_match('/\b' . $func . '\s*\(/i', $content)) {
+        // Negative lookbehind for -> excludes PDO method calls ($db->exec)
+        // Negative lookbehind for \w excludes matches inside words/HTML text
+        if (preg_match('/(?<!->)(?<!\w)' . $func . '\s*\(/i', $content)) {
             $dangerousFound[] = "$relativePath: $func() - $risk";
         }
     }
 }
 
 if (!empty($dangerousFound)) {
-    echo "!! Dangerous functions found (review for proper input validation):\n";
+    echo "FAIL - Dangerous functions found (review for proper input validation):\n";
     foreach ($dangerousFound as $finding) {
         echo "   - $finding\n";
     }
-    // Warning only, not an error
+    $exitCode = 1;
 } else {
     echo "OK - No dangerous PHP functions detected\n";
 }
@@ -159,6 +173,15 @@ $sqlInjectionFound = [];
 $safeSqlInterpolationFiles = [
     'includes/import_verifier.php',
     'queries/includes/query_helpers.php',
+    // course.php:661 — hardcoded SQL `"SELECT name, sort_order FROM
+    // course_team_roles ORDER BY sort_order, name"`. The regex matches
+    // because `.*` greedily extends past the closing quote to the `$r` in
+    // the surrounding `foreach (... as $r) {`. No actual interpolation.
+    'course.php',
+    // includes/scheduling_config_service.php:121 — `$where` is set inline
+    // by the function to either `'WHERE is_active = 1'` or `''` based on
+    // a boolean parameter. No user input, no SQL injection surface.
+    'includes/scheduling_config_service.php',
 ];
 
 // Exclude test and maintenance directories to keep the scan focused on runtime app code.

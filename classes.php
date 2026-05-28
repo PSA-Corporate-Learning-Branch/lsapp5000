@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim
     require_once __DIR__ . '/includes/class_service.php';
     $claimClassId = $_POST['class_id'] ?? '';
     if ($claimClassId) {
-        $existing = $db->prepare("SELECT 1 FROM classes_people WHERE ClassID = ? AND Role = 'Facilitator' AND ended_at IS NULL LIMIT 1");
+        $existing = $db->prepare("SELECT 1 FROM classes_people WHERE class_id = ? AND role = 'Facilitator' AND ended_at IS NULL LIMIT 1");
         $existing->execute([$claimClassId]);
         if (!$existing->fetchColumn()) {
             setClassFacilitators($db, $claimClassId, getAuthenticatedUser());
@@ -51,19 +51,19 @@ if ($tab === 'calendar') {
     $calStart = sprintf('%04d-%02d-01', $calYear, $calMonth);
     $calEnd = date('Y-m-t', strtotime($calStart));
     $calStmt = $db->prepare("
-        SELECT cl.ClassID, cl.ItemCode, cl.StartDate, cl.EndDate, cl.Status,
-               cl.DeliveryMethod, cl.Enrolled, cl.MaxEnroll,
-               c.CourseID, c.CourseName, v.VenueName, v.City
+        SELECT cl.class_id, cl.item_code, cl.start_date, cl.end_date, cl.status,
+               cl.delivery_method, cl.enrolled, cl.max_enroll,
+               c.course_id, c.course_name, v.venue_name, v.city
         FROM classes cl
-        JOIN courses c ON cl.CourseID = c.CourseID
-        LEFT JOIN venues v ON cl.VenueID = v.VenueID
-        WHERE cl.StartDate <= :end
-          AND COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate) >= :start
-        ORDER BY cl.StartDate, c.CourseName
+        JOIN courses c ON cl.course_id = c.course_id
+        LEFT JOIN venues v ON cl.venue_id = v.venue_id
+        WHERE cl.start_date <= :end
+          AND COALESCE(NULLIF(cl.end_date, ''), cl.start_date) >= :start
+        ORDER BY cl.start_date, c.course_name
     ");
     $calStmt->execute([':start' => $calStart, ':end' => $calEnd]);
     foreach ($calStmt->fetchAll() as $cls) {
-        foreach (classDatesWithinRange($cls['StartDate'] ?? null, $cls['EndDate'] ?? null, $calStart, $calEnd) as $date) {
+        foreach (classDatesWithinRange($cls['start_date'] ?? null, $cls['end_date'] ?? null, $calStart, $calEnd) as $date) {
             $day = (int)date('j', strtotime($date));
             $calendarClasses[$day][] = $cls;
         }
@@ -90,9 +90,9 @@ $conditions = [];
 $params = [];
 
 // Date filtering based on tab
-$classEndExpr = "COALESCE(NULLIF(cl.EndDate, ''), cl.StartDate)";
+$classEndExpr = "COALESCE(NULLIF(cl.end_date, ''), cl.start_date)";
 if ($dateFrom && $dateTo) {
-    $conditions[] = "cl.StartDate <= :dateTo";
+    $conditions[] = "cl.start_date <= :dateTo";
     $conditions[] = "$classEndExpr >= :dateFrom";
     $params[':dateFrom'] = $dateFrom;
     $params[':dateTo'] = $dateTo;
@@ -100,18 +100,18 @@ if ($dateFrom && $dateTo) {
     $conditions[] = "$classEndExpr >= :dateFrom";
     $params[':dateFrom'] = $dateFrom;
 } elseif ($dateTo) {
-    $conditions[] = "cl.StartDate <= :dateTo";
+    $conditions[] = "cl.start_date <= :dateTo";
     $params[':dateTo'] = $dateTo;
 } elseif ($tab === 'past') {
     $conditions[] = "$classEndExpr < date('now')";
-    $conditions[] = "cl.StartDate >= date('now', '-1 year')";
+    $conditions[] = "cl.start_date >= date('now', '-1 year')";
 } else {
     $conditions[] = "$classEndExpr >= date('now')";
 }
 
 // Search filter
 if ($search) {
-    $conditions[] = "(c.CourseName LIKE :search OR cl.ItemCode LIKE :search OR v.VenueName LIKE :search)";
+    $conditions[] = "(c.course_name LIKE :search OR cl.item_code LIKE :search OR v.venue_name LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -124,22 +124,22 @@ if (!empty($statuses)) {
         $statusPlaceholders[] = $placeholder;
         $params[$placeholder] = $status;
     }
-    $conditions[] = "cl.Status IN (" . implode(',', $statusPlaceholders) . ")";
+    $conditions[] = "cl.status IN (" . implode(',', $statusPlaceholders) . ")";
 }
 
 // Enrollment filter
 if ($enrollmentStatus === 'available') {
-    $conditions[] = "(cl.MaxEnroll IS NULL OR cl.Enrolled < cl.MaxEnroll)";
+    $conditions[] = "(cl.max_enroll IS NULL OR cl.enrolled < cl.max_enroll)";
 } elseif ($enrollmentStatus === 'full') {
-    $conditions[] = "(cl.MaxEnroll IS NOT NULL AND cl.Enrolled >= cl.MaxEnroll)";
+    $conditions[] = "(cl.max_enroll IS NOT NULL AND cl.enrolled >= cl.max_enroll)";
 } elseif ($enrollmentStatus === 'waitlisted') {
-    $conditions[] = "cl.Waitlisted > 0";
+    $conditions[] = "cl.waitlisted > 0";
 } elseif ($enrollmentStatus === 'below_min') {
-    $conditions[] = "(cl.MinEnroll IS NOT NULL AND cl.MinEnroll > 0 AND cl.Enrolled < cl.MinEnroll)";
+    $conditions[] = "(cl.min_enroll IS NOT NULL AND cl.min_enroll > 0 AND cl.enrolled < cl.min_enroll)";
 } elseif ($enrollmentStatus === 'has_reserved') {
-    $conditions[] = "(cl.ReservedSeats IS NOT NULL AND cl.ReservedSeats > 0)";
+    $conditions[] = "(cl.reserved_seats IS NOT NULL AND cl.reserved_seats > 0)";
 } elseif ($enrollmentStatus === 'has_pending') {
-    $conditions[] = "(cl.PendingApproval IS NOT NULL AND cl.PendingApproval > 0)";
+    $conditions[] = "(cl.pending_approval IS NOT NULL AND cl.pending_approval > 0)";
 }
 
 // Build query
@@ -148,36 +148,36 @@ $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 // Sorting
 $dateDir = $tab === 'past' ? 'DESC' : 'ASC';
 $orderBy = match ($sortOrder) {
-    'course' => "c.CourseName ASC, cl.StartDate $dateDir",
-    'venue' => "v.VenueName ASC, cl.StartDate $dateDir",
-    'enrollment' => "cl.Enrolled DESC, cl.StartDate $dateDir",
-    default => "CASE WHEN cl.StartDate IS NULL THEN 1 ELSE 0 END, cl.StartDate $dateDir, c.CourseName"
+    'course' => "c.course_name ASC, cl.start_date $dateDir",
+    'venue' => "v.venue_name ASC, cl.start_date $dateDir",
+    'enrollment' => "cl.enrolled DESC, cl.start_date $dateDir",
+    default => "CASE WHEN cl.start_date IS NULL THEN 1 ELSE 0 END, cl.start_date $dateDir, c.course_name"
 };
 
 $query = "
     SELECT
-        cl.ClassID,
-        cl.ItemCode,
-        c.CourseID,
-        c.CourseName,
-        cl.StartDate,
-        cl.EndDate,
-        v.VenueName,
-        v.City,
-        cl.Enrolled,
-        cl.Waitlisted,
-        cl.MaxEnroll,
-        cl.Status,
-        cl.DeliveryMethod,
-        (SELECT GROUP_CONCAT(p.IDIR, ',')
+        cl.class_id,
+        cl.item_code,
+        c.course_id,
+        c.course_name,
+        cl.start_date,
+        cl.end_date,
+        v.venue_name,
+        v.city,
+        cl.enrolled,
+        cl.waitlisted,
+        cl.max_enroll,
+        cl.status,
+        cl.delivery_method,
+        (SELECT GROUP_CONCAT(p.idir, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
-           WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating,
-        cl.WebinarLink,
-        cl.AttendanceReturned,
-        cl.EvaluationsReturned
+           WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
+        cl.webinar_link,
+        cl.attendance_returned,
+        cl.evaluations_returned
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
+    JOIN courses c ON cl.course_id = c.course_id
+    LEFT JOIN venues v ON cl.venue_id = v.venue_id
     $whereClause
     ORDER BY $orderBy
 ";
@@ -186,14 +186,14 @@ $stmt = $db->prepare($query);
 $stmt->execute($params);
 $classes = $stmt->fetchAll();
 
-// Get facilitators for each class (from the Facilitating field — may contain space-separated IDIRs)
+// Get facilitators for each class (from the facilitating field — may contain space-separated IDIRs)
 $facilitators = [];
 if (!empty($classes)) {
     // Collect all unique facilitator IDIRs across all classes
     $allFacilIdirs = [];
     foreach ($classes as $cls) {
-        if (!empty($cls['Facilitating'])) {
-            foreach (preg_split('/[\s,]+/', trim($cls['Facilitating'])) as $idir) {
+        if (!empty($cls['facilitating'])) {
+            foreach (preg_split('/[\s,]+/', trim($cls['facilitating'])) as $idir) {
                 if ($idir) {
                     $allFacilIdirs[$idir] = true;
                 }
@@ -206,19 +206,19 @@ if (!empty($classes)) {
     if (!empty($allFacilIdirs)) {
         $idirList = array_keys($allFacilIdirs);
         $placeholders = implode(',', array_fill(0, count($idirList), '?'));
-        $fpStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Email FROM people WHERE IDIR IN ($placeholders)");
+        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, email FROM people WHERE idir IN ($placeholders)");
         $fpStmt->execute($idirList);
         foreach ($fpStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $facilPeople[$p['IDIR']] = $p;
+            $facilPeople[$p['idir']] = $p;
         }
     }
 
     // Map facilitators to classes
     foreach ($classes as $cls) {
-        if (!empty($cls['Facilitating'])) {
-            foreach (preg_split('/[\s,]+/', trim($cls['Facilitating'])) as $idir) {
+        if (!empty($cls['facilitating'])) {
+            foreach (preg_split('/[\s,]+/', trim($cls['facilitating'])) as $idir) {
                 if ($idir && isset($facilPeople[$idir])) {
-                    $facilitators[$cls['ClassID']][] = $facilPeople[$idir];
+                    $facilitators[$cls['class_id']][] = $facilPeople[$idir];
                 }
             }
         }
@@ -508,15 +508,15 @@ if ($isHtmxRequest) {
                                             <?php endif; ?>
                                         </div>
                                         <?php foreach (array_slice($dayClasses, 0, 3) as $cls) :
-                                            $statusColor = match ($cls['Status']) {
+                                            $statusColor = match ($cls['status']) {
                                                 'Active' => 'success',
                                                 'Inactive' => 'danger',
                                                 'Closed' => 'secondary',
                                                 default => 'warning',
                                             };
     ?>
-                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['ClassID']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['CourseName']) ?><?= $cls['VenueName'] ? ' — ' . htmlspecialchars($cls['VenueName']) : '' ?>">
-                                            <?= htmlspecialchars(mb_strimwidth($cls['CourseName'], 0, 25, '...')) ?>
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['class_id']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['course_name']) ?><?= $cls['venue_name'] ? ' — ' . htmlspecialchars($cls['venue_name']) : '' ?>">
+                                            <?= htmlspecialchars(mb_strimwidth($cls['course_name'], 0, 25, '...')) ?>
                                         </a>
                                         <?php endforeach; ?>
                                         <?php if (count($dayClasses) > 3) : ?>
@@ -570,32 +570,32 @@ if ($isHtmxRequest) {
                                 <?php foreach ($classes as $class) : ?>
                                     <tr>
                                         <td>
-                                            <code class="text-body-emphasis"><?= htmlspecialchars($class['ItemCode'] ?? 'N/A') ?></code>
+                                            <code class="text-body-emphasis"><?= htmlspecialchars($class['item_code'] ?? 'N/A') ?></code>
                                         </td>
                                         <td>
                                             <?php
-                                            if ($class['StartDate']) {
-                                                echo '<a href="class.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
-                                                echo htmlspecialchars(formatClassDateRange($class['StartDate'] ?? null, $class['EndDate'] ?? null));
+                                            if ($class['start_date']) {
+                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none">';
+                                                echo htmlspecialchars(formatClassDateRange($class['start_date'] ?? null, $class['end_date'] ?? null));
                                                 echo '</a>';
                                             } else {
-                                                echo '<a href="class.php?id=' . $class['ClassID'] . '" class="text-decoration-none">';
+                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none">';
                                                 echo '<span class="text-warning">TBD</span>';
                                                 echo '</a>';
                                             }
                                             ?>
                                         </td>
                                         <td>
-                                            <a href="course.php?id=<?= $class['CourseID'] ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($class['CourseName']) ?>
+                                            <a href="course.php?id=<?= $class['course_id'] ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($class['course_name']) ?>
                                             </a>
-                                            <?php if ($class['DeliveryMethod']) : ?>
-                                                <br><small class="text-body-secondary"><?= htmlspecialchars($class['DeliveryMethod']) ?></small>
+                                            <?php if ($class['delivery_method']) : ?>
+                                                <br><small class="text-body-secondary"><?= htmlspecialchars($class['delivery_method']) ?></small>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php
-                                            $clsStatus = $class['Status'] ?? '';
+                                            $clsStatus = $class['status'] ?? '';
                                             $clsStatusColor = match ($clsStatus) {
                                                 'Active' => 'success',
                                                 'Inactive' => 'danger',
@@ -612,18 +612,18 @@ if ($isHtmxRequest) {
                                         </td>
                                         <td>
                                             <?php
-                                            $classId = $class['ClassID'];
+                                            $classId = $class['class_id'];
                                             if (isset($facilitators[$classId]) && count($facilitators[$classId]) > 0) {
                                                 $facilNames = [];
                                                 foreach ($facilitators[$classId] as $facil) {
-                                                    $facilNames[] = '<small><a href="' . APP_BASE_PATH . '/person.php?id=' . urlencode($facil['IDIR']) . '" class="text-decoration-none">' . htmlspecialchars(shortName($facil)) . '</a></small>';
+                                                    $facilNames[] = '<small><a href="' . APP_BASE_PATH . '/person.php?id=' . urlencode($facil['idir']) . '" class="text-decoration-none">' . htmlspecialchars(shortName($facil)) . '</a></small>';
                                                 }
                                                 echo implode('<br>', $facilNames);
                                             } else {
                                                 echo '<form method="post" class="d-inline">';
                                                 echo csrfField();
                                                 echo '<input type="hidden" name="action" value="claim_facilitator">';
-                                                echo '<input type="hidden" name="class_id" value="' . htmlspecialchars($class['ClassID']) . '">';
+                                                echo '<input type="hidden" name="class_id" value="' . htmlspecialchars($class['class_id']) . '">';
                                                 // Pass current filters so the POST-redirect lands back on the
                                                 // same tab with the same filters applied.
                                                 foreach ($_GET as $gk => $gv) {
@@ -646,14 +646,14 @@ if ($isHtmxRequest) {
                                         <td>
                                             <div class="">
                                                 <div class="me-2">
-                                                    <strong><?= $class['Enrolled'] ?? 0 ?></strong> / <?= $class['MaxEnroll'] ?? 'N/A' ?>
+                                                    <strong><?= $class['enrolled'] ?? 0 ?></strong> / <?= $class['max_enroll'] ?? 'N/A' ?>
                                                 </div>
-                                                <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                                                <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
                                                     <?php
-                                                    $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
+                                                    $percentage = ($class['enrolled'] / $class['max_enroll']) * 100;
                                                     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
                                                     ?>
-                                                    <div class="progress" style="width: 60px; height: 8px;" role="progressbar" aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
+                                                    <div class="progress" style="width: 60px; height: 8px;" role="progressbar" aria-label="Enrollment" aria-valuenow="<?= (int)$class['enrolled'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$class['max_enroll'] ?>">
                                                         <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
                                                     </div>
                                                 <?php endif; ?>
@@ -661,14 +661,14 @@ if ($isHtmxRequest) {
                                         </td>
                                         <?php if ($tab === 'past') : ?>
                                         <td>
-                                            <?php if (($class['AttendanceReturned'] ?? '') === 'Yes') : ?>
+                                            <?php if (($class['attendance_returned'] ?? '') === 'Yes') : ?>
                                                 <span class="badge bg-success-subtle text-success-emphasis">Yes</span>
                                             <?php else : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if (($class['EvaluationsReturned'] ?? '') === 'Yes') : ?>
+                                            <?php if (($class['evaluations_returned'] ?? '') === 'Yes') : ?>
                                                 <span class="badge bg-success-subtle text-success-emphasis">Yes</span>
                                             <?php else : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis">No</span>
@@ -676,8 +676,8 @@ if ($isHtmxRequest) {
                                         </td>
                                         <?php else : ?>
                                         <td>
-                                            <?php if ($class['Waitlisted'] > 0) : ?>
-                                                <span class="badge bg-warning text-dark"><?= $class['Waitlisted'] ?></span>
+                                            <?php if ($class['waitlisted'] > 0) : ?>
+                                                <span class="badge bg-warning text-dark"><?= $class['waitlisted'] ?></span>
                                             <?php else : ?>
                                                 <span class="text-body-secondary">0</span>
                                             <?php endif; ?>

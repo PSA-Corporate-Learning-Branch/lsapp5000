@@ -9,7 +9,7 @@ requireCSRFToken();
 
 $base = APP_BASE_PATH;
 $authUser = getCurrentUser();
-$authIdir = $authUser['IDIR'] ?? 'unknown';
+$authIdir = $authUser['idir'] ?? 'unknown';
 
 /**
  * Re-publish the static .php files and translate the result into a flash.
@@ -64,6 +64,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setAppSetting('open_access_code_created_by', $authIdir);
 
         flashRepublish($db, 'rotate');
+    } elseif ($action === 'set_code' && isSuperUser()) {
+        $newCode = trim($_POST['code'] ?? '');
+        if ($newCode === '' || !preg_match('/^[a-z0-9]{5,20}$/', $newCode)) {
+            setFlash('Code must be 5–20 lowercase alphanumeric characters.', 'danger');
+        } else {
+            $currentCode = getAppSetting('open_access_code');
+            if ($currentCode && $currentCode !== $newCode) {
+                $history = json_decode(getAppSetting('open_access_code_history') ?? '[]', true);
+                $history[] = [
+                    'code' => $currentCode,
+                    'created' => getAppSetting('open_access_code_created'),
+                    'createdby' => getAppSetting('open_access_code_created_by'),
+                ];
+                setAppSetting('open_access_code_history', json_encode($history));
+            }
+            setAppSetting('open_access_code', $newCode);
+            setAppSetting('open_access_code_created', date('Y-m-d H:i:s'));
+            setAppSetting('open_access_code_created_by', $authIdir);
+            flashRepublish($db, 'set');
+        }
     } elseif ($action === 'republish') {
         flashRepublish($db, '');
     } elseif ($action === 'restore') {
@@ -121,10 +141,10 @@ $openAccessUrl = rtrim($openAccessUrl, '/');
 
 // Courses opted into open access
 $courses = $db->query("
-    SELECT CourseID, CourseName, CourseShort, CourseNameSlug, Status
+    SELECT course_id, course_name, course_short, course_name_slug, status
     FROM courses
-    WHERE LOWER(OpenAccessOptin) IN ('yes', 'on', '1', 'true')
-    ORDER BY CourseName
+    WHERE open_access_optin = 1
+    ORDER BY course_name
 ")->fetchAll(PDO::FETCH_ASSOC);
 
 // Flash messages
@@ -212,6 +232,20 @@ include 'includes/header.php';
                     <p class="form-text mt-2">
                         Files are also republished automatically on a schedule and whenever you rotate or restore a code.
                     </p>
+                    <?php if (isSuperUser()) : ?>
+                    <hr>
+                    <form method="post" class="d-flex gap-2 align-items-end">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="set_code">
+                        <div class="flex-grow-1">
+                            <label for="setCodeInput" class="form-label small text-body-secondary mb-1">Set specific code</label>
+                            <input type="text" class="form-control form-control-sm font-monospace" id="setCodeInput"
+                                   name="code" pattern="[a-z0-9]{5,20}" required
+                                   placeholder="e.g. mciencui33">
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Set</button>
+                    </form>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -259,15 +293,15 @@ include 'includes/header.php';
                 <?php else : ?>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($courses as $course) :
-                            $slug = openAccessSlug($course['CourseShort'] ?? '');
+                            $slug = openAccessSlug($course['course_short'] ?? '');
                             $previewUrl = $slug === ''
                                 ? ''
                                 : $openAccessUrl . '/' . rawurlencode($slug) . '.php?accesscode=' . rawurlencode($currentCode ?? '');
                             ?>
                             <li class="list-group-item">
-                                <div class="fw-bold"><?= htmlspecialchars($course['CourseName']) ?></div>
+                                <div class="fw-bold"><?= htmlspecialchars($course['course_name']) ?></div>
                                 <div class="mt-1">
-                                    <a href="<?= $base ?>/course.php?courseid=<?= urlencode($course['CourseID']) ?>">
+                                    <a href="<?= $base ?>/course.php?courseid=<?= urlencode($course['course_id']) ?>">
                                         Course Page
                                     </a>
                                     <?php if ($currentCode && $slug) : ?>

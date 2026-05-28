@@ -61,7 +61,7 @@ function seedA11yWizardDraft(array $draft, array $course): array
         return $draft;
     }
 
-    $draft['courseid'] = $draft['courseid'] ?? ($course['CourseID'] ?? '');
+    $draft['courseid'] = $draft['courseid'] ?? ($course['course_id'] ?? '');
     $draft['category'] = $draft['category'] ?? 'Content Update';
     $draft['scope'] = $draft['scope'] ?? 'Moderate';
     $draft['urgent'] = $draft['urgent'] ?? 0;
@@ -86,7 +86,7 @@ if (!$courseid) {
     exit;
 }
 
-$cnStmt = $db->prepare("SELECT CourseID, CourseName, Status, isMoodle, delivery_method_id, Alchemer FROM courses WHERE CourseID = ?");
+$cnStmt = $db->prepare("SELECT course_id, course_name, status, is_moodle, delivery_method_id, alchemer FROM courses WHERE course_id = ?");
 $cnStmt->execute([$courseid]);
 $course = $cnStmt->fetch();
 if (!$course) {
@@ -94,7 +94,7 @@ if (!$course) {
     header('Location: index.php');
     exit;
 }
-$courseName = $course['CourseName'];
+$courseName = $course['course_name'];
 
 /**
  * Returns null if the category applies to this course, or a reason string
@@ -102,10 +102,10 @@ $courseName = $course['CourseName'];
  */
 function categoryDisabledReason(string $category, array $course): ?string
 {
-    $isActive = ($course['Status'] ?? '') === 'Active';
-    $isMoodle = !empty($course['isMoodle']);
+    $isActive = ($course['status'] ?? '') === 'Active';
+    $isMoodle = !empty($course['is_moodle']);
     $isCuratedPathway = (int)($course['delivery_method_id'] ?? 0) === 4;
-    $hasSurvey = trim((string)($course['Alchemer'] ?? '')) !== '';
+    $hasSurvey = trim((string)($course['alchemer'] ?? '')) !== '';
 
     return match ($category) {
         'Open Course'             => $isActive ? 'This course is already Active.' : null,
@@ -329,19 +329,19 @@ if ($step === 8) {
 
     $authenticatedUser = getAuthenticatedUser();
     $creatorData = getUserData($authenticatedUser);
-    $creatorEmail = $creatorData['Email'] ?? '';
+    $creatorEmail = $creatorData['email'] ?? '';
     $creatorName = $creatorData ? displayName($creatorData) : ($authenticatedUser ?: 'System');
 
     // Assignee email
     $assigneeEmail = '';
     $assigneeName = $draft['assign_to'] ?? '';
     if ($assigneeName) {
-        $aStmt = $db->prepare("SELECT Name, Email FROM people WHERE IDIR = ? OR Name = ?");
+        $aStmt = $db->prepare("SELECT name, email FROM people WHERE idir = ? OR name = ?");
         $aStmt->execute([$assigneeName, $assigneeName]);
         $assigneeRow = $aStmt->fetch();
         if ($assigneeRow) {
-            $assigneeName = $assigneeRow['Name'];
-            $assigneeEmail = $assigneeRow['Email'];
+            $assigneeName = $assigneeRow['name'];
+            $assigneeEmail = $assigneeRow['email'];
         }
     }
 
@@ -360,28 +360,28 @@ if ($step === 8) {
 
     // Current course team members (ended_at IS NULL means still on the team)
     $teamStmt = $db->prepare("
-        SELECT DISTINCT p.Email FROM courses_people cp
+        SELECT DISTINCT p.email FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
-        WHERE cp.CourseID = ?
+        WHERE cp.course_id = ?
           AND cp.ended_at IS NULL
-          AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
+          AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
     ");
     $teamStmt->execute([$courseid]);
-    $teamEmails = array_column($teamStmt->fetchAll(), 'Email');
+    $teamEmails = array_column($teamStmt->fetchAll(), 'email');
     $notificationRecipients = array_unique(array_merge($notificationRecipients, $teamEmails));
 
     // Urgent requests always notify directors of Employees and Leaders teams
     $urgentDirectorEmails = [];
     if (!empty($draft['urgent'])) {
         $dirStmt = $db->prepare("
-            SELECT Email FROM people
-            WHERE Role IN ('Employees', 'Leaders')
-              AND Director = 'Director'
-              AND Email IS NOT NULL AND Email <> ''
-              AND Status = 'Active'
+            SELECT email FROM people
+            WHERE role IN ('Employees', 'Leaders')
+              AND director = 'Director'
+              AND email IS NOT NULL AND email <> ''
+              AND status = 'Active'
         ");
         $dirStmt->execute();
-        $urgentDirectorEmails = array_column($dirStmt->fetchAll(), 'Email');
+        $urgentDirectorEmails = array_column($dirStmt->fetchAll(), 'email');
         $notificationRecipients = array_unique(array_merge($notificationRecipients, $urgentDirectorEmails));
     }
 
@@ -448,15 +448,15 @@ if ($step === 8) {
         // Look up course-people roles for this course
         $rolePlaceholders = implode(',', array_fill(0, count($notificationRecipients), '?'));
         $roleStmt = $db->prepare("
-            SELECT p.Email, cp.Role
+            SELECT p.email, cp.role
             FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.ended_at IS NULL
-              AND p.Email IN ($rolePlaceholders)
+            WHERE cp.course_id = ? AND cp.ended_at IS NULL
+              AND p.email IN ($rolePlaceholders)
         ");
         $roleStmt->execute(array_merge([$courseid], $notificationRecipients));
         foreach ($roleStmt->fetchAll() as $row) {
-            $courseRolesByEmail[$row['Email']][] = ucfirst($row['Role']);
+            $courseRolesByEmail[$row['email']][] = ucfirst($row['role']);
         }
     }
 
@@ -532,10 +532,10 @@ if ($step === 8) {
     // Look up display names
     if ($allRecipients) {
         $placeholders = implode(',', array_fill(0, count($allRecipients), '?'));
-        $nameStmt = $db->prepare("SELECT Email, Name, preferred_name, last_name FROM people WHERE Email IN ($placeholders)");
+        $nameStmt = $db->prepare("SELECT email, name, preferred_name, last_name FROM people WHERE email IN ($placeholders)");
         $nameStmt->execute($allRecipients);
         foreach ($nameStmt->fetchAll() as $p) {
-            $recipientNames[$p['Email']] = displayName($p);
+            $recipientNames[$p['email']] = displayName($p);
         }
     }
 }
@@ -560,7 +560,7 @@ if (!empty($draft['category'])) {
 // Current user for hidden fields
 $authenticatedUser = $authenticatedUser ?? getAuthenticatedUser();
 $userData = $userData ?? getUserData($authenticatedUser);
-$currentUser = $userData ? ($userData['Name'] ?? '') : ($authenticatedUser ?: 'System');
+$currentUser = $userData ? ($userData['name'] ?? '') : ($authenticatedUser ?: 'System');
 
 $page_title = 'Create Change Request — Step ' . (int)$step; // nosemgrep: tainted-sql-string
 include __DIR__ . '/../includes/header.php';

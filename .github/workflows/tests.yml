@@ -1,10 +1,26 @@
 name: Tests
 
+# Local-first CI: this is a backstop, not the primary check.
+# Developers run `composer ci` locally before pushing (.githooks/pre-push enforces it).
+# This runs on main pushes only to catch anything that slipped through.
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
+  # Push-trigger temporarily disabled to conserve Actions minutes.
+  # Re-enable by uncommenting when the billing cycle resets.
+  # push:
+  #   branches: [ main ]
+  #   paths:
+  #     - '**/*.php'
+  #     - composer.json
+  #     - composer.lock
+  #     - phpunit.xml
+  #     - tests/setup.sql
+  #     - database/schema.sql
+  #     - .github/workflows/tests.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -34,11 +50,8 @@ jobs:
         mkdir -p tests
         touch tests/test_database.db
 
-    - name: Run tests
-      run: vendor/bin/phpunit --testdox
-
     - name: Run tests with coverage
-      run: vendor/bin/phpunit --coverage-text --coverage-clover coverage.xml
+      run: vendor/bin/phpunit --testdox --coverage-text --coverage-clover coverage.xml
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v4

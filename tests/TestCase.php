@@ -85,7 +85,90 @@ abstract class TestCase extends BaseTestCase
 
     protected function renderPage(string $relativePath, array $get = [], array $post = [], array $server = [], array $session = [], array $env = [], ?string $method = null, ?string $rawBody = null, array $files = []): string
     {
-        return $this->requestPage($relativePath, $get, $post, $server, $session, $env, $method, $rawBody, $files)['body'];
+        $response = $this->requestPage($relativePath, $get, $post, $server, $session, $env, $method, $rawBody, $files);
+
+        if ($response['error'] !== null) {
+            $err = $response['error'];
+            $this->fail(sprintf(
+                "PHP %s rendering %s: %s in %s:%d",
+                self::errorTypeName($err['type'] ?? 0),
+                $relativePath,
+                $err['message'] ?? 'Unknown error',
+                $err['file'] ?? 'unknown',
+                $err['line'] ?? 0
+            ));
+        }
+
+        return $response['body'];
+    }
+
+    protected function assertPageRenders(array $response, int $expectedStatus = 200): void
+    {
+        if ($response['error'] !== null) {
+            $err = $response['error'];
+            $this->fail(sprintf(
+                "PHP %s in page response: %s in %s:%d",
+                self::errorTypeName($err['type'] ?? 0),
+                $err['message'] ?? 'Unknown error',
+                $err['file'] ?? 'unknown',
+                $err['line'] ?? 0
+            ));
+        }
+        $this->assertSame($expectedStatus, $response['status']);
+    }
+
+    protected function assertRedirectsTo(array $response, string $expectedPath): void
+    {
+        $status = $response['status'];
+        $this->assertTrue(
+            in_array($status, [301, 302, 303, 307, 308], true),
+            "Expected redirect status, got $status"
+        );
+        $location = null;
+        foreach ($response['headers'] ?? [] as $header) {
+            if (stripos($header, 'Location:') === 0) {
+                $location = trim(substr($header, 9));
+                break;
+            }
+        }
+        $this->assertNotNull($location, 'No Location header in redirect response');
+        $this->assertStringContainsString($expectedPath, $location);
+    }
+
+    protected function assertFlashMessage(array $response, string $message, string $type = 'success'): void
+    {
+        $flash = $response['session']['_flash'] ?? null;
+        $this->assertNotNull($flash, 'No flash message set in session');
+        $this->assertStringContainsString($message, $flash['message']);
+        $this->assertSame($type, $flash['type']);
+    }
+
+    protected function assertHtmlContainsOnce(string $html, string $needle, string $message = ''): void
+    {
+        $count = substr_count($html, $needle);
+        $this->assertSame(1, $count, $message ?: "Expected exactly 1 occurrence of '$needle', found $count");
+    }
+
+    private static function errorTypeName(int $type): string
+    {
+        return match ($type) {
+            E_ERROR => 'E_ERROR',
+            E_WARNING => 'E_WARNING',
+            E_NOTICE => 'E_NOTICE',
+            E_PARSE => 'E_PARSE',
+            E_DEPRECATED => 'E_DEPRECATED',
+            E_STRICT => 'E_STRICT',
+            E_CORE_ERROR => 'E_CORE_ERROR',
+            E_CORE_WARNING => 'E_CORE_WARNING',
+            E_COMPILE_ERROR => 'E_COMPILE_ERROR',
+            E_COMPILE_WARNING => 'E_COMPILE_WARNING',
+            E_USER_ERROR => 'E_USER_ERROR',
+            E_USER_WARNING => 'E_USER_WARNING',
+            E_USER_NOTICE => 'E_USER_NOTICE',
+            E_USER_DEPRECATED => 'E_USER_DEPRECATED',
+            E_RECOVERABLE_ERROR => 'E_RECOVERABLE_ERROR',
+            default => "E_UNKNOWN($type)",
+        };
     }
 
     protected function requestPage(string $relativePath, array $get = [], array $post = [], array $server = [], array $session = [], array $env = [], ?string $method = null, ?string $rawBody = null, array $files = []): array

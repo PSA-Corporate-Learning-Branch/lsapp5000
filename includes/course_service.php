@@ -17,13 +17,13 @@ function addCourseNote(PDO $db, int|string $courseId, string $text, string $user
     if (!$text) {
         return ['message' => '', 'type' => ''];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personIdStmt->execute([$userId]);
     $personId = $personIdStmt->fetchColumn();
     if ($personId === false) {
         return ['message' => 'Author not found.', 'type' => 'danger'];
     }
-    $stmt = $db->prepare("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES (?, ?, ?)");
+    $stmt = $db->prepare("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES (?, ?, ?)");
     $stmt->execute([$courseId, $text, (int)$personId]);
     return ['message' => 'Note added.', 'type' => 'success'];
 }
@@ -38,7 +38,7 @@ function editCourseNote(PDO $db, int $noteId, string $text, string $userId): arr
         return ['message' => '', 'type' => ''];
     }
     $ownerStmt = $db->prepare("
-        SELECT p.IDIR FROM courses_notes cn
+        SELECT p.idir FROM courses_notes cn
         LEFT JOIN people p ON p.id = cn.created_by_id
         WHERE cn.id = ?
     ");
@@ -46,7 +46,7 @@ function editCourseNote(PDO $db, int $noteId, string $text, string $userId): arr
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
         $stmt = $db->prepare(
-            "UPDATE courses_notes SET Note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+            "UPDATE courses_notes SET note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
         );
         $stmt->execute([$text, $noteId]);
         return ['message' => 'Note updated.', 'type' => 'success'];
@@ -63,7 +63,7 @@ function deleteCourseNote(PDO $db, int $noteId, string $userId): array
         return ['message' => '', 'type' => ''];
     }
     $ownerStmt = $db->prepare("
-        SELECT p.IDIR FROM courses_notes cn
+        SELECT p.idir FROM courses_notes cn
         LEFT JOIN people p ON p.id = cn.created_by_id
         WHERE cn.id = ?
     ");
@@ -84,46 +84,87 @@ function addCourseLink(
     PDO $db,
     int|string $courseId,
     string $url,
-    string $title,
+    int $linkTypeId,
     string $description,
     string $userId
 ): array {
     $url = trim($url);
-    $title = sanitizeText($title);
     $description = sanitizeText($description);
-    if (!$url || !$title) {
+    if (!$url || $linkTypeId < 1) {
         return ['message' => '', 'type' => ''];
     }
+    $url = validateCourseLinkValue($db, $linkTypeId, $url);
+    if ($url === null) {
+        return ['message' => 'Invalid URL or path for this link type.', 'type' => 'danger'];
+    }
+    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
+    $personIdStmt->execute([$userId]);
+    $personId = $personIdStmt->fetchColumn();
+    $createdById = $personId !== false ? (int)$personId : null;
     $stmt = $db->prepare(
-        "INSERT INTO courses_links (CourseID, url, title, description, created_by) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id) VALUES (?, ?, ?, ?, ?)"
     );
-    $stmt->execute([$courseId, $url, $title, $description ?: null, $userId]);
+    $stmt->execute([$courseId, $url, $linkTypeId, $description ?: null, $createdById]);
     return ['message' => 'Link added.', 'type' => 'success'];
 }
 
 /**
  * @return array{message: string, type: string}
  */
-function editCourseLink(PDO $db, int $linkId, string $url, string $title, string $description, string $userId): array
+function editCourseLink(PDO $db, int $linkId, string $url, int $linkTypeId, string $description, string $userId): array
 {
     $url = trim($url);
-    $title = sanitizeText($title);
     $description = sanitizeText($description);
-    if (!$linkId || !$url || !$title) {
+    if (!$linkId || !$url || $linkTypeId < 1) {
         return ['message' => '', 'type' => ''];
     }
-    $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
+    $url = validateCourseLinkValue($db, $linkTypeId, $url);
+    if ($url === null) {
+        return ['message' => 'Invalid URL or path for this link type.', 'type' => 'danger'];
+    }
+    $ownerStmt = $db->prepare("
+        SELECT p.idir FROM courses_links cl
+        LEFT JOIN people p ON p.id = cl.created_by_id
+        WHERE cl.id = ?
+    ");
     $ownerStmt->execute([$linkId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
         $stmt = $db->prepare(
-            "UPDATE courses_links SET url = ?, title = ?, description = ?,"
+            "UPDATE courses_links SET url = ?, link_type_id = ?, description = ?,"
             . " updated_at = datetime('now', 'localtime') WHERE id = ?"
         );
-        $stmt->execute([$url, $title, $description ?: null, $linkId]);
+        $stmt->execute([$url, $linkTypeId, $description ?: null, $linkId]);
         return ['message' => 'Link updated.', 'type' => 'success'];
     }
     return ['message' => '', 'type' => ''];
+}
+
+/**
+ * Validate and normalize a course link value based on the link type's url_type.
+ * Returns the normalized value, or null if invalid.
+ */
+function validateCourseLinkValue(PDO $db, int $linkTypeId, string $value): ?string
+{
+    $stmt = $db->prepare("SELECT url_type FROM link_types WHERE id = ?");
+    $stmt->execute([$linkTypeId]);
+    $urlType = $stmt->fetchColumn();
+
+    if ($urlType === 'path') {
+        // Normalize drive letter paths to forward-slash-free UNC where possible,
+        // but accept both UNC (\\server\share) and drive letters (X:\path)
+        $value = str_replace('/', '\\', $value);
+        if (preg_match('/^[A-Za-z]:\\\\/', $value) || str_starts_with($value, '\\\\')) {
+            return $value;
+        }
+        return null;
+    }
+
+    // URL type: must be http or https
+    if (preg_match('#^https?://#i', $value)) {
+        return $value;
+    }
+    return null;
 }
 
 /**
@@ -134,7 +175,11 @@ function deleteCourseLink(PDO $db, int $linkId, string $userId): array
     if (!$linkId) {
         return ['message' => '', 'type' => ''];
     }
-    $ownerStmt = $db->prepare("SELECT created_by FROM courses_links WHERE id = ?");
+    $ownerStmt = $db->prepare("
+        SELECT p.idir FROM courses_links cl
+        LEFT JOIN people p ON p.id = cl.created_by_id
+        WHERE cl.id = ?
+    ");
     $ownerStmt->execute([$linkId]);
     $owner = $ownerStmt->fetchColumn();
     if ($owner === $userId || isAdmin()) {
@@ -155,12 +200,12 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
     if (!$idir || !$role) {
         return ['message' => '', 'type' => ''];
     }
-    $personCheck = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $personCheck = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $personCheck->execute([$idir]);
     $personPkValue = $personCheck->fetchColumn();
     if ($personPkValue !== false) {
         $stmt = $db->prepare(
-            "INSERT OR IGNORE INTO courses_people (CourseID, person_id, Role, Date) VALUES (?, ?, ?, date('now'))"
+            "INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))"
         );
         $stmt->execute([$courseId, (int)$personPkValue, $role]);
         return ['message' => $role . ' added.', 'type' => 'success'];
@@ -185,9 +230,9 @@ function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, str
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = datetime('now', 'localtime')
-        WHERE CourseID = ?
-          AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
-          AND Role = ? AND Date = ? AND ended_at IS NULL
+        WHERE course_id = ?
+          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+          AND role = ? AND date = ? AND ended_at IS NULL
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     if ($stmt->rowCount() > 0) {
@@ -212,9 +257,9 @@ function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, 
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = NULL
-        WHERE CourseID = ?
-          AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
-          AND Role = ? AND Date = ?
+        WHERE course_id = ?
+          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+          AND role = ? AND date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     if ($stmt->rowCount() > 0) {
@@ -241,9 +286,9 @@ function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, st
     }
     $stmt = $db->prepare("
         DELETE FROM courses_people
-        WHERE CourseID = ?
-          AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
-          AND Role = ? AND Date = ?
+        WHERE course_id = ?
+          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+          AND role = ? AND date = ?
     ");
     $stmt->execute([$courseId, $idir, $role, $date]);
     return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];

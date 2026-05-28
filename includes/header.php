@@ -134,8 +134,8 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=past">Past</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li>
+                            <!-- <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li> -->
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -146,9 +146,9 @@ $base = APP_BASE_PATH;
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Catalog</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/surveys/">Surveys</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Team Roles</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Changes</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Change Guidance</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Course Team Roles</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Change Requests</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Change Request Guidance</a></li>
                         </ul>
                     </li>
                     <?php
@@ -176,8 +176,8 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners/">Corporate Partners</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li>
+                            <!-- <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li> -->
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -186,6 +186,8 @@ $base = APP_BASE_PATH;
                             More
                         </a>
                         <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="<?= $base ?>/documentation/">Documentation</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
                             <?php if (function_exists('canViewPageFeedback') && canViewPageFeedback()) : ?>
@@ -194,7 +196,6 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php">Taxonomy</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/documentation/">Documentation</a></li>
                         </ul>
                     </li>
                     <?php if (isAdmin()) : ?>
@@ -210,10 +211,13 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/sync/">Synchronize</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/queries/">Saved Queries</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/links/">Link Manager</a></li>
+                            <?php if (isSuperUser()) : ?>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header">Super</h6></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/queries/">Saved Queries</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/settings/">Settings</a></li>
+                            <?php endif; ?>
                         </ul>
                     </li>
                     <?php endif; ?>
@@ -228,9 +232,9 @@ $base = APP_BASE_PATH;
                 <ul class="navbar-nav ms-auto align-items-center gap-3">
                     <?php if ($authUser) : ?>
                     <li class="nav-item">
-                        <a class="nav-link py-0" href="<?= $base ?>/person.php?id=<?= urlencode($authUser['IDIR']) ?>">
+                        <a class="nav-link py-0" href="<?= $base ?>/person.php?id=<?= urlencode($authUser['idir']) ?>">
                             <?php if (!empty($authUser['profile_image'])) : ?>
-                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($authUser['IDIR']) ?>"
+                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($authUser['idir']) ?>"
                                      alt="" class="rounded-circle me-1" width="24" height="24"
                                      style="object-fit: cover; vertical-align: text-bottom;">
                             <?php else : ?>

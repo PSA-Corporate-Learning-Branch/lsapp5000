@@ -98,17 +98,17 @@ foreach ($db->query("SELECT id, code FROM leave_types")->fetchAll(PDO::FETCH_ASS
     $leaveTypeMap[strtoupper($lt['code'])] = (int) $lt['id'];
 }
 
-// Build name → IDIR lookup from people table
+// Build name → idir lookup from people table
 $peopleByName = [];
-$stmt = $db->query("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE Status = 'Active'");
+$stmt = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active'");
 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
-    $name = trim($p['Name']);
-    $peopleByName[normalizeName($name)] = $p['IDIR'];
+    $name = trim($p['name']);
+    $peopleByName[normalizeName($name)] = $p['idir'];
 
     // Also index by preferred + last
     if (!empty($p['preferred_name']) && !empty($p['last_name'])) {
         $altName = trim($p['preferred_name']) . ' ' . trim($p['last_name']);
-        $peopleByName[normalizeName($altName)] = $p['IDIR'];
+        $peopleByName[normalizeName($altName)] = $p['idir'];
     }
 }
 
@@ -389,7 +389,7 @@ if ($dryRun) {
     }
 
     // Phase 4: person_id is NOT NULL FK; created_by_id stays nullable for imports.
-    $personIdLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+    $personIdLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
 
     $insert = $db->prepare(
         "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date,"
@@ -437,11 +437,11 @@ if ($writeSeedFile) {
     foreach ($allLeaveRecords as $r) {
         $idir = str_replace("'", "''", $r['person_idir']);
         // Resolve person_id at write time so the seed file is valid against the
-        // current people table. Skip rows whose IDIR doesn't resolve.
+        // current people table. Skip rows whose idir doesn't resolve.
         $lines[] = "INSERT INTO leave_entries (person_id, leave_type_id, start_date, end_date, start_portion, end_portion, notes, source, created_by_id)"
             . " SELECT id, {$r['leave_type_id']}, '{$r['start_date']}', '{$r['end_date']}', '{$r['start_portion']}', '{$r['end_portion']}',"
             . " 'Imported from vacation spreadsheet', 'import', NULL"
-            . " FROM people WHERE IDIR = '$idir' COLLATE NOCASE;";
+            . " FROM people WHERE idir = '$idir' COLLATE NOCASE;";
     }
 
     file_put_contents($seedPath, implode("\n", $lines) . "\n");

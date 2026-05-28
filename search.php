@@ -32,10 +32,10 @@ if (strlen($q) >= 2) {
 
     // --- People ---
     $stmt = $db->prepare("
-        SELECT IDIR, Name, Email, Title, Role, Status
+        SELECT idir, name, email, title, role, status
         FROM people
-        WHERE Name LIKE :q OR preferred_name LIKE :q OR Email LIKE :q OR IDIR LIKE :q OR Title LIKE :q
-        ORDER BY CASE WHEN Status = 'Active' THEN 0 ELSE 1 END, Name
+        WHERE name LIKE :q OR preferred_name LIKE :q OR email LIKE :q OR idir LIKE :q OR title LIKE :q
+        ORDER BY CASE WHEN status = 'Active' THEN 0 ELSE 1 END, name
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
@@ -44,25 +44,26 @@ if (strlen($q) >= 2) {
     $results['people'] = $stmt->fetchAll();
 
     // --- Courses (FTS5 + fallback) ---
+    // courses_fts shadow keeps PascalCase columns (CourseID) by design — see #109.
     try {
         $stmt = $db->prepare("
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, dm.name AS Method,
-                   p.name AS PartnerName, bm25(courses_fts) AS rank
+            SELECT c.course_id, c.course_name, c.course_short, c.item_code, c.status, dm.name AS method,
+                   p.name AS partner_name, bm25(courses_fts) AS rank
             FROM courses_fts fts
-            JOIN courses c ON c.CourseID = fts.CourseID
-            LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            JOIN courses c ON c.course_id = fts.CourseID
+            LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
             WHERE courses_fts MATCH :search
             UNION
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, dm.name AS Method,
-                   p.name AS PartnerName, -100 AS rank
+            SELECT c.course_id, c.course_name, c.course_short, c.item_code, c.status, dm.name AS method,
+                   p.name AS partner_name, -100 AS rank
             FROM courses c
-            LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like OR c.ItemCode LIKE :exact)
-            AND c.CourseID NOT IN (
-                SELECT c2.CourseID FROM courses_fts fts2
-                JOIN courses c2 ON c2.CourseID = fts2.CourseID
+            WHERE (c.course_short LIKE :exact OR c.course_name LIKE :like OR c.item_code LIKE :exact)
+            AND c.course_id NOT IN (
+                SELECT c2.course_id FROM courses_fts fts2
+                JOIN courses c2 ON c2.course_id = fts2.CourseID
                 WHERE courses_fts MATCH :search
             )
             ORDER BY rank
@@ -77,13 +78,13 @@ if (strlen($q) >= 2) {
     } catch (PDOException $e) {
         // FTS query failed — fall back to LIKE only
         $stmt = $db->prepare("
-            SELECT c.CourseID, c.CourseName, c.CourseShort, c.ItemCode, c.Status, dm.name AS Method,
-                   p.name AS PartnerName, 0 AS rank
+            SELECT c.course_id, c.course_name, c.course_short, c.item_code, c.status, dm.name AS method,
+                   p.name AS partner_name, 0 AS rank
             FROM courses c
-            LEFT JOIN partners p ON c.LearningHubPartner = p.id
+            LEFT JOIN partners p ON c.learninghub_partner_id = p.id
             LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-            WHERE (c.CourseShort LIKE :exact OR c.CourseName LIKE :like OR c.ItemCode LIKE :exact)
-            ORDER BY c.CourseName
+            WHERE (c.course_short LIKE :exact OR c.course_name LIKE :like OR c.item_code LIKE :exact)
+            ORDER BY c.course_name
             LIMIT :lim
         ");
         $stmt->bindValue(':exact', $like, PDO::PARAM_STR);
@@ -123,10 +124,10 @@ if (strlen($q) >= 2) {
     // --- Change Requests (course changes) ---
     $stmt = $db->prepare("
         SELECT cc.changeid, cc.description, cc.category, cc.scope, cc.progress,
-               cc.urgent, cc.date_created, c.CourseName
+               cc.urgent, cc.date_created, c.course_name
         FROM courses_changes cc
-        LEFT JOIN courses c ON cc.courseid = c.CourseID
-        WHERE cc.description LIKE :q OR cc.category LIKE :q OR c.CourseName LIKE :q
+        LEFT JOIN courses c ON cc.courseid = c.course_id
+        WHERE cc.description LIKE :q OR cc.category LIKE :q OR c.course_name LIKE :q
                OR cc.crm_ticket_reference LIKE :q
         ORDER BY cc.date_created DESC
         LIMIT :lim
@@ -151,10 +152,10 @@ if (strlen($q) >= 2) {
 
     // --- Venues ---
     $stmt = $db->prepare("
-        SELECT VenueID, VenueName, City, ContactName
+        SELECT venue_id, venue_name, city, contact_name
         FROM venues
-        WHERE VenueName LIKE :q OR City LIKE :q OR ContactName LIKE :q OR Address LIKE :q
-        ORDER BY VenueName
+        WHERE venue_name LIKE :q OR city LIKE :q OR contact_name LIKE :q OR address LIKE :q
+        ORDER BY venue_name
         LIMIT :lim
     ");
     $stmt->bindValue(':q', $like, PDO::PARAM_STR);
@@ -234,23 +235,23 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['people'], 0, $resultLimit) as $person) : ?>
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>"
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <strong><?= htmlspecialchars($person['Name']) ?></strong>
-                                    <?php if ($person['Title']) : ?>
-                                        <span class="text-body-secondary">&mdash; <?= htmlspecialchars($person['Title']) ?></span>
+                                    <strong><?= htmlspecialchars($person['name']) ?></strong>
+                                    <?php if ($person['title']) : ?>
+                                        <span class="text-body-secondary">&mdash; <?= htmlspecialchars($person['title']) ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <div>
-                                    <?php if ($person['Status'] !== 'Active') : ?>
-                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($person['Status']) ?></span>
+                                    <?php if ($person['status'] !== 'Active') : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($person['status']) ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <?php if ($person['Email']) : ?>
-                                <small class="text-body-secondary"><?= htmlspecialchars($person['Email']) ?></small>
+                            <?php if ($person['email']) : ?>
+                                <small class="text-body-secondary"><?= htmlspecialchars($person['email']) ?></small>
                             <?php endif; ?>
                         </a>
                         <?php endforeach; ?>
@@ -263,7 +264,7 @@ require_once 'includes/header.php';
                     $activeCourseCount = 0;
                     $inactiveCourseCount = 0;
                     foreach ($results['courses'] as $row) {
-                        if (($row['Status'] ?? '') === 'Active') {
+                        if (($row['status'] ?? '') === 'Active') {
                             $activeCourseCount++;
                         } else {
                             $inactiveCourseCount++;
@@ -292,33 +293,33 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['courses'], 0, $resultLimit) as $course) : ?>
-                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
+                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
-                                    <?php if ($course['CourseShort']) : ?>
-                                        <span class="text-body-secondary">(<?= htmlspecialchars($course['CourseShort']) ?>)</span>
+                                    <strong><?= htmlspecialchars($course['course_name']) ?></strong>
+                                    <?php if ($course['course_short']) : ?>
+                                        <span class="text-body-secondary">(<?= htmlspecialchars($course['course_short']) ?>)</span>
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex gap-1">
-                                    <?php if ($course['Method']) : ?>
-                                        <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['Method']) ?></span>
+                                    <?php if ($course['method']) : ?>
+                                        <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($course['method']) ?></span>
                                     <?php endif; ?>
-                                    <?php if ($course['Status'] !== 'Active') : ?>
-                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($course['Status']) ?></span>
+                                    <?php if ($course['status'] !== 'Active') : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($course['status']) ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>
                             <small class="text-body-secondary">
-                                <?php if ($course['ItemCode']) : ?>
-                                    <code><?= htmlspecialchars($course['ItemCode']) ?></code>
-                                    <?php if ($course['PartnerName']) : ?>
+                                <?php if ($course['item_code']) : ?>
+                                    <code><?= htmlspecialchars($course['item_code']) ?></code>
+                                    <?php if ($course['partner_name']) : ?>
                                         &middot;
                                     <?php endif; ?>
                                 <?php endif; ?>
-                                <?php if ($course['PartnerName']) : ?>
-                                    <?= htmlspecialchars($course['PartnerName']) ?>
+                                <?php if ($course['partner_name']) : ?>
+                                    <?= htmlspecialchars($course['partner_name']) ?>
                                 <?php endif; ?>
                             </small>
                         </a>
@@ -398,7 +399,7 @@ require_once 'includes/header.php';
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <strong><?= htmlspecialchars($cr['CourseName'] ?: 'Unknown Course') ?></strong>
+                                    <strong><?= htmlspecialchars($cr['course_name'] ?: 'Unknown Course') ?></strong>
                                     <?php if ($cr['urgent']) : ?>
                                         <span class="badge bg-danger ms-1">Urgent</span>
                                     <?php endif; ?>
@@ -462,16 +463,16 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['venues'], 0, $resultLimit) as $venue) : ?>
-                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['VenueID']) ?>"
+                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['venue_id']) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
-                                <strong><?= htmlspecialchars($venue['VenueName']) ?></strong>
-                                <?php if ($venue['City']) : ?>
-                                    <span class="text-body-secondary"><?= htmlspecialchars($venue['City']) ?></span>
+                                <strong><?= htmlspecialchars($venue['venue_name']) ?></strong>
+                                <?php if ($venue['city']) : ?>
+                                    <span class="text-body-secondary"><?= htmlspecialchars($venue['city']) ?></span>
                                 <?php endif; ?>
                             </div>
-                            <?php if ($venue['ContactName']) : ?>
-                                <small class="text-body-secondary">Contact: <?= htmlspecialchars($venue['ContactName']) ?></small>
+                            <?php if ($venue['contact_name']) : ?>
+                                <small class="text-body-secondary">Contact: <?= htmlspecialchars($venue['contact_name']) ?></small>
                             <?php endif; ?>
                         </a>
                         <?php endforeach; ?>

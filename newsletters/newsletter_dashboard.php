@@ -8,7 +8,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 
-requireAuth();
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 $nlDb = getNewsletterDb();

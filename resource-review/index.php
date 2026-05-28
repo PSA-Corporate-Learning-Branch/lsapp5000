@@ -57,9 +57,9 @@ $orderBy = match ($sortOrder) {
 };
 
 $query = "
-    SELECT r.*, c.CourseName
+    SELECT r.*, c.course_name
     FROM resource_reviews r
-    LEFT JOIN courses c ON r.course_id = c.CourseID
+    LEFT JOIN courses c ON r.course_id = c.course_id
     $whereClause
     ORDER BY $orderBy
 ";
@@ -209,8 +209,8 @@ include __DIR__ . '/includes/header.php';
                                         <a href="<?= $reviewBase ?>/view.php?id=<?= urlencode($review['review_id']) ?>" class="text-decoration-none">
                                             <strong><?= htmlspecialchars($review['resource_name']) ?></strong>
                                         </a>
-                                        <?php if ($review['CourseName'] && $review['CourseName'] !== $review['resource_name']) : ?>
-                                            <br><small class="text-body-secondary">Course: <?= htmlspecialchars($review['CourseName']) ?></small>
+                                        <?php if ($review['course_name'] && $review['course_name'] !== $review['resource_name']) : ?>
+                                            <br><small class="text-body-secondary">Course: <?= htmlspecialchars($review['course_name']) ?></small>
                                         <?php endif; ?>
                                     </td>
                                     <td><small><?= htmlspecialchars($review['resource_type']) ?></small></td>

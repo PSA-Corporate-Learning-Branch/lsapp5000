@@ -31,7 +31,7 @@ try {
     // Get the authenticated user
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $changedBy = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+    $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     // Add comment to timeline
     $stmt = $db->prepare("
@@ -57,14 +57,14 @@ try {
     $updateStmt->execute([time(), $changeid]);
 
     // Send comment notification
-    $changeStmt = $db->prepare("SELECT cc.*, c.CourseName FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.CourseID WHERE cc.changeid = ?");
+    $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
     if ($changeData) {
         $stakeholders = [];
         foreach (['created_by', 'assign_to'] as $field) {
             if ($changeData[$field]) {
-                $emailStmt = $db->prepare("SELECT Email FROM people WHERE Name = ? OR IDIR = ?");
+                $emailStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
                 $emailStmt->execute([$changeData[$field], $changeData[$field]]);
                 $email = $emailStmt->fetchColumn();
                 if ($email) {
@@ -74,28 +74,28 @@ try {
         }
         // Include current course team members (steward, dev, etc.)
         $teamStmt = $db->prepare("
-            SELECT p.Email, cp.Role FROM courses_people cp
+            SELECT p.email, cp.role FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = ? AND cp.ended_at IS NULL
-              AND p.Email IS NOT NULL AND p.Email != '' AND p.Status = 'Active'
-            ORDER BY cp.Role, cp.Date DESC
+            WHERE cp.course_id = ? AND cp.ended_at IS NULL
+              AND p.email IS NOT NULL AND p.email != '' AND p.status = 'Active'
+            ORDER BY cp.role, cp.date DESC
         ");
         $teamStmt->execute([$changeData['courseid']]);
         $seenRoles = [];
         foreach ($teamStmt->fetchAll() as $row) {
-            if (!isset($seenRoles[$row['Role']])) {
-                $seenRoles[$row['Role']] = true;
-                $stakeholders[] = $row['Email'];
+            if (!isset($seenRoles[$row['role']])) {
+                $seenRoles[$row['role']] = true;
+                $stakeholders[] = $row['email'];
             }
         }
         // Don't notify the commenter about their own comment
-        $myEmail = $userData['Email'] ?? '';
+        $myEmail = $userData['email'] ?? '';
         $stakeholders = array_unique(array_filter($stakeholders, fn ($e) => $e !== $myEmail));
 
         if ($stakeholders) {
             triggerEmailEvent('course.change.comment', [
                 'changeid' => $changeid,
-                'course_name' => $changeData['CourseName'] ?? $changeData['courseid'],
+                'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
                 'category' => $changeData['category'],
                 'commenter_name' => $changedBy,
                 'comment_preview' => mb_substr(strip_tags($comment), 0, 200),

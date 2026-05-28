@@ -9,16 +9,16 @@ class DatabaseConnectionTest extends TestCase
 {
     public function testDatabaseIsWritable(): void
     {
-        $stmt = $this->db->prepare('INSERT INTO people (IDIR, Name) VALUES (?, ?)');
+        $stmt = $this->db->prepare('INSERT INTO people (idir, name) VALUES (?, ?)');
         $result = $stmt->execute(['TEST999', 'Test User']);
 
         $this->assertTrue($result);
 
-        $stmt = $this->db->query("SELECT * FROM people WHERE IDIR = 'TEST999'");
+        $stmt = $this->db->query("SELECT * FROM people WHERE idir = 'TEST999'");
         $person = $stmt->fetch();
 
-        $this->assertEquals('TEST999', $person['IDIR']);
-        $this->assertEquals('Test User', $person['Name']);
+        $this->assertEquals('TEST999', $person['idir']);
+        $this->assertEquals('Test User', $person['name']);
     }
 
     public function testForeignKeysEnabled(): void
@@ -41,7 +41,6 @@ class DatabaseConnectionTest extends TestCase
             'courses_changes', 'courses_changes_categories',
             'courses_changes_comments', 'courses_changes_timeline',
             'sync_runs', 'course_changes',
-            'api_tokens', 'api_rate_limits',
             'email_templates', 'email_log', 'email_queue',
             'learners', 'enrollments', 'completions', 'cohorts',
             'cohort_sessions', 'cohort_enrollments',
@@ -55,5 +54,14 @@ class DatabaseConnectionTest extends TestCase
         foreach ($expectedTables as $table) {
             $this->assertContains($table, $tables, "Table $table should exist");
         }
+
+        $stmt = $this->db->query("SELECT type FROM sqlite_master WHERE name='courses'");
+        $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E.1: `courses` should be a plain table (no compatibility view)');
+
+        $stmt = $this->db->query("SELECT type FROM sqlite_master WHERE name='classes'");
+        $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E.2: `classes` should be a plain table (no compatibility view)');
+
+        $stmt = $this->db->query("SELECT type FROM sqlite_master WHERE name='people'");
+        $this->assertSame('table', $stmt->fetchColumn(), 'Post-Phase-E (people): `people` is a plain table (no compatibility view)');
     }
 }

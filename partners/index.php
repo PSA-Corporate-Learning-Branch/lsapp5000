@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $contactStmt->execute([$id]);
         $contactEmails = array_column($contactStmt->fetchAll(), 'email');
         $authUser = getCurrentUser();
-        $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
+        $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
         $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/';
         $emailResults = triggerEmailEvent('partner.approved', [
             'partner_name' => $approvedPartner['name'] ?? '',
@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $contactName = sanitizeText($_POST['contact_name'] ?? '');
             if ($contactName) {
                 $contactIdir = trim($_POST['contact_idir'] ?? '');
-                $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), datetime('now', 'localtime'))");
+                $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
                 $contactStmt->execute([
                     $newId,
                     $contactName,
@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $messageType = 'success';
         }
     } elseif ($action === 'delete' && $id) {
-        $checkStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE LearningHubPartner = ?");
+        $checkStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE learninghub_partner_id = ?");
         $checkStmt->execute([$id]);
         $linkedCourses = $checkStmt->fetchColumn();
 
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $message = 'Contact name is required.';
             $messageType = 'danger';
         } else {
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), datetime('now', 'localtime'))");
+            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
             $stmt->execute([$partnerId, $contactName, $contactEmail, $contactTitle, $contactRole, $contactIdir, $contactIdir]);
             header("Location: {$base}/partners/?edit=$partnerId&contact_added=1");
             exit;
@@ -140,25 +140,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'approve_course') {
         $courseId = $_POST['course_id'] ?? '';
         if ($courseId) {
-            $db->prepare("UPDATE courses SET Status = 'Active', Modified = datetime('now', 'localtime') WHERE CourseID = ? AND Status IN ('Request', 'Requested')")->execute([$courseId]);
+            $db->prepare("UPDATE courses SET status = 'Active', modified_at = datetime('now', 'localtime') WHERE course_id = ? AND status IN ('Request', 'Requested')")->execute([$courseId]);
 
             // Send approval emails
             require_once __DIR__ . '/../includes/email_service.php';
-            $courseStmt = $db->prepare("SELECT c.CourseName, c.LearningHubPartner, p.name as partner_name FROM courses c LEFT JOIN partners p ON c.LearningHubPartner = p.id WHERE c.CourseID = ?");
+            $courseStmt = $db->prepare("SELECT c.course_name, c.learninghub_partner_id, p.name as partner_name FROM courses c LEFT JOIN partners p ON c.learninghub_partner_id = p.id WHERE c.course_id = ?");
             $courseStmt->execute([$courseId]);
             $courseData = $courseStmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($courseData && $courseData['LearningHubPartner']) {
+            if ($courseData && $courseData['learninghub_partner_id']) {
                 $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND email IS NOT NULL AND email != ''");
-                $contactStmt->execute([$courseData['LearningHubPartner']]);
+                $contactStmt->execute([$courseData['learninghub_partner_id']]);
                 $contactEmails = array_column($contactStmt->fetchAll(), 'email');
 
                 $authUser = getCurrentUser();
-                $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
-                $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $courseData['LearningHubPartner'];
+                $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
+                $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $courseData['learninghub_partner_id'];
 
                 $emailResults = triggerEmailEvent('partner.course_approved', [
-                    'course_name' => $courseData['CourseName'] ?? '',
+                    'course_name' => $courseData['course_name'] ?? '',
                     'partner_name' => $courseData['partner_name'] ?? '',
                     'approved_by' => $userName,
                     'dashboard_url' => $dashboardUrl,
@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'reject_course') {
         $courseId = $_POST['course_id'] ?? '';
         if ($courseId) {
-            $db->prepare("UPDATE courses SET Status = 'Draft', Modified = datetime('now', 'localtime') WHERE CourseID = ? AND Status IN ('Request', 'Requested')")->execute([$courseId]);
+            $db->prepare("UPDATE courses SET status = 'Draft', modified_at = datetime('now', 'localtime') WHERE course_id = ? AND status IN ('Request', 'Requested')")->execute([$courseId]);
             $message = 'Course returned to draft.';
             $messageType = 'success';
         }
@@ -193,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $reqTitle = $req['title'] ?? '';
 
             // Insert into partner_contacts
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE), datetime('now', 'localtime'))");
+            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
             $stmt->execute([$reqPartnerId, $reqName, $reqEmail, $reqTitle, $reqIdir, $reqIdir]);
 
             // Remove from JSON
@@ -206,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $pStmt->execute([$reqPartnerId]);
             $partnerRow = $pStmt->fetch();
             $authUser = getCurrentUser();
-            $userName = $authUser['Name'] ?? $authUser['IDIR'] ?? 'Admin';
+            $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
             $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId;
 
             $emailResults = triggerEmailEvent('partner.contact_approved', [
@@ -282,11 +282,11 @@ $orderBy = match ($sortOrder) {
 
 $query = "
     SELECT p.*,
-           COUNT(c.CourseID) as course_count,
-           COUNT(CASE WHEN c.Status = 'Active' THEN 1 END) as active_count,
+           COUNT(c.course_id) as course_count,
+           COUNT(CASE WHEN c.status = 'Active' THEN 1 END) as active_count,
            (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id) as contact_count
     FROM partners p
-    LEFT JOIN courses c ON c.LearningHubPartner = p.id
+    LEFT JOIN courses c ON c.learninghub_partner_id = p.id
     $whereClause
     GROUP BY p.id
     ORDER BY $orderBy
@@ -330,16 +330,18 @@ if ($isAdmin) {
 // Load pending course submissions from partners
 $pendingCourses = [];
 if ($isAdmin) {
+    // Note: c.RequestedBy was dropped in #103 (replaced by requested_by_person_id FK)
+    // and was unused in the template; dropping it from the SELECT.
     $courseStmt = $db->query("
-        SELECT c.CourseID, c.CourseName, c.Status, c.Platform, dm.name AS Method, c.Requested, c.RequestedBy,
+        SELECT c.course_id, c.course_name, c.status, c.platform, dm.name AS method, c.requested,
                p.name as partner_name, p.id as partner_id
         FROM courses c
-        JOIN partners p ON c.LearningHubPartner = p.id
+        JOIN partners p ON c.learninghub_partner_id = p.id
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-        WHERE c.Status IN ('Request', 'Requested')
-          AND c.Platform != 'PSA Learning System'
+        WHERE c.status IN ('Request', 'Requested')
+          AND c.platform != 'PSA Learning System'
           AND p.name != 'PSA Corporate Learning Branch'
-        ORDER BY c.Requested DESC
+        ORDER BY c.requested DESC
     ");
     $pendingCourses = $courseStmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -975,8 +977,8 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($pendingCourses as $course) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>">
-                                            <strong><?= htmlspecialchars($course['CourseName']) ?></strong>
+                                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
+                                            <strong><?= htmlspecialchars($course['course_name']) ?></strong>
                                         </a>
                                     </td>
                                     <td>
@@ -984,28 +986,28 @@ include __DIR__ . '/../includes/header.php';
                                             <?= htmlspecialchars($course['partner_name']) ?>
                                         </a>
                                     </td>
-                                    <td><?= htmlspecialchars($course['Platform'] ?? '') ?: '<span class="text-body-secondary">—</span>' ?></td>
-                                    <td><?= htmlspecialchars($course['Method'] ?? '') ?: '<span class="text-body-secondary">—</span>' ?></td>
+                                    <td><?= htmlspecialchars($course['platform'] ?? '') ?: '<span class="text-body-secondary">—</span>' ?></td>
+                                    <td><?= htmlspecialchars($course['method'] ?? '') ?: '<span class="text-body-secondary">—</span>' ?></td>
                                     <td>
-                                        <?php if ($course['Requested']) : ?>
-                                            <span class="text-body-secondary"><?= htmlspecialchars(date('M j, Y', strtotime($course['Requested']))) ?></span>
+                                        <?php if ($course['requested']) : ?>
+                                            <span class="text-body-secondary"><?= htmlspecialchars(date('M j, Y', strtotime($course['requested']))) ?></span>
                                         <?php else : ?>
                                             <span class="text-body-secondary">—</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <div class="d-flex gap-1">
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="btn btn-sm btn-outline-primary">Review</a>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="btn btn-sm btn-outline-primary">Review</a>
                                             <form method="post" action="<?= $base ?>/partners/?tab=courses" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="approve_course">
-                                                <input type="hidden" name="course_id" value="<?= htmlspecialchars($course['CourseID']) ?>">
+                                                <input type="hidden" name="course_id" value="<?= htmlspecialchars($course['course_id']) ?>">
                                                 <button type="submit" class="btn btn-sm btn-success">Approve</button>
                                             </form>
                                             <form method="post" action="<?= $base ?>/partners/?tab=courses" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="reject_course">
-                                                <input type="hidden" name="course_id" value="<?= htmlspecialchars($course['CourseID']) ?>">
+                                                <input type="hidden" name="course_id" value="<?= htmlspecialchars($course['course_id']) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Return to Draft</button>
                                             </form>
                                         </div>

@@ -97,6 +97,12 @@ Admins can also edit `hub_published` directly via the course edit form, and part
 
 `hub_expires_at` is an optional date that controls when a course automatically drops off the HUB feed. It applies to **all** courses regardless of platform or persistence state — particularly useful for courses added by corporate partners through systems other than the PSA Learning System (ELM), which don't go through the ELM sync machinery. When the date has passed, the publisher's WHERE clause excludes the course; no special "no longer available" treatment is shown.
 
+### Not-yet-effective gate: `effective_date`
+
+`effective_date` is the date a course becomes live. The publisher excludes a course while its effective date is still in the future, so a course staged ahead of time won't appear on the HUB until the date arrives — even if it is Active and `hub_published = 1`. The same rule blocks setting a course to **Active** before its effective date on the edit form, and `course.php` shows a "Not yet effective" banner until the date passes.
+
+Only a valid ISO date (`YYYY-MM-DD`) in the future gates a course. Empty values, past dates, and legacy free-text (`DATE()` returns NULL) impose no gate — the WHERE clause is `(effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))`. The shared `pendingEffectiveDate()` helper (`includes/helpers.php`) is the single source of truth for "not yet effective" across activation, publishing, and the banner.
+
 ### Registration URL behaviour: `HubIncludeSync`
 
 `HubIncludeSync` controls how the **registration URL** is built for a feed item. It does **not** control whether the course appears.
@@ -109,9 +115,23 @@ The legitimate use case is a course that should appear on the HUB but where the 
 
 A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by three columns:
 
-- **`hub_persistent`** — admin-set flag. `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent, it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`.
-- **`hub_persist_state`** — the live state of a persistent course. Set to `'inactive'` by Stage 2 when a persistent course drops out of ELM. Stage 3 emits this as `_persist_state` in the feed JSON, but **only when `hub_persistent = 1`** — so the column has meaningful values only on persistent courses.
-- **`hub_persist_message`** — admin-set text shown alongside a persisted course in place of a registration link. Stage 3 emits this as `_persist_message`, **only when `hub_persistent = 1`**.
+- **`hub_persistent`** — admin-set flag (the "Persist on HUB" checkbox on the course edit form). `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent, it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`.
+- **`hub_persist_state`** — `'active'` or `'inactive'` (the "Persist State" dropdown, labelled **Active** / **Retired** in the UI). Controls whether the HUB shows a working Launch button. Stage 2 flips it to `'inactive'` automatically when a persistent course drops out of ELM. Stage 3 emits it as `_persist_state` in the feed JSON, **only when `hub_persistent = 1`**.
+- **`hub_persist_message`** — admin-set text (the "Persist Message" field). Stage 3 emits it as `_persist_message`, **only when `hub_persistent = 1`**.
+
+#### What each combination does on the HUB
+
+| `hub_persistent` | `hub_persist_state` | `hub_persist_message` | Result on the HUB |
+|---|---|---|---|
+| `0` (off) | — | — | Normal course. If it drops from ELM, Stage 2 removes it from the HUB listing. |
+| `1` (on) | `active` | *(empty)* | Stays on the HUB with a working Launch button. No note. |
+| `1` (on) | `active` | *(text)* | Stays on the HUB with a working Launch button **plus an explanatory note**. Use this for a live course that needs a caveat (e.g. "Refreshed annually; next intake opens in January"). |
+| `1` (on) | `inactive` | *(text)* | Stays on the HUB but the **Launch button is replaced by the message** — a tombstone for a retired course (e.g. "This course has retired; see [new version]"). |
+| `1` (on) | `inactive` | *(empty)* | Discouraged: tombstone with no explanation. Always pair a Retired course with a message. |
+
+The intent split: **`hub_persistent`** is admin *intent* ("retain this course"), while **`hub_persist_state`** is current *status* ("is it still launchable?"). Stage 2 owns the status — it auto-retires a persistent course when ELM stops listing it — but an admin can also set the state manually for courses that never came through ELM.
+
+> **Theme caveat (as of this writing):** the live LearningHUB theme only renders `_persist_message` when `_persist_state` is `inactive`. The "active + message" combo above is supported by the feed and this app, but **the message will not appear on the HUB until the theme is updated** to render `persist_message` whenever it is present, independent of state. Tracked as a follow-up in the [`wp-learninghub-theme`](https://github.com/PSA-Corporate-Learning-Branch/wp-learninghub-theme) repo (`single-course.php` and `template-parts/course/single-course.php`). The `wp-learninghub-plugin` already writes both values to post meta.
 
 Note that `hub_expires_at` is **not** persist-specific — see "Auto-drop date" above. It applies to all courses regardless of persistence.
 

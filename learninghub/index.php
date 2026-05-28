@@ -37,7 +37,7 @@ include __DIR__ . '/includes/header.php';
                         <?php endforeach; ?>
                     </div>
                 </div>
-            <?php elseif (hubGetCurrentUser()) : ?>
+            <?php elseif (hubGetAuthenticatedIdir()) : ?>
                 <div class="card bg-body-tertiary-subtle mb-4">
                     <div class="card-body text-center py-5">
                         <p class="h5 text-body-secondary mb-3">No partner accounts found</p>

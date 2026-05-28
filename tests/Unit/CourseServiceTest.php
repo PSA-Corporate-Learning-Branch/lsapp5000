@@ -23,8 +23,8 @@ class CourseServiceTest extends TestCase
         $this->assertSame('Note added.', $result['message']);
         $this->assertSame('success', $result['type']);
 
-        $note = $this->db->query("SELECT Note, created_by_id FROM courses_notes WHERE CourseID = 'COURSE001'")->fetch();
-        $this->assertSame('A test note', $note['Note']);
+        $note = $this->db->query("SELECT note, created_by_id FROM courses_notes WHERE course_id = 'COURSE001'")->fetch();
+        $this->assertSame('A test note', $note['note']);
         $this->assertSame(1, (int)$note['created_by_id']);
     }
 
@@ -36,34 +36,34 @@ class CourseServiceTest extends TestCase
 
     public function testEditCourseNoteByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Original', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Original', 1)");
         $noteId = (int)$this->db->lastInsertId();
 
         $result = editCourseNote($this->db, $noteId, 'Updated text', 'TEST001');
         $this->assertSame('Note updated.', $result['message']);
 
-        $note = $this->db->prepare("SELECT Note FROM courses_notes WHERE id = ?");
+        $note = $this->db->prepare("SELECT note FROM courses_notes WHERE id = ?");
         $note->execute([$noteId]);
         $this->assertSame('Updated text', $note->fetchColumn());
     }
 
     public function testEditCourseNoteByNonOwnerReturnsEmpty(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'Original', 2)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Original', 2)");
         $noteId = (int)$this->db->lastInsertId();
 
         // TEST001 is not admin (role_level 0) and not the owner
         $result = editCourseNote($this->db, $noteId, 'Hacked', 'TEST001');
         $this->assertSame('', $result['message']);
 
-        $note = $this->db->prepare("SELECT Note FROM courses_notes WHERE id = ?");
+        $note = $this->db->prepare("SELECT note FROM courses_notes WHERE id = ?");
         $note->execute([$noteId]);
         $this->assertSame('Original', $note->fetchColumn());
     }
 
     public function testDeleteCourseNoteByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (CourseID, Note, created_by_id) VALUES ('COURSE001', 'To delete', 1)");
+        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'To delete', 1)");
         $noteId = (int)$this->db->lastInsertId();
 
         $result = deleteCourseNote($this->db, $noteId, 'TEST001');
@@ -79,26 +79,26 @@ class CourseServiceTest extends TestCase
 
     public function testAddCourseLink(): void
     {
-        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 'Example', 'A link', 'TEST001');
+        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 1, 'A link', 'TEST001');
         $this->assertSame('Link added.', $result['message']);
 
-        $link = $this->db->query("SELECT url, title FROM courses_links WHERE CourseID = 'COURSE001'")->fetch();
+        $link = $this->db->query("SELECT url, link_type_id FROM courses_links WHERE course_id = 'COURSE001'")->fetch();
         $this->assertSame('https://example.com', $link['url']);
-        $this->assertSame('Example', $link['title']);
+        $this->assertSame(1, (int)$link['link_type_id']);
     }
 
     public function testAddCourseLinkMissingFieldsReturnsEmpty(): void
     {
-        $result = addCourseLink($this->db, 'COURSE001', '', 'No URL', '', 'TEST001');
+        $result = addCourseLink($this->db, 'COURSE001', '', 1, '', 'TEST001');
         $this->assertSame('', $result['message']);
 
-        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', '', '', 'TEST001');
+        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 0, '', 'TEST001');
         $this->assertSame('', $result['message']);
     }
 
     public function testDeleteCourseLinkByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_links (CourseID, url, title, created_by) VALUES ('COURSE001', 'https://x.com', 'X', 'TEST001')");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://x.com', 1, 1)");
         $linkId = (int)$this->db->lastInsertId();
 
         $result = deleteCourseLink($this->db, $linkId, 'TEST001');
@@ -126,26 +126,26 @@ class CourseServiceTest extends TestCase
         $result = deleteCourseTeamHistory($this->db, 'COURSE001', 'TEST001', 'Instructor', '2025-01-01');
         $this->assertSame('Team entry permanently deleted.', $result['message']);
 
-        $count = $this->db->prepare("SELECT COUNT(*) FROM courses_people WHERE CourseID = 'COURSE001' AND person_id = 1 AND Role = 'Instructor'");
+        $count = $this->db->prepare("SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 1 AND role = 'Instructor'");
         $count->execute();
         $this->assertSame(0, (int)$count->fetchColumn());
     }
 
     public function testRetireCourseTeamMemberSetsEndedAt(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, person_id, Role, Date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
 
         $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Course Steward', '2025-06-01');
         $this->assertSame('Team member retired.', $result['message']);
 
-        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE CourseID = 'COURSE001' AND person_id = 1 AND Role = 'Course Steward' AND Date = '2025-06-01'");
+        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 1 AND role = 'Course Steward' AND date = '2025-06-01'");
         $stmt->execute();
         $this->assertNotNull($stmt->fetchColumn(), 'ended_at should be set after retiring');
     }
 
     public function testRetireCourseTeamMemberIsNoOpOnAlreadyRetiredRow(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, person_id, Role, Date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
 
         $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
         $this->assertSame('', $result['message']);
@@ -153,12 +153,12 @@ class CourseServiceTest extends TestCase
 
     public function testReinstateCourseTeamMemberClearsEndedAt(): void
     {
-        $this->db->exec("INSERT INTO courses_people (CourseID, person_id, Role, Date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
 
         $result = reinstateCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
         $this->assertSame('Team member reinstated.', $result['message']);
 
-        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE CourseID = 'COURSE001' AND person_id = 1 AND Role = 'Developer' AND Date = '2024-01-01'");
+        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 1 AND role = 'Developer' AND date = '2024-01-01'");
         $stmt->execute();
         $this->assertNull($stmt->fetchColumn(), 'ended_at should be NULL after reinstating');
     }

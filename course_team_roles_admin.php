@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id && $name) {
             $db->prepare("UPDATE course_team_roles SET name = ?, description = ?, importance = ? WHERE id = ?")->execute([$name, $description, $importance, $id]);
             if ($oldName && $oldName !== $name) {
-                $db->prepare("UPDATE courses_people SET Role = ? WHERE Role = ?")->execute([$name, $oldName]);
+                $db->prepare("UPDATE courses_people SET role = ? WHERE role = ?")->execute([$name, $oldName]);
             }
             $message = 'Role updated.';
             $messageType = 'success';
@@ -94,9 +94,9 @@ $editId = (int)($_GET['edit'] ?? 0);
 
 // Count assignments per role
 $assignmentCounts = [];
-$countStmt = $db->query("SELECT Role, COUNT(*) as cnt FROM courses_people GROUP BY Role");
+$countStmt = $db->query("SELECT role, COUNT(*) as cnt FROM courses_people GROUP BY role");
 foreach ($countStmt as $row) {
-    $assignmentCounts[$row['Role']] = (int)$row['cnt'];
+    $assignmentCounts[$row['role']] = (int)$row['cnt'];
 }
 
 $page_title = 'Manage Course Team Roles';

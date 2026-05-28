@@ -112,12 +112,12 @@ class SchedulingConfigServiceTest extends TestCase
     public function testGetCourseSchedulersReturnsPeopleWithSchedulerRole(): void
     {
         $this->db->exec(
-            "INSERT INTO courses_people (CourseID, person_id, Role, Date) VALUES ('COURSE001', 3, 'Scheduler', '2026-01-01')"
+            "INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 3, 'Scheduler', '2026-01-01')"
         );
         $schedulers = getCourseSchedulers($this->db, 'COURSE001');
         $this->assertCount(1, $schedulers);
-        $this->assertSame('TEST003', $schedulers[0]['IDIR']);
-        $this->assertSame('Test User 3', $schedulers[0]['Name']);
+        $this->assertSame('TEST003', $schedulers[0]['idir']);
+        $this->assertSame('Test User 3', $schedulers[0]['name']);
     }
 
     public function testGetCourseSchedulersReturnsEmptyWhenNone(): void
@@ -224,8 +224,8 @@ class SchedulingConfigServiceTest extends TestCase
 
         $notes = listCourseSchedulingNotes($this->db, 'COURSE001');
         $this->assertCount(1, $notes);
-        $this->assertStringContainsString('Q4', $notes[0]['Note']);
-        $this->assertStringNotContainsString("\xE2\x80\x93", $notes[0]['Note']);
+        $this->assertStringContainsString('Q4', $notes[0]['note']);
+        $this->assertStringNotContainsString("\xE2\x80\x93", $notes[0]['note']);
         $this->assertSame(1, (int)$notes[0]['created_by_id']);
     }
 
@@ -237,8 +237,8 @@ class SchedulingConfigServiceTest extends TestCase
         $result = editCourseSchedulingNote($this->db, $id, 'Edited', 'TEST001');
         $this->assertSame('success', $result['type']);
 
-        $note = $this->db->query("SELECT Note, updated_at FROM course_scheduling_notes WHERE id=$id")->fetch();
-        $this->assertSame('Edited', $note['Note']);
+        $note = $this->db->query("SELECT note, updated_at FROM course_scheduling_notes WHERE id=$id")->fetch();
+        $this->assertSame('Edited', $note['note']);
         $this->assertNotNull($note['updated_at']);
     }
 
@@ -251,7 +251,7 @@ class SchedulingConfigServiceTest extends TestCase
         $result = editCourseSchedulingNote($this->db, $id, 'Hacked', 'TEST003');
         $this->assertSame('', $result['type']);
 
-        $note = $this->db->query("SELECT Note FROM course_scheduling_notes WHERE id=$id")->fetchColumn();
+        $note = $this->db->query("SELECT note FROM course_scheduling_notes WHERE id=$id")->fetchColumn();
         $this->assertSame('Original', $note);
     }
 
@@ -337,13 +337,13 @@ class SchedulingConfigServiceTest extends TestCase
 
         // All created rows share one series_id and belong to this course + term
         $rows = $this->db->query(
-            "SELECT series_id, CourseID, term_id, start_date FROM scheduling_classes
+            "SELECT series_id, course_id, term_id, start_date FROM scheduling_classes
              WHERE id IN (" . implode(',', $result['ids']) . ")"
         )->fetchAll();
         $seriesIds = array_unique(array_column($rows, 'series_id'));
         $this->assertCount(1, $seriesIds);
         foreach ($rows as $r) {
-            $this->assertSame('COURSE003', $r['CourseID']);
+            $this->assertSame('COURSE003', $r['course_id']);
             $this->assertSame(2, (int)$r['term_id']);
             // Within term window
             $this->assertGreaterThanOrEqual('2026-09-01', $r['start_date']);
@@ -358,12 +358,12 @@ class SchedulingConfigServiceTest extends TestCase
 
         // Add a Facilitator on the course team
         $this->db->exec(
-            "INSERT INTO courses_people (CourseID, person_id, Role, Date) VALUES ('COURSE003', 1, 'Facilitator', '2026-01-01')"
+            "INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE003', 1, 'Facilitator', '2026-01-01')"
         );
 
         // Course times
         $this->db->exec(
-            "UPDATE courses SET StartTime='10:00', EndTime='11:30', MinEnroll=5, MaxEnroll=25 WHERE CourseID='COURSE003'"
+            "UPDATE courses SET start_time='10:00', end_time='11:30', min_enroll=5, max_enroll=25 WHERE course_id='COURSE003'"
         );
 
         saveCourseSchedulingConfig($this->db, 'COURSE003', [
@@ -544,7 +544,7 @@ class SchedulingConfigServiceTest extends TestCase
         $this->loadFixture('scheduling_data.sql');
         // Seed slot 1 on 2026-09-15 in term 2
         $this->db->exec(
-            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+            "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (2, 'COURSE001', '2026-09-15', '09:00', '12:00', 1, 'Teams', 'TEST002')"
         );
         // Preferred slot 1 is taken → next free is 2
@@ -556,7 +556,7 @@ class SchedulingConfigServiceTest extends TestCase
         $this->loadFixture('scheduling_data.sql');
         for ($s = 1; $s <= 5; $s++) {
             $this->db->exec(
-                "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+                "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
                  VALUES (2, 'COURSE001', '2026-09-15', '09:00', '12:00', $s, 'Teams', 'TEST002')"
             );
         }
@@ -566,9 +566,9 @@ class SchedulingConfigServiceTest extends TestCase
     public function testFindAvailableSlotTreatsSecondDayOfMultiDayClassAsOccupied(): void
     {
         $this->loadFixture('scheduling_data.sql');
-        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE001'");
         $this->db->exec(
-            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+            "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (2, 'COURSE001', '2026-09-15', '09:00', '12:00', 1, 'Teams', 'TEST002')"
         );
 
@@ -619,7 +619,7 @@ class SchedulingConfigServiceTest extends TestCase
         // slot 1 on Tue 2026-09-08 with an unrelated course so the new series
         // has to pick a different slot for that date.
         $this->db->exec(
-            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+            "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (2, 'COURSE001', '2026-09-08', '09:00', '12:00', 1, 'Teams', 'TEST002')"
         );
 
@@ -636,7 +636,7 @@ class SchedulingConfigServiceTest extends TestCase
         // The 2026-09-08 class for COURSE003 should have been placed in slot 2+
         $row = $this->db->query(
             "SELECT time_slot FROM scheduling_classes
-             WHERE term_id=2 AND CourseID='COURSE003' AND start_date='2026-09-08'"
+             WHERE term_id=2 AND course_id='COURSE003' AND start_date='2026-09-08'"
         )->fetch();
         $this->assertNotEmpty($row);
         $this->assertGreaterThan(1, (int)$row['time_slot']);
@@ -647,9 +647,9 @@ class SchedulingConfigServiceTest extends TestCase
         $this->loadFixture('scheduling_data.sql');
         $weeklyId = (int)$this->db->query("SELECT id FROM scheduling_frequencies WHERE slug='weekly'")->fetchColumn();
 
-        $this->db->exec("UPDATE courses SET ClassDays = 'Mon Tue' WHERE CourseID = 'COURSE003'");
+        $this->db->exec("UPDATE courses SET class_days = 'Mon Tue' WHERE course_id = 'COURSE003'");
         $this->db->exec(
-            "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+            "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
              VALUES (2, 'COURSE001', '2026-09-02', '09:00', '12:00', 1, 'Teams', 'TEST002')"
         );
 
@@ -665,7 +665,7 @@ class SchedulingConfigServiceTest extends TestCase
 
         $row = $this->db->query(
             "SELECT time_slot FROM scheduling_classes
-             WHERE term_id = 2 AND CourseID = 'COURSE003' AND start_date = '2026-09-01'"
+             WHERE term_id = 2 AND course_id = 'COURSE003' AND start_date = '2026-09-01'"
         )->fetch();
         $this->assertNotEmpty($row);
         $this->assertGreaterThan(1, (int)$row['time_slot']);
@@ -680,14 +680,14 @@ class SchedulingConfigServiceTest extends TestCase
         // adjacent business days so there's no bump target.
         for ($s = 1; $s <= 5; $s++) {
             $this->db->exec(
-                "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+                "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
                  VALUES (2, 'COURSE001', '2026-09-07', '09:00', '12:00', $s, 'Teams', 'TEST002')"
             );
         }
         foreach (['2026-09-04','2026-09-08','2026-09-09','2026-09-10'] as $d) {
             for ($s = 1; $s <= 5; $s++) {
                 $this->db->exec(
-                    "INSERT INTO scheduling_classes (term_id, CourseID, start_date, start_time, end_time, time_slot, platform, created_by)
+                    "INSERT INTO scheduling_classes (term_id, course_id, start_date, start_time, end_time, time_slot, platform, created_by)
                      VALUES (2, 'COURSE002', '$d', '09:00', '12:00', $s, 'Zoom', 'TEST002')"
                 );
             }
@@ -708,7 +708,7 @@ class SchedulingConfigServiceTest extends TestCase
         // Specifically: no class for COURSE003 on 2026-09-07
         $count = (int)$this->db->query(
             "SELECT COUNT(*) FROM scheduling_classes
-             WHERE term_id=2 AND CourseID='COURSE003' AND start_date='2026-09-07'"
+             WHERE term_id=2 AND course_id='COURSE003' AND start_date='2026-09-07'"
         )->fetchColumn();
         $this->assertSame(0, $count);
     }

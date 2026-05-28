@@ -27,6 +27,18 @@ echo "=== courses_people.ended_at Migration ===\n\n";
 $columns = $db->query("PRAGMA table_info(courses_people)")->fetchAll(PDO::FETCH_ASSOC);
 $existing = array_column($columns, 'name');
 
+// Post-PR-#144 short-circuit: courses_people has been renamed to
+// snake_case (course_id / role / date). The PascalCase trigger DDL
+// below references NEW.CourseID / NEW.Role / NEW.Date which no longer
+// exist, so blindly running it produces broken triggers that error on
+// every insert/update/delete. schema.sql already defines the canonical
+// snake_case triggers AND the ended_at column on a fresh setup.
+if (in_array('course_id', $existing, true)) {
+    echo "Post-Phase-E courses_people schema detected (course_id column present). "
+       . "Schema.sql already provides the canonical triggers — skipping rebuild.\n";
+    exit(0);
+}
+
 if (!in_array('ended_at', $existing, true)) {
     $db->exec("ALTER TABLE courses_people ADD COLUMN ended_at TEXT");
     echo "Added ended_at column.\n";

@@ -32,9 +32,9 @@ $maxSlots = 5;
 $dayClasses = [];
 if ($prefillDate) {
     $dayStmt = $db->prepare(
-        "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.CourseShort, c.CourseName"
+        "SELECT sc.id, sc.time_slot, sc.start_time, sc.end_time, c.course_short, c.course_name"
         . " FROM scheduling_classes sc"
-        . " JOIN courses c ON sc.CourseID = c.CourseID"
+        . " JOIN courses c ON sc.course_id = c.course_id"
         . " WHERE sc.term_id = ? AND sc.start_date = ?"
         . " ORDER BY sc.time_slot"
     );
@@ -46,22 +46,22 @@ if ($prefillDate) {
 
 // Load active courses (webinar/classroom/blended only)
 $courses = $db->query(
-    "SELECT c.CourseID, c.CourseName, c.CourseShort, c.Platform,"
-    . " c.StartTime, c.EndTime, c.MinEnroll, c.MaxEnroll, c.ClassDays,"
+    "SELECT c.course_id, c.course_name, c.course_short, c.platform,"
+    . " c.start_time, c.end_time, c.min_enroll, c.max_enroll, c.class_days,"
     . " c.delivery_method_id,"
     . " dm.name AS delivery_method_name, p.name AS platform_name"
     . " FROM courses c"
     . " LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id"
-    . " LEFT JOIN platforms p ON c.Platform = p.id"
-    . " WHERE c.Status = 'Active'"
+    . " LEFT JOIN platforms p ON c.platform = p.id"
+    . " WHERE c.status = 'Active'"
     . " AND dm.name IN ('Webinar', 'Classroom', 'Blended')"
-    . " AND c.LearningHubPartner = (SELECT id FROM partners WHERE name = 'PSA Corporate Learning Branch')"
-    . " ORDER BY c.CourseName"
+    . " AND c.learninghub_partner_id = (SELECT id FROM partners WHERE name = 'PSA Corporate Learning Branch')"
+    . " ORDER BY c.course_name"
 )->fetchAll();
 
 $courseMap = [];
 foreach ($courses as $c) {
-    $courseMap[$c['CourseID']] = $c;
+    $courseMap[$c['course_id']] = $c;
 }
 
 $selectedCourseId = $_GET['course'] ?? $_POST['course'] ?? '';
@@ -69,7 +69,7 @@ $selectedCourse = $courseMap[$selectedCourseId] ?? null;
 
 // Load people for datalist
 $people = $db->query(
-    "SELECT IDIR, Name FROM people WHERE Status = 'Active' ORDER BY Name"
+    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
 )->fetchAll();
 
 $errors = [];
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     requireCSRFToken();
 
     $data = [
-        'CourseID' => $selectedCourseId,
+        'course_id' => $selectedCourseId,
         'start_date' => $_POST['start_date'] ?? '',
         'start_time' => $_POST['start_time'] ?? '09:00',
         'end_time' => $_POST['end_time'] ?? '12:00',
@@ -148,12 +148,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
 
 // Course defaults — only these get swapped by htmx
 $courseDefaults = [
-    'start_time' => $selectedCourse['StartTime'] ?? '09:00',
-    'end_time' => $selectedCourse['EndTime'] ?? '12:00',
+    'start_time' => $selectedCourse['start_time'] ?? '09:00',
+    'end_time' => $selectedCourse['end_time'] ?? '12:00',
     'delivery_method' => $selectedCourse['delivery_method_name'] ?? '',
     'platform' => $selectedCourse['platform_name'] ?? '',
-    'min_enroll' => $selectedCourse['MinEnroll'] ?? '',
-    'max_enroll' => $selectedCourse['MaxEnroll'] ?? '',
+    'min_enroll' => $selectedCourse['min_enroll'] ?? '',
+    'max_enroll' => $selectedCourse['max_enroll'] ?? '',
 ];
 $isClassroom = in_array($courseDefaults['delivery_method'], ['Classroom', 'Blended'], true);
 
@@ -170,12 +170,12 @@ if ($selectedCourseId) {
 $autoFacilitators = '';
 if ($selectedCourse) {
     $facStmt = $db->prepare(
-        "SELECT DISTINCT p.IDIR FROM courses_people cp"
+        "SELECT DISTINCT p.idir FROM courses_people cp"
         . " JOIN people p ON p.id = cp.person_id"
-        . " WHERE cp.CourseID = ? AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL"
+        . " WHERE cp.course_id = ? AND cp.role = 'Facilitator' AND cp.ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);
-    $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'IDIR'));
+    $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'idir'));
 }
 
 // On save error, use POST values; otherwise use defaults
@@ -245,7 +245,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="fw-semibold">Slot <?= $s ?></div>
                             <?php if ($occupied) : ?>
                                 <div class="text-truncate">
-                                    <?= htmlspecialchars($occupied['CourseShort'] ?: mb_strimwidth($occupied['CourseName'], 0, 15, '...')) ?>
+                                    <?= htmlspecialchars($occupied['course_short'] ?: mb_strimwidth($occupied['course_name'], 0, 15, '...')) ?>
                                 </div>
                                 <div style="font-size: 0.7rem;">
                                     <?= htmlspecialchars($occupied['start_time']) ?>&ndash;<?= htmlspecialchars($occupied['end_time']) ?>
@@ -295,19 +295,19 @@ include __DIR__ . '/../includes/header.php';
 
                         <!-- Course selector -->
                         <div class="mb-3">
-                            <label for="CourseID" class="form-label">Course</label>
-                            <select class="form-select" id="CourseID" name="course" required
+                            <label for="course_id" class="form-label">Course</label>
+                            <select class="form-select" id="course_id" name="course" required
                                     hx-get="<?= $base ?>/scheduling/add-class.php?term_id=<?= htmlspecialchars((string)(int)$termId) ?>"
                                     hx-target="#course-defaults"
                                     hx-swap="outerHTML"
                                     hx-trigger="change">
                                 <option value="">Select a course...</option>
                                 <?php foreach ($courses as $c) : ?>
-                                <option value="<?= htmlspecialchars($c['CourseID']) ?>"
-                                        <?= $selectedCourseId === $c['CourseID'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($c['CourseName']) ?>
-                                    <?php if ($c['CourseShort']) : ?>
-                                        (<?= htmlspecialchars($c['CourseShort']) ?>)
+                                <option value="<?= htmlspecialchars($c['course_id']) ?>"
+                                        <?= $selectedCourseId === $c['course_id'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($c['course_name']) ?>
+                                    <?php if ($c['course_short']) : ?>
+                                        (<?= htmlspecialchars($c['course_short']) ?>)
                                     <?php endif; ?>
                                 </option>
                                 <?php endforeach; ?>
@@ -357,8 +357,8 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                             <datalist id="people-list">
                                 <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['IDIR']) ?>">
-                                    <?= htmlspecialchars($p['Name']) ?>
+                                <option value="<?= htmlspecialchars($p['idir']) ?>">
+                                    <?= htmlspecialchars($p['name']) ?>
                                 </option>
                                 <?php endforeach; ?>
                             </datalist>
@@ -486,20 +486,20 @@ function renderCourseDefaults(
 <div id="course-defaults">
     <?php if ($selectedCourse) : ?>
     <div class="alert alert-info-subtle small mb-3 py-2">
-        <strong><?= htmlspecialchars($selectedCourse['CourseName']) ?></strong>
+        <strong><?= htmlspecialchars($selectedCourse['course_name']) ?></strong>
         <?php if ($d['delivery_method']) : ?>
             &middot; <?= htmlspecialchars($d['delivery_method']) ?>
         <?php endif; ?>
         <?php if ($d['platform']) : ?>
             &middot; <?= htmlspecialchars($d['platform']) ?>
         <?php endif; ?>
-        <?php if ($selectedCourse['ClassDays']) : ?>
-            &middot; <?= htmlspecialchars($selectedCourse['ClassDays']) ?> day(s)
+        <?php if ($selectedCourse['class_days']) : ?>
+            &middot; <?= htmlspecialchars($selectedCourse['class_days']) ?> day(s)
         <?php endif; ?>
     </div>
     <?php endif; ?>
 
-    <input type="hidden" name="CourseID" value="<?= htmlspecialchars($selectedCourse['CourseID'] ?? '') ?>">
+    <input type="hidden" name="course_id" value="<?= htmlspecialchars($selectedCourse['course_id'] ?? '') ?>">
     <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($d['delivery_method']) ?>">
     <input type="hidden" name="platform" value="<?= htmlspecialchars($d['platform']) ?>">
     <!-- Auto-populated facilitators from course team (read by JS after swap) -->

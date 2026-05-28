@@ -2,17 +2,18 @@
 
 /**
  * Legacy course columns that should be normalized into courses_links.
+ * Maps column name → link_types.name.
  */
 function getLegacyCourseLinkFieldMap(): array
 {
     return [
-        'RegistrationLink' => 'Registration Link',
-        'EvaluationsLink' => 'Evaluations Link',
-        'ELM' => 'ELM Direct Link',
-        'PathLAN' => 'LAN Path',
-        'PathStaging' => 'Staging Path',
-        'PathLive' => 'Production Path',
-        'PathNIK' => 'Kepler (NIK) Path',
+        'registration_link' => 'Registration Link',
+        'evaluations_link' => 'Evaluations Link',
+        'elm' => 'ELM Direct Link',
+        'path_lan' => 'LAN Path',
+        'path_staging' => 'Staging Path',
+        'path_live' => 'Production Path',
+        'path_nik' => 'Kepler (NIK) Path',
         'repository_url' => 'Repository',
     ];
 }
@@ -24,18 +25,23 @@ function getLegacyCourseLinkFieldMap(): array
  *
  * @return array{migrated:int,skipped_flag:int,skipped_exists:int,per_field:array<string,int>}
  */
-function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): array
+function migrateLegacyCourseLinks(PDO $db): array
 {
     $fieldMap = getLegacyCourseLinkFieldMap();
     $skipValues = ['yes', 'no', '0', '1', 'testing', 'test', 'n/a', 'na', 'none', 'tbd'];
 
+    $typeIdMap = [];
+    foreach ($db->query("SELECT id, name FROM link_types")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $typeIdMap[$row['name']] = (int)$row['id'];
+    }
+
     $insertStmt = $db->prepare("
-        INSERT INTO courses_links (CourseID, url, title, description, created_by, sort_order)
-        VALUES (:course, :url, :title, :description, :created_by, :sort_order)
+        INSERT INTO courses_links (course_id, url, link_type_id, description, sort_order)
+        VALUES (:course, :url, :link_type_id, :description, :sort_order)
     ");
 
     $checkStmt = $db->prepare("
-        SELECT COUNT(*) FROM courses_links WHERE CourseID = ? AND url = ?
+        SELECT COUNT(*) FROM courses_links WHERE course_id = ? AND url = ?
     ");
 
     $stats = [
@@ -45,12 +51,24 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
         'per_field' => [],
     ];
 
+    $existingCols = array_column(
+        $db->query("PRAGMA table_info(courses)")->fetchAll(PDO::FETCH_ASSOC),
+        'name'
+    );
+
     $sortOrder = 0;
 
-    foreach ($fieldMap as $column => $title) {
+    foreach ($fieldMap as $column => $typeName) {
         $sortOrder += 10;
+        if (!in_array($column, $existingCols, true)) {
+            continue;
+        }
+        $linkTypeId = $typeIdMap[$typeName] ?? null;
+        if ($linkTypeId === null) {
+            continue;
+        }
         $rows = $db->query("
-            SELECT CourseID, $column AS link_value
+            SELECT course_id, $column AS link_value
             FROM courses
             WHERE $column IS NOT NULL AND TRIM($column) <> ''
         ")->fetchAll(PDO::FETCH_ASSOC);
@@ -67,18 +85,17 @@ function migrateLegacyCourseLinks(PDO $db, string $createdBy = 'migration'): arr
                 continue;
             }
 
-            $checkStmt->execute([$row['CourseID'], $value]);
+            $checkStmt->execute([$row['course_id'], $value]);
             if ((int)$checkStmt->fetchColumn() > 0) {
                 $stats['skipped_exists']++;
                 continue;
             }
 
             $insertStmt->execute([
-                ':course' => $row['CourseID'],
+                ':course' => $row['course_id'],
                 ':url' => $value,
-                ':title' => $title,
+                ':link_type_id' => $linkTypeId,
                 ':description' => "Migrated from $column field",
-                ':created_by' => $createdBy,
                 ':sort_order' => $sortOrder,
             ]);
 

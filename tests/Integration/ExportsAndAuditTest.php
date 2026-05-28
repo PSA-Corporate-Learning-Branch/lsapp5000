@@ -94,46 +94,6 @@ class ExportsAndAuditTest extends TestCase
         return $dbPath;
     }
 
-    public function testSavedQueryApiRunWritesAuditEvent(): void
-    {
-        $stmt = $this->db->prepare("
-            INSERT INTO saved_queries (name, description, sql_text, parameters_json, created_by, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ");
-        $stmt->execute([
-            'People By Status',
-            'List people by status',
-            'SELECT IDIR, Status FROM people WHERE Status = {status} ORDER BY IDIR',
-            json_encode([['name' => 'status', 'default' => 'Active']]),
-            'TESTSUPER',
-            'TESTSUPER',
-        ]);
-        $queryId = (int)$this->db->lastInsertId();
-
-        $response = $this->requestPage(
-            'api/saved-queries.php',
-            ['id' => (string)$queryId, 'run' => '1', 'status' => 'Active'],
-            [],
-            ['REMOTE_USER' => 'IDIR\\TESTSUPER']
-        );
-        $body = json_decode($response['body'], true);
-
-        $audit = $this->db->query("
-            SELECT action, entity_type, entity_id, actor, context_json
-            FROM audit_log
-            WHERE event_type = 'access' AND entity_type = 'saved_queries' AND entity_id = '{$queryId}'
-            ORDER BY id DESC
-            LIMIT 1
-        ")->fetch();
-
-        $this->assertSame(200, $response['status']);
-        $this->assertSame('People By Status', $body['data']['query_name'] ?? null);
-        $this->assertGreaterThanOrEqual(3, $body['data']['row_count'] ?? 0);
-        $this->assertSame('execute', $audit['action'] ?? null);
-        $this->assertSame('TESTSUPER', $audit['actor'] ?? null);
-        $this->assertStringContainsString('"api_auth_mode":"session"', $audit['context_json'] ?? '');
-    }
-
     public function testSavedQueryCsvExportWritesAuditEvent(): void
     {
         $stmt = $this->db->prepare("
@@ -143,7 +103,7 @@ class ExportsAndAuditTest extends TestCase
         $stmt->execute([
             'All People Export',
             'CSV export',
-            'SELECT IDIR, Name FROM people ORDER BY IDIR',
+            'SELECT idir, name FROM people ORDER BY idir',
             json_encode([]),
             'TESTSUPER',
             'TESTSUPER',
@@ -165,8 +125,8 @@ class ExportsAndAuditTest extends TestCase
             LIMIT 1
         ")->fetch();
 
-        $this->assertSame(200, $response['status']);
-        $this->assertStringContainsString('IDIR,Name', $response['body']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('idir,name', $response['body']);
         $this->assertStringContainsString('TEST001,"Test User 1"', $response['body']);
         $this->assertSame('export_csv', $audit['action'] ?? null);
         $this->assertSame('TESTSUPER', $audit['actor'] ?? null);
@@ -212,7 +172,7 @@ class ExportsAndAuditTest extends TestCase
         $audit->execute([$storedName]);
         $auditRow = $audit->fetch();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('downloaded test content', $response['body']);
         $this->assertSame('download', $auditRow['action'] ?? null);
         $this->assertSame('TEST001', $auditRow['actor'] ?? null);
@@ -240,7 +200,7 @@ class ExportsAndAuditTest extends TestCase
             LIMIT 1
         ")->fetch();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('"Full Path",Directory,Name,Extension,"Size (bytes)"', $response['body']);
         $this->assertStringContainsString('guide.pdf', $response['body']);
         $this->assertSame('export_csv', $audit['action'] ?? null);

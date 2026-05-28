@@ -91,19 +91,19 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <dl class="row mb-0">
                         <dt class="col-sm-5">IDIR:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['IDIR']) ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['idir']) ?></dd>
 
                         <dt class="col-sm-5">Name:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['Name']) ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['name']) ?></dd>
 
                         <dt class="col-sm-5">Email:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['Email'] ?? 'N/A') ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['email'] ?? 'N/A') ?></dd>
 
                         <dt class="col-sm-5">Title:</dt>
-                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['Title'] ?? 'N/A') ?></dd>
+                        <dd class="col-sm-7"><?= htmlspecialchars($currentUser['title'] ?? 'N/A') ?></dd>
 
                         <dt class="col-sm-5">Super Flag:</dt>
-                        <dd class="col-sm-7"><?= $currentUser['Super'] == 1 ? 'Yes' : 'No' ?></dd>
+                        <dd class="col-sm-7"><?= $currentUser['super'] == 1 ? 'Yes' : 'No' ?></dd>
                     </dl>
                 </div>
             </div>
@@ -160,7 +160,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card-body">
                     <?php
                     // Get a few sample users for testing
-                    $sampleUsers = $db->query("SELECT IDIR, Name, Super FROM people LIMIT 5")->fetchAll();
+                    $sampleUsers = $db->query("SELECT idir, name, super FROM people LIMIT 5")->fetchAll();
                     ?>
                     <table class="table table-sm">
                         <thead>
@@ -173,10 +173,10 @@ include __DIR__ . '/../includes/header.php';
                         <tbody>
                             <?php foreach ($sampleUsers as $user) : ?>
                             <tr>
-                                <td><code><?= htmlspecialchars($user['IDIR']) ?></code></td>
-                                <td><?= htmlspecialchars($user['Name']) ?></td>
+                                <td><code><?= htmlspecialchars($user['idir']) ?></code></td>
+                                <td><?= htmlspecialchars($user['name']) ?></td>
                                 <td>
-                                    <?php if ($user['Super'] == 1) : ?>
+                                    <?php if ($user['super'] == 1) : ?>
                                         <span class="badge bg-warning text-dark">Yes</span>
                                     <?php else : ?>
                                         <span class="badge bg-secondary">No</span>

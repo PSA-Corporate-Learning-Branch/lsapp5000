@@ -27,10 +27,9 @@ function openAccessSlug(string $courseShort): string
 /**
  * Whether a value in the OpenAccessOptin column counts as opted in.
  */
-function openAccessIsOptedIn(?string $value): bool
+function openAccessIsOptedIn(mixed $value): bool
 {
-    $v = strtolower(trim((string) $value));
-    return in_array($v, ['yes', 'on', 'true', '1'], true);
+    return !empty($value);
 }
 
 /**
@@ -74,19 +73,19 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
     $codePresent = $accessCode !== null && $accessCode !== '';
 
     $courses = $db->query("
-        SELECT CourseID, CourseName, CourseShort, CourseDescription, PreWork, OpenAccessOptin
+        SELECT course_id, course_name, course_short, course_description, pre_work, open_access_optin
         FROM courses
-        WHERE OpenAccessOptin IS NOT NULL
+        WHERE open_access_optin = 1
     ")->fetchAll(PDO::FETCH_ASSOC);
 
     $today = date('Y-m-d');
     $classesStmt = $db->prepare("
-        SELECT StartDate, StartTime, EndTime, Enrolled, MaxEnroll, WebinarLink, Status
+        SELECT start_date, start_time, end_time, enrolled, max_enroll, webinar_link, status
         FROM classes
-        WHERE CourseID = :cid
-          AND Status = 'Active'
-          AND StartDate >= :today
-        ORDER BY StartDate ASC
+        WHERE course_id = :cid
+          AND status = 'Active'
+          AND start_date >= :today
+        ORDER BY start_date ASC
     ");
 
     $published = [];
@@ -94,23 +93,23 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
     $keepFilenames = [];
 
     foreach ($courses as $course) {
-        if (!openAccessIsOptedIn($course['OpenAccessOptin'])) {
+        if (!openAccessIsOptedIn($course['open_access_optin'])) {
             continue;
         }
-        $slug = openAccessSlug($course['CourseShort'] ?? '');
+        $slug = openAccessSlug($course['course_short'] ?? '');
         if ($slug === '') {
-            $skipped[] = ['course_id' => $course['CourseID'], 'reason' => 'empty CourseShort'];
+            $skipped[] = ['course_id' => $course['course_id'], 'reason' => 'empty course_short'];
             continue;
         }
 
-        $classesStmt->execute([':cid' => $course['CourseID'], ':today' => $today]);
+        $classesStmt->execute([':cid' => $course['course_id'], ':today' => $today]);
         $upcoming = $classesStmt->fetchAll(PDO::FETCH_ASSOC);
 
         $contents = renderOpenAccessFile(
             (string) $accessCode,
-            (string) ($course['CourseName'] ?? ''),
-            (string) ($course['CourseDescription'] ?? ''),
-            (string) ($course['PreWork'] ?? ''),
+            (string) ($course['course_name'] ?? ''),
+            (string) ($course['course_description'] ?? ''),
+            (string) ($course['pre_work'] ?? ''),
             $upcoming,
             $today
         );
@@ -119,13 +118,13 @@ function publishOpenAccessPages(PDO $db, ?string $dirOverride = null): array
         $target = $dir . $filename;
         $tmp = $target . '.tmp';
         if (file_put_contents($tmp, $contents) === false) {
-            $skipped[] = ['course_id' => $course['CourseID'], 'reason' => 'write failed'];
+            $skipped[] = ['course_id' => $course['course_id'], 'reason' => 'write failed'];
             @unlink($tmp);
             continue;
         }
         if (!rename($tmp, $target)) {
             @unlink($tmp);
-            $skipped[] = ['course_id' => $course['CourseID'], 'reason' => 'rename failed'];
+            $skipped[] = ['course_id' => $course['course_id'], 'reason' => 'rename failed'];
             continue;
         }
 
@@ -214,6 +213,14 @@ if (!hash_equals({$codeLiteral}, \$code)) {
 }
 \$title = {$titleLiteral};
 \$body  = {$bodyLiteral};
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+header("Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://www2.gov.bc.ca; style-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src https://spt.apps.gov.bc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+if (!empty(\$_SERVER['HTTPS']) && \$_SERVER['HTTPS'] !== 'off') {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -286,7 +293,7 @@ function renderOpenAccessOfferings(array $upcoming, string $today): string
 
     $rows = '';
     foreach ($upcoming as $class) {
-        $startDate = (string) ($class['StartDate'] ?? '');
+        $startDate = (string) ($class['start_date'] ?? '');
         if ($startDate === '') {
             continue;
         }
@@ -295,12 +302,12 @@ function renderOpenAccessOfferings(array $upcoming, string $today): string
         } catch (Exception $e) {
             $formattedDate = htmlspecialchars($startDate, ENT_QUOTES, 'UTF-8');
         }
-        $startTime = htmlspecialchars((string) ($class['StartTime'] ?? ''), ENT_QUOTES, 'UTF-8');
-        $endTime = htmlspecialchars((string) ($class['EndTime'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $startTime = htmlspecialchars((string) ($class['start_time'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $endTime = htmlspecialchars((string) ($class['end_time'] ?? ''), ENT_QUOTES, 'UTF-8');
         $timeCell = $startTime !== '' && $endTime !== '' ? $startTime . ' - ' . $endTime : '';
-        $enrolled = (int) ($class['Enrolled'] ?? 0);
-        $maxEnroll = (int) ($class['MaxEnroll'] ?? 0);
-        $webinarLink = (string) ($class['WebinarLink'] ?? '');
+        $enrolled = (int) ($class['enrolled'] ?? 0);
+        $maxEnroll = (int) ($class['max_enroll'] ?? 0);
+        $webinarLink = (string) ($class['webinar_link'] ?? '');
 
         if ($startDate === $today && $webinarLink !== '') {
             $help = '';

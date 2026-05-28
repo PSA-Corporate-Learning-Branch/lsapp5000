@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'delete') {
         $id = $_POST['id'] ?? '';
         // Check for members
-        $countStmt = $db->prepare("SELECT COUNT(*) FROM people WHERE Role = :id AND Status = 'Active'");
+        $countStmt = $db->prepare("SELECT COUNT(*) FROM people WHERE role = :id AND status = 'Active'");
         $countStmt->execute([':id' => $id]);
         $memberCount = $countStmt->fetchColumn();
 
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idir = $_POST['idir'] ?? '';
         $newTeam = $_POST['new_team'] ?? '';
         if ($idir && $newTeam) {
-            $stmt = $db->prepare("UPDATE people SET Role = :role WHERE IDIR = :idir");
+            $stmt = $db->prepare("UPDATE people SET role = :role WHERE idir = :idir");
             $stmt->execute([':role' => $newTeam, ':idir' => $idir]);
             $message = 'Person reassigned.';
             $messageType = 'success';
@@ -93,9 +93,9 @@ $teams = $teamsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Count members per team
 $memberCounts = [];
-$countStmt = $db->query("SELECT Role, COUNT(*) as cnt FROM people WHERE Status = 'Active' AND Role IS NOT NULL GROUP BY Role");
+$countStmt = $db->query("SELECT role, COUNT(*) as cnt FROM people WHERE status = 'Active' AND role IS NOT NULL GROUP BY role");
 foreach ($countStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $memberCounts[$row['Role']] = $row['cnt'];
+    $memberCounts[$row['role']] = $row['cnt'];
 }
 
 // Editing?
@@ -116,7 +116,7 @@ if ($viewId) {
     $viewStmt->execute([':id' => $viewId]);
     $viewTeam = $viewStmt->fetch(PDO::FETCH_ASSOC);
     if ($viewTeam) {
-        $membersStmt = $db->prepare("SELECT * FROM people WHERE Role = :role AND Status = 'Active' ORDER BY Name");
+        $membersStmt = $db->prepare("SELECT * FROM people WHERE role = :role AND status = 'Active' ORDER BY name");
         $membersStmt->execute([':role' => $viewId]);
         $viewMembers = $membersStmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -163,15 +163,15 @@ include 'includes/header.php';
                                     <?php foreach ($viewMembers as $member) : ?>
                                         <tr>
                                             <td>
-                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($member['IDIR']) ?>"><?= htmlspecialchars($member['Name']) ?></a>
+                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($member['idir']) ?>"><?= htmlspecialchars($member['name']) ?></a>
                                             </td>
-                                            <td><code><?= htmlspecialchars($member['IDIR']) ?></code></td>
-                                            <td><?= htmlspecialchars($member['Title'] ?? '') ?></td>
+                                            <td><code><?= htmlspecialchars($member['idir']) ?></code></td>
+                                            <td><?= htmlspecialchars($member['title'] ?? '') ?></td>
                                             <td>
                                                 <form method="post" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="reassign">
-                                                    <input type="hidden" name="idir" value="<?= htmlspecialchars($member['IDIR']) ?>">
+                                                    <input type="hidden" name="idir" value="<?= htmlspecialchars($member['idir']) ?>">
                                                     <select name="new_team" class="form-select form-select-sm d-inline-block w-auto" aria-label="Reassign to team">
                                                         <?php foreach ($teams as $t) : ?>
                                                             <option value="<?= htmlspecialchars($t['id']) ?>" <?= $t['id'] === $viewId ? 'selected' : '' ?>>

@@ -23,7 +23,7 @@ enforceCliOnly();
  *   resource_reviews, courses_changes (+ timeline, files, links).
  *
  * Preserved (never touched here — survive across re-imports):
- *   audit_log, app_settings, page_feedback, saved_queries, api_tokens,
+ *   audit_log, app_settings, page_feedback, saved_queries,
  *   email_templates, email_log, email_queue, github_docs (+ FTS),
  *   scheduled_tasks, access_requests, course_team_roles (seeded once),
  *   leave_entries, leave_types, holiday_calendar, scheduling_*,
@@ -49,7 +49,12 @@ require_once __DIR__ . '/course_link_migration.php';
 $dbFile = DATABASE_PATH;
 
 // Data directory for source files (from config.php — legacy CSVs).
-$dataDir = IMPORT_DATA_DIR;
+// --live-legacy flag: read from the production legacy app's data directory
+// instead of the local legacy-data/ copy. Temporary for cutover window.
+$liveLegacy = in_array('--live-legacy', $argv ?? [], true);
+$dataDir = $liveLegacy
+    ? dirname(__DIR__) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lsapp' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR
+    : IMPORT_DATA_DIR;
 
 // Separate directory for JSON files migrated out of legacy-data/ into
 // import-data/ (footer links, functions, functions↔teams). Used alongside
@@ -58,6 +63,10 @@ $importDataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'import-data' . DIRECT
 
 // CSV files to import (in order to respect foreign key constraints)
 $csvFiles = [
+    // Target the snake_case storage table directly during the Phase E people
+    // rename intermediate state. The legacy CSV's PascalCase headers (IDIR,
+    // Name, Email, …) match the snake_case columns via the case-insensitive
+    // fallback in the generic loop below.
     'people.csv' => 'people',
     'venues.csv' => 'venues',
     'courses.csv' => 'courses',
@@ -72,8 +81,147 @@ $csvFiles = [
 // CSV-header => DB-column overrides. Used when the CSV column name does
 // not match (case-insensitively) the DB column it should land in.
 // Keep in sync with the 'aliases' entries in includes/import_verifier.php.
+//
+// The courses block maps the legacy PascalCase CSV headers to the
+// snake_case columns introduced in Phase E.1. CSV headers that map to
+// columns dropped in earlier phases (RequestedBy, modifiedby, Method,
+// Topics, Audience, TaxProcessedBy, etc.) are intentionally absent —
+// the importer silently skips unmapped headers.
 $csvAliases = [
-    'venues' => ['Union' => 'UnionStatus'],
+    'venues' => [
+        'VenueID' => 'venue_id',
+        'VenueName' => 'venue_name',
+        'ContactName' => 'contact_name',
+        'BusinessPhone' => 'business_phone',
+        'StateProvince' => 'state_province',
+        'ZIPPostal' => 'zip_postal',
+        'CancellationPolicy' => 'cancellation_policy',
+        'Union' => 'union_status',
+    ],
+    'classes' => [
+        // CSV-header => DB-column for the classes Phase E.2 rename
+        // (PRs #126–#134). Plain-PascalCase columns whose snake_case
+        // form has no underscore (Status, Requested, Times, Enrolled,
+        // Modified, Region, …) match via the case-insensitive fallback
+        // in the generic loop, so they're not aliased here. RequestedBy
+        // / ModifiedBy / Assigned IDIRs and the dropped Facilitating
+        // column are handled by the classes-specific block below.
+        // CheckedBy / Shipper / avAssigned have no DB column.
+        'ClassID' => 'class_id',
+        'CourseID' => 'course_id',
+        'CourseName' => 'course_name',
+        'ItemCode' => 'item_code',
+        'StartDate' => 'start_date',
+        'EndDate' => 'end_date',
+        'MinEnroll' => 'min_enroll',
+        'MaxEnroll' => 'max_enroll',
+        'ShipDate' => 'ship_date',
+        'WebinarLink' => 'webinar_link',
+        'WebinarDate' => 'webinar_date',
+        'CourseDays' => 'course_days',
+        'ReservedSeats' => 'reserved_seats',
+        'PendingApproval' => 'pending_approval',
+        'VenueID' => 'venue_id',
+        'VenueName' => 'venue_name',
+        'VenueCity' => 'venue_city',
+        'VenueAddress' => 'venue_address',
+        'VenuePostalCode' => 'venue_postal_code',
+        'VenueContactName' => 'venue_contact_name',
+        'VenuePhone' => 'venue_phone',
+        'VenueEmail' => 'venue_email',
+        'VenueAttention' => 'venue_attention',
+        'RequestNotes' => 'request_notes',
+        'TrackingOut' => 'tracking_out',
+        'TrackingIn' => 'tracking_in',
+        'AttendanceReturned' => 'attendance_returned',
+        'EvaluationsReturned' => 'evaluations_returned',
+        'VenueNotified' => 'venue_notified',
+        'DeliveryMethod' => 'delivery_method',
+        'ShippingStatus' => 'shipping_status',
+        'PickupIn' => 'pickup_in',
+        'venueCost' => 'venue_cost',
+        'venueBEO' => 'venue_beo',
+        'StartTime' => 'start_time',
+        'EndTime' => 'end_time',
+        'CourseColor' => 'course_color',
+    ],
+    'classes_changes' => [
+        'creqID' => 'id',
+        'ClassID' => 'class_id',
+        'CourseName' => 'course_name',
+        'StartDate' => 'start_date',
+        'DateRequested' => 'date_requested',
+        'CompletedDate' => 'completed_date',
+        'RequestType' => 'request_type',
+        // RequestedBy / CompletedBy intentionally omitted — resolved to
+        // requested_by_person_id / completed_by_person_id via IDIR lookup
+        // in the classes_changes block below (mirrors the classes pattern).
+    ],
+    'classes_notes' => [
+        'creqID' => 'id',
+        'ClassID' => 'class_id',
+        // NotedBy intentionally omitted — resolved to noted_by_person_id below.
+    ],
+    'courses_people' => [
+        'CourseID' => 'course_id',
+        // IDIR intentionally omitted — resolved to person_id below.
+    ],
+    'courses' => [
+        'CourseID' => 'course_id',
+        'CourseName' => 'course_name',
+        'CourseShort' => 'course_short',
+        'ItemCode' => 'item_code',
+        'ClassDays' => 'class_days',
+        'ELM' => 'elm',
+        'PreWork' => 'pre_work',
+        'PostWork' => 'post_work',
+        'CourseNotes' => 'course_notes',
+        'Requested' => 'requested',
+        'EffectiveDate' => 'effective_date',
+        'CourseDescription' => 'course_description',
+        'CourseAbstract' => 'course_abstract',
+        'Prerequisites' => 'prerequisites',
+        'Keywords' => 'keywords',
+        'ProjectNumber' => 'project_number',
+        'Responsibility' => 'responsibility',
+        'ServiceLine' => 'service_line',
+        'STOB' => 'stob',
+        'MinEnroll' => 'min_enroll',
+        'MaxEnroll' => 'max_enroll',
+        'StartTime' => 'start_time',
+        'EndTime' => 'end_time',
+        'Color' => 'color',
+        'Featured' => 'featured',
+        'EvaluationsLink' => 'evaluations_link',
+        'LearningHubPartner' => 'learninghub_partner_id',
+        'Alchemer' => 'alchemer',
+        'Levels' => 'levels',
+        'Reporting' => 'reporting',
+        'PathLAN' => 'path_lan',
+        'PathStaging' => 'path_staging',
+        'PathLive' => 'path_live',
+        'PathNIK' => 'path_nik',
+        'isMoodle' => 'is_moodle',
+        'ELMCourseID' => 'elm_course_id',
+        'Modified' => 'modified_at',
+        'Platform' => 'platform',
+        'RegistrationLink' => 'registration_link',
+        'CourseNameSlug' => 'course_name_slug',
+        'OpenAccessOptin' => 'open_access_optin',
+        // Hub fields renamed by tools/migrate_rename_hubinclude_to_hub_published.php
+        // and the Phase D HUB consolidation. HUBInclude/HubIncludePersist ship
+        // Yes/No text; the bool coercion in the generic loop maps them to 1/0
+        // because the DB columns are INTEGER. hub_persist_state has a CHECK
+        // constraint that rejects the legacy "moallen" value — that's cleaned
+        // up in the courses-specific block below.
+        'HUBInclude' => 'hub_published',
+        'HubExpirationDate' => 'hub_expires_at',
+        'HubIncludePersist' => 'hub_persistent',
+        'HubPersistMessage' => 'hub_persist_message',
+        'HubIncludePersistState' => 'hub_persist_state',
+        'HubIncludeSync' => 'hub_include_sync',
+        'CHEFSFormID' => 'chefs_form_id',
+    ],
 ];
 
 // JSON files to import (before courses to satisfy foreign key)
@@ -131,9 +279,14 @@ function normalizeDatetime($dateStr)
 
     $dateStr = trim($dateStr);
 
-    // Already in ISO 8601 format (with or without time)
-    if (preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/', $dateStr)) {
+    // Already in canonical format (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS)
+    if (preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/', $dateStr)) {
         return $dateStr;
+    }
+
+    // ISO 8601 with T separator — normalize to space
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/', $dateStr, $m)) {
+        return "$m[1] $m[2]";
     }
 
     // YYYYMMDDHHMMSS format (14 digits)
@@ -147,7 +300,7 @@ function normalizeDatetime($dateStr)
 
         // Validate the date components
         if (checkdate($month, $day, $year)) {
-            return "$year-$month-{$day}T$hour:$minute:$second";
+            return "$year-$month-$day $hour:$minute:$second";
         }
     }
 
@@ -161,7 +314,7 @@ function normalizeDatetime($dateStr)
             $timePart = $parts[3]; // HH:MM
 
             if (checkdate($month, $day, $year)) {
-                return "$year-$month-{$day}T$timePart:00";
+                return "$year-$month-$day $timePart:00";
             }
         }
     }
@@ -176,7 +329,7 @@ function normalizeDatetime($dateStr)
         $second = $matches[6];
 
         if (checkdate($month, $day, $year)) {
-            return "$year-$month-{$day}T$hour:$minute:$second";
+            return "$year-$month-$day $hour:$minute:$second";
         }
     }
 
@@ -314,6 +467,12 @@ try {
 
     echo "Connected to database: $dbFile\n\n";
 
+    // Wrap the entire import in a transaction so a mid-import failure
+    // (e.g. "database is locked") rolls back cleanly instead of leaving
+    // partially-imported data. IMMEDIATE acquires the write lock upfront
+    // so we fail fast if another process is already writing.
+    $db->exec("BEGIN IMMEDIATE");
+
     // Snapshot and drop audit triggers for the duration of the import.
     // Otherwise every DELETE FROM <table> + bulk re-INSERT below floods
     // audit_log with thousands of "cli"-actor entries that aren't real
@@ -354,15 +513,8 @@ try {
             $stmt = $db->prepare("INSERT INTO partners (id, name, slug, description, link, employee_facing_contact, status)
                                  VALUES (:id, :name, :slug, :description, :link, :employee_facing_contact, :status)");
 
-            $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, idir, person_id, email, name, title, role, added_at)
-                                        VALUES (:partner_id, :idir, (SELECT id FROM people WHERE IDIR = :idir_lookup COLLATE NOCASE), :email, :name, :title, :role, :added_at)");
-
-            // Clear contacts table too
-            $db->exec("DELETE FROM partner_contacts");
-
             $rowCount = 0;
             foreach ($data as $partner) {
-                // Insert partner
                 $stmt->execute([
                     ':id' => $partner['id'],
                     ':name' => cleanString($partner['name']),
@@ -373,25 +525,38 @@ try {
                     ':status' => $partner['status'] ?? 'active'
                 ]);
                 $rowCount++;
-
-                // Insert current contacts
-                if (isset($partner['contacts']) && is_array($partner['contacts'])) {
-                    foreach ($partner['contacts'] as $contact) {
-                        $contactIdirClean = cleanString($contact['idir'] ?? null);
-                        $contactStmt->execute([
-                            ':partner_id' => $partner['id'],
-                            ':idir' => $contactIdirClean,
-                            ':idir_lookup' => $contactIdirClean,
-                            ':email' => cleanString($contact['email'] ?? null),
-                            ':name' => cleanString($contact['name'] ?? null),
-                            ':title' => cleanString($contact['title'] ?? null),
-                            ':role' => cleanString($contact['role'] ?? null),
-                            ':added_at' => $contact['added_at'] ?? null
-                        ]);
-                    }
-                }
             }
             echo "✓ Imported $rowCount partners\n";
+
+            // Import partner contacts from standalone CSV (canonical data from audit)
+            $contactsCsvPath = $importDataDir . 'partner-contacts.csv';
+            if (file_exists($contactsCsvPath)) {
+                $db->exec("DELETE FROM partner_contacts");
+                $contactStmt = $db->prepare("INSERT INTO partner_contacts (id, partner_id, idir, person_id, email, name, title, role, added_at)
+                                             VALUES (:id, :partner_id, :idir, :person_id, :email, :name, :title, :role, :added_at)");
+                $contactHandle = fopen($contactsCsvPath, 'r');
+                $contactHeaders = fgetcsv($contactHandle, 0, ',', '"', '\\');
+                $contactCount = 0;
+                while (($row = fgetcsv($contactHandle, 0, ',', '"', '\\')) !== false) {
+                    $record = array_combine($contactHeaders, $row);
+                    $contactStmt->execute([
+                        ':id' => $record['id'],
+                        ':partner_id' => $record['partner_id'],
+                        ':idir' => $record['idir'] ?: null,
+                        ':person_id' => $record['person_id'] ?: null,
+                        ':email' => $record['email'] ?: null,
+                        ':name' => cleanString($record['name'] ?: null),
+                        ':title' => cleanString($record['title'] ?: null),
+                        ':role' => cleanString($record['role'] ?: null),
+                        ':added_at' => $record['added_at'] ?: null,
+                    ]);
+                    $contactCount++;
+                }
+                fclose($contactHandle);
+                echo "✓ Imported $contactCount partner contacts from CSV\n";
+            } else {
+                echo "  Warning: partner-contacts.csv not found, skipping contacts import\n";
+            }
         } elseif ($tableName === 'platforms') {
             // Import platforms data
             $stmt = $db->prepare("INSERT INTO platforms (id, name, description, link) 
@@ -527,17 +692,72 @@ try {
             continue;
         }
 
+        // courses + classes: CSV ships IDIR strings (RequestedBy, ModifiedBy,
+        // Assigned) but those columns are now *_person_id FKs against people.id.
+        // Resolve IDIR → people.id at import time. Pre-step: ensure the syncbot
+        // system actor exists (people.csv ships AuditBot but not syncbot, and
+        // ELM sync rows reference it).
+        if ($tableName === 'courses' || $tableName === 'classes') {
+            // people.csv has no `id` column — the courses_people block
+            // historically backfilled id=rowid as a side effect, but courses
+            // and classes import before that. Lift the backfill here so
+            // every person has a stable id before any IDIR → FK resolution.
+            // Idempotent: only affects rows where id is still NULL.
+            $db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
+
+            $syncStmt = $db->prepare("SELECT id FROM people WHERE idir = 'syncbot' COLLATE NOCASE");
+            $syncStmt->execute();
+            if ($syncStmt->fetchColumn() === false) {
+                $nextId = (int)$db->query("SELECT COALESCE(MAX(id), 0) + 1 FROM people")->fetchColumn();
+                $db->prepare(
+                    "INSERT INTO people (id, idir, name, status, role_level) VALUES (?, 'syncbot', 'SyncBot', 'Active', 0)"
+                )->execute([$nextId]);
+            }
+        }
+
         // courses: CSV ships Topics/Audience/Method text but the table only
         // has FK columns (topic_id/audience_id/delivery_method_id). Resolve
         // each row's text values via the prebuilt lookup maps before the
         // generic loop runs. Unresolved names are tracked for a summary.
+        // Also resolve RequestedBy + modifiedby IDIRs to *_person_id FKs.
         if ($tableName === 'courses') {
+            $idirLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
+            $resolveIdir = function ($idir) use ($idirLookup) {
+                $idir = trim((string)$idir);
+                if ($idir === '') {
+                    return null;
+                }
+                $idirLookup->execute([':idir' => $idir]);
+                $id = $idirLookup->fetchColumn();
+                return $id === false ? null : (int)$id;
+            };
             $taxMap = [
                 'Topics' => ['lookup' => 'topics', 'fk' => 'topic_id'],
                 'Audience' => ['lookup' => 'audiences', 'fk' => 'audience_id'],
                 'Method' => ['lookup' => 'delivery_methods', 'fk' => 'delivery_method_id'],
             ];
             foreach ($csvData as &$row) {
+                // IDIR → *_person_id (RequestedBy → requested_by_person_id,
+                // modifiedby → modified_by_person_id). Leave original CSV keys
+                // alone — the generic loop drops them since no DB column matches.
+                if (!empty($row['RequestedBy'])) {
+                    $row['requested_by_person_id'] = $resolveIdir($row['RequestedBy']);
+                }
+                if (!empty($row['modifiedby'])) {
+                    $row['modified_by_person_id'] = $resolveIdir($row['modifiedby']);
+                }
+                // Phase D HUB consolidation: corrupted "moallen" maps to
+                // "active". hub_persist_state's CHECK constraint only allows
+                // active/inactive, so unrecognized values must be cleared to
+                // NULL or the row insert is rejected.
+                if (array_key_exists('HubIncludePersistState', $row)) {
+                    $state = strtolower(trim((string)$row['HubIncludePersistState']));
+                    if ($state === 'moallen') {
+                        $row['HubIncludePersistState'] = 'active';
+                    } elseif ($state !== '' && $state !== 'active' && $state !== 'inactive') {
+                        $row['HubIncludePersistState'] = '';
+                    }
+                }
                 foreach ($taxMap as $csvCol => $info) {
                     if (!array_key_exists($csvCol, $row)) {
                         continue;
@@ -564,7 +784,7 @@ try {
         // each row's IDIR into person_id before the generic loop runs.
         if ($tableName === 'courses_people') {
             $db->exec("UPDATE people SET id = rowid WHERE id IS NULL");
-            $idLookup = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+            $idLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
             $translated = [];
             $missing = 0;
             foreach ($csvData as $row) {
@@ -587,6 +807,73 @@ try {
             if ($missing > 0) {
                 echo "  Skipped $missing rows whose IDIR has no matching people row.\n";
             }
+        }
+
+        // classes: CSV ships RequestedBy / ModifiedBy / Assigned as IDIR text,
+        // but those columns are now *_person_id FKs. Also ships Facilitating
+        // (space-separated IDIRs) but classes.Facilitating was dropped in the
+        // move to the classes_people junction — capture for post-insert here.
+        // CheckedBy and Shipper CSV columns are silently dropped by the generic
+        // loop (their DB columns were removed too).
+        $facilitatorMap = [];
+        $classesIdirResolver = null;
+        if ($tableName === 'classes') {
+            $idirLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
+            $classesIdirResolver = function ($idir) use ($idirLookup) {
+                $idir = trim((string)$idir);
+                if ($idir === '') {
+                    return null;
+                }
+                $idirLookup->execute([':idir' => $idir]);
+                $id = $idirLookup->fetchColumn();
+                return $id === false ? null : (int)$id;
+            };
+            foreach ($csvData as &$row) {
+                if (!empty($row['RequestedBy'])) {
+                    $row['requested_by_person_id'] = $classesIdirResolver($row['RequestedBy']);
+                }
+                if (!empty($row['ModifiedBy'])) {
+                    $row['modified_by_person_id'] = $classesIdirResolver($row['ModifiedBy']);
+                }
+                if (!empty($row['Assigned']) && strcasecmp(trim((string)$row['Assigned']), 'Unassigned') !== 0) {
+                    $row['assigned_person_id'] = $classesIdirResolver($row['Assigned']);
+                }
+                if (!empty($row['Facilitating']) && !empty($row['ClassID'])) {
+                    $facilitatorMap[$row['ClassID']] = (string)$row['Facilitating'];
+                }
+            }
+            unset($row);
+        }
+
+        // classes_changes / classes_notes: CSV ships RequestedBy / CompletedBy /
+        // NotedBy as IDIR text; the columns are now *_person_id FKs after
+        // Phase E.3. Resolve and overwrite per row, mirroring the classes block.
+        if (in_array($tableName, ['classes_changes', 'classes_notes'], true)) {
+            $idirLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
+            $resolveIdir = function ($idir) use ($idirLookup) {
+                $idir = trim((string)$idir);
+                if ($idir === '') {
+                    return null;
+                }
+                $idirLookup->execute([':idir' => $idir]);
+                $id = $idirLookup->fetchColumn();
+                return $id === false ? null : (int)$id;
+            };
+            foreach ($csvData as &$row) {
+                if ($tableName === 'classes_changes') {
+                    if (!empty($row['RequestedBy'])) {
+                        $row['requested_by_person_id'] = $resolveIdir($row['RequestedBy']);
+                    }
+                    if (!empty($row['CompletedBy'])) {
+                        $row['completed_by_person_id'] = $resolveIdir($row['CompletedBy']);
+                    }
+                } else { // classes_notes
+                    if (!empty($row['NotedBy'])) {
+                        $row['noted_by_person_id'] = $resolveIdir($row['NotedBy']);
+                    }
+                }
+            }
+            unset($row);
         }
 
         // Get table columns from database (type + NOT NULL + has-DEFAULT).
@@ -653,10 +940,11 @@ try {
                                 $useDefault = true;
                             }
                         } elseif (stripos($dbType, 'INTEGER') !== false) {
-                            if ($dbColumn === 'LearningHubPartner') {
+                            if ($dbColumn === 'learninghub_partner_id') {
                                 $paramValue = is_numeric($value) ? intval($value) : null;
-                            } elseif (in_array($dbColumn, ['CourseID', 'ClassID'])) {
-                                // CourseID and ClassID can contain non-numeric characters (timestamps with hyphens)
+                            } elseif (in_array($dbColumn, ['course_id', 'class_id'])) {
+                                // course_id (courses) and class_id (classes) can contain non-numeric
+                                // characters (timestamps with hyphens), so keep as TEXT.
                                 $paramValue = $value;
                             } elseif (is_numeric($value)) {
                                 $paramValue = intval($value);
@@ -679,8 +967,16 @@ try {
                         } elseif (stripos($dbType, 'REAL') !== false) {
                             $paramValue = is_numeric($value) ? floatval($value) : null;
                         } else {
-                            // Special handling for datetime columns
-                            if (in_array($dbColumn, ['Requested', 'Modified', 'DateRequested', 'CompletedDate', 'Date', 'EffectiveDate', 'hub_expires_at', 'StartDate', 'EndDate', 'ShipDate', 'WebinarDate', 'VenueNotified', 'AttendanceReturned', 'EvaluationsReturned'])) {
+                            // Special handling for datetime columns. Lower-case
+                            // values are courses snake_case after Phase E.1;
+                            // PascalCase values are classes/classes_changes
+                            // columns that weren't renamed.
+                            if (in_array($dbColumn, [
+                                'requested', 'modified', 'modified_at', 'effective_date', 'hub_expires_at',
+                                'date_requested', 'completed_date', 'date',
+                                'start_date', 'end_date', 'ship_date', 'webinar_date',
+                                'venue_notified', 'attendance_returned', 'evaluations_returned',
+                            ])) {
                                 $paramValue = normalizeDatetime($value);
                             } else {
                                 $paramValue = $value;
@@ -727,7 +1023,44 @@ try {
         if ($skippedCount > 0) {
             echo " ($skippedCount skipped)";
         }
-        echo "\n\n";
+        echo "\n";
+
+        // After the classes generic insert, populate classes_people from the
+        // Facilitating values we captured pre-insert. The legacy
+        // classes.Facilitating column is gone; this is the canonical
+        // CSV → junction translation path now.
+        if ($tableName === 'classes' && !empty($facilitatorMap) && $classesIdirResolver !== null) {
+            $facInsert = $db->prepare(
+                "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
+            );
+            $facInserted = 0;
+            $facUnresolved = 0;
+            foreach ($facilitatorMap as $classId => $facStr) {
+                $idirs = preg_split('/[\s,]+/', trim($facStr)) ?: [];
+                foreach ($idirs as $idir) {
+                    $idir = trim($idir);
+                    if ($idir === '') {
+                        continue;
+                    }
+                    $personId = $classesIdirResolver($idir);
+                    if ($personId === null) {
+                        $facUnresolved++;
+                        continue;
+                    }
+                    $facInsert->execute([$classId, $personId]);
+                    if ($facInsert->rowCount() > 0) {
+                        $facInserted++;
+                    }
+                }
+            }
+            echo "  → classes_people: $facInserted facilitator rows inserted";
+            if ($facUnresolved > 0) {
+                echo " ($facUnresolved IDIRs unresolved)";
+            }
+            echo "\n";
+        }
+
+        echo "\n";
     }
 
     // Taxonomy FKs (topic_id, audience_id, delivery_method_id) were resolved
@@ -745,22 +1078,34 @@ try {
         echo "✓ Resolved all Topics/Audience/Method text to taxonomy FKs\n";
     }
 
-    // Backfill role_level from legacy Super column (CSV has Super but not role_level)
+    // Backfill role_level from legacy `super` column (CSV has Super but not role_level)
     // Legacy supers become admin (1); only ahaggett gets superadmin (2)
-    $db->exec("UPDATE people SET role_level = 1 WHERE Super = '1' AND IDIR != 'ahaggett' AND (role_level IS NULL OR role_level = 0)");
-    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'ahaggett'");
+    $db->exec("UPDATE people SET role_level = 1 WHERE super = '1' AND idir != 'ahaggett' AND (role_level IS NULL OR role_level = 0)");
+    $db->exec("UPDATE people SET role_level = 2 WHERE idir = 'ahaggett'");
     $adminCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 1")->fetchColumn();
     $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 2")->fetchColumn();
-    echo "✓ Backfilled role_level from Super column ($adminCount admins, $superCount superadmin)\n";
+    echo "✓ Backfilled role_level from `super` column ($adminCount admins, $superCount superadmin)\n";
 
     // Normalize course team role names from CSV shorthand
     $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
     foreach ($roleNormalizations as $old => $new) {
-        $db->prepare("UPDATE courses_people SET Role = ? WHERE Role = ?")->execute([$new, $old]);
+        $db->prepare("UPDATE courses_people SET role = ? WHERE role = ?")->execute([$new, $old]);
     }
     echo "✓ Normalized course team role names (dev→Developer, steward→Course Steward)\n";
 
-    $linkStats = migrateLegacyCourseLinks($db, 'csv-import');
+    // Backfill partner_contacts.person_id from idir. The partners JSON import
+    // (line ~498) runs before people.csv, so the subquery in that INSERT
+    // resolves to NULL for every contact. Most partner contacts are external
+    // and won't resolve, but the few who are also staff need their FK linked.
+    $db->exec("
+        UPDATE partner_contacts
+        SET person_id = (SELECT p.id FROM people p WHERE LOWER(p.idir) = LOWER(partner_contacts.idir))
+        WHERE person_id IS NULL AND idir IS NOT NULL AND idir != ''
+    ");
+    $linkedContacts = (int)$db->query("SELECT COUNT(*) FROM partner_contacts WHERE person_id IS NOT NULL")->fetchColumn();
+    echo "✓ Backfilled partner_contacts.person_id ($linkedContacts contacts linked to staff)\n";
+
+    $linkStats = migrateLegacyCourseLinks($db);
     echo "✓ Backfilled courses_links from legacy course URL fields ({$linkStats['migrated']} migrated, {$linkStats['skipped_exists']} duplicates skipped, {$linkStats['skipped_flag']} flag values skipped)\n";
 
     // Seed course team roles if empty
@@ -819,7 +1164,7 @@ try {
         $fpData = readCSVFile($functionsPeopleFile);
         $db->exec("DELETE FROM functions_people");
 
-        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE IDIR = ? COLLATE NOCASE");
+        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE idir = ? COLLATE NOCASE");
         $fpCount = 0;
 
         foreach ($fpData as $row) {
@@ -870,13 +1215,13 @@ try {
     }
     echo "\n";
 
-    // Re-enable foreign keys
-    $db->exec("PRAGMA foreign_keys = ON");
-
     // Import course change requests from JSON files
     echo "\n=== Importing Course Change Requests ===\n";
     require_once __DIR__ . '/import_change_requests.php';
-    $changeResults = importChangeRequests($db);
+    $changeRequestDir = $liveLegacy
+        ? dirname(__DIR__) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'lsapp' . DIRECTORY_SEPARATOR . 'course-change' . DIRECTORY_SEPARATOR . 'requests' . DIRECTORY_SEPARATOR
+        : null;
+    $changeResults = importChangeRequests($db, $changeRequestDir);
     echo "✓ Imported {$changeResults['imported']} change requests from {$changeResults['total_files']} files\n";
     if ($changeResults['timeline_entries'] > 0) {
         echo "  - {$changeResults['timeline_entries']} timeline entries\n";
@@ -1114,7 +1459,7 @@ try {
 
     // Special report for courses
     echo "\n=== Course Statistics ===\n";
-    $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE Status = 'Active'")->fetchColumn();
+    $activeCount = $db->query("SELECT COUNT(*) FROM courses WHERE status = 'Active'")->fetchColumn();
     $hubCount = $db->query("SELECT COUNT(*) FROM courses WHERE hub_published = 1")->fetchColumn();
     $totalCount = $db->query("SELECT COUNT(*) FROM courses")->fetchColumn();
     echo "Total courses: $totalCount\n";
@@ -1138,6 +1483,10 @@ try {
     $ftsCount = $db->query("SELECT COUNT(*) FROM courses_fts")->fetchColumn();
     echo "✓ FTS index rebuilt ($ftsCount courses indexed)\n";
 
+    $db->exec("COMMIT");
+    $db->exec("PRAGMA foreign_keys = ON");
+    echo "\n✓ Transaction committed.\n";
+
     // Recover classes_people facilitator rows from the pre-migration backup.
     // The legacy classes.Facilitating column was dropped in the move to the
     // classes_people junction; CSV import doesn't carry that history forward,
@@ -1151,6 +1500,13 @@ try {
 
     echo "\n✓ Import completed successfully!\n";
 } catch (Exception $e) {
+    if (isset($db) && $db !== null) {
+        try {
+            $db->exec("ROLLBACK");
+            echo "Transaction rolled back — database unchanged.\n";
+        } catch (Exception $_) {
+        }
+    }
     echo "Error: " . $e->getMessage() . "\n";
     exit(1);
 }

@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
-$currentUser = hubGetCurrentUser();
+$currentUser = hubGetAuthenticatedIdir();
 
 // Require a partner ID
 $partnerId = (int)($_GET['partnerid'] ?? 0);
@@ -37,7 +37,7 @@ require_once hubIncludesDir() . '/db_connection.php';
 // Check if current user exists in the people table (LSApp user)
 $isLsappUser = false;
 if ($currentUser) {
-    $pStmt = $db->prepare("SELECT 1 FROM people WHERE IDIR = ? LIMIT 1");
+    $pStmt = $db->prepare("SELECT 1 FROM people WHERE idir = ? LIMIT 1");
     $pStmt->execute([$currentUser]);
     $isLsappUser = (bool)$pStmt->fetchColumn();
 }
@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
     if ($action === 'create') {
         $courseName = sanitizeText($_POST['CourseName'] ?? '');
         $newStatus = $_POST['Status'] ?? 'Draft';
-        if (!in_array($newStatus, ['Draft', 'Request'])) {
+        if (!in_array($newStatus, ['Draft', 'Requested'])) {
             $newStatus = 'Draft';
         }
 
@@ -79,15 +79,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
             $courseId = date('YmdHis') . rand(100, 999);
             $slug = hubGenerateSlug($courseName);
 
+            // Look up people.id for current user IDIR — requested_by_person_id
+            // replaced the old RequestedBy TEXT column in #103.
+            $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
+            $personIdStmt->execute([$currentUser]);
+            $requestedById = $personIdStmt->fetchColumn() ?: null;
+
             $insertStmt = $db->prepare("
                 INSERT INTO courses (
-                    CourseID, Status, CourseName, CourseDescription, delivery_method_id, Platform,
-                    RegistrationLink, audience_id, topic_id, Keywords, hub_expires_at,
-                    CourseNameSlug, LearningHubPartner, hub_published, Requested, RequestedBy, Modified
+                    course_id, status, course_name, course_description, delivery_method_id, platform,
+                    registration_link, audience_id, topic_id, keywords, hub_expires_at,
+                    course_name_slug, learninghub_partner_id, hub_published, requested, requested_by_person_id, modified_at
                 ) VALUES (
                     :CourseID, :Status, :CourseName, :CourseDescription, :DeliveryMethodId, :Platform,
                     :RegistrationLink, :AudienceId, :TopicId, :Keywords, :hub_expires_at,
-                    :CourseNameSlug, :PartnerId, 1, :Requested, :RequestedBy, :Modified
+                    :CourseNameSlug, :PartnerId, 1, :Requested, :RequestedById, :Modified
                 )
             ");
 
@@ -107,12 +113,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 ':CourseNameSlug' => $slug,
                 ':PartnerId' => $partnerId,
                 ':Requested' => $now,
-                ':RequestedBy' => $currentUser,
+                ':RequestedById' => $requestedById,
                 ':Modified' => $now,
             ]);
 
             // If submitting for review, send email notifications
-            if ($newStatus === 'Request') {
+            if ($newStatus === 'Requested') {
                 require_once hubIncludesDir() . '/email_service.php';
                 $submitterContact = null;
                 foreach ($contacts as $c) {
@@ -142,15 +148,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
         $courseId = $_POST['CourseID'] ?? '';
         if ($courseId) {
             // Verify course belongs to this partner
-            $checkStmt = $db->prepare("SELECT CourseID, Status FROM courses WHERE CourseID = ? AND LearningHubPartner = ?");
+            $checkStmt = $db->prepare("SELECT course_id, status FROM courses WHERE course_id = ? AND learninghub_partner_id = ?");
             $checkStmt->execute([$courseId, $partnerId]);
             $existingCourse = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
             if ($existingCourse) {
                 // Determine allowed status changes
-                $newStatus = $_POST['Status'] ?? $existingCourse['Status'];
+                $newStatus = $_POST['Status'] ?? $existingCourse['status'];
                 if (!in_array($newStatus, ['Draft', 'Request', 'Requested'])) {
-                    $newStatus = $existingCourse['Status'];
+                    $newStatus = $existingCourse['status'];
                 }
 
                 // Update slug if course name changed
@@ -159,19 +165,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
 
                 $updateStmt = $db->prepare("
                     UPDATE courses SET
-                        CourseName = :CourseName,
-                        CourseDescription = :CourseDescription,
+                        course_name = :CourseName,
+                        course_description = :CourseDescription,
                         delivery_method_id = :DeliveryMethodId,
-                        Platform = :Platform,
-                        RegistrationLink = :RegistrationLink,
+                        platform = :Platform,
+                        registration_link = :RegistrationLink,
                         audience_id = :AudienceId,
                         topic_id = :TopicId,
-                        Keywords = :Keywords,
+                        keywords = :Keywords,
                         hub_expires_at = :hub_expires_at,
-                        CourseNameSlug = :CourseNameSlug,
-                        Status = :Status,
-                        Modified = :Modified
-                    WHERE CourseID = :CourseID AND LearningHubPartner = :PartnerId
+                        course_name_slug = :CourseNameSlug,
+                        status = :Status,
+                        modified_at = :Modified
+                    WHERE course_id = :CourseID AND learninghub_partner_id = :PartnerId
                 ");
 
                 $updateStmt->execute([
@@ -192,8 +198,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 ]);
 
                 // If status changed to Request, send email notifications
-                $wasRequest = in_array($existingCourse['Status'], ['Request', 'Requested']);
-                if ($newStatus === 'Request' && !$wasRequest) {
+                $wasRequest = in_array($existingCourse['status'], ['Request', 'Requested']);
+                if ($newStatus === 'Requested' && !$wasRequest) {
                     require_once hubIncludesDir() . '/email_service.php';
                     $submitterContact = null;
                     foreach ($contacts as $c) {
@@ -220,13 +226,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
         $courseId = $_POST['CourseID'] ?? '';
         if ($courseId) {
             // Only allow deleting Draft courses owned by this partner
-            $checkStmt = $db->prepare("SELECT CourseID FROM courses WHERE CourseID = ? AND LearningHubPartner = ? AND Status = 'Draft'");
+            $checkStmt = $db->prepare("SELECT course_id FROM courses WHERE course_id = ? AND learninghub_partner_id = ? AND status = 'Draft'");
             $checkStmt->execute([$courseId, $partnerId]);
             if ($checkStmt->fetch()) {
-                $db->prepare("DELETE FROM courses_people WHERE CourseID = ?")->execute([$courseId]);
-                $db->prepare("DELETE FROM courses_notes WHERE CourseID = ?")->execute([$courseId]);
-                $db->prepare("DELETE FROM courses_links WHERE CourseID = ?")->execute([$courseId]);
-                $db->prepare("DELETE FROM courses WHERE CourseID = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_people WHERE course_id = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_notes WHERE course_id = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses_links WHERE course_id = ?")->execute([$courseId]);
+                $db->prepare("DELETE FROM courses WHERE course_id = ?")->execute([$courseId]);
                 header('Location: ' . $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId . '&message=CourseDeleted');
                 exit;
             }
@@ -244,9 +250,9 @@ if ($editCourseId && !$accessDenied) {
     // Find the course in the grouped data
     foreach ($coursesByStatus as $courses) {
         foreach ($courses as $c) {
-            if ($c['CourseID'] === $editCourseId) {
+            if ($c['course_id'] === $editCourseId) {
                 // PSALS courses are managed in ELM, not here
-                if ($c['Platform'] !== 'PSA Learning System') {
+                if ($c['platform'] !== 'PSA Learning System') {
                     $editCourse = $c;
                 }
                 break 2;
@@ -262,9 +268,9 @@ $nonDraftCourses = [];
 $inactiveCount = 0;
 foreach ($coursesByStatus as $courses) {
     foreach ($courses as $c) {
-        if (in_array($c['Status'], ['Draft', 'Request', 'Requested'])) {
+        if (in_array($c['status'], ['Draft', 'Request', 'Requested'])) {
             $draftCourses[] = $c;
-        } elseif ($c['Status'] === 'Inactive') {
+        } elseif ($c['status'] === 'Inactive') {
             $inactiveCount++;
             if ($showInactive) {
                 $nonDraftCourses[] = $c;
@@ -278,7 +284,7 @@ $allCourses = array_merge($draftCourses, $nonDraftCourses);
 
 $coursesByPlatform = [];
 foreach ($nonDraftCourses as $course) {
-    $platform = $course['Platform'] ?: 'No Platform';
+    $platform = $course['platform'] ?: 'No Platform';
     $coursesByPlatform[$platform][] = $course;
 }
 ksort($coursesByPlatform);
@@ -576,7 +582,7 @@ include __DIR__ . '/../includes/header.php';
                                                     </label>
                                                 </div>
                                                 <div class="form-check form-check-inline">
-                                                    <input class="form-check-input" type="radio" name="Status" id="newStatusRequest" value="Request">
+                                                    <input class="form-check-input" type="radio" name="Status" id="newStatusRequest" value="Requested">
                                                     <label class="form-check-label" for="newStatusRequest">
                                                         <strong>Request</strong>
                                                         <small class="d-block text-body-secondary">Submit for review and approval</small>
@@ -667,7 +673,7 @@ include __DIR__ . '/../includes/header.php';
                         <?php elseif ($editCourse) : ?>
                             <!-- Edit Course Form -->
                             <?php
-                            $isDraft = in_array($editCourse['Status'], ['Draft', 'Request', 'Requested']);
+                            $isDraft = in_array($editCourse['status'], ['Draft', 'Request', 'Requested']);
                             ?>
                             <div class="card bg-body-tertiary-subtle mb-4">
                                 <div class="card-header d-flex justify-content-between align-items-center">
@@ -678,7 +684,7 @@ include __DIR__ . '/../includes/header.php';
                                     <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>">
                                         <?= hubCSRFField() ?>
                                         <input type="hidden" name="action" value="update">
-                                        <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
+                                        <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['course_id']) ?>">
 
                                         <?php if ($isDraft) : ?>
                                             <div class="mb-3 p-3 bg-body-secondary-subtle rounded">
@@ -686,15 +692,15 @@ include __DIR__ . '/../includes/header.php';
                                                 <div>
                                                     <div class="form-check form-check-inline">
                                                         <input class="form-check-input" type="radio" name="Status" id="statusDraft" value="Draft"
-                                                            <?= $editCourse['Status'] === 'Draft' ? 'checked' : '' ?>>
+                                                            <?= $editCourse['status'] === 'Draft' ? 'checked' : '' ?>>
                                                         <label class="form-check-label" for="statusDraft">
                                                             <strong>Draft</strong>
                                                             <small class="d-block text-body-secondary">Keep working on this course</small>
                                                         </label>
                                                     </div>
                                                     <div class="form-check form-check-inline">
-                                                        <input class="form-check-input" type="radio" name="Status" id="statusRequest" value="Request"
-                                                            <?= in_array($editCourse['Status'], ['Request', 'Requested']) ? 'checked' : '' ?>>
+                                                        <input class="form-check-input" type="radio" name="Status" id="statusRequest" value="Requested"
+                                                            <?= in_array($editCourse['status'], ['Request', 'Requested']) ? 'checked' : '' ?>>
                                                         <label class="form-check-label" for="statusRequest">
                                                             <strong>Request</strong>
                                                             <small class="d-block text-body-secondary">Submit for review and approval</small>
@@ -703,20 +709,20 @@ include __DIR__ . '/../includes/header.php';
                                                 </div>
                                             </div>
                                         <?php else : ?>
-                                            <input type="hidden" name="Status" value="<?= htmlspecialchars($editCourse['Status']) ?>">
+                                            <input type="hidden" name="Status" value="<?= htmlspecialchars($editCourse['status']) ?>">
                                         <?php endif; ?>
 
                                         <div class="mb-3">
                                             <label for="CourseName" class="form-label fw-semibold">Course Name</label>
                                             <input type="text" class="form-control" id="CourseName" name="CourseName"
-                                                   value="<?= htmlspecialchars($editCourse['CourseName'] ?? '') ?>" required>
+                                                   value="<?= htmlspecialchars($editCourse['course_name'] ?? '') ?>" required>
                                         </div>
 
                                         <div class="mb-3">
                                             <label for="CourseDescription" class="form-label fw-semibold">Course Description</label>
                                             <p class="text-body-secondary small mb-2">Use <a href="https://www.markdownguide.org/" target="_blank" rel="noopener">Markdown</a> formatting for rich text.</p>
                                             <textarea class="form-control" id="CourseDescription" name="CourseDescription"
-                                                      rows="6" data-easymde><?= htmlspecialchars($editCourse['CourseDescription'] ?? '') ?></textarea>
+                                                      rows="6" data-easymde><?= htmlspecialchars($editCourse['course_description'] ?? '') ?></textarea>
                                         </div>
 
                                         <div class="row">
@@ -726,7 +732,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($deliveryMethods as $dm) : ?>
                                                         <option value="<?= htmlspecialchars($dm) ?>"
-                                                            <?= ($editCourse['Method'] ?? '') === $dm ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['method'] ?? '') === $dm ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($dm) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -738,7 +744,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($platforms as $pl) : ?>
                                                         <option value="<?= htmlspecialchars($pl['name']) ?>"
-                                                            <?= ($editCourse['Platform'] ?? '') === $pl['name'] ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['platform'] ?? '') === $pl['name'] ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($pl['name']) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -751,7 +757,7 @@ include __DIR__ . '/../includes/header.php';
                                             <p class="text-body-secondary small mb-2">Where the "Launch" button goes to.</p>
                                             <input type="url" class="form-control" id="RegistrationLink" name="RegistrationLink"
                                                    placeholder="https://..."
-                                                   value="<?= htmlspecialchars($editCourse['RegistrationLink'] ?? '') ?>">
+                                                   value="<?= htmlspecialchars($editCourse['registration_link'] ?? '') ?>">
                                         </div>
 
                                         <div class="row">
@@ -761,7 +767,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($audiences as $a) : ?>
                                                         <option value="<?= htmlspecialchars($a) ?>"
-                                                            <?= ($editCourse['Audience'] ?? '') === $a ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['audience'] ?? '') === $a ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($a) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -773,7 +779,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <option value="">-- Select --</option>
                                                     <?php foreach ($topics as $t) : ?>
                                                         <option value="<?= htmlspecialchars($t) ?>"
-                                                            <?= ($editCourse['Topics'] ?? '') === $t ? 'selected' : '' ?>>
+                                                            <?= ($editCourse['topic'] ?? '') === $t ? 'selected' : '' ?>>
                                                             <?= htmlspecialchars($t) ?>
                                                         </option>
                                                     <?php endforeach; ?>
@@ -786,7 +792,7 @@ include __DIR__ . '/../includes/header.php';
                                             <p class="text-body-secondary small mb-2">Comma-separated words learners might search for. Not displayed publicly.</p>
                                             <input type="text" class="form-control" id="Keywords" name="Keywords"
                                                    placeholder="keyword1, keyword2, ..."
-                                                   value="<?= htmlspecialchars($editCourse['Keywords'] ?? '') ?>">
+                                                   value="<?= htmlspecialchars($editCourse['keywords'] ?? '') ?>">
                                         </div>
 
                                         <div class="mb-3">
@@ -801,11 +807,11 @@ include __DIR__ . '/../includes/header.php';
                                             <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="btn btn-outline-secondary">Cancel</a>
                                         </div>
                                     </form>
-                                    <?php if ($editCourse['Status'] === 'Draft') : ?>
+                                    <?php if ($editCourse['status'] === 'Draft') : ?>
                                         <form method="post" action="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>" class="mt-3 text-end">
                                             <?= hubCSRFField() ?>
                                             <input type="hidden" name="action" value="delete">
-                                            <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['CourseID']) ?>">
+                                            <input type="hidden" name="CourseID" value="<?= htmlspecialchars($editCourse['course_id']) ?>">
                                             <button type="submit" class="btn btn-outline-danger btn-sm">Delete Draft</button>
                                         </form>
                                     <?php endif; ?>
@@ -838,20 +844,20 @@ include __DIR__ . '/../includes/header.php';
                                                 <tbody>
                                                     <?php foreach ($draftCourses as $course) : ?>
                                                         <?php
-                                                        $statusBadge = match ($course['Status']) {
+                                                        $statusBadge = match ($course['status']) {
                                                             'Draft' => 'bg-secondary-subtle text-body-emphasis',
                                                             'Request', 'Requested' => 'bg-warning-subtle text-warning-emphasis',
                                                             default => 'bg-secondary-subtle text-body-emphasis',
                                                         }; ?>
                                                         <tr>
-                                                            <td><?= htmlspecialchars($course['CourseName']) ?></td>
-                                                            <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
+                                                            <td><?= htmlspecialchars($course['course_name']) ?></td>
+                                                            <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['status']) ?></span></td>
                                                             <td>
                                                                 <div class="d-flex gap-1">
-                                                                    <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
+                                                                    <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['course_id']) ?>"
                                                                        class="btn btn-sm btn-outline-primary">Edit</a>
                                                                     <?php if ($isLsappUser) : ?>
-                                                                        <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
+                                                                        <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['course_id']) ?>"
                                                                            class="btn btn-sm btn-outline-secondary">LSApp</a>
                                                                     <?php endif; ?>
                                                                 </div>
@@ -916,7 +922,7 @@ include __DIR__ . '/../includes/header.php';
                                                         $limit = 5;
                                                         foreach ($courses as $i => $course) : ?>
                                                             <?php
-                                                            $statusBadge = match ($course['Status']) {
+                                                            $statusBadge = match ($course['status']) {
                                                                 'Draft' => 'bg-secondary-subtle text-body-emphasis',
                                                                 'Request', 'Requested' => 'bg-warning-subtle text-warning-emphasis',
                                                                 'Active' => 'bg-success-subtle text-success-emphasis',
@@ -939,32 +945,32 @@ include __DIR__ . '/../includes/header.php';
                                                             <?php endif; ?>
                                                             <tr>
                                                                 <td>
-                                                                    <?php if ($course['Status'] === 'Active' && !empty($course['CourseNameSlug'])) : ?>
-                                                                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['CourseNameSlug']) ?>/" class="text-decoration-none">
-                                                                            <?= htmlspecialchars($course['CourseName']) ?>
+                                                                    <?php if ($course['status'] === 'Active' && !empty($course['course_name_slug'])) : ?>
+                                                                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['course_name_slug']) ?>/" class="text-decoration-none">
+                                                                            <?= htmlspecialchars($course['course_name']) ?>
                                                                         </a>
                                                                     <?php else : ?>
-                                                                        <?= htmlspecialchars($course['CourseName']) ?>
+                                                                        <?= htmlspecialchars($course['course_name']) ?>
                                                                     <?php endif; ?>
                                                                     <?php if ((int)($course['hub_published'] ?? 0) === 1) : ?>
                                                                         <span class="badge bg-success-subtle text-success-emphasis ms-1">HUB</span>
                                                                     <?php endif; ?>
                                                                 </td>
-                                                                <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['Status']) ?></span></td>
+                                                                <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['status']) ?></span></td>
                                                                 <td>
                                                                     <div class="d-flex gap-1">
-                                                                        <?php if ($course['Platform'] === 'PSA Learning System') : ?>
-                                                                            <?php if (!empty($course['ELMCourseID'])) : ?>
-                                                                                <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['ELMCourseID']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Edit in ELM</a>
+                                                                        <?php if ($course['platform'] === 'PSA Learning System') : ?>
+                                                                            <?php if (!empty($course['elm_course_id'])) : ?>
+                                                                                <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['elm_course_id']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Edit in ELM</a>
                                                                             <?php else : ?>
                                                                                 <span class="text-body-secondary small">Managed in ELM</span>
                                                                             <?php endif; ?>
                                                                         <?php else : ?>
-                                                                            <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['CourseID']) ?>"
+                                                                            <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['course_id']) ?>"
                                                                                class="btn btn-sm btn-outline-primary">Edit</a>
                                                                         <?php endif; ?>
                                                                         <?php if ($isLsappUser) : ?>
-                                                                            <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['CourseID']) ?>"
+                                                                            <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['course_id']) ?>"
                                                                                class="btn btn-sm btn-outline-secondary">LSApp</a>
                                                                         <?php endif; ?>
                                                                     </div>

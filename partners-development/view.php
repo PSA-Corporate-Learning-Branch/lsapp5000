@@ -23,12 +23,12 @@ if (!$partner) {
 
 // Get linked courses
 $coursesStmt = $db->prepare("
-    SELECT c.CourseID, c.CourseName, c.Status, dm.name AS Method, c.hub_published
+    SELECT c.course_id, c.course_name, c.status, dm.name AS method, c.hub_published
     FROM courses c
-    INNER JOIN courses_development_partners cdp ON c.CourseID = cdp.course_id
+    INNER JOIN courses_development_partners cdp ON c.course_id = cdp.course_id
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
     WHERE cdp.development_partner_id = ?
-    ORDER BY c.CourseName
+    ORDER BY c.course_name
 ");
 $coursesStmt->execute([$id]);
 $courses = $coursesStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -127,27 +127,27 @@ include __DIR__ . '/../includes/header.php';
                                     <?php foreach ($courses as $course) : ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($course['CourseName']) ?>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                             <?php if ((int)($course['hub_published'] ?? 0) === 1) : ?>
                                                 <span class="badge text-bg-info ms-1">HUB</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <span class="badge bg-<?= $course['Status'] === 'Active' ? 'success' : 'secondary' ?>">
-                                                <?= htmlspecialchars($course['Status']) ?>
+                                            <span class="badge bg-<?= $course['status'] === 'Active' ? 'success' : 'secondary' ?>">
+                                                <?= htmlspecialchars($course['status']) ?>
                                             </span>
                                         </td>
                                         <td>
-                                            <?php if ($course['Method']) : ?>
-                                                <?= htmlspecialchars($course['Method']) ?>
+                                            <?php if ($course['method']) : ?>
+                                                <?= htmlspecialchars($course['method']) ?>
                                             <?php else : ?>
                                                 <span class="text-body-secondary">—</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['CourseID']) ?>" class="btn btn-sm btn-outline-primary">View</a>
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="btn btn-sm btn-outline-primary">View</a>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>

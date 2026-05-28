@@ -2,6 +2,13 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 
+$currentUser = hubGetAuthenticatedIdir();
+if (!$currentUser) {
+    http_response_code(403);
+    echo 'Authentication required';
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo 'Method Not Allowed';

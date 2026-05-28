@@ -113,9 +113,9 @@ class PeopleAuditTest extends TestCase
         ]);
 
         $person = $this->db->query("SELECT * FROM people WHERE IDIR = 'TEST001'")->fetch();
-        $this->assertEquals('Updated Name', $person['Name']);
-        $this->assertEquals('updated@gov.bc.ca', $person['Email']);
-        $this->assertEquals('New Title', $person['Title']);
+        $this->assertEquals('Updated Name', $person['name']);
+        $this->assertEquals('updated@gov.bc.ca', $person['email']);
+        $this->assertEquals('New Title', $person['title']);
         $this->assertNotNull($person['last_audited_at']);
         $this->assertNull($person['audit_flag']);
     }

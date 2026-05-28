@@ -68,9 +68,9 @@ if (!$apiUrl || !$apiToken) {
 // Priority: never-audited first (NULL), then oldest audited
 $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
-    SELECT IDIR, Name, first_name, last_name, Email, Title, Phone, Status, Role, level1_program, level2_division, level3_branch, jobcode_desc, GUID, last_audited_at, audit_flag
+    SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, last_audited_at, audit_flag
     FROM people
-    WHERE Status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
+    WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
         CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END,
         last_audited_at ASC
@@ -91,19 +91,19 @@ echo "Found " . count($people) . " people to audit.\n\n";
 // ----- Prepare update statements -----
 $updateFields = $db->prepare("
     UPDATE people
-    SET Name = :name, first_name = :first_name, last_name = :last_name,
-        Email = :email, Title = :title, Status = :status,
+    SET name = :name, first_name = :first_name, last_name = :last_name,
+        email = :email, title = :title, status = :status,
         level1_program = :l1_program, level2_division = :l2_division,
-        level3_branch = :branch, jobcode_desc = :jobcode, GUID = COALESCE(:guid, GUID),
-        Role = COALESCE(:role, Role),
+        level3_branch = :branch, jobcode_desc = :jobcode, guid = COALESCE(:guid, guid),
+        role = COALESCE(:role, role),
         last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
-    WHERE IDIR = :idir
+    WHERE idir = :idir
 ");
 
 $updateAuditOnly = $db->prepare("
     UPDATE people
     SET last_audited_at = datetime('now', 'localtime'), audit_flag = :flag
-    WHERE IDIR = :idir
+    WHERE idir = :idir
 ");
 
 // ----- Counters -----
@@ -117,8 +117,8 @@ $stats = [
 
 // ----- Process batch -----
 foreach ($people as $i => $person) {
-    $idir = $person['IDIR'];
-    echo sprintf("  [%d/%d] %s (%s)... ", $i + 1, count($people), $person['Name'] ?? 'Unknown', $idir);
+    $idir = $person['idir'];
+    echo sprintf("  [%d/%d] %s (%s)... ", $i + 1, count($people), $person['name'] ?? 'Unknown', $idir);
 
     // Query the API
     $record = queryDemographicAPI($idir);
@@ -161,13 +161,13 @@ foreach ($people as $i => $person) {
     $apiGuid = $record['GUID'] ?? '';
 
     // Resolve team assignment from branch
-    $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $person['Role'] ?? null) : null;
+    $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $person['role'] ?? null) : null;
     $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
     // Compare and detect changes
     $changes = [];
-    if ($apiName && $apiName !== ($person['Name'] ?? '')) {
-        $changes['Name'] = ['old' => $person['Name'], 'new' => $apiName];
+    if ($apiName && $apiName !== ($person['name'] ?? '')) {
+        $changes['name'] = ['old' => $person['name'], 'new' => $apiName];
     }
     if ($apiFirstName && $apiFirstName !== ($person['first_name'] ?? '')) {
         $changes['first_name'] = ['old' => $person['first_name'], 'new' => $apiFirstName];
@@ -175,11 +175,11 @@ foreach ($people as $i => $person) {
     if ($apiLastName && $apiLastName !== ($person['last_name'] ?? '')) {
         $changes['last_name'] = ['old' => $person['last_name'], 'new' => $apiLastName];
     }
-    if ($apiEmail && $apiEmail !== ($person['Email'] ?? '')) {
-        $changes['Email'] = ['old' => $person['Email'], 'new' => $apiEmail];
+    if ($apiEmail && $apiEmail !== ($person['email'] ?? '')) {
+        $changes['email'] = ['old' => $person['email'], 'new' => $apiEmail];
     }
-    if ($apiTitle && $apiTitle !== ($person['Title'] ?? '')) {
-        $changes['Title'] = ['old' => $person['Title'], 'new' => $apiTitle];
+    if ($apiTitle && $apiTitle !== ($person['title'] ?? '')) {
+        $changes['title'] = ['old' => $person['title'], 'new' => $apiTitle];
     }
     if ($apiL1Program && $apiL1Program !== ($person['level1_program'] ?? '')) {
         $changes['level1_program'] = ['old' => $person['level1_program'], 'new' => $apiL1Program];
@@ -193,14 +193,14 @@ foreach ($people as $i => $person) {
     if ($apiJobcode && $apiJobcode !== ($person['jobcode_desc'] ?? '')) {
         $changes['jobcode_desc'] = ['old' => $person['jobcode_desc'], 'new' => $apiJobcode];
     }
-    if ($apiGuid && $apiGuid !== ($person['GUID'] ?? '')) {
-        $changes['GUID'] = ['old' => $person['GUID'], 'new' => $apiGuid];
+    if ($apiGuid && $apiGuid !== ($person['guid'] ?? '')) {
+        $changes['guid'] = ['old' => $person['guid'], 'new' => $apiGuid];
     }
-    if ($resolvedRole && $resolvedRole !== ($person['Role'] ?? '')) {
-        $changes['Role'] = ['old' => $person['Role'], 'new' => $resolvedRole];
+    if ($resolvedRole && $resolvedRole !== ($person['role'] ?? '')) {
+        $changes['role'] = ['old' => $person['role'], 'new' => $resolvedRole];
     }
-    if ($emplStatus['status'] !== ($person['Status'] ?? 'Active')) {
-        $changes['Status'] = ['old' => $person['Status'], 'new' => $emplStatus['status']];
+    if ($emplStatus['status'] !== ($person['status'] ?? 'Active')) {
+        $changes['status'] = ['old' => $person['status'], 'new' => $emplStatus['status']];
     }
 
     // Use EMPL_STATUS-derived flag (null if clean, or e.g. "empl_status_T")
@@ -210,11 +210,11 @@ foreach ($people as $i => $person) {
         if (!$dryRun) {
             $updateFields->execute([
                 ':idir' => $idir,
-                ':name' => $apiName ?: $person['Name'],
+                ':name' => $apiName ?: $person['name'],
                 ':first_name' => $apiFirstName ?: $person['first_name'],
                 ':last_name' => $apiLastName ?: $person['last_name'],
-                ':email' => $apiEmail ?: $person['Email'],
-                ':title' => $apiTitle ?: $person['Title'],
+                ':email' => $apiEmail ?: $person['email'],
+                ':title' => $apiTitle ?: $person['title'],
                 ':status' => $emplStatus['status'],
                 ':l1_program' => $apiL1Program ?: $person['level1_program'],
                 ':l2_division' => $apiL2Division ?: $person['level2_division'],
@@ -280,12 +280,12 @@ echo "\n";
 // Report inactive access (6+ months since last app access)
 $inactiveAccess = $db->query("
     SELECT COUNT(*) FROM people
-    WHERE Status = 'Active'
+    WHERE status = 'Active'
     AND (last_accessed_at IS NULL OR last_accessed_at < datetime('now', '-6 months'))
 ")->fetchColumn();
 $neverAccessed = $db->query("
     SELECT COUNT(*) FROM people
-    WHERE Status = 'Active' AND last_accessed_at IS NULL
+    WHERE status = 'Active' AND last_accessed_at IS NULL
 ")->fetchColumn();
 if ($inactiveAccess > 0) {
     echo "\n=== Access Activity ===\n";
@@ -298,15 +298,15 @@ if ($inactiveAccess > 0) {
     if (!$dryRun) {
         // List the inactive users for review
         $inactiveStmt = $db->query("
-            SELECT IDIR, Name, last_accessed_at FROM people
-            WHERE Status = 'Active'
+            SELECT idir, name, last_accessed_at FROM people
+            WHERE status = 'Active'
             AND (last_accessed_at IS NULL OR last_accessed_at < datetime('now', '-6 months'))
             ORDER BY last_accessed_at ASC NULLS FIRST
             LIMIT 20
         ");
         foreach ($inactiveStmt as $inactive) {
             $lastAccess = $inactive['last_accessed_at'] ? date('M j, Y', strtotime($inactive['last_accessed_at'])) : 'never';
-            echo "    {$inactive['IDIR']} ({$inactive['Name']}) — last access: $lastAccess\n";
+            echo "    {$inactive['idir']} ({$inactive['name']}) — last access: $lastAccess\n";
         }
         if ($inactiveAccess > 20) {
             echo "    ... and " . ($inactiveAccess - 20) . " more\n";

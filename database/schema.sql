@@ -4,21 +4,21 @@
 -- Enable foreign keys
 PRAGMA foreign_keys = ON;
 
--- People table
+-- People table (snake_case post-Phase-E #83).
 CREATE TABLE people (
-    IDIR TEXT PRIMARY KEY,
+    idir TEXT PRIMARY KEY,
     id INTEGER UNIQUE,
-    Role TEXT,
-    Name TEXT,
-    Email TEXT,
-    Status TEXT,
-    Phone TEXT,
-    Title TEXT,
-    Super TEXT,
-    Director TEXT,
-    Pronouns TEXT,
-    Colors TEXT,
-    iStore TEXT,
+    role TEXT,
+    name TEXT,
+    email TEXT,
+    status TEXT CHECK(status IN ('Active', 'Inactive', 'On Hold')),
+    phone TEXT,
+    title TEXT,
+    super TEXT,
+    director TEXT,
+    pronouns TEXT,
+    colors TEXT,
+    istore TEXT,
     kepler TEXT,
     last_audited_at TEXT,
     audit_flag TEXT,
@@ -29,7 +29,7 @@ CREATE TABLE people (
     preferred_name TEXT,
     first_name TEXT,
     last_name TEXT,
-    GUID TEXT,
+    guid TEXT,
     profile_image TEXT,
     github_handle TEXT,
     github_commits INTEGER DEFAULT 0,
@@ -40,26 +40,26 @@ CREATE TABLE people (
     contractor_org TEXT,
     role_level INTEGER DEFAULT 0,
     flex_schedule TEXT,
-    email_notification_mode TEXT NOT NULL DEFAULT 'instant'
+    email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest'))
 );
-CREATE UNIQUE INDEX idx_people_idir_nocase ON people(IDIR COLLATE NOCASE);
+CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
 -- Venues table
 CREATE TABLE venues (
-    VenueID INTEGER PRIMARY KEY,
-    VenueName TEXT,
-    ContactName TEXT,
-    BusinessPhone TEXT,
-    Address TEXT,
-    City TEXT,
-    StateProvince TEXT,
-    ZIPPostal TEXT,
+    venue_id INTEGER PRIMARY KEY,
+    venue_name TEXT,
+    contact_name TEXT,
+    business_phone TEXT,
+    address TEXT,
+    city TEXT,
+    state_province TEXT,
+    zip_postal TEXT,
     email TEXT,
-    CancellationPolicy TEXT,
-    Active INTEGER NOT NULL DEFAULT 0 CHECK(Active IN (0, 1)),
-    UnionStatus TEXT,
-    Region TEXT,
-    Votes INTEGER
+    cancellation_policy TEXT,
+    active INTEGER NOT NULL DEFAULT 0 CHECK(active IN (0, 1)),
+    union_status TEXT,
+    region TEXT,
+    votes INTEGER
 );
 
 -- Topics lookup table
@@ -126,221 +126,256 @@ INSERT INTO delivery_methods (id, name, description, slug, display_order) VALUES
 (5, 'Webinar', 'A live presentation that includes interaction with learners via Q & As, polls, or other engagement techniques.', 'webinar', 30),
 (6, 'eLearning', 'Broadly refers to all formal online learning. This includes live sessions and self-paced courses.', 'elearning', 40);
 
--- Courses table
+-- Course link types (taxonomy for courses_links)
+CREATE TABLE link_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT,
+    slug TEXT,
+    url_type TEXT NOT NULL DEFAULT 'url' CHECK(url_type IN ('url', 'path')),
+    display_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+);
+
+INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
+(1, 'ELM Direct Link', 'elm-direct-link', 'url', 0),
+(2, 'Registration Link', 'registration-link', 'url', 10),
+(3, 'Evaluations Link', 'evaluations-link', 'url', 20),
+(4, 'Production Path', 'production-path', 'path', 30),
+(5, 'LAN Path', 'lan-path', 'path', 40),
+(6, 'Kepler (NIK) Path', 'kepler-nik-path', 'path', 50),
+(7, 'Staging Path', 'staging-path', 'path', 60),
+(8, 'eLearning / Webinar Link', 'elearning-webinar-link', 'url', 70),
+(9, 'Repository', 'repository', 'url', 80);
+
+-- Courses table.
+--
+-- Final post-Phase-E.1 shape: snake_case columns on a plain `courses` table.
+-- See docs/assessments/overall-technical/database-normalization-review-addendum-2026-05-19.md
+-- for the rename history.
 CREATE TABLE courses (
-    CourseID TEXT PRIMARY KEY,
-    Status TEXT CHECK(Status IN ('Active', 'Inactive', 'Draft', 'Requested')),
-    CourseName TEXT,
-    CourseShort TEXT,
-    ItemCode TEXT,
-    ClassTimes TEXT,
-    ClassDays TEXT,
-    ELM TEXT,
-    PreWork TEXT,
-    PostWork TEXT,
-    MinMax TEXT,
-    CourseNotes TEXT,
-    Requested TEXT,
-    RequestedBy TEXT,
-    EffectiveDate TEXT,
-    CourseDescription TEXT,
-    CourseAbstract TEXT,
-    Prerequisites TEXT,
-    Keywords TEXT,
-    ProjectNumber TEXT,
-    Responsibility TEXT,
-    ServiceLine TEXT,
-    STOB TEXT,
-    MinEnroll INTEGER,
-    MaxEnroll INTEGER,
-    StartTime TEXT,
-    EndTime TEXT,
-    Color TEXT,
-    Featured INTEGER NOT NULL DEFAULT 0 CHECK(Featured IN (0, 1)),
-    EvaluationsLink TEXT,
-    LearningHubPartner INTEGER,
-    Alchemer TEXT,
+    course_id TEXT PRIMARY KEY,
+    status TEXT CHECK(status IN ('Active', 'Inactive', 'Draft', 'Requested')),
+    course_name TEXT,
+    course_short TEXT,
+    item_code TEXT,
+    class_days TEXT,
+    elm TEXT,
+    pre_work TEXT,
+    post_work TEXT,
+    course_notes TEXT,
+    requested TEXT,
+    requested_by_person_id INTEGER REFERENCES people(id),
+    effective_date TEXT,
+    course_description TEXT,
+    course_abstract TEXT,
+    prerequisites TEXT,
+    keywords TEXT,
+    project_number TEXT,
+    responsibility TEXT,
+    service_line TEXT,
+    stob TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    start_time TEXT,
+    end_time TEXT,
+    color TEXT,
+    featured INTEGER NOT NULL DEFAULT 0 CHECK(featured IN (0, 1)),
+    evaluations_link TEXT,
+    learninghub_partner_id INTEGER,
+    alchemer TEXT,
     topic_id INTEGER,
     audience_id INTEGER,
     delivery_method_id INTEGER,
-    Levels TEXT CHECK(Levels IN ('All Employees', 'Complementary', 'Core', 'Executive', 'Mandatory')),
-    Reporting TEXT,
-    PathLAN TEXT,
-    PathStaging TEXT,
-    PathLive TEXT,
-    PathNIK TEXT,
-    isMoodle INTEGER NOT NULL DEFAULT 0 CHECK(isMoodle IN (0, 1)),
-    ELMCourseID TEXT,
-    Modified TEXT,
-    Platform TEXT,
+    levels TEXT CHECK(levels IN ('All Employees', 'Complementary', 'Core', 'Executive', 'Mandatory')),
+    reporting TEXT,
+    path_lan TEXT,
+    path_staging TEXT,
+    path_live TEXT,
+    path_nik TEXT,
+    is_moodle INTEGER NOT NULL DEFAULT 0 CHECK(is_moodle IN (0, 1)),
+    elm_course_id TEXT,
+    modified_at TEXT,
+    modified_by_person_id INTEGER REFERENCES people(id),
+    platform TEXT,
     hub_published INTEGER NOT NULL DEFAULT 0 CHECK(hub_published IN (0, 1)),
-    RegistrationLink TEXT,
-    CourseNameSlug TEXT,
-    OpenAccessOptin TEXT,
-    HubIncludeSync TEXT,
+    registration_link TEXT,
+    course_name_slug TEXT,
+    open_access_optin INTEGER DEFAULT 0 CHECK(open_access_optin IN (0, 1)),
+    hub_include_sync INTEGER DEFAULT 0 CHECK(hub_include_sync IN (0, 1)),
     hub_persistent INTEGER NOT NULL DEFAULT 0 CHECK(hub_persistent IN (0, 1)),
     hub_persist_state TEXT CHECK(hub_persist_state IN ('active', 'inactive')),
     hub_persist_message TEXT,
     hub_expires_at TEXT,
     repository_url TEXT,
     legacy_content_folder TEXT,
-    CHEFSFormID TEXT,
-    modifiedby TEXT,
+    chefs_form_id TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
-    revoke_access_on_completion INTEGER DEFAULT 0,
-    FOREIGN KEY (LearningHubPartner) REFERENCES partners(id),
+    revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
+    FOREIGN KEY (learninghub_partner_id) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
     FOREIGN KEY (delivery_method_id) REFERENCES delivery_methods(id)
 );
 
--- Classes table
+-- Classes storage table.
+--
+-- All columns use snake_case. (Phase E.2 closeout dropped the compatibility
+-- view that briefly re-exposed legacy PascalCase identifiers — see
+-- docs/assessments/overall-technical/database-normalization-review-addendum-2026-05-19.md.)
+--
+-- Point-in-time snapshots: course_name, item_code, course_days, and all
+-- venue_* columns capture the course/venue state at class creation time.
+-- They are NOT synced from courses/venues — divergence from the current
+-- parent record is expected for historical classes. The course_id and
+-- venue_id FKs exist as integrity guards, not as live join sources.
+-- Application code must not "sync back" snapshot columns after creation.
+-- See feedback_classes_delivery_snapshot in the project memory.
 CREATE TABLE classes (
-    ClassID TEXT PRIMARY KEY,
-    Status TEXT CHECK(Status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
-    Requested TEXT,
-    RequestedBy TEXT,
-    Dedicated TEXT,
-    CourseID TEXT,
-    CourseName TEXT,
-    ItemCode TEXT,
-    StartDate TEXT,
-    EndDate TEXT,
-    Times TEXT,
-    MinEnroll INTEGER,
-    MaxEnroll INTEGER,
-    ShipDate TEXT,
-    WebinarLink TEXT,
-    WebinarDate TEXT,
-    CourseDays TEXT,
-    Enrolled INTEGER,
-    ReservedSeats INTEGER,
-    PendingApproval INTEGER,
-    Waitlisted INTEGER,
-    Dropped INTEGER,
-    VenueID INTEGER,
-    VenueName TEXT,
-    VenueCity TEXT,
-    VenueAddress TEXT,
-    VenuePostalCode TEXT,
-    VenueContactName TEXT,
-    VenuePhone TEXT,
-    VenueEmail TEXT,
-    VenueAttention TEXT,
-    RequestNotes TEXT,
-    Shipper TEXT,
-    Boxes INTEGER,
-    Weight REAL,
-    Courier TEXT,
-    TrackingOut TEXT,
-    TrackingIn TEXT,
-    AttendanceReturned TEXT,
-    EvaluationsReturned TEXT,
-    VenueNotified TEXT,
-    Modified TEXT,
-    ModifiedBy TEXT,
-    Assigned TEXT,
-    DeliveryMethod TEXT,
-    CourseCategory TEXT,
-    Region TEXT CHECK(Region IN ('LM', 'NBC', 'SBC', 'VI')),
-    CheckedBy TEXT,
-    ShippingStatus TEXT,
-    PickupIn TEXT,
-    venueCost TEXT,
-    venueBEO TEXT,
-    StartTime TEXT,
-    EndTime TEXT,
-    CourseColor TEXT,
-    EvaluationsSent TEXT,
-    EvaluationsLink TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
-    FOREIGN KEY (VenueID) REFERENCES venues(VenueID)
+    class_id TEXT PRIMARY KEY,
+    status TEXT CHECK(status IN ('Active', 'Inactive', 'Closed', 'Cancelled', 'Deleted', 'Pending', 'Requested', 'Concluded')),
+    requested TEXT,
+    requested_by_person_id INTEGER REFERENCES people(id),
+    dedicated TEXT,
+    course_id TEXT,
+    course_name TEXT,
+    item_code TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    times TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    ship_date TEXT,
+    webinar_link TEXT,
+    webinar_date TEXT,
+    course_days TEXT,
+    enrolled INTEGER,
+    reserved_seats INTEGER,
+    pending_approval INTEGER,
+    waitlisted INTEGER,
+    dropped INTEGER,
+    venue_id INTEGER,
+    venue_name TEXT,
+    venue_city TEXT,
+    venue_address TEXT,
+    venue_postal_code TEXT,
+    venue_contact_name TEXT,
+    venue_phone TEXT,
+    venue_email TEXT,
+    venue_attention TEXT,
+    request_notes TEXT,
+    boxes INTEGER,
+    weight REAL,
+    courier TEXT,
+    tracking_out TEXT,
+    tracking_in TEXT,
+    attendance_returned TEXT,
+    evaluations_returned TEXT,
+    venue_notified TEXT,
+    modified TEXT,
+    modified_by_person_id INTEGER REFERENCES people(id),
+    assigned_person_id INTEGER REFERENCES people(id),
+    delivery_method TEXT,
+    region TEXT CHECK(region IN ('LM', 'NBC', 'SBC', 'VI')),
+    shipping_status TEXT,
+    pickup_in TEXT,
+    venue_cost TEXT,
+    venue_beo TEXT,
+    start_time TEXT,
+    end_time TEXT,
+    course_color TEXT,
+    evaluations_sent TEXT,
+    evaluations_link TEXT,
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
+    FOREIGN KEY (venue_id) REFERENCES venues(venue_id)
 );
 
--- Classes Changes table
+-- Classes Changes table (service request log)
 CREATE TABLE classes_changes (
-    creqID TEXT PRIMARY KEY,
-    ClassID TEXT,
-    CourseName TEXT,
-    StartDate TEXT,
-    City TEXT,
-    DateRequested TEXT,
-    RequestedBy TEXT,
-    Status TEXT,
-    CompletedBy TEXT,
-    CompletedDate TEXT,
-    Request TEXT,
-    RequestType TEXT,
-    Response TEXT,
-    Scheduled TEXT,
-    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+    id TEXT PRIMARY KEY,
+    class_id TEXT,
+    course_name TEXT,
+    start_date TEXT,
+    city TEXT,
+    date_requested TEXT,
+    requested_by_person_id INTEGER REFERENCES people(id),
+    status TEXT,
+    completed_by_person_id INTEGER REFERENCES people(id),
+    completed_date TEXT,
+    request TEXT,
+    request_type TEXT,
+    response TEXT,
+    scheduled TEXT,
+    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
 -- Classes Notes table
 CREATE TABLE classes_notes (
-    creqID TEXT PRIMARY KEY,
-    ClassID TEXT,
-    Date TEXT,
-    NotedBy TEXT,
-    Note TEXT,
-    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+    id TEXT PRIMARY KEY,
+    class_id TEXT,
+    date TEXT,
+    noted_by_person_id INTEGER REFERENCES people(id),
+    note TEXT,
+    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
 -- Course links (normalized, replaces hardcoded link fields over time)
 CREATE TABLE courses_links (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    CourseID TEXT NOT NULL,
+    course_id TEXT NOT NULL,
     url TEXT NOT NULL,
-    title TEXT NOT NULL,
+    link_type_id INTEGER REFERENCES link_types(id),
     description TEXT,
-    created_by TEXT,
+    created_by_id INTEGER REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     sort_order INTEGER DEFAULT 0,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
-CREATE INDEX idx_courses_links_courseid ON courses_links(CourseID);
+CREATE INDEX idx_courses_links_courseid ON courses_links(course_id);
+CREATE INDEX idx_courses_links_created_by_id ON courses_links(created_by_id);
+CREATE INDEX idx_courses_links_link_type_id ON courses_links(link_type_id);
 
 -- Course notes
 CREATE TABLE courses_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    CourseID TEXT NOT NULL,
-    Note TEXT NOT NULL,
+    course_id TEXT NOT NULL,
+    note TEXT NOT NULL,
     created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_notes_created_by_id ON courses_notes(created_by_id);
-CREATE INDEX idx_courses_notes_courseid ON courses_notes(CourseID);
+CREATE INDEX idx_courses_notes_courseid ON courses_notes(course_id);
 
 -- Courses People table (junction table)
 CREATE TABLE courses_people (
-    CourseID TEXT,
-    Role TEXT,
+    course_id TEXT,
+    role TEXT,
     person_id INTEGER NOT NULL REFERENCES people(id),
-    Date TEXT,
+    date TEXT,
     ended_at TEXT,
-    PRIMARY KEY (CourseID, person_id, Role, Date),
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    PRIMARY KEY (course_id, person_id, role, date),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
-CREATE INDEX idx_courses_people_active ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
+CREATE INDEX idx_courses_people_active ON courses_people(course_id, role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
 
--- Classes People junction (mirrors courses_people; Role values: 'Facilitator', etc.)
+-- Classes People junction (mirrors courses_people; role values: 'Facilitator', etc.)
 CREATE TABLE classes_people (
-    ClassID TEXT,
-    Role TEXT,
+    class_id TEXT,
+    role TEXT,
     person_id INTEGER NOT NULL REFERENCES people(id),
-    Date TEXT,
+    date TEXT,
     ended_at TEXT,
-    PRIMARY KEY (ClassID, person_id, Role, Date),
-    FOREIGN KEY (ClassID) REFERENCES classes(ClassID)
+    PRIMARY KEY (class_id, person_id, role, date),
+    FOREIGN KEY (class_id) REFERENCES classes(class_id)
 );
-CREATE INDEX idx_classes_people_active ON classes_people(ClassID, Role) WHERE ended_at IS NULL;
+CREATE INDEX idx_classes_people_active ON classes_people(class_id, role) WHERE ended_at IS NULL;
 CREATE INDEX idx_classes_people_person_id ON classes_people(person_id);
-CREATE INDEX idx_classes_people_classid ON classes_people(ClassID);
+CREATE INDEX idx_classes_people_classid ON classes_people(class_id);
 
 -- Partners table (from JSON)
 CREATE TABLE partners (
@@ -350,7 +385,7 @@ CREATE TABLE partners (
     description TEXT,
     link TEXT,
     employee_facing_contact TEXT,
-    status TEXT DEFAULT 'active'
+    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive'))
 );
 
 -- Partner Aliases table — maps ELM Keyword Type 1039 codes (and other
@@ -367,7 +402,11 @@ CREATE TABLE partner_aliases (
 );
 CREATE INDEX idx_partner_aliases_partner ON partner_aliases(partner_id);
 
--- Partner Contacts table (normalized from JSON)
+-- Partner Contacts table (normalized from JSON).
+-- Dual-identity design: supports both employees and non-employees.
+--   Employee contact:     person_id set, idir optionally cached
+--   Non-employee contact: person_id NULL, idir/name/email populated directly
+--   Both set:             valid (employee with explicit idir override)
 CREATE TABLE partner_contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     partner_id INTEGER,
@@ -385,8 +424,8 @@ CREATE INDEX idx_partner_contacts_person_id ON partner_contacts(person_id);
 -- Development Partners table (from CSV)
 CREATE TABLE development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    status TEXT DEFAULT 'active',
-    type TEXT DEFAULT 'development',
+    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive')),
+    type TEXT DEFAULT 'development' CHECK(type IN ('development', 'external', 'government')),
     name TEXT NOT NULL,
     description TEXT,
     url TEXT,
@@ -399,7 +438,7 @@ CREATE TABLE courses_development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_id TEXT NOT NULL,
     development_partner_id INTEGER NOT NULL,
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
     FOREIGN KEY (development_partner_id) REFERENCES development_partners(id) ON DELETE CASCADE,
     UNIQUE(course_id, development_partner_id)
 );
@@ -447,7 +486,7 @@ CREATE TABLE teams (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
-    is_branch INTEGER DEFAULT 1,
+    is_branch INTEGER DEFAULT 1 CHECK(is_branch IN (0, 1)),
     sort_order INTEGER DEFAULT 0,
     level3_branch TEXT,
     parent_team_id TEXT REFERENCES teams(id)
@@ -466,16 +505,16 @@ INSERT INTO teams (id, name, is_branch, sort_order, level3_branch, parent_team_i
 ('External', 'External', 0, 80, NULL, NULL);
 
 -- Create indexes for better performance
-CREATE INDEX idx_classes_courseid ON classes(CourseID);
-CREATE INDEX idx_classes_venueid ON classes(VenueID);
-CREATE INDEX idx_classes_changes_classid ON classes_changes(ClassID);
-CREATE INDEX idx_classes_notes_classid ON classes_notes(ClassID);
-CREATE INDEX idx_courses_people_courseid ON courses_people(CourseID);
+CREATE INDEX idx_classes_courseid ON classes(course_id);
+CREATE INDEX idx_classes_venueid ON classes(venue_id);
+CREATE INDEX idx_classes_changes_classid ON classes_changes(class_id);
+CREATE INDEX idx_classes_notes_classid ON classes_notes(class_id);
+CREATE INDEX idx_courses_people_courseid ON courses_people(course_id);
 CREATE INDEX idx_partner_contacts_partner_id ON partner_contacts(partner_id);
 CREATE INDEX idx_topics_name ON topics(name);
 CREATE INDEX idx_audiences_name ON audiences(name);
 CREATE INDEX idx_delivery_methods_name ON delivery_methods(name);
-CREATE INDEX idx_people_role ON people(Role);
+CREATE INDEX idx_people_role ON people(role);
 CREATE INDEX idx_courses_devpartners_course ON courses_development_partners(course_id);
 CREATE INDEX idx_courses_devpartners_partner ON courses_development_partners(development_partner_id);
 CREATE INDEX idx_functions_people_function ON functions_people(function_id);
@@ -485,34 +524,34 @@ CREATE INDEX idx_courses_delivery_method_id ON courses(delivery_method_id);
 
 -- FTS5 Virtual Table for Full-Text Search
 CREATE VIRTUAL TABLE courses_fts USING fts5(
-    CourseID UNINDEXED,
-    CourseName,
-    CourseShort,
-    ItemCode,
-    CourseDescription,
-    CourseAbstract,
-    Keywords,
-    Prerequisites,
+    course_id UNINDEXED,
+    course_name,
+    course_short,
+    item_code,
+    course_description,
+    course_abstract,
+    keywords,
+    prerequisites,
     content='courses',
     content_rowid='rowid'
 );
 
--- FTS Triggers to keep the FTS table in sync
+-- FTS Triggers to keep the FTS table in sync.
 CREATE TRIGGER courses_fts_insert AFTER INSERT ON courses BEGIN
-    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Keywords, new.Prerequisites);
+    INSERT INTO courses_fts(rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
+    VALUES (new.rowid, new.course_id, new.course_name, new.course_short, new.item_code, new.course_description, new.course_abstract, new.keywords, new.prerequisites);
 END;
 
 CREATE TRIGGER courses_fts_update AFTER UPDATE ON courses BEGIN
-    INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES ('delete', old.rowid, old.CourseID, old.CourseName, old.CourseShort, old.ItemCode, old.CourseDescription, old.CourseAbstract, old.Keywords, old.Prerequisites);
-    INSERT INTO courses_fts(rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES (new.rowid, new.CourseID, new.CourseName, new.CourseShort, new.ItemCode, new.CourseDescription, new.CourseAbstract, new.Keywords, new.Prerequisites);
+    INSERT INTO courses_fts(courses_fts, rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
+    VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
+    INSERT INTO courses_fts(rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
+    VALUES (new.rowid, new.course_id, new.course_name, new.course_short, new.item_code, new.course_description, new.course_abstract, new.keywords, new.prerequisites);
 END;
 
 CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
-    INSERT INTO courses_fts(courses_fts, rowid, CourseID, CourseName, CourseShort, ItemCode, CourseDescription, CourseAbstract, Keywords, Prerequisites)
-    VALUES ('delete', old.rowid, old.CourseID, old.CourseName, old.CourseShort, old.ItemCode, old.CourseDescription, old.CourseAbstract, old.Keywords, old.Prerequisites);
+    INSERT INTO courses_fts(courses_fts, rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
+    VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
 END;
 
 -- =====================================================
@@ -527,15 +566,15 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     description TEXT,
     scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major', 'Unknown')),
     urgent INTEGER DEFAULT 0,
-    progress TEXT DEFAULT 'Not Started',
-    approval_status TEXT,
+    progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed')),
+    approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', '')),
     assign_to TEXT,
     crm_ticket_reference TEXT,
     date_created INTEGER DEFAULT (strftime('%s', 'now')),
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
     created_by TEXT,
     modified_by TEXT,
-    FOREIGN KEY (courseid) REFERENCES courses(CourseID)
+    FOREIGN KEY (courseid) REFERENCES courses(course_id)
 );
 
 -- Categories for change requests
@@ -544,7 +583,7 @@ CREATE TABLE IF NOT EXISTS courses_changes_categories (
     category TEXT NOT NULL UNIQUE,
     summary TEXT,
     guidance TEXT,
-    active INTEGER DEFAULT 1,
+    active INTEGER DEFAULT 1 CHECK(active IN (0, 1)),
     sort_order INTEGER DEFAULT 0
 );
 
@@ -687,7 +726,7 @@ CREATE TABLE IF NOT EXISTS resource_reviews (
     resource_redirect TEXT CHECK(resource_redirect IN ('Yes', 'No')),
     resource_redirect_detail TEXT,
 
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_reviews_status ON resource_reviews(status);
@@ -695,32 +734,11 @@ CREATE INDEX IF NOT EXISTS idx_reviews_created_by ON resource_reviews(created_by
 CREATE INDEX IF NOT EXISTS idx_reviews_course_id ON resource_reviews(course_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_resource_type ON resource_reviews(resource_type);
 
--- API tokens for programmatic access ----------------------------------------
-
-CREATE TABLE api_tokens (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    token_hash TEXT NOT NULL UNIQUE,
-    person_id INTEGER NOT NULL REFERENCES people(id),
-    name TEXT NOT NULL,
-    created_at DATETIME DEFAULT (datetime('now', 'localtime')),
-    last_used_at DATETIME,
-    expires_at DATETIME,
-    rate_limit INTEGER DEFAULT 60
-);
-CREATE INDEX idx_api_tokens_hash ON api_tokens(token_hash);
-CREATE INDEX idx_api_tokens_person_id ON api_tokens(person_id);
-
-CREATE TABLE api_rate_limits (
-    token_id INTEGER NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
-    window_start DATETIME NOT NULL,
-    request_count INTEGER DEFAULT 1,
-    PRIMARY KEY (token_id, window_start)
-);
-
 -- Sync logging tables -----------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS sync_runs (
     sync_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_type TEXT NOT NULL DEFAULT 'course' CHECK(sync_type IN ('course', 'enrolment')),
     started_at DATETIME NOT NULL,
     completed_at DATETIME,
     status TEXT NOT NULL DEFAULT 'running',
@@ -731,6 +749,8 @@ CREATE TABLE IF NOT EXISTS sync_runs (
     reactivated_courses INTEGER DEFAULT 0,
     unchanged_courses INTEGER DEFAULT 0,
     removed_from_hub INTEGER DEFAULT 0,
+    classes_parsed INTEGER DEFAULT 0,
+    classes_updated INTEGER DEFAULT 0,
     error_message TEXT,
     log_file_path TEXT,
     created_at DATETIME DEFAULT (datetime('now', 'localtime'))
@@ -749,7 +769,7 @@ CREATE TABLE IF NOT EXISTS course_changes (
     change_reason TEXT,
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (sync_id) REFERENCES sync_runs(sync_id),
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course_id);
@@ -780,8 +800,8 @@ CREATE TABLE IF NOT EXISTS email_templates (
     recipient_type TEXT NOT NULL CHECK(recipient_type IN ('function', 'submitter', 'dynamic', 'superusers')),
     recipient_function_id INTEGER,
     from_email TEXT DEFAULT 'Corporate.Learning.NoReply@gov.bc.ca',
-    is_active INTEGER DEFAULT 1,
-    allow_daily_digest INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER DEFAULT 1 CHECK(is_active IN (0, 1)),
+    allow_daily_digest INTEGER NOT NULL DEFAULT 0 CHECK(allow_daily_digest IN (0, 1)),
     created_at DATETIME DEFAULT (datetime('now', 'localtime')),
     updated_at DATETIME DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (recipient_function_id) REFERENCES functions(id)
@@ -922,8 +942,8 @@ CREATE TABLE IF NOT EXISTS page_feedback_threads (
     proposed_text TEXT,
     priority TEXT NOT NULL DEFAULT 'normal'
         CHECK(priority IN ('low', 'normal', 'high', 'critical')),
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK(status IN ('open', 'in_progress', 'in_review', 'closed', 'archived')),
+    status TEXT NOT NULL DEFAULT 'new'
+        CHECK(status IN ('new', 'backlog', 'in_progress', 'closed', 'archived')),
     visibility TEXT NOT NULL DEFAULT 'internal'
         CHECK(visibility IN ('internal', 'team')),
     created_by TEXT NOT NULL,
@@ -1036,7 +1056,7 @@ CREATE TABLE IF NOT EXISTS page_feedback_relationships (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     -- GraphQL push state. Phase 7 ships local-only; the columns are seeded
     -- so the eventual GitHub-side mirror doesn't require another migration.
-    github_synced INTEGER NOT NULL DEFAULT 0,
+    github_synced INTEGER NOT NULL DEFAULT 0 CHECK(github_synced IN (0, 1)),
     github_last_synced_at TEXT,
     sync_error TEXT,
     UNIQUE(source_id, target_id, type),
@@ -1089,7 +1109,7 @@ CREATE TABLE IF NOT EXISTS scheduled_tasks (
     command TEXT NOT NULL,
     schedule TEXT NOT NULL,
     platform TEXT DEFAULT 'any' CHECK(platform IN ('any', 'linux', 'windows')),
-    enabled INTEGER DEFAULT 1,
+    enabled INTEGER DEFAULT 1 CHECK(enabled IN (0, 1)),
     last_run_at TEXT,
     last_duration_seconds REAL,
     last_exit_code INTEGER,
@@ -1461,53 +1481,72 @@ CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
         json_object('id', OLD.id, 'name', OLD.name));
 END;
 
--- people
+-- link_types
+CREATE TRIGGER audit_link_types_ins AFTER INSERT ON link_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('link_types.inserted', 'link_types', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'url_type', NEW.url_type, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_link_types_upd AFTER UPDATE ON link_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('link_types.updated', 'link_types', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'slug', OLD.slug, 'url_type', OLD.url_type, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'url_type', NEW.url_type, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_link_types_del AFTER DELETE ON link_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('link_types.deleted', 'link_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- people (snake_case JSON payload)
 CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('people.inserted', 'people', NEW.IDIR, 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
-            'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
-            'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
-            'iStore', NEW.iStore, 'kepler', NEW.kepler,
+    VALUES ('people.inserted', 'people', NEW.idir, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
+            'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
+            'director', NEW.director, 'pronouns', NEW.pronouns, 'colors', NEW.colors,
+            'istore', NEW.istore, 'kepler', NEW.kepler,
             'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-            'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
+            'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
             'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('people.updated', 'people', NEW.IDIR, 'update', audit_actor(), audit_ip(),
+    VALUES ('people.updated', 'people', NEW.idir, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'preferred_name', OLD.preferred_name, 'Email', OLD.Email,
-                'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
-                'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
-                'iStore', OLD.iStore, 'kepler', OLD.kepler,
+            json_object('id', OLD.id, 'idir', OLD.idir, 'role', OLD.role, 'name', OLD.name, 'preferred_name', OLD.preferred_name, 'email', OLD.email,
+                'status', OLD.status, 'phone', OLD.phone, 'title', OLD.title, 'super', OLD.super,
+                'director', OLD.director, 'pronouns', OLD.pronouns, 'colors', OLD.colors,
+                'istore', OLD.istore, 'kepler', OLD.kepler,
                 'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-                'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
+                'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
                 'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode),
-            json_object('id', NEW.id, 'IDIR', NEW.IDIR, 'Role', NEW.Role, 'Name', NEW.Name, 'preferred_name', NEW.preferred_name, 'Email', NEW.Email,
-                'Status', NEW.Status, 'Phone', NEW.Phone, 'Title', NEW.Title, 'Super', NEW.Super,
-                'Director', NEW.Director, 'Pronouns', NEW.Pronouns, 'Colors', NEW.Colors,
-                'iStore', NEW.iStore, 'kepler', NEW.kepler,
+            json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
+                'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
+                'director', NEW.director, 'pronouns', NEW.pronouns, 'colors', NEW.colors,
+                'istore', NEW.istore, 'kepler', NEW.kepler,
                 'level1_program', NEW.level1_program, 'level2_division', NEW.level2_division,
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
-                'GUID', NEW.GUID, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
+                'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
                 'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('people.deleted', 'people', OLD.IDIR, 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'IDIR', OLD.IDIR, 'Role', OLD.Role, 'Name', OLD.Name, 'preferred_name', OLD.preferred_name, 'Email', OLD.Email,
-            'Status', OLD.Status, 'Phone', OLD.Phone, 'Title', OLD.Title, 'Super', OLD.Super,
-            'Director', OLD.Director, 'Pronouns', OLD.Pronouns, 'Colors', OLD.Colors,
-            'iStore', OLD.iStore, 'kepler', OLD.kepler,
+    VALUES ('people.deleted', 'people', OLD.idir, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'idir', OLD.idir, 'role', OLD.role, 'name', OLD.name, 'preferred_name', OLD.preferred_name, 'email', OLD.email,
+            'status', OLD.status, 'phone', OLD.phone, 'title', OLD.title, 'super', OLD.super,
+            'director', OLD.director, 'pronouns', OLD.pronouns, 'colors', OLD.colors,
+            'istore', OLD.istore, 'kepler', OLD.kepler,
             'level1_program', OLD.level1_program, 'level2_division', OLD.level2_division,
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
-            'GUID', OLD.GUID, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
+            'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
             'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode));
 END;
@@ -1515,434 +1554,450 @@ END;
 -- venues
 CREATE TRIGGER audit_venues_ins AFTER INSERT ON venues BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('venues.inserted', 'venues', CAST(NEW.VenueID AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('VenueID', NEW.VenueID, 'VenueName', NEW.VenueName, 'ContactName', NEW.ContactName,
-            'BusinessPhone', NEW.BusinessPhone, 'Address', NEW.Address, 'City', NEW.City,
-            'StateProvince', NEW.StateProvince, 'ZIPPostal', NEW.ZIPPostal, 'email', NEW.email,
-            'CancellationPolicy', NEW.CancellationPolicy, 'Active', NEW.Active,
-            'UnionStatus', NEW.UnionStatus, 'Region', NEW.Region, 'Votes', NEW.Votes));
+    VALUES ('venues.inserted', 'venues', CAST(NEW.venue_id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('venue_id', NEW.venue_id, 'venue_name', NEW.venue_name, 'contact_name', NEW.contact_name,
+            'business_phone', NEW.business_phone, 'address', NEW.address, 'city', NEW.city,
+            'state_province', NEW.state_province, 'zip_postal', NEW.zip_postal, 'email', NEW.email,
+            'cancellation_policy', NEW.cancellation_policy, 'active', NEW.active,
+            'union_status', NEW.union_status, 'region', NEW.region, 'votes', NEW.votes));
 END;
 CREATE TRIGGER audit_venues_upd AFTER UPDATE ON venues BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('venues.updated', 'venues', CAST(NEW.VenueID AS TEXT), 'update', audit_actor(), audit_ip(),
+    VALUES ('venues.updated', 'venues', CAST(NEW.venue_id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('VenueID', OLD.VenueID, 'VenueName', OLD.VenueName, 'ContactName', OLD.ContactName,
-                'BusinessPhone', OLD.BusinessPhone, 'Address', OLD.Address, 'City', OLD.City,
-                'StateProvince', OLD.StateProvince, 'ZIPPostal', OLD.ZIPPostal, 'email', OLD.email,
-                'CancellationPolicy', OLD.CancellationPolicy, 'Active', OLD.Active,
-                'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes),
-            json_object('VenueID', NEW.VenueID, 'VenueName', NEW.VenueName, 'ContactName', NEW.ContactName,
-                'BusinessPhone', NEW.BusinessPhone, 'Address', NEW.Address, 'City', NEW.City,
-                'StateProvince', NEW.StateProvince, 'ZIPPostal', NEW.ZIPPostal, 'email', NEW.email,
-                'CancellationPolicy', NEW.CancellationPolicy, 'Active', NEW.Active,
-                'UnionStatus', NEW.UnionStatus, 'Region', NEW.Region, 'Votes', NEW.Votes)));
+            json_object('venue_id', OLD.venue_id, 'venue_name', OLD.venue_name, 'contact_name', OLD.contact_name,
+                'business_phone', OLD.business_phone, 'address', OLD.address, 'city', OLD.city,
+                'state_province', OLD.state_province, 'zip_postal', OLD.zip_postal, 'email', OLD.email,
+                'cancellation_policy', OLD.cancellation_policy, 'active', OLD.active,
+                'union_status', OLD.union_status, 'region', OLD.region, 'votes', OLD.votes),
+            json_object('venue_id', NEW.venue_id, 'venue_name', NEW.venue_name, 'contact_name', NEW.contact_name,
+                'business_phone', NEW.business_phone, 'address', NEW.address, 'city', NEW.city,
+                'state_province', NEW.state_province, 'zip_postal', NEW.zip_postal, 'email', NEW.email,
+                'cancellation_policy', NEW.cancellation_policy, 'active', NEW.active,
+                'union_status', NEW.union_status, 'region', NEW.region, 'votes', NEW.votes)));
 END;
 CREATE TRIGGER audit_venues_del AFTER DELETE ON venues BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('venues.deleted', 'venues', CAST(OLD.VenueID AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('VenueID', OLD.VenueID, 'VenueName', OLD.VenueName, 'ContactName', OLD.ContactName,
-            'BusinessPhone', OLD.BusinessPhone, 'Address', OLD.Address, 'City', OLD.City,
-            'StateProvince', OLD.StateProvince, 'ZIPPostal', OLD.ZIPPostal, 'email', OLD.email,
-            'CancellationPolicy', OLD.CancellationPolicy, 'Active', OLD.Active,
-            'UnionStatus', OLD.UnionStatus, 'Region', OLD.Region, 'Votes', OLD.Votes));
+    VALUES ('venues.deleted', 'venues', CAST(OLD.venue_id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('venue_id', OLD.venue_id, 'venue_name', OLD.venue_name, 'contact_name', OLD.contact_name,
+            'business_phone', OLD.business_phone, 'address', OLD.address, 'city', OLD.city,
+            'state_province', OLD.state_province, 'zip_postal', OLD.zip_postal, 'email', OLD.email,
+            'cancellation_policy', OLD.cancellation_policy, 'active', OLD.active,
+            'union_status', OLD.union_status, 'region', OLD.region, 'votes', OLD.votes));
 END;
 
--- courses (split json_object into batches of <=25 cols via json_patch to stay under 100-arg limit)
+-- courses audit triggers fire on courses (the storage table) with snake_case
+-- column refs and snake_case JSON keys. Historical audit_log rows written
+-- before the Phase E.1 rename retain their PascalCase keys.
+-- (json_object args are split into batches of <=25 cols via json_patch to
+-- stay under SQLite's 127-arg limit.)
 CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses.inserted', 'courses', NEW.CourseID, 'insert', audit_actor(), audit_ip(),
+    VALUES ('courses.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
-                'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
-                'ClassDays', NEW.ClassDays, 'ELM', NEW.ELM, 'PreWork', NEW.PreWork, 'PostWork', NEW.PostWork,
-                'MinMax', NEW.MinMax, 'CourseNotes', NEW.CourseNotes,
-                'Requested', NEW.Requested, 'RequestedBy', NEW.RequestedBy, 'EffectiveDate', NEW.EffectiveDate,
-                'CourseDescription', NEW.CourseDescription, 'CourseAbstract', NEW.CourseAbstract,
-                'Prerequisites', NEW.Prerequisites, 'Keywords', NEW.Keywords),
-            json_object('ProjectNumber', NEW.ProjectNumber, 'Responsibility', NEW.Responsibility,
-                'ServiceLine', NEW.ServiceLine, 'STOB', NEW.STOB, 'MinEnroll', NEW.MinEnroll,
-                'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
-                'Color', NEW.Color, 'Featured', NEW.Featured,
-                'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
-                'Alchemer', NEW.Alchemer,
+            json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
+                'course_short', NEW.course_short, 'item_code', NEW.item_code,
+                'class_days', NEW.class_days, 'elm', NEW.elm, 'pre_work', NEW.pre_work, 'post_work', NEW.post_work,
+                'course_notes', NEW.course_notes,
+                'requested', NEW.requested, 'requested_by_person_id', NEW.requested_by_person_id, 'effective_date', NEW.effective_date,
+                'course_description', NEW.course_description, 'course_abstract', NEW.course_abstract,
+                'prerequisites', NEW.prerequisites, 'keywords', NEW.keywords),
+            json_object('project_number', NEW.project_number, 'responsibility', NEW.responsibility,
+                'service_line', NEW.service_line, 'stob', NEW.stob, 'min_enroll', NEW.min_enroll,
+                'max_enroll', NEW.max_enroll, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
+                'color', NEW.color, 'featured', NEW.featured,
+                'evaluations_link', NEW.evaluations_link, 'learninghub_partner_id', NEW.learninghub_partner_id,
+                'alchemer', NEW.alchemer,
                 'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
-                'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
-            json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
-                'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK,
-                'isMoodle', NEW.isMoodle, 'ELMCourseID', NEW.ELMCourseID,
-                'Modified', NEW.Modified, 'Platform', NEW.Platform, 'hub_published', NEW.hub_published,
-                'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
-                'hub_expires_at', NEW.hub_expires_at, 'OpenAccessOptin', NEW.OpenAccessOptin,
-                'HubIncludeSync', NEW.HubIncludeSync, 'hub_persistent', NEW.hub_persistent,
+                'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
+            json_object('reporting', NEW.reporting,
+                'path_live', NEW.path_live,
+                'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
+                'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
+                'platform', NEW.platform, 'hub_published', NEW.hub_published,
+                'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
+                'hub_expires_at', NEW.hub_expires_at, 'open_access_optin', NEW.open_access_optin,
+                'hub_include_sync', NEW.hub_include_sync, 'hub_persistent', NEW.hub_persistent,
                 'hub_persist_message', NEW.hub_persist_message,
                 'hub_persist_state', NEW.hub_persist_state,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
+                'chefs_form_id', NEW.chefs_form_id,
                 'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses.updated', 'courses', NEW.CourseID, 'update', audit_actor(), audit_ip(),
+    VALUES ('courses.updated', 'courses', NEW.course_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_patch(json_patch(
-                json_object('CourseID', OLD.CourseID, 'Status', OLD.Status, 'CourseName', OLD.CourseName,
-                    'CourseShort', OLD.CourseShort, 'ItemCode', OLD.ItemCode, 'ClassTimes', OLD.ClassTimes,
-                    'ClassDays', OLD.ClassDays, 'ELM', OLD.ELM, 'PreWork', OLD.PreWork, 'PostWork', OLD.PostWork,
-                    'MinMax', OLD.MinMax, 'CourseNotes', OLD.CourseNotes,
-                    'Requested', OLD.Requested, 'RequestedBy', OLD.RequestedBy, 'EffectiveDate', OLD.EffectiveDate,
-                    'CourseDescription', OLD.CourseDescription, 'CourseAbstract', OLD.CourseAbstract,
-                    'Prerequisites', OLD.Prerequisites, 'Keywords', OLD.Keywords),
-                json_object('ProjectNumber', OLD.ProjectNumber, 'Responsibility', OLD.Responsibility,
-                    'ServiceLine', OLD.ServiceLine, 'STOB', OLD.STOB, 'MinEnroll', OLD.MinEnroll,
-                    'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
-                    'Color', OLD.Color, 'Featured', OLD.Featured,
-                    'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
-                    'Alchemer', OLD.Alchemer,
+                json_object('course_id', OLD.course_id, 'status', OLD.status, 'course_name', OLD.course_name,
+                    'course_short', OLD.course_short, 'item_code', OLD.item_code,
+                    'class_days', OLD.class_days, 'elm', OLD.elm, 'pre_work', OLD.pre_work, 'post_work', OLD.post_work,
+                    'course_notes', OLD.course_notes,
+                    'requested', OLD.requested, 'requested_by_person_id', OLD.requested_by_person_id, 'effective_date', OLD.effective_date,
+                    'course_description', OLD.course_description, 'course_abstract', OLD.course_abstract,
+                    'prerequisites', OLD.prerequisites, 'keywords', OLD.keywords),
+                json_object('project_number', OLD.project_number, 'responsibility', OLD.responsibility,
+                    'service_line', OLD.service_line, 'stob', OLD.stob, 'min_enroll', OLD.min_enroll,
+                    'max_enroll', OLD.max_enroll, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
+                    'color', OLD.color, 'featured', OLD.featured,
+                    'evaluations_link', OLD.evaluations_link, 'learninghub_partner_id', OLD.learninghub_partner_id,
+                    'alchemer', OLD.alchemer,
                     'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
-                    'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
-                json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
-                    'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK,
-                    'isMoodle', OLD.isMoodle, 'ELMCourseID', OLD.ELMCourseID,
-                    'Modified', OLD.Modified, 'Platform', OLD.Platform, 'hub_published', OLD.hub_published,
-                    'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
-                    'hub_expires_at', OLD.hub_expires_at, 'OpenAccessOptin', OLD.OpenAccessOptin,
-                    'HubIncludeSync', OLD.HubIncludeSync, 'hub_persistent', OLD.hub_persistent,
+                    'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
+                json_object('reporting', OLD.reporting,
+                    'path_live', OLD.path_live,
+                    'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
+                    'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
+                    'platform', OLD.platform, 'hub_published', OLD.hub_published,
+                    'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
+                    'hub_expires_at', OLD.hub_expires_at, 'open_access_optin', OLD.open_access_optin,
+                    'hub_include_sync', OLD.hub_include_sync, 'hub_persistent', OLD.hub_persistent,
                     'hub_persist_message', OLD.hub_persist_message,
                     'hub_persist_state', OLD.hub_persist_state,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
+                    'chefs_form_id', OLD.chefs_form_id,
                     'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
             json_patch(json_patch(
-                json_object('CourseID', NEW.CourseID, 'Status', NEW.Status, 'CourseName', NEW.CourseName,
-                    'CourseShort', NEW.CourseShort, 'ItemCode', NEW.ItemCode, 'ClassTimes', NEW.ClassTimes,
-                    'ClassDays', NEW.ClassDays, 'ELM', NEW.ELM, 'PreWork', NEW.PreWork, 'PostWork', NEW.PostWork,
-                    'MinMax', NEW.MinMax, 'CourseNotes', NEW.CourseNotes,
-                    'Requested', NEW.Requested, 'RequestedBy', NEW.RequestedBy, 'EffectiveDate', NEW.EffectiveDate,
-                    'CourseDescription', NEW.CourseDescription, 'CourseAbstract', NEW.CourseAbstract,
-                    'Prerequisites', NEW.Prerequisites, 'Keywords', NEW.Keywords),
-                json_object('ProjectNumber', NEW.ProjectNumber, 'Responsibility', NEW.Responsibility,
-                    'ServiceLine', NEW.ServiceLine, 'STOB', NEW.STOB, 'MinEnroll', NEW.MinEnroll,
-                    'MaxEnroll', NEW.MaxEnroll, 'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime,
-                    'Color', NEW.Color, 'Featured', NEW.Featured,
-                    'EvaluationsLink', NEW.EvaluationsLink, 'LearningHubPartner', NEW.LearningHubPartner,
-                    'Alchemer', NEW.Alchemer,
+                json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
+                    'course_short', NEW.course_short, 'item_code', NEW.item_code,
+                    'class_days', NEW.class_days, 'elm', NEW.elm, 'pre_work', NEW.pre_work, 'post_work', NEW.post_work,
+                    'course_notes', NEW.course_notes,
+                    'requested', NEW.requested, 'requested_by_person_id', NEW.requested_by_person_id, 'effective_date', NEW.effective_date,
+                    'course_description', NEW.course_description, 'course_abstract', NEW.course_abstract,
+                    'prerequisites', NEW.prerequisites, 'keywords', NEW.keywords),
+                json_object('project_number', NEW.project_number, 'responsibility', NEW.responsibility,
+                    'service_line', NEW.service_line, 'stob', NEW.stob, 'min_enroll', NEW.min_enroll,
+                    'max_enroll', NEW.max_enroll, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
+                    'color', NEW.color, 'featured', NEW.featured,
+                    'evaluations_link', NEW.evaluations_link, 'learninghub_partner_id', NEW.learninghub_partner_id,
+                    'alchemer', NEW.alchemer,
                     'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
-                    'delivery_method_id', NEW.delivery_method_id, 'Levels', NEW.Levels)),
-                json_object('Reporting', NEW.Reporting, 'PathLAN', NEW.PathLAN, 'PathStaging', NEW.PathStaging,
-                    'PathLive', NEW.PathLive, 'PathNIK', NEW.PathNIK,
-                    'isMoodle', NEW.isMoodle, 'ELMCourseID', NEW.ELMCourseID,
-                    'Modified', NEW.Modified, 'Platform', NEW.Platform, 'hub_published', NEW.hub_published,
-                    'RegistrationLink', NEW.RegistrationLink, 'CourseNameSlug', NEW.CourseNameSlug,
-                    'hub_expires_at', NEW.hub_expires_at, 'OpenAccessOptin', NEW.OpenAccessOptin,
-                    'HubIncludeSync', NEW.HubIncludeSync, 'hub_persistent', NEW.hub_persistent,
+                    'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
+                json_object('reporting', NEW.reporting,
+                    'path_live', NEW.path_live,
+                    'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
+                    'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
+                    'platform', NEW.platform, 'hub_published', NEW.hub_published,
+                    'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
+                    'hub_expires_at', NEW.hub_expires_at, 'open_access_optin', NEW.open_access_optin,
+                    'hub_include_sync', NEW.hub_include_sync, 'hub_persistent', NEW.hub_persistent,
                     'hub_persist_message', NEW.hub_persist_message,
                     'hub_persist_state', NEW.hub_persist_state,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
+                    'chefs_form_id', NEW.chefs_form_id,
                     'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses.deleted', 'courses', OLD.CourseID, 'delete', audit_actor(), audit_ip(),
+    VALUES ('courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('CourseID', OLD.CourseID, 'Status', OLD.Status, 'CourseName', OLD.CourseName,
-                'CourseShort', OLD.CourseShort, 'ItemCode', OLD.ItemCode, 'ClassTimes', OLD.ClassTimes,
-                'ClassDays', OLD.ClassDays, 'ELM', OLD.ELM, 'PreWork', OLD.PreWork, 'PostWork', OLD.PostWork,
-                'MinMax', OLD.MinMax, 'CourseNotes', OLD.CourseNotes,
-                'Requested', OLD.Requested, 'RequestedBy', OLD.RequestedBy, 'EffectiveDate', OLD.EffectiveDate,
-                'CourseDescription', OLD.CourseDescription, 'CourseAbstract', OLD.CourseAbstract,
-                'Prerequisites', OLD.Prerequisites, 'Keywords', OLD.Keywords),
-            json_object('ProjectNumber', OLD.ProjectNumber, 'Responsibility', OLD.Responsibility,
-                'ServiceLine', OLD.ServiceLine, 'STOB', OLD.STOB, 'MinEnroll', OLD.MinEnroll,
-                'MaxEnroll', OLD.MaxEnroll, 'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime,
-                'Color', OLD.Color, 'Featured', OLD.Featured,
-                'EvaluationsLink', OLD.EvaluationsLink, 'LearningHubPartner', OLD.LearningHubPartner,
-                'Alchemer', OLD.Alchemer,
+            json_object('course_id', OLD.course_id, 'status', OLD.status, 'course_name', OLD.course_name,
+                'course_short', OLD.course_short, 'item_code', OLD.item_code,
+                'class_days', OLD.class_days, 'elm', OLD.elm, 'pre_work', OLD.pre_work, 'post_work', OLD.post_work,
+                'course_notes', OLD.course_notes,
+                'requested', OLD.requested, 'requested_by_person_id', OLD.requested_by_person_id, 'effective_date', OLD.effective_date,
+                'course_description', OLD.course_description, 'course_abstract', OLD.course_abstract,
+                'prerequisites', OLD.prerequisites, 'keywords', OLD.keywords),
+            json_object('project_number', OLD.project_number, 'responsibility', OLD.responsibility,
+                'service_line', OLD.service_line, 'stob', OLD.stob, 'min_enroll', OLD.min_enroll,
+                'max_enroll', OLD.max_enroll, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
+                'color', OLD.color, 'featured', OLD.featured,
+                'evaluations_link', OLD.evaluations_link, 'learninghub_partner_id', OLD.learninghub_partner_id,
+                'alchemer', OLD.alchemer,
                 'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
-                'delivery_method_id', OLD.delivery_method_id, 'Levels', OLD.Levels)),
-            json_object('Reporting', OLD.Reporting, 'PathLAN', OLD.PathLAN, 'PathStaging', OLD.PathStaging,
-                'PathLive', OLD.PathLive, 'PathNIK', OLD.PathNIK,
-                'isMoodle', OLD.isMoodle, 'ELMCourseID', OLD.ELMCourseID,
-                'Modified', OLD.Modified, 'Platform', OLD.Platform, 'hub_published', OLD.hub_published,
-                'RegistrationLink', OLD.RegistrationLink, 'CourseNameSlug', OLD.CourseNameSlug,
-                'hub_expires_at', OLD.hub_expires_at, 'OpenAccessOptin', OLD.OpenAccessOptin,
-                'HubIncludeSync', OLD.HubIncludeSync, 'hub_persistent', OLD.hub_persistent,
+                'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
+            json_object('reporting', OLD.reporting,
+                'path_live', OLD.path_live,
+                'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
+                'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
+                'platform', OLD.platform, 'hub_published', OLD.hub_published,
+                'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
+                'hub_expires_at', OLD.hub_expires_at, 'open_access_optin', OLD.open_access_optin,
+                'hub_include_sync', OLD.hub_include_sync, 'hub_persistent', OLD.hub_persistent,
                 'hub_persist_message', OLD.hub_persist_message,
                 'hub_persist_state', OLD.hub_persist_state,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
+                'chefs_form_id', OLD.chefs_form_id,
                 'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
 END;
 
--- classes (split json_object into batches via json_patch to stay under 100-arg limit)
+-- classes (JSON keys are snake_case; historical audit_log rows written before
+-- the Phase E.2 rename retain PascalCase keys. Split json_object into batches
+-- via json_patch to stay under SQLite's 100-arg limit.)
 CREATE TRIGGER audit_classes_ins AFTER INSERT ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes.inserted', 'classes', NEW.ClassID, 'insert', audit_actor(), audit_ip(),
+    VALUES ('classes.inserted', 'classes', NEW.class_id, 'insert', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
-                'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
-                'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
-                'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
-                'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
-                'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
-                'Enrolled', NEW.Enrolled),
-            json_object('ReservedSeats', NEW.ReservedSeats,
-                'PendingApproval', NEW.PendingApproval, 'Waitlisted', NEW.Waitlisted,
-                'Dropped', NEW.Dropped, 'VenueID', NEW.VenueID, 'VenueName', NEW.VenueName,
-                'VenueCity', NEW.VenueCity, 'VenueAddress', NEW.VenueAddress,
-                'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
-                'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
-                'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
-                'Shipper', NEW.Shipper, 'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
-                'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
-            json_object('TrackingIn', NEW.TrackingIn,
-                'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
-                'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'ModifiedBy', NEW.ModifiedBy,
-                'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
-                'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
-                'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
-                'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
-                'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
-                'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink)));
+            json_object('class_id', NEW.class_id, 'status', NEW.status, 'requested', NEW.requested,
+                'requested_by_person_id', NEW.requested_by_person_id, 'dedicated', NEW.dedicated, 'course_id', NEW.course_id,
+                'course_name', NEW.course_name, 'item_code', NEW.item_code, 'start_date', NEW.start_date,
+                'end_date', NEW.end_date, 'times', NEW.times, 'min_enroll', NEW.min_enroll,
+                'max_enroll', NEW.max_enroll, 'ship_date', NEW.ship_date,
+                'webinar_link', NEW.webinar_link, 'webinar_date', NEW.webinar_date, 'course_days', NEW.course_days,
+                'enrolled', NEW.enrolled),
+            json_object('reserved_seats', NEW.reserved_seats,
+                'pending_approval', NEW.pending_approval, 'waitlisted', NEW.waitlisted,
+                'dropped', NEW.dropped, 'venue_id', NEW.venue_id, 'venue_name', NEW.venue_name,
+                'venue_city', NEW.venue_city, 'venue_address', NEW.venue_address,
+                'venue_postal_code', NEW.venue_postal_code, 'venue_contact_name', NEW.venue_contact_name,
+                'venue_phone', NEW.venue_phone, 'venue_email', NEW.venue_email,
+                'venue_attention', NEW.venue_attention, 'request_notes', NEW.request_notes,
+                'boxes', NEW.boxes, 'weight', NEW.weight,
+                'courier', NEW.courier, 'tracking_out', NEW.tracking_out)),
+            json_object('tracking_in', NEW.tracking_in,
+                'attendance_returned', NEW.attendance_returned, 'evaluations_returned', NEW.evaluations_returned,
+                'venue_notified', NEW.venue_notified, 'modified', NEW.modified, 'modified_by_person_id', NEW.modified_by_person_id,
+                'assigned_person_id', NEW.assigned_person_id, 'delivery_method', NEW.delivery_method,
+                'region', NEW.region, 'shipping_status', NEW.shipping_status, 'pickup_in', NEW.pickup_in,
+                'venue_cost', NEW.venue_cost, 'venue_beo', NEW.venue_beo,
+                'start_time', NEW.start_time, 'end_time', NEW.end_time, 'course_color', NEW.course_color,
+                'evaluations_sent', NEW.evaluations_sent, 'evaluations_link', NEW.evaluations_link)));
 END;
 CREATE TRIGGER audit_classes_upd AFTER UPDATE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes.updated', 'classes', NEW.ClassID, 'update', audit_actor(), audit_ip(),
+    VALUES ('classes.updated', 'classes', NEW.class_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_patch(json_patch(
-                json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
-                    'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
-                    'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
-                    'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
-                    'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
-                    'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
-                    'Enrolled', OLD.Enrolled),
-                json_object('ReservedSeats', OLD.ReservedSeats,
-                    'PendingApproval', OLD.PendingApproval, 'Waitlisted', OLD.Waitlisted,
-                    'Dropped', OLD.Dropped, 'VenueID', OLD.VenueID, 'VenueName', OLD.VenueName,
-                    'VenueCity', OLD.VenueCity, 'VenueAddress', OLD.VenueAddress,
-                    'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
-                    'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
-                    'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
-                    'Shipper', OLD.Shipper, 'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
-                    'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
-                json_object('TrackingIn', OLD.TrackingIn,
-                    'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
-                    'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'ModifiedBy', OLD.ModifiedBy,
-                    'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
-                    'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
-                    'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
-                    'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
-                    'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
-                    'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)),
+                json_object('class_id', OLD.class_id, 'status', OLD.status, 'requested', OLD.requested,
+                    'requested_by_person_id', OLD.requested_by_person_id, 'dedicated', OLD.dedicated, 'course_id', OLD.course_id,
+                    'course_name', OLD.course_name, 'item_code', OLD.item_code, 'start_date', OLD.start_date,
+                    'end_date', OLD.end_date, 'times', OLD.times, 'min_enroll', OLD.min_enroll,
+                    'max_enroll', OLD.max_enroll, 'ship_date', OLD.ship_date,
+                    'webinar_link', OLD.webinar_link, 'webinar_date', OLD.webinar_date, 'course_days', OLD.course_days,
+                    'enrolled', OLD.enrolled),
+                json_object('reserved_seats', OLD.reserved_seats,
+                    'pending_approval', OLD.pending_approval, 'waitlisted', OLD.waitlisted,
+                    'dropped', OLD.dropped, 'venue_id', OLD.venue_id, 'venue_name', OLD.venue_name,
+                    'venue_city', OLD.venue_city, 'venue_address', OLD.venue_address,
+                    'venue_postal_code', OLD.venue_postal_code, 'venue_contact_name', OLD.venue_contact_name,
+                    'venue_phone', OLD.venue_phone, 'venue_email', OLD.venue_email,
+                    'venue_attention', OLD.venue_attention, 'request_notes', OLD.request_notes,
+                    'boxes', OLD.boxes, 'weight', OLD.weight,
+                    'courier', OLD.courier, 'tracking_out', OLD.tracking_out)),
+                json_object('tracking_in', OLD.tracking_in,
+                    'attendance_returned', OLD.attendance_returned, 'evaluations_returned', OLD.evaluations_returned,
+                    'venue_notified', OLD.venue_notified, 'modified', OLD.modified, 'modified_by_person_id', OLD.modified_by_person_id,
+                    'assigned_person_id', OLD.assigned_person_id, 'delivery_method', OLD.delivery_method,
+                    'region', OLD.region, 'shipping_status', OLD.shipping_status, 'pickup_in', OLD.pickup_in,
+                    'venue_cost', OLD.venue_cost, 'venue_beo', OLD.venue_beo,
+                    'start_time', OLD.start_time, 'end_time', OLD.end_time, 'course_color', OLD.course_color,
+                    'evaluations_sent', OLD.evaluations_sent, 'evaluations_link', OLD.evaluations_link)),
             json_patch(json_patch(
-                json_object('ClassID', NEW.ClassID, 'Status', NEW.Status, 'Requested', NEW.Requested,
-                    'RequestedBy', NEW.RequestedBy, 'Dedicated', NEW.Dedicated, 'CourseID', NEW.CourseID,
-                    'CourseName', NEW.CourseName, 'ItemCode', NEW.ItemCode, 'StartDate', NEW.StartDate,
-                    'EndDate', NEW.EndDate, 'Times', NEW.Times, 'MinEnroll', NEW.MinEnroll,
-                    'MaxEnroll', NEW.MaxEnroll, 'ShipDate', NEW.ShipDate,
-                    'WebinarLink', NEW.WebinarLink, 'WebinarDate', NEW.WebinarDate, 'CourseDays', NEW.CourseDays,
-                    'Enrolled', NEW.Enrolled),
-                json_object('ReservedSeats', NEW.ReservedSeats,
-                    'PendingApproval', NEW.PendingApproval, 'Waitlisted', NEW.Waitlisted,
-                    'Dropped', NEW.Dropped, 'VenueID', NEW.VenueID, 'VenueName', NEW.VenueName,
-                    'VenueCity', NEW.VenueCity, 'VenueAddress', NEW.VenueAddress,
-                    'VenuePostalCode', NEW.VenuePostalCode, 'VenueContactName', NEW.VenueContactName,
-                    'VenuePhone', NEW.VenuePhone, 'VenueEmail', NEW.VenueEmail,
-                    'VenueAttention', NEW.VenueAttention, 'RequestNotes', NEW.RequestNotes,
-                    'Shipper', NEW.Shipper, 'Boxes', NEW.Boxes, 'Weight', NEW.Weight,
-                    'Courier', NEW.Courier, 'TrackingOut', NEW.TrackingOut)),
-                json_object('TrackingIn', NEW.TrackingIn,
-                    'AttendanceReturned', NEW.AttendanceReturned, 'EvaluationsReturned', NEW.EvaluationsReturned,
-                    'VenueNotified', NEW.VenueNotified, 'Modified', NEW.Modified, 'ModifiedBy', NEW.ModifiedBy,
-                    'Assigned', NEW.Assigned, 'DeliveryMethod', NEW.DeliveryMethod,
-                    'CourseCategory', NEW.CourseCategory, 'Region', NEW.Region, 'CheckedBy', NEW.CheckedBy,
-                    'ShippingStatus', NEW.ShippingStatus, 'PickupIn', NEW.PickupIn,
-                    'venueCost', NEW.venueCost, 'venueBEO', NEW.venueBEO,
-                    'StartTime', NEW.StartTime, 'EndTime', NEW.EndTime, 'CourseColor', NEW.CourseColor,
-                    'EvaluationsSent', NEW.EvaluationsSent, 'EvaluationsLink', NEW.EvaluationsLink))));
+                json_object('class_id', NEW.class_id, 'status', NEW.status, 'requested', NEW.requested,
+                    'requested_by_person_id', NEW.requested_by_person_id, 'dedicated', NEW.dedicated, 'course_id', NEW.course_id,
+                    'course_name', NEW.course_name, 'item_code', NEW.item_code, 'start_date', NEW.start_date,
+                    'end_date', NEW.end_date, 'times', NEW.times, 'min_enroll', NEW.min_enroll,
+                    'max_enroll', NEW.max_enroll, 'ship_date', NEW.ship_date,
+                    'webinar_link', NEW.webinar_link, 'webinar_date', NEW.webinar_date, 'course_days', NEW.course_days,
+                    'enrolled', NEW.enrolled),
+                json_object('reserved_seats', NEW.reserved_seats,
+                    'pending_approval', NEW.pending_approval, 'waitlisted', NEW.waitlisted,
+                    'dropped', NEW.dropped, 'venue_id', NEW.venue_id, 'venue_name', NEW.venue_name,
+                    'venue_city', NEW.venue_city, 'venue_address', NEW.venue_address,
+                    'venue_postal_code', NEW.venue_postal_code, 'venue_contact_name', NEW.venue_contact_name,
+                    'venue_phone', NEW.venue_phone, 'venue_email', NEW.venue_email,
+                    'venue_attention', NEW.venue_attention, 'request_notes', NEW.request_notes,
+                    'boxes', NEW.boxes, 'weight', NEW.weight,
+                    'courier', NEW.courier, 'tracking_out', NEW.tracking_out)),
+                json_object('tracking_in', NEW.tracking_in,
+                    'attendance_returned', NEW.attendance_returned, 'evaluations_returned', NEW.evaluations_returned,
+                    'venue_notified', NEW.venue_notified, 'modified', NEW.modified, 'modified_by_person_id', NEW.modified_by_person_id,
+                    'assigned_person_id', NEW.assigned_person_id, 'delivery_method', NEW.delivery_method,
+                    'region', NEW.region, 'shipping_status', NEW.shipping_status, 'pickup_in', NEW.pickup_in,
+                    'venue_cost', NEW.venue_cost, 'venue_beo', NEW.venue_beo,
+                    'start_time', NEW.start_time, 'end_time', NEW.end_time, 'course_color', NEW.course_color,
+                    'evaluations_sent', NEW.evaluations_sent, 'evaluations_link', NEW.evaluations_link))));
 END;
 CREATE TRIGGER audit_classes_del AFTER DELETE ON classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes.deleted', 'classes', OLD.ClassID, 'delete', audit_actor(), audit_ip(),
+    VALUES ('classes.deleted', 'classes', OLD.class_id, 'delete', audit_actor(), audit_ip(),
         json_patch(json_patch(
-            json_object('ClassID', OLD.ClassID, 'Status', OLD.Status, 'Requested', OLD.Requested,
-                'RequestedBy', OLD.RequestedBy, 'Dedicated', OLD.Dedicated, 'CourseID', OLD.CourseID,
-                'CourseName', OLD.CourseName, 'ItemCode', OLD.ItemCode, 'StartDate', OLD.StartDate,
-                'EndDate', OLD.EndDate, 'Times', OLD.Times, 'MinEnroll', OLD.MinEnroll,
-                'MaxEnroll', OLD.MaxEnroll, 'ShipDate', OLD.ShipDate,
-                'WebinarLink', OLD.WebinarLink, 'WebinarDate', OLD.WebinarDate, 'CourseDays', OLD.CourseDays,
-                'Enrolled', OLD.Enrolled),
-            json_object('ReservedSeats', OLD.ReservedSeats,
-                'PendingApproval', OLD.PendingApproval, 'Waitlisted', OLD.Waitlisted,
-                'Dropped', OLD.Dropped, 'VenueID', OLD.VenueID, 'VenueName', OLD.VenueName,
-                'VenueCity', OLD.VenueCity, 'VenueAddress', OLD.VenueAddress,
-                'VenuePostalCode', OLD.VenuePostalCode, 'VenueContactName', OLD.VenueContactName,
-                'VenuePhone', OLD.VenuePhone, 'VenueEmail', OLD.VenueEmail,
-                'VenueAttention', OLD.VenueAttention, 'RequestNotes', OLD.RequestNotes,
-                'Shipper', OLD.Shipper, 'Boxes', OLD.Boxes, 'Weight', OLD.Weight,
-                'Courier', OLD.Courier, 'TrackingOut', OLD.TrackingOut)),
-            json_object('TrackingIn', OLD.TrackingIn,
-                'AttendanceReturned', OLD.AttendanceReturned, 'EvaluationsReturned', OLD.EvaluationsReturned,
-                'VenueNotified', OLD.VenueNotified, 'Modified', OLD.Modified, 'ModifiedBy', OLD.ModifiedBy,
-                'Assigned', OLD.Assigned, 'DeliveryMethod', OLD.DeliveryMethod,
-                'CourseCategory', OLD.CourseCategory, 'Region', OLD.Region, 'CheckedBy', OLD.CheckedBy,
-                'ShippingStatus', OLD.ShippingStatus, 'PickupIn', OLD.PickupIn,
-                'venueCost', OLD.venueCost, 'venueBEO', OLD.venueBEO,
-                'StartTime', OLD.StartTime, 'EndTime', OLD.EndTime, 'CourseColor', OLD.CourseColor,
-                'EvaluationsSent', OLD.EvaluationsSent, 'EvaluationsLink', OLD.EvaluationsLink)));
+            json_object('class_id', OLD.class_id, 'status', OLD.status, 'requested', OLD.requested,
+                'requested_by_person_id', OLD.requested_by_person_id, 'dedicated', OLD.dedicated, 'course_id', OLD.course_id,
+                'course_name', OLD.course_name, 'item_code', OLD.item_code, 'start_date', OLD.start_date,
+                'end_date', OLD.end_date, 'times', OLD.times, 'min_enroll', OLD.min_enroll,
+                'max_enroll', OLD.max_enroll, 'ship_date', OLD.ship_date,
+                'webinar_link', OLD.webinar_link, 'webinar_date', OLD.webinar_date, 'course_days', OLD.course_days,
+                'enrolled', OLD.enrolled),
+            json_object('reserved_seats', OLD.reserved_seats,
+                'pending_approval', OLD.pending_approval, 'waitlisted', OLD.waitlisted,
+                'dropped', OLD.dropped, 'venue_id', OLD.venue_id, 'venue_name', OLD.venue_name,
+                'venue_city', OLD.venue_city, 'venue_address', OLD.venue_address,
+                'venue_postal_code', OLD.venue_postal_code, 'venue_contact_name', OLD.venue_contact_name,
+                'venue_phone', OLD.venue_phone, 'venue_email', OLD.venue_email,
+                'venue_attention', OLD.venue_attention, 'request_notes', OLD.request_notes,
+                'boxes', OLD.boxes, 'weight', OLD.weight,
+                'courier', OLD.courier, 'tracking_out', OLD.tracking_out)),
+            json_object('tracking_in', OLD.tracking_in,
+                'attendance_returned', OLD.attendance_returned, 'evaluations_returned', OLD.evaluations_returned,
+                'venue_notified', OLD.venue_notified, 'modified', OLD.modified, 'modified_by_person_id', OLD.modified_by_person_id,
+                'assigned_person_id', OLD.assigned_person_id, 'delivery_method', OLD.delivery_method,
+                'region', OLD.region, 'shipping_status', OLD.shipping_status, 'pickup_in', OLD.pickup_in,
+                'venue_cost', OLD.venue_cost, 'venue_beo', OLD.venue_beo,
+                'start_time', OLD.start_time, 'end_time', OLD.end_time, 'course_color', OLD.course_color,
+                'evaluations_sent', OLD.evaluations_sent, 'evaluations_link', OLD.evaluations_link)));
 END;
 
 -- classes_changes
 CREATE TRIGGER audit_classes_changes_ins AFTER INSERT ON classes_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_changes.inserted', 'classes_changes', NEW.creqID, 'insert', audit_actor(), audit_ip(),
-        json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'CourseName', NEW.CourseName,
-            'StartDate', NEW.StartDate, 'City', NEW.City, 'DateRequested', NEW.DateRequested,
-            'RequestedBy', NEW.RequestedBy, 'Status', NEW.Status, 'CompletedBy', NEW.CompletedBy,
-            'CompletedDate', NEW.CompletedDate, 'Request', NEW.Request, 'RequestType', NEW.RequestType,
-            'Response', NEW.Response, 'Scheduled', NEW.Scheduled));
+    VALUES ('classes_changes.inserted', 'classes_changes', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'class_id', NEW.class_id, 'course_name', NEW.course_name,
+            'start_date', NEW.start_date, 'city', NEW.city, 'date_requested', NEW.date_requested,
+            'requested_by_person_id', NEW.requested_by_person_id, 'status', NEW.status,
+            'completed_by_person_id', NEW.completed_by_person_id, 'completed_date', NEW.completed_date,
+            'request', NEW.request, 'request_type', NEW.request_type, 'response', NEW.response,
+            'scheduled', NEW.scheduled));
 END;
 CREATE TRIGGER audit_classes_changes_upd AFTER UPDATE ON classes_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes_changes.updated', 'classes_changes', NEW.creqID, 'update', audit_actor(), audit_ip(),
+    VALUES ('classes_changes.updated', 'classes_changes', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'CourseName', OLD.CourseName,
-                'StartDate', OLD.StartDate, 'City', OLD.City, 'DateRequested', OLD.DateRequested,
-                'RequestedBy', OLD.RequestedBy, 'Status', OLD.Status, 'CompletedBy', OLD.CompletedBy,
-                'CompletedDate', OLD.CompletedDate, 'Request', OLD.Request, 'RequestType', OLD.RequestType,
-                'Response', OLD.Response, 'Scheduled', OLD.Scheduled),
-            json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'CourseName', NEW.CourseName,
-                'StartDate', NEW.StartDate, 'City', NEW.City, 'DateRequested', NEW.DateRequested,
-                'RequestedBy', NEW.RequestedBy, 'Status', NEW.Status, 'CompletedBy', NEW.CompletedBy,
-                'CompletedDate', NEW.CompletedDate, 'Request', NEW.Request, 'RequestType', NEW.RequestType,
-                'Response', NEW.Response, 'Scheduled', NEW.Scheduled)));
+            json_object('id', OLD.id, 'class_id', OLD.class_id, 'course_name', OLD.course_name,
+                'start_date', OLD.start_date, 'city', OLD.city, 'date_requested', OLD.date_requested,
+                'requested_by_person_id', OLD.requested_by_person_id, 'status', OLD.status,
+                'completed_by_person_id', OLD.completed_by_person_id, 'completed_date', OLD.completed_date,
+                'request', OLD.request, 'request_type', OLD.request_type, 'response', OLD.response,
+                'scheduled', OLD.scheduled),
+            json_object('id', NEW.id, 'class_id', NEW.class_id, 'course_name', NEW.course_name,
+                'start_date', NEW.start_date, 'city', NEW.city, 'date_requested', NEW.date_requested,
+                'requested_by_person_id', NEW.requested_by_person_id, 'status', NEW.status,
+                'completed_by_person_id', NEW.completed_by_person_id, 'completed_date', NEW.completed_date,
+                'request', NEW.request, 'request_type', NEW.request_type, 'response', NEW.response,
+                'scheduled', NEW.scheduled)));
 END;
 CREATE TRIGGER audit_classes_changes_del AFTER DELETE ON classes_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_changes.deleted', 'classes_changes', OLD.creqID, 'delete', audit_actor(), audit_ip(),
-        json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'CourseName', OLD.CourseName,
-            'StartDate', OLD.StartDate, 'City', OLD.City, 'DateRequested', OLD.DateRequested,
-            'RequestedBy', OLD.RequestedBy, 'Status', OLD.Status, 'CompletedBy', OLD.CompletedBy,
-            'CompletedDate', OLD.CompletedDate, 'Request', OLD.Request, 'RequestType', OLD.RequestType,
-            'Response', OLD.Response, 'Scheduled', OLD.Scheduled));
+    VALUES ('classes_changes.deleted', 'classes_changes', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'class_id', OLD.class_id, 'course_name', OLD.course_name,
+            'start_date', OLD.start_date, 'city', OLD.city, 'date_requested', OLD.date_requested,
+            'requested_by_person_id', OLD.requested_by_person_id, 'status', OLD.status,
+            'completed_by_person_id', OLD.completed_by_person_id, 'completed_date', OLD.completed_date,
+            'request', OLD.request, 'request_type', OLD.request_type, 'response', OLD.response,
+            'scheduled', OLD.scheduled));
 END;
 
 -- classes_notes
 CREATE TRIGGER audit_classes_notes_ins AFTER INSERT ON classes_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_notes.inserted', 'classes_notes', NEW.creqID, 'insert', audit_actor(), audit_ip(),
-        json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'Date', NEW.Date,
-            'NotedBy', NEW.NotedBy, 'Note', NEW.Note));
+    VALUES ('classes_notes.inserted', 'classes_notes', NEW.id, 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'class_id', NEW.class_id, 'date', NEW.date,
+            'noted_by_person_id', NEW.noted_by_person_id, 'note', NEW.note));
 END;
 CREATE TRIGGER audit_classes_notes_upd AFTER UPDATE ON classes_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes_notes.updated', 'classes_notes', NEW.creqID, 'update', audit_actor(), audit_ip(),
+    VALUES ('classes_notes.updated', 'classes_notes', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'Date', OLD.Date,
-                'NotedBy', OLD.NotedBy, 'Note', OLD.Note),
-            json_object('creqID', NEW.creqID, 'ClassID', NEW.ClassID, 'Date', NEW.Date,
-                'NotedBy', NEW.NotedBy, 'Note', NEW.Note)));
+            json_object('id', OLD.id, 'class_id', OLD.class_id, 'date', OLD.date,
+                'noted_by_person_id', OLD.noted_by_person_id, 'note', OLD.note),
+            json_object('id', NEW.id, 'class_id', NEW.class_id, 'date', NEW.date,
+                'noted_by_person_id', NEW.noted_by_person_id, 'note', NEW.note)));
 END;
 CREATE TRIGGER audit_classes_notes_del AFTER DELETE ON classes_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_notes.deleted', 'classes_notes', OLD.creqID, 'delete', audit_actor(), audit_ip(),
-        json_object('creqID', OLD.creqID, 'ClassID', OLD.ClassID, 'Date', OLD.Date,
-            'NotedBy', OLD.NotedBy, 'Note', OLD.Note));
+    VALUES ('classes_notes.deleted', 'classes_notes', OLD.id, 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'class_id', OLD.class_id, 'date', OLD.date,
+            'noted_by_person_id', OLD.noted_by_person_id, 'note', OLD.note));
 END;
 
 -- courses_links
 CREATE TRIGGER audit_courses_links_ins AFTER INSERT ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_links.inserted', 'courses_links', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'url', NEW.url, 'title', NEW.title,
-            'description', NEW.description, 'created_by', NEW.created_by));
+        json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'link_type_id', NEW.link_type_id,
+            'description', NEW.description, 'created_by_id', NEW.created_by_id));
 END;
 CREATE TRIGGER audit_courses_links_upd AFTER UPDATE ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('courses_links.updated', 'courses_links', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'url', OLD.url, 'title', OLD.title,
-                'description', OLD.description, 'sort_order', OLD.sort_order),
-            json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'url', NEW.url, 'title', NEW.title,
-                'description', NEW.description, 'sort_order', NEW.sort_order)));
+            json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'link_type_id', OLD.link_type_id,
+                'description', OLD.description, 'sort_order', OLD.sort_order,
+                'created_by_id', OLD.created_by_id),
+            json_object('id', NEW.id, 'course_id', NEW.course_id, 'url', NEW.url, 'link_type_id', NEW.link_type_id,
+                'description', NEW.description, 'sort_order', NEW.sort_order,
+                'created_by_id', NEW.created_by_id)));
 END;
 CREATE TRIGGER audit_courses_links_del AFTER DELETE ON courses_links BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_links.deleted', 'courses_links', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'url', OLD.url, 'title', OLD.title,
-            'description', OLD.description, 'created_by', OLD.created_by));
+        json_object('id', OLD.id, 'course_id', OLD.course_id, 'url', OLD.url, 'link_type_id', OLD.link_type_id,
+            'description', OLD.description, 'created_by_id', OLD.created_by_id));
 END;
 
 -- courses_notes
 CREATE TRIGGER audit_courses_notes_ins AFTER INSERT ON courses_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_notes.inserted', 'courses_notes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
+        json_object('id', NEW.id, 'course_id', NEW.course_id, 'note', NEW.note,
             'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at));
 END;
 CREATE TRIGGER audit_courses_notes_upd AFTER UPDATE ON courses_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('courses_notes.updated', 'courses_notes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
+            json_object('id', OLD.id, 'course_id', OLD.course_id, 'note', OLD.note,
                 'created_by_id', OLD.created_by_id, 'updated_at', OLD.updated_at),
-            json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
+            json_object('id', NEW.id, 'course_id', NEW.course_id, 'note', NEW.note,
                 'created_by_id', NEW.created_by_id, 'updated_at', NEW.updated_at)));
 END;
 CREATE TRIGGER audit_courses_notes_del AFTER DELETE ON courses_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_notes.deleted', 'courses_notes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
+        json_object('id', OLD.id, 'course_id', OLD.course_id, 'note', OLD.note,
             'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at));
 END;
 
 -- courses_people (composite PK)
 CREATE TRIGGER audit_courses_people_ins AFTER INSERT ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_people.inserted', 'courses_people', NEW.CourseID || ':' || CAST(NEW.person_id AS TEXT), 'insert',
+    VALUES ('courses_people.inserted', 'courses_people', NEW.course_id || ':' || CAST(NEW.person_id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
-        json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'person_id', NEW.person_id,
-            'Date', NEW.Date, 'ended_at', NEW.ended_at));
+        json_object('course_id', NEW.course_id, 'role', NEW.role, 'person_id', NEW.person_id,
+            'date', NEW.date, 'ended_at', NEW.ended_at));
 END;
 CREATE TRIGGER audit_courses_people_upd AFTER UPDATE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses_people.updated', 'courses_people', NEW.CourseID || ':' || CAST(NEW.person_id AS TEXT), 'update',
+    VALUES ('courses_people.updated', 'courses_people', NEW.course_id || ':' || CAST(NEW.person_id AS TEXT), 'update',
         audit_actor(), audit_ip(),
         audit_diff(
-            json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
-                'Date', OLD.Date, 'ended_at', OLD.ended_at),
-            json_object('CourseID', NEW.CourseID, 'Role', NEW.Role, 'person_id', NEW.person_id,
-                'Date', NEW.Date, 'ended_at', NEW.ended_at)));
+            json_object('course_id', OLD.course_id, 'role', OLD.role, 'person_id', OLD.person_id,
+                'date', OLD.date, 'ended_at', OLD.ended_at),
+            json_object('course_id', NEW.course_id, 'role', NEW.role, 'person_id', NEW.person_id,
+                'date', NEW.date, 'ended_at', NEW.ended_at)));
 END;
 CREATE TRIGGER audit_courses_people_del AFTER DELETE ON courses_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses_people.deleted', 'courses_people', OLD.CourseID || ':' || CAST(OLD.person_id AS TEXT), 'delete',
+    VALUES ('courses_people.deleted', 'courses_people', OLD.course_id || ':' || CAST(OLD.person_id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
-        json_object('CourseID', OLD.CourseID, 'Role', OLD.Role, 'person_id', OLD.person_id,
-            'Date', OLD.Date, 'ended_at', OLD.ended_at));
+        json_object('course_id', OLD.course_id, 'role', OLD.role, 'person_id', OLD.person_id,
+            'date', OLD.date, 'ended_at', OLD.ended_at));
 END;
 
 -- classes_people (composite PK)
 CREATE TRIGGER audit_classes_people_ins AFTER INSERT ON classes_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_people.inserted', 'classes_people', NEW.ClassID || ':' || CAST(NEW.person_id AS TEXT), 'insert',
+    VALUES ('classes_people.inserted', 'classes_people', NEW.class_id || ':' || CAST(NEW.person_id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
-        json_object('ClassID', NEW.ClassID, 'Role', NEW.Role, 'person_id', NEW.person_id,
-            'Date', NEW.Date, 'ended_at', NEW.ended_at));
+        json_object('class_id', NEW.class_id, 'role', NEW.role, 'person_id', NEW.person_id,
+            'date', NEW.date, 'ended_at', NEW.ended_at));
 END;
 CREATE TRIGGER audit_classes_people_upd AFTER UPDATE ON classes_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('classes_people.updated', 'classes_people', NEW.ClassID || ':' || CAST(NEW.person_id AS TEXT), 'update',
+    VALUES ('classes_people.updated', 'classes_people', NEW.class_id || ':' || CAST(NEW.person_id AS TEXT), 'update',
         audit_actor(), audit_ip(),
         audit_diff(
-            json_object('ClassID', OLD.ClassID, 'Role', OLD.Role, 'person_id', OLD.person_id,
-                'Date', OLD.Date, 'ended_at', OLD.ended_at),
-            json_object('ClassID', NEW.ClassID, 'Role', NEW.Role, 'person_id', NEW.person_id,
-                'Date', NEW.Date, 'ended_at', NEW.ended_at)));
+            json_object('class_id', OLD.class_id, 'role', OLD.role, 'person_id', OLD.person_id,
+                'date', OLD.date, 'ended_at', OLD.ended_at),
+            json_object('class_id', NEW.class_id, 'role', NEW.role, 'person_id', NEW.person_id,
+                'date', NEW.date, 'ended_at', NEW.ended_at)));
 END;
 CREATE TRIGGER audit_classes_people_del AFTER DELETE ON classes_people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('classes_people.deleted', 'classes_people', OLD.ClassID || ':' || CAST(OLD.person_id AS TEXT), 'delete',
+    VALUES ('classes_people.deleted', 'classes_people', OLD.class_id || ':' || CAST(OLD.person_id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
-        json_object('ClassID', OLD.ClassID, 'Role', OLD.Role, 'person_id', OLD.person_id,
-            'Date', OLD.Date, 'ended_at', OLD.ended_at));
+        json_object('class_id', OLD.class_id, 'role', OLD.role, 'person_id', OLD.person_id,
+            'date', OLD.date, 'ended_at', OLD.ended_at));
 END;
 
 -- partners
@@ -2544,19 +2599,6 @@ CREATE TRIGGER audit_saved_queries_del AFTER DELETE ON saved_queries BEGIN
                      'sql_text', OLD.sql_text, 'created_by', OLD.created_by));
 END;
 
--- api_tokens (security-sensitive: track creation and revocation)
-CREATE TRIGGER audit_api_tokens_ins AFTER INSERT ON api_tokens BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('api_tokens.inserted', 'api_tokens', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'person_id', NEW.person_id, 'name', NEW.name,
-            'expires_at', NEW.expires_at, 'rate_limit', NEW.rate_limit));
-END;
-CREATE TRIGGER audit_api_tokens_del AFTER DELETE ON api_tokens BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('api_tokens.deleted', 'api_tokens', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'person_id', OLD.person_id, 'name', OLD.name));
-END;
-
 -- platforms
 CREATE TRIGGER audit_platforms_ins AFTER INSERT ON platforms BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2585,7 +2627,7 @@ CREATE TABLE course_team_roles (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     description TEXT,
-    importance TEXT NOT NULL DEFAULT 'optional',
+    importance TEXT NOT NULL DEFAULT 'optional' CHECK(importance IN ('required', 'recommended', 'optional')),
     sort_order INTEGER DEFAULT 0
 );
 INSERT INTO course_team_roles (name, description, importance, sort_order) VALUES
@@ -2760,7 +2802,7 @@ CREATE TABLE IF NOT EXISTS enrollments (
     enrolled_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (learner_guid) REFERENCES learners(guid),
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
     UNIQUE(learner_guid, course_id)
 );
 
@@ -2773,7 +2815,7 @@ CREATE TABLE IF NOT EXISTS completions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     enrollment_id INTEGER NOT NULL,
     completed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    posted_to_elm INTEGER DEFAULT 0,
+    posted_to_elm INTEGER DEFAULT 0 CHECK(posted_to_elm IN (0, 1)),
     posted_at TEXT,
     post_response TEXT,
     FOREIGN KEY (enrollment_id) REFERENCES enrollments(id),
@@ -2788,17 +2830,17 @@ CREATE TABLE IF NOT EXISTS cohorts (
     elm_course_id TEXT,
     completion_mode TEXT DEFAULT 'attendance' CHECK (completion_mode IN ('content', 'attendance', 'hybrid')),
     sessions_required INTEGER,
-    auto_complete INTEGER DEFAULT 1,
-    excused_counts INTEGER DEFAULT 1,
+    auto_complete INTEGER DEFAULT 1 CHECK(auto_complete IN (0, 1)),
+    excused_counts INTEGER DEFAULT 1 CHECK(excused_counts IN (0, 1)),
     facilitator_name TEXT,
     facilitator_email TEXT,
     start_date TEXT,
     end_date TEXT,
     notes TEXT,
-    active INTEGER DEFAULT 1,
+    active INTEGER DEFAULT 1 CHECK(active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (course_id) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_cohorts_course ON cohorts(course_id);
@@ -2869,7 +2911,7 @@ CREATE TABLE IF NOT EXISTS cohort_completions (
     sessions_attended INTEGER,
     sessions_required INTEGER,
     content_completed_at TEXT,
-    posted_to_elm INTEGER DEFAULT 0,
+    posted_to_elm INTEGER DEFAULT 0 CHECK(posted_to_elm IN (0, 1)),
     posted_at TEXT,
     post_response TEXT,
     notes TEXT,
@@ -3209,29 +3251,29 @@ INSERT INTO scheduling_frequencies (slug, label, recurrence_pattern, display_ord
 -- Scheduling-specific metadata for courses (1:1 with courses).
 -- Captures operational knowledge about how each course is scheduled:
 -- frequency, webinar platform, tech support, signup.
--- The "who schedules" role is stored in courses_people with Role='Scheduler'.
+-- The "who schedules" role is stored in courses_people with role='Scheduler'.
 CREATE TABLE IF NOT EXISTS course_scheduling_config (
-    CourseID TEXT PRIMARY KEY,
+    course_id TEXT PRIMARY KEY,
     frequency_id INTEGER,
     webinar_platform TEXT,
     tech_support TEXT,
     facilitator_signup TEXT,
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id),
     FOREIGN KEY (frequency_id) REFERENCES scheduling_frequencies(id)
 );
 
 -- Historical scheduling notes for a course (parallel to courses_notes).
 CREATE TABLE IF NOT EXISTS course_scheduling_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    CourseID TEXT NOT NULL,
-    Note TEXT NOT NULL,
+    course_id TEXT NOT NULL,
+    note TEXT NOT NULL,
     created_by_id INTEGER NOT NULL REFERENCES people(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
-CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_courseid ON course_scheduling_notes(CourseID);
+CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_course_id ON course_scheduling_notes(course_id);
 CREATE INDEX IF NOT EXISTS idx_course_scheduling_notes_created_by_id ON course_scheduling_notes(created_by_id);
 
 -- Audit triggers: scheduling_frequencies
@@ -3263,51 +3305,55 @@ END;
 -- Audit triggers: course_scheduling_config
 CREATE TRIGGER audit_course_scheduling_config_ins AFTER INSERT ON course_scheduling_config BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('course_scheduling_config.inserted', 'course_scheduling_config', NEW.CourseID, 'insert', audit_actor(), audit_ip(),
-        json_object('CourseID', NEW.CourseID,
+    VALUES ('course_scheduling_config.inserted', 'course_scheduling_config', NEW.course_id, 'insert', audit_actor(), audit_ip(),
+        json_object('course_id', NEW.course_id,
             'frequency_id', NEW.frequency_id, 'webinar_platform', NEW.webinar_platform,
-            'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup));
+            'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup,
+            'updated_at', NEW.updated_at));
 END;
 CREATE TRIGGER audit_course_scheduling_config_upd AFTER UPDATE ON course_scheduling_config BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('course_scheduling_config.updated', 'course_scheduling_config', NEW.CourseID, 'update', audit_actor(), audit_ip(),
+    VALUES ('course_scheduling_config.updated', 'course_scheduling_config', NEW.course_id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('CourseID', OLD.CourseID,
+            json_object('course_id', OLD.course_id,
                 'frequency_id', OLD.frequency_id, 'webinar_platform', OLD.webinar_platform,
-                'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup),
-            json_object('CourseID', NEW.CourseID,
+                'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup,
+                'updated_at', OLD.updated_at),
+            json_object('course_id', NEW.course_id,
                 'frequency_id', NEW.frequency_id, 'webinar_platform', NEW.webinar_platform,
-                'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup)));
+                'tech_support', NEW.tech_support, 'facilitator_signup', NEW.facilitator_signup,
+                'updated_at', NEW.updated_at)));
 END;
 CREATE TRIGGER audit_course_scheduling_config_del AFTER DELETE ON course_scheduling_config BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('course_scheduling_config.deleted', 'course_scheduling_config', OLD.CourseID, 'delete', audit_actor(), audit_ip(),
-        json_object('CourseID', OLD.CourseID,
+    VALUES ('course_scheduling_config.deleted', 'course_scheduling_config', OLD.course_id, 'delete', audit_actor(), audit_ip(),
+        json_object('course_id', OLD.course_id,
             'frequency_id', OLD.frequency_id, 'webinar_platform', OLD.webinar_platform,
-            'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup));
+            'tech_support', OLD.tech_support, 'facilitator_signup', OLD.facilitator_signup,
+            'updated_at', OLD.updated_at));
 END;
 
 -- Audit triggers: course_scheduling_notes
 CREATE TRIGGER audit_course_scheduling_notes_ins AFTER INSERT ON course_scheduling_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_scheduling_notes.inserted', 'course_scheduling_notes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
-            'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at));
+        json_object('id', NEW.id, 'course_id', NEW.course_id, 'note', NEW.note,
+            'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at, 'updated_at', NEW.updated_at));
 END;
 CREATE TRIGGER audit_course_scheduling_notes_upd AFTER UPDATE ON course_scheduling_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('course_scheduling_notes.updated', 'course_scheduling_notes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
-                'created_by_id', OLD.created_by_id, 'updated_at', OLD.updated_at),
-            json_object('id', NEW.id, 'CourseID', NEW.CourseID, 'Note', NEW.Note,
-                'created_by_id', NEW.created_by_id, 'updated_at', NEW.updated_at)));
+            json_object('id', OLD.id, 'course_id', OLD.course_id, 'note', OLD.note,
+                'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at, 'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'course_id', NEW.course_id, 'note', NEW.note,
+                'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at, 'updated_at', NEW.updated_at)));
 END;
 CREATE TRIGGER audit_course_scheduling_notes_del AFTER DELETE ON course_scheduling_notes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('course_scheduling_notes.deleted', 'course_scheduling_notes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'CourseID', OLD.CourseID, 'Note', OLD.Note,
-            'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at));
+        json_object('id', OLD.id, 'course_id', OLD.course_id, 'note', OLD.note,
+            'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at, 'updated_at', OLD.updated_at));
 END;
 
 -- =====================================================
@@ -3330,7 +3376,7 @@ CREATE INDEX IF NOT EXISTS idx_scheduling_terms_created_by_id ON scheduling_term
 CREATE TABLE IF NOT EXISTS scheduling_classes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     term_id INTEGER NOT NULL,
-    CourseID TEXT NOT NULL,
+    course_id TEXT NOT NULL,
     start_date TEXT NOT NULL,
     start_time TEXT NOT NULL DEFAULT '09:00',
     end_time TEXT NOT NULL DEFAULT '12:00',
@@ -3348,7 +3394,7 @@ CREATE TABLE IF NOT EXISTS scheduling_classes (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     FOREIGN KEY (term_id) REFERENCES scheduling_terms(id) ON DELETE CASCADE,
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID)
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_term ON scheduling_classes(term_id);
 CREATE INDEX IF NOT EXISTS idx_scheduling_classes_series ON scheduling_classes(series_id);
@@ -3398,33 +3444,47 @@ END;
 CREATE TRIGGER audit_scheduling_classes_ins AFTER INSERT ON scheduling_classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('scheduling_classes.inserted', 'scheduling_classes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
-        json_object('id', NEW.id, 'term_id', NEW.term_id, 'CourseID', NEW.CourseID,
+        json_object('id', NEW.id, 'term_id', NEW.term_id, 'course_id', NEW.course_id,
             'start_date', NEW.start_date, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
-            'time_slot', NEW.time_slot, 'platform', NEW.platform,
-            'series_id', NEW.series_id, 'created_by', NEW.created_by));
+            'time_slot', NEW.time_slot, 'delivery_method', NEW.delivery_method,
+            'dedicated', NEW.dedicated, 'venue_city', NEW.venue_city,
+            'webinar_link', NEW.webinar_link, 'platform', NEW.platform,
+            'min_enroll', NEW.min_enroll, 'max_enroll', NEW.max_enroll,
+            'notes', NEW.notes, 'series_id', NEW.series_id,
+            'created_by', NEW.created_by, 'created_at', NEW.created_at, 'updated_at', NEW.updated_at));
 END;
 CREATE TRIGGER audit_scheduling_classes_upd AFTER UPDATE ON scheduling_classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('scheduling_classes.updated', 'scheduling_classes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('id', OLD.id, 'term_id', OLD.term_id, 'CourseID', OLD.CourseID,
+            json_object('id', OLD.id, 'term_id', OLD.term_id, 'course_id', OLD.course_id,
                 'start_date', OLD.start_date, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
                 'time_slot', OLD.time_slot, 'delivery_method', OLD.delivery_method,
                 'dedicated', OLD.dedicated, 'venue_city', OLD.venue_city,
-                'platform', OLD.platform, 'min_enroll', OLD.min_enroll, 'max_enroll', OLD.max_enroll,
-                'series_id', OLD.series_id, 'notes', OLD.notes),
-            json_object('id', NEW.id, 'term_id', NEW.term_id, 'CourseID', NEW.CourseID,
+                'webinar_link', OLD.webinar_link, 'platform', OLD.platform,
+                'min_enroll', OLD.min_enroll, 'max_enroll', OLD.max_enroll,
+                'notes', OLD.notes, 'series_id', OLD.series_id,
+                'created_by', OLD.created_by, 'created_at', OLD.created_at, 'updated_at', OLD.updated_at),
+            json_object('id', NEW.id, 'term_id', NEW.term_id, 'course_id', NEW.course_id,
                 'start_date', NEW.start_date, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
                 'time_slot', NEW.time_slot, 'delivery_method', NEW.delivery_method,
                 'dedicated', NEW.dedicated, 'venue_city', NEW.venue_city,
-                'platform', NEW.platform, 'min_enroll', NEW.min_enroll, 'max_enroll', NEW.max_enroll,
-                'series_id', NEW.series_id, 'notes', NEW.notes)));
+                'webinar_link', NEW.webinar_link, 'platform', NEW.platform,
+                'min_enroll', NEW.min_enroll, 'max_enroll', NEW.max_enroll,
+                'notes', NEW.notes, 'series_id', NEW.series_id,
+                'created_by', NEW.created_by, 'created_at', NEW.created_at, 'updated_at', NEW.updated_at)));
 END;
 CREATE TRIGGER audit_scheduling_classes_del AFTER DELETE ON scheduling_classes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('scheduling_classes.deleted', 'scheduling_classes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
-        json_object('id', OLD.id, 'term_id', OLD.term_id, 'CourseID', OLD.CourseID,
-            'start_date', OLD.start_date, 'time_slot', OLD.time_slot, 'series_id', OLD.series_id));
+        json_object('id', OLD.id, 'term_id', OLD.term_id, 'course_id', OLD.course_id,
+            'start_date', OLD.start_date, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
+            'time_slot', OLD.time_slot, 'delivery_method', OLD.delivery_method,
+            'dedicated', OLD.dedicated, 'venue_city', OLD.venue_city,
+            'webinar_link', OLD.webinar_link, 'platform', OLD.platform,
+            'min_enroll', OLD.min_enroll, 'max_enroll', OLD.max_enroll,
+            'notes', OLD.notes, 'series_id', OLD.series_id,
+            'created_by', OLD.created_by, 'created_at', OLD.created_at, 'updated_at', OLD.updated_at));
 END;
 
 -- Audit triggers: scheduling_assignments
@@ -3641,3 +3701,4 @@ CREATE TRIGGER audit_github_docs_del AFTER DELETE ON github_docs BEGIN
         json_object('path', OLD.path, 'name', OLD.name, 'directory', OLD.directory,
             'title', OLD.title, 'sha', OLD.sha, 'size', OLD.size));
 END;
+

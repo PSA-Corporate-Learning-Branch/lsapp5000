@@ -14,7 +14,13 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Course Team Roles](guides/course-team-roles.md) | Per-course team membership, role catalog, importance levels, dashboard, lifecycle |
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
 | [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
-| [Auto Email System](guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
+| [Auto Email System](guides/auto-email-system.md) | Automatic email notifications — index linking to per-section guides |
+|     [Overview](guides/email/overview.md) | How the email system works and the settings panel layout |
+|     [CHES Configuration](guides/email/ches-configuration.md) | OAuth2 credentials, encrypted secret storage, connection testing |
+|     [Test Redirect](guides/email/test-redirect.md) | Diverting outbound emails to test addresses for dev/staging |
+|     [Daily Digest](guides/email/daily-digest.md) | Per-person opt-in daily notification summary |
+|     [Email Templates](guides/email/templates.md) | Managing and editing notification templates |
+|     [Email Log](guides/email/email-log.md) | Filterable send history, statuses, troubleshooting |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Partners](guides/partners.md) | Corporate partner request approval and partner record management |
 | [Development Partners](guides/development-partners.md) | Development partner directory and course-link management |
@@ -41,6 +47,8 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Snowplow Guide](guides/snowplow.md) | Snowplow event tracking and analytics notes |
 | [Survey Migration Guide](guides/survey-migration-guide.md) | Survey migration process and considerations |
 | [Video Embedding Guide](guides/video-embedding.md) | Video embed patterns and implementation notes |
+| [ELM Query Rebuild](guides/elm-query-rebuild.md) | Rebuilding the ELM Catalog Query in PeopleSoft Query Manager |
+| [PHP Upgrade Guide](guides/php-upgrade.md) | Step-by-step PHP upgrade on Windows Server / IIS |
 
 ## Developer Guides
 
@@ -54,6 +62,8 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [CI/CD & Developer Tooling](development/ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
 | [Testing](development/testing.md) | Developers | PHPUnit setup, running tests, test structure |
 | [Migration Runbook](development/migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |
+| [Legacy Cutover Runbook](development/legacy-cutover.md) | DevOps | Legacy system cutover procedures |
+| [Verify Import Follow-up](development/verify-import-followup-prompt.md) | Developers | Post-import verification prompt and checklist |
 
 ## Reference
 
@@ -61,7 +71,13 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |----------|----------|-------------|
 | [API Reference](reference/api.md) | Developers | REST API: 22 endpoints, token auth, rate limiting, pagination, filtering |
 | [Database Schema](reference/schema.md) | Developers | Complete schema: all tables, columns, relationships, and separate databases |
-| [Email Notifications](reference/email-notifications.md) | Developers, admins | CHES email integration, templates, placeholder tokens, adding new events |
+| [Email Notifications](reference/email-notifications.md) | Developers, admins | Email reference — index linking to per-topic reference pages |
+|     [Architecture](reference/email/architecture.md) | Developers | Trigger flow, key files, recipient resolution, delivery modes |
+|     [CHES Client](reference/email/ches-client.md) | Developers | OAuth2 client, config options, key functions |
+|     [Template Catalog](reference/email/template-catalog.md) | Developers, admins | All 31 templates — slugs, events, recipients, placeholders |
+|     [Daily Digest Internals](reference/email/daily-digest-internals.md) | Developers | Routing logic, processor behavior, staging table |
+|     [Email Schema](reference/email/schema.md) | Developers | email_templates, email_log, email_queue, notification_digest_items |
+|     [Adding New Events](reference/email/adding-events.md) | Developers | Step-by-step checklist for new email event triggers |
 | [People Audit & Team Sync](reference/people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
 | [Logging Architecture](development/logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
 | [Content Inventory](reference/content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
@@ -76,6 +92,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Documentation Hub](reference/documentation-hub.md) | Developers, admins | GitHub-synced docs mirror, rendered markdown viewer, and search behavior |
 | [Page Feedback](reference/page-feedback.md) | Developers, admins | Schema, scope normalization, GitHub sync internals, CLI tools, API endpoints |
 | [Leave Calendar](reference/leave-calendar.md) | Developers, admins | Leave calendar schema, service functions, import pipeline, flex schedules |
+| [Statement on Accessibility](reference/statement-on-a11y.md) | Everyone | Accessibility principles and WCAG compliance statement |
 | [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 
 ## Assessments and Reports
@@ -95,6 +112,15 @@ Strategic evaluations, migration plans, and architectural analyses are now group
 | [Overall Technical Assessment](assessments/overall-technical/overall-technical-assessment-2026-04-09.md) | Apr 2026 | Broad technical assessment of the application |
 | [Independent Technical Assessment](assessments/overall-technical/independent-technical-assessment-2026-04-09.md) | Apr 2026 | External-style technical review of the codebase |
 | [Current-State Technical Assessment](assessments/overall-technical/current-state-technical-assessment-2026-04-10.md) | Apr 2026 | Reassessment after follow-up improvements |
+| [Current-State Technical Assessment (Apr 27)](assessments/overall-technical/current-state-technical-assessment-2026-04-27.md) | Apr 2026 | Updated reassessment of application technical state |
+| [ELM Integration Standards](assessments/overall-technical/elm-integration-standards-assessment.md) | 2026 | ELM integration patterns and standards assessment |
+| [Database Normalization Review](assessments/overall-technical/database-normalization-review-2026-05-10.md) | May 2026 | Schema normalization analysis of course_management.db |
+| [Database Normalization Addendum](assessments/overall-technical/database-normalization-review-addendum-2026-05-19.md) | May 2026 | Follow-up addendum to the normalization review |
+| [Database Normalization — Local DB Assessment](assessments/overall-technical/database-normalization-local-db-assessment-2026-05-23.md) | May 2026 | Normalization assessment against live local database |
+| [Database Normalization — Executive Summary](assessments/overall-technical/database-normalization-summary-2026-05-23.md) | May 2026 | Executive summary of the normalization effort |
+| [Phase E.1 Courses Rename Summary](assessments/overall-technical/phase-e1-courses-rename-summary-2026-05-21.md) | May 2026 | Summary of the courses table snake-case column rename |
+| [GitHub Custom Properties Assessment](assessments/overall-technical/github-custom-properties-assessment-2026-05-23.md) | May 2026 | GitHub custom properties evaluation for repo metadata |
+| [Codebase and Test Suite Assessment](assessments/overall-technical/test-suite-and-codebase-assessment-2026-05-23.md) | May 2026 | Assessment of test coverage and codebase health |
 
 ### Security
 
@@ -129,6 +155,14 @@ Strategic evaluations, migration plans, and architectural analyses are now group
 | [Content Inventory Content Indexing](assessments/features-and-workflows/learning-inventory-content-indexing-plan.md) | Mar 2026 | Content indexing, full-text search, and link analysis plan |
 | [Learning Folder Report](assessments/features-and-workflows/learning_folder_report.md) | 2026 | Assessment and findings for learning folder content |
 | [LSApp Page Feedback Build Checklist](assessments/features-and-workflows/page-feedback-build-checklist-2026-04-28.md) | Apr 2026 | File-by-file implementation checklist for an LSApp-native page review system with GitHub Issues sync |
+| [Microsoft Graph API Integration](assessments/features-and-workflows/microsoft-graph-api-integration-2026-04-23.md) | Apr 2026 | Microsoft Graph API integration assessment |
+| [Documentation Mini-CMS Plan](assessments/features-and-workflows/documentation-cms-plan-2026-04-22.md) | Apr 2026 | Documentation sub-app mini-CMS expansion plan |
+| [Documentation Mini-CMS — Phase 1](assessments/features-and-workflows/documentation-cms-phase-1-spec-2026-04-24.md) | Apr 2026 | Phase 1 spec: in-app editing with EasyMDE |
+| [Documentation Mini-CMS — Phase 2](assessments/features-and-workflows/documentation-cms-phase-2-spec-2026-04-25.md) | Apr 2026 | Phase 2 spec: image handling and page creation |
+| [Documentation Mini-CMS — Phase 3](assessments/features-and-workflows/documentation-cms-phase-3-spec-2026-04-25.md) | Apr 2026 | Phase 3 spec: navigation tree and admin tools |
+| [Feedback Pin Anchoring Assessment](assessments/features-and-workflows/feedback-pin-anchoring-assessment-2026-05-05.md) | May 2026 | Pin anchoring logic for page feedback notes |
+| [Page Feedback @mention Autocomplete](assessments/features-and-workflows/page-feedback-mention-autocomplete-spec-2026-05-14.md) | May 2026 | @mention autocomplete spec for feedback comments |
+| [Teams Meeting Automation Feasibility](assessments/features-and-workflows/teams-meeting-automation-bcgov-feasibility-2026-05-23.md) | May 2026 | BC Gov Teams meeting automation feasibility assessment |
 | [Vacation Calendar Subapp Assessment](assessments/features-and-workflows/vacation-calendar-subapp-assessment-2026-04-10.md) | Apr 2026 | Assessment of the vacation calendar sub-application |
 
 ### Operations and Infrastructure
@@ -136,12 +170,15 @@ Strategic evaluations, migration plans, and architectural analyses are now group
 | Document | Date | Description |
 |----------|------|-------------|
 | [SQLite Backup Specification](assessments/operations-and-infrastructure/sqlite-backup-spec-2026-04-09.md) | Apr 2026 | Verified backup, retention, and alerting design |
+| [VM Hosting vs. OpenShift](assessments/operations-and-infrastructure/vm-hosting-vs-openshift-2026-04-12.md) | Apr 2026 | Cost-benefit analysis: VM hosting vs. OpenShift migration |
 
 ### Strategy and Reporting
 
 | Document | Date | Description |
 |----------|------|-------------|
 | [Executive Report](assessments/strategy-and-reporting/executive-report.md) | Jan 2026 | Modernization rationale: legacy LSApp vs lsapp5000 |
+| [eLearning Hosting Strategy](assessments/strategy-and-reporting/elearning-hosting-strategy-2026-05-07.md) | May 2026 | KeplerLMS vs. SCORM-on-ELM hosting strategy |
+| [KeplerLMS Pilot Pitch](assessments/strategy-and-reporting/keplerlms-pilot-pitch-2026-05-14.md) | May 2026 | Pilot KeplerLMS: an experiment, not a commitment |
 | [OKRI Alignment](assessments/strategy-and-reporting/okri-alignment.md) | 2026 | Alignment with OKRs / strategic objectives |
 
 ## Other

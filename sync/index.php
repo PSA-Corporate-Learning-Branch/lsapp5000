@@ -8,7 +8,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 
-requireAuth(true);
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 $page_title = 'Synchronize';
@@ -104,13 +104,18 @@ $enrolmentSize = $enrolmentExists ? formatBytes(filesize($enrolmentCsvPath)) : '
 $enrolmentDate = $enrolmentExists ? date('Y-m-d H:i:s', filemtime($enrolmentCsvPath)) : 'N/A';
 
 // ── Recent sync runs ──────────────────────────────────────────────────
-$recentRuns = $db->query("
-    SELECT sync_id, started_at, completed_at, status,
-           new_courses, updated_courses, reactivated_courses, removed_from_hub
+$syncType = $activeTab === 'enrolment' ? 'enrolment' : 'course';
+$recentRunsStmt = $db->prepare("
+    SELECT sync_id, sync_type, started_at, completed_at, status,
+           new_courses, updated_courses, reactivated_courses, removed_from_hub,
+           classes_parsed, classes_updated
     FROM sync_runs
+    WHERE sync_type = ?
     ORDER BY started_at DESC
     LIMIT 5
-")->fetchAll(PDO::FETCH_ASSOC);
+");
+$recentRunsStmt->execute([$syncType]);
+$recentRuns = $recentRunsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -152,8 +157,11 @@ include __DIR__ . '/../includes/header.php';
                 <a href="?tab=enrolment" class="list-group-item list-group-item-action <?= $activeTab === 'enrolment' ? 'active' : '' ?>">
                     Enrolment Number Sync
                 </a>
-                <a href="history.php" class="list-group-item list-group-item-action">
-                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> History
+                <a href="history.php?tab=courses" class="list-group-item list-group-item-action">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Course Sync History
+                </a>
+                <a href="history.php?tab=enrolment" class="list-group-item list-group-item-action">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Enrolment Sync History
                 </a>
             </div>
 
@@ -243,12 +251,18 @@ include __DIR__ . '/../includes/header.php';
     ?>
                 <span class="badge <?= $runStatusClass ?>"><?= htmlspecialchars(ucfirst($run['status'])) ?></span>
                 <span class="text-body-secondary"><?= htmlspecialchars($run['started_at']) ?></span>
-                    <?php
-                    $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
-                         + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
-                    if ($changes > 0) : ?>
+                    <?php if (($run['sync_type'] ?? 'course') === 'enrolment') :
+                        $parsed = (int)($run['classes_parsed'] ?? 0);
+                        $updated = (int)($run['classes_updated'] ?? 0);
+                        ?>
+                    <br><span class="text-body-secondary ms-4"><?= $parsed ?> parsed, <?= $updated ?> updated</span>
+                    <?php else :
+                        $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
+                             + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
+                        if ($changes > 0) : ?>
                     <br><span class="text-body-secondary ms-4"><?= $changes ?> change<?= $changes !== 1 ? 's' : '' ?></span>
-                    <?php endif; ?>
+                        <?php endif;
+                    endif; ?>
             </div>
                 <?php endforeach; ?>
             <?php endif; ?>
@@ -792,32 +806,76 @@ function handleEnrolmentFileUpload()
     return "Error: Failed to save uploaded file";
 }
 
-function runProcessing()
+function runScript(string $script): array
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php process.php 2>&1';
-    exec($command, $output, $returnCode);
+    $phpBin = PHP_BINARY;
+    if (PHP_SAPI !== 'cli') {
+        $dir = dirname($phpBin);
+        $cliBin = $dir . DIRECTORY_SEPARATOR . 'php' . (PHP_OS_FAMILY === 'Windows' ? '.exe' : '');
+        if (file_exists($cliBin)) {
+            $phpBin = $cliBin;
+        }
+    }
+    $scriptPath = __DIR__ . DIRECTORY_SEPARATOR . $script;
 
-    if ($returnCode === 0) {
-        return "Stage 1 Processing completed successfully:\n" . implode("\n", $output);
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+
+    $process = proc_open(
+        [$phpBin, $scriptPath],
+        $descriptors,
+        $pipes,
+        __DIR__
+    );
+
+    if (!is_resource($process)) {
+        return ['returnCode' => -1, 'output' => "Failed to execute $script — proc_open returned false"];
     }
 
-    return "Error: Stage 1 Processing failed:\n" . implode("\n", $output);
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $returnCode = proc_close($process);
+
+    $combined = trim($stdout);
+    $stderr = trim($stderr);
+    if ($stderr !== '') {
+        $combined .= ($combined ? "\n" : '') . $stderr;
+    }
+
+    if ($combined === '') {
+        $combined = "(no output captured — the script may not have executed)";
+        $returnCode = $returnCode ?: -1;
+    }
+
+    return ['returnCode' => $returnCode, 'output' => $combined];
+}
+
+function runProcessing()
+{
+    $result = runScript('process.php');
+
+    if ($result['returnCode'] === 0) {
+        return "Stage 1 Processing completed successfully:\n" . $result['output'];
+    }
+
+    return "Error: Stage 1 Processing failed:\n" . $result['output'];
 }
 
 function runSynchronization()
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php elm-course-sync.php 2>&1';
-    exec($command, $output, $returnCode);
+    $result = runScript('elm-course-sync.php');
 
-    if ($returnCode === 0) {
-        return "Stage 2 Synchronization completed successfully:\n" . implode("\n", $output);
+    if ($result['returnCode'] === 0) {
+        return "Stage 2 Synchronization completed successfully:\n" . $result['output'];
     }
 
-    return "Error: Stage 2 Synchronization failed:\n" . implode("\n", $output);
+    return "Error: Stage 2 Synchronization failed:\n" . $result['output'];
 }
 
 function runCompleteWorkflow()
@@ -860,30 +918,24 @@ function runCompleteWorkflow()
 
 function runEnrolmentSync()
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php elm-enrolment-sync.php 2>&1';
-    exec($command, $output, $returnCode);
+    $result = runScript('elm-enrolment-sync.php');
 
-    if ($returnCode === 0) {
-        return "Enrolment sync completed successfully:\n" . implode("\n", $output);
+    if ($result['returnCode'] === 0) {
+        return "Enrolment sync completed successfully:\n" . $result['output'];
     }
 
-    return "Error: Enrolment sync failed:\n" . implode("\n", $output);
+    return "Error: Enrolment sync failed:\n" . $result['output'];
 }
 
 function runFeedPublish()
 {
-    $output = [];
-    $returnCode = 0;
-    $command = 'cd ' . escapeshellarg(__DIR__) . ' && php feed-publish.php 2>&1';
-    exec($command, $output, $returnCode);
+    $result = runScript('feed-publish.php');
 
-    if ($returnCode === 0) {
-        return "Feed publish completed successfully:\n" . implode("\n", $output);
+    if ($result['returnCode'] === 0) {
+        return "Feed publish completed successfully:\n" . $result['output'];
     }
 
-    return "Error: Feed publish failed:\n" . implode("\n", $output);
+    return "Error: Feed publish failed:\n" . $result['output'];
 }
 
 function formatBytes($size)

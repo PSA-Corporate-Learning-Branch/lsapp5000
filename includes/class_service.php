@@ -24,16 +24,16 @@ function setClassFacilitators(PDO $db, string $classId, string $facilitatorsText
         preg_split('/[\s,]+/', trim($facilitatorsText)) ?: []
     ), fn($s) => $s !== ''));
 
-    $db->prepare("DELETE FROM classes_people WHERE ClassID = ? AND Role = 'Facilitator'")
+    $db->prepare("DELETE FROM classes_people WHERE class_id = ? AND role = 'Facilitator'")
        ->execute([$classId]);
 
     if (empty($idirs)) {
         return;
     }
 
-    $lookup = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
+    $lookup = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $insert = $db->prepare(
-        "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
+        "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
     );
     foreach ($idirs as $idir) {
         $lookup->execute([$idir]);
@@ -62,11 +62,11 @@ function createServiceRequest(
     }
 
     $clsStmt = $db->prepare("
-        SELECT cl.ClassID, c.CourseName, cl.StartDate, v.City
+        SELECT cl.class_id, c.course_name, cl.start_date, v.city
         FROM classes cl
-        JOIN courses c ON cl.CourseID = c.CourseID
-        LEFT JOIN venues v ON cl.VenueID = v.VenueID
-        WHERE cl.ClassID = ?
+        JOIN courses c ON cl.course_id = c.course_id
+        LEFT JOIN venues v ON cl.venue_id = v.venue_id
+        WHERE cl.class_id = ?
     ");
     $clsStmt->execute([$classId]);
     $clsInfo = $clsStmt->fetch();
@@ -77,17 +77,19 @@ function createServiceRequest(
     $creqId = date('Ymd-His');
     $stmt = $db->prepare("
         INSERT INTO classes_changes
-            (creqID, ClassID, CourseName, StartDate, City, DateRequested,
-             RequestedBy, Status, CompletedBy, CompletedDate, Request,
-             RequestType, Response, Scheduled)
-        VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'), ?, 'Pending', '', '', ?, ?, '', ?)
+            (id, class_id, course_name, start_date, city, date_requested,
+             requested_by_person_id, status, completed_by_person_id, completed_date,
+             request, request_type, response, scheduled)
+        VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'),
+                (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), 'Pending', NULL, '',
+                ?, ?, '', ?)
     ");
     $stmt->execute([
         $creqId,
         $classId,
-        $clsInfo['CourseName'],
-        $clsInfo['StartDate'] ?? '',
-        $clsInfo['City'] ?? '',
+        $clsInfo['course_name'],
+        $clsInfo['start_date'] ?? '',
+        $clsInfo['city'] ?? '',
         $userId,
         $requestText,
         $requestType,
@@ -107,8 +109,9 @@ function createClassNote(PDO $db, string $classId, string $text, string $userId)
     }
     $noteId = $userId . '-' . date('Ymd-His');
     $stmt = $db->prepare("
-        INSERT INTO classes_notes (creqID, ClassID, Date, NotedBy, Note)
-        VALUES (?, ?, datetime('now', 'localtime'), ?, ?)
+        INSERT INTO classes_notes (id, class_id, date, noted_by_person_id, note)
+        VALUES (?, ?, datetime('now', 'localtime'),
+                (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?)
     ");
     $stmt->execute([$noteId, $classId, $userId, $text]);
     return ['message' => 'Note added.', 'type' => 'success'];
@@ -122,7 +125,7 @@ function deleteServiceRequest(PDO $db, string $classId, string $reqId): array
     if (!$reqId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM classes_changes WHERE creqID = ? AND ClassID = ?");
+    $stmt = $db->prepare("DELETE FROM classes_changes WHERE id = ? AND class_id = ?");
     $stmt->execute([$reqId, $classId]);
     return ['message' => 'Service request deleted.', 'type' => 'warning'];
 }
@@ -138,8 +141,11 @@ function completeServiceRequest(PDO $db, string $classId, string $reqId, string 
     $response = sanitizeText($response);
     $stmt = $db->prepare("
         UPDATE classes_changes
-        SET Status = 'Completed', CompletedBy = ?, CompletedDate = datetime('now', 'localtime'), Response = ?
-        WHERE creqID = ? AND ClassID = ?
+        SET status = 'Completed',
+            completed_by_person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE),
+            completed_date = datetime('now', 'localtime'),
+            response = ?
+        WHERE id = ? AND class_id = ?
     ");
     $stmt->execute([$userId, $response, $reqId, $classId]);
     return ['message' => 'Service request marked complete.', 'type' => 'success'];
@@ -153,16 +159,17 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
     if (!$noteId) {
         return ['message' => '', 'type' => ''];
     }
-    $stmt = $db->prepare("DELETE FROM classes_notes WHERE creqID = ? AND ClassID = ?");
+    $stmt = $db->prepare("DELETE FROM classes_notes WHERE id = ? AND class_id = ?");
     $stmt->execute([$noteId, $classId]);
     return ['message' => 'Note deleted.', 'type' => 'warning'];
 }
 
 /**
- * Add or remove an IDIR from a space-delimited field on the classes table.
+ * Add or remove an IDIR from a person field on the classes table.
  *
- * 'Facilitating' is routed through the classes_people junction (Role='Facilitator').
- * 'Assigned' still uses the legacy text column on classes.
+ * 'Facilitating' is routed through the classes_people junction (Role='Facilitator')
+ * and supports multiple people per class. 'Assigned' is a single FK column
+ * (assigned_person_id) — add replaces, remove clears if it matches.
  *
  * @return array{message: string, type: string}
  */
@@ -173,41 +180,35 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $id
         return ['message' => '', 'type' => ''];
     }
 
+    $personStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
+    $personStmt->execute([$idir]);
+    $personId = $personStmt->fetchColumn();
+    if ($personId === false) {
+        return ['message' => 'Person not found.', 'type' => 'danger'];
+    }
+    $personId = (int)$personId;
+
     if ($field === 'Facilitating') {
-        $personStmt = $db->prepare("SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE");
-        $personStmt->execute([$idir]);
-        $personId = $personStmt->fetchColumn();
-        if ($personId === false) {
-            return ['message' => 'Person not found.', 'type' => 'danger'];
-        }
         if ($mode === 'add') {
             $db->prepare(
-                "INSERT OR IGNORE INTO classes_people (ClassID, person_id, Role, Date) VALUES (?, ?, 'Facilitator', '')"
-            )->execute([$classId, (int)$personId]);
+                "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
+            )->execute([$classId, $personId]);
             return ['message' => 'Facilitator added.', 'type' => 'success'];
         }
         $db->prepare(
-            "DELETE FROM classes_people WHERE ClassID = ? AND person_id = ? AND Role = 'Facilitator'"
-        )->execute([$classId, (int)$personId]);
+            "DELETE FROM classes_people WHERE class_id = ? AND person_id = ? AND role = 'Facilitator'"
+        )->execute([$classId, $personId]);
         return ['message' => 'Facilitator removed.', 'type' => 'warning'];
     }
 
-    // Assigned — legacy text column path
-    $cur = $db->prepare("SELECT $field FROM classes WHERE ClassID = ?");
-    $cur->execute([$classId]);
-    $existing = trim($cur->fetchColumn() ?: '');
-
+    // Assigned — single FK column
     if ($mode === 'add') {
-        $idirs = ($existing && $existing !== 'Unassigned') ? preg_split('/[\s,]+/', $existing) : [];
-        if (!in_array($idir, $idirs)) {
-            $idirs[] = $idir;
-            $db->prepare("UPDATE classes SET $field = ? WHERE ClassID = ?")->execute([implode(' ', $idirs), $classId]);
-        }
+        $db->prepare("UPDATE classes SET assigned_person_id = ? WHERE class_id = ?")
+           ->execute([$personId, $classId]);
         return ['message' => 'Admin assigned.', 'type' => 'success'];
     }
 
-    // remove
-    $idirs = array_filter(preg_split('/[\s,]+/', $existing), fn($i) => $i !== $idir);
-    $db->prepare("UPDATE classes SET $field = ? WHERE ClassID = ?")->execute([implode(' ', $idirs) ?: null, $classId]);
+    $db->prepare("UPDATE classes SET assigned_person_id = NULL WHERE class_id = ? AND assigned_person_id = ?")
+       ->execute([$classId, $personId]);
     return ['message' => 'Admin removed.', 'type' => 'warning'];
 }

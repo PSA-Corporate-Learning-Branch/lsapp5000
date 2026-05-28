@@ -14,9 +14,9 @@ class CoursesStatusCheckConstraintTest extends TestCase
 
         $this->assertIsString($sql);
         $this->assertMatchesRegularExpression(
-            '/Status\s+TEXT\s+CHECK\s*\(\s*Status\s+IN\s*\(\s*\'Active\'\s*,\s*\'Inactive\'\s*,\s*\'Draft\'\s*,\s*\'Requested\'\s*\)\s*\)/i',
+            '/status\s+TEXT\s+CHECK\s*\(\s*status\s+IN\s*\(\s*\'Active\'\s*,\s*\'Inactive\'\s*,\s*\'Draft\'\s*,\s*\'Requested\'\s*\)\s*\)/i',
             $sql,
-            'courses.Status should have a CHECK constraint limiting it to Active/Inactive/Draft/Requested'
+            'courses.status should have a CHECK constraint limiting it to Active/Inactive/Draft/Requested'
         );
     }
 
@@ -26,13 +26,13 @@ class CoursesStatusCheckConstraintTest extends TestCase
     public function testValidStatusValuesAreAccepted(?string $status): void
     {
         $courseId = 'TEST-STATUS-' . bin2hex(random_bytes(4));
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, Status, CourseName) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO courses (course_id, status, course_name) VALUES (?, ?, ?)");
         $stmt->execute([$courseId, $status, 'Status check test']);
 
-        $stored = $this->db->query("SELECT Status FROM courses WHERE CourseID = " . $this->db->quote($courseId))->fetchColumn();
+        $stored = $this->db->query("SELECT status FROM courses WHERE course_id = " . $this->db->quote($courseId))->fetchColumn();
         $this->assertSame($status, $stored);
 
-        $this->db->exec("DELETE FROM courses WHERE CourseID = " . $this->db->quote($courseId));
+        $this->db->exec("DELETE FROM courses WHERE course_id = " . $this->db->quote($courseId));
     }
 
     public static function validStatusProvider(): array
@@ -48,7 +48,7 @@ class CoursesStatusCheckConstraintTest extends TestCase
 
     public function testInvalidStatusIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, Status, CourseName) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO courses (course_id, status, course_name) VALUES (?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

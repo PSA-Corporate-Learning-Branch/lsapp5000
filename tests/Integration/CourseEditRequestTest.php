@@ -43,7 +43,7 @@ class CourseEditRequestTest extends TestCase
                 'legacy_content_folder' => 'BRIW/Module1',
                 'legacy_content_source' => 'not-a-real-source',
                 'hub_expiration_date' => '2026-12-31',
-                'open_access_optin' => 'Yes',
+                'open_access_optin' => '1',
                 'course_name_slug' => 'updated-test-course-1',
                 'chefs_form_id' => 'CHEFS-22',
                 'learning_hub_partner' => '1',
@@ -58,56 +58,56 @@ class CourseEditRequestTest extends TestCase
         );
 
         $course = $this->db->query("
-            SELECT CourseName, CourseShort, ItemCode, Status, CourseDescription, CourseAbstract,
-                   topic_id, audience_id, delivery_method_id, Keywords,
-                   Platform, MinEnroll, MaxEnroll, ClassDays, StartTime, EndTime, hub_published,
-                   RegistrationLink, repository_url, legacy_content_folder, legacy_content_source,
-                   hub_expires_at, OpenAccessOptin, CourseNameSlug, CHEFSFormID,
-                   LearningHubPartner, ELMCourseID, hub_persistent, hub_persist_message,
-                   course_model, isMoodle
+            SELECT course_name, course_short, item_code, status, course_description, course_abstract,
+                   topic_id, audience_id, delivery_method_id, keywords,
+                   platform, min_enroll, max_enroll, class_days, start_time, end_time, hub_published,
+                   registration_link, repository_url, legacy_content_folder, legacy_content_source,
+                   hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
+                   learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
+                   course_model, is_moodle
             FROM courses
-            WHERE CourseID = 'COURSE001'
+            WHERE course_id = 'COURSE001'
         ")->fetch();
 
         $developer = $this->db->query("
             SELECT p.IDIR
             FROM courses_people cp
             JOIN people p ON p.id = cp.person_id
-            WHERE cp.CourseID = 'COURSE001' AND cp.Role = 'Developer'
+            WHERE cp.course_id = 'COURSE001' AND cp.role = 'Developer'
         ")->fetchColumn();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringNotContainsString('Error updating course:', $response['body']);
-        $this->assertSame('Updated Test Course 1', $course['CourseName']);
-        $this->assertSame('UTC1', $course['CourseShort']);
-        $this->assertSame('ITEM-101', $course['ItemCode']);
-        $this->assertSame('Updated description', $course['CourseDescription']);
-        $this->assertSame('Updated abstract', $course['CourseAbstract']);
+        $this->assertSame('Updated Test Course 1', $course['course_name']);
+        $this->assertSame('UTC1', $course['course_short']);
+        $this->assertSame('ITEM-101', $course['item_code']);
+        $this->assertSame('Updated description', $course['course_description']);
+        $this->assertSame('Updated abstract', $course['course_abstract']);
         $this->assertSame(13, (int) $course['topic_id']);
         $this->assertSame(1, (int) $course['audience_id']);
         $this->assertSame(1, (int) $course['delivery_method_id']);
-        $this->assertSame('leadership,testing', $course['Keywords']);
-        $this->assertSame('PSA Learning System', $course['Platform']);
-        $this->assertSame(5, (int) $course['MinEnroll']);
-        $this->assertSame(25, (int) $course['MaxEnroll']);
-        $this->assertSame('Mon Tue', $course['ClassDays']);
-        $this->assertSame('09:00', $course['StartTime']);
-        $this->assertSame('16:00', $course['EndTime']);
+        $this->assertSame('leadership,testing', $course['keywords']);
+        $this->assertSame('PSA Learning System', $course['platform']);
+        $this->assertSame(5, (int) $course['min_enroll']);
+        $this->assertSame(25, (int) $course['max_enroll']);
+        $this->assertSame('Mon Tue', $course['class_days']);
+        $this->assertSame('09:00', $course['start_time']);
+        $this->assertSame('16:00', $course['end_time']);
         $this->assertSame(1, (int) $course['hub_published']);
-        $this->assertSame('https://example.com/register', $course['RegistrationLink']);
+        $this->assertSame('https://example.com/register', $course['registration_link']);
         $this->assertSame('https://github.com/bcgov/lsapp5000', $course['repository_url']);
         $this->assertSame('BRIW/Module1', $course['legacy_content_folder']);
         $this->assertSame('learning', $course['legacy_content_source']);
         $this->assertSame('2026-12-31', $course['hub_expires_at']);
-        $this->assertSame('Yes', $course['OpenAccessOptin']);
-        $this->assertSame('updated-test-course-1', $course['CourseNameSlug']);
-        $this->assertSame('CHEFS-22', $course['CHEFSFormID']);
-        $this->assertSame('1', (string) $course['LearningHubPartner']);
-        $this->assertSame('ELM-123', $course['ELMCourseID']);
+        $this->assertSame(1, (int) $course['open_access_optin']);
+        $this->assertSame('updated-test-course-1', $course['course_name_slug']);
+        $this->assertSame('CHEFS-22', $course['chefs_form_id']);
+        $this->assertSame('1', (string) $course['learninghub_partner_id']);
+        $this->assertSame('ELM-123', $course['elm_course_id']);
         $this->assertSame(1, (int) $course['hub_persistent']);
         $this->assertSame('Keep visible after archive', $course['hub_persist_message']);
         $this->assertSame('catalog', $course['course_model']);
-        $this->assertSame('1', (string) $course['isMoodle']);
+        $this->assertSame('1', (string) $course['is_moodle']);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
     }
 }

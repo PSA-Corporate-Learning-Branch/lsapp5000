@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+#
+# Local-first CI guard.
+#
+# Runs the same checks GitHub Actions used to run on every PR. Because we
+# only run CI on main pushes now, this hook is what keeps main green —
+# if a check fails here, the push is aborted before it leaves your laptop.
+#
+# Install once per clone:   git config core.hooksPath .githooks
+# Bypass (rare, you sure?): git push --no-verify
+#
+# Skipped automatically when pushing a branch deletion or atomic no-op.
+
+set -e
+
+# stdin is a list of `<local_ref> <local_sha> <remote_ref> <remote_sha>`.
+# If every local_sha is the zero-OID we're deleting refs — skip the checks.
+all_deletes=1
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [ "$local_sha" != "0000000000000000000000000000000000000000" ]; then
+        all_deletes=0
+    fi
+done
+
+if [ "$all_deletes" = "1" ]; then
+    exit 0
+fi
+
+echo "→ Local-first CI: running composer ci before push…"
+echo "  (lint + phpstan + security + tests; ~6–8 min on a cold cache)"
+echo ""
+
+if ! composer ci; then
+    echo ""
+    echo "✗ composer ci FAILED — push aborted."
+    echo "  Fix the failures above, or pass --no-verify to bypass (last resort)."
+    exit 1
+fi
+
+echo ""
+echo "✓ composer ci passed. Pushing."

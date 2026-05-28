@@ -172,7 +172,7 @@ $venues = [
     [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    1, 'Interior'],
     [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      1, 'Vancouver Island'],
 ];
-$insertVenue = $db->prepare("INSERT INTO venues (VenueID, VenueName, ContactName, BusinessPhone, Address, City, StateProvince, ZIPPostal, email, Active, Region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+$insertVenue = $db->prepare("INSERT INTO venues (venue_id, venue_name, contact_name, business_phone, address, city, state_province, zip_postal, email, active, region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 foreach ($venues as $v) {
     $insertVenue->execute($v);
 }
@@ -240,15 +240,15 @@ $courses = [
 ];
 
 $insertCourse = $db->prepare("
-    INSERT INTO courses (CourseID, Status, CourseName, CourseShort, topic_id, audience_id, delivery_method_id, Platform, LearningHubPartner, CourseDescription, MinEnroll, MaxEnroll, Featured)
+    INSERT INTO courses (course_id, status, course_name, course_short, topic_id, audience_id, delivery_method_id, platform, learninghub_partner_id, course_description, min_enroll, max_enroll, featured)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ");
 foreach ($courses as $c) {
     $insertCourse->execute($c);
 }
 // Mark OA-TEST for open access
-$db->exec("UPDATE courses SET OpenAccessOptin = 'Yes' WHERE CourseID = 'OA-TEST'");
-$db->exec("UPDATE courses SET RequestedBy = 'lighthouse-user' WHERE CourseID = 'REQ-COURSE'");
+$db->exec("UPDATE courses SET open_access_optin = 1 WHERE course_id = 'OA-TEST'");
+$db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'lighthouse-user' COLLATE NOCASE) WHERE course_id = 'REQ-COURSE'");
 echo "  Created " . count($courses) . " courses\n";
 
 // Open Access code
@@ -283,9 +283,8 @@ $teamAssignments = [
     ['DIGITAL-101',  'Course Steward',       'tkessler',  '2024-03-01'],
     ['DIGITAL-101',  'Developer',            'jmoreau',   '2024-03-01'],
 ];
-$insertTeam = $db->prepare("INSERT INTO courses_people (CourseID, Role, person_id, Date) SELECT ?, ?, id, ? FROM people WHERE IDIR = ? COLLATE NOCASE");
+$insertTeam = $db->prepare("INSERT INTO courses_people (course_id, role, person_id, date) SELECT ?, ?, id, ? FROM people WHERE IDIR = ? COLLATE NOCASE");
 foreach ($teamAssignments as $t) {
-    // Reorder: (CourseID, Role, IDIR, Date) → (CourseID, Role, Date, IDIR)
     $insertTeam->execute([$t[0], $t[1], $t[3], $t[2]]);
 }
 echo "  Created " . count($teamAssignments) . " course team assignments\n";
@@ -316,7 +315,7 @@ $classes = [
     ['CLS-009', 'Active',    'RESPECTFUL-WP','Building Respectful Workplaces',          $futureDate3, $futureDate3, null, null, null, 15, 35, 22, 'mhoskins'],
     ['CLS-010', 'Closed',    'DEI-ESS',     'Diversity and Inclusion Essentials',       $pastDate2,   $pastDate2,   null, null, null, 0, 0, 150, ''],
 ];
-$insertClass = $db->prepare("INSERT INTO classes (ClassID, Status, CourseID, CourseName, StartDate, EndDate, VenueID, VenueName, VenueCity, MinEnroll, MaxEnroll, Enrolled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+$insertClass = $db->prepare("INSERT INTO classes (class_id, status, course_id, course_name, start_date, end_date, venue_id, venue_name, venue_city, min_enroll, max_enroll, enrolled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
 require_once __DIR__ . '/../includes/class_service.php';
 foreach ($classes as $c) {
     $facilitator = array_pop($c);
@@ -414,7 +413,7 @@ $monthlyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='
 if ($monthlyId > 0) {
     $cscStmt = $db->prepare("
         INSERT INTO course_scheduling_config
-            (CourseID, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+            (course_id, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
         VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
     ");
     $cscStmt->execute([
@@ -426,12 +425,12 @@ if ($monthlyId > 0) {
     ]);
 
     $db->prepare("
-        INSERT OR IGNORE INTO courses_people (CourseID, person_id, Role, Date)
+        INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date)
         SELECT 'FCON', id, 'Scheduler', date('now') FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE
     ")->execute();
 
     $db->prepare("
-        INSERT INTO course_scheduling_notes (CourseID, Note, created_by_id)
+        INSERT INTO course_scheduling_notes (course_id, note, created_by_id)
         SELECT 'FCON', 'Seed data: FCON runs monthly out of PSA Corporate Learning.', id FROM people WHERE IDIR = 'mhoskins' COLLATE NOCASE
     ")->execute();
 }
@@ -446,7 +445,7 @@ $db->exec("
         1,
         'Featured courses',
         'Quick audit query for featured courses.',
-        'SELECT CourseID, CourseName, Status FROM courses WHERE Featured = 1 ORDER BY CourseName',
+        'SELECT course_id, course_name, status FROM courses WHERE featured = 1 ORDER BY course_name',
         '[]',
         'lighthouse-user',
         'lighthouse-user'
@@ -467,7 +466,7 @@ $db->exec("
         'Clarify accessibility note',
         'Add a clearer note about captioned video assets in the course materials section.',
         'high',
-        'open',
+        'backlog',
         'internal',
         'lighthouse-user',
         datetime('now', 'localtime'),

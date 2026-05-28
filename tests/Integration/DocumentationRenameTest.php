@@ -278,7 +278,7 @@ class DocumentationRenameTest extends TestCase
             $env
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Move or rename this page', $response['body']);
         $this->assertStringContainsString('action="/lsapp/documentation/rename.php"', $response['body']);
         $this->assertStringContainsString('name="new_path"', $response['body']);

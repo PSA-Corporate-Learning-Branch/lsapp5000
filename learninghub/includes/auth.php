@@ -80,9 +80,11 @@ function hubIncludesDir(): string
 }
 
 /**
- * Get the current IDIR username (delegates to main auth).
+ * Get the IDIR from the server environment (REMOTE_USER).
+ * Returns the IDIR if the web server authenticated the user, null otherwise.
+ * Does NOT require the user to exist in the people table.
  */
-function hubGetCurrentUser(): ?string
+function hubGetAuthenticatedIdir(): ?string
 {
     return getAuthenticatedUser() ?: null;
 }
@@ -103,7 +105,7 @@ function hubIsAdmin(): bool
 function hubGetUserPartners(): array
 {
     global $db;
-    $idir = hubGetCurrentUser();
+    $idir = hubGetAuthenticatedIdir();
     if (!$idir) {
         return [];
     }
@@ -113,7 +115,7 @@ function hubGetUserPartners(): array
         FROM partners p
         INNER JOIN partner_contacts pc ON p.id = pc.partner_id
         INNER JOIN people pe ON pe.id = pc.person_id
-        WHERE pe.IDIR = :idir COLLATE NOCASE
+        WHERE pe.idir = :idir COLLATE NOCASE
         ORDER BY p.name
     ");
     $stmt->execute([':idir' => $idir]);
@@ -133,7 +135,7 @@ function hubCanManagePartner(int $partnerId): bool
     }
 
     global $db;
-    $idir = hubGetCurrentUser();
+    $idir = hubGetAuthenticatedIdir();
     if (!$idir) {
         return false;
     }
@@ -141,7 +143,7 @@ function hubCanManagePartner(int $partnerId): bool
     $stmt = $db->prepare("
         SELECT COUNT(*) FROM partner_contacts pc
         INNER JOIN people pe ON pe.id = pc.person_id
-        WHERE pc.partner_id = :partner_id AND pe.IDIR = :idir COLLATE NOCASE
+        WHERE pc.partner_id = :partner_id AND pe.idir = :idir COLLATE NOCASE
     ");
     $stmt->execute([':partner_id' => $partnerId, ':idir' => $idir]);
     return (int)$stmt->fetchColumn() > 0;
@@ -185,16 +187,16 @@ function hubGetPartnerCourses(int $partnerId): array
 {
     global $db;
     $stmt = $db->prepare("
-        SELECT c.CourseID, c.CourseName, c.CourseShort, c.Status, c.Platform, c.ELMCourseID,
-               c.hub_published, c.CourseNameSlug, dm.name AS Method, c.CourseDescription,
-               c.RegistrationLink, a.name AS Audience, t.name AS Topics, c.Keywords,
+        SELECT c.course_id, c.course_name, c.course_short, c.status, c.platform, c.elm_course_id,
+               c.hub_published, c.course_name_slug, dm.name AS method, c.course_description,
+               c.registration_link, a.name AS audience, t.name AS topic, c.keywords,
                c.hub_expires_at, c.hub_persistent, c.hub_persist_message
         FROM courses c
         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
         LEFT JOIN audiences a ON a.id = c.audience_id
         LEFT JOIN topics t ON t.id = c.topic_id
-        WHERE c.LearningHubPartner = :partner_id
-        ORDER BY c.Status, c.CourseName
+        WHERE c.learninghub_partner_id = :partner_id
+        ORDER BY c.status, c.course_name
     ");
     $stmt->execute([':partner_id' => $partnerId]);
     $all = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -207,7 +209,7 @@ function hubGetPartnerCourses(int $partnerId): array
     ];
 
     foreach ($all as $course) {
-        $status = $course['Status'] ?? 'Active';
+        $status = $course['status'] ?? 'Active';
         if (isset($grouped[$status])) {
             $grouped[$status][] = $course;
         } else {

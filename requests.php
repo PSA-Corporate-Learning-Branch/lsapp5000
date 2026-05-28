@@ -22,11 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
 
 // Get active PSA Learning System courses for the selector
 $coursesStmt = $db->query("
-    SELECT c.CourseID, c.CourseName, dm.name AS Method, c.Platform
+    SELECT c.course_id, c.course_name, dm.name AS method, c.platform
     FROM courses c
     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-    WHERE c.Status = 'Active' AND c.Platform = 'PSA Learning System'
-    ORDER BY c.CourseName
+    WHERE c.status = 'Active' AND c.platform = 'PSA Learning System'
+    ORDER BY c.course_name
 ");
 $courses = $coursesStmt->fetchAll();
 
@@ -110,10 +110,10 @@ include 'includes/header.php';
                             <select name="courseid" id="courseid" class="form-select form-select-lg" required>
                                 <option value="" selected>Choose a course&hellip;</option>
                                 <?php foreach ($courses as $c) : ?>
-                                <option value="<?= htmlspecialchars($c['CourseID']) ?>"
-                                        data-method="<?= htmlspecialchars($c['Method'] ?? '') ?>"
-                                        data-platform="<?= htmlspecialchars($c['Platform'] ?? '') ?>">
-                                    <?= htmlspecialchars($c['CourseName']) ?>
+                                <option value="<?= htmlspecialchars($c['course_id']) ?>"
+                                        data-method="<?= htmlspecialchars($c['method'] ?? '') ?>"
+                                        data-platform="<?= htmlspecialchars($c['platform'] ?? '') ?>">
+                                    <?= htmlspecialchars($c['course_name']) ?>
                                 </option>
                                 <?php endforeach; ?>
                             </select>

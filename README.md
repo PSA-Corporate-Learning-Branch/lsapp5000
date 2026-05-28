@@ -66,7 +66,6 @@ lsapp5000/
 ├── audit/                  # Audit log viewer
 ├── content-inventory/      # Production folder inventory and cleanup
 ├── queries/                # Saved SQL query editor and runner
-├── api/                    # REST API (22 endpoints, token auth)
 ├── includes/               # Shared components (auth, config, db, services)
 ├── database/               # Database schema
 ├── tools/                  # Utility and migration scripts

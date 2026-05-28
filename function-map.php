@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($functionId && $personIdir) {
             try {
-                $personPk = $db->prepare("SELECT id FROM people WHERE IDIR = :idir COLLATE NOCASE");
+                $personPk = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
                 $personPk->execute([':idir' => $personIdir]);
                 $personPkValue = $personPk->fetchColumn();
                 if ($personPkValue === false) {
@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $db->prepare("
                 DELETE FROM functions_people
                 WHERE function_id = ?
-                  AND person_id = (SELECT id FROM people WHERE IDIR = ? COLLATE NOCASE)
+                  AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
             ");
             $stmt->execute([$functionId, $personIdir]);
         }
@@ -158,11 +158,11 @@ if ($selectedId) {
 
     if ($selectedFunction) {
         $peopleStmt = $db->prepare("
-            SELECT p.IDIR, p.Name, p.Title, p.Email, p.Status
+            SELECT p.idir, p.name, p.title, p.email, p.status
             FROM functions_people fp
             LEFT JOIN people p ON p.id = fp.person_id
             WHERE fp.function_id = ?
-            ORDER BY p.Name
+            ORDER BY p.name
         ");
         $peopleStmt->execute([$selectedId]);
         $assignedPeople = $peopleStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -199,7 +199,7 @@ if ($editId && isAdmin()) {
 }
 
 // Get all active people for the add-person datalist
-$activePeople = $db->query("SELECT IDIR, Name, Title FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+$activePeople = $db->query("SELECT idir, name, title FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Get existing category names for autocomplete
 $existingCategories = array_keys($categories);
@@ -407,16 +407,16 @@ include 'includes/header.php';
                                     <?php foreach ($assignedPeople as $person) : ?>
                                         <div class="list-group-item d-flex justify-content-between align-items-center px-0">
                                             <div>
-                                                <?php if ($person['Name']) : ?>
-                                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($person['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['Name']) ?></a>
-                                                    <?php if ($person['Status'] !== 'Active') : ?>
-                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($person['Status']) ?></span>
+                                                <?php if ($person['name']) : ?>
+                                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['name']) ?></a>
+                                                    <?php if ($person['status'] !== 'Active') : ?>
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($person['status']) ?></span>
                                                     <?php endif; ?>
-                                                    <?php if ($person['Title']) : ?>
-                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($person['Title']) ?></small>
+                                                    <?php if ($person['title']) : ?>
+                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($person['title']) ?></small>
                                                     <?php endif; ?>
                                                 <?php else : ?>
-                                                    <code><?= htmlspecialchars($person['IDIR'] ?? 'Unknown') ?></code>
+                                                    <code><?= htmlspecialchars($person['idir'] ?? 'Unknown') ?></code>
                                                     <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Not in system</span>
                                                 <?php endif; ?>
                                             </div>
@@ -424,7 +424,7 @@ include 'includes/header.php';
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="remove_person">
                                                 <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
-                                                <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['IDIR'] ?? '') ?>">
+                                                <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['idir'] ?? '') ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove person">
                                                     <i class="bi bi-x-lg" aria-hidden="true"></i>
                                                 </button>
@@ -445,7 +445,7 @@ include 'includes/header.php';
                                            list="people-list" placeholder="Start typing a name..." required>
                                     <datalist id="people-list">
                                         <?php foreach ($activePeople as $p) : ?>
-                                            <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars($p['Name']) ?> — <?= htmlspecialchars($p['Title'] ?? '') ?></option>
+                                            <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?> — <?= htmlspecialchars($p['title'] ?? '') ?></option>
                                         <?php endforeach; ?>
                                     </datalist>
                                 </div>

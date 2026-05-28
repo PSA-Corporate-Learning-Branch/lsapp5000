@@ -104,7 +104,7 @@ class FileFlowsRequestTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST001']
         );
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertNotSame('', $response['body']);
     }
 
@@ -140,7 +140,7 @@ class FileFlowsRequestTest extends TestCase
         $subscriptions = $nlDb->query("SELECT email, status, source FROM subscriptions ORDER BY email")->fetchAll();
         $historyCount = (int)$nlDb->query("SELECT COUNT(*) FROM subscription_history")->fetchColumn();
 
-        $this->assertSame(200, $response['status']);
+        $this->assertPageRenders($response);
         $this->assertStringContainsString('Import complete.', $response['body']);
         $this->assertStringContainsString('Import Results', $response['body']);
         $this->assertCount(2, $subscriptions);

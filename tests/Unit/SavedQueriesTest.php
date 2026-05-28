@@ -184,9 +184,8 @@ class SavedQueriesTest extends TestCase
         $this->assertEquals(['team_name'], $params);
     }
 
-    public function testExtractParametersIgnoresBraceInStrings(): void
+    public function testExtractParametersMatchesAllBracedIdentifiers(): void
     {
-        // Only extracts valid identifiers
         $params = extractParameters('SELECT * FROM people WHERE Name = {name} AND json_extract(data, \'$.{key}\')');
         $this->assertContains('name', $params);
         $this->assertContains('key', $params);
@@ -229,11 +228,11 @@ class SavedQueriesTest extends TestCase
         $this->loadFixture('basic_data.sql');
 
         $roDb = $this->db; // Use test DB as read-only stand-in
-        $stmt = executeQuery($roDb, 'SELECT Name FROM people WHERE Status = \'Active\' LIMIT 5', []);
+        $stmt = executeQuery($roDb, 'SELECT name FROM people WHERE status = \'Active\' LIMIT 5', []);
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results);
-        $this->assertArrayHasKey('Name', $results[0]);
+        $this->assertArrayHasKey('name', $results[0]);
     }
 
     public function testExecuteQueryWithParameters(): void
@@ -241,7 +240,7 @@ class SavedQueriesTest extends TestCase
         $this->loadFixture('basic_data.sql');
 
         $roDb = $this->db;
-        $stmt = executeQuery($roDb, 'SELECT Name FROM people WHERE Status = {status}', ['status' => 'Active']);
+        $stmt = executeQuery($roDb, 'SELECT name FROM people WHERE status = {status}', ['status' => 'Active']);
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results);
@@ -277,16 +276,30 @@ class SavedQueriesTest extends TestCase
         $this->loadFixture('basic_data.sql');
 
         $roDb = $this->db;
-        $stmt = executeQuery($roDb, 'SELECT IDIR, Name, Email FROM people LIMIT 2', []);
+        $stmt = executeQuery($roDb, 'SELECT idir, name, email FROM people LIMIT 2', []);
         $csv = generateCSVString($stmt);
 
         $this->assertNotEmpty($csv);
         // Check BOM
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         // Check header row
-        $this->assertStringContainsString('IDIR', $csv);
-        $this->assertStringContainsString('Name', $csv);
-        $this->assertStringContainsString('Email', $csv);
+        $this->assertStringContainsString('idir', $csv);
+        $this->assertStringContainsString('name', $csv);
+        $this->assertStringContainsString('email', $csv);
+    }
+
+    // ----- Read-Only Execution Tests -----
+
+    public function testReadOnlyConnectionRejectsWrite(): void
+    {
+        $this->loadFixture('basic_data.sql');
+
+        $roDb = new \PDO('sqlite:' . $this->dbPath);
+        $roDb->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $roDb->exec('PRAGMA query_only = ON');
+
+        $this->expectException(\PDOException::class);
+        $roDb->exec("INSERT INTO people (IDIR, Name, Status) VALUES ('HACK', 'Hacker', 'Active')");
     }
 
     // ----- Parameters JSON Storage Tests -----

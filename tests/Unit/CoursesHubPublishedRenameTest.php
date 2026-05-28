@@ -39,7 +39,7 @@ class CoursesHubPublishedRenameTest extends TestCase
 
     public function testInvalidValueIsRejected(): void
     {
-        $stmt = $this->db->prepare("INSERT INTO courses (CourseID, CourseName, hub_published) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO courses (course_id, course_name, hub_published) VALUES (?, ?, ?)");
 
         $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/CHECK constraint failed/i');

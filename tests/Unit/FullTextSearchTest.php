@@ -34,7 +34,7 @@ class FullTextSearchTest extends TestCase
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results);
-        $this->assertEquals('COURSE001', $results[0]['CourseID']);
+        $this->assertEquals('COURSE001', $results[0]['course_id']);
     }
 
     public function testFtsSearchByKeywords(): void
@@ -43,7 +43,7 @@ class FullTextSearchTest extends TestCase
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results);
-        $courseIds = array_column($results, 'CourseID');
+        $courseIds = array_column($results, 'course_id');
         $this->assertContains('COURSE002', $courseIds);
     }
 
@@ -58,67 +58,65 @@ class FullTextSearchTest extends TestCase
     public function testFtsUpdateTrigger(): void
     {
         // Update a course name
-        $this->db->exec("UPDATE courses SET CourseName = 'Updated Unique Name XYZ' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET course_name = 'Updated Unique Name XYZ' WHERE course_id = 'COURSE001'");
 
-        // FTS should reflect the update
         $stmt = $this->db->query("SELECT * FROM courses_fts WHERE courses_fts MATCH 'Unique Name XYZ'");
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results, 'FTS should reflect updated course name');
-        $this->assertEquals('COURSE001', $results[0]['CourseID']);
+        $this->assertEquals('COURSE001', $results[0]['course_id']);
     }
 
     public function testFtsUpdateTriggerHandlesCourseShortChanges(): void
     {
-        $this->db->exec("UPDATE courses SET CourseShort = 'LEAD-101' WHERE CourseID = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET course_short = 'LEAD-101' WHERE course_id = 'COURSE001'");
 
         $stmt = $this->db->query("SELECT * FROM courses_fts WHERE courses_fts MATCH '\"LEAD-101\"'");
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results, 'FTS should reflect updated course short names');
-        $this->assertEquals('COURSE001', $results[0]['CourseID']);
+        $this->assertEquals('COURSE001', $results[0]['course_id']);
     }
 
     public function testFtsDeleteTrigger(): void
     {
-        // First verify the course is in FTS via a join
         $stmt = $this->db->query("
-            SELECT c.CourseID FROM courses c
-            JOIN courses_fts fts ON c.CourseID = fts.CourseID
+            SELECT c.course_id FROM courses c
+            JOIN courses_fts fts ON c.course_id = fts.course_id
             WHERE courses_fts MATCH 'draft testing'
         ");
         $before = $stmt->fetchAll();
         $this->assertNotEmpty($before);
 
         // Delete the course
-        $this->db->exec("DELETE FROM courses WHERE CourseID = 'COURSE003'");
+        $this->db->exec("DELETE FROM courses WHERE course_id = 'COURSE003'");
 
         // Verify the course no longer exists in the courses table
-        $stmt = $this->db->prepare("SELECT COUNT(*) as cnt FROM courses WHERE CourseID = ?");
+        $stmt = $this->db->prepare("SELECT COUNT(*) as cnt FROM courses WHERE course_id = ?");
         $stmt->execute(['COURSE003']);
         $this->assertEquals(0, $stmt->fetch()['cnt'], 'Course should be deleted');
 
         // The FTS delete trigger fires, so the index entry is removed.
         // With external content FTS5, we verify via the source table instead
         // of querying FTS directly (which would error on missing content rows).
-        $stmt = $this->db->query("SELECT COUNT(*) as cnt FROM courses WHERE CourseID = 'COURSE003'");
+        $stmt = $this->db->query("SELECT COUNT(*) as cnt FROM courses WHERE course_id = 'COURSE003'");
         $this->assertEquals(0, $stmt->fetch()['cnt']);
     }
 
     public function testFtsJoinWithCoursesTable(): void
     {
         $stmt = $this->db->query("
-            SELECT c.CourseID, c.CourseName, c.Status
+            SELECT c.course_id, c.course_name, c.status
             FROM courses c
-            JOIN courses_fts fts ON c.CourseID = fts.CourseID
+            JOIN courses_fts fts ON c.course_id = fts.course_id
             WHERE courses_fts MATCH 'leadership'
-            AND c.Status = 'Active'
+            AND c.status = 'Active'
         ");
         $results = $stmt->fetchAll();
 
         $this->assertNotEmpty($results);
         foreach ($results as $result) {
-            $this->assertEquals('Active', $result['Status']);
+            $this->assertEquals('Active', $result['status']);
         }
     }
 }

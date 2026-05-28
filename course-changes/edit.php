@@ -15,10 +15,10 @@ if (!$id) {
 $stmt = $db->prepare("
     SELECT
         cc.*,
-        c.CourseName,
-        c.CourseID
+        c.course_name,
+        c.course_id
     FROM courses_changes cc
-    LEFT JOIN courses c ON cc.courseid = c.CourseID
+    LEFT JOIN courses c ON cc.courseid = c.course_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);
@@ -87,7 +87,7 @@ include __DIR__ . '/../includes/header.php';
                         // Get the authenticated user for the form
                         $authenticatedUser = getAuthenticatedUser();
                         $userData = getUserData($authenticatedUser);
-                        $currentUser = $userData ? $userData['Name'] : ($authenticatedUser ?: 'System');
+                        $currentUser = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
                         ?>
                         <input type="hidden" name="changed_by" value="<?= htmlspecialchars($currentUser) ?>">
 
@@ -95,9 +95,9 @@ include __DIR__ . '/../includes/header.php';
                         <div class="mb-3">
                             <label class="form-label">Course</label>
                             <div class="form-control-plaintext border rounded p-2 bg-body-secondary-subtle">
-                                <strong><?= htmlspecialchars($request['CourseName'] ?: 'Unknown Course') ?></strong>
-                                <?php if ($request['CourseID']) : ?>
-                                    <br><small class="text-body-secondary">ID: <?= htmlspecialchars($request['CourseID']) ?></small>
+                                <strong><?= htmlspecialchars($request['course_name'] ?: 'Unknown Course') ?></strong>
+                                <?php if ($request['course_id']) : ?>
+                                    <br><small class="text-body-secondary">ID: <?= htmlspecialchars($request['course_id']) ?></small>
                                 <?php endif; ?>
                             </div>
                         </div>

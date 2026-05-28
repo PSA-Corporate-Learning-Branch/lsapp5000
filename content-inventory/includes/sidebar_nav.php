@@ -57,6 +57,7 @@ $sources = CONTENT_INVENTORY_SOURCES;
     <a href="<?= $base ?>/content-inventory/files.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'files' ? 'active' : '' ?>">
         <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
     </a>
+    <?php if (isSuperUser()) : ?>
     <a href="<?= $base ?>/content-inventory/queue.php<?= $sourceQs ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $activePage === 'queue' ? 'active' : '' ?>">
         <span><i class="bi bi-inbox me-1" aria-hidden="true"></i> Deletion Queue</span>
         <?php if ($pendingQueueCount > 0) : ?>
@@ -65,4 +66,5 @@ $sources = CONTENT_INVENTORY_SOURCES;
             <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill"><?= $approvedQueueCount ?></span>
         <?php endif; ?>
     </a>
+    <?php endif; ?>
 </div>

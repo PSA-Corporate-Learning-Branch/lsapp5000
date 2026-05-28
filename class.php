@@ -15,7 +15,7 @@ if (!$classId) {
 }
 
 $authUser = getCurrentUser();
-$userIdir = $authUser['IDIR'] ?? '';
+$userIdir = $authUser['idir'] ?? '';
 $flashMessage = '';
 $flashType = '';
 
@@ -90,29 +90,29 @@ if ($flash) {
 $classStmt = $db->prepare("
     SELECT
         cl.*,
-        c.CourseName,
-        c.CourseShort,
-        c.CourseDescription,
-        c.Prerequisites,
-        c.ClassDays,
-        c.StartTime as CourseStartTime,
-        c.EndTime as CourseEndTime,
-        c.CHEFSFormID,
-        v.VenueName,
-        v.ContactName,
-        v.BusinessPhone,
-        v.Address,
-        v.City,
-        v.StateProvince,
-        v.ZIPPostal,
-        v.email as VenueEmail,
-        (SELECT GROUP_CONCAT(p.IDIR, ',')
+        c.course_name,
+        c.course_short,
+        c.course_description,
+        c.prerequisites,
+        c.class_days,
+        c.start_time AS course_start_time,
+        c.end_time AS course_end_time,
+        c.chefs_form_id,
+        v.venue_name AS venue_name_live,
+        v.contact_name,
+        v.business_phone,
+        v.address,
+        v.city,
+        v.state_province,
+        v.zip_postal,
+        v.email AS venue_email_live,
+        (SELECT GROUP_CONCAT(p.idir, ',')
            FROM classes_people cp JOIN people p ON p.id = cp.person_id
-           WHERE cp.ClassID = cl.ClassID AND cp.Role = 'Facilitator' AND cp.ended_at IS NULL) AS Facilitating
+           WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
     FROM classes cl
-    JOIN courses c ON cl.CourseID = c.CourseID
-    LEFT JOIN venues v ON cl.VenueID = v.VenueID
-    WHERE cl.ClassID = :id
+    JOIN courses c ON cl.course_id = c.course_id
+    LEFT JOIN venues v ON cl.venue_id = v.venue_id
+    WHERE cl.class_id = :id
 ");
 $classStmt->execute([':id' => $classId]);
 $class = $classStmt->fetch();
@@ -122,84 +122,86 @@ if (!$class) {
     exit;
 }
 
-// Get facilitators — the Facilitating field can contain space-separated IDIRs
+// Get facilitators — the facilitating field can contain space-separated IDIRs
 $facilitatorPeople = [];
-if (!empty($class['Facilitating'])) {
-    $facilIdirs = preg_split('/[\s,]+/', trim($class['Facilitating']));
+if (!empty($class['facilitating'])) {
+    $facilIdirs = preg_split('/[\s,]+/', trim($class['facilitating']));
     $facilIdirs = array_filter($facilIdirs);
     if (!empty($facilIdirs)) {
         $fpPlaceholders = implode(',', array_fill(0, count($facilIdirs), '?'));
-        $fpStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR IN ($fpPlaceholders)");
+        $fpStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE idir IN ($fpPlaceholders)");
         $fpStmt->execute($facilIdirs);
         $facilitatorPeople = $fpStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
 $assignedPeople = [];
-if (!empty($class['Assigned']) && $class['Assigned'] !== 'Unassigned') {
-    $assignedIdirs = array_filter(preg_split('/[\s,]+/', trim($class['Assigned'])));
-    if (!empty($assignedIdirs)) {
-        $apPlaceholders = implode(',', array_fill(0, count($assignedIdirs), '?'));
-        $apStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, Email, profile_image FROM people WHERE IDIR IN ($apPlaceholders)");
-        $apStmt->execute($assignedIdirs);
-        $assignedPeople = $apStmt->fetchAll(PDO::FETCH_ASSOC);
+if (!empty($class['assigned_person_id'])) {
+    $apStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE id = ?");
+    $apStmt->execute([$class['assigned_person_id']]);
+    $row = $apStmt->fetch(PDO::FETCH_ASSOC);
+    if ($row) {
+        $assignedPeople = [$row];
     }
 }
 
-// Look up requested by and modified by
+// Look up requested by and modified by via FK
 $requestedByPerson = null;
-if (!empty($class['RequestedBy'])) {
-    $rbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $rbStmt->execute([$class['RequestedBy']]);
+if (!empty($class['requested_by_person_id'])) {
+    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
+    $rbStmt->execute([$class['requested_by_person_id']]);
     $requestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $modifiedByPerson = null;
-if (!empty($class['ModifiedBy'])) {
-    $mbStmt = $db->prepare("SELECT IDIR, Name, preferred_name, last_name, Title, profile_image FROM people WHERE IDIR = ?");
-    $mbStmt->execute([$class['ModifiedBy']]);
+if (!empty($class['modified_by_person_id'])) {
+    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
+    $mbStmt->execute([$class['modified_by_person_id']]);
     $modifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
 
 // Other sessions with the same item code
 $otherSessions = [];
-if (!empty($class['ItemCode'])) {
+if (!empty($class['item_code'])) {
     $otherStmt = $db->prepare("
-        SELECT cl.ClassID, cl.StartDate, cl.EndDate, cl.Status, v.VenueName, v.City
+        SELECT cl.class_id, cl.start_date, cl.end_date, cl.status, v.venue_name, v.city
         FROM classes cl
-        LEFT JOIN venues v ON cl.VenueID = v.VenueID
-        WHERE cl.ItemCode = :itemCode AND cl.ClassID != :classId
-        ORDER BY cl.StartDate DESC
+        LEFT JOIN venues v ON cl.venue_id = v.venue_id
+        WHERE cl.item_code = :itemCode AND cl.class_id != :classId
+        ORDER BY cl.start_date DESC
     ");
-    $otherStmt->execute([':itemCode' => $class['ItemCode'], ':classId' => $classId]);
+    $otherStmt->execute([':itemCode' => $class['item_code'], ':classId' => $classId]);
     $otherSessions = $otherStmt->fetchAll();
 }
 
-// Get class changes/notes
+// Get class changes/notes (left-join people so requested_by/noted_by render as IDIR for back-compat)
 $changesStmt = $db->prepare("
-    SELECT *
-    FROM classes_changes
-    WHERE ClassID = :classId
-    ORDER BY DateRequested DESC
+    SELECT cc.*, rb.idir AS requested_by_idir, cb.idir AS completed_by_idir
+    FROM classes_changes cc
+    LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
+    LEFT JOIN people cb ON cb.id = cc.completed_by_person_id
+    WHERE cc.class_id = :classId
+    ORDER BY cc.date_requested DESC
 ");
 $changesStmt->execute([':classId' => $classId]);
 $changes = $changesStmt->fetchAll();
 
 $notesStmt = $db->prepare("
-    SELECT *
-    FROM classes_notes
-    WHERE ClassID = :classId
-    ORDER BY Date DESC
+    SELECT cn.*, nb.idir AS noted_by_idir, nb.name AS noted_by_name, nb.preferred_name AS noted_by_preferred_name, nb.last_name AS noted_by_last_name
+    FROM classes_notes cn
+    LEFT JOIN people nb ON nb.id = cn.noted_by_person_id
+    WHERE cn.class_id = :classId
+    ORDER BY cn.date DESC
 ");
 $notesStmt->execute([':classId' => $classId]);
 $notes = $notesStmt->fetchAll();
 
 // Separate pending and completed SRs
-$pendingChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') === 'Pending');
-$completedChanges = array_filter($changes, fn($c) => ($c['Status'] ?? '') !== 'Pending');
+$pendingChanges = array_filter($changes, fn($c) => ($c['status'] ?? '') === 'Pending');
+$completedChanges = array_filter($changes, fn($c) => ($c['status'] ?? '') !== 'Pending');
 
 // Is this class in the past?
-$isPast = !empty($class['EndDate']) && strtotime($class['EndDate']) < strtotime('today');
-$isCancelled = $class['Status'] === 'Inactive' || $class['Status'] === 'Cancelled';
-$classStatus = (string)($class['Status'] ?? '');
+$isPast = !empty($class['end_date']) && strtotime($class['end_date']) < strtotime('today');
+$isCancelled = $class['status'] === 'Inactive' || $class['status'] === 'Cancelled';
+$classStatus = (string)($class['status'] ?? '');
 
 // Status badge colour
 $statusColour = 'secondary';
@@ -237,28 +239,28 @@ if ($classStatus !== '' && $classStatus !== 'Active') {
 
 // Build survey form URL if the course has a CHEFS form
 $surveyFormUrl = null;
-if (!empty($class['CHEFSFormID'])) {
-    $surveyFormUrl = 'https://submit.digital.gov.bc.ca/app/form/submit?f=' . urlencode($class['CHEFSFormID'])
-        . '&classCode=' . urlencode($class['ItemCode'] ?? $classId);
+if (!empty($class['chefs_form_id'])) {
+    $surveyFormUrl = 'https://submit.digital.gov.bc.ca/app/form/submit?f=' . urlencode($class['chefs_form_id'])
+        . '&classCode=' . urlencode($class['item_code'] ?? $classId);
 }
 
 // Enrollment percentage
 $percentage = 0;
 $progressClass = 'bg-success';
-if ($class['MaxEnroll'] && $class['Enrolled']) {
-    $percentage = ($class['Enrolled'] / $class['MaxEnroll']) * 100;
+if ($class['max_enroll'] && $class['enrolled']) {
+    $percentage = ($class['enrolled'] / $class['max_enroll']) * 100;
     $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
 }
 
 // Check for survey responses for this class
 $classSurveyCount = 0;
 $classSurveyId = null;
-if (!empty($class['CHEFSFormID'])) {
+if (!empty($class['chefs_form_id'])) {
     try {
         require_once __DIR__ . '/includes/surveys_db.php';
         $svDb = getSurveysDb();
         $svStmt = $svDb->prepare("SELECT s.id, COUNT(r.id) as cnt FROM surveys s LEFT JOIN responses r ON r.survey_id = s.id AND r.class_code = ? WHERE s.form_id = ? GROUP BY s.id");
-        $svStmt->execute([$class['ItemCode'] ?? $classId, $class['CHEFSFormID']]);
+        $svStmt->execute([$class['item_code'] ?? $classId, $class['chefs_form_id']]);
         $svRow = $svStmt->fetch();
         if ($svRow) {
             $classSurveyId = $svRow['id'];
@@ -271,7 +273,7 @@ if (!empty($class['CHEFSFormID'])) {
 
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
-$page_title = htmlspecialchars($class['CourseName']) . ' — Class Details';
+$page_title = htmlspecialchars($class['course_name']) . ' — Class Details';
 include 'includes/header.php';
 ?>
     <div class="container-fluid">
@@ -294,20 +296,20 @@ include 'includes/header.php';
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span>Enrolled</span>
-                        <strong><?= $class['Enrolled'] ?? 0 ?> / <?= $class['MaxEnroll'] ?? 'N/A' ?></strong>
+                        <strong><?= $class['enrolled'] ?? 0 ?> / <?= $class['max_enroll'] ?? 'N/A' ?></strong>
                     </div>
-                    <?php if ($class['MaxEnroll'] && $class['Enrolled']) : ?>
+                    <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
                     <div class="progress mb-2" style="height: 6px;" role="progressbar"
-                         aria-label="Enrollment" aria-valuenow="<?= (int)$class['Enrolled'] ?>"
-                         aria-valuemin="0" aria-valuemax="<?= (int)$class['MaxEnroll'] ?>">
+                         aria-label="Enrollment" aria-valuenow="<?= (int)$class['enrolled'] ?>"
+                         aria-valuemin="0" aria-valuemax="<?= (int)$class['max_enroll'] ?>">
                         <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
                     </div>
                     <?php endif; ?>
                     <div class="row text-center g-2">
-                        <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['MinEnroll'] ?? 'N/A' ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Wait</small><br><strong class="<?= ($class['Waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['Waitlisted'] ?? 0 ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Rsrvd</small><br><strong><?= $class['ReservedSeats'] ?? 0 ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Pndg</small><br><strong><?= $class['PendingApproval'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['min_enroll'] ?? 'N/A' ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Wait</small><br><strong class="<?= ($class['waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['waitlisted'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Rsrvd</small><br><strong><?= $class['reserved_seats'] ?? 0 ?></strong></div>
+                        <div class="col-3"><small class="text-body-secondary">Pndg</small><br><strong><?= $class['pending_approval'] ?? 0 ?></strong></div>
                     </div>
                 </div>
 
@@ -315,34 +317,34 @@ include 'includes/header.php';
                 <div class="small mb-3" data-pf-anchor="class-details">
                     <table class="table table-sm table-borderless mb-0">
                         <tbody>
-                            <?php if ($class['Status']) : ?>
+                            <?php if ($class['status']) : ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Status</td>
-                                <td class="text-end pe-2"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['Status']) ?></span></td>
+                                <td class="text-end pe-2"><span class="badge bg-<?= $statusColour ?>"><?= htmlspecialchars($class['status']) ?></span></td>
                             </tr>
                             <?php endif; ?>
-                            <?php if ($class['ItemCode']) : ?>
+                            <?php if ($class['item_code']) : ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Item Code</td>
                                 <td class="text-end pe-2">
-                                    <code><?= htmlspecialchars($class['ItemCode']) ?></code>
-                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['ItemCode']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                    <code><?= htmlspecialchars($class['item_code']) ?></code>
+                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
                                 </td>
                             </tr>
                             <?php endif; ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Delivery</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'N/A') ?></td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['delivery_method'] ?? 'N/A') ?></td>
                             </tr>
                             <tr>
                                 <td class="text-body-secondary ps-2">Duration</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['CourseDays'] ?? $class['ClassDays'] ?? 'N/A') ?> day(s)</td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['course_days'] ?? $class['class_days'] ?? 'N/A') ?> day(s)</td>
                             </tr>
                             <tr>
                                 <td class="text-body-secondary ps-2">Time</td>
-                                <td class="text-end pe-2"><?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?></td>
+                                <td class="text-end pe-2"><?= htmlspecialchars($class['times'] ?? ($class['start_time'] . ' - ' . $class['end_time'])) ?></td>
                             </tr>
-                            <?php if ($class['Dedicated'] === 'Dedicated') : ?>
+                            <?php if ($class['dedicated'] === 'Dedicated') : ?>
                             <tr>
                                 <td class="text-body-secondary ps-2">Type</td>
                                 <td class="text-end pe-2"><span class="badge bg-warning text-dark">Dedicated</span></td>
@@ -362,10 +364,10 @@ include 'includes/header.php';
                 </h2>
 
                 <?php
-                $isActiveClass = $class['Status'] === 'Active';
-                $isRequestedClass = $class['Status'] === 'Requested';
+                $isActiveClass = $class['status'] === 'Active';
+                $isRequestedClass = $class['status'] === 'Requested';
                 ?>
-                <?php if ($class['Status'] !== 'Inactive') : ?>
+                <?php if ($class['status'] !== 'Inactive') : ?>
                 <details class="mb-2" id="sr-form-details">
                     <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
                     <div class="p-2 mt-2 border rounded">
@@ -443,16 +445,16 @@ include 'includes/header.php';
                 <?php foreach ($pendingChanges as $change) : ?>
                 <div class="mb-2 p-2 bg-warning-subtle rounded small">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
+                        <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
                         <small class="text-body-secondary">
-                            <?= $change['DateRequested'] ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                            <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
                         </small>
                     </div>
-                    <?php if (!empty($change['Scheduled'])) : ?>
-                    <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['Scheduled']) ?></small></div>
+                    <?php if (!empty($change['scheduled'])) : ?>
+                    <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['scheduled']) ?></small></div>
                     <?php endif; ?>
-                    <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></div>
-                    <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['RequestedBy'] ?? '') ?></div>
+                    <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
+                    <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['requested_by_idir'] ?? '') ?></div>
 
                     <?php if (isSuperUser()) : ?>
                     <div class="d-flex gap-1">
@@ -461,16 +463,16 @@ include 'includes/header.php';
                             <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="complete_sr">
-                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
-                                <label for="response-<?= htmlspecialchars($change['creqID']) ?>" class="visually-hidden">Response</label>
-                                <textarea name="Response" id="response-<?= htmlspecialchars($change['creqID']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
+                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                <label for="response-<?= htmlspecialchars($change['id']) ?>" class="visually-hidden">Response</label>
+                                <textarea name="Response" id="response-<?= htmlspecialchars($change['id']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
                                 <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
                             </form>
                         </details>
                         <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                             <input type="hidden" name="action" value="delete_sr">
-                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -486,26 +488,26 @@ include 'includes/header.php';
                     <?php foreach ($completedChanges as $change) : ?>
                     <div class="mb-2 p-2 bg-body-secondary rounded small mt-2">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong><?= htmlspecialchars($change['RequestType'] ?? 'Change') ?></strong>
+                            <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
                             <small class="text-body-secondary">
-                                <?= $change['DateRequested'] ? date('M j', strtotime($change['DateRequested'])) : '' ?>
+                                <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
                             </small>
                         </div>
-                        <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['Request'] ?? '')) ?></div>
-                        <?php if ($change['Response']) : ?>
+                        <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
+                        <?php if ($change['response']) : ?>
                         <div class="mt-1 p-1 bg-info-subtle rounded">
-                            <small><strong>Response:</strong> <?= htmlspecialchars($change['Response']) ?></small>
+                            <small><strong>Response:</strong> <?= htmlspecialchars($change['response']) ?></small>
                         </div>
                         <?php endif; ?>
                         <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                            Completed <?= $change['CompletedDate'] ? date('M j, Y', strtotime($change['CompletedDate'])) : '' ?>
-                            <?= $change['CompletedBy'] ? 'by ' . htmlspecialchars($change['CompletedBy']) : '' ?>
+                            Completed <?= $change['completed_date'] ? date('M j, Y', strtotime($change['completed_date'])) : '' ?>
+                            <?= $change['completed_by_idir'] ? 'by ' . htmlspecialchars($change['completed_by_idir']) : '' ?>
                         </div>
                         <?php if (isSuperUser()) : ?>
                         <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                             <input type="hidden" name="action" value="delete_sr">
-                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['creqID']) ?>">
+                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -516,7 +518,7 @@ include 'includes/header.php';
                 </details>
                 <?php endif; ?>
 
-                <?php if (count($changes) === 0 && $class['Status'] === 'Inactive') : ?>
+                <?php if (count($changes) === 0 && $class['status'] === 'Inactive') : ?>
                 <p class="text-body-secondary small mb-0">No service requests.</p>
                 <?php endif; ?>
                 </div><!-- /[data-pf-anchor="class-service-requests"] -->
@@ -529,12 +531,12 @@ include 'includes/header.php';
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
-                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['CourseID']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['CourseShort'] ?: $class['CourseName']) ?></a></li>
+                        <li class="breadcrumb-item"><a href="course.php?id=<?= urlencode($class['course_id']) ?>" class="text-decoration-none"><?= htmlspecialchars($class['course_short'] ?: $class['course_name']) ?></a></li>
                         <li class="breadcrumb-item active" aria-current="page">Class offering detail</li>
                     </ol>
                 </nav>
                 <div class="d-flex justify-content-between align-items-start mb-3">
-                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['CourseName']) ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
                     <?php if (isAdmin()) : ?>
                         <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
 Edit Class
@@ -550,7 +552,7 @@ Edit Class
                 <?php elseif ($isPast) : ?>
                 <div class="alert alert-secondary d-flex align-items-center mb-3 py-2" role="status">
                     <i class="bi bi-clock-history me-2 fs-5" aria-hidden="true"></i>
-                    <span>This class took place on <?= date('F j, Y', strtotime($class['StartDate'])) ?>.</span>
+                    <span>This class took place on <?= date('F j, Y', strtotime($class['start_date'])) ?>.</span>
                 </div>
                 <?php endif; ?>
 
@@ -561,23 +563,23 @@ Edit Class
                                 <i class="bi bi-calendar-event" aria-hidden="true"></i>
                             </div>
                             <div class="flex-grow-1">
-                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['DeliveryMethod'] ?? 'Class') ?> offering <?= $isPast ? 'on' : 'scheduled for' ?></div>
+                                <div class="text-body-secondary text-uppercase fw-semibold mb-1"><?= htmlspecialchars($class['delivery_method'] ?? 'Class') ?> offering <?= $isPast ? 'on' : 'scheduled for' ?></div>
                                 <h2 class="h4 mb-1">
-                                    <?= $class['StartDate'] ? date('l, F j, Y', strtotime($class['StartDate'])) : 'TBD' ?>
+                                    <?= $class['start_date'] ? date('l, F j, Y', strtotime($class['start_date'])) : 'TBD' ?>
                                 </h2>
-                                <?php if ($class['EndDate'] && $class['EndDate'] !== $class['StartDate']) : ?>
-                                    <div class="text-body-secondary mb-1">through <?= date('l, F j, Y', strtotime($class['EndDate'])) ?></div>
+                                <?php if ($class['end_date'] && $class['end_date'] !== $class['start_date']) : ?>
+                                    <div class="text-body-secondary mb-1">through <?= date('l, F j, Y', strtotime($class['end_date'])) ?></div>
                                 <?php endif; ?>
                                 <div class="fs-6 mt-2">
-                                    <?= htmlspecialchars($class['Times'] ?? ($class['StartTime'] . ' - ' . $class['EndTime'])) ?>
+                                    <?= htmlspecialchars($class['times'] ?? ($class['start_time'] . ' - ' . $class['end_time'])) ?>
                                 </div>
-                                <?php if ($class['WebinarLink'] || $surveyFormUrl) : ?>
+                                <?php if ($class['webinar_link'] || $surveyFormUrl) : ?>
                                 <div class="mt-3 d-flex flex-wrap gap-2">
-                                    <?php if ($class['WebinarLink']) : ?>
-                                    <a href="<?= htmlspecialchars($class['WebinarLink']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                    <?php if ($class['webinar_link']) : ?>
+                                    <a href="<?= htmlspecialchars($class['webinar_link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
                                         <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
                                     </a>
-                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['WebinarLink']) ?>" aria-label="Copy webinar link">
+                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['webinar_link']) ?>" aria-label="Copy webinar link">
                                         <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy Link
                                     </button>
                                     <?php endif; ?>
@@ -593,7 +595,7 @@ Edit Class
                                 <?php endif; ?>
                                 <?php if ($classSurveyCount > 0 && $classSurveyId) : ?>
                                 <div class="mt-3">
-                                    <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['CourseID']) ?>&tab=survey&sv_class=<?= urlencode($class['ItemCode'] ?? $classId) ?>" class="text-decoration-none">
+                                    <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['course_id']) ?>&tab=survey&sv_class=<?= urlencode($class['item_code'] ?? $classId) ?>" class="text-decoration-none">
                                         <i class="bi bi-bar-chart me-1" aria-hidden="true"></i><?= $classSurveyCount ?> survey response<?= $classSurveyCount !== 1 ? 's' : '' ?> — view report
                                     </a>
                                 </div>
@@ -603,24 +605,24 @@ Edit Class
                     </div>
                 </div>
 
-                <?php if ($class['VenueName']) : ?>
+                <?php if ($class['venue_name_live']) : ?>
                 <div class="mb-4 p-3 bg-body-tertiary rounded">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
-                    <div class="mb-1"><strong><?= htmlspecialchars($class['VenueName']) ?></strong></div>
-                    <?php if ($class['Address']) : ?>
+                    <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name_live']) ?></strong></div>
+                    <?php if ($class['address']) : ?>
                     <div class="text-body-secondary small mb-1">
-                        <?= htmlspecialchars($class['Address']) ?><br>
-                        <?= htmlspecialchars($class['City'] ?? '') ?>, <?= htmlspecialchars($class['StateProvince'] ?? '') ?> <?= htmlspecialchars($class['ZIPPostal'] ?? '') ?>
+                        <?= htmlspecialchars($class['address']) ?><br>
+                        <?= htmlspecialchars($class['city'] ?? '') ?>, <?= htmlspecialchars($class['state_province'] ?? '') ?> <?= htmlspecialchars($class['zip_postal'] ?? '') ?>
                     </div>
                     <?php endif; ?>
-                    <?php if ($class['ContactName']) : ?>
+                    <?php if ($class['contact_name']) : ?>
                     <div class="small mt-2">
-                        <?= htmlspecialchars($class['ContactName']) ?>
-                        <?php if ($class['BusinessPhone']) : ?>
-                        <br><?= htmlspecialchars($class['BusinessPhone']) ?>
+                        <?= htmlspecialchars($class['contact_name']) ?>
+                        <?php if ($class['business_phone']) : ?>
+                        <br><?= htmlspecialchars($class['business_phone']) ?>
                         <?php endif; ?>
-                        <?php if ($class['VenueEmail']) : ?>
-                        <br><a href="mailto:<?= htmlspecialchars($class['VenueEmail']) ?>"><?= htmlspecialchars($class['VenueEmail']) ?></a>
+                        <?php if ($class['venue_email_live']) : ?>
+                        <br><a href="mailto:<?= htmlspecialchars($class['venue_email_live']) ?>"><?= htmlspecialchars($class['venue_email_live']) ?></a>
                         <?php endif; ?>
                     </div>
                     <?php endif; ?>
@@ -631,7 +633,7 @@ Edit Class
                 // Load people list for add dropdowns (only if admin)
                 $peopleList = [];
                 if (isAdmin()) {
-                    $peopleList = $db->query("SELECT IDIR, Name, preferred_name, last_name FROM people WHERE Status = 'Active' ORDER BY Name")->fetchAll(PDO::FETCH_ASSOC);
+                    $peopleList = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
                 }
                 ?>
                 <div class="row g-3 mb-4">
@@ -641,21 +643,21 @@ Edit Class
                             <?php foreach ($facilitatorPeople as $fp) : ?>
                             <div class="d-flex align-items-center gap-3 mb-2">
                                 <?php if (!empty($fp['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($fp['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($fp['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                 <?php else : ?>
                                     <?= profilePlaceholder(displayName($fp), 40) ?>
                                 <?php endif; ?>
                                 <div class="flex-grow-1">
-                                    <a href="person.php?id=<?= urlencode($fp['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($fp)) ?></a>
-                                    <?php if ($fp['Title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($fp['Title']) ?></div>
+                                    <a href="person.php?id=<?= urlencode($fp['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($fp)) ?></a>
+                                    <?php if ($fp['title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($fp['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
                                 <?php if (isAdmin()) : ?>
                                 <form method="post" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="remove_facilitator">
-                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($fp['IDIR']) ?>">
+                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($fp['idir']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </form>
                                 <?php endif; ?>
@@ -671,7 +673,7 @@ Edit Class
                                 <select name="facilitator_idir" class="form-select form-select-sm" required aria-label="Select facilitator">
                                     <option value="">Add facilitator...</option>
                                     <?php foreach ($peopleList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
+                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add facilitator"><i class="bi bi-plus" aria-hidden="true"></i></button>
@@ -685,21 +687,21 @@ Edit Class
                             <?php foreach ($assignedPeople as $ap) : ?>
                             <div class="d-flex align-items-center gap-3 mb-2">
                                 <?php if (!empty($ap['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($ap['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($ap['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                 <?php else : ?>
                                     <?= profilePlaceholder(displayName($ap), 40) ?>
                                 <?php endif; ?>
                                 <div class="flex-grow-1">
-                                    <a href="person.php?id=<?= urlencode($ap['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($ap)) ?></a>
-                                    <?php if ($ap['Title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($ap['Title']) ?></div>
+                                    <a href="person.php?id=<?= urlencode($ap['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($ap)) ?></a>
+                                    <?php if ($ap['title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($ap['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
                                 <?php if (isAdmin()) : ?>
                                 <form method="post" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="remove_assigned">
-                                    <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['IDIR']) ?>">
+                                    <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['idir']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </form>
                                 <?php endif; ?>
@@ -715,7 +717,7 @@ Edit Class
                                 <select name="assigned_idir" class="form-select form-select-sm" required aria-label="Select administrator">
                                     <option value="">Add admin...</option>
                                     <?php foreach ($peopleList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['IDIR']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
+                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add administrator"><i class="bi bi-plus" aria-hidden="true"></i></button>
@@ -730,17 +732,17 @@ Edit Class
                     <?php if ($requestedByPerson) : ?>
                     <div class="<?= $modifiedByPerson ? 'col-md-6' : 'col' ?>">
                         <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['Requested']) ? ' ' . date('M j, Y', strtotime($class['Requested'])) : '' ?></div>
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['requested']) ? ' ' . date('M j, Y', strtotime($class['requested'])) : '' ?></div>
                             <div class="d-flex align-items-center gap-3">
                                 <?php if (!empty($requestedByPerson['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                 <?php else : ?>
                                     <?= profilePlaceholder(displayName($requestedByPerson), 40) ?>
                                 <?php endif; ?>
                                 <div>
-                                    <a href="person.php?id=<?= urlencode($requestedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($requestedByPerson)) ?></a>
-                                    <?php if ($requestedByPerson['Title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($requestedByPerson['Title']) ?></div>
+                                    <a href="person.php?id=<?= urlencode($requestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($requestedByPerson)) ?></a>
+                                    <?php if ($requestedByPerson['title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($requestedByPerson['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -750,17 +752,17 @@ Edit Class
                     <?php if ($modifiedByPerson) : ?>
                     <div class="<?= $requestedByPerson ? 'col-md-6' : 'col' ?>">
                         <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['Modified']) ? ' ' . date('M j, Y', strtotime($class['Modified'])) : '' ?></div>
+                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['modified']) ? ' ' . date('M j, Y', strtotime($class['modified'])) : '' ?></div>
                             <div class="d-flex align-items-center gap-3">
                                 <?php if (!empty($modifiedByPerson['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['IDIR']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                                 <?php else : ?>
                                     <?= profilePlaceholder(displayName($modifiedByPerson), 40) ?>
                                 <?php endif; ?>
                                 <div>
-                                    <a href="person.php?id=<?= urlencode($modifiedByPerson['IDIR']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($modifiedByPerson)) ?></a>
-                                    <?php if ($modifiedByPerson['Title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($modifiedByPerson['Title']) ?></div>
+                                    <a href="person.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($modifiedByPerson)) ?></a>
+                                    <?php if ($modifiedByPerson['title']) : ?>
+                                        <div class="text-body-secondary small"><?= htmlspecialchars($modifiedByPerson['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -775,21 +777,21 @@ Edit Class
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Other Sessions <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($otherSessions) ?></span></h2>
                     <div class="list-group list-group-flush small">
                         <?php foreach ($otherSessions as $other) :
-                            $otherStatusColor = match ($other['Status']) {
+                            $otherStatusColor = match ($other['status']) {
                                 'Active' => 'success',
                                 'Cancelled', 'Inactive' => 'danger',
                                 'Closed' => 'secondary',
                                 default => 'warning',
                             };
     ?>
-                        <a href="class.php?id=<?= urlencode($other['ClassID']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
+                        <a href="class.php?id=<?= urlencode($other['class_id']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
                             <div>
-                                <?= $other['StartDate'] ? date('M j, Y', strtotime($other['StartDate'])) : 'TBD' ?>
-                                <?php if ($other['VenueName'] || $other['City']) : ?>
-                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['City'] ?: $other['VenueName']) ?></span>
+                                <?= $other['start_date'] ? date('M j, Y', strtotime($other['start_date'])) : 'TBD' ?>
+                                <?php if ($other['venue_name'] || $other['city']) : ?>
+                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?></span>
                                 <?php endif; ?>
                             </div>
-                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['Status']) ?></span>
+                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['status']) ?></span>
                         </a>
                         <?php endforeach; ?>
                     </div>
@@ -853,21 +855,21 @@ Edit Class
                         <?php foreach ($notes as $note) : ?>
                         <div class="mb-2 p-2 bg-body-secondary rounded small">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <strong><?= htmlspecialchars($note['NotedBy'] ?: 'Note') ?></strong>
+                                <strong><?= htmlspecialchars($note['noted_by_idir'] ?: 'Note') ?></strong>
                                 <?php if (isAdmin()) : ?>
                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="delete_note">
-                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['creqID']) ?>">
+                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['id']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
                                 <?php endif; ?>
                             </div>
-                            <div class="text-body-secondary"><?= $parsedown->text($note['Note'] ?? '') ?></div>
+                            <div class="text-body-secondary"><?= $parsedown->text($note['note'] ?? '') ?></div>
                             <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                                <?= $note['Date'] ? date('M j, Y g:ia', strtotime($note['Date'])) : '' ?>
+                                <?= $note['date'] ? date('M j, Y g:ia', strtotime($note['date'])) : '' ?>
                             </div>
                         </div>
                         <?php endforeach; ?>

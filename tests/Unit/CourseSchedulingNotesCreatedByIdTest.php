@@ -34,7 +34,7 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
         $result = addCourseSchedulingNote($this->db, 'COURSE001', 'Pilot scheduling note', 'TEST001');
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT created_by_id FROM course_scheduling_notes WHERE Note = 'Pilot scheduling note'")->fetch();
+        $row = $this->db->query("SELECT created_by_id FROM course_scheduling_notes WHERE note = 'Pilot scheduling note'")->fetch();
         $this->assertSame(1, (int)$row['created_by_id']);
     }
 
@@ -75,7 +75,7 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
         $notes = listCourseSchedulingNotes($this->db, 'COURSE001');
         $found = null;
         foreach ($notes as $n) {
-            if ($n['Note'] === 'Author probe') {
+            if ($n['note'] === 'Author probe') {
                 $found = $n;
                 break;
             }
