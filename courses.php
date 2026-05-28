@@ -12,6 +12,8 @@ $audiences = $_GET['audiences'] ?? [];
 $delivery = $_GET['delivery'] ?? [];
 $status = $_GET['status'] ?? [];
 $hubInclude = $_GET['hub_include'] ?? '';
+$openAccess = $_GET['open_access'] ?? '';
+$persistent = $_GET['persistent'] ?? '';
 $partners = $_GET['partners'] ?? [];
 $platforms = $_GET['platforms'] ?? [];
 // Default to most recently added so new courses surface first; users can
@@ -118,7 +120,7 @@ if ($search) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, p.name as partner_name, bm25(courses_fts) as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, p.name as partner_name, bm25(courses_fts) as rank
                         FROM courses_fts fts
                         JOIN courses c ON c.course_id = fts.course_id
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
@@ -130,7 +132,7 @@ if ($search) {
                         SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, p.name as partner_name, -100 as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, p.name as partner_name, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -152,7 +154,7 @@ if ($search) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, p.name as partner_name, 0 as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, p.name as partner_name, 0 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -170,7 +172,7 @@ if ($search) {
     $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                            c.platform, c.learninghub_partner_id, c.status,
                            c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                           c.hub_published, p.name as partner_name, 0 as rank
+                           c.hub_published, c.open_access_optin, c.hub_persistent, p.name as partner_name, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -246,6 +248,16 @@ if (!empty($platforms)) {
 // Add HubInclude filter
 if ($hubInclude === 'yes') {
     $query .= " AND hub_published = 1";
+}
+
+// Add Open Access filter
+if ($openAccess === 'yes') {
+    $query .= " AND open_access_optin = 1";
+}
+
+// Add Persistent filter
+if ($persistent === 'yes') {
+    $query .= " AND hub_persistent = 1";
 }
 
 // Add sort order
@@ -366,7 +378,9 @@ $hasActiveFilters = !empty($search)
     || !empty($delivery)
     || !empty($partners)
     || !empty($platforms)
-    || $hubInclude === 'yes';
+    || $hubInclude === 'yes'
+    || $openAccess === 'yes'
+    || $persistent === 'yes';
 
 // Build partner ID→name lookup for active filter display
 $partnerNameLookup = [];
@@ -415,6 +429,16 @@ include 'includes/header.php';
                             <input class="form-check-input" type="checkbox" name="hub_include" value="yes"
                                    id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
                             <label class="form-check-label" for="hub_include">LearningHUB</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="open_access" value="yes"
+                                   id="open_access" <?= $openAccess === 'yes' ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="open_access">Open Access</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="persistent" value="yes"
+                                   id="persistent" <?= $persistent === 'yes' ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="persistent">Persistent</label>
                         </div>
                     </details>
 
@@ -536,6 +560,16 @@ include 'includes/header.php';
                     <?php if ($hubInclude === 'yes') : ?>
                         <a href="<?= htmlspecialchars(removeFilterUrl('hub_include')) ?>" class="btn btn-sm btn-outline-secondary">
                             LearningHUB &times;
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($openAccess === 'yes') : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('open_access')) ?>" class="btn btn-sm btn-outline-secondary">
+                            Open Access &times;
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($persistent === 'yes') : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('persistent')) ?>" class="btn btn-sm btn-outline-secondary">
+                            Persistent &times;
                         </a>
                     <?php endif; ?>
                     <?php foreach ($topics as $t) : ?>
