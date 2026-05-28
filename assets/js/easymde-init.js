@@ -91,14 +91,29 @@ function initEasyMDE(root) {
             }
         });
 
-        // Mark CodeMirror's internal hidden textareas as aria-hidden
-        // so axe-core does not flag them as unlabelled form elements.
+        // CodeMirror's input is an off-screen <textarea tabindex="0"> that
+        // carries the editor's keyboard focus. Give it an accessible name so
+        // axe-core's label rule passes, but keep it focusable and in the tab
+        // order. Hiding it (aria-hidden) or setting tabindex=-1 makes tabbing
+        // skip the editor entirely — a serious keyboard-navigation regression.
+        var label = textarea.id ? document.querySelector('label[for="' + textarea.id + '"]') : null;
+        var accessibleName = (label && label.textContent.trim())
+            || textarea.getAttribute('aria-label')
+            || textarea.getAttribute('placeholder')
+            || 'Markdown editor';
         var wrapper = editor.codemirror.getWrapperElement();
-        var hiddenTextareas = wrapper.querySelectorAll('textarea[tabindex="0"][style*="position: absolute"]');
-        hiddenTextareas.forEach(function (ta) {
-            ta.setAttribute('aria-hidden', 'true');
-            ta.setAttribute('tabindex', '-1');
+        wrapper.querySelectorAll('textarea[tabindex="0"][style*="position: absolute"]').forEach(function (ta) {
+            ta.setAttribute('aria-label', accessibleName);
         });
+
+        // Let Tab / Shift-Tab move focus instead of indenting, so the editor
+        // doesn't trap keyboard users (WCAG 2.1.2 No Keyboard Trap). Merge to
+        // keep EasyMDE's own key handlers (list continuation, etc.).
+        var cm = editor.codemirror;
+        cm.setOption('extraKeys', Object.assign({}, cm.getOption('extraKeys'), {
+            Tab: false,
+            'Shift-Tab': false
+        }));
 
         textarea._easymde = editor;
 
