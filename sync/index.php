@@ -104,13 +104,18 @@ $enrolmentSize = $enrolmentExists ? formatBytes(filesize($enrolmentCsvPath)) : '
 $enrolmentDate = $enrolmentExists ? date('Y-m-d H:i:s', filemtime($enrolmentCsvPath)) : 'N/A';
 
 // ── Recent sync runs ──────────────────────────────────────────────────
-$recentRuns = $db->query("
-    SELECT sync_id, started_at, completed_at, status,
-           new_courses, updated_courses, reactivated_courses, removed_from_hub
+$syncType = $activeTab === 'enrolment' ? 'enrolment' : 'course';
+$recentRunsStmt = $db->prepare("
+    SELECT sync_id, sync_type, started_at, completed_at, status,
+           new_courses, updated_courses, reactivated_courses, removed_from_hub,
+           classes_parsed, classes_updated
     FROM sync_runs
+    WHERE sync_type = ?
     ORDER BY started_at DESC
     LIMIT 5
-")->fetchAll(PDO::FETCH_ASSOC);
+");
+$recentRunsStmt->execute([$syncType]);
+$recentRuns = $recentRunsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -243,12 +248,18 @@ include __DIR__ . '/../includes/header.php';
     ?>
                 <span class="badge <?= $runStatusClass ?>"><?= htmlspecialchars(ucfirst($run['status'])) ?></span>
                 <span class="text-body-secondary"><?= htmlspecialchars($run['started_at']) ?></span>
-                    <?php
-                    $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
-                         + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
-                    if ($changes > 0) : ?>
+                    <?php if (($run['sync_type'] ?? 'course') === 'enrolment') :
+                        $parsed = (int)($run['classes_parsed'] ?? 0);
+                        $updated = (int)($run['classes_updated'] ?? 0);
+                    ?>
+                    <br><span class="text-body-secondary ms-4"><?= $parsed ?> parsed, <?= $updated ?> updated</span>
+                    <?php else :
+                        $changes = ($run['new_courses'] ?? 0) + ($run['updated_courses'] ?? 0)
+                             + ($run['reactivated_courses'] ?? 0) + ($run['removed_from_hub'] ?? 0);
+                        if ($changes > 0) : ?>
                     <br><span class="text-body-secondary ms-4"><?= $changes ?> change<?= $changes !== 1 ? 's' : '' ?></span>
-                    <?php endif; ?>
+                        <?php endif;
+                    endif; ?>
             </div>
                 <?php endforeach; ?>
             <?php endif; ?>

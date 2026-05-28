@@ -21,6 +21,7 @@ $syncRuns = $db->query("
            new_courses, updated_courses, reactivated_courses,
            unchanged_courses, removed_from_hub
     FROM sync_runs
+    WHERE sync_type = 'course'
     ORDER BY started_at DESC
     LIMIT 20
 ")->fetchAll();

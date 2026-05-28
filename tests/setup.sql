@@ -486,6 +486,7 @@ INSERT INTO teams (id, name, is_branch, sort_order, level3_branch, parent_team_i
 -- Sync logging tables
 CREATE TABLE IF NOT EXISTS sync_runs (
     sync_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_type TEXT NOT NULL DEFAULT 'course' CHECK(sync_type IN ('course', 'enrolment')),
     started_at DATETIME NOT NULL,
     completed_at DATETIME,
     status TEXT NOT NULL DEFAULT 'running',
@@ -496,6 +497,8 @@ CREATE TABLE IF NOT EXISTS sync_runs (
     reactivated_courses INTEGER DEFAULT 0,
     unchanged_courses INTEGER DEFAULT 0,
     removed_from_hub INTEGER DEFAULT 0,
+    classes_parsed INTEGER DEFAULT 0,
+    classes_updated INTEGER DEFAULT 0,
     error_message TEXT,
     log_file_path TEXT,
     created_at DATETIME DEFAULT (datetime('now', 'localtime'))

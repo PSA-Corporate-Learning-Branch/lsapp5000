@@ -151,6 +151,13 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 
 $db->exec('PRAGMA foreign_keys = ON');
 
+// Record this sync run
+$db->prepare("
+    INSERT INTO sync_runs (sync_type, started_at, status, classes_parsed)
+    VALUES ('enrolment', datetime('now', 'localtime'), 'running', ?)
+")->execute([count($classes)]);
+$syncRunId = $db->lastInsertId();
+
 $updateStmt = $db->prepare("
     UPDATE classes
     SET enrolled = ?, reserved_seats = ?, pending_approval = ?, waitlisted = ?, dropped = ?
@@ -239,6 +246,16 @@ if (empty($logLines)) {
 }
 
 file_put_contents($logFile, $logContent);
+
+// Complete the sync run record
+$db->prepare("
+    UPDATE sync_runs SET
+        completed_at = datetime('now', 'localtime'),
+        status = 'completed',
+        classes_updated = ?,
+        log_file_path = ?
+    WHERE sync_id = ?
+")->execute([$updatedCount, basename($logFile), $syncRunId]);
 
 echo "$updatedCount class(es) updated.\n";
 echo "Log written to $logFile\n";
