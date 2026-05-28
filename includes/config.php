@@ -132,6 +132,25 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
 }
 
 /**
+ * COURSES_PRIVATE_URL / COURSES_PUBLIC_URL: base URLs where published course
+ * repos are served. The private (IDIR-protected) and public hosts each symlink
+ * their /courses/ path at COURSES_PUBLISH_DIR's private/ and public/ subdirs.
+ *
+ * Override in config.local.php for production, e.g.:
+ *   define('COURSES_PRIVATE_URL', 'https://gww.bcpublicservice.gov.bc.ca/courses');
+ *   define('COURSES_PUBLIC_URL',  'https://learn.bcpublicservice.gov.bc.ca/courses');
+ *
+ * Left empty in dev; the dev router serves the private side under the app's
+ * own /courses/ path. Must NOT have a trailing slash.
+ */
+if (!defined('COURSES_PRIVATE_URL')) {
+    define('COURSES_PRIVATE_URL', '');
+}
+if (!defined('COURSES_PUBLIC_URL')) {
+    define('COURSES_PUBLIC_URL', '');
+}
+
+/**
  * PHP_CLI: Path to the CLI php binary, used when exec()-ing scripts.
  *
  * Defaults to PHP_BINARY, which works when the web server runs php.exe.
@@ -246,6 +265,28 @@ if (!defined('UPLOADS_DIR')) {
  */
 if (!defined('PUBLISH_DIR')) {
     define('PUBLISH_DIR', normalizePath(STORAGE_DIR . 'publish' . DIRECTORY_SEPARATOR));
+}
+
+/**
+ * COURSES_PUBLISH_DIR: Filesystem directory where course GitHub repo contents
+ * are deployed by the course publish service.
+ *
+ * Content is never cloned into a web-served folder directly. It is extracted
+ * into this data folder (below web root) under two siblings:
+ *   <COURSES_PUBLISH_DIR>private/<repo-slug>/   (IDIR-protected host)
+ *   <COURSES_PUBLISH_DIR>public/<repo-slug>/    (public host)
+ *
+ * In production, override in config.local.php to the data directory that the
+ * two host symlinks point at, e.g.:
+ *   define('COURSES_PUBLISH_DIR', 'E:/WebSites/lsapp-data/courses/');
+ * Then symlink each host's /courses/ at the matching subdir:
+ *   gww   .../courses/ -> <COURSES_PUBLISH_DIR>private/
+ *   learn .../courses/ -> <COURSES_PUBLISH_DIR>public/
+ *
+ * Must end with a trailing directory separator.
+ */
+if (!defined('COURSES_PUBLISH_DIR')) {
+    define('COURSES_PUBLISH_DIR', normalizePath(STORAGE_DIR . 'courses' . DIRECTORY_SEPARATOR));
 }
 
 /**
@@ -443,6 +484,8 @@ function initializeStorageDirectories(): array
         'uploads_course_changes' => UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR,
         'uploads_profile_images' => UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR,
         'cache_github' => STORAGE_DIR . 'cache' . DIRECTORY_SEPARATOR . 'github' . DIRECTORY_SEPARATOR,
+        'courses_private' => COURSES_PUBLISH_DIR . 'private' . DIRECTORY_SEPARATOR,
+        'courses_public' => COURSES_PUBLISH_DIR . 'public' . DIRECTORY_SEPARATOR,
     ];
 
     $results = [];

@@ -213,6 +213,9 @@ CREATE TABLE courses (
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
     revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
+    repo_publish_target TEXT CHECK(repo_publish_target IN ('private', 'public')),
+    repo_published_at TEXT,
+    repo_published_ref TEXT,
     FOREIGN KEY (learninghub_partner_id) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
@@ -1622,7 +1625,8 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'hub_persist_state', NEW.hub_persist_state,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                 'chefs_form_id', NEW.chefs_form_id,
-                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
+                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1656,7 +1660,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', OLD.hub_persist_state,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                     'chefs_form_id', OLD.chefs_form_id,
-                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
+                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                    'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)),
             json_patch(json_patch(
                 json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
                     'course_short', NEW.course_short, 'item_code', NEW.item_code,
@@ -1685,7 +1690,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', NEW.hub_persist_state,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                     'chefs_form_id', NEW.chefs_form_id,
-                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
+                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                    'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1718,7 +1724,8 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'hub_persist_state', OLD.hub_persist_state,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                 'chefs_form_id', OLD.chefs_form_id,
-                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
+                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)));
 END;
 
 -- classes (JSON keys are snake_case; historical audit_log rows written before
