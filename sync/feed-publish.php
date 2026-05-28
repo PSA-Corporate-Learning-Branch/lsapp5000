@@ -71,6 +71,7 @@ $courses = $db->query("
       AND c.hub_published = 1
       AND c.learninghub_partner_id IS NOT NULL
       AND (c.hub_expires_at IS NULL OR c.hub_expires_at = '' OR DATE(c.hub_expires_at) > DATE('now'))
+      AND (c.effective_date IS NULL OR c.effective_date = '' OR DATE(c.effective_date) IS NULL OR DATE(c.effective_date) <= DATE('now'))
     ORDER BY c.course_name
 ")->fetchAll();
 

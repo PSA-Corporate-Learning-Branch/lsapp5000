@@ -23,6 +23,14 @@ function validateCourseForm(array $data): array
     $max = (int)($data['max_enroll'] ?? 0);
     $errors = array_merge($errors, validateIntRange($min, $max, 'Minimum enrollment', 'Maximum enrollment'));
 
+    // A course can't go Active before its effective date.
+    if (($data['status'] ?? '') === 'Active') {
+        $pending = pendingEffectiveDate($data['effective_date'] ?? '');
+        if ($pending !== null) {
+            $errors[] = "Cannot set status to Active before the effective date ($pending).";
+        }
+    }
+
     return $errors;
 }
 
@@ -42,6 +50,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':course_short' => $data['course_short'],
         ':item_code' => $data['item_code'] ?: null,
         ':status' => $data['status'],
+        ':effective_date' => $data['effective_date'] ?: null,
         ':course_description' => $data['course_description'] ?: null,
         ':course_abstract' => $data['course_abstract'] ?: null,
         ':topic_id' => $data['topic_id'] ?: null,
@@ -84,6 +93,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 course_short = :course_short,
                 item_code = :item_code,
                 status = :status,
+                effective_date = :effective_date,
                 course_description = :course_description,
                 course_abstract = :course_abstract,
                 topic_id = :topic_id,
@@ -123,7 +133,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
 
         $stmt = $db->prepare("
             INSERT INTO courses (
-                course_id, status, course_name, course_short, item_code, course_description, course_abstract,
+                course_id, status, effective_date, course_name, course_short, item_code, course_description, course_abstract,
                 topic_id, audience_id, delivery_method_id,
                 keywords, platform, min_enroll, max_enroll, class_days,
                 start_time, end_time, hub_published, registration_link,
@@ -132,7 +142,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
                 course_model, is_moodle, requested, modified_at
             ) VALUES (
-                :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
+                :course_id, :status, :effective_date, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,
                 :keywords, :platform, :min_enroll, :max_enroll, :class_days,
                 :start_time, :end_time, :hub_published, :registration_link,

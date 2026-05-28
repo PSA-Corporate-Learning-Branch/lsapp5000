@@ -151,6 +151,45 @@ class FeedPublishTest extends TestCase
         $this->assertEquals(1, $count, 'Course with future expiration should stay on the feed');
     }
 
+    private function effectiveDateGateCount(string $courseId): int
+    {
+        return (int)$this->db->query("
+            SELECT COUNT(*) FROM courses
+            WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL
+              AND (effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))
+              AND course_id = '" . $courseId . "'
+        ")->fetchColumn();
+    }
+
+    public function testFutureEffectiveDateExcluded(): void
+    {
+        $future = date('Y-m-d', strtotime('+30 days'));
+        $this->insertFeedCourse('EFFFUT', 'Not Yet Effective', '1');
+        $this->db->prepare("UPDATE courses SET effective_date = ? WHERE course_id = 'EFFFUT'")
+            ->execute([$future]);
+
+        $this->assertEquals(0, $this->effectiveDateGateCount('EFFFUT'), 'Course with a future effective date should be excluded from the feed');
+    }
+
+    public function testPastEffectiveDateIncluded(): void
+    {
+        $past = date('Y-m-d', strtotime('-1 day'));
+        $this->insertFeedCourse('EFFPAST', 'Already Effective', '1');
+        $this->db->prepare("UPDATE courses SET effective_date = ? WHERE course_id = 'EFFPAST'")
+            ->execute([$past]);
+
+        $this->assertEquals(1, $this->effectiveDateGateCount('EFFPAST'), 'Course with a past effective date should stay on the feed');
+    }
+
+    public function testUnparseableEffectiveDateIncluded(): void
+    {
+        $this->insertFeedCourse('EFFJUNK', 'Legacy Free Text Date', '1');
+        $this->db->prepare("UPDATE courses SET effective_date = ? WHERE course_id = 'EFFJUNK'")
+            ->execute(['asap']);
+
+        $this->assertEquals(1, $this->effectiveDateGateCount('EFFJUNK'), 'Legacy unparseable effective date must not gate the course off the feed');
+    }
+
     // --- Registration URL logic ---
 
     public function testElmCourseGetsElmRegistrationUrl(): void

@@ -110,6 +110,26 @@ function docInfoIcon(string $docPath, string $label = 'View documentation'): str
         . '</a>';
 }
 
+/**
+ * If a course's effective date is a valid ISO (Y-m-d) date still in the future,
+ * return it; otherwise return null. Null covers empty values, today/past dates,
+ * and any legacy free-text that can't be parsed as a real date — i.e. "no
+ * pending-effective gate applies". Used to keep activation, HUB publishing, and
+ * the course-page banner consistent on what counts as "not yet effective".
+ */
+function pendingEffectiveDate(?string $effectiveDate): ?string
+{
+    $value = trim((string)$effectiveDate);
+    if ($value === '') {
+        return null;
+    }
+    $parsed = DateTime::createFromFormat('!Y-m-d', $value);
+    if (!$parsed || $parsed->format('Y-m-d') !== $value) {
+        return null;
+    }
+    return $parsed > new DateTime('today') ? $value : null;
+}
+
 function isSafeExternalUrl(string $url): bool
 {
     $url = trim($url);

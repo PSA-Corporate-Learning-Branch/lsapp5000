@@ -1144,6 +1144,16 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </ol>
                 </nav>
             </div>
+            <?php $pendingEffective = pendingEffectiveDate($course['effective_date'] ?? ''); ?>
+            <?php if ($pendingEffective !== null) : ?>
+                <div class="alert alert-warning d-flex align-items-center mb-3" role="alert">
+                    <i class="bi bi-calendar-event me-2 fs-5" aria-hidden="true"></i>
+                    <div>
+                        <strong>Not yet effective.</strong>
+                        This course becomes effective on <strong><?= htmlspecialchars($pendingEffective) ?></strong>. It can&rsquo;t be set Active and won&rsquo;t publish to the LearningHUB until then.
+                    </div>
+                </div>
+            <?php endif; ?>
             <div class="mb-2">
                 <?php
                 $statusBg = match ($course['status'] ?? '') {

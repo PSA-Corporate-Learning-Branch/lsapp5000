@@ -97,6 +97,12 @@ Admins can also edit `hub_published` directly via the course edit form, and part
 
 `hub_expires_at` is an optional date that controls when a course automatically drops off the HUB feed. It applies to **all** courses regardless of platform or persistence state — particularly useful for courses added by corporate partners through systems other than the PSA Learning System (ELM), which don't go through the ELM sync machinery. When the date has passed, the publisher's WHERE clause excludes the course; no special "no longer available" treatment is shown.
 
+### Not-yet-effective gate: `effective_date`
+
+`effective_date` is the date a course becomes live. The publisher excludes a course while its effective date is still in the future, so a course staged ahead of time won't appear on the HUB until the date arrives — even if it is Active and `hub_published = 1`. The same rule blocks setting a course to **Active** before its effective date on the edit form, and `course.php` shows a "Not yet effective" banner until the date passes.
+
+Only a valid ISO date (`YYYY-MM-DD`) in the future gates a course. Empty values, past dates, and legacy free-text (`DATE()` returns NULL) impose no gate — the WHERE clause is `(effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))`. The shared `pendingEffectiveDate()` helper (`includes/helpers.php`) is the single source of truth for "not yet effective" across activation, publishing, and the banner.
+
 ### Registration URL behaviour: `HubIncludeSync`
 
 `HubIncludeSync` controls how the **registration URL** is built for a feed item. It does **not** control whether the course appears.

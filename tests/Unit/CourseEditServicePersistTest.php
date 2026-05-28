@@ -19,6 +19,7 @@ class CourseEditServicePersistTest extends TestCase
             'course_name' => 'Test Course',
             'course_short' => 'TC',
             'status' => 'Active',
+            'effective_date' => '',
             'item_code' => '',
             'course_description' => '',
             'course_abstract' => '',

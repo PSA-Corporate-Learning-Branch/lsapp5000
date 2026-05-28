@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'course_short' => sanitizeText($_POST['course_short'] ?? ''),
         'item_code' => trim($_POST['item_code'] ?? ''),
         'status' => $_POST['status'] ?? '',
+        'effective_date' => trim($_POST['effective_date'] ?? ''),
         'course_description' => sanitizeText($_POST['course_description'] ?? ''),
         'course_abstract' => sanitizeText($_POST['course_abstract'] ?? ''),
         'topic_id' => $_POST['topic_id'] ?? '',
@@ -415,6 +416,12 @@ include 'includes/header.php';
                                                     <option value="In Development" <?= ($course['status'] ?? '') === 'In Development' ? 'selected' : '' ?>>In Development</option>
                                                     <option value="Retired" <?= ($course['status'] ?? '') === 'Retired' ? 'selected' : '' ?>>Retired</option>
                                                 </select>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label for="effective_date" class="form-label">Effective Date</label>
+                                                <input type="date" class="form-control" id="effective_date" name="effective_date"
+                                                       value="<?= htmlspecialchars($course['effective_date'] ?? '') ?>">
+                                                <div class="form-text small">A course can&rsquo;t be set Active before this date, and it won&rsquo;t publish to the LearningHUB until it passes.</div>
                                             </div>
                                         </div>
                                     </div>
