@@ -41,6 +41,7 @@ Assessment documents are organized by theme:
 - [ELM XML Import Plan](features-and-workflows/elm-xml-import-plan.md)
 - [Learning Inventory Content Indexing Plan](features-and-workflows/learning-inventory-content-indexing-plan.md)
 - [Learning Folder Report](features-and-workflows/learning_folder_report.md)
+- [Surveys Sub-App Assessment (2026-05-27)](features-and-workflows/surveys-subapp-assessment-2026-05-27.md)
 - [Vacation Calendar Subapp Assessment](features-and-workflows/vacation-calendar-subapp-assessment-2026-04-10.md)
 
 ## Operations and Infrastructure
