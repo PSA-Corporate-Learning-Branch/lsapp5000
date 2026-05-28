@@ -926,9 +926,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($hubPersist && !empty($course['hub_persist_state'])) : ?>
+                <?php if ($hubPersist && ($course['hub_persist_state'] ?? '') === 'inactive') : ?>
                     <div class="small text-body-secondary mt-1">
-                        Persist state: <span class="badge bg-warning-subtle text-warning-emphasis"><?= htmlspecialchars($course['hub_persist_state']) ?></span>
+                        <span class="badge bg-warning-subtle text-warning-emphasis">Retired</span>
+                        <span class="ms-1">Launch button replaced by the message below</span>
                     </div>
                 <?php endif; ?>
                 <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>

@@ -101,6 +101,19 @@ function initEasyMDE(root) {
         });
 
         textarea._easymde = editor;
+
+        // When initialized while hidden (e.g. inside a checkbox-toggled or
+        // collapsed container), CodeMirror paints with a collapsed height until
+        // refreshed. Refresh whenever the editor first becomes visible.
+        if (textarea.offsetParent === null && typeof IntersectionObserver !== 'undefined') {
+            new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        editor.codemirror.refresh();
+                    }
+                });
+            }).observe(editor.codemirror.getWrapperElement());
+        }
     });
 }
 
@@ -113,9 +126,13 @@ document.addEventListener('htmx:afterSettle', function () { initEasyMDE(); });
 // Sync EasyMDE → underlying textarea before the form is serialized.
 // Needed because EasyMDE inside a collapsed <details> can fail to mirror
 // its value back to the textarea, which leaves htmx/native submits empty.
+// Query the whole document and filter by form association (ta.form), so this
+// also covers textareas placed outside the <form> and linked via the form=
+// attribute — form.querySelectorAll would miss those.
 function syncEasyMDETextareas(form) {
     if (!form) return;
-    form.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
+    document.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
+        if (ta.form !== form) return;
         if (ta._easymde && typeof ta._easymde.codemirror !== 'undefined') {
             ta.value = ta._easymde.value();
         }
@@ -130,8 +147,8 @@ document.addEventListener('htmx:configRequest', function (e) {
     var form = e.detail.elt && e.detail.elt.closest ? e.detail.elt.closest('form') : null;
     syncEasyMDETextareas(form);
     if (form) {
-        form.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
-            if (ta.name) {
+        document.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
+            if (ta.form === form && ta.name) {
                 e.detail.parameters[ta.name] = ta.value;
             }
         });

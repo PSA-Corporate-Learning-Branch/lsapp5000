@@ -109,9 +109,23 @@ The legitimate use case is a course that should appear on the HUB but where the 
 
 A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by three columns:
 
-- **`hub_persistent`** — admin-set flag. `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent, it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`.
-- **`hub_persist_state`** — the live state of a persistent course. Set to `'inactive'` by Stage 2 when a persistent course drops out of ELM. Stage 3 emits this as `_persist_state` in the feed JSON, but **only when `hub_persistent = 1`** — so the column has meaningful values only on persistent courses.
-- **`hub_persist_message`** — admin-set text shown alongside a persisted course in place of a registration link. Stage 3 emits this as `_persist_message`, **only when `hub_persistent = 1`**.
+- **`hub_persistent`** — admin-set flag (the "Persist on HUB" checkbox on the course edit form). `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent, it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`.
+- **`hub_persist_state`** — `'active'` or `'inactive'` (the "Persist State" dropdown, labelled **Active** / **Retired** in the UI). Controls whether the HUB shows a working Launch button. Stage 2 flips it to `'inactive'` automatically when a persistent course drops out of ELM. Stage 3 emits it as `_persist_state` in the feed JSON, **only when `hub_persistent = 1`**.
+- **`hub_persist_message`** — admin-set text (the "Persist Message" field). Stage 3 emits it as `_persist_message`, **only when `hub_persistent = 1`**.
+
+#### What each combination does on the HUB
+
+| `hub_persistent` | `hub_persist_state` | `hub_persist_message` | Result on the HUB |
+|---|---|---|---|
+| `0` (off) | — | — | Normal course. If it drops from ELM, Stage 2 removes it from the HUB listing. |
+| `1` (on) | `active` | *(empty)* | Stays on the HUB with a working Launch button. No note. |
+| `1` (on) | `active` | *(text)* | Stays on the HUB with a working Launch button **plus an explanatory note**. Use this for a live course that needs a caveat (e.g. "Refreshed annually; next intake opens in January"). |
+| `1` (on) | `inactive` | *(text)* | Stays on the HUB but the **Launch button is replaced by the message** — a tombstone for a retired course (e.g. "This course has retired; see [new version]"). |
+| `1` (on) | `inactive` | *(empty)* | Discouraged: tombstone with no explanation. Always pair a Retired course with a message. |
+
+The intent split: **`hub_persistent`** is admin *intent* ("retain this course"), while **`hub_persist_state`** is current *status* ("is it still launchable?"). Stage 2 owns the status — it auto-retires a persistent course when ELM stops listing it — but an admin can also set the state manually for courses that never came through ELM.
+
+> **Theme caveat (as of this writing):** the live LearningHUB theme only renders `_persist_message` when `_persist_state` is `inactive`. The "active + message" combo above is supported by the feed and this app, but **the message will not appear on the HUB until the theme is updated** to render `persist_message` whenever it is present, independent of state. Tracked as a follow-up in the [`wp-learninghub-theme`](https://github.com/PSA-Corporate-Learning-Branch/wp-learninghub-theme) repo (`single-course.php` and `template-parts/course/single-course.php`). The `wp-learninghub-plugin` already writes both values to post meta.
 
 Note that `hub_expires_at` is **not** persist-specific — see "Auto-drop date" above. It applies to all courses regardless of persistence.
 

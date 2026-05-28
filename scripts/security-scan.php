@@ -108,9 +108,20 @@ foreach ($phpFiles as $file) {
     $rawContent = file_get_contents($file);
     $relativePath = str_replace($projectRoot . DIRECTORY_SEPARATOR, '', $file);
 
-    // Extract only PHP code blocks to avoid false positives from HTML text
-    preg_match_all('/<\?(?:php|=)(.*?)(?:\?>|\z)/si', $rawContent, $phpMatches);
-    $content = implode("\n", $phpMatches[1]);
+    // Extract only PHP code, dropping inline HTML, comments, and docblocks, so a
+    // function name mentioned in a comment or in markup doesn't trigger a false
+    // positive. The tokenizer also keeps matches out of unrelated string content.
+    $content = '';
+    foreach (@token_get_all($rawContent) as $token) {
+        if (is_array($token)) {
+            if (in_array($token[0], [T_COMMENT, T_DOC_COMMENT, T_INLINE_HTML, T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG], true)) {
+                continue;
+            }
+            $content .= $token[1];
+        } else {
+            $content .= $token;
+        }
+    }
 
     $isBackendScript = false;
     foreach ($execAllowedPrefixes as $prefix) {

@@ -44,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'learning_hub_partner' => $_POST['learning_hub_partner'] ?? '',
         'elm_course_id' => trim($_POST['elm_course_id'] ?? ''),
         'hub_include_persist' => $_POST['hub_include_persist'] ?? '',
+        'hub_persist_state' => $_POST['hub_persist_state'] ?? '',
         'hub_persist_message' => sanitizeText($_POST['hub_persist_message'] ?? ''),
         'course_model' => $_POST['course_model'] ?? 'catalog',
         'is_moodle' => $_POST['is_moodle'] ?? '',
@@ -282,23 +283,37 @@ include 'includes/header.php';
                            <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $elmLock ?>>
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
+                <?php if ($isElmCourse) : ?>
+                    <div class="form-text small mb-3">Locked because this is a PSA Learning System (ELM) course &mdash; the ELM sync controls whether it appears on the HUB. To remove it, make any active classes for this course inactive, or close it <strong>in ELM.</strong></div>
+                <?php endif; ?>
                 <!-- URL Slug: auto-generated, not user-editable -->
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['course_name_slug'] ?? '') ?>" form="course-form">
                 <style>.form-check:has(#hub_include_persist:not(:checked)) ~ .persist-message { display: none; }</style>
-                <div class="form-check mb-3">
+                <div class="form-check mb-1">
                     <input type="checkbox" class="form-check-input" id="hub_include_persist" name="hub_include_persist" value="1" form="course-form"
                            <?= (int)($course['hub_persistent'] ?? 0) === 1 ? 'checked' : '' ?>>
                     <label for="hub_include_persist" class="form-check-label small">Persist on HUB</label>
                 </div>
+                <div class="form-text small mb-3">Keep this course on the HUB even after it leaves the ELM feed, instead of dropping it.</div>
+                <div class="mb-3 persist-message">
+                    <label for="hub_persist_state" class="form-label small">Persist State</label>
+                    <select class="form-select form-select-sm" id="hub_persist_state" name="hub_persist_state" form="course-form">
+                        <option value="active" <?= ($course['hub_persist_state'] ?? 'active') !== 'inactive' ? 'selected' : '' ?>>Active &mdash; Launch button shown</option>
+                        <option value="inactive" <?= ($course['hub_persist_state'] ?? '') === 'inactive' ? 'selected' : '' ?>>Retired &mdash; Launch button replaced by the message</option>
+                    </select>
+                    <div class="form-text small"><strong>Active</strong> keeps the course launchable on the HUB. <strong>Retired</strong> hides the Launch button and shows the message below instead &mdash; use it when the course is no longer available, and always pair it with a message explaining why.</div>
+                </div>
                 <div class="mb-3 persist-message">
                     <label for="hub_persist_message" class="form-label small">Persist Message</label>
-                    <input type="text" class="form-control form-control-sm" id="hub_persist_message" name="hub_persist_message" form="course-form"
-                           value="<?= htmlspecialchars($course['hub_persist_message'] ?? '') ?>">
+                    <textarea class="form-control" id="hub_persist_message" name="hub_persist_message" form="course-form"
+                              rows="3" data-easymde data-easymde-min-height="120px"><?= htmlspecialchars($course['hub_persist_message'] ?? '') ?></textarea>
+                    <div class="form-text small">Supports Markdown. Shown to learners on the HUB &mdash; on an <strong>Active</strong> course it appears as a note alongside the Launch button; on a <strong>Retired</strong> course it replaces the Launch button.</div>
                 </div>
                 <div class="mb-3">
                     <label for="hub_expiration_date" class="form-label small">Expiration Date</label>
                     <input type="date" class="form-control form-control-sm" id="hub_expiration_date" name="hub_expiration_date" form="course-form"
                            value="<?= htmlspecialchars($course['hub_expires_at'] ?? '') ?>">
+                    <div class="form-text small">Course drops off the HUB on this date (not the day after). <strong>Overrides persistence</strong> &mdash; an expired course is removed entirely, with no Retired message shown.</div>
                 </div>
                 </div>
 

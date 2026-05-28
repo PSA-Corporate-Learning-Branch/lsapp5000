@@ -66,6 +66,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':learning_hub_partner' => $data['learning_hub_partner'] ?: null,
         ':elm_course_id' => $data['elm_course_id'] ?: null,
         ':hub_persistent' => !empty($data['hub_include_persist']) ? 1 : 0,
+        ':hub_persist_state' => !empty($data['hub_include_persist']) ? (($data['hub_persist_state'] ?? '') === 'inactive' ? 'inactive' : 'active') : null,
         ':hub_persist_message' => $data['hub_persist_message'] ?: null,
         ':course_model' => $data['course_model'] ?? 'catalog',
         ':is_moodle' => !empty($data['is_moodle']) ? 1 : 0,
@@ -107,6 +108,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 learninghub_partner_id = :learning_hub_partner,
                 elm_course_id = :elm_course_id,
                 hub_persistent = :hub_persistent,
+                hub_persist_state = :hub_persist_state,
                 hub_persist_message = :hub_persist_message,
                 course_model = :course_model,
                 is_moodle = :is_moodle,
@@ -127,7 +129,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 start_time, end_time, hub_published, registration_link,
                 repository_url, legacy_content_folder, legacy_content_source,
                 hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
-                learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
+                learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
                 course_model, is_moodle, requested, modified_at
             ) VALUES (
                 :course_id, :status, :course_name, :course_short, :item_code, :course_description, :course_abstract,
@@ -136,7 +138,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 :start_time, :end_time, :hub_published, :registration_link,
                 :repository_url, :legacy_content_folder, :legacy_content_source,
                 :hub_expires_at, :open_access_optin, :course_name_slug, :chefs_form_id,
-                :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_message,
+                :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_state, :hub_persist_message,
                 :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')
             )
         ");
