@@ -48,6 +48,7 @@ parameters:
         - '#Constant SYNC_LOGS_DIR not found#'
         - '#Constant SYNC_ARCHIVE_DIR not found#'
         - '#Constant UPLOADS_DIR not found#'
+        - '#Constant COURSES_PUBLISH_DIR not found#'
         - '#Constant DATA_DIR not found#'
         - '#Constant LEARNING_INVENTORY_DB_PATH not found#'
         - '#Constant LEARNING_INVENTORY_SCAN_ROOT not found#'

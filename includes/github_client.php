@@ -262,6 +262,68 @@ function parseGitHubRepoUrl(string $url): ?array
 }
 
 /**
+ * Download a repository as a zip archive (the GitHub /zipball endpoint).
+ *
+ * Returns the raw zip bytes, or null on failure. Unlike githubApiRequestRaw(),
+ * the body is binary and is NOT JSON-decoded. The zipball endpoint 302-redirects
+ * to codeload, so redirects are followed. Honours the test HTTP hook (which
+ * returns raw bytes, not JSON) so tests can supply a fixture zip.
+ *
+ * @param string      $owner Repository owner (org or user)
+ * @param string      $repo  Repository name
+ * @param string|null $ref   Branch/tag/sha, or null for the default branch
+ * @return string|null Raw zip bytes or null
+ */
+function githubDownloadRepoZip(string $owner, string $repo, ?string $ref = null): ?string
+{
+    githubLoadHttpHookFromEnvIfNeeded();
+    $hookInstalled = isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook']);
+
+    $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
+    if (!$config) {
+        return null;
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/zipball';
+    if ($ref !== null && $ref !== '') {
+        $endpoint .= '/' . rawurlencode($ref);
+    }
+    $url = 'https://api.github.com' . $endpoint;
+    $headers = [
+        'Authorization: Bearer ' . $config['token'],
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+        'User-Agent: LSApp/1.0',
+    ];
+
+    if ($hookInstalled) {
+        $result = ($GLOBALS['__github_http_hook'])('GET', $url, $headers, null);
+        $status = (int)($result['status'] ?? 0);
+        $body = $result['body'] ?? false;
+        $curlErr = (int)($result['curl_errno'] ?? 0);
+    } else {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_TIMEOUT => 60,
+        ]);
+        $body = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_errno($ch);
+        curl_close($ch);
+    }
+
+    if ($curlErr !== 0 || $body === false || !is_string($body) || $status < 200 || $status >= 300) {
+        app_log('error', "GitHub zipball download failed for $owner/$repo", ['status' => $status]);
+        return null;
+    }
+    return $body;
+}
+
+/**
  * Make an authenticated POST or PATCH request to the GitHub REST API.
  *
  * @param string $endpoint e.g. '/repos/owner/repo/issues'

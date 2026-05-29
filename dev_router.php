@@ -44,6 +44,7 @@ $appBasePath = '/lsapp';
 $hubBasePath = '/learninghub';
 $reviewBasePath = '/resource-review';
 $openAccessBasePath = '/openaccess';
+$coursesBasePath = '/courses';
 
 // Parse the request
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -84,6 +85,47 @@ if ($path === $appBasePath) {
     $activeBasePath = $openAccessBasePath;
     $filePath = substr($path, strlen($openAccessBasePath));
     $documentRoot = __DIR__ . '/openaccess';
+} elseif (strpos($path, $coursesBasePath . '/') === 0) {
+    // /courses/<slug>/... — published course repo contents. In production each
+    // host symlinks /courses/ at COURSES_PUBLISH_DIR's private/ or public/
+    // subdir. Dev has a single host, so the router serves whichever side the
+    // course was published to (private first, then public) under one path.
+    require_once __DIR__ . '/includes/config.php';
+    $rel = substr($path, strlen($coursesBasePath)); // e.g. /finance-foundations/index.html
+    $resolved = false;
+    foreach (['private', 'public'] as $side) {
+        $sideRoot = realpath(rtrim(COURSES_PUBLISH_DIR, '/\\') . '/' . $side);
+        if ($sideRoot === false) {
+            continue;
+        }
+        $candidate = $sideRoot . $rel;
+        if (is_dir($candidate)) {
+            $candidate = rtrim($candidate, '/') . '/index.html';
+        }
+        $real = realpath($candidate);
+        if ($real !== false && strpos($real, $sideRoot) === 0 && is_file($real)) {
+            $resolved = $real;
+            break;
+        }
+    }
+    if ($resolved === false) {
+        http_response_code(404);
+        echo '404 Not Found';
+        return true;
+    }
+    $courseMime = [
+        'html' => 'text/html', 'htm' => 'text/html', 'css' => 'text/css',
+        'js' => 'application/javascript', 'json' => 'application/json',
+        'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'ico' => 'image/x-icon',
+        'pdf' => 'application/pdf', 'woff' => 'font/woff', 'woff2' => 'font/woff2',
+        'ttf' => 'font/ttf', 'mp4' => 'video/mp4', 'webm' => 'video/webm',
+        'txt' => 'text/plain', 'xml' => 'application/xml',
+    ];
+    $courseExt = strtolower(pathinfo($resolved, PATHINFO_EXTENSION));
+    header('Content-Type: ' . ($courseMime[$courseExt] ?? 'application/octet-stream'));
+    readfile($resolved); // nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
+    return true;
 } elseif ($path === '/') {
     // Redirect root to /lsapp/
     header('Location: ' . $appBasePath . '/');

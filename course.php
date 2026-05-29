@@ -112,6 +112,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             break;
+        case 'sync_repo':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $result = publishCourseRepo($db, $courseId, $_POST['publish_target'] ?? '');
+            }
+            break;
+        case 'unpublish_repo':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $result = unpublishCourseRepo($db, $courseId);
+            }
+            break;
     }
 
     $noteMessage = $result['message'];
@@ -874,6 +886,67 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php else : ?>
                     <div class="small">
                         <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
+                    </div>
+                <?php endif; ?>
+
+                <?php
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $publishTarget = $course['repo_publish_target'] ?? '';
+                $publishSlug = coursePublishSlug($course['repository_url'] ?? '');
+                if (isAdmin() && in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null) :
+                    $targetLabel = $publishTarget === 'private' ? 'IDIR-protected' : 'Public';
+                    if ($publishTarget === 'private') {
+                        $siteBase = COURSES_PRIVATE_URL !== '' ? COURSES_PRIVATE_URL : ($base . '/courses');
+                    } else {
+                        $siteBase = COURSES_PUBLIC_URL;
+                    }
+                    $siteUrl = $siteBase !== '' ? rtrim($siteBase, '/') . '/' . rawurlencode($publishSlug) . '/' : '';
+                    ?>
+                    <div class="border-top mt-2 pt-2 small">
+                        <div class="text-body-secondary mb-1">
+                            Course site: <span class="badge text-bg-secondary-subtle"><?= htmlspecialchars($targetLabel) ?></span>
+                        </div>
+                        <?php if (!empty($course['repo_published_at'])) : ?>
+                            <div class="text-body-secondary mb-1">
+                                Last synced <?= htmlspecialchars($course['repo_published_at']) ?>
+                                <?php if (!empty($course['repo_published_ref'])) : ?>
+                                    (<code><?= htmlspecialchars($course['repo_published_ref']) ?></code>)
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($siteUrl !== '') : ?>
+                                <div class="mb-2">
+                                    <a href="<?= htmlspecialchars($siteUrl) ?>" target="_blank" rel="noopener" class="text-decoration-none">
+                                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View course site
+                                    </a>
+                                </div>
+                            <?php endif; ?>
+                        <?php else : ?>
+                            <div class="text-body-secondary mb-2">Not yet synced.</div>
+                        <?php endif; ?>
+                        <div class="d-flex flex-column gap-1">
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="sync_repo">
+                                <input type="hidden" name="publish_target" value="<?= htmlspecialchars($publishTarget) ?>">
+                                <button type="submit" class="btn btn-sm btn-primary w-100">
+                                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Sync repo
+                                </button>
+                            </form>
+                            <?php if (!empty($course['repo_published_at'])) : ?>
+                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                                      onsubmit="return confirm('Remove the published course site from both the private and public folders?');">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="unpublish_repo">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Unpublish
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php elseif (isAdmin() && $publishSlug !== null) : ?>
+                    <div class="border-top mt-2 pt-2 small text-body-secondary">
+                        Set a publish target in <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="text-decoration-none">course edit</a> to publish this repo as a course site.
                     </div>
                 <?php endif; ?>
             </div>
