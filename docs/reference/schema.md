@@ -138,6 +138,9 @@ Course definitions with LearningHUB publishing fields.
 | PathTeams | TEXT | |
 | isMoodle | TEXT | |
 | OpenAccessOptin | TEXT | |
+| repo_publish_target | TEXT | Course-site publish side. CHECK: `'private'`/`'public'`/NULL. See [Course Repo Publishing](../guides/course-repo-publishing.md). |
+| repo_published_at | TEXT | Timestamp of the last successful course-site publish (`datetime('now','localtime')`). |
+| repo_published_ref | TEXT | Short SHA of the published repo snapshot. |
 
 **Foreign keys:** LearningHubPartner -> partners(id), topic_id -> topics(id), audience_id -> audiences(id), delivery_method_id -> delivery_methods(id)
 

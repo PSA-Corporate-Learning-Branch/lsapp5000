@@ -893,7 +893,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 require_once __DIR__ . '/includes/course_publish_service.php';
                 $publishTarget = $course['repo_publish_target'] ?? '';
                 $publishSlug = coursePublishSlug($course['repository_url'] ?? '');
-                if (isAdmin() && in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null) :
+                $isPublished = in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null;
+                $targetLabel = '';
+                $siteUrl = '';
+                if ($isPublished) {
                     $targetLabel = $publishTarget === 'private' ? 'IDIR-protected' : 'Public';
                     if ($publishTarget === 'private') {
                         $siteBase = COURSES_PRIVATE_URL !== '' ? COURSES_PRIVATE_URL : ($base . '/courses');
@@ -901,25 +904,30 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         $siteBase = COURSES_PUBLIC_URL;
                     }
                     $siteUrl = $siteBase !== '' ? rtrim($siteBase, '/') . '/' . rawurlencode($publishSlug) . '/' : '';
-                    ?>
+                }
+                ?>
+                <?php /* Visible to all viewers when the course site is actually published and reachable */ ?>
+                <?php if ($isPublished && !empty($course['repo_published_at']) && $siteUrl !== '') : ?>
+                    <div class="mt-2">
+                        <a href="<?= htmlspecialchars($siteUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View published course site
+                        </a>
+                        <span class="badge text-bg-secondary-subtle ms-1"><?= htmlspecialchars($targetLabel) ?></span>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (isAdmin() && $isPublished) : ?>
                     <div class="border-top mt-2 pt-2 small">
                         <div class="text-body-secondary mb-1">
                             Course site: <span class="badge text-bg-secondary-subtle"><?= htmlspecialchars($targetLabel) ?></span>
                         </div>
                         <?php if (!empty($course['repo_published_at'])) : ?>
-                            <div class="text-body-secondary mb-1">
+                            <div class="text-body-secondary mb-2">
                                 Last synced <?= htmlspecialchars($course['repo_published_at']) ?>
                                 <?php if (!empty($course['repo_published_ref'])) : ?>
                                     (<code><?= htmlspecialchars($course['repo_published_ref']) ?></code>)
                                 <?php endif; ?>
                             </div>
-                            <?php if ($siteUrl !== '') : ?>
-                                <div class="mb-2">
-                                    <a href="<?= htmlspecialchars($siteUrl) ?>" target="_blank" rel="noopener" class="text-decoration-none">
-                                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View course site
-                                    </a>
-                                </div>
-                            <?php endif; ?>
                         <?php else : ?>
                             <div class="text-body-secondary mb-2">Not yet synced.</div>
                         <?php endif; ?>

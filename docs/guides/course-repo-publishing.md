@@ -1,0 +1,143 @@
+# Course Repo Publishing (GitHub course sites)
+
+LSApp can publish a course's GitHub repository as a browsable **course site**,
+served either from the **IDIR-protected (private)** host or the **public** host.
+This is the mechanism behind the "Course site" panel on a course's detail page.
+
+- **Audience:** Admins (`role_level >= 1`) operate it; Super/DevOps set up the
+  production hosting once.
+- **Service:** `includes/course_publish_service.php`
+- **Related:** [Data Sync](data-sync.md) (separate — that's the ELM/feed sync),
+  [Production Deployment §8](../development/production-deployment.md),
+  [Windows environment config](../development/windows-environment-config.md).
+
+## What it does
+
+Given a course whose **Repository URL** points at a GitHub repo, publishing
+deploys the repo's current contents to a data folder **below web root**, which a
+web host then serves through a directory junction. The course detail page shows a
+"View course site" link, the last-synced timestamp, and the published ref.
+
+A course is published to **exactly one side at a time** — private *or* public.
+Switching sides moves the content and removes the old copy.
+
+## How it works (technical)
+
+1. **Download, not clone.** The service pulls the repo as a zip via the GitHub
+   archive (zipball) API using `githubDownloadRepoZip()` in
+   `includes/github_client.php`, reusing the encrypted GitHub token configured at
+   **Settings → GitHub API**. There is **no shell `git`**.
+2. **Extract in PHP.** `extractRepoZip()` unzips with `ZipArchive`, stripping
+   GitHub's `{owner}-{repo}-{sha}/` wrapper directory. Entries that would escape
+   the destination (path traversal, `..`, absolute paths) are skipped.
+3. **Atomic-ish swap.** Content is extracted to a hidden `.stage-…` folder, then
+   `rename()`d into place; any existing copy is moved aside to `.old-…` and
+   removed only after the new copy lands, so a failed publish leaves the old site
+   intact.
+4. **One-or-the-other.** After a successful publish, the opposite side's folder
+   for that slug is removed (`removeCoursePublishDir()`), guarded so it can never
+   delete anything outside the publish base directory.
+5. **State recorded.** `courses.repo_publish_target`, `repo_published_at`, and
+   `repo_published_ref` (short SHA, derived from the wrapper dir) are updated.
+
+### Folder layout
+
+`COURSES_PUBLISH_DIR` defaults to `<STORAGE_DIR>\courses\` (no override needed):
+
+```
+<STORAGE_DIR>\courses\
+  ├─ private\<repo-slug>\    served by the IDIR-protected host
+  └─ public\<repo-slug>\     served by the public host
+```
+
+The **slug** is the GitHub repo name and must match `^[A-Za-z0-9._-]+$`; URLs
+that don't parse to a clean owner/repo are rejected.
+
+## Admin workflow
+
+1. **Set the Repository URL** on the course (`course_edit.php`) — a GitHub repo
+   URL. The "Publish course site" dropdown is disabled until a repo URL exists.
+2. **Choose a target** in the **Publish course site** dropdown:
+   *Not published* / *IDIR-protected (private)* / *Public*. Saving the course
+   stores the choice (`repo_publish_target`) but does **not** deploy anything yet.
+3. **Sync** from the course detail page (`course.php`): the **Course site** panel
+   shows a **Sync repo** button. Clicking it downloads and deploys the repo to the
+   chosen side, then shows the last-synced time, ref, and a **View course site**
+   link.
+4. **Re-sync** any time to pull the latest repo contents (the button repeats
+   step 3).
+5. **Unpublish** removes the deployed content from **both** sides and clears the
+   publish state (confirmation prompted).
+
+All four actions require admin; the publish/unpublish POST handlers in
+`course.php` (`action=sync_repo` / `unpublish_repo`) re-check `isAdmin()`.
+
+## Configuration
+
+| Key | Purpose | Notes |
+|-----|---------|-------|
+| `STORAGE_DIR` | Drives `COURSES_PUBLISH_DIR` (`<STORAGE_DIR>\courses\`) | Required; already set app-wide |
+| `COURSES_PRIVATE_URL` | Base URL of the IDIR host's `/courses` | Optional — falls back to `APP_BASE_PATH . '/courses'` (same host) when empty |
+| `COURSES_PUBLIC_URL` | Base URL of the public host's `/courses` | **Required for public publishing** — no fallback; empty ⇒ public course-site links aren't rendered |
+
+These resolve from environment variables or `config.local.php`; env vars are
+preferred on Windows — see
+[Windows environment config](../development/windows-environment-config.md).
+Neither URL takes a trailing slash.
+
+The private side works with `COURSES_PRIVATE_URL` unset **only if** the app is
+served at the site root (`APP_BASE_PATH = ''`), so the fallback `/courses/...`
+resolves through the junction. If the app is served under a path (e.g. `/lsapp`),
+set `COURSES_PRIVATE_URL` explicitly.
+
+## Production setup (once)
+
+See [Production Deployment §8](../development/production-deployment.md) for the
+full sequence. In brief:
+
+1. **Migration** — `php tools/migrate_course_repo_publish.php` adds the three
+   `courses` columns and recreates the courses audit triggers.
+2. **Create the publish targets:**
+   ```powershell
+   New-Item -ItemType Directory -Force -Path `
+     "E:\WebSites\keplerlms-data\storage\courses\private", `
+     "E:\WebSites\keplerlms-data\storage\courses\public"
+   ```
+3. **Junction each host's `wwwroot\courses`** at the matching subdir (same-volume
+   junction, no symlink privilege needed):
+   ```powershell
+   # Intranet / IDIR host -> private
+   New-Item -ItemType Junction `
+     -Path   "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\courses" `
+     -Target "E:\WebSites\keplerlms-data\storage\courses\private"
+
+   # Public / NonSSO host -> public
+   New-Item -ItemType Junction `
+     -Path   "E:\WebSites\NonSSOLearning\courses" `
+     -Target "E:\WebSites\keplerlms-data\storage\courses\public"
+   ```
+   > ⚠️ Point each junction at the `private`/`public` **subdir**, never at the
+   > storage root — linking `wwwroot\courses` to `<STORAGE_DIR>` would expose the
+   > SQLite databases, logs, and encryption-key file over the web.
+4. **Set `COURSES_PUBLIC_URL`** (and `COURSES_PRIVATE_URL` if the app isn't at the
+   site root). The GitHub token must already be configured at Settings → GitHub
+   API for downloads to work.
+
+## Security notes
+
+- Content is never cloned into a web-served folder directly — it lands in a data
+  dir below web root and is exposed only through the `private`/`public` junctions.
+- Zip extraction rejects path-traversal entries; deletion is confined to the
+  publish base directory via `realpath()` prefix checks.
+- The private host must enforce IDIR auth; the public junction must only ever
+  point at the `public` subtree.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---------|--------------|
+| "Could not download the repository archive from GitHub." | GitHub token missing/invalid at Settings → GitHub API, or repo not reachable by the token |
+| "Could not parse a GitHub repository from the URL." | Repository URL isn't a clean GitHub `owner/repo`; slug must match `^[A-Za-z0-9._-]+$` |
+| Public course shows no "View course site" link | `COURSES_PUBLIC_URL` is unset (by design — set it) |
+| Private link 404s | App is served under a path but `COURSES_PRIVATE_URL` unset, or the junction is missing/points at the wrong subdir |
+| Link points at the right URL but 404s | `wwwroot\courses` junction missing, or pointing at the storage root instead of `…\courses\private` / `…\public` |

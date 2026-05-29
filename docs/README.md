@@ -10,6 +10,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |-------|-------------|
 | [Administrator Guide](guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
 | [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
+| [Course Repo Publishing](guides/course-repo-publishing.md) | Publish a course's GitHub repo as a private/public course site — workflow, config, junctions |
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
 | [Course Team Roles](guides/course-team-roles.md) | Per-course team membership, role catalog, importance levels, dashboard, lifecycle |
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
@@ -59,6 +60,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Development (Native)](development/development-native.md) | Developers | Local PHP dev setup without containers |
 | [Deployment](development/deployment.md) | DevOps, sysadmins | Container, IIS, Apache, and Nginx deployment instructions |
 | [Production Deployment](development/production-deployment.md) | DevOps, sysadmins | Production-specific deployment and operational guidance |
+| [Windows Environment Config](development/windows-environment-config.md) | DevOps, sysadmins | Managing config via machine env vars / FastCGI instead of config.local.php |
 | [CI/CD & Developer Tooling](development/ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
 | [Testing](development/testing.md) | Developers | PHPUnit setup, running tests, test structure |
 | [Migration Runbook](development/migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |

@@ -71,7 +71,7 @@ The application follows a traditional PHP architecture with direct database quer
 Individual PHP files in root directory. Key patterns:
 - **Dashboard** (`index.php`): Widget cards, search bar, leaderboards, upcoming classes
 - **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues.php`): Standard sidebar+filters layout with tables
-- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners. `partner_view.php` shows courses grouped by platform.
+- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners, and a "Course site" panel for publishing/syncing a course's GitHub repo (see [Course Repo Publishing guide](docs/guides/course-repo-publishing.md)). `partner_view.php` shows courses grouped by platform.
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
 - **Search** (`search.php`): Global FTS5 across courses, people, and classes
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
@@ -112,7 +112,8 @@ Standalone directories with own auth/header/footer:
 - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
 - `flash.php`: Flash message helpers — `setFlash()`, `getFlash()`, `redirectWithFlash()`
 - `helpers.php`: Utility functions auto-loaded via config — `classLocation()`, `shortName()`
-- `github_client.php`: GitHub API client for repo stats, docs sync, org info
+- `github_client.php`: GitHub API client for repo stats, docs sync, org info, repo zip download (`githubDownloadRepoZip`)
+- `course_publish_service.php`: Course repo publishing — downloads a course's GitHub repo (zipball) and deploys it to `<COURSES_PUBLISH_DIR>{private,public}/<slug>/` for serving via host junctions. See [Course Repo Publishing guide](docs/guides/course-repo-publishing.md).
 - `import_verifier.php`: Data import cross-validation and constraint checking
 - `logger.php`: File-based logging to `storage/logs/`
 - `newsletter_db.php`: Separate PDO connection to newsletter SQLite database
@@ -143,7 +144,7 @@ Standalone directories with own auth/header/footer:
 
 The SQLite database schema is defined in `database/schema.sql`. Main table groups:
 
-- **Core**: `people`, `venues`, `courses`, `classes`, `courses_people`, `courses_notes`, `courses_links`
+- **Core**: `people`, `venues`, `courses` (incl. `repo_publish_target`/`repo_published_at`/`repo_published_ref` for course-site publishing), `classes`, `courses_people`, `courses_notes`, `courses_links`
 - **Taxonomies**: `topics`, `audiences`, `delivery_methods`, `link_types` (each with `description`, `slug`, `display_order`)
 - **Partners/platforms**: `partners`, `partner_aliases`, `partner_contacts`, `platforms`, `development_partners`, `courses_development_partners`
 - **Teams/functions**: `teams` (with `level3_branch`, `parent_team_id`), `functions`, `functions_people`, `functions_teams`
@@ -270,6 +271,7 @@ Existing service files and their scope:
 | `includes/course_service.php` | Course notes, links, team members (CRUD + ownership) |
 | `includes/class_service.php` | Service requests, class notes, facilitator/assigned lists |
 | `includes/course_edit_service.php` | Course form validation (`validateCourseForm`) and persistence (`saveCourse`) |
+| `includes/course_publish_service.php` | Course repo publishing — download/extract GitHub repo zip, deploy to private/public publish dirs, publish/unpublish state |
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
 | `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |
