@@ -136,7 +136,9 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
  * repos are served. The private (IDIR-protected) and public hosts each symlink
  * their /courses/ path at COURSES_PUBLISH_DIR's private/ and public/ subdirs.
  *
- * Override in config.local.php for production, e.g.:
+ * Set via the COURSES_PRIVATE_URL / COURSES_PUBLIC_URL environment variables in
+ * production (e.g. the IIS FastCGI environment collection), or override in
+ * config.local.php, e.g.:
  *   define('COURSES_PRIVATE_URL', 'https://gww.bcpublicservice.gov.bc.ca/courses');
  *   define('COURSES_PUBLIC_URL',  'https://learn.bcpublicservice.gov.bc.ca/courses');
  *
@@ -144,10 +146,12 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
  * own /courses/ path. Must NOT have a trailing slash.
  */
 if (!defined('COURSES_PRIVATE_URL')) {
-    define('COURSES_PRIVATE_URL', '');
+    $envCoursesPrivateUrl = getenv('COURSES_PRIVATE_URL');
+    define('COURSES_PRIVATE_URL', $envCoursesPrivateUrl ? rtrim($envCoursesPrivateUrl, '/') : '');
 }
 if (!defined('COURSES_PUBLIC_URL')) {
-    define('COURSES_PUBLIC_URL', '');
+    $envCoursesPublicUrl = getenv('COURSES_PUBLIC_URL');
+    define('COURSES_PUBLIC_URL', $envCoursesPublicUrl ? rtrim($envCoursesPublicUrl, '/') : '');
 }
 
 /**
