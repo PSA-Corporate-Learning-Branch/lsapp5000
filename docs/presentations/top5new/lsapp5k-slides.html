@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LSApp 5000</title>
+
+<!--
+  ============================================================================
+  Generated from lsapp5k-slides.md
+  ----------------------------------------------------------------------------
+  - Slides are separated by "--" in the source markdown.
+  - Speaking notes (text in parentheses) are kept here as HTML comments only,
+    so they're preserved for the presenter but never shown on the slide.
+  - Screenshots live alongside this file, prefixed by feature number:
+        5-* feedback   6-* docs   7-* email   8-* dashboard   9-* inventory
+
+  NAVIGATION
+     - Slides: on-screen Prev/Next pills, or Page Up/Down / Up/Down arrow keys.
+     - Carousel within a slide: LEFT / RIGHT arrow keys, the numbered dots,
+       or swipe/scroll sideways.
+
+  One self-contained file. Layout, slide navigation and the carousel all work
+  with CSS alone (scroll-snap + anchor links). The ONLY script maps Left/Right
+  arrow keys to the carousel of the slide on screen; with JS off, dots and
+  swipe still work.
+  ============================================================================
+-->
+
+<style>
+  :root {
+    --stage: #0d1620;        /* dark stage so screenshots pop */
+    --panel: #14212e;
+    --ink: #e7eef5;
+    --muted: #9fb0c0;
+    --accent: #6fb1e6;
+    --accent-soft: rgba(111,177,230,.14);
+    --border: #2a3c4d;
+    --placeholder-bg: #18293a;
+    --maxw: 1600px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--stage);
+    overflow: hidden;
+  }
+
+  /* ---- Deck: full-screen vertical scroll-snap ---- */
+  .deck {
+    height: 100vh;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+  }
+
+  .slide {
+    position: relative;
+    height: 100vh;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(1rem, 2.5vh, 2rem) clamp(1rem, 3vw, 3rem) clamp(3.5rem, 7vh, 4.5rem);
+  }
+
+  /* ---- Compact header strip (text stays out of the way) ---- */
+  .head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    padding-bottom: clamp(.6rem, 1.5vh, 1rem);
+    max-width: var(--maxw);
+    width: 100%;
+    margin: 0 auto;
+  }
+  .eyebrow {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: .3rem .7rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .head h2 {
+    font-size: clamp(1.25rem, 2.6vw, 2rem);
+    line-height: 1.1;
+    margin: 0;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+  }
+  .head .blurb {
+    font-size: clamp(.9rem, 1.4vw, 1.05rem);
+    color: var(--muted);
+    margin: 0;
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .head .blurb strong { color: var(--ink); }
+  .feature-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1.9rem; height: 1.9rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #06121f;
+    font-weight: 800;
+    font-size: 1rem;
+    margin-right: .6rem;
+  }
+
+  /* ---- Stage: the screenshot owns the screen ---- */
+  .carousel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--maxw);
+    margin: 0 auto;
+  }
+  .track {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  .track::-webkit-scrollbar { height: 8px; }
+  .track::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+
+  .item {
+    flex: 0 0 100%;
+    scroll-snap-align: center;
+    min-height: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .media {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    object-fit: contain;
+    border-radius: 14px;
+  }
+  /* Placeholder styling (only shows if an image fails to load) */
+  img.media:-moz-broken,
+  img.media:-moz-loading {
+    background:
+      repeating-linear-gradient(45deg, var(--placeholder-bg) 0 12px, #1d3145 12px 24px);
+    border: 2px dashed var(--border);
+  }
+  .item figcaption {
+    flex: 0 0 auto;
+    margin-top: .55rem;
+    font-size: .85rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .dots {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    gap: .5rem;
+    margin-top: .7rem;
+    flex-wrap: wrap;
+  }
+  .dots a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.9rem; height: 1.9rem;
+    padding: 0 .4rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    text-decoration: none;
+    font-size: .82rem;
+    font-weight: 600;
+    background: var(--panel);
+  }
+  .dots a:hover, .dots a:focus { border-color: var(--accent); color: var(--accent); outline: none; }
+  /* Inverted/filled style for the screenshot currently on screen */
+  .dots a.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #06121f;
+  }
+
+  /* ---- Title / divider slides (text-forward, no media) ---- */
+  .slide.cover { justify-content: center; align-items: center; text-align: center; }
+  .cover .cover-inner { max-width: 64rem; }
+  .cover h1 { font-size: clamp(2.4rem, 7vw, 5rem); line-height: 1.05; margin: .5rem 0 1.25rem; letter-spacing: -.02em; }
+  .cover h1.tight { margin-bottom: 1.75rem; }
+  .cover .lead { font-size: clamp(1.05rem, 2vw, 1.4rem); color: var(--muted); }
+  .cover .lead strong { color: var(--ink); }
+  .cover blockquote {
+    margin: 0 0 1.5rem;
+    padding: 1.1rem 1.4rem;
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 0 12px 12px 0;
+    font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+    font-style: italic;
+    text-align: left;
+  }
+  .cover ol.notes, .cover ul.notes { text-align: left; font-size: clamp(1rem, 1.8vw, 1.3rem); line-height: 1.6; }
+  .cover ol.notes li, .cover ul.notes li { margin: .8rem 0; }
+  .cover strong { color: var(--ink); }
+
+  /* ---- Two-column "big questions" layout (slide 5) ---- */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1.5rem, 5vw, 5rem);
+    margin-top: 1.5rem;
+  }
+  .two-col .col {
+    border-top: 3px solid var(--accent);
+    padding-top: 1.2rem;
+    text-align: left;
+  }
+  .two-col .num {
+    font-size: clamp(1rem, 1.6vw, 1.25rem);
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: .05em;
+  }
+  .two-col .q {
+    font-size: clamp(2rem, 5.5vw, 4rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -.02em;
+    margin-top: .4rem;
+  }
+  @media (max-width: 640px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+
+  /* ---- Per-slide prev/next ---- */
+  .slide-nav {
+    position: absolute;
+    bottom: clamp(.8rem, 2vh, 1.3rem);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: .3rem .4rem;
+    z-index: 5;
+  }
+  .slide-nav a, .slide-nav span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2rem;
+    padding: 0 .85rem;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .slide-nav a:hover, .slide-nav a:focus { background: var(--accent-soft); outline: none; }
+  .slide-nav .counter { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .slide-nav .disabled { color: var(--border); pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .deck, .track { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<main class="deck">
+
+  <!-- ============== SLIDE 1 — cover ============== -->
+  <section class="slide cover" id="slide-1">
+    <div class="cover-inner">
+      <span class="eyebrow">LSApp 5000</span>
+      <h1>Learning Support App 5000</h1>
+      <p class="lead">A speedrun through the top 5 new features coming to LSApp soon.</p>
+    </div>
+    <nav class="slide-nav">
+      <span class="disabled">&larr; Prev</span>
+      <span class="counter">1 / 12</span>
+      <a href="#slide-2">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 2 — cover ============== -->
+  <section class="slide cover" id="slide-2">
+    <div class="cover-inner">
+      <span class="eyebrow">A concept to keep in mind</span>
+      <h1 class="tight">Technical Debt</h1>
+      <blockquote>Technical Debt is when you take a shortcut to get something working faster now, knowing it'll be harder to maintain or change later. The longer you leave the shortcut in place, the more it costs you down the road.</blockquote>
+      <!-- Speaking note: You're going to hear me use this phrase **a lot** in the coming months. -->
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-1">&larr; Prev</a><span class="counter">2 / 12</span><a href="#slide-3">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 3 — cover ============== -->
+  <section class="slide cover" id="slide-3">
+    <div class="cover-inner">
+      <span class="eyebrow">Where we are</span>
+      <h1>LSApp is a textbook example of technical debt.</h1>
+      <p class="lead">It uses spreadsheets for data storage rather than a "proper" relational database.</p>
+      <!-- Speaking note: When it was created in 2019, numerous less than desirable technical
+           compromises were made that enabled us to get the app launched, but choices have stayed
+           with us ever since. While it has served us **remarkably well** despite those shortcomings,
+           as we've wanted to add more functionality into the app, the weaknesses have started to
+           show; there's interest on the debt and it has compounded. -->
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-2">&larr; Prev</a><span class="counter">3 / 12</span><a href="#slide-4">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 4 — cover ============== -->
+  <section class="slide cover" id="slide-4">
+    <div class="cover-inner">
+      <span class="eyebrow">The payoff</span>
+      <h1>What's in it for the branch?</h1>
+      <p class="lead">Getting a handle on our technical debt, mapping it out, and paying it down.</p>
+      <!-- Speaking note: LSApp 5000 pays off the principal debt created when the app was launched.
+           At the same time, because LSApp is but one example of the technical debt we're dealing with,
+           it's also designed with tools that will enable us to start paying down big portions of our
+           other liabilities. -->
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-3">&larr; Prev</a><span class="counter">4 / 12</span><a href="#slide-5">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 5 — cover, two columns ============== -->
+  <section class="slide cover" id="slide-5">
+    <div class="cover-inner">
+      <span class="eyebrow">Two quick notes</span>
+      <div class="two-col">
+        <div class="col">
+          <div class="num">1</div>
+          <div class="q">LSApp OKRI?</div>
+        </div>
+        <div class="col">
+          <div class="num">2</div>
+          <div class="q">5000?</div>
+        </div>
+      </div>
+      <!-- Speaking note:
+           * LSApp is operational so there's no "LSApp" OKRI directly, but LSApp does address
+             many different OKRIs cross-sectionally.
+           * The "5000" is just a random project code name. "LSApp 3" didn't seem to cover what
+             we're doing here. -->
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-4">&larr; Prev</a><span class="counter">5 / 12</span><a href="#slide-6">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 6 — cover ============== -->
+  <section class="slide cover" id="slide-6">
+    <div class="cover-inner">
+      <span class="eyebrow">The headline</span>
+      <h1>Top 5 New Features</h1>
+      <p class="lead">All the old is there, but there's exciting new stuff too!</p>
+      <!-- Speaking note: All of the core features of the existing LSApp have been brought through to
+           the new world. We've not fundamentally altered what the app is or how it works. But in
+           re-building it, we've put in numerous logical improvements and we'd like to talk today
+           about 5 of them. -->
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-5">&larr; Prev</a><span class="counter">6 / 12</span><a href="#slide-7">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 7 — Feature 1: Feedback ============== -->
+  <section class="slide" id="slide-7">
+    <div class="head">
+      <h2><span class="feature-num">1</span>Feedback</h2>
+    </div>
+    <!-- Speaking note: It's vital to us that you all have a voice in how this tool works. We initially
+         wanted to utilize PageProofer to help us take feedback, but unfortunately it doesn't really
+         work for web apps like LSApp. So, we made our own version that does. It's built right into the
+         app and works in much the same way PageProofer does with features that help us organize and
+         respond effectively to your contributions. We're excited to see what you have to say! -->
+    <div class="carousel">
+      <div class="track">
+        <figure class="item" id="s7-1"><img class="media" src="5-feedback-button.png" alt="The feedback button"><figcaption>The feedback button</figcaption></figure>
+        <figure class="item" id="s7-2"><img class="media" src="5-feedback-pin.png" alt="Dropping a pin"><figcaption>Drop a pin anywhere</figcaption></figure>
+        <figure class="item" id="s7-3"><img class="media" src="5-feedback-popover.png" alt="Leaving a note"><figcaption>Leave a note in place</figcaption></figure>
+        <figure class="item" id="s7-4"><img class="media" src="5-feedback-drawer.png" alt="Feedback drawer"><figcaption>Your feedback, in context</figcaption></figure>
+        <figure class="item" id="s7-5"><img class="media" src="5-feedback-kanban.png" alt="Feedback kanban board"><figcaption>We triage on a board</figcaption></figure>
+      </div>
+      <div class="dots"><a href="#s7-1">1</a><a href="#s7-2">2</a><a href="#s7-3">3</a><a href="#s7-4">4</a><a href="#s7-5">5</a></div>
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-6">&larr; Prev</a><span class="counter">7 / 12</span><a href="#slide-8">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 8 — Feature 2: Documentation & Universal Search ============== -->
+  <section class="slide" id="slide-8">
+    <div class="head">
+      <h2><span class="feature-num">2</span>Documentation &amp; Universal Search</h2>
+    </div>
+    <!-- Speaking note: LSApp has never been properly documented. Those days are over. There is now
+         comprehensive documentation in place for all aspects of how the app operates. From admin
+         guides to technical references, LSApp 5000 sets a new standard. Universal search across those
+         docs and deep integration into the UI means easier understanding across the board. Find
+         courses, classes, changes, people, and documentation, all in one place, all version
+         controlled. And it's built to expand, so we're looking forward to finding new integrations
+         for all the docs. -->
+    <div class="carousel">
+      <div class="track">
+        <figure class="item" id="s8-1"><img class="media" src="6-docs-menu.png" alt="Docs in the menu"><figcaption>Docs, built into the menu</figcaption></figure>
+        <figure class="item" id="s8-2"><img class="media" src="6-docs-main.png" alt="A documentation page"><figcaption>Comprehensive documentation</figcaption></figure>
+        <figure class="item" id="s8-3"><img class="media" src="6-docs-search.png" alt="Universal search"><figcaption>Universal search across it all</figcaption></figure>
+      </div>
+      <div class="dots"><a href="#s8-1">1</a><a href="#s8-2">2</a><a href="#s8-3">3</a></div>
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-7">&larr; Prev</a><span class="counter">8 / 12</span><a href="#slide-9">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 9 — Feature 3: Email Notifications ============== -->
+  <section class="slide" id="slide-9">
+    <div class="head">
+      <h2><span class="feature-num">3</span>Email Notifications</h2>
+    </div>
+    <!-- Speaking note: Important changes happen all the time in LSApp but often nobody but the person
+         who makes the change knows about it. We've recently made strides to address this issue within
+         the scope of the course request process, but LSApp 5000 now implements a robust email
+         notification system that will serve to increase awareness of what's happening in all the
+         places. We've got complete control over who gets what and when, and you can even set your
+         profile to receive digest notifications instead of a steady stream. There's a lot to unpack
+         here, but please know that we've carefully considered this system and are looking forward to
+         working with you all to refine the processes and make these notifications useful. -->
+    <div class="carousel">
+      <div class="track">
+        <figure class="item" id="s9-1"><img class="media" src="7-email-templates.png" alt="Email templates"><figcaption>Editable templates for every event</figcaption></figure>
+        <figure class="item" id="s9-2"><img class="media" src="7-email-template-edit.png" alt="Editing a template"><figcaption>Full control over what gets said</figcaption></figure>
+        <figure class="item" id="s9-3"><img class="media" src="7-email-message-example.png" alt="A delivered notification"><figcaption>A delivered notification</figcaption></figure>
+      </div>
+      <div class="dots"><a href="#s9-1">1</a><a href="#s9-2">2</a><a href="#s9-3">3</a></div>
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-8">&larr; Prev</a><span class="counter">9 / 12</span><a href="#slide-10">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 10 — Feature 4: Dashboard ============== -->
+  <section class="slide" id="slide-10">
+    <div class="head">
+      <h2><span class="feature-num">4</span>Dashboard</h2>
+    </div>
+    <!-- Speaking note: The existing dashboard is useful-ish but is overall pretty limited. In LSApp
+         5000 the dashboard gets a complete make over. The idea is to effectively act as a kind of
+         onboarding tool, where reading that page from top to bottom should give you a solid idea of
+         what the CLB is, who we are, and what we do. It calls out top contributors and has pretty
+         graphs. It's a densely packed snapshot of our organization and we're looking forward to
+         bringing in even more widgets in the future. -->
+    <div class="carousel">
+      <div class="track">
+        <figure class="item" id="s10-1">
+          <video class="media" id="dash-video" controls muted loop playsinline preload="metadata">
+            <source src="8-dash-scroll.mov" type="video/quicktime">
+            Your browser can't play this video. <a href="8-dash-scroll.mov">Open it directly</a>.
+          </video>
+          <figcaption>Top to bottom: a densely packed snapshot of the CLB</figcaption>
+        </figure>
+      </div>
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-9">&larr; Prev</a><span class="counter">10 / 12</span><a href="#slide-11">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 11 — Feature 5: Content Inventory ============== -->
+  <section class="slide" id="slide-11">
+    <div class="head">
+      <h2><span class="feature-num">5</span>Content Inventory</h2>
+    </div>
+    <!-- Speaking note: The content inventory is one of my favorite features and is also likely the
+         most impactful when it comes to addressing larger pieces of technical debt that we carry. We
+         finally have a map of the entirety of Kepler! AND--more importantly--we have a way to manage
+         the files safely and systematically. Just look at those numbers!! It's time to clean house.
+         And this is potentially just the beginning. With a modest time investment, we're now in a
+         position to **index course content** into the universal search. Among other awesome things,
+         this would enable us to be able to find all instances of a link across every course in the
+         system*. -->
+    <div class="carousel">
+      <div class="track">
+        <figure class="item" id="s11-1"><img class="media" src="9-inventory-numbers.png" alt="Inventory numbers"><figcaption>A map of all of Kepler &mdash; just look at those numbers!</figcaption></figure>
+        <figure class="item" id="s11-2"><img class="media" src="9-inventory-process.png" alt="Inventory soft-delete process"><figcaption>Manage files safely: flag &rarr; review &rarr; trash &rarr; purge</figcaption></figure>
+      </div>
+      <div class="dots"><a href="#s11-1">1</a><a href="#s11-2">2</a></div>
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-10">&larr; Prev</a><span class="counter">11 / 12</span><a href="#slide-12">Next &rarr;</a>
+    </nav>
+  </section>
+
+  <!-- ============== SLIDE 12 — cover ============== -->
+  <section class="slide cover" id="slide-12">
+    <div class="cover-inner">
+      <span class="eyebrow">Fin</span>
+      <h1>That's it! For now&hellip;</h1>
+      <p class="lead">Thank you &mdash; and we look forward to working with you all to help keep this important tool supporting us well into the future.</p>
+    </div>
+    <nav class="slide-nav">
+      <a href="#slide-11">&larr; Prev</a><span class="counter">12 / 12</span><a href="#slide-1">Restart &uarr;</a>
+    </nav>
+  </section>
+
+</main>
+
+<!--
+  Progressive enhancement only: map Left/Right arrow keys to the carousel of the
+  slide currently in view. Everything else (slides, dots, swipe) is pure CSS.
+-->
+<script>
+(function () {
+  var deck = document.querySelector('.deck');
+  if (!deck) return;
+
+  function activeSlide() {
+    var slides = deck.querySelectorAll('.slide');
+    return slides[Math.round(deck.scrollTop / window.innerHeight)] || null;
+  }
+
+  function nearestIndex(track) {
+    var tl = track.getBoundingClientRect().left, best = 0, bestD = Infinity;
+    for (var i = 0; i < track.children.length; i++) {
+      var d = Math.abs(track.children[i].getBoundingClientRect().left - tl);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    // Let form fields and media controls handle their own arrow keys.
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || t === 'VIDEO' || t === 'AUDIO') return;
+
+    var slide = activeSlide();
+    var track = slide && slide.querySelector('.track');
+    if (!track || track.children.length < 2) return;
+
+    e.preventDefault();
+    pauseAuto();                       // a manual move resets the auto-advance timer
+    var dir = e.key === 'ArrowRight' ? 1 : -1;
+    var next = Math.min(track.children.length - 1, Math.max(0, nearestIndex(track) + dir));
+    track.children[next].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+  });
+
+  /* ---------------------------------------------------------------------------
+     Auto-advance the screenshots of whichever slide is on screen, so the
+     presenter can talk without driving the carousel by hand. Behaviour:
+       - each slide is budgeted SLIDE_MS of reading time, split evenly across
+         its screenshots: a slide with N shots advances every SLIDE_MS / N.
+         (5 shots -> 12s each, 3 -> 20s, 2 -> 30s, at a 60s budget.)
+       - loops back to the first shot and keeps cycling until you move slides
+       - only touches slides that actually have multiple screenshots
+       - SPACEBAR toggles pause/resume (mouse position is irrelevant, since a
+         fullscreen screenshot would always count as "hovered")
+       - pauses while the browser tab is hidden
+       - a manual arrow press resets the timer so it doesn't fight you
+       - honours "reduced motion": if set, auto-advance stays off
+  --------------------------------------------------------------------------- */
+  var SLIDE_MS = 35000;   // reading-time budget per slide; split across its shots
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var lastTick = Date.now();
+  var paused = false;
+  var seenSlide = null;
+
+  function pauseAuto() { lastTick = Date.now(); }
+
+  // Spacebar = pause/resume the auto-advance.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== ' ' && e.key !== 'Spacebar') return;
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || t === 'VIDEO' || t === 'AUDIO') return;
+    e.preventDefault();
+    paused = !paused;
+    pauseAuto();
+  });
+
+  if (!reduceMotion) {
+    setInterval(function () {
+      if (paused) { pauseAuto(); return; }             // spacebar-paused
+      if (document.hidden) { pauseAuto(); return; }
+
+      var slide = activeSlide();
+      // New slide in view? Reset the clock so its first shot gets full dwell time
+      // (the timer keeps running across cover slides that have no carousel).
+      if (slide !== seenSlide) { seenSlide = slide; pauseAuto(); return; }
+
+      var track = slide && slide.querySelector('.track');
+      if (!track || track.children.length < 2) return;
+
+      var perShot = SLIDE_MS / track.children.length;  // even split of the budget
+      if (Date.now() - lastTick < perShot) return;     // not this shot's turn yet
+
+      lastTick = Date.now();
+      var next = (nearestIndex(track) + 1) % track.children.length;
+      track.children[next].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+    }, 500);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Highlight the dot for whichever screenshot is currently on screen. Driven
+     by an IntersectionObserver per track, so it stays correct no matter how the
+     carousel moved (auto-advance, arrows, dot click, or swipe).
+  --------------------------------------------------------------------------- */
+  deck.querySelectorAll('.carousel').forEach(function (carousel) {
+    var track = carousel.querySelector('.track');
+    var dotWrap = carousel.querySelector('.dots');
+    if (!track || !dotWrap) return;
+    var items = track.children;
+    var dots = dotWrap.children;
+
+    function setActive(idx) {
+      for (var i = 0; i < dots.length; i++) {
+        dots[i].classList.toggle('active', i === idx);
+      }
+    }
+    setActive(0);
+
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+            setActive(Array.prototype.indexOf.call(items, e.target));
+          }
+        });
+      }, { root: track, threshold: 0.5 });
+      Array.prototype.forEach.call(items, function (it) { io.observe(it); });
+    }
+  });
+
+  /* ---------------------------------------------------------------------------
+     Dashboard video: don't autoplay on load. Wait until the slide is on screen,
+     hold for 3 seconds, then play. Reset to the start when the slide leaves, so
+     it begins fresh (and waits another 3s) the next time it's shown.
+  --------------------------------------------------------------------------- */
+  var dashVid = document.getElementById('dash-video');
+  if (dashVid && 'IntersectionObserver' in window) {
+    var startTimer = null;
+    var vo = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+          if (startTimer) return;                         // already counting down / playing
+          startTimer = setTimeout(function () {
+            dashVid.play().catch(function () {});         // ignore autoplay-policy rejections
+          }, 3000);
+        } else {
+          if (startTimer) { clearTimeout(startTimer); startTimer = null; }
+          dashVid.pause();
+          dashVid.currentTime = 0;
+        }
+      });
+    }, { threshold: [0, 0.6] });
+    vo.observe(dashVid);
+  }
+})();
+</script>
+</body>
+</html>
