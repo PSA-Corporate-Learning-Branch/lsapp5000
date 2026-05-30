@@ -46,6 +46,51 @@ class CourseRepoConvertServiceTest extends TestCase
         parent::tearDown();
     }
 
+    // --- courseConvertWriteWithRetry ------------------------------------
+
+    public function testWriteRetryRecoversFromTransientLock(): void
+    {
+        $calls = 0;
+        $result = courseConvertWriteWithRetry(function () use (&$calls) {
+            $calls++;
+            if ($calls < 3) {
+                throw new \PDOException('SQLSTATE[HY000]: General error: 5 database is locked');
+            }
+            return 'ok';
+        }, 5, 1);
+
+        $this->assertSame('ok', $result);
+        $this->assertSame(3, $calls);
+    }
+
+    public function testWriteRetryRethrowsNonLockErrorImmediately(): void
+    {
+        $calls = 0;
+        try {
+            courseConvertWriteWithRetry(function () use (&$calls) {
+                $calls++;
+                throw new \PDOException('near "FOO": syntax error');
+            }, 5, 1);
+            $this->fail('expected PDOException');
+        } catch (\PDOException $e) {
+            $this->assertSame(1, $calls, 'non-lock errors must not retry');
+        }
+    }
+
+    public function testWriteRetryGivesUpAfterTries(): void
+    {
+        $calls = 0;
+        try {
+            courseConvertWriteWithRetry(function () use (&$calls) {
+                $calls++;
+                throw new \PDOException('database is locked');
+            }, 3, 1);
+            $this->fail('expected PDOException');
+        } catch (\PDOException $e) {
+            $this->assertSame(3, $calls);
+        }
+    }
+
     // --- courseConvertRemoteUrl -----------------------------------------
 
     public function testRemoteUrlEmbedsTokenAndAddsGitSuffix(): void

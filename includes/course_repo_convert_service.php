@@ -26,6 +26,32 @@ require_once __DIR__ . '/github_client.php';
 const COURSE_CONVERT_JUNK_NAMES = ['.DS_Store', 'Thumbs.db', 'desktop.ini'];
 
 /**
+ * Run a DB write, retrying on SQLite "database is locked" (SQLITE_BUSY) with
+ * exponential backoff. Belt-and-suspenders over busy_timeout — on a busy box
+ * the once-a-minute scheduler tasks contend for the single WAL writer, and a
+ * dropped courses/job write would silently lose a completed conversion.
+ *
+ * @template T
+ * @param callable():T $fn
+ * @return T
+ */
+function courseConvertWriteWithRetry(callable $fn, int $tries = 6, int $baseMs = 150)
+{
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            return $fn();
+        } catch (\PDOException $e) {
+            $locked = stripos($e->getMessage(), 'locked') !== false;
+            if (!$locked || $attempt >= $tries - 1) {
+                throw $e;
+            }
+            // 150ms, 300, 600, 1200, 2400 …
+            usleep($baseMs * 1000 * (2 ** $attempt));
+        }
+    }
+}
+
+/**
  * Validate a proposed repo name: a single safe path segment, same rules as the
  * publish slug. Returns true when usable as both a repo name and a folder slug.
  */
@@ -242,8 +268,11 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
         return courseConvertPartialFailure($repoUrl, 'the git push failed: ' . $push['message']);
     }
 
-    $upd = $db->prepare("UPDATE courses SET repository_url = ? WHERE course_id = ?");
-    $upd->execute([$repoUrl, $courseId]);
+    // The push already succeeded — don't lose the link to a transient lock.
+    courseConvertWriteWithRetry(function () use ($db, $repoUrl, $courseId) {
+        $upd = $db->prepare("UPDATE courses SET repository_url = ? WHERE course_id = ?");
+        $upd->execute([$repoUrl, $courseId]);
+    });
 
     $shown = $repoUrl !== '' ? $repoUrl : $repoName;
     return [
@@ -563,15 +592,17 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
         // transient lock — the convert step above may already have linked the
         // course. The stale-running self-heal is the backstop.
         try {
-            $fin = $db->prepare(
-                "UPDATE course_repo_conversion_jobs SET status = ?, message = ?, repo_url = ?, finished_at = datetime('now', 'localtime') WHERE id = ?"
-            );
-            $fin->execute([
-                $ok ? 'done' : 'error',
-                (string)($result['message'] ?? ''),
-                $result['repo_url'] ?? null,
-                $job['id'],
-            ]);
+            courseConvertWriteWithRetry(function () use ($db, $ok, $result, $job) {
+                $fin = $db->prepare(
+                    "UPDATE course_repo_conversion_jobs SET status = ?, message = ?, repo_url = ?, finished_at = datetime('now', 'localtime') WHERE id = ?"
+                );
+                $fin->execute([
+                    $ok ? 'done' : 'error',
+                    (string)($result['message'] ?? ''),
+                    $result['repo_url'] ?? null,
+                    $job['id'],
+                ]);
+            });
         } catch (\Throwable $e) {
             $stats['errors'][] = 'Job ' . $job['id'] . ' finished (' . ($ok ? 'done' : 'error') . ') but its status could not be recorded: ' . $e->getMessage();
         }
