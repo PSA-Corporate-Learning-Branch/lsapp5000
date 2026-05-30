@@ -18,7 +18,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $script = dirname(__DIR__) . '/tools/import_csv_data.php';
-    $cmd = escapeshellarg(PHP_CLI) . ' ' . escapeshellarg($script) . ' --live-legacy 2>&1';
+    $skipPeople = !empty($_POST['skip_people']);
+    $cmd = escapeshellarg(PHP_CLI) . ' ' . escapeshellarg($script) . ' --live-legacy';
+    if ($skipPeople) {
+        $cmd .= ' --skip-people';
+    }
+    $cmd .= ' 2>&1';
     exec($cmd, $lines, $exitCode);
     $output = implode("\n", $lines);
 }
@@ -111,6 +116,12 @@ $base = APP_BASE_PATH;
                         <?php if ($legacyAvailable) : ?>
                             <form method="post">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="skip_people" value="1" id="skip_people">
+                                    <label class="form-check-label" for="skip_people">
+                                        <strong>Skip the people table</strong> &mdash; preserve existing people records (keeps daily demographic-audit profile updates and role levels). Everything else is still re-imported.
+                                    </label>
+                                </div>
                                 <button type="submit" class="btn btn-warning">
                                     <i class="bi bi-arrow-repeat"></i> Import from Legacy
                                 </button>

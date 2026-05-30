@@ -56,11 +56,13 @@ if (!in_array('role_level', $columnNames)) {
     echo "Adding role_level column...\n";
     $db->exec("ALTER TABLE people ADD COLUMN role_level INTEGER NOT NULL DEFAULT 0");
 
-    // Backfill from Super column — admins by default, only ahaggett gets super
+    // Backfill from Super column — admins by default; only the designated superadmins get level 2
+    $superIdirs = ['ahaggett', 'bnovak', 'clan'];
+    $superList = "'" . implode("', '", $superIdirs) . "'";
     $result = $db->exec("UPDATE people SET role_level = 1 WHERE Super IN ('1', 'Yes')");
     echo "Backfilled $result users to role_level = 1 (admin).\n";
-    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR = 'ahaggett'");
-    echo "Set ahaggett to role_level = 2 (super).\n";
+    $db->exec("UPDATE people SET role_level = 2 WHERE IDIR IN ($superList)");
+    echo "Set " . implode(', ', $superIdirs) . " to role_level = 2 (super).\n";
 } else {
     echo "role_level column already exists.\n";
 }

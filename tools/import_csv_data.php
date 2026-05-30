@@ -78,6 +78,19 @@ $csvFiles = [
     'courses-devpartners.csv' => 'courses_development_partners'
 ];
 
+// --skip-people flag: preserve the existing people table and import everything
+// else. The daily demographic audit keeps people profiles current, so a nightly
+// re-import shouldn't wipe them. Other tables (courses_people, classes
+// facilitators, partner_contacts, functions_people) still resolve IDIR →
+// people.id against the preserved rows; new IDIRs absent from the preserved
+// table are skipped per-row as usual. The role_level backfill is also skipped
+// (see below) so it doesn't re-assert/clobber roles.
+$skipPeople = in_array('--skip-people', $argv ?? [], true);
+if ($skipPeople) {
+    unset($csvFiles['people.csv']);
+    echo "--skip-people: preserving existing people table (not deleting/re-importing).\n";
+}
+
 // CSV-header => DB-column overrides. Used when the CSV column name does
 // not match (case-insensitively) the DB column it should land in.
 // Keep in sync with the 'aliases' entries in includes/import_verifier.php.
@@ -1079,12 +1092,19 @@ try {
     }
 
     // Backfill role_level from legacy `super` column (CSV has Super but not role_level)
-    // Legacy supers become admin (1); only ahaggett gets superadmin (2)
-    $db->exec("UPDATE people SET role_level = 1 WHERE super = '1' AND idir != 'ahaggett' AND (role_level IS NULL OR role_level = 0)");
-    $db->exec("UPDATE people SET role_level = 2 WHERE idir = 'ahaggett'");
-    $adminCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 1")->fetchColumn();
-    $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 2")->fetchColumn();
-    echo "✓ Backfilled role_level from `super` column ($adminCount admins, $superCount superadmin)\n";
+    // Legacy supers become admin (1); only the designated superadmins get level 2.
+    // Skipped when --skip-people: the people table (incl. role_level) is preserved.
+    if ($skipPeople) {
+        echo "↷ Skipped role_level backfill (people table preserved).\n";
+    } else {
+        $superIdirs = ['ahaggett', 'bnovak', 'clan'];
+        $superList = "'" . implode("', '", $superIdirs) . "'";
+        $db->exec("UPDATE people SET role_level = 1 WHERE super = '1' AND idir NOT IN ($superList) AND (role_level IS NULL OR role_level = 0)");
+        $db->exec("UPDATE people SET role_level = 2 WHERE idir IN ($superList)");
+        $adminCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 1")->fetchColumn();
+        $superCount = $db->query("SELECT COUNT(*) FROM people WHERE role_level = 2")->fetchColumn();
+        echo "✓ Backfilled role_level from `super` column ($adminCount admins, $superCount superadmin)\n";
+    }
 
     // Normalize course team role names from CSV shorthand
     $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
