@@ -45,17 +45,14 @@ if (!$check->fetch()) {
     exit(1);
 }
 
-$pending = (int)$db->query("SELECT COUNT(*) FROM course_repo_conversion_jobs WHERE status = 'pending'")->fetchColumn();
-if ($pending === 0) {
-    // Runs every minute — stay quiet when there's nothing to do.
-    exit(0);
-}
-
-echo "[" . date('Y-m-d H:i:s') . "] Processing course repo conversions (pending: $pending, limit: $limit)...\n";
-
+// Always run: processCourseRepoConversions() first reclaims jobs stuck 'running'
+// (a crashed worker) — which can happen with zero 'pending' jobs — then processes
+// any pending ones. Runs every minute, so stay quiet unless something happened.
 $stats = processCourseRepoConversions($db, $limit);
 
-echo "[" . date('Y-m-d H:i:s') . "] Done. Converted: {$stats['done']}, Failed: {$stats['error']}\n";
-foreach ($stats['errors'] as $error) {
-    echo "[" . date('Y-m-d H:i:s') . "] ERROR: $error\n";
+if ($stats['done'] || $stats['error'] || $stats['healed']) {
+    echo "[" . date('Y-m-d H:i:s') . "] Done. Converted: {$stats['done']}, Failed: {$stats['error']}, Reclaimed stuck: {$stats['healed']}\n";
+    foreach ($stats['errors'] as $error) {
+        echo "[" . date('Y-m-d H:i:s') . "] ERROR: $error\n";
+    }
 }

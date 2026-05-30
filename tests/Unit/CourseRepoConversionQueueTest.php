@@ -178,8 +178,9 @@ class CourseRepoConversionQueueTest extends TestCase
              VALUES ('C1', 'briw-course', 'running', datetime('now','localtime','-45 minutes'))"
         );
 
-        processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot, 'stale_minutes' => 30]);
+        $stats = processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot, 'stale_minutes' => 30]);
 
+        $this->assertSame(1, $stats['healed']);
         $job = $this->db->query("SELECT status, message FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
         $this->assertSame('error', $job['status']);
         $this->assertStringContainsString('did not finish', $job['message']);

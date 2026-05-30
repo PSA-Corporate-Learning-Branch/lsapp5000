@@ -507,11 +507,11 @@ function claimNextCourseRepoConversion(PDO $db): ?array
  * with no time limit (worker context) and is marked done/error.
  *
  * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string,stale_minutes?:int} $opts
- * @return array{done:int,error:int,errors:array<int,string>}
+ * @return array{done:int,error:int,healed:int,errors:array<int,string>}
  */
 function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = []): array
 {
-    $stats = ['done' => 0, 'error' => 0, 'errors' => []];
+    $stats = ['done' => 0, 'error' => 0, 'healed' => 0, 'errors' => []];
 
     // Self-heal: a worker that crashed mid-run (e.g. process killed) leaves a job
     // stuck 'running' forever. Reclaim anything running longer than the timeout so
@@ -527,6 +527,7 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
             AND started_at < datetime('now', 'localtime', ?)"
     );
     $heal->execute(['-' . $staleMinutes . ' minutes']);
+    $stats['healed'] = $heal->rowCount();
 
     for ($i = 0; $i < $limit; $i++) {
         $job = claimNextCourseRepoConversion($db);
