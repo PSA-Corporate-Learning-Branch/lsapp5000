@@ -24,12 +24,17 @@ Switching sides moves the content and removes the old copy.
 ## How it works (technical)
 
 1. **Download, not clone.** The service pulls the repo as a zip via the GitHub
-   archive (zipball) API using `githubDownloadRepoZip()` in
+   archive (zipball) API using `githubDownloadRepoZipToFile()` in
    `includes/github_client.php`, reusing the encrypted GitHub token configured at
-   **Settings → GitHub API**. There is **no shell `git`**.
+   **Settings → GitHub API**. There is **no shell `git`**. The archive is
+   streamed straight to a temp file (`CURLOPT_FILE`) rather than buffered in
+   memory — a converted legacy-content repo can be hundreds of MB and would
+   otherwise blow the web request's `memory_limit`.
 2. **Extract in PHP.** `extractRepoZip()` unzips with `ZipArchive`, stripping
-   GitHub's `{owner}-{repo}-{sha}/` wrapper directory. Entries that would escape
-   the destination (path traversal, `..`, absolute paths) are skipped.
+   GitHub's `{owner}-{repo}-{sha}/` wrapper directory, chunk-streaming each entry
+   to disk (`stream_copy_to_stream`) so a single large file never has to fit in
+   memory. Entries that would escape the destination (path traversal, `..`,
+   absolute paths) are skipped.
 3. **Atomic-ish swap.** Content is extracted to a hidden `.stage-…` folder, then
    `rename()`d into place; any existing copy is moved aside to `.old-…` and
    removed only after the new copy lands, so a failed publish leaves the old site

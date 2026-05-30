@@ -262,74 +262,20 @@ function parseGitHubRepoUrl(string $url): ?array
 }
 
 /**
- * Download a repository as a zip archive (the GitHub /zipball endpoint).
+ * Stream a repo zipball (the GitHub /zipball endpoint) straight to $destPath
+ * without ever holding the archive in memory.
  *
- * Returns the raw zip bytes, or null on failure. Unlike githubApiRequestRaw(),
- * the body is binary and is NOT JSON-decoded. The zipball endpoint 302-redirects
- * to codeload, so redirects are followed. Honours the test HTTP hook (which
- * returns raw bytes, not JSON) so tests can supply a fixture zip.
+ * A converted legacy-content repo can be hundreds of MB; loading the whole
+ * archive into a PHP string would blow the web request's memory_limit, so the
+ * curl response is written directly to a file via CURLOPT_FILE. The zipball
+ * endpoint 302-redirects to codeload, so redirects are followed. Honours the
+ * test HTTP hook (which returns raw bytes, not JSON) by writing those bytes to
+ * the file, so callers behave identically in tests and production.
  *
- * @param string      $owner Repository owner (org or user)
- * @param string      $repo  Repository name
- * @param string|null $ref   Branch/tag/sha, or null for the default branch
- * @return string|null Raw zip bytes or null
- */
-function githubDownloadRepoZip(string $owner, string $repo, ?string $ref = null): ?string
-{
-    githubLoadHttpHookFromEnvIfNeeded();
-    $hookInstalled = isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook']);
-
-    $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
-    if (!$config) {
-        return null;
-    }
-
-    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/zipball';
-    if ($ref !== null && $ref !== '') {
-        $endpoint .= '/' . rawurlencode($ref);
-    }
-    $url = 'https://api.github.com' . $endpoint;
-    $headers = [
-        'Authorization: Bearer ' . $config['token'],
-        'Accept: application/vnd.github+json',
-        'X-GitHub-Api-Version: 2022-11-28',
-        'User-Agent: LSApp/1.0',
-    ];
-
-    if ($hookInstalled) {
-        $result = ($GLOBALS['__github_http_hook'])('GET', $url, $headers, null);
-        $status = (int)($result['status'] ?? 0);
-        $body = $result['body'] ?? false;
-        $curlErr = (int)($result['curl_errno'] ?? 0);
-    } else {
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 5,
-            CURLOPT_TIMEOUT => 60,
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_errno($ch);
-        curl_close($ch);
-    }
-
-    if ($curlErr !== 0 || $body === false || !is_string($body) || $status < 200 || $status >= 300) {
-        app_log('error', "GitHub zipball download failed for $owner/$repo", ['status' => $status]);
-        return null;
-    }
-    return $body;
-}
-
-/**
- * Stream a repo zipball straight to $destPath without holding it in memory.
- *
- * Use this instead of githubDownloadRepoZip() for anything that might be large:
- * a converted legacy-content repo can be hundreds of MB, and loading the whole
- * archive into a PHP string blows the web request's memory_limit.
- *
+ * @param string      $owner    Repository owner (org or user)
+ * @param string      $repo     Repository name
+ * @param string      $destPath Local file path to write the zip to
+ * @param string|null $ref      Branch/tag/sha, or null for the default branch
  * @return bool True on success (file written), false otherwise.
  */
 function githubDownloadRepoZipToFile(string $owner, string $repo, string $destPath, ?string $ref = null): bool
