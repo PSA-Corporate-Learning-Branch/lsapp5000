@@ -39,7 +39,7 @@ const COURSE_CONVERT_JUNK_NAMES = ['.DS_Store', 'Thumbs.db', 'desktop.ini'];
  */
 function courseConvertWriteWithRetry(callable $fn, int $tries = 30, int $baseMs = 100, int $maxMs = 2000)
 {
-    for ($attempt = 0; ; $attempt++) {
+    for ($attempt = 0;; $attempt++) {
         try {
             return $fn();
         } catch (\PDOException $e) {
