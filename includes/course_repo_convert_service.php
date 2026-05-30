@@ -513,6 +513,15 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
 {
     $stats = ['done' => 0, 'error' => 0, 'healed' => 0, 'errors' => []];
 
+    // The audited courses UPDATE (plus its audit_log write) and the job-status
+    // writes contend with the once-a-minute scheduler tasks. Wait out brief
+    // SQLITE_BUSY rather than crashing the worker mid-finalize.
+    try {
+        $db->exec('PRAGMA busy_timeout = 30000');
+    } catch (\Throwable $e) {
+        // non-fatal
+    }
+
     // Self-heal: a worker that crashed mid-run (e.g. process killed) leaves a job
     // stuck 'running' forever. Reclaim anything running longer than the timeout so
     // it doesn't wedge the course page or the per-course dup guard.
@@ -549,15 +558,23 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
         }
 
         $ok = ($result['type'] ?? '') === 'success';
-        $fin = $db->prepare(
-            "UPDATE course_repo_conversion_jobs SET status = ?, message = ?, repo_url = ?, finished_at = datetime('now', 'localtime') WHERE id = ?"
-        );
-        $fin->execute([
-            $ok ? 'done' : 'error',
-            (string)($result['message'] ?? ''),
-            $result['repo_url'] ?? null,
-            $job['id'],
-        ]);
+
+        // Finalize must not crash the worker (and leave the job 'running') on a
+        // transient lock — the convert step above may already have linked the
+        // course. The stale-running self-heal is the backstop.
+        try {
+            $fin = $db->prepare(
+                "UPDATE course_repo_conversion_jobs SET status = ?, message = ?, repo_url = ?, finished_at = datetime('now', 'localtime') WHERE id = ?"
+            );
+            $fin->execute([
+                $ok ? 'done' : 'error',
+                (string)($result['message'] ?? ''),
+                $result['repo_url'] ?? null,
+                $job['id'],
+            ]);
+        } catch (\Throwable $e) {
+            $stats['errors'][] = 'Job ' . $job['id'] . ' finished (' . ($ok ? 'done' : 'error') . ') but its status could not be recorded: ' . $e->getMessage();
+        }
 
         if ($ok) {
             $stats['done']++;
@@ -566,7 +583,12 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
             $stats['errors'][] = (string)($result['message'] ?? 'Unknown error');
         }
 
-        notifyCourseRepoConversion($db, $job, $result);
+        // Email is best-effort — never let a notification failure crash the run.
+        try {
+            notifyCourseRepoConversion($db, $job, $result);
+        } catch (\Throwable $e) {
+            $stats['errors'][] = 'Notification failed for job ' . $job['id'] . ': ' . $e->getMessage();
+        }
     }
 
     return $stats;
