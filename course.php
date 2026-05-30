@@ -129,22 +129,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'convert_to_repo':
             if (isAdmin()) {
                 require_once __DIR__ . '/includes/course_repo_convert_service.php';
-                // Packaging uploads one blob per file synchronously, which can run
-                // well past PHP's default 30s cap. Lift the limit, keep going if the
-                // user navigates away, and release the SQLite-backed session lock so
-                // the long upload can't deadlock concurrent requests (or wedge the
-                // session write on a fatal timeout). Re-open the session afterward so
-                // the flash redirect below can persist.
-                @set_time_limit(0);
-                ignore_user_abort(true);
-                session_write_close();
-                $result = convertLegacyFolderToRepo(
+                // Enqueue only — packaging a real folder (hundreds–thousands of
+                // files) runs in the background worker, not the web request.
+                $result = enqueueCourseRepoConversion(
                     $db,
                     $courseId,
                     trim($_POST['repo_name'] ?? ''),
-                    sanitizeText(trim($_POST['repo_description'] ?? ''))
+                    sanitizeText(trim($_POST['repo_description'] ?? '')),
+                    is_string($currentUser) ? $currentUser : null
                 );
-                session_start();
             }
             break;
     }
@@ -1023,41 +1016,63 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </div>
                 <?php if (isAdmin() && empty($course['repository_url'])) :
-                    // Suggest a repo name from the course short code, falling back to the folder.
-                    $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
-                    $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
-                    $convertOrg = getGitHubConfig()['org'] ?? 'the org';
+                    require_once __DIR__ . '/includes/course_repo_convert_service.php';
+                    $convJob = latestCourseRepoConversion($db, $courseId);
+                    $convActive = $convJob && in_array($convJob['status'], ['pending', 'running'], true);
                     ?>
-                    <details class="border-top mt-2 pt-2 small">
-                        <summary class="text-body-secondary" style="cursor: pointer;">
-                            <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to GitHub repo
-                        </summary>
-                        <p class="text-body-secondary mt-2 mb-2">
-                            Packages this folder's contents into a new private repository in
-                            <code><?= htmlspecialchars($convertOrg) ?></code>, then links it to this course so you can publish it as a course site.
-                        </p>
-                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
-                            <?= csrfField() ?>
-                            <input type="hidden" name="action" value="convert_to_repo">
-                            <div class="mb-2">
-                                <label for="repo_name" class="form-label mb-1">Repository name</label>
-                                <input type="text" class="form-control form-control-sm" id="repo_name" name="repo_name"
-                                       value="<?= htmlspecialchars($suggestedRepo) ?>"
-                                       pattern="[A-Za-z0-9._-]+" required
-                                       aria-describedby="repo_name_help">
-                                <div id="repo_name_help" class="form-text">Letters, numbers, dots, dashes, underscores.</div>
+                    <?php if ($convActive) : ?>
+                        <div class="border-top mt-2 pt-2 small">
+                            <div class="d-flex align-items-center gap-2 text-body-emphasis">
+                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                Converting <code><?= htmlspecialchars($convJob['repo_name']) ?></code> to a GitHub repo…
                             </div>
-                            <div class="mb-2">
-                                <label for="repo_description" class="form-label mb-1">Description <span class="text-body-secondary">(optional)</span></label>
-                                <input type="text" class="form-control form-control-sm" id="repo_description" name="repo_description"
-                                       value="<?= htmlspecialchars((string)($course['course_name'] ?? '')) ?>" maxlength="350">
+                            <div class="text-body-secondary mt-1">
+                                Queued <?= htmlspecialchars((string)$convJob['created_at']) ?>. This runs in the background —
+                                <a href="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>#course-content-folder">reload</a> to check.
                             </div>
-                            <button type="submit" class="btn btn-sm btn-primary w-100"
-                                    onclick="return confirm('Create a new GitHub repository from this content folder?');">
-                                <i class="bi bi-github me-1" aria-hidden="true"></i>Create repository
-                            </button>
-                        </form>
-                    </details>
+                        </div>
+                    <?php else :
+                        // Suggest a repo name from the course short code, falling back to the folder.
+                        $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
+                        $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
+                        $convertOrg = getGitHubConfig()['org'] ?? 'the org';
+                        ?>
+                        <?php if ($convJob && $convJob['status'] === 'error') : ?>
+                            <div class="alert alert-warning py-2 small mt-2 mb-0" role="alert">
+                                Last conversion failed: <?= htmlspecialchars((string)$convJob['message']) ?>
+                            </div>
+                        <?php endif; ?>
+                        <details class="border-top mt-2 pt-2 small">
+                            <summary class="text-body-secondary" style="cursor: pointer;">
+                                <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to GitHub repo
+                            </summary>
+                            <p class="text-body-secondary mt-2 mb-2">
+                                Packages this folder's contents into a new private repository in
+                                <code><?= htmlspecialchars($convertOrg) ?></code>, then links it to this course so you can publish it as a course site. Runs in the background — you'll see the link here when it finishes.
+                            </p>
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="convert_to_repo">
+                                <div class="mb-2">
+                                    <label for="repo_name" class="form-label mb-1">Repository name</label>
+                                    <input type="text" class="form-control form-control-sm" id="repo_name" name="repo_name"
+                                           value="<?= htmlspecialchars($suggestedRepo) ?>"
+                                           pattern="[A-Za-z0-9._-]+" required
+                                           aria-describedby="repo_name_help">
+                                    <div id="repo_name_help" class="form-text">Letters, numbers, dots, dashes, underscores.</div>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="repo_description" class="form-label mb-1">Description <span class="text-body-secondary">(optional)</span></label>
+                                    <input type="text" class="form-control form-control-sm" id="repo_description" name="repo_description"
+                                           value="<?= htmlspecialchars((string)($course['course_name'] ?? '')) ?>" maxlength="350">
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary w-100"
+                                        onclick="return confirm('Queue this content folder to be converted into a new GitHub repository?');">
+                                    <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to repository
+                                </button>
+                            </form>
+                        </details>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
             <?php endif; ?>

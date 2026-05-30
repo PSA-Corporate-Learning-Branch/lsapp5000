@@ -78,11 +78,32 @@ A course that has a **legacy content folder** on disk but **no Repository URL**
 can be seeded into a brand-new GitHub repo straight from the course page — no
 manual `git` work. The **Content Folder** panel on `course.php` shows a
 **Convert to GitHub repo** disclosure (admins only) with a name + description
-form; submitting it (`action=convert_to_repo`) packages the folder and links the
-new repo to the course. From there, the normal publish workflow above takes over.
+form; submitting it (`action=convert_to_repo`) **queues a background job** and
+returns immediately. A real course folder is hundreds–thousands of files, which
+takes minutes to package — far too long to hold a web request open — so the work
+runs in the unified task scheduler, not inline.
+
+### Lifecycle
+
+1. **Enqueue (instant).** `enqueueCourseRepoConversion()` validates locally
+   (name, folder exists on disk, size/count caps, no existing repo, no job
+   already running) and inserts a `pending` row into `course_repo_conversion_jobs`.
+   The panel then shows a "Converting…" status; reload to check.
+2. **Worker (minutes).** The `course_repo_conversion` scheduled task
+   (`tools/process_course_repo_conversions.php`, every minute) claims the job,
+   runs `convertLegacyFolderToRepo()` with no time limit, and marks it
+   `done`/`error`. The scheduler's per-task `flock` means one conversion runs at
+   a time; others queue behind it.
+3. **Notify.** When the job finishes, the requestor is emailed via the templated
+   queue — `course.repo.converted` on success, `course.repo.conversion_failed`
+   on failure (`notifyCourseRepoConversion()`). On success the course's
+   `repository_url` is set and the Repository / Course-site panel appears.
 
 - **Service:** `includes/course_repo_convert_service.php`
-  (`convertLegacyFolderToRepo()`)
+  (`enqueueCourseRepoConversion()`, `processCourseRepoConversions()`,
+  `convertLegacyFolderToRepo()`)
+- **Queue table:** `course_repo_conversion_jobs` — migrate existing DBs with
+  `php tools/migrate_course_repo_conversions.php`
 - **Folder source:** the file bytes are read directly from disk at
   `CONTENT_INVENTORY_SOURCES[<source>].scan_root` + the course's
   `legacy_content_folder`. **This only works on a host where that scan root is
