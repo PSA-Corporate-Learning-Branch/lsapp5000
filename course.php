@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'delete_scheduling_note' => 'scheduling-notes',
         'create_scheduling_series' => 'scheduling-terms',
         'sync_repo' => 'repository', 'unpublish_repo' => 'repository',
+        'convert_to_repo' => 'content-folder',
     ];
 
     switch ($action) {
@@ -125,6 +126,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $result = unpublishCourseRepo($db, $courseId);
             }
             break;
+        case 'convert_to_repo':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_repo_convert_service.php';
+                $result = convertLegacyFolderToRepo(
+                    $db,
+                    $courseId,
+                    trim($_POST['repo_name'] ?? ''),
+                    sanitizeText(trim($_POST['repo_description'] ?? ''))
+                );
+            }
+            break;
     }
 
     $noteMessage = $result['message'];
@@ -141,8 +153,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tabQs = $isSchedulingAction ? '&tab=scheduling' : '';
         // Repository (publish/unpublish) messages render in the Repository box,
         // not the Notes catch-all — flag the target so the GET knows where to show it.
-        $flashQs = $htmxSwapTarget === 'repository' ? '&flash=repository' : '';
-        $anchor = $htmxSwapTarget === 'repository' ? 'course-repository' : $htmxSwapTarget;
+        $flashQs = in_array($htmxSwapTarget, ['repository', 'content-folder'], true) ? '&flash=' . $htmxSwapTarget : '';
+        $anchor = match ($htmxSwapTarget) {
+            'repository' => 'course-repository',
+            'content-folder' => 'course-content-folder',
+            default => $htmxSwapTarget,
+        };
         $fragment = $anchor ? '#' . $anchor : '';
         redirectWithFlash(
             $base . '/course.php?id=' . urlencode($courseId) . $tabQs . $flashQs . $fragment,
@@ -979,8 +995,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
                 $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
                 ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" data-pf-anchor="course-content-folder">
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-content-folder" data-pf-anchor="course-content-folder">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
+                <?php if ($noteMessage && $flashTarget === 'content-folder') : ?>
+                    <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
+                        <?= htmlspecialchars($noteMessage) ?>
+                    </div>
+                <?php endif; ?>
                 <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
                 <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
                 <div class="d-flex flex-column gap-1">
@@ -991,6 +1012,43 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open on Server
                     </a>
                 </div>
+                <?php if (isAdmin() && empty($course['repository_url'])) :
+                    // Suggest a repo name from the course short code, falling back to the folder.
+                    $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
+                    $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
+                    $convertOrg = getGitHubConfig()['org'] ?? 'the org';
+                    ?>
+                    <details class="border-top mt-2 pt-2 small">
+                        <summary class="text-body-secondary" style="cursor: pointer;">
+                            <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to GitHub repo
+                        </summary>
+                        <p class="text-body-secondary mt-2 mb-2">
+                            Packages this folder's contents into a new private repository in
+                            <code><?= htmlspecialchars($convertOrg) ?></code>, then links it to this course so you can publish it as a course site.
+                        </p>
+                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="convert_to_repo">
+                            <div class="mb-2">
+                                <label for="repo_name" class="form-label mb-1">Repository name</label>
+                                <input type="text" class="form-control form-control-sm" id="repo_name" name="repo_name"
+                                       value="<?= htmlspecialchars($suggestedRepo) ?>"
+                                       pattern="[A-Za-z0-9._-]+" required
+                                       aria-describedby="repo_name_help">
+                                <div id="repo_name_help" class="form-text">Letters, numbers, dots, dashes, underscores.</div>
+                            </div>
+                            <div class="mb-2">
+                                <label for="repo_description" class="form-label mb-1">Description <span class="text-body-secondary">(optional)</span></label>
+                                <input type="text" class="form-control form-control-sm" id="repo_description" name="repo_description"
+                                       value="<?= htmlspecialchars((string)($course['course_name'] ?? '')) ?>" maxlength="350">
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-primary w-100"
+                                    onclick="return confirm('Create a new GitHub repository from this content folder?');">
+                                <i class="bi bi-github me-1" aria-hidden="true"></i>Create repository
+                            </button>
+                        </form>
+                    </details>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 

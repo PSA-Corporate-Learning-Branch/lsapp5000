@@ -72,6 +72,56 @@ that don't parse to a clean owner/repo are rejected.
 All four actions require admin; the publish/unpublish POST handlers in
 `course.php` (`action=sync_repo` / `unpublish_repo`) re-check `isAdmin()`.
 
+## Converting a legacy content folder to a repo
+
+A course that has a **legacy content folder** on disk but **no Repository URL**
+can be seeded into a brand-new GitHub repo straight from the course page — no
+manual `git` work. The **Content Folder** panel on `course.php` shows a
+**Convert to GitHub repo** disclosure (admins only) with a name + description
+form; submitting it (`action=convert_to_repo`) packages the folder and links the
+new repo to the course. From there, the normal publish workflow above takes over.
+
+- **Service:** `includes/course_repo_convert_service.php`
+  (`convertLegacyFolderToRepo()`)
+- **Folder source:** the file bytes are read directly from disk at
+  `CONTENT_INVENTORY_SOURCES[<source>].scan_root` + the course's
+  `legacy_content_folder`. **This only works on a host where that scan root is
+  configured** (i.e. production) — in dev, `scan_root` is empty and the action
+  reports the folder can't be found.
+
+### How it works (technical)
+
+1. **Walk the folder** on disk, skipping `.git/`, `.DS_Store`, `Thumbs.db`,
+   `desktop.ini`. A `realpath()` prefix check keeps resolution inside the scan
+   root (a `..` in the folder name is rejected outright).
+2. **Guard rails** (rejected with a message asking you to create the repo
+   manually): per-file > `COURSES_CONVERT_MAX_FILE_BYTES` (100 MB — GitHub's hard
+   blob limit), total > `COURSES_CONVERT_MAX_TOTAL_BYTES` (250 MB), or more than
+   `COURSES_CONVERT_MAX_FILES` files (2000). Override any in `config.local.php`.
+3. **Create + push via the Git Data API** (pure PHP/curl, no shell `git`), using
+   the same encrypted token as publishing: create the private repo
+   (`githubCreateOrgRepo`), upload each file as a base64 blob
+   (`githubCreateBlob`), assemble a tree (`githubCreateTree`), make the root
+   commit (`githubCreateCommit`), then point `refs/heads/main` at it
+   (`githubCreateRef`).
+4. **Link the course** — `courses.repository_url` is set to the new repo's URL
+   (captured by the courses audit trigger). The repo name must match
+   `^[A-Za-z0-9._-]+$` and not already exist in the org.
+
+> **Synchronous + capped by design.** Files upload one blob per HTTP request in
+> the web request, so big folders are rejected rather than risking a timeout. If
+> a push fails *after* the repo is created, the course is **not** linked and the
+> new (empty/partial) repo's URL is surfaced so you can retry or delete it.
+
+### Token permission
+
+Beyond the **Contents: Read and write** the publish flow already needs, repo
+creation requires the fine-grained token's **Administration: Read and write**
+(Repository permission) — there is no `repo` scope on fine-grained tokens, and
+`Administration` is the one that grants repository creation. Keep **Repository
+access = All repositories** so a freshly created repo is in scope. The org must
+also allow members (and the token) to create repositories.
+
 ## Configuration
 
 | Key | Purpose | Notes |
