@@ -129,12 +129,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'convert_to_repo':
             if (isAdmin()) {
                 require_once __DIR__ . '/includes/course_repo_convert_service.php';
+                // Packaging uploads one blob per file synchronously, which can run
+                // well past PHP's default 30s cap. Lift the limit, keep going if the
+                // user navigates away, and release the SQLite-backed session lock so
+                // the long upload can't deadlock concurrent requests (or wedge the
+                // session write on a fatal timeout). Re-open the session afterward so
+                // the flash redirect below can persist.
+                @set_time_limit(0);
+                ignore_user_abort(true);
+                session_write_close();
                 $result = convertLegacyFolderToRepo(
                     $db,
                     $courseId,
                     trim($_POST['repo_name'] ?? ''),
                     sanitizeText(trim($_POST['repo_description'] ?? ''))
                 );
+                session_start();
             }
             break;
     }
