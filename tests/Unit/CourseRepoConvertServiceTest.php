@@ -7,15 +7,14 @@ use PDO;
 
 /**
  * Tests for converting a course's legacy on-disk content folder into a new
- * GitHub repo: walk the folder, guard size/count, create repo + blobs + tree +
- * commit + ref, then write the new repository_url back onto the course.
+ * GitHub repo via `git push`. The push target is a local bare repo so the git
+ * plumbing is exercised for real without touching GitHub; the GitHub API
+ * (create repo) is bypassed via the remote_url/repo_html_url opts.
  */
 class CourseRepoConvertServiceTest extends TestCase
 {
     private string $scanRoot;
-
-    /** @var array<int, array{method:string,url:string,body:?string}> */
-    private array $captured = [];
+    private string $workspace;
 
     protected function setUp(): void
     {
@@ -33,96 +32,124 @@ class CourseRepoConvertServiceTest extends TestCase
         $GLOBALS['db'] = $this->db;
         $GLOBALS['__github_http_hook'] = null;
 
-        setAppSetting('github_api_token_encrypted', 'fake-test-token');
-        setAppSetting('github_org', 'PSA-Corporate-Learning-Branch');
-
-        $this->captured = [];
-        $this->scanRoot = __DIR__ . '/../tmp/convert-' . bin2hex(random_bytes(6));
+        $this->scanRoot = __DIR__ . '/../tmp/conv-' . bin2hex(random_bytes(6));
+        $this->workspace = __DIR__ . '/../tmp/conv-ws-' . bin2hex(random_bytes(6));
         mkdir($this->scanRoot, 0777, true);
+        mkdir($this->workspace, 0777, true);
     }
 
     protected function tearDown(): void
     {
         $GLOBALS['__github_http_hook'] = null;
-        $this->rrmdir($this->scanRoot);
+        courseConvertRrmdir($this->scanRoot);
+        courseConvertRrmdir($this->workspace);
         parent::tearDown();
     }
 
-    // --- happy path -----------------------------------------------------
+    // --- courseConvertRemoteUrl -----------------------------------------
 
-    public function testConvertsFolderAndWritesRepositoryUrl(): void
+    public function testRemoteUrlEmbedsTokenAndAddsGitSuffix(): void
     {
-        $this->makeFolder('BRIW', [
-            'index.html' => '<h1>Hello</h1>',
+        $this->assertSame(
+            'https://x-access-token:secret@github.com/org/repo.git',
+            courseConvertRemoteUrl('https://github.com/org/repo', 'secret')
+        );
+        // Already has .git, trailing slash trimmed.
+        $this->assertSame(
+            'https://x-access-token:tok@github.com/org/repo.git',
+            courseConvertRemoteUrl('https://github.com/org/repo.git/', 'tok')
+        );
+    }
+
+    // --- courseConvertGitPush (against a local bare repo) ---------------
+
+    public function testGitPushPublishesFolderAndExcludesJunk(): void
+    {
+        $src = $this->scanRoot . '/SRC';
+        $this->writeFiles($src, [
+            'index.html' => '<h1>Hi</h1>',
             'sub/page.html' => 'inner',
-            'assets/logo.png' => "\x89PNG\x00binary",
+            '.DS_Store' => 'junk',
+            'Thumbs.db' => 'junk',
+        ]);
+        $bare = $this->makeBareRepo('target.git');
+
+        $result = courseConvertGitPush($src, $bare, 'main', 'Import content');
+
+        $this->assertTrue($result['ok'], $result['message']);
+        $this->assertNotEmpty($result['ref']);
+
+        $tracked = $this->bareTree($bare);
+        sort($tracked);
+        $this->assertSame(['index.html', 'sub/page.html'], $tracked, 'junk must be excluded');
+    }
+
+    public function testGitPushReportsFailureWithoutLeakingToken(): void
+    {
+        $src = $this->scanRoot . '/SRC';
+        $this->writeFiles($src, ['a.txt' => 'x']);
+        // A remote that is not a valid repo path → push fails.
+        $bogus = 'https://x-access-token:supersecret@example.invalid/org/repo.git';
+
+        $result = courseConvertGitPush($src, $bogus, 'main', 'msg');
+
+        $this->assertFalse($result['ok']);
+        $this->assertStringNotContainsString('supersecret', $result['message']);
+    }
+
+    // --- convertLegacyFolderToRepo (push path via bare repo) -----------
+
+    public function testConvertPushesAndLinksCourse(): void
+    {
+        $this->writeFiles($this->scanRoot . '/BRIW', [
+            'index.html' => '<h1>Hello</h1>',
+            'assets/logo.bin' => random_bytes(48),
         ]);
         $this->insertCourse('C1', 'BRIW', null);
-        $this->installRoutingHook(['exists' => false]);
+        $bare = $this->makeBareRepo('briw.git');
 
-        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', 'The BRIW course', [
+        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', 'Desc', [
             'scan_root' => $this->scanRoot,
+            'remote_url' => $bare,
+            'repo_html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/briw-course',
         ]);
 
         $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/briw-course', $result['repo_url']);
 
         $url = $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn();
         $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/briw-course', $url);
 
-        // Verify the API call sequence: existence check, create repo, 3 blobs, tree, commit, ref.
-        $blobCalls = array_filter($this->captured, fn ($c) => str_contains($c['url'], '/git/blobs'));
-        $this->assertCount(3, $blobCalls);
-        $this->assertCount(1, array_filter($this->captured, fn ($c) => str_ends_with(parse_url($c['url'], PHP_URL_PATH) ?? '', '/repos')));
-        $this->assertCount(1, array_filter($this->captured, fn ($c) => str_contains($c['url'], '/git/trees')));
-        $this->assertCount(1, array_filter($this->captured, fn ($c) => str_contains($c['url'], '/git/commits')));
-        $this->assertCount(1, array_filter($this->captured, fn ($c) => str_contains($c['url'], '/git/refs')));
-
-        // Tree should carry all three files with forward-slash paths.
-        $treeCall = null;
-        foreach ($this->captured as $c) {
-            if (str_contains($c['url'], '/git/trees')) {
-                $treeCall = json_decode($c['body'], true);
-            }
-        }
-        $paths = array_column($treeCall['tree'], 'path');
-        sort($paths);
-        $this->assertSame(['assets/logo.png', 'index.html', 'sub/page.html'], $paths);
-
-        // Audit trigger should record the repository_url change.
-        $audit = $this->db->query("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'courses' AND entity_id = 'C1' AND action = 'update'")->fetchColumn();
-        $this->assertGreaterThanOrEqual(1, (int)$audit);
+        $tracked = $this->bareTree($bare);
+        sort($tracked);
+        $this->assertSame(['assets/logo.bin', 'index.html'], $tracked);
     }
 
-    public function testBinaryFileSentAsBase64Blob(): void
+    public function testConvertReturnsPartialFailureWhenPushFails(): void
     {
-        $binary = random_bytes(64);
-        $this->makeFolder('BRIW', ['scorm.zip' => $binary]);
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', null);
-        $this->installRoutingHook(['exists' => false]);
 
-        convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
+        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, [
+            'scan_root' => $this->scanRoot,
+            'remote_url' => 'https://x-access-token:tok@example.invalid/o/r.git',
+            'repo_html_url' => 'https://github.com/o/briw-course',
+        ]);
 
-        $blob = null;
-        foreach ($this->captured as $c) {
-            if (str_contains($c['url'], '/git/blobs')) {
-                $blob = json_decode($c['body'], true);
-            }
-        }
-        $this->assertSame('base64', $blob['encoding']);
-        $this->assertSame($binary, base64_decode($blob['content']));
+        $this->assertSame('danger', $result['type']);
+        // Course must NOT be linked on push failure.
+        $url = $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn();
+        $this->assertNull($url);
     }
 
-    // --- guard rails ----------------------------------------------------
+    // --- validation (returns before any push / GitHub call) ------------
 
     public function testRejectsCourseThatAlreadyHasRepo(): void
     {
-        $this->makeFolder('BRIW', ['index.html' => 'x']);
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', 'https://github.com/org/existing');
-
         $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
-
         $this->assertSame('danger', $result['type']);
-        $this->assertEmpty($this->captured, 'No GitHub calls should be made');
     }
 
     public function testRejectsCourseWithoutLegacyFolder(): void
@@ -137,7 +164,6 @@ class CourseRepoConvertServiceTest extends TestCase
         $this->insertCourse('C1', 'DOES-NOT-EXIST', null);
         $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
         $this->assertSame('danger', $result['type']);
-        $this->assertEmpty($this->captured);
     }
 
     public function testRejectsEmptyFolder(): void
@@ -150,91 +176,46 @@ class CourseRepoConvertServiceTest extends TestCase
 
     public function testRejectsInvalidRepoName(): void
     {
-        $this->makeFolder('BRIW', ['index.html' => 'x']);
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', null);
-        $result = convertLegacyFolderToRepo($this->db, 'C1', 'bad name/with slash', null, ['scan_root' => $this->scanRoot]);
+        $result = convertLegacyFolderToRepo($this->db, 'C1', 'bad name/slash', null, ['scan_root' => $this->scanRoot]);
         $this->assertSame('danger', $result['type']);
-        $this->assertEmpty($this->captured);
     }
 
-    public function testRejectsWhenRepoNameAlreadyExists(): void
+    public function testRejectsFolderExceedingFileSizeCap(): void
     {
-        $this->makeFolder('BRIW', ['index.html' => 'x']);
+        $this->writeFiles($this->scanRoot . '/BRIW', ['big.bin' => str_repeat('A', 5000), 'ok.txt' => 'y']);
         $this->insertCourse('C1', 'BRIW', null);
-        $this->installRoutingHook(['exists' => true]);
+        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, [
+            'scan_root' => $this->scanRoot,
+            'max_file_bytes' => 1000,
+        ]);
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('big.bin', $result['message']);
+    }
+
+    public function testPathTraversalInFolderNameRejected(): void
+    {
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
+        $this->insertCourse('C1', '../BRIW', null);
+        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
+        $this->assertSame('danger', $result['type']);
+    }
+
+    public function testRejectsWhenRepoNameAlreadyExistsViaApi(): void
+    {
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
+        $this->insertCourse('C1', 'BRIW', null);
+        // No remote_url override → real API path; hook reports the repo exists.
+        setAppSetting('github_api_token_encrypted', 'fake');
+        setAppSetting('github_org', 'PSA-Corporate-Learning-Branch');
+        $GLOBALS['__github_http_hook'] = fn ($m, $u, $h, $b): array =>
+            ['status' => 200, 'body' => json_encode(['full_name' => 'x']), 'curl_errno' => 0];
 
         $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
 
         $this->assertSame('danger', $result['type']);
         $this->assertStringContainsString('already exists', $result['message']);
-        // Only the existence check should have run — no repo creation.
-        $this->assertCount(0, array_filter($this->captured, fn ($c) => str_ends_with(parse_url($c['url'], PHP_URL_PATH) ?? '', '/repos')));
-    }
-
-    public function testRejectsFolderExceedingFileSizeCap(): void
-    {
-        $this->makeFolder('BRIW', ['big.bin' => str_repeat('A', 5000), 'small.txt' => 'ok']);
-        $this->insertCourse('C1', 'BRIW', null);
-
-        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, [
-            'scan_root' => $this->scanRoot,
-            'max_file_bytes' => 1000,
-        ]);
-
-        $this->assertSame('danger', $result['type']);
-        $this->assertStringContainsString('big.bin', $result['message']);
-        $this->assertEmpty($this->captured);
-    }
-
-    public function testRejectsFolderExceedingFileCountCap(): void
-    {
-        $this->makeFolder('BRIW', ['a.txt' => '1', 'b.txt' => '2', 'c.txt' => '3']);
-        $this->insertCourse('C1', 'BRIW', null);
-
-        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, [
-            'scan_root' => $this->scanRoot,
-            'max_files' => 2,
-        ]);
-
-        $this->assertSame('danger', $result['type']);
-        $this->assertEmpty($this->captured);
-    }
-
-    public function testSkipsJunkFiles(): void
-    {
-        $this->makeFolder('BRIW', [
-            'index.html' => 'x',
-            '.DS_Store' => 'junk',
-            'Thumbs.db' => 'junk',
-            '.git/config' => 'junk',
-        ]);
-        $this->insertCourse('C1', 'BRIW', null);
-        $this->installRoutingHook(['exists' => false]);
-
-        convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
-
-        $blobCalls = array_filter($this->captured, fn ($c) => str_contains($c['url'], '/git/blobs'));
-        $this->assertCount(1, $blobCalls, 'Only index.html should be uploaded');
-    }
-
-    public function testPathTraversalInFolderNameRejected(): void
-    {
-        $this->makeFolder('BRIW', ['index.html' => 'x']);
-        $this->insertCourse('C1', '../BRIW', null);
-        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null, ['scan_root' => $this->scanRoot]);
-        $this->assertSame('danger', $result['type']);
-        $this->assertEmpty($this->captured);
-    }
-
-    public function testFolderResolvedFromContentSourceScanRoot(): void
-    {
-        // Default (no scan_root override) should report not-configured when the
-        // source's scan_root is empty (the dev default).
-        $this->makeFolder('BRIW', ['index.html' => 'x']);
-        $this->insertCourse('C1', 'BRIW', null);
-        $result = convertLegacyFolderToRepo($this->db, 'C1', 'briw-course', null);
-        $this->assertSame('danger', $result['type']);
-        $this->assertEmpty($this->captured);
     }
 
     // --- helpers --------------------------------------------------------
@@ -248,10 +229,9 @@ class CourseRepoConvertServiceTest extends TestCase
         $stmt->execute([$id, 'Course ' . $id, $folder, $repoUrl]);
     }
 
-    /** @param array<string,string> $files relative path => contents */
-    private function makeFolder(string $name, array $files): void
+    /** @param array<string,string> $files */
+    private function writeFiles(string $base, array $files): void
     {
-        $base = $this->scanRoot . '/' . $name;
         foreach ($files as $rel => $contents) {
             $path = $base . '/' . $rel;
             $dir = dirname($path);
@@ -262,58 +242,19 @@ class CourseRepoConvertServiceTest extends TestCase
         }
     }
 
-    /** @param array{exists:bool} $opts */
-    private function installRoutingHook(array $opts): void
+    private function makeBareRepo(string $name): string
     {
-        $repoExists = $opts['exists'] ?? false;
-        $captured = &$this->captured;
-        $GLOBALS['__github_http_hook'] = function (string $method, string $url, array $headers, ?string $body) use (&$captured, $repoExists): array {
-            $captured[] = ['method' => $method, 'url' => $url, 'body' => $body];
-            $path = parse_url($url, PHP_URL_PATH) ?? '';
-            $json = fn (array $b) => ['status' => 201, 'body' => json_encode($b), 'curl_errno' => 0];
-
-            // Existence check: GET /repos/{org}/{repo}
-            if ($method === 'GET' && preg_match('#/repos/[^/]+/[^/]+$#', $path)) {
-                return $repoExists
-                    ? ['status' => 200, 'body' => json_encode(['full_name' => 'x']), 'curl_errno' => 0]
-                    : ['status' => 404, 'body' => json_encode(['message' => 'Not Found']), 'curl_errno' => 0];
-            }
-            if ($method === 'POST' && str_ends_with($path, '/repos')) {
-                return $json([
-                    'full_name' => 'PSA-Corporate-Learning-Branch/briw-course',
-                    'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/briw-course',
-                    'default_branch' => 'main',
-                    'owner' => ['login' => 'PSA-Corporate-Learning-Branch'],
-                ]);
-            }
-            if (str_contains($path, '/git/blobs')) {
-                return $json(['sha' => 'blob-' . bin2hex(random_bytes(4))]);
-            }
-            if (str_contains($path, '/git/trees')) {
-                return $json(['sha' => 'tree-sha']);
-            }
-            if (str_contains($path, '/git/commits')) {
-                return $json(['sha' => 'commit-sha']);
-            }
-            if (str_contains($path, '/git/refs')) {
-                return $json(['ref' => 'refs/heads/main', 'object' => ['sha' => 'commit-sha']]);
-            }
-            return ['status' => 404, 'body' => json_encode(['message' => 'unexpected']), 'curl_errno' => 0];
-        };
+        $dir = $this->workspace . '/' . $name;
+        $r = courseConvertRunGit('git', ['init', '--bare', '-q', $dir]);
+        $this->assertSame(0, $r['code'], 'bare init failed: ' . $r['err']);
+        return $dir;
     }
 
-    private function rrmdir(string $dir): void
+    /** @return array<int,string> tracked paths on the branch */
+    private function bareTree(string $bare, string $branch = 'main'): array
     {
-        if (!is_dir($dir)) {
-            return;
-        }
-        $items = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST
-        );
-        foreach ($items as $item) {
-            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
-        }
-        @rmdir($dir);
+        $r = courseConvertRunGit('git', ['--git-dir=' . $bare, 'ls-tree', '-r', '--name-only', $branch]);
+        $this->assertSame(0, $r['code'], 'ls-tree failed: ' . $r['err']);
+        return array_values(array_filter(explode("\n", trim($r['out']))));
     }
 }

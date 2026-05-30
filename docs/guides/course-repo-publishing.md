@@ -93,7 +93,10 @@ runs in the unified task scheduler, not inline.
    (`tools/process_course_repo_conversions.php`, every minute) claims the job,
    runs `convertLegacyFolderToRepo()` with no time limit, and marks it
    `done`/`error`. The scheduler's per-task `flock` means one conversion runs at
-   a time; others queue behind it.
+   a time; others queue behind it. A job left `running` longer than
+   `stale_minutes` (default 30) by a crashed worker is auto-reclaimed to `error`
+   on the next run, and any unexpected exception marks the job `error` rather
+   than leaving it wedged.
 3. **Notify.** When the job finishes, the requestor is emailed via the templated
    queue — `course.repo.converted` on success, `course.repo.conversion_failed`
    on failure (`notifyCourseRepoConversion()`). On success the course's
@@ -117,17 +120,23 @@ runs in the unified task scheduler, not inline.
    root (a `..` in the folder name is rejected outright).
 2. **Guard rails** (rejected with a message asking you to create the repo
    manually): per-file > `COURSES_CONVERT_MAX_FILE_BYTES` (100 MB — GitHub's hard
-   blob limit), total > `COURSES_CONVERT_MAX_TOTAL_BYTES` (250 MB), or more than
+   file limit), total > `COURSES_CONVERT_MAX_TOTAL_BYTES` (250 MB), or more than
    `COURSES_CONVERT_MAX_FILES` files (2000). Override any in `config.local.php`.
-3. **Create + push via the Git Data API** (pure PHP/curl, no shell `git`), using
-   the same encrypted token as publishing: create the private repo **with an
-   initial commit** (`githubCreateOrgRepo`, `auto_init: true` — the Git Data API
-   refuses to add objects to a *truly* empty repo), upload each file as a base64
-   blob (`githubCreateBlob`), assemble a tree (`githubCreateTree`), make a clean
-   root commit (`githubCreateCommit`), then force the default branch onto it
-   (`githubUpdateRef`, `force: true`). The seeded README ends up in an
-   unreferenced commit that GitHub garbage-collects, so the repo holds only the
-   folder contents.
+3. **Create the empty repo, then `git push`.** `githubCreateOrgRepo()` makes an
+   empty private repo via the API (using the same encrypted token as publishing),
+   then `courseConvertGitPush()` packages the folder as a single commit and pushes
+   it: a throwaway git dir whose **work-tree is the legacy folder** (nothing is
+   written into the source), `git add -A` (junk excluded via the git-dir's
+   `info/exclude`), one commit, and `git push` over HTTPS with a token-bearing
+   `x-access-token:…@` remote (redacted from any error surfaced to the user).
+   > **Why `git push`, not the GitHub contents/Git-Data API?** Real folders are
+   > 1,000+ files and hundreds of MB. Per-file API uploads took ~25 min, weren't
+   > atomic (the repo looked empty until the very end), and base64-encoding large
+   > binaries in PHP blew the memory limit and crashed the worker. `git` packs and
+   > streams natively — one connection, seconds, no PHP memory pressure.
+   - **git binary:** resolved from `COURSES_CONVERT_GIT_BINARY` (default `git`).
+     If git isn't on the service account's PATH, set an absolute path in
+     `config.local.php`, e.g. `C:/Program Files/Git/cmd/git.exe`.
 4. **Link the course** — `courses.repository_url` is set to the new repo's URL
    (captured by the courses audit trigger). The repo name must match
    `^[A-Za-z0-9._-]+$` and not already exist in the org.

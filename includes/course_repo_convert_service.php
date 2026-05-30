@@ -156,7 +156,7 @@ function courseConvertFormatBytes(int $bytes): string
 /**
  * Convert a course's legacy content folder into a new GitHub repo.
  *
- * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int} $opts
+ * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string} $opts
  * @return array{message: string, type: string, repo_url?: string}
  */
 function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, ?string $description, array $opts = []): array
@@ -201,71 +201,166 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
         return ['message' => 'The content folder is empty — nothing to convert.', 'type' => 'danger'];
     }
 
-    $config = getGitHubConfig();
-    if ($config === null) {
-        return ['message' => 'GitHub API is not configured. Add a token in Settings first.', 'type' => 'danger'];
-    }
-    $org = $config['org'];
-
-    if (githubRepoExists($org, $repoName)) {
-        return ['message' => "A repository named “{$repoName}” already exists in {$org}. Choose a different name.", 'type' => 'danger'];
-    }
-
-    // auto_init: true gives the repo a base commit. The Git Data API (blobs,
-    // trees, commits) refuses to operate on a truly empty repo ("Git Repository
-    // is empty"), so we seed it, then force the default branch onto a clean root
-    // commit of just the folder contents (the seeded README is left behind in an
-    // unreferenced commit, garbage-collected by GitHub).
-    $created = githubCreateOrgRepo($org, $repoName, $description, true, true);
-    if (!$created['ok']) {
-        return ['message' => 'Could not create the GitHub repository: ' . $created['message'], 'type' => 'danger'];
-    }
-    $owner = $created['data']['owner'] !== '' ? $created['data']['owner'] : $org;
-    $repoUrl = $created['data']['html_url'];
-    $defaultBranch = $created['data']['default_branch'] !== '' ? $created['data']['default_branch'] : 'main';
-
-    // Build the commit from blobs -> tree -> commit -> ref. If anything fails
-    // now, the repo exists but isn't populated — surface its URL so an admin can
-    // retry or delete it.
-    $tree = [];
-    foreach ($files as $file) {
-        $bytes = @file_get_contents($file['abs']);
-        if ($bytes === false) {
-            return courseConvertPartialFailure($repoUrl, "could not read “{$file['rel']}”");
-        }
-        $blob = githubCreateBlob($owner, $repoName, base64_encode($bytes));
-        if (!$blob['ok']) {
-            return courseConvertPartialFailure($repoUrl, "uploading “{$file['rel']}” failed: " . $blob['message']);
-        }
-        $tree[] = ['path' => $file['rel'], 'mode' => '100644', 'type' => 'blob', 'sha' => $blob['data']['sha']];
-    }
-
-    $treeResult = githubCreateTree($owner, $repoName, $tree);
-    if (!$treeResult['ok']) {
-        return courseConvertPartialFailure($repoUrl, 'building the file tree failed: ' . $treeResult['message']);
-    }
-
     $courseName = trim((string)($row['course_name'] ?? '')) ?: $courseId;
-    $commitMessage = "Import legacy content folder “{$folder}” for {$courseName}";
-    $commit = githubCreateCommit($owner, $repoName, $commitMessage, $treeResult['data']['sha'], []);
-    if (!$commit['ok']) {
-        return courseConvertPartialFailure($repoUrl, 'creating the commit failed: ' . $commit['message']);
+    $commitMessage = "Import legacy content folder for {$courseName}";
+    $count = count($files);
+
+    // Determine the push target + the URL to record on the course. Tests inject
+    // 'remote_url' (a local bare repo) to exercise the git plumbing without
+    // touching GitHub; production creates the repo via the API and pushes over
+    // HTTPS with a token-bearing remote.
+    if (!empty($opts['remote_url'])) {
+        $remoteUrl = (string)$opts['remote_url'];
+        $repoUrl = (string)($opts['repo_html_url'] ?? '');
+    } else {
+        $config = getGitHubConfig();
+        if ($config === null) {
+            return ['message' => 'GitHub API is not configured. Add a token in Settings first.', 'type' => 'danger'];
+        }
+        $org = $config['org'];
+
+        if (githubRepoExists($org, $repoName)) {
+            return ['message' => "A repository named “{$repoName}” already exists in {$org}. Choose a different name.", 'type' => 'danger'];
+        }
+
+        // Create an EMPTY repo (no auto-init) so the first push lands cleanly on
+        // the default branch.
+        $created = githubCreateOrgRepo($org, $repoName, $description, true, false);
+        if (!$created['ok']) {
+            return ['message' => 'Could not create the GitHub repository: ' . $created['message'], 'type' => 'danger'];
+        }
+        $repoUrl = $created['data']['html_url'];
+        $remoteUrl = courseConvertRemoteUrl($repoUrl, $config['token']);
     }
 
-    $ref = githubUpdateRef($owner, $repoName, 'refs/heads/' . $defaultBranch, $commit['data']['sha'], true);
-    if (!$ref['ok']) {
-        return courseConvertPartialFailure($repoUrl, 'setting the default branch failed: ' . $ref['message']);
+    // Push the folder as a single commit via git — native packing, no per-file
+    // round trips and no PHP memory blow-up from base64-ing large binaries.
+    $push = courseConvertGitPush($folderPath, $remoteUrl, 'main', $commitMessage, [
+        'git_binary' => $opts['git_binary'] ?? COURSES_CONVERT_GIT_BINARY,
+    ]);
+    if (!$push['ok']) {
+        return courseConvertPartialFailure($repoUrl, 'the git push failed: ' . $push['message']);
     }
 
     $upd = $db->prepare("UPDATE courses SET repository_url = ? WHERE course_id = ?");
     $upd->execute([$repoUrl, $courseId]);
 
-    $count = count($files);
+    $shown = $repoUrl !== '' ? $repoUrl : $repoName;
     return [
-        'message' => "Created {$repoUrl} with {$count} " . ($count === 1 ? 'file' : 'files') . " from “{$folder}”.",
+        'message' => "Created {$shown} with {$count} " . ($count === 1 ? 'file' : 'files') . " from “{$folder}”.",
         'type' => 'success',
         'repo_url' => $repoUrl,
     ];
+}
+
+/**
+ * Build an HTTPS push URL carrying the token, from a repo's html_url.
+ * e.g. https://github.com/org/repo  ->  https://x-access-token:TOKEN@github.com/org/repo.git
+ */
+function courseConvertRemoteUrl(string $htmlUrl, string $token): string
+{
+    $url = rtrim(trim($htmlUrl), '/');
+    if (!str_ends_with($url, '.git')) {
+        $url .= '.git';
+    }
+    // Insert the token userinfo right after the scheme.
+    if (preg_match('#^(https?://)(.*)$#i', $url, $m)) {
+        return $m[1] . 'x-access-token:' . $token . '@' . $m[2];
+    }
+    return $url;
+}
+
+/**
+ * Package a folder into a single commit and push it to $remoteUrl on $branch,
+ * using a throwaway git dir whose work-tree is the folder (so nothing is written
+ * into the source folder). Junk files are excluded. Returns the pushed commit
+ * SHA on success. Any token in $remoteUrl is redacted from returned messages.
+ *
+ * @param array{git_binary?:string} $opts
+ * @return array{ok:bool,message:string,ref?:string}
+ */
+function courseConvertGitPush(string $folderPath, string $remoteUrl, string $branch, string $commitMessage, array $opts = []): array
+{
+    $git = (string)($opts['git_binary'] ?? COURSES_CONVERT_GIT_BINARY);
+
+    $gitDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'lsapp-convert-' . bin2hex(random_bytes(6));
+    if (!@mkdir($gitDir, 0700, true) && !is_dir($gitDir)) {
+        return ['ok' => false, 'message' => 'could not create a temporary git directory'];
+    }
+
+    $base = ['--git-dir=' . $gitDir, '--work-tree=' . $folderPath];
+    $redact = fn (string $s): string => preg_replace('#://[^/@\s]+@#', '://***@', $s);
+
+    try {
+        $init = courseConvertRunGit($git, ['--git-dir=' . $gitDir, 'init', '-q']);
+        if ($init['code'] !== 0) {
+            return ['ok' => false, 'message' => 'git init: ' . $redact($init['err'] ?: $init['out'] ?: ('exit ' . $init['code']))];
+        }
+
+        // Exclude OS junk and any nested .git from `add -A`.
+        @file_put_contents($gitDir . '/info/exclude', ".git\n.DS_Store\nThumbs.db\ndesktop.ini\n", FILE_APPEND);
+
+        $steps = [
+            ['args' => array_merge($base, ['-c', 'core.autocrlf=false', 'add', '-A']), 'label' => 'git add'],
+            ['args' => array_merge($base, ['-c', 'user.email=corporate.learning.noreply@gov.bc.ca', '-c', 'user.name=LSApp', 'commit', '-q', '-m', $commitMessage]), 'label' => 'git commit'],
+            ['args' => array_merge($base, ['branch', '-M', $branch]), 'label' => 'git branch'],
+            ['args' => array_merge($base, ['remote', 'add', 'origin', $remoteUrl]), 'label' => 'git remote'],
+            ['args' => array_merge($base, ['push', '-q', 'origin', $branch]), 'label' => 'git push'],
+        ];
+        foreach ($steps as $step) {
+            $r = courseConvertRunGit($git, $step['args']);
+            if ($r['code'] !== 0) {
+                return ['ok' => false, 'message' => $step['label'] . ': ' . $redact($r['err'] ?: $r['out'] ?: ('exit ' . $r['code']))];
+            }
+        }
+
+        $rev = courseConvertRunGit($git, ['--git-dir=' . $gitDir, 'rev-parse', 'HEAD']);
+        $sha = $rev['code'] === 0 ? substr(trim($rev['out']), 0, 40) : '';
+
+        return ['ok' => true, 'message' => 'pushed', 'ref' => $sha];
+    } finally {
+        courseConvertRrmdir($gitDir);
+    }
+}
+
+/** Recursively remove a directory (best-effort). */
+function courseConvertRrmdir(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    $items = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($items as $item) {
+        $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+    }
+    @rmdir($dir);
+}
+
+/**
+ * Run a git subcommand with no shell (array form, so paths with spaces and the
+ * token URL are passed verbatim). Returns exit code, stdout, stderr.
+ *
+ * @param array<int,string> $args
+ * @return array{code:int,out:string,err:string}
+ */
+function courseConvertRunGit(string $gitBinary, array $args): array
+{
+    $cmd = array_merge([$gitBinary], $args);
+    $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    $pipes = [];
+    $proc = @proc_open($cmd, $descriptors, $pipes);
+    if (!is_resource($proc)) {
+        return ['code' => -1, 'out' => '', 'err' => 'could not start git (is it installed / on PATH?)'];
+    }
+    $out = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+    $code = proc_close($proc);
+    return ['code' => $code, 'out' => (string)$out, 'err' => (string)$err];
 }
 
 /**
@@ -411,12 +506,27 @@ function claimNextCourseRepoConversion(PDO $db): ?array
  * Process up to $limit pending conversions. Each runs convertLegacyFolderToRepo
  * with no time limit (worker context) and is marked done/error.
  *
- * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int} $opts
+ * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string,stale_minutes?:int} $opts
  * @return array{done:int,error:int,errors:array<int,string>}
  */
 function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = []): array
 {
     $stats = ['done' => 0, 'error' => 0, 'errors' => []];
+
+    // Self-heal: a worker that crashed mid-run (e.g. process killed) leaves a job
+    // stuck 'running' forever. Reclaim anything running longer than the timeout so
+    // it doesn't wedge the course page or the per-course dup guard.
+    $staleMinutes = (int)($opts['stale_minutes'] ?? 30);
+    $heal = $db->prepare(
+        "UPDATE course_repo_conversion_jobs
+            SET status = 'error',
+                message = 'Conversion did not finish (the worker crashed or was killed). Delete any partial repo and retry.',
+                finished_at = datetime('now', 'localtime')
+          WHERE status = 'running'
+            AND started_at IS NOT NULL
+            AND started_at < datetime('now', 'localtime', ?)"
+    );
+    $heal->execute(['-' . $staleMinutes . ' minutes']);
 
     for ($i = 0; $i < $limit; $i++) {
         $job = claimNextCourseRepoConversion($db);
@@ -424,13 +534,18 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
             break;
         }
 
-        $result = convertLegacyFolderToRepo(
-            $db,
-            (string)$job['course_id'],
-            (string)$job['repo_name'],
-            $job['description'] !== null ? (string)$job['description'] : null,
-            $opts
-        );
+        try {
+            $result = convertLegacyFolderToRepo(
+                $db,
+                (string)$job['course_id'],
+                (string)$job['repo_name'],
+                $job['description'] !== null ? (string)$job['description'] : null,
+                $opts
+            );
+        } catch (\Throwable $e) {
+            // Never leave a job 'running' on an unexpected error.
+            $result = ['message' => 'Conversion failed: ' . $e->getMessage(), 'type' => 'danger'];
+        }
 
         $ok = ($result['type'] ?? '') === 'success';
         $fin = $db->prepare(

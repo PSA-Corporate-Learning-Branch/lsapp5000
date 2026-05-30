@@ -313,6 +313,12 @@ if (!defined('COURSES_CONVERT_MAX_TOTAL_BYTES')) {
 if (!defined('COURSES_CONVERT_MAX_FILE_BYTES')) {
     define('COURSES_CONVERT_MAX_FILE_BYTES', 100 * 1024 * 1024);
 }
+// git executable used by the folder→repo worker to push content. Override in
+// config.local.php with an absolute path if git isn't on the service PATH, e.g.
+//   define('COURSES_CONVERT_GIT_BINARY', 'C:/Program Files/Git/cmd/git.exe');
+if (!defined('COURSES_CONVERT_GIT_BINARY')) {
+    define('COURSES_CONVERT_GIT_BINARY', 'git');
+}
 
 /**
  * BACKUPS_DIR: Base directory for application-managed backups.

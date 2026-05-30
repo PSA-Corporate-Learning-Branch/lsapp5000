@@ -7,15 +7,13 @@ use PDO;
 
 /**
  * Tests for the async folder→repo conversion queue: enqueue (instant, local
- * validation), atomic claim, and the worker that runs the upload in the
- * background and links the course.
+ * validation), atomic claim, the worker (which pushes to a local bare repo in
+ * tests), stale-job self-heal, and requestor notification.
  */
 class CourseRepoConversionQueueTest extends TestCase
 {
     private string $scanRoot;
-
-    /** @var array<int, array{method:string,url:string,body:?string}> */
-    private array $captured = [];
+    private string $workspace;
 
     protected function setUp(): void
     {
@@ -33,18 +31,17 @@ class CourseRepoConversionQueueTest extends TestCase
         $GLOBALS['db'] = $this->db;
         $GLOBALS['__github_http_hook'] = null;
 
-        setAppSetting('github_api_token_encrypted', 'fake-test-token');
-        setAppSetting('github_org', 'PSA-Corporate-Learning-Branch');
-
-        $this->captured = [];
         $this->scanRoot = __DIR__ . '/../tmp/convq-' . bin2hex(random_bytes(6));
+        $this->workspace = __DIR__ . '/../tmp/convq-ws-' . bin2hex(random_bytes(6));
         mkdir($this->scanRoot, 0777, true);
+        mkdir($this->workspace, 0777, true);
     }
 
     protected function tearDown(): void
     {
         $GLOBALS['__github_http_hook'] = null;
-        $this->rrmdir($this->scanRoot);
+        courseConvertRrmdir($this->scanRoot);
+        courseConvertRrmdir($this->workspace);
         parent::tearDown();
     }
 
@@ -55,39 +52,35 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->makeFolder('BRIW', ['index.html' => 'x', 'a/b.txt' => 'y']);
         $this->insertCourse('C1', 'BRIW', null);
 
-        $result = $this->enqueue('C1', 'briw-course', 'Desc', 'IDIR\\me');
+        $result = $this->enqueue('C1', 'briw-course', 'Desc', 'ahaggett');
 
         $this->assertSame('success', $result['type'], $result['message']);
         $job = $this->db->query("SELECT * FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
         $this->assertSame('pending', $job['status']);
         $this->assertSame('briw-course', $job['repo_name']);
         $this->assertSame('Desc', $job['description']);
-        $this->assertSame('IDIR\\me', $job['requested_by']);
-        $this->assertEmpty($this->captured, 'Enqueue must not call GitHub');
+        $this->assertSame('ahaggett', $job['requested_by']);
     }
 
     public function testEnqueueRejectsCourseWithRepo(): void
     {
         $this->makeFolder('BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', 'https://github.com/org/existing');
-        $result = $this->enqueue('C1', 'briw-course', null, null);
-        $this->assertSame('danger', $result['type']);
+        $this->assertSame('danger', $this->enqueue('C1', 'briw-course', null, null)['type']);
         $this->assertJobCount('C1', 0);
     }
 
     public function testEnqueueRejectsWithoutFolder(): void
     {
         $this->insertCourse('C1', null, null);
-        $result = $this->enqueue('C1', 'briw-course', null, null);
-        $this->assertSame('danger', $result['type']);
+        $this->assertSame('danger', $this->enqueue('C1', 'briw-course', null, null)['type']);
         $this->assertJobCount('C1', 0);
     }
 
     public function testEnqueueRejectsMissingFolderOnDisk(): void
     {
         $this->insertCourse('C1', 'NOPE', null);
-        $result = $this->enqueue('C1', 'briw-course', null, null);
-        $this->assertSame('danger', $result['type']);
+        $this->assertSame('danger', $this->enqueue('C1', 'briw-course', null, null)['type']);
         $this->assertJobCount('C1', 0);
     }
 
@@ -108,10 +101,8 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->makeFolder('BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', null);
 
-        $first = $this->enqueue('C1', 'briw-course', null, null);
-        $this->assertSame('success', $first['type']);
-        $second = $this->enqueue('C1', 'briw-course', null, null);
-        $this->assertSame('warning', $second['type']);
+        $this->assertSame('success', $this->enqueue('C1', 'briw-course', null, null)['type']);
+        $this->assertSame('warning', $this->enqueue('C1', 'briw-course', null, null)['type']);
         $this->assertJobCount('C1', 1);
     }
 
@@ -127,8 +118,6 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->assertNotNull($job);
         $this->assertSame('running', $job['status']);
         $this->assertNotEmpty($job['started_at']);
-
-        // No more pending → next claim is null.
         $this->assertNull(claimNextCourseRepoConversion($this->db));
     }
 
@@ -139,9 +128,13 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->makeFolder('BRIW', ['index.html' => '<h1>Hi</h1>', 'sub/p.html' => 'p']);
         $this->insertCourse('C1', 'BRIW', null);
         $this->enqueue('C1', 'briw-course', 'Desc', null);
-        $this->installRoutingHook(['exists' => false]);
+        $bare = $this->makeBareRepo('briw.git');
 
-        $stats = processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot]);
+        $stats = processCourseRepoConversions($this->db, 5, [
+            'scan_root' => $this->scanRoot,
+            'remote_url' => $bare,
+            'repo_html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/briw-course',
+        ]);
 
         $this->assertSame(1, $stats['done']);
         $this->assertSame(0, $stats['error']);
@@ -155,39 +148,60 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/briw-course', $url);
     }
 
-    public function testProcessMarksErrorWhenRepoNameTaken(): void
+    public function testProcessMarksErrorOnPushFailure(): void
     {
         $this->makeFolder('BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', null);
         $this->enqueue('C1', 'briw-course', null, null);
-        $this->installRoutingHook(['exists' => true]); // name collision
 
-        $stats = processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot]);
+        $stats = processCourseRepoConversions($this->db, 5, [
+            'scan_root' => $this->scanRoot,
+            'remote_url' => 'https://x-access-token:tok@example.invalid/o/r.git',
+            'repo_html_url' => 'https://github.com/o/briw-course',
+        ]);
 
         $this->assertSame(0, $stats['done']);
         $this->assertSame(1, $stats['error']);
 
-        $job = $this->db->query("SELECT * FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
+        $job = $this->db->query("SELECT status FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
         $this->assertSame('error', $job['status']);
-        $this->assertStringContainsString('already exists', (string)$job['message']);
-
         $url = $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn();
         $this->assertNull($url);
+    }
+
+    public function testProcessHealsStaleRunningJob(): void
+    {
+        $this->insertCourse('C1', 'BRIW', null);
+        // A job stuck 'running' since well before the stale threshold.
+        $this->db->exec(
+            "INSERT INTO course_repo_conversion_jobs (course_id, repo_name, status, started_at)
+             VALUES ('C1', 'briw-course', 'running', datetime('now','localtime','-45 minutes'))"
+        );
+
+        processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot, 'stale_minutes' => 30]);
+
+        $job = $this->db->query("SELECT status, message FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
+        $this->assertSame('error', $job['status']);
+        $this->assertStringContainsString('did not finish', $job['message']);
     }
 
     public function testProcessQueuesEmailToRequestorOnSuccess(): void
     {
         $this->db->prepare("INSERT INTO people (idir, name, email, status) VALUES (?, ?, ?, 'Active')")
-            ->execute(['IDIR\\me', 'Me', 'me@gov.bc.ca']);
+            ->execute(['ahaggett', 'Allan', 'allan@gov.bc.ca']);
         $this->makeFolder('BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', null);
-        $this->enqueue('C1', 'briw-course', null, 'IDIR\\me');
-        $this->installRoutingHook(['exists' => false]);
+        $this->enqueue('C1', 'briw-course', null, 'ahaggett');
+        $bare = $this->makeBareRepo('briw.git');
 
-        processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot]);
+        processCourseRepoConversions($this->db, 5, [
+            'scan_root' => $this->scanRoot,
+            'remote_url' => $bare,
+            'repo_html_url' => 'https://github.com/x/briw-course',
+        ]);
 
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM email_queue WHERE recipient_email = ?");
-        $stmt->execute(['me@gov.bc.ca']);
+        $stmt->execute(['allan@gov.bc.ca']);
         $this->assertGreaterThanOrEqual(1, (int)$stmt->fetchColumn());
     }
 
@@ -196,12 +210,15 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->makeFolder('BRIW', ['index.html' => 'x']);
         $this->insertCourse('C1', 'BRIW', null);
         $this->enqueue('C1', 'briw-course', null, null);
-        $this->installRoutingHook(['exists' => false]);
+        $bare = $this->makeBareRepo('briw.git');
 
-        processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot]);
+        processCourseRepoConversions($this->db, 5, [
+            'scan_root' => $this->scanRoot,
+            'remote_url' => $bare,
+            'repo_html_url' => 'https://github.com/x/briw-course',
+        ]);
 
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM email_queue")->fetchColumn();
-        $this->assertSame(0, $count);
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM email_queue")->fetchColumn());
     }
 
     public function testProcessEmptyQueueIsNoop(): void
@@ -217,8 +234,7 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->insertCourse('C1', 'BRIW', null);
         $this->assertNull(latestCourseRepoConversion($this->db, 'C1'));
         $this->enqueue('C1', 'briw-course', null, null);
-        $latest = latestCourseRepoConversion($this->db, 'C1');
-        $this->assertSame('pending', $latest['status']);
+        $this->assertSame('pending', latestCourseRepoConversion($this->db, 'C1')['status']);
     }
 
     // --- helpers --------------------------------------------------------
@@ -258,57 +274,11 @@ class CourseRepoConversionQueueTest extends TestCase
         }
     }
 
-    /** @param array{exists:bool} $opts */
-    private function installRoutingHook(array $opts): void
+    private function makeBareRepo(string $name): string
     {
-        $repoExists = $opts['exists'] ?? false;
-        $captured = &$this->captured;
-        $GLOBALS['__github_http_hook'] = function (string $method, string $url, array $headers, ?string $body) use (&$captured, $repoExists): array {
-            $captured[] = ['method' => $method, 'url' => $url, 'body' => $body];
-            $path = parse_url($url, PHP_URL_PATH) ?? '';
-            $ok = fn (array $b) => ['status' => 201, 'body' => json_encode($b), 'curl_errno' => 0];
-
-            if ($method === 'GET' && preg_match('#/repos/[^/]+/[^/]+$#', $path)) {
-                return $repoExists
-                    ? ['status' => 200, 'body' => json_encode(['full_name' => 'x']), 'curl_errno' => 0]
-                    : ['status' => 404, 'body' => json_encode(['message' => 'Not Found']), 'curl_errno' => 0];
-            }
-            if ($method === 'POST' && str_ends_with($path, '/repos')) {
-                return $ok([
-                    'full_name' => 'PSA-Corporate-Learning-Branch/briw-course',
-                    'html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/briw-course',
-                    'default_branch' => 'main',
-                    'owner' => ['login' => 'PSA-Corporate-Learning-Branch'],
-                ]);
-            }
-            if (str_contains($path, '/git/blobs')) {
-                return $ok(['sha' => 'blob-' . bin2hex(random_bytes(4))]);
-            }
-            if (str_contains($path, '/git/trees')) {
-                return $ok(['sha' => 'tree-sha']);
-            }
-            if (str_contains($path, '/git/commits')) {
-                return $ok(['sha' => 'commit-sha']);
-            }
-            if (str_contains($path, '/git/refs')) {
-                return ['status' => 200, 'body' => json_encode(['ref' => 'refs/heads/main']), 'curl_errno' => 0];
-            }
-            return ['status' => 404, 'body' => json_encode(['message' => 'unexpected']), 'curl_errno' => 0];
-        };
-    }
-
-    private function rrmdir(string $dir): void
-    {
-        if (!is_dir($dir)) {
-            return;
-        }
-        $items = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST
-        );
-        foreach ($items as $item) {
-            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
-        }
-        @rmdir($dir);
+        $dir = $this->workspace . '/' . $name;
+        $r = courseConvertRunGit('git', ['init', '--bare', '-q', $dir]);
+        $this->assertSame(0, $r['code'], 'bare init failed: ' . $r['err']);
+        return $dir;
     }
 }
