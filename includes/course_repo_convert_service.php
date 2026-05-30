@@ -211,16 +211,22 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
         return ['message' => "A repository named “{$repoName}” already exists in {$org}. Choose a different name.", 'type' => 'danger'];
     }
 
-    $created = githubCreateOrgRepo($org, $repoName, $description, true, false);
+    // auto_init: true gives the repo a base commit. The Git Data API (blobs,
+    // trees, commits) refuses to operate on a truly empty repo ("Git Repository
+    // is empty"), so we seed it, then force the default branch onto a clean root
+    // commit of just the folder contents (the seeded README is left behind in an
+    // unreferenced commit, garbage-collected by GitHub).
+    $created = githubCreateOrgRepo($org, $repoName, $description, true, true);
     if (!$created['ok']) {
         return ['message' => 'Could not create the GitHub repository: ' . $created['message'], 'type' => 'danger'];
     }
     $owner = $created['data']['owner'] !== '' ? $created['data']['owner'] : $org;
     $repoUrl = $created['data']['html_url'];
+    $defaultBranch = $created['data']['default_branch'] !== '' ? $created['data']['default_branch'] : 'main';
 
-    // Build the initial commit from blobs -> tree -> commit -> ref. If anything
-    // fails now, the repo exists but is empty/partial — surface its URL so an
-    // admin can retry or delete it.
+    // Build the commit from blobs -> tree -> commit -> ref. If anything fails
+    // now, the repo exists but isn't populated — surface its URL so an admin can
+    // retry or delete it.
     $tree = [];
     foreach ($files as $file) {
         $bytes = @file_get_contents($file['abs']);
@@ -246,7 +252,7 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
         return courseConvertPartialFailure($repoUrl, 'creating the commit failed: ' . $commit['message']);
     }
 
-    $ref = githubCreateRef($owner, $repoName, 'refs/heads/main', $commit['data']['sha']);
+    $ref = githubUpdateRef($owner, $repoName, 'refs/heads/' . $defaultBranch, $commit['data']['sha'], true);
     if (!$ref['ok']) {
         return courseConvertPartialFailure($repoUrl, 'setting the default branch failed: ' . $ref['message']);
     }

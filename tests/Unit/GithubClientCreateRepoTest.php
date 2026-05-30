@@ -183,6 +183,25 @@ class GithubClientCreateRepoTest extends TestCase
         $this->assertSame('commitsha789', $sent['sha']);
     }
 
+    public function testUpdateRefPatchesWithForce(): void
+    {
+        $this->installHook([
+            ['status' => 200, 'body' => ['ref' => 'refs/heads/main', 'object' => ['sha' => 'commitsha789']]],
+        ]);
+
+        $result = githubUpdateRef('org', 'repo', 'refs/heads/main', 'commitsha789', true);
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame('refs/heads/main', $result['data']['ref']);
+        $this->assertSame('PATCH', $this->capturedRequests[0]['method']);
+        // The 'refs/' prefix is stripped from the endpoint path.
+        $this->assertStringContainsString('/repos/org/repo/git/refs/heads/main', $this->capturedRequests[0]['url']);
+        $this->assertStringNotContainsString('/git/refs/refs/', $this->capturedRequests[0]['url']);
+        $sent = json_decode($this->capturedRequests[0]['body'], true);
+        $this->assertSame('commitsha789', $sent['sha']);
+        $this->assertTrue($sent['force']);
+    }
+
     // --- existence check ------------------------------------------------
 
     public function testRepoExistsTrueOn200(): void

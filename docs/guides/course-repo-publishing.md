@@ -99,11 +99,14 @@ new repo to the course. From there, the normal publish workflow above takes over
    blob limit), total > `COURSES_CONVERT_MAX_TOTAL_BYTES` (250 MB), or more than
    `COURSES_CONVERT_MAX_FILES` files (2000). Override any in `config.local.php`.
 3. **Create + push via the Git Data API** (pure PHP/curl, no shell `git`), using
-   the same encrypted token as publishing: create the private repo
-   (`githubCreateOrgRepo`), upload each file as a base64 blob
-   (`githubCreateBlob`), assemble a tree (`githubCreateTree`), make the root
-   commit (`githubCreateCommit`), then point `refs/heads/main` at it
-   (`githubCreateRef`).
+   the same encrypted token as publishing: create the private repo **with an
+   initial commit** (`githubCreateOrgRepo`, `auto_init: true` — the Git Data API
+   refuses to add objects to a *truly* empty repo), upload each file as a base64
+   blob (`githubCreateBlob`), assemble a tree (`githubCreateTree`), make a clean
+   root commit (`githubCreateCommit`), then force the default branch onto it
+   (`githubUpdateRef`, `force: true`). The seeded README ends up in an
+   unreferenced commit that GitHub garbage-collects, so the repo holds only the
+   folder contents.
 4. **Link the course** — `courses.repository_url` is set to the new repo's URL
    (captured by the courses audit trigger). The repo name must match
    `^[A-Za-z0-9._-]+$` and not already exist in the org.

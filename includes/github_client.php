@@ -1140,6 +1140,37 @@ function githubCreateRef(string $owner, string $repo, string $ref, string $sha):
 }
 
 /**
+ * Move an existing git ref to a commit SHA. `$ref` is the full ref
+ * (e.g. 'refs/heads/main'); the leading 'refs/' is stripped for the endpoint.
+ * `$force` allows a non-fast-forward update (e.g. pointing the default branch
+ * at a fresh root commit).
+ *
+ * @return array Success: ['ok'=>true,'data'=>['ref'=>string]]
+ */
+function githubUpdateRef(string $owner, string $repo, string $ref, string $sha, bool $force = false): array
+{
+    if ($owner === '' || $repo === '' || $ref === '' || $sha === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, ref, and sha are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $refPath = preg_replace('#^refs/#', '', $ref);
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/git/refs/' . $refPath;
+    $raw = githubApiRequestRaw('PATCH', $endpoint, ['sha' => $sha, 'force' => $force]);
+    if ($raw['status'] === 200 || $raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return ['ok' => true, 'data' => ['ref' => (string)($resp['ref'] ?? $ref)]];
+    }
+
+    return githubFailureEnvelope($raw, 'Update ref failed');
+}
+
+/**
  * Whether a repo already exists in the org. A transport error returns false
  * (callers should treat creation as best-effort and surface the API error).
  */
