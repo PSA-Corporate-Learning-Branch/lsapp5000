@@ -146,10 +146,11 @@ runs in the unified task scheduler, not inline.
    (captured by the courses audit trigger). The repo name must match
    `^[A-Za-z0-9._-]+$` and not already exist in the org.
 
-> **Synchronous + capped by design.** Files upload one blob per HTTP request in
-> the web request, so big folders are rejected rather than risking a timeout. If
-> a push fails *after* the repo is created, the course is **not** linked and the
-> new (empty/partial) repo's URL is surfaced so you can retry or delete it.
+> **Capped by design.** Folders over the size/count caps are rejected with a
+> message asking you to create the repo manually, rather than risking a runaway
+> push. If a push fails *after* the empty repo is created, the course is **not**
+> linked and the new (empty/partial) repo's URL is surfaced so you can retry or
+> delete it.
 
 ### Token permission
 

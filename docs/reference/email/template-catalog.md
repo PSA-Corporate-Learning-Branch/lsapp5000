@@ -1,6 +1,6 @@
 # Email Template Catalog
 
-All 31 notification templates seeded in `database/schema.sql`. Each is editable via the admin UI at `Settings > Email Notifications > Email Templates`.
+All 34 notification templates seeded in `database/schema.sql`. Each is editable via the admin UI at `Settings > Email Notifications > Email Templates`.
 
 ## Partner Lifecycle
 
@@ -58,6 +58,21 @@ All 31 notification templates seeded in `database/schema.sql`. Each is editable 
 | `course-change-progress` | `course.change.progress` | Dynamic (stakeholders) | Notify stakeholders of progress update |
 | `course-change-closed` | `course.change.closed` | Dynamic (stakeholders) | Notify stakeholders when request is closed |
 
+## Course Updates
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `course-updated-team-notify` | `course.updated` | Dynamic (steward + developer) | Notify the course steward and developer when a course is edited |
+| `course-updated-confirmation` | `course.updated` | Submitter | Confirm to the editor that their changes were saved |
+| `course-updated-telemetry` | `course.updated` | Function (Telemetry Monitoring) | Notify the telemetry monitoring function of a course edit |
+
+## Course Site / Repo Conversion
+
+| Slug | Event | Recipients | Purpose |
+|------|-------|------------|---------|
+| `course-repo-converted` | `course.repo.converted` | Submitter (requestor) | Tell the requestor their legacy folder→GitHub repo conversion is done and the course is linked |
+| `course-repo-conversion-failed` | `course.repo.conversion_failed` | Submitter (requestor) | Tell the requestor the conversion failed, with the reason, so they can retry |
+
 ## Scheduling
 
 | Slug | Event | Recipients | Purpose |
@@ -102,6 +117,14 @@ All 31 notification templates seeded in `database/schema.sql`. Each is editable 
 
 `changeid`, `course_name`, `category`, `scope`, `description_preview`, `creator_name`, `assignee_name`, `commenter_name`, `comment_preview`, `progress`, `view_url`, `submitter_email`
 
+### Course update events (`course.updated`)
+
+`course_name`, `course_id`, `modified_by_name`, `course_url`, `submitter_email`
+
+### Course repo conversion events (`course.repo.converted`, `course.repo.conversion_failed`)
+
+`course_name`, `repo_name`, `repo_url`, `course_url`, `error_message` (failure only), `submitter_email`
+
 ### Scheduling events (`scheduling.term_opened`)
 
 `term_name`, `term_id`, `schedule_url`
@@ -142,6 +165,8 @@ Toggle on any template via the [template editor](../../guides/email/templates.md
 | `course.change.progress` | `course-changes/update-progress.php` |
 | `course.change.closed` | `course-changes/update-progress.php` |
 | `course.updated` | `course_edit.php` |
+| `course.repo.converted` | `includes/course_repo_convert_service.php` (via `tools/process_course_repo_conversions.php`) |
+| `course.repo.conversion_failed` | `includes/course_repo_convert_service.php` (via `tools/process_course_repo_conversions.php`) |
 | `scheduling.term_opened` | `includes/scheduling_service.php` |
 | `leave.weekly_digest` | `tools/send_leave_digest.php` |
 | `notifications.daily_digest` | `tools/process_daily_notification_digests.php` |
