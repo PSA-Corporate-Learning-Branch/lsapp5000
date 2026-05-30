@@ -324,6 +324,78 @@ function githubDownloadRepoZip(string $owner, string $repo, ?string $ref = null)
 }
 
 /**
+ * Stream a repo zipball straight to $destPath without holding it in memory.
+ *
+ * Use this instead of githubDownloadRepoZip() for anything that might be large:
+ * a converted legacy-content repo can be hundreds of MB, and loading the whole
+ * archive into a PHP string blows the web request's memory_limit.
+ *
+ * @return bool True on success (file written), false otherwise.
+ */
+function githubDownloadRepoZipToFile(string $owner, string $repo, string $destPath, ?string $ref = null): bool
+{
+    githubLoadHttpHookFromEnvIfNeeded();
+    $hookInstalled = isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook']);
+
+    $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
+    if (!$config) {
+        return false;
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/zipball';
+    if ($ref !== null && $ref !== '') {
+        $endpoint .= '/' . rawurlencode($ref);
+    }
+    $url = 'https://api.github.com' . $endpoint;
+    $headers = [
+        'Authorization: Bearer ' . $config['token'],
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+        'User-Agent: LSApp/1.0',
+    ];
+
+    // Test hook returns the bytes in-process; write them to the file so callers
+    // are identical in tests and production.
+    if ($hookInstalled) {
+        $result = ($GLOBALS['__github_http_hook'])('GET', $url, $headers, null);
+        $status = (int)($result['status'] ?? 0);
+        $body = $result['body'] ?? false;
+        $curlErr = (int)($result['curl_errno'] ?? 0);
+        if ($curlErr !== 0 || !is_string($body) || $status < 200 || $status >= 300) {
+            app_log('error', "GitHub zipball download failed for $owner/$repo", ['status' => $status]);
+            return false;
+        }
+        return file_put_contents($destPath, $body) !== false;
+    }
+
+    $fh = @fopen($destPath, 'wb');
+    if ($fh === false) {
+        app_log('error', "GitHub zipball download: cannot open $destPath for writing");
+        return false;
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_FILE => $fh,            // stream response straight to disk
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_FOLLOWLOCATION => true, // GitHub 302s to codeload
+        CURLOPT_MAXREDIRS => 5,
+        CURLOPT_TIMEOUT => 600,         // large repos over a slow link
+    ]);
+    $ok = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_errno($ch);
+    curl_close($ch);
+    fclose($fh);
+
+    if ($ok === false || $curlErr !== 0 || $status < 200 || $status >= 300) {
+        app_log('error', "GitHub zipball stream download failed for $owner/$repo", ['status' => $status, 'curl_errno' => $curlErr]);
+        @unlink($destPath);
+        return false;
+    }
+    return true;
+}
+
+/**
  * Make an authenticated POST or PATCH request to the GitHub REST API.
  *
  * @param string $endpoint e.g. '/repos/owner/repo/issues'
