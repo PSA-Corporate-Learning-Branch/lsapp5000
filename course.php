@@ -925,14 +925,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <a href="<?= htmlspecialchars($siteUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View published course site
                         </a>
-                        <span class="badge text-bg-secondary-subtle ms-1"><?= htmlspecialchars($targetLabel) ?></span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($targetLabel) ?></span>
                     </div>
                 <?php endif; ?>
 
                 <?php if (isAdmin() && $isPublished) : ?>
                     <div class="border-top mt-2 pt-2 small">
                         <div class="text-body-secondary mb-1">
-                            Course site: <span class="badge text-bg-secondary-subtle"><?= htmlspecialchars($targetLabel) ?></span>
+                            Course site: <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($targetLabel) ?></span>
                         </div>
                         <?php if (!empty($course['repo_published_at'])) : ?>
                             <div class="text-body-secondary mb-2">
