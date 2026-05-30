@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'edit_scheduling_note' => 'scheduling-notes',
         'delete_scheduling_note' => 'scheduling-notes',
         'create_scheduling_series' => 'scheduling-terms',
+        'sync_repo' => 'repository', 'unpublish_repo' => 'repository',
     ];
 
     switch ($action) {
@@ -138,9 +139,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             true
         );
         $tabQs = $isSchedulingAction ? '&tab=scheduling' : '';
-        $fragment = $htmxSwapTarget ? '#' . $htmxSwapTarget : '';
+        // Repository (publish/unpublish) messages render in the Repository box,
+        // not the Notes catch-all — flag the target so the GET knows where to show it.
+        $flashQs = $htmxSwapTarget === 'repository' ? '&flash=repository' : '';
+        $anchor = $htmxSwapTarget === 'repository' ? 'course-repository' : $htmxSwapTarget;
+        $fragment = $anchor ? '#' . $anchor : '';
         redirectWithFlash(
-            $base . '/course.php?id=' . urlencode($courseId) . $tabQs . $fragment,
+            $base . '/course.php?id=' . urlencode($courseId) . $tabQs . $flashQs . $fragment,
             $noteMessage,
             $noteMessageType
         );
@@ -155,6 +160,9 @@ if (!$isHtmxPost) {
         $noteMessageType = $flash['type'];
     }
 }
+
+// Which section a flash message belongs to ('' = the Notes catch-all).
+$flashTarget = $_GET['flash'] ?? '';
 
 // Get course details with partner name
 $courseStmt = $db->prepare("
@@ -866,8 +874,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
             <?php if (!empty($course['repository_url'])) : ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" data-pf-anchor="course-repository">
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-repository" data-pf-anchor="course-repository">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
+                <?php if ($noteMessage && $flashTarget === 'repository') : ?>
+                    <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
+                        <?= htmlspecialchars($noteMessage) ?>
+                    </div>
+                <?php endif; ?>
                 <?php if ($repoStats) : ?>
                     <div class="small">
                         <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
@@ -1414,7 +1427,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </h2>
                         </div>
                         <div class="card-body">
-                            <?php if ($noteMessage) : ?>
+                            <?php if ($noteMessage && $flashTarget !== 'repository') : ?>
                                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
                                     <?= htmlspecialchars($noteMessage) ?>
                                 </div>
