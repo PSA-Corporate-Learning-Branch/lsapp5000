@@ -554,7 +554,7 @@ function queueEmail(PDO $db, string $recipientEmail, string $recipientName, stri
     // Retry on SQLITE_BUSY ("database is locked"): on a busy box the once-a-minute
     // scheduler tasks burst-write to the single WAL writer, and queuing an email
     // should never be silently dropped on transient contention.
-    for ($attempt = 0; ; $attempt++) {
+    for ($attempt = 0;; $attempt++) {
         try {
             $stmt->execute($params);
             return (int) $db->lastInsertId();
