@@ -294,6 +294,33 @@ if (!defined('COURSES_PUBLISH_DIR')) {
 }
 
 /**
+ * Guard rails for "Convert legacy content folder to GitHub repo".
+ *
+ * A course's on-disk legacy content folder is packaged file-by-file into a new
+ * GitHub repo synchronously in the web request, so these caps keep the work
+ * bounded. Folders that exceed a cap are rejected with a message asking the
+ * admin to handle the repo manually. Override in config.local.php if needed.
+ *   COURSES_CONVERT_MAX_FILES        max number of files in the folder
+ *   COURSES_CONVERT_MAX_TOTAL_BYTES  total bytes across all files
+ *   COURSES_CONVERT_MAX_FILE_BYTES   per-file ceiling (GitHub rejects blobs > 100MB)
+ */
+if (!defined('COURSES_CONVERT_MAX_FILES')) {
+    define('COURSES_CONVERT_MAX_FILES', 2000);
+}
+if (!defined('COURSES_CONVERT_MAX_TOTAL_BYTES')) {
+    define('COURSES_CONVERT_MAX_TOTAL_BYTES', 250 * 1024 * 1024);
+}
+if (!defined('COURSES_CONVERT_MAX_FILE_BYTES')) {
+    define('COURSES_CONVERT_MAX_FILE_BYTES', 100 * 1024 * 1024);
+}
+// git executable used by the folder→repo worker to push content. Override in
+// config.local.php with an absolute path if git isn't on the service PATH, e.g.
+//   define('COURSES_CONVERT_GIT_BINARY', 'C:/Program Files/Git/cmd/git.exe');
+if (!defined('COURSES_CONVERT_GIT_BINARY')) {
+    define('COURSES_CONVERT_GIT_BINARY', 'git');
+}
+
+/**
  * BACKUPS_DIR: Base directory for application-managed backups.
  *
  * SQLite backup jobs write into this directory using timestamped files,

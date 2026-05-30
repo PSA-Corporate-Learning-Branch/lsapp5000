@@ -809,7 +809,25 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_pull',       'Page Feedback Pull',            'tools/page-feedback-pull.php',                '*/15 * * * *','any',     16),
     ('page_feedback_repair',     'Page Feedback Repair',          'tools/page-feedback-repair.php',              '0 */2 * * *', 'any',     17),
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
-    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19);
+    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
+    ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20);
+
+CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL,
+    repo_name TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error')),
+    message TEXT,
+    repo_url TEXT,
+    requested_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    started_at TEXT,
+    finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_course_repo_conversion_jobs_status ON course_repo_conversion_jobs(status);
+CREATE INDEX IF NOT EXISTS idx_course_repo_conversion_jobs_course ON course_repo_conversion_jobs(course_id);
 
 -- Seed default email templates
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
@@ -847,6 +865,10 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('daily-notification-digest', 'notifications.daily_digest', 'Daily Notification Digest', 'Rolls up opted-in internal notifications.', 'Your LSApp daily digest — {{item_count}} update{{plural_s}}', '<h2>Your LSApp daily digest for {{digest_date_display}}</h2>{{digest_body}}', 'Your LSApp daily digest for {{digest_date_display}}\n\n{{digest_body}}', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('page-feedback-closed-submitter', 'page_feedback.closed', 'Page Feedback Closed — Submitter Notification', 'Notifies the submitter when their page feedback is closed.', 'Your feedback was closed: {{feedback_title}}', '<h2>Your feedback was closed</h2><p>Hi {{submitter_name}},</p><p>Your feedback on <strong>{{page_title}}</strong> has been closed by {{closed_by}}.</p><p><a href="{{view_url}}">View thread</a></p>', 'Your feedback was closed\n\nHi {{submitter_name}},\n\nYour feedback on "{{page_title}}" has been closed by {{closed_by}}.\n\nView: {{view_url}}', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('page-feedback-mention', 'page_feedback.mentioned', 'Page Feedback — Mention Notification', 'Notifies a person when they are @mentioned in a page feedback comment.', '{{commenter_name}} mentioned you in feedback: {{feedback_title}}', '<h2>You were mentioned in feedback</h2><p>Hi {{mentioned_name}},</p><p><strong>{{commenter_name}}</strong> mentioned you in a feedback thread on <em>{{feedback_title}}</em>.</p><p>Their comment:</p><blockquote>{{comment_preview}}</blockquote><p><a href="{{view_url}}">View thread</a></p>', 'You were mentioned in feedback\n\nHi {{mentioned_name}},\n\n{{commenter_name}} mentioned you in a feedback thread on "{{feedback_title}}".\n\nTheir comment:\n\n"{{comment_preview}}"\n\nView: {{view_url}}', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('course-repo-converted', 'course.repo.converted', 'Course Repo Conversion — Complete', 'Notifies the requestor that the repository is ready.', 'Your course repository “{{repo_name}}” is ready', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-repo-conversion-failed', 'course.repo.conversion_failed', 'Course Repo Conversion — Failed', 'Notifies the requestor that the conversion failed.', 'Course repository conversion failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (

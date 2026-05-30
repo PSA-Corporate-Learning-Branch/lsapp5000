@@ -50,6 +50,22 @@ class CoursePublishServiceTest extends TestCase
         $this->assertNull(coursePublishSlug(''));
     }
 
+    // --- streaming download --------------------------------------------
+
+    public function testStreamDownloadWritesZipToFile(): void
+    {
+        $zip = $this->makeRepoZip('org-repo-x', ['a.txt' => 'hi']);
+        $this->installZipHook($zip);
+
+        $dest = sys_get_temp_dir() . '/lsapp-zip-test-' . bin2hex(random_bytes(4)) . '.zip';
+        $ok = githubDownloadRepoZipToFile('org', 'repo', $dest);
+
+        $this->assertTrue($ok);
+        $this->assertFileExists($dest);
+        $this->assertSame($zip, file_get_contents($dest));
+        @unlink($dest);
+    }
+
     // --- publish happy path --------------------------------------------
 
     public function testPublishExtractsRepoStrippingTopDir(): void

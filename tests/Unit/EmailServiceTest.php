@@ -122,10 +122,10 @@ class EmailServiceTest extends TestCase
         }
     }
 
-    public function testSchemaSeeds22EmailTemplates(): void
+    public function testSchemaSeedsEmailTemplates(): void
     {
         $count = $this->db->query("SELECT COUNT(*) FROM email_templates")->fetchColumn();
-        $this->assertSame(34, (int)$count, 'schema.sql should seed exactly 34 email templates');
+        $this->assertSame(36, (int)$count, 'schema.sql should seed exactly 36 email templates');
     }
 
     public function testSchemaTemplatesHaveUniqueSlug(): void
@@ -152,6 +152,8 @@ class EmailServiceTest extends TestCase
             'course.change.created',
             'course.change.created.stakeholder',
             'course.change.progress',
+            'course.repo.conversion_failed',
+            'course.repo.converted',
             'course.requested',
             'course.requested.team',
             'course.updated',

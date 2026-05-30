@@ -1140,7 +1140,30 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_pull',       'Page Feedback Pull',            'tools/page-feedback-pull.php',                '*/15 * * * *','any',     16),
     ('page_feedback_repair',     'Page Feedback Repair',          'tools/page-feedback-repair.php',              '0 */2 * * *', 'any',     17),
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
-    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19);
+    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
+    ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20);
+
+-- Course "convert legacy content folder to GitHub repo" job queue.
+-- Each row is a one-off background job: the course page enqueues it (instant);
+-- the scheduler-run worker packages the folder and creates the repo (minutes),
+-- which is far too long to hold a web request open. No audit triggers — this is
+-- a transient operational queue, not an audited domain entity.
+CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL,
+    repo_name TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error')),
+    message TEXT,
+    repo_url TEXT,
+    requested_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    started_at TEXT,
+    finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_course_repo_conversion_jobs_status ON course_repo_conversion_jobs(status);
+CREATE INDEX IF NOT EXISTS idx_course_repo_conversion_jobs_course ON course_repo_conversion_jobs(course_id);
 
 
 -- Seed default email templates
@@ -1393,6 +1416,22 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  '<h2>You were mentioned in feedback</h2><p>Hi {{mentioned_name}},</p><p><strong>{{commenter_name}}</strong> mentioned you in a feedback thread on <em>{{feedback_title}}</em>.</p><p>Their comment:</p><blockquote>{{comment_preview}}</blockquote><p><a href="{{view_url}}">View the feedback thread</a></p>',
  'You were mentioned in feedback\n\nHi {{mentioned_name}},\n\n{{commenter_name}} mentioned you in a feedback thread on "{{feedback_title}}".\n\nTheir comment:\n\n"{{comment_preview}}"\n\nView: {{view_url}}',
  'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+-- Course repo conversion (async folder→repo job) — notify the requestor.
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('course-repo-converted', 'course.repo.converted', 'Course Repo Conversion — Complete',
+ 'Notifies the person who requested a folder→repo conversion that the repository is ready.',
+ 'Your course repository “{{repo_name}}” is ready',
+ '<h2>Your course repository is ready</h2><p>The content folder for <strong>{{course_name}}</strong> has been packaged into a new GitHub repository.</p><p><strong>Repository:</strong> <a href="{{repo_url}}">{{repo_url}}</a></p><p>The course is now linked to it — you can publish it as a course site from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Your course repository is ready\n\nThe content folder for {{course_name}} has been packaged into a new GitHub repository.\n\nRepository: {{repo_url}}\n\nThe course is now linked to it — you can publish it as a course site from the course page.\n\nOpen the course: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-repo-conversion-failed', 'course.repo.conversion_failed', 'Course Repo Conversion — Failed',
+ 'Notifies the person who requested a folder→repo conversion that it did not complete.',
+ 'Course repository conversion failed: {{repo_name}}',
+ '<h2>Course repository conversion failed</h2><p>The conversion of the content folder for <strong>{{course_name}}</strong> into the repository <code>{{repo_name}}</code> did not complete.</p><p><strong>Reason:</strong> {{error_message}}</p><p>You can retry from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Course repository conversion failed\n\nThe conversion of the content folder for {{course_name}} into the repository {{repo_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (

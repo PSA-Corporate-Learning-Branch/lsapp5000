@@ -542,16 +542,29 @@ function queueEmail(PDO $db, string $recipientEmail, string $recipientName, stri
             (recipient_email, recipient_name, subject, body_text, body_html, context_json)
         VALUES (?, ?, ?, ?, ?, ?)
     ");
-    $stmt->execute([
+    $params = [
         trim($recipientEmail),
         trim($recipientName),
         $subject,
         $bodyText,
         $bodyHtml,
         $contextJson,
-    ]);
+    ];
 
-    return (int) $db->lastInsertId();
+    // Retry on SQLITE_BUSY ("database is locked"): on a busy box the once-a-minute
+    // scheduler tasks burst-write to the single WAL writer, and queuing an email
+    // should never be silently dropped on transient contention.
+    for ($attempt = 0;; $attempt++) {
+        try {
+            $stmt->execute($params);
+            return (int) $db->lastInsertId();
+        } catch (\PDOException $e) {
+            if (stripos($e->getMessage(), 'locked') === false || $attempt >= 9) {
+                throw $e;
+            }
+            usleep(min(2000, 100 * (2 ** min($attempt, 10))) * 1000);
+        }
+    }
 }
 
 /**

@@ -75,21 +75,18 @@ function publishCourseRepo(PDO $db, string $courseId, string $target, ?string $b
         return ['message' => 'Could not parse a GitHub repository from the URL.', 'type' => 'danger'];
     }
 
-    $zipBytes = githubDownloadRepoZip($parsed['owner'], $parsed['repo']);
-    if ($zipBytes === null) {
-        return ['message' => 'Could not download the repository archive from GitHub.', 'type' => 'danger'];
-    }
-
     $baseDir = coursePublishBaseDir($baseDirOverride);
     $targetRoot = $baseDir . $target . DIRECTORY_SEPARATOR;
     if (!is_dir($targetRoot) && !@mkdir($targetRoot, 0755, true) && !is_dir($targetRoot)) {
         return ['message' => 'Publish directory could not be created.', 'type' => 'danger'];
     }
 
+    // Stream the archive straight to disk — a converted legacy-content repo can be
+    // hundreds of MB and would otherwise blow the web request's memory_limit.
     $zipPath = tempnam(sys_get_temp_dir(), 'lsapp-repo-') . '.zip';
-    if (file_put_contents($zipPath, $zipBytes) === false) {
+    if (!githubDownloadRepoZipToFile($parsed['owner'], $parsed['repo'], $zipPath)) {
         @unlink($zipPath);
-        return ['message' => 'Could not buffer the repository archive.', 'type' => 'danger'];
+        return ['message' => 'Could not download the repository archive from GitHub.', 'type' => 'danger'];
     }
 
     $stageDir = $targetRoot . '.stage-' . $slug . '-' . bin2hex(random_bytes(4)) . DIRECTORY_SEPARATOR;
@@ -246,11 +243,14 @@ function extractRepoZip(string $zipPath, string $destDir): ?array
         if ($stream === false) {
             continue;
         }
-        $contents = stream_get_contents($stream);
-        fclose($stream);
-        if ($contents !== false) {
-            file_put_contents($targetPath, $contents);
+        // Chunk-stream the entry to disk so a single large file (video, SCORM
+        // package) never has to fit in memory all at once.
+        $out = @fopen($targetPath, 'wb');
+        if ($out !== false) {
+            stream_copy_to_stream($stream, $out);
+            fclose($out);
         }
+        fclose($stream);
     }
 
     $zip->close();

@@ -24,12 +24,17 @@ Switching sides moves the content and removes the old copy.
 ## How it works (technical)
 
 1. **Download, not clone.** The service pulls the repo as a zip via the GitHub
-   archive (zipball) API using `githubDownloadRepoZip()` in
+   archive (zipball) API using `githubDownloadRepoZipToFile()` in
    `includes/github_client.php`, reusing the encrypted GitHub token configured at
-   **Settings → GitHub API**. There is **no shell `git`**.
+   **Settings → GitHub API**. There is **no shell `git`**. The archive is
+   streamed straight to a temp file (`CURLOPT_FILE`) rather than buffered in
+   memory — a converted legacy-content repo can be hundreds of MB and would
+   otherwise blow the web request's `memory_limit`.
 2. **Extract in PHP.** `extractRepoZip()` unzips with `ZipArchive`, stripping
-   GitHub's `{owner}-{repo}-{sha}/` wrapper directory. Entries that would escape
-   the destination (path traversal, `..`, absolute paths) are skipped.
+   GitHub's `{owner}-{repo}-{sha}/` wrapper directory, chunk-streaming each entry
+   to disk (`stream_copy_to_stream`) so a single large file never has to fit in
+   memory. Entries that would escape the destination (path traversal, `..`,
+   absolute paths) are skipped.
 3. **Atomic-ish swap.** Content is extracted to a hidden `.stage-…` folder, then
    `rename()`d into place; any existing copy is moved aside to `.old-…` and
    removed only after the new copy lands, so a failed publish leaves the old site
@@ -71,6 +76,90 @@ that don't parse to a clean owner/repo are rejected.
 
 All four actions require admin; the publish/unpublish POST handlers in
 `course.php` (`action=sync_repo` / `unpublish_repo`) re-check `isAdmin()`.
+
+## Converting a legacy content folder to a repo
+
+A course that has a **legacy content folder** on disk but **no Repository URL**
+can be seeded into a brand-new GitHub repo straight from the course page — no
+manual `git` work. The **Content Folder** panel on `course.php` shows a
+**Convert to GitHub repo** disclosure (admins only) with a name + description
+form; submitting it (`action=convert_to_repo`) **queues a background job** and
+returns immediately. A real course folder is hundreds–thousands of files, which
+takes minutes to package — far too long to hold a web request open — so the work
+runs in the unified task scheduler, not inline.
+
+### Lifecycle
+
+1. **Enqueue (instant).** `enqueueCourseRepoConversion()` validates locally
+   (name, folder exists on disk, size/count caps, no existing repo, no job
+   already running) and inserts a `pending` row into `course_repo_conversion_jobs`.
+   The panel then shows a "Converting…" status; reload to check.
+2. **Worker (minutes).** The `course_repo_conversion` scheduled task
+   (`tools/process_course_repo_conversions.php`, every minute) claims the job,
+   runs `convertLegacyFolderToRepo()` with no time limit, and marks it
+   `done`/`error`. The scheduler's per-task `flock` means one conversion runs at
+   a time; others queue behind it. A job left `running` longer than
+   `stale_minutes` (default 30) by a crashed worker is auto-reclaimed to `error`
+   on the next run, and any unexpected exception marks the job `error` rather
+   than leaving it wedged.
+3. **Notify.** When the job finishes, the requestor is emailed via the templated
+   queue — `course.repo.converted` on success, `course.repo.conversion_failed`
+   on failure (`notifyCourseRepoConversion()`). On success the course's
+   `repository_url` is set and the Repository / Course-site panel appears.
+
+- **Service:** `includes/course_repo_convert_service.php`
+  (`enqueueCourseRepoConversion()`, `processCourseRepoConversions()`,
+  `convertLegacyFolderToRepo()`)
+- **Queue table:** `course_repo_conversion_jobs` — migrate existing DBs with
+  `php tools/migrate_course_repo_conversions.php`
+- **Folder source:** the file bytes are read directly from disk at
+  `CONTENT_INVENTORY_SOURCES[<source>].scan_root` + the course's
+  `legacy_content_folder`. **This only works on a host where that scan root is
+  configured** (i.e. production) — in dev, `scan_root` is empty and the action
+  reports the folder can't be found.
+
+### How it works (technical)
+
+1. **Walk the folder** on disk, skipping `.git/`, `.DS_Store`, `Thumbs.db`,
+   `desktop.ini`. A `realpath()` prefix check keeps resolution inside the scan
+   root (a `..` in the folder name is rejected outright).
+2. **Guard rails** (rejected with a message asking you to create the repo
+   manually): per-file > `COURSES_CONVERT_MAX_FILE_BYTES` (100 MB — GitHub's hard
+   file limit), total > `COURSES_CONVERT_MAX_TOTAL_BYTES` (250 MB), or more than
+   `COURSES_CONVERT_MAX_FILES` files (2000). Override any in `config.local.php`.
+3. **Create the empty repo, then `git push`.** `githubCreateOrgRepo()` makes an
+   empty private repo via the API (using the same encrypted token as publishing),
+   then `courseConvertGitPush()` packages the folder as a single commit and pushes
+   it: a throwaway git dir whose **work-tree is the legacy folder** (nothing is
+   written into the source), `git add -A` (junk excluded via the git-dir's
+   `info/exclude`), one commit, and `git push` over HTTPS with a token-bearing
+   `x-access-token:…@` remote (redacted from any error surfaced to the user).
+   > **Why `git push`, not the GitHub contents/Git-Data API?** Real folders are
+   > 1,000+ files and hundreds of MB. Per-file API uploads took ~25 min, weren't
+   > atomic (the repo looked empty until the very end), and base64-encoding large
+   > binaries in PHP blew the memory limit and crashed the worker. `git` packs and
+   > streams natively — one connection, seconds, no PHP memory pressure.
+   - **git binary:** resolved from `COURSES_CONVERT_GIT_BINARY` (default `git`).
+     If git isn't on the service account's PATH, set an absolute path in
+     `config.local.php`, e.g. `C:/Program Files/Git/cmd/git.exe`.
+4. **Link the course** — `courses.repository_url` is set to the new repo's URL
+   (captured by the courses audit trigger). The repo name must match
+   `^[A-Za-z0-9._-]+$` and not already exist in the org.
+
+> **Capped by design.** Folders over the size/count caps are rejected with a
+> message asking you to create the repo manually, rather than risking a runaway
+> push. If a push fails *after* the empty repo is created, the course is **not**
+> linked and the new (empty/partial) repo's URL is surfaced so you can retry or
+> delete it.
+
+### Token permission
+
+Beyond the **Contents: Read and write** the publish flow already needs, repo
+creation requires the fine-grained token's **Administration: Read and write**
+(Repository permission) — there is no `repo` scope on fine-grained tokens, and
+`Administration` is the one that grants repository creation. Keep **Repository
+access = All repositories** so a freshly created repo is in scope. The org must
+also allow members (and the token) to create repositories.
 
 ## Configuration
 

@@ -272,8 +272,19 @@ Get-Item "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\courses" | Select-Object LinkT
 ```
 
 Then open a published course's **"Course site"** link and confirm it lands on the
-content. (The migration in section 6 adds the `repo_publish_target`,
-`repo_published_at`, `repo_published_ref` columns this feature needs.)
+content. (The migrations in section 6 — `migrate_course_repo_publish.php` and
+`migrate_course_repo_conversions.php` — add the `repo_publish_target` /
+`repo_published_at` / `repo_published_ref` columns, the
+`course_repo_conversion_jobs` queue table, the `course_repo_conversion`
+scheduled task, and the two `course.repo.*` email templates this feature needs.)
+
+For the **Convert to GitHub repo** action (legacy folder → new repo), the GitHub
+token at **Settings → GitHub API** also needs **Administration: Read and write**
+(repo creation) on top of the **Contents: Read and write** the publish flow uses,
+and `git` must be reachable by the service account (set
+`COURSES_CONVERT_GIT_BINARY` in `config.local.php` if it isn't on PATH). See the
+[Course Repo Publishing guide](../guides/course-repo-publishing.md) for the full
+permission matrix.
 
 ---
 
