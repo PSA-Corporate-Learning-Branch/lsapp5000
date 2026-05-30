@@ -27,15 +27,17 @@ const COURSE_CONVERT_JUNK_NAMES = ['.DS_Store', 'Thumbs.db', 'desktop.ini'];
 
 /**
  * Run a DB write, retrying on SQLite "database is locked" (SQLITE_BUSY) with
- * exponential backoff. Belt-and-suspenders over busy_timeout — on a busy box
- * the once-a-minute scheduler tasks contend for the single WAL writer, and a
- * dropped courses/job write would silently lose a completed conversion.
+ * capped exponential backoff. Does NOT rely on busy_timeout (which is not
+ * honoured in this PDO/SQLite-on-Windows build): the once-a-minute scheduler
+ * tasks burst-write to the single WAL writer, so we keep retrying for a real
+ * wall-clock window (~50s by default) rather than dropping a completed
+ * conversion's courses link or job-status write.
  *
  * @template T
  * @param callable():T $fn
  * @return T
  */
-function courseConvertWriteWithRetry(callable $fn, int $tries = 6, int $baseMs = 150)
+function courseConvertWriteWithRetry(callable $fn, int $tries = 30, int $baseMs = 100, int $maxMs = 2000)
 {
     for ($attempt = 0; ; $attempt++) {
         try {
@@ -45,8 +47,9 @@ function courseConvertWriteWithRetry(callable $fn, int $tries = 6, int $baseMs =
             if (!$locked || $attempt >= $tries - 1) {
                 throw $e;
             }
-            // 150ms, 300, 600, 1200, 2400 …
-            usleep($baseMs * 1000 * (2 ** $attempt));
+            // 100ms, 200, 400, 800, 1600, then capped at $maxMs.
+            $delayMs = min($maxMs, $baseMs * (2 ** min($attempt, 10)));
+            usleep($delayMs * 1000);
         }
     }
 }
@@ -487,8 +490,17 @@ function enqueueCourseRepoConversion(
     ]);
 
     $count = count($collected['files']);
+    $totalBytes = array_sum(array_column($collected['files'], 'size'));
+    $sizeLabel = courseConvertFormatBytes($totalBytes);
+    // Rough "how big a deal is this" so the requestor knows whether to wait or
+    // check back later. The work runs in the background regardless.
+    $big = $totalBytes > 50 * 1024 * 1024 || $count > 300;
+    $expectation = $big
+        ? "This is a large course, so it'll take a while — you'll get an email when it's done."
+        : "This is a small course and should be done shortly — you'll get an email when it's done.";
+
     return [
-        'message' => "Queued “{$repoName}” for conversion ({$count} files). The repository link will appear here once the background job finishes — reload to check.",
+        'message' => "Queued “{$repoName}” for conversion ({$count} files, {$sizeLabel}). {$expectation}",
         'type' => 'success',
     ];
 }
