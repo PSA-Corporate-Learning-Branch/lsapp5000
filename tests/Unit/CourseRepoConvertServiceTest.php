@@ -123,6 +123,11 @@ class CourseRepoConvertServiceTest extends TestCase
         $tracked = $this->bareTree($bare);
         sort($tracked);
         $this->assertSame(['assets/logo.bin', 'index.html'], $tracked);
+
+        // The repository_url UPDATE must fire the courses audit trigger cleanly
+        // (the worker connection needs audit_actor/audit_diff registered).
+        $audit = $this->db->query("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'courses' AND entity_id = 'C1' AND action = 'update'")->fetchColumn();
+        $this->assertGreaterThanOrEqual(1, (int)$audit);
     }
 
     public function testConvertReturnsPartialFailureWhenPushFails(): void

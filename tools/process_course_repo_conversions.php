@@ -19,24 +19,14 @@
 require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
-require_once __DIR__ . '/../includes/config.php';
+// Use the shared connection ($db) — it registers the audit-trigger SQLite
+// functions (audit_actor/audit_ip/audit_diff). The conversion writes to the
+// audited `courses` table, so a bare PDO would fail with "no such function".
+require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/course_repo_convert_service.php';
 
 $options = getopt('', ['limit:']);
 $limit = isset($options['limit']) ? max(1, (int) $options['limit']) : 5;
-
-$dbFile = DATABASE_PATH;
-if (!file_exists($dbFile)) {
-    echo "[" . date('Y-m-d H:i:s') . "] ERROR: Database not found at $dbFile\n";
-    exit(1);
-}
-
-$db = new PDO("sqlite:$dbFile");
-$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-$db->exec('PRAGMA journal_mode = WAL');
-$db->exec('PRAGMA foreign_keys = ON');
-$db->exec('PRAGMA busy_timeout = 10000');
 
 $check = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='course_repo_conversion_jobs'");
 if (!$check->fetch()) {
