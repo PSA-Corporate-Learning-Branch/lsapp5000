@@ -1,10 +1,10 @@
 /**
  * axe-core Accessibility Audit Script
  *
- * Uses axe-core via Playwright to run WCAG 2.1 AA accessibility checks
- * on all application pages in BOTH light and dark color modes.
- * Complements Lighthouse by using a different rule engine that catches
- * additional issues.
+ * Uses axe-core via Playwright to run WCAG 2.2 AA accessibility checks on all
+ * application pages in three modes: light, dark, and forced-colors (Windows High
+ * Contrast). target-size (SC 2.5.8) is reported as advisory, not gating — see
+ * ADVISORY_RULES below.
  */
 
 const { chromium } = require('playwright');
@@ -51,8 +51,31 @@ function buildPages() {
     return buildAuditPages(openAccessCode);
 }
 
-// Color modes to test — catches contrast issues in both themes
-const COLOR_MODES = ['light', 'dark'];
+// Audit "modes" — each maps to a Playwright browser-context config (see
+// contextOptionsForMode). light/dark catch contrast issues in both themes;
+// forced-colors exercises Windows High Contrast / forced-colors mode, a
+// distinct WCAG dimension (see
+// docs/assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md).
+const COLOR_MODES = ['light', 'dark', 'forced-colors'];
+
+// Map an audit mode to Playwright newContext() options.
+function contextOptionsForMode(mode) {
+    if (mode === 'forced-colors') {
+        // forcedColors emulates the OS forced-colors setting; keep a light base
+        // scheme so we're testing High Contrast over the default theme.
+        return { colorScheme: 'light', forcedColors: 'active' };
+    }
+    return { colorScheme: mode };
+}
+
+// Rules that are detected and REPORTED but do not fail the build yet. target-size
+// (WCAG 2.2 SC 2.5.8) is newly surfaced by the wcag22aa tag and flags dozens of
+// sub-24px Bootstrap controls per page — a real but large, design-system-level
+// remediation, and axe's heuristic is known to over-report inline/spaced targets
+// that may meet the SC's exceptions. Reported as advisory until remediated so the
+// existing green gate stays meaningful. See
+// docs/assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md.
+const ADVISORY_RULES = new Set(['target-size']);
 
 async function auditPage(page, entry, mode) {
     const url = `${BASE_URL}${entry.basePath || BASE_PATH}${entry.path}`;
@@ -66,11 +89,14 @@ async function auditPage(page, entry, mode) {
         }
 
         const axeResults = await new AxeBuilder({ page })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'])
             .analyze();
 
-        const violations = axeResults.violations;
+        const allViolations = axeResults.violations;
+        const violations = allViolations.filter(v => !ADVISORY_RULES.has(v.id));
+        const advisory = allViolations.filter(v => ADVISORY_RULES.has(v.id));
         const violationCount = violations.reduce((sum, v) => sum + v.nodes.length, 0);
+        const advisoryCount = advisory.reduce((sum, v) => sum + v.nodes.length, 0);
 
         return {
             name: entry.name,
@@ -78,8 +104,10 @@ async function auditPage(page, entry, mode) {
             url,
             skipped: false,
             violationCount,
+            advisoryCount,
             ruleCount: violations.length,
             violations,
+            advisory,
             passes: axeResults.passes.length,
             incomplete: axeResults.incomplete.length,
         };
@@ -116,7 +144,7 @@ async function main() {
         console.log(`COLOR MODE: ${mode.toUpperCase()}`);
         console.log(`${'='.repeat(70)}\n`);
 
-        const context = await browser.newContext({ colorScheme: mode });
+        const context = await browser.newContext(contextOptionsForMode(mode));
         const page = await context.newPage();
 
         for (const entry of pages) {
@@ -138,9 +166,10 @@ async function main() {
             } else if (result.error) {
                 console.log(`ERROR: ${result.error}`);
             } else if (result.violationCount === 0) {
-                console.log('PASS');
+                console.log(result.advisoryCount > 0 ? `PASS (${result.advisoryCount} advisory)` : 'PASS');
             } else {
-                console.log(`FAIL (${result.violationCount} violation(s))`);
+                const adv = result.advisoryCount > 0 ? ` + ${result.advisoryCount} advisory` : '';
+                console.log(`FAIL (${result.violationCount} violation(s)${adv})`);
                 totalViolations += result.violationCount;
                 result.violations.forEach(v => {
                     console.log(`    [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} instance(s))`);
@@ -183,28 +212,35 @@ async function main() {
     const passCount = testedResults.filter(r => !r.error && r.violationCount === 0).length;
     const failCount = testedResults.filter(r => !r.error && r.violationCount > 0).length;
     const totalTested = testedResults.length;
+    const totalAdvisory = testedResults.reduce((sum, r) => sum + (r.advisoryCount || 0), 0);
 
-    console.log(`\nTOTAL: ${passCount}/${totalTested} passed across both modes`);
+    console.log(`\nTOTAL: ${passCount}/${totalTested} passed across ${COLOR_MODES.length} modes (${COLOR_MODES.join(', ')})`);
     if (failCount > 0) {
         console.log(`Failed: ${failCount} page/mode combination(s) with ${totalViolations} total violation(s)`);
+    }
+    if (totalAdvisory > 0) {
+        console.log(`Advisory (non-gating): ${totalAdvisory} instance(s) of [${[...ADVISORY_RULES].join(', ')}] — tracked for remediation, not failing the build.`);
     }
     console.log('');
 
     // Save results
     fs.writeFileSync(path.join(REPORTS_DIR, 'axe-results.json'), JSON.stringify({
         timestamp: new Date().toISOString(),
-        standard: 'WCAG 2.1 AA',
+        standard: 'WCAG 2.2 AA',
+        advisoryRules: [...ADVISORY_RULES],
         baseUrl: `${BASE_URL}${BASE_PATH}`,
         modes: COLOR_MODES,
         passed: passCount,
         failed: failCount,
         totalViolations,
+        totalAdvisory,
         results: allResults.map(r => ({
             name: r.name,
             mode: r.mode,
             url: r.url,
             skipped: r.skipped || false,
             violationCount: r.violationCount || 0,
+            advisoryCount: r.advisoryCount || 0,
             ruleCount: r.ruleCount || 0,
             violations: (r.violations || []).map(v => ({
                 id: v.id,
@@ -213,6 +249,12 @@ async function main() {
                 instances: v.nodes.length,
                 nodes: v.nodes.slice(0, 3).map(n => n.html),
             })),
+            advisory: (r.advisory || []).map(v => ({
+                id: v.id,
+                impact: v.impact,
+                description: v.help,
+                instances: v.nodes.length,
+            })),
         })),
     }, null, 2));
 
@@ -220,7 +262,8 @@ async function main() {
         console.log('AUDIT FAILED: One or more pages have accessibility violations.');
         process.exit(1);
     } else {
-        console.log('AUDIT PASSED: All pages pass in both light and dark modes.');
+        const advNote = totalAdvisory > 0 ? ` (${totalAdvisory} advisory finding(s) reported, not gating)` : '';
+        console.log(`AUDIT PASSED: All pages pass across all modes (${COLOR_MODES.join(', ')})${advNote}.`);
         process.exit(0);
     }
 }
