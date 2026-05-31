@@ -92,6 +92,8 @@ function buildAuditPages(openAccessCode) {
         { path: '/settings/demographic-api.php', name: 'Demographic API Settings' },
         { path: '/settings/scheduler.php', name: 'Scheduler Settings' },
         { path: '/settings/backup-status.php', name: 'Backup Status' },
+        { path: '/settings/data-import.php', name: 'Data Import Settings' },
+        { path: '/settings/page-feedback.php', name: 'Page Feedback Settings' },
 
         { path: '/content-inventory/', name: 'Content Inventory Dashboard' },
         { path: '/content-inventory/files.php', name: 'Content Inventory Files' },
@@ -104,14 +106,24 @@ function buildAuditPages(openAccessCode) {
         { path: '/queries/edit.php?id=1', name: 'Saved Query Edit' },
 
         { path: '/documentation/', name: 'Documentation Hub' },
+        { path: '/documentation/github-doc.php?path=docs/test-guide.md', name: 'Documentation Page View' },
+        { path: '/documentation/new.php', name: 'Documentation New Page' },
+        { path: '/documentation/ical-subscribe.php', name: 'Documentation iCal Subscribe' },
         { path: '/links/', name: 'Link Manager' },
 
         { path: '/newsletters/', name: 'Emailer Dashboard' },
         { path: '/newsletters/templates.php', name: 'Newsletter Templates' },
         { path: '/newsletters/newsletter_edit.php?id=1', name: 'Newsletter Edit' },
+        { path: '/newsletters/newsletter_dashboard.php?newsletter_id=1', name: 'Newsletter Dashboard' },
+        { path: '/newsletters/send_newsletter.php?newsletter_id=1', name: 'Send Newsletter' },
+        { path: '/newsletters/import_csv.php?newsletter_id=1', name: 'Newsletter CSV Import' },
+        { path: '/newsletters/campaign_view.php?campaign_id=1', name: 'Campaign View' },
+        // No &start=1 — that would actually begin sending; the bare page is the pre-send monitor UI.
+        { path: '/newsletters/campaign_monitor.php?campaign_id=1', name: 'Campaign Monitor' },
 
         { path: '/surveys/', name: 'Surveys Dashboard' },
         { path: '/surveys/report.php?id=1', name: 'Survey Report' },
+        { path: '/surveys/edit.php?id=1', name: 'Survey Edit' },
 
         { path: '/open-access-code-manager.php', name: 'Open Access Code Manager' },
         openAccessCode
@@ -123,6 +135,9 @@ function buildAuditPages(openAccessCode) {
         { path: '/scheduling/my-schedule.php', name: 'My Schedule Assignments' },
         { path: '/scheduling/term.php?id=4', name: 'Scheduling Term Week View' },
         { path: '/scheduling/term.php?id=4&view=month', name: 'Scheduling Term Month View' },
+        { path: '/scheduling/edit-term.php?id=4', name: 'Scheduling Edit Term' },
+        { path: '/scheduling/edit-class.php?id=1', name: 'Scheduling Edit Class' },
+        { path: '/scheduling/edit-series.php?series=SER-TEST-001', name: 'Scheduling Edit Series' },
         { path: '/scheduling/frequencies.php', name: 'Scheduling Frequencies' },
         { path: '/scheduling/add-class.php?term_id=4&course=FCON', name: 'Scheduling Add Class' },
 

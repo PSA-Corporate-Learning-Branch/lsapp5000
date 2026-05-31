@@ -436,6 +436,43 @@ if ($monthlyId > 0) {
 }
 echo "  Created scheduling term (id=4) and FCON scheduling config\n";
 
+// Scheduling classes: one standalone session (id=1, for edit-class.php) plus a
+// 3-session weekly series (series_id SER-TEST-001, for edit-series.php). These
+// also give the term week/month views real sessions to render instead of an
+// empty grid. created_by is the plain IDIR string per the column definition.
+$schedClassStmt = $db->prepare("
+    INSERT INTO scheduling_classes
+        (id, term_id, course_id, start_date, start_time, end_time, time_slot,
+         delivery_method, platform, min_enroll, max_enroll, series_id, created_by)
+    VALUES (?, 4, 'FCON', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'mhoskins')
+");
+// Standalone class (id=1)
+$schedClassStmt->execute([1, '2026-05-12', '09:00', '12:00', 1, 'Webinar', 'Teams', 8, 24, null]);
+// Weekly series SER-TEST-001 (ids 2-4)
+$schedClassStmt->execute([2, '2026-06-02', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
+$schedClassStmt->execute([3, '2026-06-09', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
+$schedClassStmt->execute([4, '2026-06-16', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
+echo "  Created 4 scheduling classes (1 standalone + 3-session series SER-TEST-001)\n";
+
+// -------------------------------------------------------------------------
+// Documentation hub: one synced doc so github-doc.php renders a real page.
+// The github_docs_fts mirror auto-populates via the schema's INSERT trigger.
+// Enable write mode so new.php (and the doc viewer's edit affordances) render
+// instead of redirecting with "writes are currently disabled".
+// -------------------------------------------------------------------------
+$db->exec("INSERT INTO app_settings (key, value) VALUES ('documentation_write_mode', 'direct-to-main')");
+$docContent = "# Test Guide\n\n"
+    . "This is seed content for the accessibility audit of the documentation viewer.\n\n"
+    . "## Overview\n\n"
+    . "It exercises Parsedown rendering with headings, lists, and a link.\n\n"
+    . "- First item\n- Second item\n- Third item\n\n"
+    . "See the [documentation hub](/documentation/) for more.\n";
+$db->prepare("
+    INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+    VALUES ('docs/test-guide.md', 'test-guide.md', 'docs', 'Test Guide', ?, 'seedsha0000000000000000000000000000000000', ?)
+")->execute([$docContent, strlen($docContent)]);
+echo "  Created github_docs entry (docs/test-guide.md)\n";
+
 // -------------------------------------------------------------------------
 // Saved Queries, Page Feedback, and Resource Reviews
 // -------------------------------------------------------------------------
