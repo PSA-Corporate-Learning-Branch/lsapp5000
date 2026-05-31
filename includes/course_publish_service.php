@@ -20,6 +20,37 @@ require_once __DIR__ . '/github_client.php';
 const COURSE_PUBLISH_TARGETS = ['private', 'public'];
 
 /**
+ * Run a DB write, retrying on SQLite "database is locked" (SQLITE_BUSY) with
+ * capped exponential backoff. Publishing runs in a web request that contends
+ * with the once-a-minute scheduler's burst writes for the single SQLite writer,
+ * and busy_timeout is not honoured in this PDO/SQLite-on-Windows build — so a
+ * lone UPDATE fails instantly under contention unless we retry it ourselves.
+ * Mirrors courseConvertWriteWithRetry() in course_repo_convert_service.php.
+ *
+ * @template T
+ * @param callable():T $fn
+ * @return T
+ */
+function coursePublishRetryWrite(callable $fn, int $tries = 20, int $baseMs = 100, int $maxMs = 2000): mixed
+{
+    $attempt = 0;
+    while (true) {
+        $attempt++;
+        try {
+            return $fn();
+        } catch (PDOException $e) {
+            $isLock = stripos($e->getMessage(), 'database is locked') !== false
+                || stripos($e->getMessage(), 'disk i/o error') !== false;
+            if (!$isLock || $attempt >= $tries) {
+                throw $e;
+            }
+            $delayMs = (int)min($maxMs, $baseMs * (2 ** ($attempt - 1)));
+            usleep($delayMs * 1000);
+        }
+    }
+}
+
+/**
  * Derive the published folder name from a course's repository URL.
  * The repo name must be a single safe path segment.
  */
@@ -123,8 +154,10 @@ function publishCourseRepo(PDO $db, string $courseId, string $target, ?string $b
     removeCoursePublishDir($baseDir, $other, $slug);
 
     $ref = courseRefFromTopDir($extract['top_dir'] ?? null, $parsed['repo']);
-    $upd = $db->prepare("UPDATE courses SET repo_publish_target = ?, repo_published_at = datetime('now', 'localtime'), repo_published_ref = ? WHERE course_id = ?");
-    $upd->execute([$target, $ref, $courseId]);
+    coursePublishRetryWrite(function () use ($db, $target, $ref, $courseId) {
+        $upd = $db->prepare("UPDATE courses SET repo_publish_target = ?, repo_published_at = datetime('now', 'localtime'), repo_published_ref = ? WHERE course_id = ?");
+        $upd->execute([$target, $ref, $courseId]);
+    });
 
     $label = $target === 'private' ? 'IDIR-protected' : 'public';
     return ['message' => "Synced “{$slug}” to the {$label} course site.", 'type' => 'success'];
@@ -152,8 +185,10 @@ function unpublishCourseRepo(PDO $db, string $courseId, ?string $baseDirOverride
         }
     }
 
-    $upd = $db->prepare("UPDATE courses SET repo_publish_target = NULL, repo_published_at = NULL, repo_published_ref = NULL WHERE course_id = ?");
-    $upd->execute([$courseId]);
+    coursePublishRetryWrite(function () use ($db, $courseId) {
+        $upd = $db->prepare("UPDATE courses SET repo_publish_target = NULL, repo_published_at = NULL, repo_published_ref = NULL WHERE course_id = ?");
+        $upd->execute([$courseId]);
+    });
 
     return ['message' => 'Course site unpublished.', 'type' => 'success'];
 }
