@@ -54,6 +54,20 @@ function buildKeyboardPages() {
 
         { path: '/class.php?id=CLS-001', name: 'Class Detail' },
 
+        // Person detail shares the same htmx tab pattern (#person-classes-tabs);
+        // covered to keep its focus-restore + announcement in step with course.php.
+        {
+            // mhoskins facilitates seeded classes, so the sub-tab nav renders
+            // (jmoreau has none → empty state, no tabs to drive).
+            path: '/person.php?id=mhoskins&tab=facilitating',
+            name: 'Person Facilitating',
+            checks: ['htmx-tabs'],
+            htmx: {
+                triggerText: 'Past',
+                swapTarget: '#person-classes-tabs',
+            },
+        },
+
         // Form shapes — labels, fieldsets, submit/cancel reachability.
         { path: '/course_edit.php?id=FCON', name: 'Course Edit' },
         { path: '/course_request.php', name: 'Course Request Form' },

@@ -667,11 +667,17 @@ if (!empty($person['role'])) {
                 <div class="col-md-8">
                     <?php if ($isMainTabHtmx) {
                         ob_end_clean();
+                        $personTabAnnounce = [
+                            'teams' => 'Showing the teams tab.',
+                            'facilitating' => 'Showing the facilitating tab.',
+                            'requests' => 'Showing the requests tab.',
+                        ];
+                        htmxAnnounce($personTabAnnounce[$mainTab] ?? 'Tab updated.');
                     } ?>
                     <div id="person-main-tabs">
                     <ul class="nav nav-tabs mb-3">
                         <li class="nav-item">
-                            <a class="nav-link <?= $mainTab === 'teams' ? 'active' : '' ?>" <?= $mainTab === 'teams' ? 'aria-current="page"' : '' ?>
+                            <a id="person-tab-teams" class="nav-link <?= $mainTab === 'teams' ? 'active' : '' ?>" <?= $mainTab === 'teams' ? 'aria-current="page"' : '' ?>
                                href="?id=<?= urlencode($idir) ?>&tab=teams"
                                hx-get="?id=<?= urlencode($idir) ?>&tab=teams" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                                 <i class="bi bi-book me-1" aria-hidden="true"></i>Teams
@@ -681,7 +687,7 @@ if (!empty($person['role'])) {
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= $mainTab === 'facilitating' ? 'active' : '' ?>" <?= $mainTab === 'facilitating' ? 'aria-current="page"' : '' ?>
+                            <a id="person-tab-facilitating" class="nav-link <?= $mainTab === 'facilitating' ? 'active' : '' ?>" <?= $mainTab === 'facilitating' ? 'aria-current="page"' : '' ?>
                                href="?id=<?= urlencode($idir) ?>&tab=facilitating"
                                hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                                 <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Facilitating
@@ -691,7 +697,7 @@ if (!empty($person['role'])) {
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= $mainTab === 'requests' ? 'active' : '' ?>" <?= $mainTab === 'requests' ? 'aria-current="page"' : '' ?>
+                            <a id="person-tab-requests" class="nav-link <?= $mainTab === 'requests' ? 'active' : '' ?>" <?= $mainTab === 'requests' ? 'aria-current="page"' : '' ?>
                                href="?id=<?= urlencode($idir) ?>&tab=requests"
                                hx-get="?id=<?= urlencode($idir) ?>&tab=requests" hx-target="#person-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                                 <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Requests
@@ -753,18 +759,24 @@ if (!empty($person['role'])) {
                     <!-- Classes Facilitating -->
                         <?php if ($isHtmxRequest) {
                             ob_end_clean();
+                            $facilTabAnnounce = [
+                                'upcoming' => 'Showing upcoming classes.',
+                                'past' => 'Showing past classes.',
+                                'calendar' => 'Showing the classes calendar.',
+                            ];
+                            htmxAnnounce($facilTabAnnounce[$facilClassTab] ?? 'Classes updated.');
                         } ?>
                     <div id="person-classes-tabs">
                         <?php if (!empty($allFacilClasses)) : ?>
                 <ul class="nav nav-tabs nav-tabs mb-3">
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($upcomingClasses) ?>)</a>
+                        <a id="fac-tab-upcoming" class="nav-link <?= $facilClassTab === 'upcoming' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=upcoming" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($upcomingClasses) ?>)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=past" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=past" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($pastClasses) ?>)</a>
+                        <a id="fac-tab-past" class="nav-link <?= $facilClassTab === 'past' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=past" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=past" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($pastClasses) ?>)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $facilClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=calendar" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=calendar" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
+                        <a id="fac-tab-calendar" class="nav-link <?= $facilClassTab === 'calendar' ? 'active' : '' ?>" href="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=calendar" hx-get="?id=<?= urlencode($idir) ?>&tab=facilitating&cl_tab=calendar" hx-target="#person-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
                     </li>
                 </ul>
 

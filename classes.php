@@ -403,6 +403,12 @@ if ($isHtmxRequest) {
                 <!-- Tabs -->
                 <?php if ($isHtmxRequest) {
                     ob_end_clean();
+                    $tabAnnounce = [
+                        'upcoming' => 'Showing upcoming classes.',
+                        'past' => 'Showing past classes.',
+                        'calendar' => 'Showing the classes calendar.',
+                    ];
+                    htmxAnnounce($tabAnnounce[$tab] ?? 'Classes updated.');
                 } ?>
                 <?php
                 $tabParams = $_GET;

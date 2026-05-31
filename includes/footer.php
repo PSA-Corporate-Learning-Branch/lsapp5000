@@ -1,5 +1,13 @@
     </main>
 
+    <?php /*
+     * Persistent polite live region for status announcements after htmx swaps
+     * (WCAG 4.1.3). Empty on load (so nothing is announced on page load); its
+     * text is updated out-of-band by htmxAnnounce() (includes/helpers.php) when
+     * an htmx response carries an hx-swap-oob update targeting #a11y-live.
+     */ ?>
+    <div id="a11y-live" role="status" aria-live="polite" class="visually-hidden"></div>
+
 <?php
 // Load footer links (graceful if tables don't exist yet)
 $footerCategories = [];

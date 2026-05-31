@@ -22,6 +22,7 @@ This plan is the manual half. It is deliberately structured on the **[GOV.UK bas
 - every interactive element is Tab-reachable and shows a visible focus ring;
 - no positive `tabindex`; no keyboard traps (outside intended modals);
 - focus is preserved across htmx `hx-swap` (tab/calendar navigations);
+- htmx tab swaps update the persistent `#a11y-live` polite region with a context message (WCAG 4.1.3) — automation confirms the region *updates*; the manual SR pass confirms it's actually *spoken*;
 - Bootstrap modals trap focus and restore it on Escape; the navbar dropdown opens/closes by keyboard;
 - the skip link moves focus into `<main>`;
 - key landmarks/controls expose roles + non-empty accessible names.
@@ -94,7 +95,7 @@ Run this on each **changed surface** per release. Mark Pass / Fail / N/A. A sing
 | 4 | **Alt text** | Informative images have meaningful alt; decorative images have empty `alt=""` (or are CSS/background); icons that convey meaning have an accessible name; icon-only buttons have `aria-label`. | ☐ |
 | 5 | **Form labels** | Every input/select/textarea has a programmatically-associated `<label>` (or `aria-label`/`aria-labelledby`); required fields and errors are conveyed in text, not colour alone. | ☐ |
 | 6 | **Reading order** | Screen-reader reading order and keyboard focus order match the visual order and make sense. | ☐ |
-| 7 | **Dynamic announcements** | htmx swaps, flash messages, and validation errors are announced to a screen reader (live region) — not silent. | ☐ |
+| 7 | **Dynamic announcements** | htmx swaps, flash messages, and validation errors are announced to a screen reader — not silent. Tab swaps update `#a11y-live` (verify it's *spoken*, not just present); flash/inline messages use `role="alert"`/`role="status"`; new htmx surfaces that change content should call `htmxAnnounce()`. | ☐ |
 
 ---
 

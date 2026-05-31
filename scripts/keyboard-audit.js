@@ -290,11 +290,16 @@ async function checkHtmxFocus(page, htmx) {
 
     const after = await page.evaluate(() => {
         const el = document.activeElement;
+        // The persistent polite live region updated out-of-band by htmxAnnounce()
+        // (WCAG 4.1.3 Status Messages) — empty means the swap was silent to AT.
+        const live = document.getElementById('a11y-live');
         return {
             atBody: !el || el === document.body || el === document.documentElement,
             tag: el ? el.tagName.toLowerCase() : null,
             id: el ? el.id : null,
             label: el ? (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40) : null,
+            announced: live ? (live.textContent || '').trim() : null,
+            liveRole: live ? (live.getAttribute('role') || live.getAttribute('aria-live') || '') : null,
         };
     });
     if (after.atBody) {
@@ -429,6 +434,19 @@ async function auditPage(page, entry) {
     if (wanted.includes('htmx-tabs')) {
         const h = await checkHtmxFocus(page, entry.htmx);
         checks.push({ id: 'htmx-focus-after-swap', ok: h.ok, gating: true, detail: h.ok ? h.detail : h.reason });
+        // WCAG 4.1.3: the swap must also be ANNOUNCED — the polite #a11y-live
+        // region (updated out-of-band by htmxAnnounce) must carry non-empty text
+        // in a live role, so a screen-reader user is told what changed.
+        const announced = h.after && h.after.announced;
+        const liveRole = h.after && h.after.liveRole;
+        checks.push({
+            id: 'htmx-status-announced',
+            ok: !!announced && !!liveRole,
+            gating: true,
+            detail: announced
+                ? `#a11y-live (${liveRole}) announced "${announced}"`
+                : 'swap produced no live-region announcement (#a11y-live empty)',
+        });
     }
     if (wanted.includes('dropdown')) {
         const d = await checkDropdown(page);

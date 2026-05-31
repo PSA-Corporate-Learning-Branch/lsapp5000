@@ -1357,6 +1357,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Main tabs -->
             <?php if ($isMainTabHtmx) {
                 ob_end_clean();
+                $mainTabAnnounce = [
+                    'info' => 'Showing the course info tab.',
+                    'survey' => 'Showing the survey tab.',
+                    'reviews' => 'Showing the reviews tab.',
+                    'scheduling' => 'Showing the scheduling tab.',
+                    'changes' => 'Showing the course changes tab.',
+                ];
+                htmxAnnounce($mainTabAnnounce[$mainTab] ?? 'Tab updated.');
             } ?>
             <div id="course-main-tabs">
             <ul class="nav nav-tabs mb-3">
@@ -1620,6 +1628,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Classes (only for delivery methods with scheduled sessions) -->
                 <?php if ($isHtmxRequest) {
                     ob_end_clean();
+                    $clTabAnnounce = [
+                        'upcoming' => 'Showing upcoming classes.',
+                        'past' => 'Showing past classes.',
+                        'calendar' => 'Showing the classes calendar.',
+                    ];
+                    htmxAnnounce($clTabAnnounce[$courseClassTab] ?? 'Classes updated.');
                 } ?>
             <div id="course-classes-tabs">
                 <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
@@ -2115,6 +2129,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
                 <?php if ($isChangesTabHtmx) {
                     ob_end_clean();
+                    $changesTabAnnounce = [
+                        'active' => 'Showing active change requests.',
+                        'completed' => 'Showing completed change requests.',
+                        'timeline' => 'Showing the change request timeline.',
+                    ];
+                    htmxAnnounce($changesTabAnnounce[$changesTab] ?? 'Change requests updated.');
                 } ?>
             <div id="course-changes-tabs">
             <ul class="nav nav-tabs mb-3">
