@@ -123,6 +123,23 @@ Requires the dev server running at `localhost:8383` (or set `AXE_BASE_URL`/`AXE_
 
 **Output:** results are written to `reports/axe-results.json`, including per-result `violationCount` / `advisoryCount` and top-level `totalViolations` / `totalAdvisory` / `advisoryRules`.
 
+#### Keyboard & focus-management audit
+
+axe observes the **static DOM** and is blind to the *operational* half of accessibility. `scripts/keyboard-audit.js` (`npm run keyboard`) is the companion that drives a real Chromium with the keyboard and asserts on `document.activeElement` and the accessibility tree:
+
+```bash
+npm run keyboard                       # representative page set (no --pages filter)
+```
+
+It runs in the **same** `axe.yml` job (reusing the seeded server + `AXE_BASE_URL`/`AXE_BASE_PATH`), so it flows into **CI (full)** alongside axe and `composer ci`. Locally it's part of `./scripts/run-a11y-local.sh` (`both`/`keyboard` modes).
+
+- **Pages:** a representative slice (not all 137) in `scripts/keyboard-pages.js` — table+filter pages, detail pages, forms, the htmx tab/partial-swap flows, a Bootstrap modal, and the navbar dropdown. Keyboard tests are ~10× slower than axe's static scan, so coverage is by interaction *shape*, not exhaustive routes.
+- **Checks (gating):** per page — every tab-stop shows a **rendered** focus ring (outline/box-shadow, not merely a `:focus-visible` match); no positive `tabindex`; no keyboard trap; the skip link moves focus into `<main>`; key landmarks/controls have roles + non-empty accessible names. Targeted — focus survives htmx `hx-swap`; modals trap + restore focus; the navbar dropdown is keyboard-operable.
+- **Native-control caveats handled in the harness:** native multi-part inputs (date/time/number) are exempt from the trap heuristic (legitimate internal Tab stops); rich-text widgets (EasyMDE/CodeMirror) are credited via their focused container ring (`.CodeMirror-focused`), since they route focus to a ring-less proxy input.
+- **Output:** `reports/keyboard-results.json` (per-page checks + gating-failure count).
+
+This is the automated layer of the broader strategy; the human half is the [manual accessibility test plan](manual-accessibility-test-plan.md).
+
 > **Lighthouse** (`scripts/lighthouse-audit.js`, `npm run lighthouse`) still exists as a standalone tool but is no longer part of the gate: its accessibility-only configuration is a subset of what axe-core already checks. Don't add it back to CI (full).
 
 ### Screenshots

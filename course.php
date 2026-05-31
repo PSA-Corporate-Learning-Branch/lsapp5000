@@ -1361,13 +1361,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <div id="course-main-tabs">
             <ul class="nav nav-tabs mb-3">
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'info' ? 'active' : '' ?>" <?= $mainTab === 'info' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-info" class="nav-link <?= $mainTab === 'info' ? 'active' : '' ?>" <?= $mainTab === 'info' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=info"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=info" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">Course Info</a>
                 </li>
                 <?php if ($hasSurvey) : ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'survey' ? 'active' : '' ?>" <?= $mainTab === 'survey' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-survey" class="nav-link <?= $mainTab === 'survey' ? 'active' : '' ?>" <?= $mainTab === 'survey' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=survey"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=survey" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey
@@ -1375,7 +1375,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </li>
                 <?php endif; ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-reviews" class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=reviews"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=reviews" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Reviews
@@ -1386,7 +1386,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </li>
                 <?php if ($showSchedulingTab) : ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'scheduling' ? 'active' : '' ?>" <?= $mainTab === 'scheduling' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-scheduling" class="nav-link <?= $mainTab === 'scheduling' ? 'active' : '' ?>" <?= $mainTab === 'scheduling' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=scheduling"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=scheduling" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Scheduling
@@ -1394,7 +1394,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </li>
                 <?php endif; ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-changes" class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=changes"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Course Changes
@@ -1629,9 +1629,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
 
                 <ul class="nav nav-tabs mb-3">
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($coursePast) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
+                    <li class="nav-item"><a id="cl-tab-upcoming" class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
+                    <li class="nav-item"><a id="cl-tab-past" class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($coursePast) ?>)</a></li>
+                    <li class="nav-item"><a id="cl-tab-calendar" class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
                 </ul>
 
                     <?php if ($courseClassTab === 'calendar') :
@@ -1652,9 +1652,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
                         ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    <a id="cl-cal-prev" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear)) ?></h3>
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a id="cl-cal-next" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered mb-0" style="table-layout: fixed;">
@@ -2119,7 +2119,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <div id="course-changes-tabs">
             <ul class="nav nav-tabs mb-3">
                 <li class="nav-item">
-                    <a class="nav-link <?= $changesTab === 'active' ? 'active' : '' ?>"
+                    <a id="chg-tab-active" class="nav-link <?= $changesTab === 'active' ? 'active' : '' ?>"
                        href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Active <?php if (count($activeChanges) > 0) :
@@ -2128,7 +2128,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $changesTab === 'completed' ? 'active' : '' ?>"
+                    <a id="chg-tab-completed" class="nav-link <?= $changesTab === 'completed' ? 'active' : '' ?>"
                        href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Completed <?php if (count($completedChanges) > 0) :
@@ -2137,7 +2137,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $changesTab === 'timeline' ? 'active' : '' ?>"
+                    <a id="chg-tab-timeline" class="nav-link <?= $changesTab === 'timeline' ? 'active' : '' ?>"
                        href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Timeline <?php if (count($activityTimeline) > 0) :

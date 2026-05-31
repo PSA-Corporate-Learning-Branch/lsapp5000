@@ -3,11 +3,15 @@
 # Run Lighthouse and/or axe-core accessibility audits locally.
 #
 # Usage:
-#   ./scripts/run-a11y-local.sh                                       # Run both, all pages
+#   ./scripts/run-a11y-local.sh                                       # Run all, all pages
 #   ./scripts/run-a11y-local.sh lighthouse                            # Lighthouse only
 #   ./scripts/run-a11y-local.sh axe                                   # axe-core only
+#   ./scripts/run-a11y-local.sh keyboard                              # keyboard/focus only
 #   ./scripts/run-a11y-local.sh axe --pages "Dashboard,Course View"   # Targeted pages
 #   ./scripts/run-a11y-local.sh both --pages "course.php"             # Filter by path
+#
+# "both" runs lighthouse + axe + keyboard. The keyboard harness drives Tab/Enter/
+# Escape and asserts on focus management (what axe's static scan cannot see).
 #
 # Prerequisites:
 #   npm install  (installs lighthouse, chrome-launcher, @axe-core/playwright, playwright)
@@ -81,6 +85,18 @@ if [ "$MODE" = "both" ] || [ "$MODE" = "axe" ]; then
     echo ""
     echo "=== Running axe-core ==="
     npm run axe -- $EXTRA_ARGS || EXIT_CODE=1
+fi
+
+if [ "$MODE" = "both" ] || [ "$MODE" = "keyboard" ]; then
+    echo ""
+    echo "=== Running keyboard/focus audit ==="
+    # The keyboard harness uses its own representative page set (it cannot take a
+    # --pages filter), so only run it for unfiltered "both"/"keyboard" invocations.
+    if [ -z "$EXTRA_ARGS" ]; then
+        npm run keyboard || EXIT_CODE=1
+    else
+        echo "(skipped: keyboard audit has a fixed page set and ignores --pages)"
+    fi
 fi
 
 exit $EXIT_CODE

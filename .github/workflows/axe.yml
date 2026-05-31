@@ -106,10 +106,21 @@ jobs:
           AXE_BASE_URL: http://localhost:8000
           AXE_BASE_PATH: ''
 
-      - name: Upload axe results
+      - name: Run keyboard & focus-management audit
+        # The operational half axe is blind to — keyboard reachability, visible
+        # focus, focus order/traps, and focus management after htmx swaps. Shares
+        # the same server + env (reuses AXE_BASE_URL/AXE_BASE_PATH).
+        run: npm run keyboard
+        env:
+          AXE_BASE_URL: http://localhost:8000
+          AXE_BASE_PATH: ''
+
+      - name: Upload audit results
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: axe-results
-          path: reports/axe-results.json
+          name: a11y-results
+          path: |
+            reports/axe-results.json
+            reports/keyboard-results.json
           retention-days: 30
