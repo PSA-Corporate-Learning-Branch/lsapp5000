@@ -115,6 +115,7 @@ Requires the dev server running at `localhost:8383` (or set `AXE_BASE_URL`/`AXE_
 - **Routes:** the page list is defined in `scripts/a11y-pages.js` (currently 137 routes — every browse/detail/edit page, tab variant, and sub-app). Each entry is `{ path, name, basePath? }`; an optional `skipReason` marks a route as a deliberate skip.
 - **Modes:** every route is audited in **three** browser contexts — `light`, `dark`, and `forced-colors` (Windows High Contrast, via Playwright `forcedColors: 'active'`). That's 137 × 3 ≈ 411 page checks. The mode list and their context options live in `COLOR_MODES` / `contextOptionsForMode()` in `scripts/axe-audit.js`.
 - **Ruleset / standard:** WCAG 2.2 AA + best-practice, via the axe tags `['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa','best-practice']` (see the `.withTags(...)` call in `axe-audit.js`).
+- **Excluded regions:** on LearningHUB pages (`basePath '/learninghub'`) the shared production-matching brand chrome — `.navbar` and `#bcgovfoot` (`LEARNINGHUB_CHROME` in `axe-audit.js`) — is excluded. Its gov-yellow-on-gov-blue branding is accessible (~4.83:1) but axe misattributes the background as white and false-positives on contrast in dark mode. The exclusion is scoped to hub pages, so the main app's navbar is still audited.
 
 **Gating vs. advisory**
 - **Gating:** any non-advisory violation fails the build (CI threshold: zero gating violations). The run reports each with element selectors, impact, and (for contrast) ratios.
