@@ -1,0 +1,54 @@
+name: CI (full)
+
+# One-button full CI, run by hand from the Actions panel
+# (Actions → "CI (full)" → Run workflow → main).
+#
+# Mirrors the local-first gate: the composer-ci job runs the exact same
+# `composer ci` bundle as the .githooks/pre-push hook (lint + phpstan +
+# security + audit-trigger check + tests), and the axe-core accessibility
+# audit runs alongside it.
+#
+# axe-core is the sole a11y gate — Lighthouse's accessibility category is a
+# subset of axe-core's ruleset, so running both would be redundant. Lighthouse
+# stays as its own standalone workflow for ad-hoc runs.
+#
+# Manual only — push triggers stay disabled to conserve Actions minutes.
+# axe-core remains independently runnable from its own workflow; this just
+# fans out to it so one click runs everything.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-full-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  composer-ci:
+    name: composer ci (lint · phpstan · security · audit-triggers · tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Create test database
+        run: |
+          mkdir -p tests
+          touch tests/test_database.db
+
+      - name: Run composer ci
+        run: composer ci
+
+  # Reusable a11y workflow — also runs standalone via its own
+  # workflow_dispatch. Runs in parallel with composer-ci for a full sweep.
+  axe:
+    name: axe-core
+    uses: ./.github/workflows/axe.yml

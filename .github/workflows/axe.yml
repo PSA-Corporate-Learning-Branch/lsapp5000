@@ -33,9 +33,14 @@ on:
   #     - 'scripts/seed-lighthouse-data.php'
   #     - '.github/workflows/axe.yml'
   workflow_dispatch:
+  # Callable from the aggregate "CI (full)" workflow (ci.yml).
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Static prefix (not ${{ github.workflow }}) so that when this is called as a
+  # reusable workflow it keeps its own group instead of colliding with the
+  # caller's and cancelling sibling jobs (e.g. Lighthouse).
+  group: axe-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
