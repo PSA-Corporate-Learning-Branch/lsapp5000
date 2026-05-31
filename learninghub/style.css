@@ -282,6 +282,35 @@ h5 {
     --bs-btn-disabled-border-color: var(--bs-primary);
 }
 
+/* Outline buttons: Bootstrap compiles their colours as fixed literals
+   (#0d6efd / #6c757d), which fail WCAG contrast on the dark body (#212529).
+   Re-point them at the dark theme's accessible palette so functional controls
+   (e.g. the partner dashboard's Edit / LSApp buttons) meet 4.5:1.
+   gov-yellow (#e3a82b) on #212529 ≈ 7.3:1; #adb5bd on #212529 ≈ 6.9:1. */
+[data-bs-theme=dark] .btn-outline-primary {
+    --bs-btn-color: var(--gov-primary-yellow);
+    --bs-btn-border-color: var(--gov-primary-yellow);
+    --bs-btn-hover-color: #1a1a1a;
+    --bs-btn-hover-bg: var(--gov-primary-yellow);
+    --bs-btn-hover-border-color: var(--gov-primary-yellow);
+    --bs-btn-active-color: #1a1a1a;
+    --bs-btn-active-bg: var(--gov-primary-yellow);
+    --bs-btn-active-border-color: var(--gov-primary-yellow);
+    --bs-btn-disabled-color: var(--gov-primary-yellow);
+}
+
+[data-bs-theme=dark] .btn-outline-secondary {
+    --bs-btn-color: #adb5bd;
+    --bs-btn-border-color: #adb5bd;
+    --bs-btn-hover-color: #1a1a1a;
+    --bs-btn-hover-bg: #adb5bd;
+    --bs-btn-hover-border-color: #adb5bd;
+    --bs-btn-active-color: #1a1a1a;
+    --bs-btn-active-bg: #adb5bd;
+    --bs-btn-active-border-color: #adb5bd;
+    --bs-btn-disabled-color: #adb5bd;
+}
+
 
 .site-footer,
 .site-footer a {
