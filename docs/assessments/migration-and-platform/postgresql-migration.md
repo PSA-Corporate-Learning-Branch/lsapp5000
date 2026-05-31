@@ -2,6 +2,8 @@
 
 Assessment of the effort required to port this application from SQLite to PostgreSQL.
 
+**Primary driver:** running this app in the **BC Gov Private Cloud OpenShift** platform with **high availability** (multiple application replicas, automatic failover, zero-downtime rolling deploys). That requirement — not query features or scale alone — is what puts this migration on the table. SQLite cannot satisfy it. See [Why migrate: high availability on OpenShift](#why-migrate-high-availability-on-openshift).
+
 **Date:** 2026-05-30 (re-evaluated against the current database shape)
 **Supersedes:** the 2026-03-04 assessment, which described a 14,500-row single-database app. That profile is now badly out of date — see [What Changed Since the Last Assessment](#what-changed-since-the-last-assessment).
 **Current Database:** SQLite 3.43 via PDO — **four separate databases**
@@ -13,7 +15,39 @@ Assessment of the effort required to port this application from SQLite to Postgr
 
 This is now a **substantial migration — roughly 3–4 weeks** for an experienced developer, not the 3–5 days the previous assessment estimated. The PDO abstraction is still the single biggest advantage and still eliminates any driver-level rewrite. But the application has grown enormously since March: it now spans **four SQLite databases**, **74 tables**, **182 audit/FTS triggers** that call **custom SQL functions registered in PHP**, **two FTS5 search indexes**, and **~789 calls to SQLite JSON functions** across the codebase. None of those last four items existed (or were noticed) in the prior assessment, and the audit-trigger layer — not full-text search — is now the largest and riskiest piece of work.
 
-The migration is still mechanical in character (no ORM, no exotic SQL), but the *surface area* is an order of magnitude larger than before. The realistic question is no longer "how many days" but "is the operational gain worth multiple weeks of porting plus permanent loss of zero-config deployment." See [Should You Even Do This?](#should-you-even-do-this).
+The migration is still mechanical in character (no ORM, no exotic SQL), but the *surface area* is an order of magnitude larger than before. And the framing has shifted: if **high availability on OpenShift** is a hard requirement, this is no longer an optional "is the operational gain worth it" trade — it is a **prerequisite**, because SQLite cannot run highly available in a multi-replica container platform. The open question becomes *scope* (whole system vs. the main DB only), not *whether*. See [Why migrate: high availability on OpenShift](#why-migrate-high-availability-on-openshift) and [Should You Even Do This?](#should-you-even-do-this).
+
+---
+
+## Why migrate: high availability on OpenShift
+
+The reason to consider this at all is to run in **BC Gov Private Cloud (OpenShift)** with **high availability**. In that platform, "HA" has a specific, concrete meaning that SQLite is architecturally unable to meet:
+
+- **Multiple application replicas.** HA means running ≥2 pods of the app behind a service/route so a node drain, pod eviction, or crash never takes the app down, and so deploys roll out one pod at a time with no outage. Those replicas land on *different* nodes by design.
+- **The database must be reachable by all replicas simultaneously, with concurrent writers.** That is exactly what an embedded single-file database is not built for.
+
+### Why SQLite can't do this
+
+SQLite is an *embedded* database: the "server" is a library inside each PHP process, and the database is a file on a local filesystem. To make that highly available across replicas you'd have to share the file or replicate it, and every option is a dead end on this platform:
+
+1. **Shared volume (RWX PVC).** You could put the file on a `ReadWriteMany` (network) volume so all pods mount it — but SQLite over a network filesystem is **explicitly discouraged by the SQLite authors** because POSIX advisory locking over NFS/CIFS is unreliable, and a single broken lock means **database corruption**, not just contention. Even if locking worked, you still have only **one writer at a time** across the whole cluster, with the whole file locked — so you've added network-filesystem risk and gained no write concurrency.
+2. **Per-pod local volume (RWO PVC).** The default block storage on the platform is `ReadWriteOnce` — mountable by only one node at a time. That structurally prevents a second replica on another node from even opening the file. You're back to a single pod, i.e. **no HA**.
+3. **SQLite replication layers (LiteFS, rqlite, Litestream).** These exist and provide real replication, but they're **single-writer primary/replica** systems, add a whole new failure domain and operational surface, and are **not** part of the supported BC Gov platform toolkit. You'd be self-operating a niche HA layer instead of using the platform's first-class one.
+
+The bottom line: **a single SQLite file pinned to one pod is a single point of failure**, and you cannot safely fan it out to multiple replicas. You can have SQLite, or you can have OpenShift-style HA — not both. WAL mode, `busy_timeout`, and the recent `SQLITE_BUSY` retry work (commits `5ef1a2e`, `7972b9e`) improve *single-node* write contention; they do nothing for *multi-node* availability.
+
+### Why PostgreSQL fits
+
+PostgreSQL is a client–server database: the app connects over the network, so any number of replicas on any number of nodes share one logical database with full multi-writer concurrency (MVCC). Critically, the **BC Gov Private Cloud platform provides a supported, templated HA PostgreSQL pattern**: the **Crunchy Data PostgreSQL Operator (PGO)**, distributed for platform teams via the [`bcgov/crunchy-postgres`](https://github.com/bcgov/crunchy-postgres) Helm charts. It stands up an HA Postgres cluster with streaming replication and automatic leader failover (failover is handled by **Patroni**, which is embedded inside the Crunchy operator — not a separate thing you run), plus `pgBouncer` connection pooling and `pgBackRest` backups. That is the platform's intended, paved road for a stateful app's database — it's the thing you adopt PG *for*, and it's what makes the app genuinely HA rather than "running in containers but still single-pointed at one file."
+
+> **Naming note.** "Patroni" and "Crunchy" are not alternatives. Crunchy PGO is the operator BC Gov teams deploy; Patroni is the consensus/failover engine *inside* it. An older standalone-Patroni `StatefulSet` pattern also exists in the BC Gov ecosystem (e.g. the Digital Marketplace app and the `cas-postgres` Helm fork), but newer teams are pointed at Crunchy PGO. When scoping this work, target **Crunchy Postgres (PGO)** as the deployment target unless your team already runs the older Patroni StatefulSet.
+
+### What this means for scope
+
+HA pressure does **not** apply evenly across the four databases:
+
+- **`course_management.db` (main)** is where users concurrently write and where availability matters — it *must* move to the HA PostgreSQL cluster.
+- **`content_inventory.db` / `surveys.db` / `newsletters.db`** are append-mostly/batch secondaries. They don't need write-HA, but they *do* still need to be reachable by every replica — so under a multi-pod topology even these can't simply sit on a per-pod local file. They either move into PG (as separate databases or schemas) or live on shared storage with the network-filesystem caveats above. This complicates the otherwise-attractive "leave the secondaries on SQLite" middle path — see [Should You Even Do This?](#should-you-even-do-this).
 
 ---
 
@@ -288,18 +322,22 @@ The previous "3–5 days" estimate reflected a database that no longer exists. T
 
 ## Should You Even Do This?
 
-The prior assessment framed this as nearly free. At current scale it isn't, so the trade-off deserves an explicit decision before committing 3–4 weeks.
+The prior assessment framed this as nearly free. At current scale it isn't. But the decision hinges almost entirely on **one question: is high-availability hosting on OpenShift a requirement?**
 
-**Reasons that would justify it:**
-- **Concurrent writes.** SQLite serializes writers and locks the whole file. The recent WAL/`SQLITE_BUSY` retry fixes (commits `5ef1a2e`, `7972b9e`) are symptoms of write contention under the digest/publish/scheduler load. If concurrency pain is growing, that is the strongest single argument for PG.
+**If HA on OpenShift is a hard requirement, the decision is essentially made.** SQLite cannot run highly available in a multi-replica container platform ([why](#why-migrate-high-availability-on-openshift)), so the question stops being *whether* to migrate and becomes *what scope* and *when*. The 3–4 weeks of porting is the cost of admission to the platform's HA pattern (the Crunchy Postgres operator), not an optional upgrade. Everything below is secondary to this.
+
+**Reasons that independently justify it (the bonuses you get for free once moved):**
+- **Concurrent writes.** SQLite serializes writers and locks the whole file. The recent WAL/`SQLITE_BUSY` retry fixes (commits `5ef1a2e`, `7972b9e`) are symptoms of write contention under the digest/publish/scheduler load. PG's MVCC removes this class of problem outright.
 - Language-aware FTS, native `TIMESTAMPTZ`, window functions/CTEs/`jsonb` operators, no practical size ceiling.
 
-**Reasons to stay on SQLite (or defer):**
+**Reasons to stay on SQLite — valid only if HA on OpenShift is *not* required:**
 - **Zero-config deployment and file portability** are lost permanently — every dev and the CI gate (`composer ci`) would need a running PG instance.
-- The 259 MB content-inventory database is append-mostly batch data with little concurrency pressure; it may not belong in PG at all.
-- WAL mode + the `busy_timeout`/retry work already in place may resolve the concurrency symptoms far more cheaply than a multi-week port.
+- The 259 MB content-inventory database is append-mostly batch data with little concurrency pressure; on its own it may not belong in PG at all.
+- WAL mode + the `busy_timeout`/retry work already in place may resolve the *single-node* concurrency symptoms far more cheaply than a multi-week port — but note this does nothing for *availability*.
 
-**Middle path worth considering:** migrate only the **main `course_management.db`** (where concurrent writes actually happen) to PostgreSQL, and leave `content_inventory.db` / `surveys.db` / `newsletters.db` on SQLite as batch/secondary stores. That removes the largest data-cleaning load (318k rows) and the bulk of the secondary-DB tooling from scope, cutting the estimate materially.
+**Middle path worth considering:** migrate only the **main `course_management.db`** (where concurrent writes and availability actually matter) to the HA PostgreSQL cluster, and keep `content_inventory.db` / `surveys.db` / `newsletters.db` as SQLite batch/secondary stores. That removes the largest data-cleaning load (318k rows) and the bulk of the secondary-DB tooling from scope, cutting the estimate materially.
+
+**Caveat on the middle path under HA:** "leave the secondaries on SQLite" is cleaner on paper than in an HA pod topology. With multiple app replicas spread across nodes, a per-pod SQLite file isn't shared, and a single shared RWX volume reintroduces the network-filesystem corruption risk SQLite warns against. If the secondaries are only ever touched by a *single* batch/scheduler pod (not the user-facing replicas), keeping them on SQLite is defensible — pin that pod, give it its own RWO volume, and keep the HA replicas off those files. If any user-facing replica needs to read them, they should move into PG too. Decide this per-secondary based on *which pods actually open the file*, not just on write volume.
 
 ---
 
@@ -320,4 +358,6 @@ The prior assessment framed this as nearly free. At current scale it isn't, so t
 
 ## Conclusion
 
-PDO still means no driver-level rewrite, and that remains the project's biggest advantage. But the database this assessment originally described — 17 tables, 14,500 rows, three triggers, one file — has been replaced by a four-database, 74-table, 384,000-row system with an end-to-end audit-trigger layer, two full-text indexes, and ~789 JSON-function call sites. The migration is still mechanical in nature, but its surface area is roughly an order of magnitude larger, and the audit layer (custom PHP-registered SQL functions that PostgreSQL cannot run) is a genuine rewrite rather than a find-and-replace. Budget **3–4 weeks**, treat the audit layer as the critical path, reconcile the live/canonical schema drift before starting, and seriously weigh the **main-DB-only** middle path — the concurrency benefit that justifies the move is concentrated there, while the largest data and tooling costs live in the secondary databases.
+The motivating question isn't really "PostgreSQL vs. SQLite" — it's "**do we need high availability on OpenShift?**" If the answer is yes, the migration is a prerequisite, not a preference: SQLite cannot be made highly available across multiple replicas on this platform, and PG (via the platform's supported **Crunchy Postgres operator**, with Patroni-based failover built in) is the paved road for exactly this.
+
+The cost of getting there has grown sharply. The database this assessment originally described — 17 tables, 14,500 rows, three triggers, one file — has been replaced by a four-database, 74-table, 384,000-row system with an end-to-end audit-trigger layer, two full-text indexes, and ~789 JSON-function call sites. PDO still means no driver-level rewrite (the project's biggest advantage), and the work is still mechanical in nature, but its surface area is roughly an order of magnitude larger, and the audit layer (custom PHP-registered SQL functions that PostgreSQL cannot run) is a genuine rewrite rather than a find-and-replace. Budget **3–4 weeks**, treat the audit layer as the critical path, reconcile the live/canonical schema drift before starting, and seriously weigh the **main-DB-only** middle path — the main DB is both where the HA requirement bites and where the concurrency benefit concentrates, while the largest data and tooling costs live in the secondary databases.
