@@ -292,6 +292,23 @@ echo "  Created " . count($teamAssignments) . " course team assignments\n";
 // Link dev partners
 $db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('FCON', 1)");
 
+// Course links for FCON so the sidebar Links section renders with its
+// edit/delete controls (exercises the icon-button focus styles and gives the
+// audit a populated links list instead of the empty state).
+$db->exec("
+    INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
+    SELECT 'FCON', 'https://learning.gov.bc.ca/register/fcon', 2, 'Self-register in ELM', p.id, 0 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+");
+$db->exec("
+    INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
+    SELECT 'FCON', 'https://learning.gov.bc.ca/evals/fcon', 3, 'Post-course evaluation', p.id, 10 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+");
+$db->exec("
+    INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
+    SELECT 'FCON', '\\\\prod\\Learning\\FCON', 4, 'Production source folder', p.id, 20 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+");
+echo "  Created 3 course links for FCON\n";
+
 // -------------------------------------------------------------------------
 // Classes — mix of upcoming, past, completed
 // -------------------------------------------------------------------------

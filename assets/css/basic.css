@@ -36,6 +36,29 @@ body > main#main-content {
 }
 
 /* ============================================================================
+ * Focus visibility (WCAG 2.4.7 Focus Visible)
+ * ============================================================================
+ * Bootstrap's button focus ring is a box-shadow driven by
+ * --bs-btn-focus-shadow-rgb, which only the *coloured* variants define. A
+ * variant-less `.btn` (e.g. the icon-only edit/delete buttons in the course
+ * sidebar) therefore shows NO focus ring, so keyboard users lose track of
+ * focus as they tab through. This guarantees a visible 2px indicator on every
+ * keyboard-focused element, regardless of variant, in both colour modes.
+ *
+ * The `.btn:focus-visible` selector is needed because Bootstrap forces
+ * `outline: 0` on `.btn:focus-visible` (relying on its box-shadow) at class
+ * specificity — a bare `:focus-visible` loses to it. This file loads after
+ * Bootstrap, so the equal-specificity selector wins on source order.
+ * (The skip-link target #content keeps its own `outline: 0` — higher
+ * specificity in style.css wins.)
+ * ============================================================================ */
+:focus-visible,
+.btn:focus-visible {
+    outline: 2px solid var(--bs-primary, #0d6efd);
+    outline-offset: 2px;
+}
+
+/* ============================================================================
  * Bootstrap button colour table — comprehensive WCAG 2.1 AA compliance
  * ============================================================================
  *
