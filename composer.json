@@ -26,6 +26,7 @@
         "security:audit": "composer audit --format=plain",
         "security:semgrep": "semgrep --config p/owasp-top-ten --config p/php --config p/security-audit --exclude vendor .",
         "check:audit-triggers": "@php tools/check_audit_triggers.php",
+        "verify:audit-triggers": "@php tools/verify_audit_triggers.php",
         "lighthouse": "bash scripts/run-a11y-local.sh lighthouse",
         "axe": "bash scripts/run-a11y-local.sh axe",
         "a11y": "bash scripts/run-a11y-local.sh",
