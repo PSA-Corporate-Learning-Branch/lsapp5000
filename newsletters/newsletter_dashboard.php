@@ -253,7 +253,7 @@ include __DIR__ . '/../includes/header.php';
                         <label for="search" class="visually-hidden">Search email</label>
                         <input type="search" class="form-control form-control-sm" id="search" name="search"
                                value="<?= htmlspecialchars($searchQuery) ?>" placeholder="Search email...">
-                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                        <button type="submit" class="btn btn-sm btn-outline-primary" aria-label="Search">
                             <i class="bi bi-search" aria-hidden="true"></i>
                         </button>
                     </div>
