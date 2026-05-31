@@ -691,6 +691,13 @@ $newsletterDb->exec("
         updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         last_audited_at TEXT,
         audit_flag TEXT,
+        -- Re-confirmation state machine columns (match production via
+        -- tools/migrate_reconfirmation.php). confirm.php and newsletter_dashboard.php
+        -- both read these; without them the test mirror drifts from prod.
+        confirmed_at TEXT,
+        reconfirm_stage INTEGER DEFAULT 0,
+        reconfirm_token TEXT,
+        reconfirm_token_created_at TEXT,
         UNIQUE(email, newsletter_id)
     )
 ");
@@ -727,6 +734,29 @@ $newsletterDb->exec("
         status TEXT DEFAULT 'pending',
         processing_status TEXT DEFAULT 'pending',
         created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    )
+");
+// email_queue — required by newsletter_dashboard, send_newsletter, campaign_view
+// and campaign_monitor. Mirrors tools/migrate_newsletter_db.php (plus the saved-
+// query attachment columns from tools/migrate_saved_queries.php).
+$newsletterDb->exec("
+    CREATE TABLE email_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        campaign_id INTEGER NOT NULL,
+        recipient_email TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        html_body TEXT NOT NULL,
+        text_body TEXT,
+        from_email TEXT NOT NULL,
+        status TEXT DEFAULT 'pending',
+        attempts INTEGER DEFAULT 0,
+        ches_transaction_id TEXT,
+        error_message TEXT,
+        attachment_filename TEXT,
+        attachment_base64 TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        sent_at TEXT,
+        FOREIGN KEY (campaign_id) REFERENCES email_campaigns(id)
     )
 ");
 $newsletterDb->exec("
@@ -780,6 +810,17 @@ $newsletterDb->exec("
         ('avery.brown@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), datetime('now', 'localtime'), NULL),
         ('morgan.hoskins@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), NULL, NULL)
 ");
+// Give one subscriber a valid re-confirmation token so confirm.php renders its
+// success state in the a11y audit. Note: visiting confirm.php consumes the
+// token (sets it NULL), so a second audit pass renders the "expired" state —
+// both are valid renderConfirmPage() outputs worth auditing.
+$confirmToken = str_repeat('a1b2c3d4', 8); // 64 hex chars, matches confirm.php's /^[a-f0-9]{64}$/
+$newsletterDb->prepare("
+    UPDATE subscriptions
+    SET reconfirm_token = ?, reconfirm_stage = 1,
+        reconfirm_token_created_at = datetime('now', 'localtime')
+    WHERE email = 'avery.brown@gov.bc.ca'
+")->execute([$confirmToken]);
 $newsletterDb->exec("
     INSERT INTO last_sync (newsletter_id, last_sync_timestamp, sync_type, records_processed, created_at)
     VALUES (1, datetime('now', 'localtime'), 'submissions', 2, datetime('now', 'localtime'))

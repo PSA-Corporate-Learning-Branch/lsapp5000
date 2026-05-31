@@ -1,6 +1,9 @@
 function buildAuditPages(openAccessCode) {
     return [
         { path: '/', name: 'Dashboard' },
+        // ci_router.php presents an unknown IDIR for this route so it renders the
+        // access-request form instead of redirecting an onboarded user away.
+        { path: '/onboarding.php', name: 'Onboarding' },
 
         { path: '/courses.php', name: 'Courses List' },
         { path: '/courses.php?status[]=Active&hub_include=yes', name: 'Courses Filtered List' },
@@ -120,6 +123,9 @@ function buildAuditPages(openAccessCode) {
         { path: '/newsletters/campaign_view.php?campaign_id=1', name: 'Campaign View' },
         // No &start=1 — that would actually begin sending; the bare page is the pre-send monitor UI.
         { path: '/newsletters/campaign_monitor.php?campaign_id=1', name: 'Campaign Monitor' },
+        // Public confirmation page; token is seeded. Visiting consumes the token,
+        // so light mode renders "confirmed" and dark mode renders "expired".
+        { path: '/newsletters/confirm.php?token=a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4', name: 'Newsletter Confirm' },
 
         { path: '/surveys/', name: 'Surveys Dashboard' },
         { path: '/surveys/report.php?id=1', name: 'Survey Report' },
@@ -160,6 +166,9 @@ function buildAuditPages(openAccessCode) {
 
         { path: '/', name: 'LearningHub Landing', basePath: '/learninghub' },
         { path: '/partners/new-partner-form.php', name: 'LearningHub New Partner Form', basePath: '/learninghub' },
+        // lighthouse-user is a super, so the hub's admin override grants the full
+        // partner dashboard for the seeded partner (id=1).
+        { path: '/partners/dashboard.php?partnerid=1', name: 'LearningHub Partner Dashboard', basePath: '/learninghub' },
     ];
 }
 
