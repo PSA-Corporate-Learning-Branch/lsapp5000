@@ -41,8 +41,9 @@ composer ci                  # The whole bundle (~6–8 min cold)
 | **Static Analysis** (`static-analysis.yml`) | Push to `main`, manual | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | Push to `main`, manual | PHP CodeSniffer PSR-12 validation |
 | **Security** (`security.yml`) | Push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
-| **Lighthouse** (`lighthouse.yml`) | Push to `main` (UI file changes), manual | Lighthouse accessibility audit on seeded UI routes (100% threshold) |
-| **axe-core** (`axe.yml`) | Push to `main` (UI file changes), manual | WCAG 2.1 AA compliance in both light and dark color modes |
+| **axe-core** (`axe.yml`) | Push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes (`target-size` reported as advisory). Reusable via `workflow_call`. |
+| **Lighthouse** (`lighthouse.yml`) | Manual | Lighthouse accessibility audit (standalone). Superseded by axe-core as the a11y gate — Lighthouse's accessibility category is a subset of axe-core's ruleset — and intentionally **not** bundled into CI (full). |
+| **CI (full)** (`ci.yml`) | Manual (`workflow_dispatch`) | One-click full sweep: runs the entire `composer ci` gate (lint + PHPStan + security + audit-trigger check + tests) **and** the axe-core audit in parallel, without needing a push to trigger it. |
 | **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures page screenshots for documentation |
 
 Each workflow has `concurrency.cancel-in-progress: true` keyed on workflow +
@@ -101,22 +102,27 @@ The security scan (`scripts/security-scan.php`) checks for:
 
 ### Accessibility Testing
 
+axe-core (`scripts/axe-audit.js`) is the accessibility gate. See the [Accessibility Testing Assessment](../assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md) for the wider strategy and roadmap.
+
 ```bash
-npm run axe                  # axe-core WCAG 2.1 AA audit (light + dark mode)
-npm run lighthouse           # Lighthouse accessibility audit
+npm run axe                            # full audit (all routes, all 3 modes)
+npm run axe -- --pages "Dashboard"     # filter by page name/path substring
 ```
 
-Both require the dev server running at `localhost:8383`. They test 84 seeded UI routes using test data seeded by `scripts/seed-lighthouse-data.php`.
+Requires the dev server running at `localhost:8383` (or set `AXE_BASE_URL`/`AXE_BASE_PATH`). The audit uses test data seeded by `scripts/seed-lighthouse-data.php`.
 
-**axe-core** (`scripts/axe-audit.js`):
-- Tests every seeded page in both light and dark color modes (168 total checks)
-- Reports WCAG 2.1 AA violations with element selectors and contrast ratios
-- CI threshold: zero violations
+**What's scanned**
+- **Routes:** the page list is defined in `scripts/a11y-pages.js` (currently 137 routes — every browse/detail/edit page, tab variant, and sub-app). Each entry is `{ path, name, basePath? }`; an optional `skipReason` marks a route as a deliberate skip.
+- **Modes:** every route is audited in **three** browser contexts — `light`, `dark`, and `forced-colors` (Windows High Contrast, via Playwright `forcedColors: 'active'`). That's 137 × 3 ≈ 411 page checks. The mode list and their context options live in `COLOR_MODES` / `contextOptionsForMode()` in `scripts/axe-audit.js`.
+- **Ruleset / standard:** WCAG 2.2 AA + best-practice, via the axe tags `['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa','best-practice']` (see the `.withTags(...)` call in `axe-audit.js`).
 
-**Lighthouse** (`scripts/lighthouse-audit.js`):
-- Audits accessibility score on each page
-- CI threshold: 100% accessibility score
-- Reports are saved to `reports/` directory
+**Gating vs. advisory**
+- **Gating:** any non-advisory violation fails the build (CI threshold: zero gating violations). The run reports each with element selectors, impact, and (for contrast) ratios.
+- **Advisory (reported, not gating):** rules in the `ADVISORY_RULES` set in `axe-audit.js` are counted and printed but do **not** fail the build. Currently this is `target-size` (WCAG 2.2 SC 2.5.8) — enabling the WCAG 2.2 tags surfaced 50–75 sub-24px Bootstrap controls per page (tables, badges, pagination), which is a real but large design-system-level remediation, and axe's heuristic over-reports inline/spaced targets that may meet the SC's exceptions. It's tracked as advisory until remediated; remove it from `ADVISORY_RULES` to make it gating.
+
+**Output:** results are written to `reports/axe-results.json`, including per-result `violationCount` / `advisoryCount` and top-level `totalViolations` / `totalAdvisory` / `advisoryRules`.
+
+> **Lighthouse** (`scripts/lighthouse-audit.js`, `npm run lighthouse`) still exists as a standalone tool but is no longer part of the gate: its accessibility-only configuration is a subset of what axe-core already checks. Don't add it back to CI (full).
 
 ### Screenshots
 
@@ -130,24 +136,32 @@ Pages with long content use `maxHeight: 2000` to cap screenshot size. The script
 
 ## Test Data
 
-The accessibility and screenshot tools use seeded test data created by `scripts/seed-lighthouse-data.php`. This script creates a temporary test database with:
+The accessibility and screenshot tools use seeded test data created by `scripts/seed-lighthouse-data.php`. It builds the main DB from `database/schema.sql` (registering the audit SQL functions) and three secondary DBs from inline `CREATE TABLE`s, then seeds:
 - Sample courses, classes, venues, people, and teams
 - Change requests with comments and timeline entries
+- Scheduling: term `id=4`, a standalone class (`id=1`) and a 3-session series (`SER-TEST-001`)
+- A documentation doc (`docs/test-guide.md`) and `documentation_write_mode=direct-to-main`
 - Content inventory records
-- Newsletter and survey secondary databases
+- Newsletter and survey secondary DBs (including an `email_queue` table and a valid `reconfirm_token` for the confirm page)
 - Resource reviews, page feedback threads, and saved queries
 
-The seeded data uses predictable IDs (`FCON`, `CLS-001`, `jmoreau`, `CHG-TEST-001`, `RR-001`) that the audit scripts reference.
+The seeded data uses predictable IDs the audit references: `FCON`, `CLS-001`, `jmoreau`, `CHG-TEST-001`, `RR-001`, scheduling term `4` / class `1` / series `SER-TEST-001`, newsletter / survey / campaign `1`.
+
+**Auth in CI:** `scripts/ci_router.php` injects `REMOTE_USER`. It authenticates as `IDIR\lighthouse-user` (a seeded **super** user, which is why admin/super pages render) — except for the `/onboarding.php` route, where it presents an unknown IDIR so the onboarding access-request form renders instead of redirecting an already-onboarded user.
+
+> **Secondary-DB schema drift:** the three secondary DBs are built from **inline** `CREATE TABLE`s in the seed, not from a schema file, so they can fall behind production. When a newsletter/survey/content-inventory page reads a column or table the seed doesn't create, the page fatals. Keep these inline definitions in sync with the production migrations under `tools/`.
 
 ## Adding New Pages to Audits
 
 When adding a new page to the application:
 
-1. Add it to `scripts/a11y-pages.js`
-2. Add it to `scripts/capture-screenshots.js` for documentation screenshots
-3. If the page needs test data, add fixtures to `scripts/seed-lighthouse-data.php`
-4. Choose an appropriate `waitFor` selector (`.card`, `.container-fluid`, `form`, etc.)
-5. For long pages, add `maxHeight: 2000` to prevent oversized screenshots
+1. Add it to `scripts/a11y-pages.js` (`{ path, name, basePath? }`).
+2. Add it to `scripts/capture-screenshots.js` for documentation screenshots.
+3. If the page needs test data, add fixtures to `scripts/seed-lighthouse-data.php`.
+4. Choose an appropriate `waitFor` selector (`.card`, `.container-fluid`, `form`, etc.).
+5. For long pages, add `maxHeight: 2000` to prevent oversized screenshots.
+
+**Verify rendering, not just status.** The PHP built-in server returns HTTP **200 even on a PHP fatal** (the error is in the body), so a 200 does not prove a page rendered. Confirm a new route by checking the server's stderr log for `Fatal error` / `Uncaught`, or by running the actual axe audit (`npm run axe -- --pages "<name>"`) and confirming it isn't silently failing. Pages that return 403/500 are recorded as a skip — watch the run's skip count so missing fixtures don't quietly drop coverage.
 
 ## Why Local-First CI
 
