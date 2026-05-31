@@ -88,9 +88,20 @@ function publishCourseRepo(PDO $db, string $courseId, string $target, ?string $b
         return ['message' => 'Invalid publish target.', 'type' => 'danger'];
     }
 
+    // Downloading and extracting a course repo can take a while for large repos;
+    // the default 30s web limit is too tight. Best-effort raise (ignored if the
+    // host forbids it).
+    @set_time_limit(300);
+
     $stmt = $db->prepare("SELECT repository_url FROM courses WHERE course_id = ?");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Release the read snapshot before the slow download/extract below. In WAL an
+    // open SELECT cursor pins a snapshot for the whole request; if another
+    // connection (the scheduler) writes meanwhile, the later UPDATE on this same
+    // connection can never upgrade the stale snapshot and fails SQLITE_BUSY
+    // permanently — retrying alone would just spin until the time limit.
+    $stmt->closeCursor();
     if ($row === false) {
         return ['message' => 'Course not found.', 'type' => 'danger'];
     }
@@ -173,6 +184,8 @@ function unpublishCourseRepo(PDO $db, string $courseId, ?string $baseDirOverride
     $stmt = $db->prepare("SELECT repository_url FROM courses WHERE course_id = ?");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Drop the read snapshot before the folder removal + UPDATE (see publishCourseRepo).
+    $stmt->closeCursor();
     if ($row === false) {
         return ['message' => 'Course not found.', 'type' => 'danger'];
     }
