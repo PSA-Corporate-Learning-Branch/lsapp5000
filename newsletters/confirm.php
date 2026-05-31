@@ -148,16 +148,16 @@ function renderConfirmPage(string $title, string $message, string $type): void
 </head>
 <body>
     <div class="container">
-        <div class="header">
+        <header class="header">
             <h1>Corporate Learning</h1>
-        </div>
-        <div class="body">
+        </header>
+        <main class="body">
             <h2><?= $titleEsc ?></h2>
             <div class="alert"><?= $message ?></div>
-        </div>
-        <div class="footer">
+        </main>
+        <footer class="footer">
             BC Public Service Agency &mdash; Corporate Learning Branch
-        </div>
+        </footer>
     </div>
 </body>
 </html>

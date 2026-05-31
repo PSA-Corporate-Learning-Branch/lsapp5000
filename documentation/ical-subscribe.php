@@ -42,7 +42,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="input-group mb-3">
                 <input type="text" class="form-control form-control-sm font-monospace" readonly
                        value="<?= htmlspecialchars($protocol . '://' . $userIdir . ':YOUR_PASSWORD@' . $host . $base . '/classes-ical.php') ?>"
-                       id="url-all">
+                       id="url-all" aria-label="All classes iCal feed URL">
             </div>
 
             <h3 class="h6">By Course</h3>
@@ -50,7 +50,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="input-group mb-3">
                 <input type="text" class="form-control form-control-sm font-monospace" readonly
                        value="<?= htmlspecialchars($protocol . '://' . $userIdir . ':YOUR_PASSWORD@' . $host . $base . '/classes-ical.php?course_id=COURSE_ID') ?>"
-                       id="url-course">
+                       id="url-course" aria-label="By-course iCal feed URL">
             </div>
 
             <h3 class="h6">By Team</h3>
@@ -58,7 +58,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="input-group mb-3">
                 <input type="text" class="form-control form-control-sm font-monospace" readonly
                        value="<?= htmlspecialchars($protocol . '://' . $userIdir . ':YOUR_PASSWORD@' . $host . $base . '/classes-ical.php?team=TEAM_ID') ?>"
-                       id="url-team">
+                       id="url-team" aria-label="By-team iCal feed URL">
             </div>
 
             <p class="small text-body-secondary mb-0">Replace <code>YOUR_PASSWORD</code> with your network password in each URL above.</p>

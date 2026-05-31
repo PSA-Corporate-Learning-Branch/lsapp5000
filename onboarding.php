@@ -222,7 +222,7 @@ if (!$existingRequest) {
     <link href="<?= $base ?>/assets/css/basic.css" rel="stylesheet">
 </head>
 <body>
-    <div class="container py-5">
+    <main class="container py-5">
         <div class="row justify-content-center">
             <div class="col-md-8 col-lg-6">
 
@@ -377,6 +377,6 @@ if (!$existingRequest) {
 
             </div>
         </div>
-    </div>
+    </main>
 </body>
 </html>
