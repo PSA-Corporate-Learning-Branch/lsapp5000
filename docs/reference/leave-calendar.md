@@ -56,23 +56,24 @@ Statutory holidays rendered automatically on the calendar.
 
 Seeded with BC stat holidays for 2025-2027. Additional years can be bulk-seeded via the admin page or `seedBCHolidays()`.
 
-### people.flex_schedule
+### people columns
 
-Added column on the existing `people` table.
+Added columns on the existing `people` table.
 
 | Column | Type | Notes |
 |--------|------|-------|
 | flex_schedule | TEXT | Nullable. Format: `{day}-{week}` |
+| annual_vacation_days | INTEGER | `NOT NULL DEFAULT 20`. Yearly vacation entitlement in working days (20 = 4 weeks) |
 
-**Day values**: `mon`, `tue`, `wed`, `thu`, `fri`
+**flex_schedule day values**: `mon`, `tue`, `wed`, `thu`, `fri`
 
-**Week values**: `odd` (odd ISO weeks), `even` (even ISO weeks), `every` (all weeks)
+**flex_schedule week values**: `odd` (odd ISO weeks), `even` (even ISO weeks), `every` (all weeks)
 
 Example: `fri-odd` = every other Friday (odd ISO week numbers). NULL = no flex schedule.
 
 ## Audit Triggers
 
-All three leave tables (`leave_types`, `leave_entries`, `holiday_calendar`) have INSERT/UPDATE/DELETE audit triggers following the standard `json_object()` pattern. The `people` table triggers include `flex_schedule`.
+All three leave tables (`leave_types`, `leave_entries`, `holiday_calendar`) have INSERT/UPDATE/DELETE audit triggers following the standard `json_object()` pattern. The `people` table triggers include both `flex_schedule` and `annual_vacation_days` — when adding either column to an existing DB, `tools/migrate_add_annual_vacation_days.php` reinstalls the people triggers from the canonical schema.
 
 ## Service Layer
 
@@ -116,6 +117,17 @@ All business logic is in `includes/vacation_service.php`. Functions follow the s
 | `seedBCHolidays` | `(PDO, int): array` | Computes all 12 BC stat holidays for a year; uses `INSERT OR IGNORE` |
 | `getBCStatHolidayDates` | `(int): array` | Pure computation, no DB. Returns `[date => name]` |
 
+### Vacation Dashboard / Visibility Functions
+
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `isLeaveDirector` | `(PDO, string): bool` | True if `people.director` ∈ {Director, Executive Director} or `role_level >= 2`. Gates leave-type visibility and dashboard access |
+| `getVacationSummary` | `(PDO, int, ?string): array` | Per-person usage vs. allotment for a year (+ optional team filter); returns `people`, `totals.by_type`, org totals |
+| `getPersonVacationProgress` | `(PDO, string, int): array` | Single person's allotment / taken / remaining / percent for a year |
+| `updateAnnualVacationDays` | `(PDO, string, int): array` | Sets `annual_vacation_days` (0–366); targets the `people` table directly |
+| `leaveEntryWorkingDays` | `(array, array): float` | Working days for one entry, excluding weekends/holidays; half-day portions count 0.5 |
+| `leaveEntryWorkingDaysInYear` | `(array, int, array): float` | As above, clamped to a calendar year (portions apply only on the entry's true boundary) |
+
 ### Helper Functions
 
 | Function | Signature | Notes |
@@ -126,14 +138,22 @@ All business logic is in `includes/vacation_service.php`. Functions follow the s
 | `checkLeaveOverlap` | `(PDO, string, string, string, ?int): ?string` | Returns overlap description or null |
 | `getTeamsWithActivePeople` | `(PDO): array` | Branch teams with active members (for filter dropdown) |
 
+## Type Visibility Model
+
+The team calendar (`timeoff/index.php`) renders every leave entry — and auto-derived flex days — as a single neutral "OOO" marker; it never queries or displays the leave type. Type-level detail is gated behind `isLeaveDirector()`:
+
+- **Vacation Dashboard** (`timeoff/dashboard.php`) — directors/supers only; the only page enumerating types and allotments.
+- **Person profile** (`person.php`) — the leave-type badge/name and the vacation-progress bar render only when the viewer is the profile owner or `isLeaveDirector()` is true; otherwise a generic "OOO" is shown.
+
 ## Migration Scripts
 
 | Script | Purpose |
 |--------|---------|
 | `tools/migrate_vacation.php` | Creates leave_types, leave_entries, holiday_calendar tables with indexes, seed data, and audit triggers |
 | `tools/migrate_flex_schedule.php` | Adds `flex_schedule` column to people, rebuilds people audit triggers, removes ETO type, clears imported EDO entries |
+| `tools/migrate_add_annual_vacation_days.php` | Adds `annual_vacation_days` column (default 20) to people and reinstalls the people audit triggers from the canonical schema |
 
-Both are idempotent (safe to re-run).
+All are idempotent (safe to re-run).
 
 ## Import Pipeline
 
@@ -160,7 +180,7 @@ Loads `import-data/vacation_seed.sql` into the database. Called by `scripts/setu
 
 ## Tests
 
-44 tests in `tests/Unit/VacationServiceTest.php` covering:
+`tests/Unit/VacationServiceTest.php` covers:
 
 - CRUD operations (create, update, delete, get)
 - Validation (required fields, invalid dates, inactive types)
@@ -170,6 +190,11 @@ Loads `import-data/vacation_seed.sql` into the database. Called by `scripts/setu
 - Half-day portion handling
 - Calendar data building with portion expansion
 - Flex schedule matching (day, odd/even/every week, null handling)
+- Leave-director resolution (director column + super, case-insensitive)
+- Working-day math with half-days and holiday exclusion
+- Vacation summary / per-person progress and allotment updates
+
+`tests/Integration/TimeoffAccessTest.php` additionally covers team-calendar access, that the calendar hides leave-type names, and Vacation Dashboard access (rejects regular users; allows directors and supers).
 - Flex schedule update and clear
 - Holiday CRUD and duplicate rejection
 - BC stat holiday date computation (including floating holidays)

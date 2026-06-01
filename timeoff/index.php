@@ -48,9 +48,15 @@ $entries = getTeamLeaveEntries($db, $startDate, $endDate, $teamFilter ?: null);
 $holidays = getHolidays($db, $startDate, $endDate);
 $people = getCalendarPeople($db, $teamFilter ?: null);
 $teams = getTeamsWithActivePeople($db);
-$leaveTypes = getLeaveTypes($db);
 $calendarData = buildLeaveCalendarData($entries);
 $edoType = getEdoLeaveType($db);
+
+// From the team's perspective everyone is simply "out of office" — leave types
+// are never shown on this calendar. A single neutral marker is used for all
+// leave (and auto-rendered flex days). Type-level detail lives on the
+// director/super dashboard and on a person's own profile.
+$oooColor = '#6c757d';
+$isLeaveDirector = isLeaveDirector($db, $currentUser);
 
 $isHtmx = !empty($_SERVER['HTTP_HX_REQUEST']);
 
@@ -118,6 +124,11 @@ if (!$isHtmx) {
                 <li class="nav-item">
                     <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/my.php">My Time Off</a>
                 </li>
+                <?php if ($isLeaveDirector) : ?>
+                <li class="nav-item">
+                    <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/dashboard.php">Vacation Dashboard</a>
+                </li>
+                <?php endif; ?>
                 <?php if (isAdmin()) : ?>
                 <li class="nav-item">
                     <a class="nav-link text-body-secondary" href="<?= $base ?>/timeoff/admin.php">Admin</a>
@@ -148,12 +159,10 @@ if (!$isHtmx) {
 
             <!-- Legend -->
             <p class="small text-body-secondary mb-2">Legend</p>
-            <?php foreach ($leaveTypes as $lt) : ?>
-                <div class="d-flex align-items-center mb-1">
-                    <span class="rounded me-2" style="display:inline-block;width:14px;height:14px;background-color:<?= htmlspecialchars($lt['color']) ?>"></span>
-                    <span class="small"><?= htmlspecialchars($lt['name']) ?></span>
-                </div>
-            <?php endforeach; ?>
+            <div class="d-flex align-items-center mb-1">
+                <span class="rounded me-2" style="display:inline-block;width:14px;height:14px;background-color:<?= htmlspecialchars($oooColor) ?>"></span>
+                <span class="small">Out of office</span>
+            </div>
             <div class="d-flex align-items-center mb-1">
                 <span class="rounded me-2 bg-body-secondary" style="display:inline-block;width:14px;height:14px"></span>
                 <span class="small">Weekend</span>
@@ -280,21 +289,25 @@ if (!$isHtmx) {
                                         }
 
                                         if ($dayLeave) {
+                                            // Type is intentionally hidden — everyone shows as out of office.
                                             $leave = $dayLeave[0]; // primary leave entry
                                             $portion = $leave['portion'];
-                                            $cellTitle = $leave['name'];
-                                            if ($leave['notes']) {
-                                                $cellTitle .= ': ' . $leave['notes'];
+                                            $cellTitle = 'Out of office';
+                                            if ($portion === 'am') {
+                                                $cellTitle = 'Out of office (morning)';
+                                            } elseif ($portion === 'pm') {
+                                                $cellTitle = 'Out of office (afternoon)';
                                             }
 
                                             if ($portion === 'full') {
-                                                $cellStyle = 'background-color: ' . htmlspecialchars($leave['color']) . '; color: ' . contrastTextColor($leave['color']) . ';';
+                                                $cellStyle = 'background-color: ' . htmlspecialchars($oooColor) . '; color: ' . contrastTextColor($oooColor) . ';';
                                                 $cellClass = 'text-center p-0';
                                             }
                                         } elseif ($isFlex) {
-                                            $cellStyle = 'background-color: ' . htmlspecialchars($edoType['color']) . '; color: ' . contrastTextColor($edoType['color']) . ';';
+                                            // Flex/EDO days are shown as out of office too — everyone reads the same.
+                                            $cellStyle = 'background-color: ' . htmlspecialchars($oooColor) . '; color: ' . contrastTextColor($oooColor) . ';';
                                             $cellClass = 'text-center p-0';
-                                            $cellTitle = 'EDO / Flex Day';
+                                            $cellTitle = 'Out of office';
                                         }
 
                                         if ($isToday) {
@@ -306,16 +319,16 @@ if (!$isHtmx) {
                                         <?php if ($dayLeave) :
                                             $leave = $dayLeave[0];
                                             if ($leave['portion'] === 'full') : ?>
-                                                <span style="font-size: 0.6rem;"><?= htmlspecialchars($leave['code']) ?></span>
+                                                <span style="font-size: 0.6rem;">OOO</span>
                                             <?php elseif ($leave['portion'] === 'am') : ?>
-                                                <div style="height: 50%; background-color: <?= htmlspecialchars($leave['color']) ?>; font-size: 0.5rem; color: <?= contrastTextColor($leave['color']) ?>; line-height: 1.2;"><?= htmlspecialchars($leave['code']) ?></div>
+                                                <div style="height: 50%; background-color: <?= htmlspecialchars($oooColor) ?>; line-height: 1.2;">&nbsp;</div>
                                                 <div style="height: 50%;">&nbsp;</div>
                                             <?php elseif ($leave['portion'] === 'pm') : ?>
                                                 <div style="height: 50%;">&nbsp;</div>
-                                                <div style="height: 50%; background-color: <?= htmlspecialchars($leave['color']) ?>; font-size: 0.5rem; color: <?= contrastTextColor($leave['color']) ?>; line-height: 1.2;"><?= htmlspecialchars($leave['code']) ?></div>
+                                                <div style="height: 50%; background-color: <?= htmlspecialchars($oooColor) ?>; line-height: 1.2;">&nbsp;</div>
                                             <?php endif; ?>
                                         <?php elseif ($isFlex) : ?>
-                                            <span style="font-size: 0.6rem;">EDO</span>
+                                            <span style="font-size: 0.6rem;">OOO</span>
                                         <?php endif; ?>
                                     </td>
                                     <?php endfor; ?>

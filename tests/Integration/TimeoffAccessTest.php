@@ -151,4 +151,64 @@ class TimeoffAccessTest extends TestCase
         $this->assertStringContainsString('Test User 2', $response['body']);
         $this->assertStringNotContainsString('Test User 3', $response['body']);
     }
+
+    public function testTeamCalendarHidesLeaveTypeNames(): void
+    {
+        $response = $this->requestPage(
+            'timeoff/index.php',
+            ['year' => '2026', 'month' => '4'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertPageRenders($response);
+        // Type names/codes must not leak on the team calendar.
+        $this->assertStringNotContainsString('Vacation', $response['body']);
+        $this->assertStringContainsString('Out of office', $response['body']);
+    }
+
+    // ── Vacation dashboard access ───────────────────────────────────────
+
+    public function testDashboardRejectsRegularUser(): void
+    {
+        $response = $this->requestPage(
+            'timeoff/dashboard.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertSame(403, $response['status']);
+        $this->assertStringContainsString('Vacation Dashboard Unavailable', $response['body']);
+    }
+
+    public function testDashboardAccessibleForSuper(): void
+    {
+        // TEST002 is role_level 2
+        $response = $this->requestPage(
+            'timeoff/dashboard.php',
+            ['year' => '2026'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Vacation Dashboard', $response['body']);
+    }
+
+    public function testDashboardAccessibleForDirector(): void
+    {
+        $this->db->exec("UPDATE people SET director = 'Director' WHERE IDIR = 'TEST001'");
+
+        $response = $this->requestPage(
+            'timeoff/dashboard.php',
+            ['year' => '2026'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertPageRenders($response);
+        // Types ARE shown on the dashboard
+        $this->assertStringContainsString('Vacation', $response['body']);
+    }
 }

@@ -588,4 +588,185 @@ class VacationServiceTest extends TestCase
         $result2 = seedBCHolidays($this->db, 2028);
         $this->assertSame(0, $result2['count']);
     }
+
+    // ── Leave Directors ─────────────────────────────────────────────────
+
+    public function testIsLeaveDirectorTrueForSuper(): void
+    {
+        // TEST002 is role_level 2 (super)
+        $this->assertTrue(isLeaveDirector($this->db, 'TEST002'));
+    }
+
+    public function testIsLeaveDirectorFalseForRegularUser(): void
+    {
+        $this->assertFalse(isLeaveDirector($this->db, 'TEST001'));
+    }
+
+    public function testIsLeaveDirectorTrueForDirectorColumn(): void
+    {
+        $this->db->exec("UPDATE people SET director = 'Director' WHERE idir = 'TEST001'");
+        $this->assertTrue(isLeaveDirector($this->db, 'TEST001'));
+    }
+
+    public function testIsLeaveDirectorTrueForExecutiveDirector(): void
+    {
+        $this->db->exec("UPDATE people SET director = 'Executive Director' WHERE idir = 'TEST003'");
+        $this->assertTrue(isLeaveDirector($this->db, 'TEST003'));
+    }
+
+    public function testIsLeaveDirectorFalseForExpandedLeadership(): void
+    {
+        // Expanded Leadership is not granted leave-type visibility.
+        $this->db->exec("UPDATE people SET director = 'Expanded Leadership Team' WHERE idir = 'TEST001'");
+        $this->assertFalse(isLeaveDirector($this->db, 'TEST001'));
+    }
+
+    public function testIsLeaveDirectorIsCaseInsensitiveOnIdir(): void
+    {
+        $this->assertTrue(isLeaveDirector($this->db, 'test002'));
+    }
+
+    // ── Leave entry working-day math ────────────────────────────────────
+
+    public function testLeaveEntryWorkingDaysFullWeek(): void
+    {
+        // Mon 2026-04-13 .. Fri 2026-04-17 = 5 working days
+        $days = leaveEntryWorkingDays([
+            'start_date' => '2026-04-13',
+            'end_date' => '2026-04-17',
+            'start_portion' => 'full',
+            'end_portion' => 'full',
+        ], []);
+        $this->assertSame(5.0, $days);
+    }
+
+    public function testLeaveEntryWorkingDaysExcludesWeekends(): void
+    {
+        // Mon .. Sun spanning a weekend still counts only 5 working days
+        $days = leaveEntryWorkingDays([
+            'start_date' => '2026-04-13',
+            'end_date' => '2026-04-19',
+            'start_portion' => 'full',
+            'end_portion' => 'full',
+        ], []);
+        $this->assertSame(5.0, $days);
+    }
+
+    public function testLeaveEntryWorkingDaysExcludesHolidays(): void
+    {
+        // Wed-Fri, where Fri 2026-04-03 is Good Friday → 2 working days
+        $days = leaveEntryWorkingDays([
+            'start_date' => '2026-04-01',
+            'end_date' => '2026-04-03',
+            'start_portion' => 'full',
+            'end_portion' => 'full',
+        ], ['2026-04-03' => 'Good Friday']);
+        $this->assertSame(2.0, $days);
+    }
+
+    public function testLeaveEntryWorkingDaysSingleHalfDay(): void
+    {
+        $days = leaveEntryWorkingDays([
+            'start_date' => '2026-04-20',
+            'end_date' => '2026-04-20',
+            'start_portion' => 'am',
+            'end_portion' => 'am',
+        ], []);
+        $this->assertSame(0.5, $days);
+    }
+
+    public function testLeaveEntryWorkingDaysHalfDayStartMultiDay(): void
+    {
+        // Mon pm (0.5) + Tue (1) + Wed (1) = 2.5
+        $days = leaveEntryWorkingDays([
+            'start_date' => '2026-04-13',
+            'end_date' => '2026-04-15',
+            'start_portion' => 'pm',
+            'end_portion' => 'full',
+        ], []);
+        $this->assertSame(2.5, $days);
+    }
+
+    // ── Vacation summary / progress ─────────────────────────────────────
+
+    public function testGetVacationSummaryComputesTakenAndRemaining(): void
+    {
+        $summary = getVacationSummary($this->db, 2026);
+        $byIdir = [];
+        foreach ($summary['people'] as $row) {
+            $byIdir[$row['idir']] = $row;
+        }
+
+        // TEST001: 5 vacation days (Apr 13-17). The EDO half-day does NOT count.
+        $this->assertSame(20, $byIdir['TEST001']['allotment']);
+        $this->assertSame(5.0, $byIdir['TEST001']['taken']);
+        $this->assertSame(15.0, $byIdir['TEST001']['remaining']);
+
+        // TEST003: 1.5 vacation days (Apr 15 full + Apr 16 pm half)
+        $this->assertSame(1.5, $byIdir['TEST003']['taken']);
+        $this->assertSame(18.5, $byIdir['TEST003']['remaining']);
+    }
+
+    public function testGetVacationSummaryDefaultAllotmentIsTwentyDays(): void
+    {
+        $summary = getVacationSummary($this->db, 2026);
+        foreach ($summary['people'] as $row) {
+            $this->assertSame(20, $row['allotment']);
+        }
+    }
+
+    public function testGetVacationSummaryRespectsCustomAllotment(): void
+    {
+        $this->db->exec("UPDATE people SET annual_vacation_days = 30 WHERE idir = 'TEST001'");
+        $summary = getVacationSummary($this->db, 2026);
+        $byIdir = array_column($summary['people'], null, 'idir');
+        $this->assertSame(30, $byIdir['TEST001']['allotment']);
+        $this->assertSame(25.0, $byIdir['TEST001']['remaining']);
+    }
+
+    public function testGetVacationSummaryBreakdownByType(): void
+    {
+        $summary = getVacationSummary($this->db, 2026);
+        // VAC totals: TEST001 5 + TEST003 1.5 = 6.5 working days
+        $this->assertArrayHasKey('VAC', $summary['totals']['by_type']);
+        $this->assertSame(6.5, $summary['totals']['by_type']['VAC']['days']);
+    }
+
+    public function testGetPersonVacationProgress(): void
+    {
+        $progress = getPersonVacationProgress($this->db, 'TEST001', 2026);
+        $this->assertSame(20, $progress['allotment']);
+        $this->assertSame(5.0, $progress['taken']);
+        $this->assertSame(15.0, $progress['remaining']);
+        $this->assertSame(25, $progress['percent']);
+    }
+
+    // ── Update allotment ────────────────────────────────────────────────
+
+    public function testUpdateAnnualVacationDays(): void
+    {
+        $result = updateAnnualVacationDays($this->db, 'TEST001', 25);
+        $this->assertSame('success', $result['type']);
+
+        $progress = getPersonVacationProgress($this->db, 'TEST001', 2026);
+        $this->assertSame(25, $progress['allotment']);
+    }
+
+    public function testUpdateAnnualVacationDaysRejectsNegative(): void
+    {
+        $result = updateAnnualVacationDays($this->db, 'TEST001', -5);
+        $this->assertSame('danger', $result['type']);
+    }
+
+    public function testUpdateAnnualVacationDaysRejectsUnreasonablyLarge(): void
+    {
+        $result = updateAnnualVacationDays($this->db, 'TEST001', 9999);
+        $this->assertSame('danger', $result['type']);
+    }
+
+    public function testUpdateAnnualVacationDaysRejectsUnknownPerson(): void
+    {
+        $result = updateAnnualVacationDays($this->db, 'NOBODY', 20);
+        $this->assertSame('danger', $result['type']);
+    }
 }

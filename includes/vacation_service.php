@@ -654,14 +654,15 @@ function renderDigestHtml(array $digestData): string
         $html .= '<ul style="margin:0;padding-left:20px;">';
         foreach ($day['people_away'] as $pa) {
             $portion = $pa['portion'] !== 'full' ? ' (' . strtoupper($pa['portion']) . ' only)' : '';
+            // Neutral swatch — the digest never reveals the leave type (colour or name).
             $html .= '<li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background-color:'
-                . htmlspecialchars($pa['color']) . ';margin-right:6px;"></span>'
+                . '#6c757d;margin-right:6px;"></span>'
                 . htmlspecialchars($pa['name']) . ' — Out of Office'
                 . htmlspecialchars($portion) . '</li>';
         }
         foreach ($day['flex_people'] as $fp) {
-            $html .= '<li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background-color:#6f42c1;margin-right:6px;"></span>'
-                . htmlspecialchars($fp['name']) . ' — EDO / Flex Day</li>';
+            $html .= '<li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background-color:#6c757d;margin-right:6px;"></span>'
+                . htmlspecialchars($fp['name']) . ' — Out of Office</li>';
         }
         $html .= '</ul>';
     }
@@ -697,7 +698,7 @@ function renderDigestText(array $digestData): string
             $text .= "  - {$pa['name']} — Out of Office{$portion}\n";
         }
         foreach ($day['flex_people'] as $fp) {
-            $text .= "  - {$fp['name']} — EDO / Flex Day\n";
+            $text .= "  - {$fp['name']} — Out of Office\n";
         }
     }
 
@@ -801,6 +802,255 @@ function getPeopleFlexSchedules(PDO $db): array
         . " ORDER BY t.sort_order, p.name"
     );
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// ── Leave Directors & Vacation Allotments ───────────────────────────────
+
+/**
+ * Whether a person may see leave *types* (vs. a generic "out of office").
+ *
+ * Granted to directors (people.director = 'Director' or 'Executive Director')
+ * and super users (role_level >= 2). Everyone else sees OOO only.
+ */
+function isLeaveDirector(PDO $db, string $idir): bool
+{
+    $stmt = $db->prepare(
+        "SELECT director, role_level FROM people WHERE idir = ? COLLATE NOCASE"
+    );
+    $stmt->execute([$idir]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        return false;
+    }
+    if ((int) $row['role_level'] >= 2) {
+        return true;
+    }
+    $director = trim((string) ($row['director'] ?? ''));
+    return in_array($director, ['Director', 'Executive Director'], true);
+}
+
+/**
+ * Working days for a single leave entry, excluding weekends and holidays.
+ * Half-day start/end portions count as 0.5. Returns a float (0.5 increments).
+ */
+function leaveEntryWorkingDays(array $entry, array $holidays = []): float
+{
+    $dates = expandDateRange($entry['start_date'], $entry['end_date']);
+    $startPortion = $entry['start_portion'] ?? 'full';
+    $endPortion = $entry['end_portion'] ?? 'full';
+    $n = count($dates);
+
+    $total = 0.0;
+    foreach ($dates as $i => $date) {
+        if (isWeekend($date) || isset($holidays[$date])) {
+            continue;
+        }
+        $fraction = 1.0;
+        if ($i === 0 && $startPortion !== 'full') {
+            $fraction = 0.5;
+        }
+        if ($i === $n - 1 && $endPortion !== 'full') {
+            $fraction = ($n === 1) ? 0.5 : min($fraction, 0.5);
+        }
+        $total += $fraction;
+    }
+    return $total;
+}
+
+/**
+ * Working days for a leave entry clamped to a calendar year. Portions only
+ * apply on the entry's true first/last day, not on a clamped boundary.
+ */
+function leaveEntryWorkingDaysInYear(array $entry, int $year, array $holidays = []): float
+{
+    $yearStart = "$year-01-01";
+    $yearEnd = "$year-12-31";
+    $eStart = max($entry['start_date'], $yearStart);
+    $eEnd = min($entry['end_date'], $yearEnd);
+    if ($eStart > $eEnd) {
+        return 0.0;
+    }
+    return leaveEntryWorkingDays([
+        'start_date' => $eStart,
+        'end_date' => $eEnd,
+        'start_portion' => $eStart === $entry['start_date'] ? ($entry['start_portion'] ?? 'full') : 'full',
+        'end_portion' => $eEnd === $entry['end_date'] ? ($entry['end_portion'] ?? 'full') : 'full',
+    ], $holidays);
+}
+
+/**
+ * Vacation usage summary for the director/super dashboard.
+ *
+ * Returns:
+ *   'people'  => per-person rows: idir, name, team_name, allotment, taken
+ *                (vacation-counting working days), remaining, percent, by_type
+ *   'totals'  => by_type (all leave types, working days) + org allotment totals
+ *   'year'    => the year summarised
+ */
+function getVacationSummary(PDO $db, int $year, ?string $teamId = null): array
+{
+    $yearStart = "$year-01-01";
+    $yearEnd = "$year-12-31";
+    $holidays = getHolidays($db, $yearStart, $yearEnd);
+
+    $sql = "SELECT p.idir, p.name, p.preferred_name, p.last_name, p.role,"
+        . " p.annual_vacation_days, t.name AS team_name"
+        . " FROM people p"
+        . " JOIN teams t ON t.id = p.role AND t.is_branch = 1"
+        . " WHERE p.status = 'Active'";
+    $params = [];
+    if ($teamId !== null && $teamId !== '') {
+        $sql .= " AND p.role = ?";
+        $params[] = $teamId;
+    }
+    $sql .= " ORDER BY t.sort_order, p.name";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $people = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $esql = "SELECT le.start_date, le.end_date, le.start_portion, le.end_portion,"
+        . " p.idir AS person_idir,"
+        . " lt.code AS leave_code, lt.name AS leave_name, lt.color AS leave_color,"
+        . " lt.counts_against_vacation"
+        . " FROM leave_entries le"
+        . " JOIN people p ON p.id = le.person_id"
+        . " JOIN leave_types lt ON lt.id = le.leave_type_id"
+        . " JOIN teams t ON t.id = p.role AND t.is_branch = 1"
+        . " WHERE p.status = 'Active'"
+        . " AND le.start_date <= ? AND le.end_date >= ?";
+    $eparams = [$yearEnd, $yearStart];
+    if ($teamId !== null && $teamId !== '') {
+        $esql .= " AND p.role = ?";
+        $eparams[] = $teamId;
+    }
+    $estmt = $db->prepare($esql);
+    $estmt->execute($eparams);
+    $entries = $estmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $vacByPerson = [];        // idir => vacation-counting working days
+    $byTypeByPerson = [];     // idir => [code => ['name','color','days']]
+    $byTypeTotals = [];       // code => ['name','color','days']
+
+    foreach ($entries as $e) {
+        $days = leaveEntryWorkingDaysInYear($e, $year, $holidays);
+        if ($days <= 0) {
+            continue;
+        }
+        $idir = $e['person_idir'];
+        $code = $e['leave_code'];
+
+        if ((int) $e['counts_against_vacation'] === 1) {
+            $vacByPerson[$idir] = ($vacByPerson[$idir] ?? 0.0) + $days;
+        }
+
+        $byTypeByPerson[$idir][$code] = [
+            'name' => $e['leave_name'],
+            'color' => $e['leave_color'],
+            'days' => ($byTypeByPerson[$idir][$code]['days'] ?? 0.0) + $days,
+        ];
+        $byTypeTotals[$code] = [
+            'name' => $e['leave_name'],
+            'color' => $e['leave_color'],
+            'days' => ($byTypeTotals[$code]['days'] ?? 0.0) + $days,
+        ];
+    }
+
+    $rows = [];
+    $totalAllot = 0;
+    $totalTaken = 0.0;
+    foreach ($people as $p) {
+        $idir = $p['idir'];
+        $allot = (int) $p['annual_vacation_days'];
+        $taken = $vacByPerson[$idir] ?? 0.0;
+        $remaining = $allot - $taken;
+        $percent = $allot > 0 ? (int) round($taken / $allot * 100) : 0;
+
+        $rows[] = [
+            'idir' => $idir,
+            'name' => displayName($p),
+            'team_name' => $p['team_name'],
+            'allotment' => $allot,
+            'taken' => $taken,
+            'remaining' => $remaining,
+            'percent' => $percent,
+            'by_type' => $byTypeByPerson[$idir] ?? [],
+        ];
+        $totalAllot += $allot;
+        $totalTaken += $taken;
+    }
+
+    return [
+        'people' => $rows,
+        'totals' => [
+            'by_type' => $byTypeTotals,
+            'total_allotment' => $totalAllot,
+            'total_taken' => $totalTaken,
+            'total_remaining' => $totalAllot - $totalTaken,
+        ],
+        'year' => $year,
+    ];
+}
+
+/**
+ * Vacation progress for a single person in a year (for person.php).
+ * Returns allotment, taken (vacation-counting working days), remaining, percent.
+ */
+function getPersonVacationProgress(PDO $db, string $idir, int $year): array
+{
+    $yearStart = "$year-01-01";
+    $yearEnd = "$year-12-31";
+    $holidays = getHolidays($db, $yearStart, $yearEnd);
+
+    $stmt = $db->prepare("SELECT annual_vacation_days FROM people WHERE idir = ? COLLATE NOCASE");
+    $stmt->execute([$idir]);
+    $allotRaw = $stmt->fetchColumn();
+    $allot = $allotRaw === false ? 20 : (int) $allotRaw;
+
+    $stmt = $db->prepare(
+        "SELECT le.start_date, le.end_date, le.start_portion, le.end_portion"
+        . " FROM leave_entries le"
+        . " JOIN people p ON p.id = le.person_id"
+        . " JOIN leave_types lt ON lt.id = le.leave_type_id"
+        . " WHERE p.idir = ? COLLATE NOCASE AND lt.counts_against_vacation = 1"
+        . " AND le.start_date <= ? AND le.end_date >= ?"
+    );
+    $stmt->execute([$idir, $yearEnd, $yearStart]);
+
+    $taken = 0.0;
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $e) {
+        $taken += leaveEntryWorkingDaysInYear($e, $year, $holidays);
+    }
+
+    $remaining = $allot - $taken;
+    $percent = $allot > 0 ? (int) round($taken / $allot * 100) : 0;
+
+    return [
+        'allotment' => $allot,
+        'taken' => $taken,
+        'remaining' => $remaining,
+        'percent' => $percent,
+        'year' => $year,
+    ];
+}
+
+/**
+ * Update a person's annual vacation entitlement (working days).
+ */
+function updateAnnualVacationDays(PDO $db, string $idir, int $days): array
+{
+    if ($days < 0 || $days > 366) {
+        return ['message' => 'Vacation days must be between 0 and 366.', 'type' => 'danger'];
+    }
+
+    // Target `people` directly (not the compatibility view) so rowCount() is
+    // accurate — mirrors updateFlexSchedule (Phase E #83).
+    $stmt = $db->prepare("UPDATE people SET annual_vacation_days = ? WHERE idir = ?");
+    $stmt->execute([$days, $idir]);
+
+    if ($stmt->rowCount() === 0) {
+        return ['message' => 'Person not found.', 'type' => 'danger'];
+    }
+    return ['message' => 'Vacation allotment updated.', 'type' => 'success'];
 }
 
 /**

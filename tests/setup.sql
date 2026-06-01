@@ -40,7 +40,8 @@ CREATE TABLE people (
     contractor_org TEXT,
     role_level INTEGER NOT NULL DEFAULT 0,
     flex_schedule TEXT,
-    email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest'))
+    email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest')),
+    annual_vacation_days INTEGER NOT NULL DEFAULT 20
 );
 CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
@@ -1243,7 +1244,8 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
             'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
-            'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode));
+            'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
+            'annual_vacation_days', NEW.annual_vacation_days));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1257,7 +1259,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
                 'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
-                'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode),
+                'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
+                'annual_vacation_days', OLD.annual_vacation_days),
             json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
                 'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
                 'director', NEW.director, 'pronouns', NEW.pronouns, 'colors', NEW.colors,
@@ -1266,7 +1269,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
                 'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
-                'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode)));
+                'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
+                'annual_vacation_days', NEW.annual_vacation_days)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1279,7 +1283,8 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
             'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
-            'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode));
+            'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
+            'annual_vacation_days', OLD.annual_vacation_days));
 END;
 
 -- venues
