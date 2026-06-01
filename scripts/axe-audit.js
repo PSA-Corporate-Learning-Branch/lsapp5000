@@ -68,14 +68,19 @@ function contextOptionsForMode(mode) {
     return { colorScheme: mode };
 }
 
-// Rules that are detected and REPORTED but do not fail the build yet. target-size
-// (WCAG 2.2 SC 2.5.8) is newly surfaced by the wcag22aa tag and flags dozens of
-// sub-24px Bootstrap controls per page — a real but large, design-system-level
-// remediation, and axe's heuristic is known to over-report inline/spaced targets
-// that may meet the SC's exceptions. Reported as advisory until remediated so the
-// existing green gate stays meaningful. See
+// Rules that are detected and REPORTED but do not fail the build. Empty: every
+// axe violation now gates.
+//
+// target-size (WCAG 2.2 SC 2.5.8) was advisory while we assessed it, on the
+// assumption it would flag dozens of sub-24px Bootstrap controls per page. In
+// practice the audit reports ZERO target-size violations at our desktop
+// viewport (the small controls either clear 24px or meet the SC's spacing
+// exception, which axe-core 4.11 applies correctly), so it was promoted to
+// gating on 2026-05-31 to lock SC 2.5.8 in. NOTE: the audit only exercises the
+// 1280×720 desktop viewport, so this enforces target size at desktop widths;
+// narrow/mobile layouts are not covered here. See
 // docs/assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md.
-const ADVISORY_RULES = new Set(['target-size']);
+const ADVISORY_RULES = new Set();
 
 // Regions excluded from the audit on LearningHUB pages. The shared navbar +
 // footer are the production-matching brand chrome (gov-yellow on gov-blue),
