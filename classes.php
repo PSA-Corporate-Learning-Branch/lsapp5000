@@ -508,7 +508,7 @@ if ($isHtmxRequest) {
                                         ?>
                                     <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="height: 144px; overflow: hidden;">
                                         <div class="d-flex justify-content-between align-items-start mb-1">
-                                            <span class="small fw-semibold <?= $isToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $day ?></span>
+                                            <span class="small fw-semibold <?= $isToday ? 'text-primary-emphasis' : 'text-body-secondary' ?>"><?= $day ?></span>
                                             <?php if (count($dayClasses) > 0) : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.65rem;"><?= count($dayClasses) ?></span>
                                             <?php endif; ?>

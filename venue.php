@@ -132,7 +132,7 @@ include 'includes/header.php';
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             Past 12 Months
-                            <span class="badge bg-info rounded-pill"><?= count($pastClasses) ?></span>
+                            <span class="badge bg-info-subtle text-info-emphasis rounded-pill"><?= count($pastClasses) ?></span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             All Time

@@ -430,7 +430,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                     $isActiveClass = ($clStatus === 'Active');
                                     $location = classLocation($cl); ?>
                                     <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>"
-                                       class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-2 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10<?= $isActiveClass ? '' : ' opacity-50' ?>">
+                                       class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-2 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
                                         <div class="d-flex align-items-center gap-2">
                                             <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 1.4rem;" aria-hidden="true"></i>
                                             <div style="min-width: 0;">

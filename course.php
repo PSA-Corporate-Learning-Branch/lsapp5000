@@ -1691,7 +1691,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 $cIsToday = $cDay === $cTodayDay;
                                 $cDayCls = $courseCalClasses[$cDay] ?? []; ?>
                             <td class="p-1 align-top <?= $cIsToday ? 'bg-primary-subtle' : '' ?>" style="height: 90px;">
-                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) :
+                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary-emphasis' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) :
                                     ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($cDayCls) ?></span><?php
                                                                                                            endif; ?></div>
                                 <?php foreach (array_slice($cDayCls, 0, 2) as $cc) :

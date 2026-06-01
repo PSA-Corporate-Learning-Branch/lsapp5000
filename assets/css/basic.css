@@ -94,6 +94,28 @@ body > main#main-content {
 }
 
 /* ============================================================================
+ * .text-danger contrast in BOTH colour modes (WCAG 1.4.3)
+ * ============================================================================
+ * Bootstrap's `.text-danger` (#dc3545) fails 4.5:1 in both modes: 4.53:1 on
+ * pure white (passing but zero-margin, so it drops below on the subtle-tinted
+ * form sections several pages use) and only 3.41:1 on the dark-mode body
+ * (#212529). It is the required-field asterisk colour across ~all forms, so a
+ * low-margin/failing red there is a real legibility risk for low-vision users.
+ * Replace the TEXT utility per mode (does NOT touch `.bg-danger`/`.btn-danger`/
+ * `.border-danger`): #b02a37 = 6.5:1 on white, #ea868f = 6.1:1 on the dark body
+ * — both unmistakably "danger" red. Bootstrap sets `.text-danger` with
+ * `!important`, so we match it. Surfaced by the Pa11y second engine, which runs
+ * in dark mode (axe's contrast check passed it in every mode).
+ * ============================================================================ */
+[data-bs-theme="light"] .text-danger,
+html:not([data-bs-theme]) .text-danger {
+    color: #b02a37 !important;
+}
+[data-bs-theme="dark"] .text-danger {
+    color: #ea868f !important;
+}
+
+/* ============================================================================
  * Bootstrap button colour table — comprehensive WCAG 2.1 AA compliance
  * ============================================================================
  *

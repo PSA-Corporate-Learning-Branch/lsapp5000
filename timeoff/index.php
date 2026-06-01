@@ -163,7 +163,7 @@ if (!$isHtmx) {
                 <span class="small">Stat Holiday</span>
             </div>
             <div class="d-flex align-items-center mb-1">
-                <span class="me-2 text-success fw-bold" style="display:inline-block;width:14px;text-align:center;font-size:0.75rem;">$</span>
+                <span class="me-2 text-success-emphasis fw-bold" style="display:inline-block;width:14px;text-align:center;font-size:0.75rem;">$</span>
                 <span class="small">Payday</span>
             </div>
         </div>
@@ -241,7 +241,7 @@ if (!$isHtmx) {
                                         <?php endif; ?>>
                                         <div class="text-body-secondary" style="font-size: 0.65rem; line-height: 1;"><?= substr($dow, 0, 1) ?></div>
                                         <div style="line-height: 1;"><?= $d ?><?php if ($isPayday) :
-                                            ?><span style="font-size: 0.5rem; color: #198754; vertical-align: super;">$</span><?php
+                                            ?><span class="text-success-emphasis" style="font-size: 0.5rem; vertical-align: super;">$</span><?php
                                                                      endif; ?></div>
                                     </th>
                                     <?php endfor; ?>

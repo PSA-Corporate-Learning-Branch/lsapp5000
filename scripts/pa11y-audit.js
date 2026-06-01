@@ -39,6 +39,13 @@ const GATING = process.env.PA11Y_GATING === '1';
 // in axe-audit.js).
 const LEARNINGHUB_CHROME = '.navbar, #bcgovfoot';
 
+// EasyMDE markdown-editor toolbar. Its decorative `<i class="separator">`
+// dividers have `color: transparent` (the divider is a CSS border, not text),
+// which HTML CodeSniffer misreads as zero-contrast text — ~54 false-positive
+// G18 findings on every editor page. It's vendored third-party chrome we don't
+// theme, so hide it from analysis (verified false-positive, like the hub chrome).
+const EASYMDE_TOOLBAR = '.editor-toolbar';
+
 // HTML_CodeSniffer rule codes to ignore globally. Keep this list small and
 // documented — every entry is a deliberate, justified suppression, not a way to
 // hide real failures.
@@ -104,9 +111,11 @@ async function main() {
             ignore: IGNORE_CODES,
             timeout: 30000,
         };
-        if (entry.basePath === '/learninghub') {
-            options.hideElements = LEARNINGHUB_CHROME;
-        }
+        // Always hide the EasyMDE toolbar (third-party false-positives); add the
+        // LearningHUB brand chrome on hub pages.
+        options.hideElements = entry.basePath === '/learninghub'
+            ? `${EASYMDE_TOOLBAR}, ${LEARNINGHUB_CHROME}`
+            : EASYMDE_TOOLBAR;
 
         let result;
         try {
