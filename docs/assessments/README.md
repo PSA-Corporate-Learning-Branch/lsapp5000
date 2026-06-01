@@ -5,6 +5,7 @@ Assessment documents are organized by theme:
 ## Overall Technical
 
 - [Accessibility Testing Assessment — State of the Art & Recommendations (2026-05-30)](overall-technical/accessibility-testing-assessment-2026-05-30.md)
+- [`aislop` Scanner Output Evaluation (2026-05-31)](overall-technical/aislop-scan-evaluation-2026-05-31.md) — ~95% false positive; documents why auto-fix was *not* run
 - [API Architecture](overall-technical/api-architecture.md)
 - [Current-State Technical Assessment](overall-technical/current-state-technical-assessment-2026-04-10.md)
 - [Database Normalization Review (2026-05-10)](overall-technical/database-normalization-review-2026-05-10.md)
