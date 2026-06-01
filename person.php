@@ -297,6 +297,12 @@ foreach ($todayEntries as $entry) {
 }
 $upcomingLeave = array_slice($upcomingLeave, 0, 5);
 
+// Leave *type* (and vacation progress) is visible only to the person themselves
+// or a director/super. Everyone else just sees "out of office".
+$canSeeLeaveType = (getAuthenticatedUser() === $idir) || isLeaveDirector($db, getAuthenticatedUser());
+$vacationProgress = $canSeeLeaveType ? getPersonVacationProgress($db, $idir, (int) date('Y')) : null;
+$oooColor = '#6c757d';
+
 // Count statistics
 $courseCount = count($courses);
 $classCount = count($classes);
@@ -570,9 +576,13 @@ if (!empty($person['role'])) {
                                 <?php if ($isAwayToday) : ?>
                                     <?php if ($leaveToday) : ?>
                                         <div class="d-flex align-items-center mb-2">
-                                            <span class="badge rounded-pill me-2" style="background-color: <?= htmlspecialchars($leaveToday['leave_color']) ?>">
-                                                <?= htmlspecialchars($leaveToday['leave_code']) ?>
-                                            </span>
+                                            <?php if ($canSeeLeaveType) : ?>
+                                                <span class="badge rounded-pill me-2" style="background-color: <?= htmlspecialchars($leaveToday['leave_color']) ?>">
+                                                    <?= htmlspecialchars($leaveToday['leave_code']) ?>
+                                                </span>
+                                            <?php else : ?>
+                                                <span class="badge rounded-pill me-2" style="background-color: <?= htmlspecialchars($oooColor) ?>">OOO</span>
+                                            <?php endif; ?>
                                             <span class="fw-semibold">Away today</span>
                                             <?php if ($leaveToday['start_date'] !== $leaveToday['end_date']) : ?>
                                                 <span class="text-body-secondary small ms-2">
@@ -582,8 +592,8 @@ if (!empty($person['role'])) {
                                         </div>
                                     <?php elseif ($isFlexToday) : ?>
                                         <div class="d-flex align-items-center mb-2">
-                                            <span class="badge rounded-pill me-2" style="background-color: #6f42c1">EDO</span>
-                                            <span class="fw-semibold">Flex day today</span>
+                                            <span class="badge rounded-pill me-2" style="background-color: <?= htmlspecialchars($oooColor) ?>">OOO</span>
+                                            <span class="fw-semibold">Away today</span>
                                         </div>
                                     <?php endif; ?>
                                 <?php else : ?>
@@ -593,19 +603,33 @@ if (!empty($person['role'])) {
                                     <div class="small">
                                         <?php foreach ($upcomingLeave as $ul) : ?>
                                             <div class="d-flex align-items-center mb-1">
-                                                <span class="rounded me-1" style="display:inline-block;width:10px;height:10px;background-color:<?= htmlspecialchars($ul['leave_color']) ?>"></span>
+                                                <span class="rounded me-1" style="display:inline-block;width:10px;height:10px;background-color:<?= htmlspecialchars($canSeeLeaveType ? $ul['leave_color'] : $oooColor) ?>"></span>
                                                 <span class="text-body-secondary">
                                                     <?= date('M j', strtotime($ul['start_date'])) ?>
                                                     <?php if ($ul['start_date'] !== $ul['end_date']) : ?>
                                                         &ndash;<?= date('M j', strtotime($ul['end_date'])) ?>
                                                     <?php endif; ?>
-                                                    <?= htmlspecialchars($ul['leave_name']) ?>
+                                                    <?= htmlspecialchars($canSeeLeaveType ? $ul['leave_name'] : 'Out of office') ?>
                                                 </span>
                                             </div>
                                         <?php endforeach; ?>
                                     </div>
                                 <?php elseif (!$isAwayToday) : ?>
                                     <p class="text-body-secondary small mb-0">No upcoming leave</p>
+                                <?php endif; ?>
+
+                                <?php if ($vacationProgress && $vacationProgress['allotment'] > 0) : ?>
+                                    <div class="mt-3 pt-2 border-top">
+                                        <div class="d-flex justify-content-between small text-body-secondary mb-1">
+                                            <span>Vacation <?= (int) $vacationProgress['year'] ?></span>
+                                            <span><?= rtrim(rtrim(number_format($vacationProgress['taken'], 1), '0'), '.') ?> of <?= (int) $vacationProgress['allotment'] ?> days</span>
+                                        </div>
+                                        <div class="progress" role="progressbar" aria-label="Vacation used"
+                                             aria-valuenow="<?= (int) $vacationProgress['percent'] ?>" aria-valuemin="0" aria-valuemax="100"
+                                             style="height: 0.5rem;">
+                                            <div class="progress-bar" style="width: <?= min(100, (int) $vacationProgress['percent']) ?>%;"></div>
+                                        </div>
+                                    </div>
                                 <?php endif; ?>
                             </div>
 

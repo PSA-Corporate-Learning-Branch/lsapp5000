@@ -20,6 +20,12 @@ Each leave entry is categorized by type. The default set:
 
 Leave types are managed by admins on the Admin page. Types can be renamed, recolored, reordered, or deactivated.
 
+**Type privacy.** From the team's perspective everyone is simply *out of office* — the **team calendar never shows the leave type**. The specific type is only visible to (a) the person themselves on their own profile and (b) directors and super users (on the Vacation Dashboard and on any person's profile). See [Access Control](#access-control).
+
+### Vacation Allotment
+
+Each person has an **annual vacation allotment** (`people.annual_vacation_days`, default **20 working days = 4 weeks**). The [Vacation Dashboard](#vacation-dashboard-timeoffdashboardphp) tracks how much of each person's allotment has been used in a year (counting only leave types flagged *counts against vacation*, in working days, excluding weekends and stat holidays, with half-days counting as 0.5). Unused vacation is surfaced as a liability so leaders can encourage staff to take their owed time off. Allotments are edited inline on the dashboard.
+
 ### Leave Entries
 
 A leave entry records that a person is away for a date range with a specific leave type. Entries support:
@@ -60,15 +66,15 @@ The primary view — one row per person, one column per day of the month.
 - **Month navigation** — prev/next arrows, htmx-enhanced for fast switching
 - **Team filter** — sidebar dropdown filters to a specific branch team
 - **Name sort** — clickable column header toggles A-Z / Z-A
-- **Color-coded cells** — full-day leave shows the type's color with its code label; half-day leave splits the cell
-- **Flex days** — auto-rendered from the person's flex schedule (slightly transparent purple)
+- **Out-of-office cells** — every leave entry renders as a single neutral "OOO" marker regardless of type; half-day leave shades half the cell. Leave types are **not** shown here.
+- **Flex days** — auto-rendered from the person's flex schedule, shown with the same neutral "OOO" marker (no type distinction)
 - **Weekends** — shaded gray
 - **Stat holidays** — shaded yellow with tooltip showing the holiday name
 - **Row hover** — highlights the current row for easy reading
 - **Name links** — click a name to visit their person profile
-- **Legend** — sidebar shows all leave type colors, weekend, holiday, and payday indicators
+- **Legend** — sidebar shows the out-of-office, weekend, holiday, and payday indicators
 
-Only people on a defined branch team appear (Operations, Employees, Leaders, Governance, Coaching, LeadershipDev). External and Internal roles are excluded.
+Only people on a defined branch team appear (Operations, Employees, Leaders, Governance, Coaching, LeadershipDev), and **only active branch-team members can open the calendar at all** — others get an access-denied page. External and Internal roles are excluded.
 
 ### My Time Off (`/timeoff/my.php`)
 
@@ -92,20 +98,36 @@ Admin-only (role level 1+). Three tabbed sections:
 
 **Leave Types** — edit name, code, color, display order, active/inactive status, and whether the type counts against vacation balance.
 
+### Vacation Dashboard (`/timeoff/dashboard.php`)
+
+Visible only to **directors** (`people.director` = `Director` or `Executive Director`) and **super users** (role level 2). This is the one place where leave *types* are enumerated.
+
+- **Org summary cards** — headcount, total vacation used vs. allotment, unused-vacation liability, and a count of people who are well behind their year-to-date pace
+- **Vacation progress table** — one row per person, sorted least-used-first to surface liability. Each row shows a progress bar coloured by pace (green = on track, amber = behind, red = well behind / at risk of losing vacation), days used, days remaining, and an inline editor for the person's annual allotment
+- **Leave by type** — total working days taken across all staff for the year, broken down by leave type
+
+The "pace" colour compares each person's used days against the fraction of the year elapsed (for the current year), so a low-usage person early in the year reads differently than one in December.
+
 ## Person Profile Widget
 
 Each person's profile page (`/person.php`) includes a Leave widget in the sidebar showing:
 
-- **Away today** — prominent colored badge if the person is currently on leave, with return date
-- **Flex day today** — purple EDO badge if today is their flex day
+- **Away today** — prominent badge if the person is currently on leave, with return date
+- **Flex day today** — EDO badge if today is their flex day
 - **Upcoming leave** — up to 5 entries in the next 60 days
+- **Vacation progress** — a "used X of Y days this year" bar
 - **Calendar link** — quick link to the team calendar
+
+The **leave type** (and the vacation progress bar) is shown only to the person viewing **their own** profile or to a **director/super**. Everyone else sees a neutral "OOO" / "Out of office" with no type.
 
 ## Access Control
 
 | Action | Required Level |
 |--------|---------------|
-| View team calendar | Any authenticated user (0) |
+| View team calendar | Active branch-team member |
+| View leave *types* (vs. generic OOO) | The person themselves, or a director / super (2) |
+| View Vacation Dashboard | Director or super (2) |
+| Edit vacation allotments | Director or super (2) (inline on the dashboard) |
 | View My Time Off | Any authenticated user (0) |
 | Add/edit/delete own leave | Any authenticated user (0) |
 | Edit another person's leave | Admin (1) |
@@ -142,7 +164,7 @@ The seed file (`import-data/vacation_seed.sql`) preserves imported data across d
 | `leave_entries` | Leave records — person, type, dates, portions, notes, source |
 | `holiday_calendar` | Stat holidays for calendar rendering |
 
-The `flex_schedule` column on the `people` table stores per-person flex day configuration.
+The `people` table stores two per-person leave settings: `flex_schedule` (flex day configuration) and `annual_vacation_days` (yearly vacation allotment, default 20).
 
 All three leave tables have full audit triggers (insert/update/delete).
 
@@ -152,12 +174,14 @@ All three leave tables have full audit triggers (insert/update/delete).
 |------|---------|
 | `timeoff/index.php` | Team calendar page |
 | `timeoff/my.php` | Personal leave entry/management |
+| `timeoff/dashboard.php` | Director/super vacation dashboard (allotment + usage) |
 | `timeoff/admin.php` | Leave type, holiday, and flex schedule admin |
 | `includes/vacation_service.php` | All business logic |
 | `tools/import_vacation_data.php` | Spreadsheet import tool |
 | `tools/import_vacation_seed.php` | Seed file loader (for DB reset persistence) |
 | `tools/migrate_vacation.php` | Migration: creates leave tables on existing DB |
 | `tools/migrate_flex_schedule.php` | Migration: adds flex_schedule column to people |
+| `tools/migrate_add_annual_vacation_days.php` | Migration: adds annual_vacation_days column to people |
 | `import-data/vacation_seed.sql` | Imported leave data for persistence |
-| `tests/Unit/VacationServiceTest.php` | 44 tests covering all service functions |
+| `tests/Unit/VacationServiceTest.php` | Unit tests covering all service functions |
 | `tests/fixtures/vacation_data.sql` | Test fixture data |
