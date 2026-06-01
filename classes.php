@@ -580,12 +580,16 @@ if ($isHtmxRequest) {
                                         </td>
                                         <td>
                                             <?php
+                                            // The visible link text is just the date, so two classes on
+                                            // the same day read identically out of context (screen-reader
+                                            // link list). Give each an aria-label with the course name.
                                             if ($class['start_date']) {
-                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none">';
-                                                echo htmlspecialchars(formatClassDateRange($class['start_date'] ?? null, $class['end_date'] ?? null));
+                                                $clsDateLabel = formatClassDateRange($class['start_date'] ?? null, $class['end_date'] ?? null);
+                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none" aria-label="' . htmlspecialchars($class['course_name'] . ', ' . $clsDateLabel) . '">';
+                                                echo htmlspecialchars($clsDateLabel);
                                                 echo '</a>';
                                             } else {
-                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none">';
+                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none" aria-label="' . htmlspecialchars($class['course_name'] . ', date to be determined') . '">';
                                                 echo '<span class="text-warning">TBD</span>';
                                                 echo '</a>';
                                             }

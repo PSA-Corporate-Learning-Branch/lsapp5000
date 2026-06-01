@@ -103,6 +103,8 @@ Run this on each **changed surface** per release. Mark Pass / Fail / N/A. A sing
 
 Copy this block per run. Keep completed logs with the release (release notes or a dated file under `docs/assessments/`).
 
+> **First baseline run:** [`docs/assessments/manual-a11y-baseline-2026-05-31.md`](../assessments/manual-a11y-baseline-2026-05-31.md) — tooling-assisted keyboard + content-quality pass over 14 surfaces (the screen-reader announcement half still needs a human).
+
 ```markdown
 ### Manual a11y check — <YYYY-MM-DD> — <release / PR ref>
 
