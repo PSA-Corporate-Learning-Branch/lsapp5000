@@ -748,8 +748,27 @@ $newsletterDb->exec("
         text_body TEXT,
         from_email TEXT NOT NULL,
         sent_to_count INTEGER DEFAULT 0,
+        sent_at TEXT,
+        ches_transaction_id TEXT,
         status TEXT DEFAULT 'pending',
         processing_status TEXT DEFAULT 'pending',
+        processed_count INTEGER DEFAULT 0,
+        failed_count INTEGER DEFAULT 0,
+        last_processed_id INTEGER DEFAULT 0,
+        paused_at TEXT,
+        completed_at TEXT,
+        error_message TEXT,
+        -- scheduled campaigns (tools/migrate_scheduled_campaigns.php)
+        scheduled_for TEXT,
+        schedule_frequency TEXT,
+        schedule_day INTEGER,
+        schedule_time TEXT,
+        -- saved-query attachment (tools/migrate_saved_queries.php + migrate_newsletter_attachment_format.php)
+        query_id INTEGER,
+        query_params_json TEXT,
+        attachment_filename TEXT,
+        attachment_csv TEXT,
+        attachment_format TEXT DEFAULT 'csv',
         created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )
 ");

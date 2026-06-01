@@ -93,7 +93,11 @@ async function auditPage(page, entry, mode) {
         const status = response ? response.status() : 0;
 
         if (status === 403 || status === 500) {
-            return { name: entry.name, mode, url, skipped: true, reason: `HTTP ${status}` };
+            // Unexpected runtime skip (broken fixture / regressed auth) — NOT a
+            // deliberate skip (those carry entry.skipReason and never reach
+            // here). Flagged so the summary can gate on it: a silently-dropped
+            // page would otherwise shrink coverage while the run still says PASS.
+            return { name: entry.name, mode, url, skipped: true, unexpected: true, reason: `HTTP ${status}` };
         }
 
         const builder = new AxeBuilder({ page })
@@ -164,8 +168,9 @@ async function main() {
 
             if (entry.skipReason) {
                 const url = `${BASE_URL}${entry.basePath || BASE_PATH}${entry.path}`;
-                allResults.push({ name: entry.name, mode, url, skipped: true, reason: entry.skipReason });
-                console.log('SKIP');
+                // Deliberate, declared skip — expected, does not gate.
+                allResults.push({ name: entry.name, mode, url, skipped: true, expected: true, reason: entry.skipReason });
+                console.log('SKIP (declared)');
                 continue;
             }
 
@@ -225,12 +230,28 @@ async function main() {
     const totalTested = testedResults.length;
     const totalAdvisory = testedResults.reduce((sum, r) => sum + (r.advisoryCount || 0), 0);
 
+    // Coverage-integrity gate: a page that 403/500s at runtime (unexpected skip)
+    // or throws (nav timeout / crash) is silently dropped from coverage. Without
+    // this, the run could report "all passed" while actually testing fewer pages.
+    // Deliberate skips (entry.skipReason → expected) are exempt.
+    const unexpectedSkips = allResults.filter(r => r.skipped && !r.expected);
+    const errored = allResults.filter(r => r.error);
+
     console.log(`\nTOTAL: ${passCount}/${totalTested} passed across ${COLOR_MODES.length} modes (${COLOR_MODES.join(', ')})`);
     if (failCount > 0) {
         console.log(`Failed: ${failCount} page/mode combination(s) with ${totalViolations} total violation(s)`);
     }
     if (totalAdvisory > 0) {
         console.log(`Advisory (non-gating): ${totalAdvisory} instance(s) of [${[...ADVISORY_RULES].join(', ')}] — tracked for remediation, not failing the build.`);
+    }
+    if (unexpectedSkips.length > 0) {
+        console.log(`\nUNEXPECTED SKIPS (gating): ${unexpectedSkips.length} page/mode combination(s) dropped from coverage:`);
+        unexpectedSkips.forEach(r => console.log(`    - [${r.mode}] ${r.name}: ${r.reason} (${r.url})`));
+        console.log(`  Fix the fixture/route, or add a skipReason in scripts/a11y-pages.js if the skip is intentional.`);
+    }
+    if (errored.length > 0) {
+        console.log(`\nERRORS (gating): ${errored.length} page/mode combination(s) failed to audit:`);
+        errored.forEach(r => console.log(`    - [${r.mode}] ${r.name}: ${r.error} (${r.url})`));
     }
     console.log('');
 
@@ -245,11 +266,15 @@ async function main() {
         failed: failCount,
         totalViolations,
         totalAdvisory,
+        unexpectedSkips: unexpectedSkips.length,
+        errors: errored.length,
         results: allResults.map(r => ({
             name: r.name,
             mode: r.mode,
             url: r.url,
             skipped: r.skipped || false,
+            expectedSkip: r.skipped ? (r.expected || false) : undefined,
+            error: r.error || undefined,
             violationCount: r.violationCount || 0,
             advisoryCount: r.advisoryCount || 0,
             ruleCount: r.ruleCount || 0,
@@ -269,8 +294,12 @@ async function main() {
         })),
     }, null, 2));
 
-    if (failCount > 0) {
-        console.log('AUDIT FAILED: One or more pages have accessibility violations.');
+    if (failCount > 0 || unexpectedSkips.length > 0 || errored.length > 0) {
+        const reasons = [];
+        if (failCount > 0) reasons.push(`${failCount} page/mode combination(s) with violations`);
+        if (unexpectedSkips.length > 0) reasons.push(`${unexpectedSkips.length} unexpected skip(s)`);
+        if (errored.length > 0) reasons.push(`${errored.length} error(s)`);
+        console.log(`AUDIT FAILED: ${reasons.join('; ')}.`);
         process.exit(1);
     } else {
         const advNote = totalAdvisory > 0 ? ` (${totalAdvisory} advisory finding(s) reported, not gating)` : '';
