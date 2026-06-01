@@ -393,6 +393,7 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="delete">
                         <p class="small mb-2">Type <code>DELETE</code> to confirm.</p>
                         <input type="text" name="confirm" pattern="DELETE" required
+                               aria-label="Type DELETE to confirm"
                                class="form-control form-control-sm mb-2" autocomplete="off">
                         <button type="submit" class="btn btn-sm btn-danger w-100">
                             Permanently delete
@@ -790,6 +791,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="d-flex gap-2 align-items-end mt-2">
                                 <div class="flex-grow-1">
                                     <input id="relTargetId" name="target_id_manual" type="number" min="1"
+                                           aria-label="Related thread ID"
                                            class="form-control form-control-sm" placeholder="e.g. 42">
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-primary">Link</button>

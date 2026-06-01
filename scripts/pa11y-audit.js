@@ -43,7 +43,13 @@ const LEARNINGHUB_CHROME = '.navbar, #bcgovfoot';
 // documented — every entry is a deliberate, justified suppression, not a way to
 // hide real failures.
 const IGNORE_CODES = [
-    // (none yet — populate with justification as the error set is triaged)
+    // H32.2 "form has no submit button" — verified false-positive across every
+    // flagged form (2026-05-31). HTML CodeSniffer fails to recognise our submit
+    // controls: the filter/edit forms DO have `<button type="submit">` (e.g.
+    // "Apply Filter", "Save"), and the dashboard search is a single-input form
+    // that submits on Enter (valid implicit submission per the HTML spec). Both
+    // are accessible; the rule just can't see them.
+    'WCAG2AA.Principle3.Guideline3_2.3_2_2.H32.2',
 ];
 
 // Reuse Playwright's already-installed Chromium rather than puppeteer's own

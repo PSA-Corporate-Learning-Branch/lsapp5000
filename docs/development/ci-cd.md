@@ -150,7 +150,11 @@ npm run pa11y                          # advisory; PA11Y_GATING=1 to make it gat
 
 - **Advisory, non-gating by default.** HTML CodeSniffer reports `error`/`warning`/`notice`; it overlaps axe and carries real false-positives, so the run **reports** to `reports/pa11y-results.json` and never fails the build (set `PA11Y_GATING=1` to flip it once the error set is triaged to zero). It runs in `axe.yml` with `continue-on-error: true`, and in `run-a11y-local.sh` (`both`/`pa11y`).
 - **Browser:** reuses Playwright's already-installed Chromium via `executablePath` (no second browser download), falling back to puppeteer's bundled Chrome.
-- **What it surfaced (baseline run, 366 errors / 45 pages):** a genuine mix. **Real (axe misses):** form controls relying on `placeholder` with no `<label>`/`aria-label` (`F68`, `H91.*.Name`) — axe skips these because they sit in collapsed `<details>`/modals (hidden), HTML CodeSniffer flags them regardless. **Known false-positives:** `H32.2` "no submit button" (the forms do have `<button type="submit">`) and some `G18` icon-font contrast. This split is exactly why it's advisory: the report is a triage queue, not a gate. Triaged suppressions go in `IGNORE_CODES` in the script, each with a justification.
+- **What it surfaced & triage (baseline 366 errors → 82):** the inter-rater thesis held — the baseline run flagged a genuine mix axe passed.
+  - **Fixed (271, real):** form controls relying on `placeholder` with no `<label>`/`aria-label` (`F68`, `H91.*.Name`). axe skipped them because they sit in collapsed `<details>`/modals (hidden); HTML CodeSniffer flags them regardless. Given proper `aria-label`s across `course.php`, the change-request link forms, and a handful of other inline controls — a real WCAG 1.3.1/4.1.2 win.
+  - **Suppressed (13, false-positive):** `H32.2` "no submit button" — verified every flagged form has a `<button type="submit">` or is a single-input form (valid implicit Enter-submission). In `IGNORE_CODES` with justification.
+  - **Remaining (82, advisory):** `G18` contrast — largely icon-font false-positives plus some `label > span` that axe's (more accurate) contrast algorithm clears; a separate triage queue, not gating.
+  This split is exactly why it's advisory: the report is a triage queue, not a gate. Triaged suppressions go in `IGNORE_CODES`, each with a justification.
 
 This is the automated layer of the broader strategy; the human half is the [manual accessibility test plan](manual-accessibility-test-plan.md).
 

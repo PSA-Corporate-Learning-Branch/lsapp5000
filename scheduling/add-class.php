@@ -374,6 +374,7 @@ include __DIR__ . '/../includes/header.php';
                                 <div style="min-width: 200px;" class="flex-grow-1">
                                     <input class="form-control form-control-sm" list="people-list"
                                            name="tech_idir" value="<?= htmlspecialchars($isSaveError ? ($_POST['tech_idir'] ?? '') : '') ?>"
+                                           aria-label="Tech person IDIR or name"
                                            placeholder="Tech person IDIR or name">
                                 </div>
                                 <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">

@@ -864,7 +864,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <input type="hidden" name="action" value="add_team_member">
                         <div class="mb-2">
                             <input type="text" name="member_idir" class="form-control form-control-sm" placeholder="IDIR" required
-                                   list="people-list">
+                                   aria-label="New team member IDIR" list="people-list">
                             <datalist id="people-list">
                                 <?php
                                 $pplList = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll();
@@ -874,7 +874,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </datalist>
                         </div>
                         <div class="mb-2">
-                            <select name="member_role" class="form-select form-select-sm" required>
+                            <select name="member_role" class="form-select form-select-sm" required aria-label="New team member role">
                                 <option value="">Select role...</option>
                                 <?php foreach ($predefinedRoles as $r) : ?>
                                     <option value="<?= htmlspecialchars($r['name']) ?>"><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
@@ -1190,13 +1190,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="edit_link">
                                 <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                                <select name="link_type_id" class="form-select form-select-sm mb-1" required aria-label="Link type">
                                     <?php foreach ($linkTypes as $lt) : ?>
                                         <option value="<?= $lt['id'] ?>" <?= (int)$link['link_type_id'] === (int)$lt['id'] ? 'selected' : '' ?>><?= htmlspecialchars($lt['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required>
-                                <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)">
+                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required aria-label="Link URL">
+                                <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)" aria-label="Link description">
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                             </form>
                         </div>
@@ -1215,14 +1215,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                           hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_link">
-                        <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                        <select name="link_type_id" class="form-select form-select-sm mb-1" required aria-label="Link type">
                             <option value="">-- Select Type --</option>
                             <?php foreach ($linkTypes as $lt) : ?>
                                 <option value="<?= $lt['id'] ?>"><?= htmlspecialchars($lt['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required>
-                        <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)">
+                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required aria-label="Link URL">
+                        <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)" aria-label="Link description">
                         <button type="submit" class="btn btn-sm btn-success w-100">Add Link</button>
                     </form>
                 </div>

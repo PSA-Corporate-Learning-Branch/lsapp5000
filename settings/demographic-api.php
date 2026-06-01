@@ -190,6 +190,7 @@ include __DIR__ . '/../includes/header.php';
                             <input type="hidden" name="action" value="test_connection">
                             <div class="input-group">
                                 <input type="text" class="form-control" name="test_idir"
+                                       aria-label="IDIR to test"
                                        placeholder="Enter an IDIR to test (e.g., ahaggett)"
                                        <?= (!$hasToken || !$currentUrl) ? 'disabled' : '' ?>>
                                 <button type="submit" class="btn btn-outline-primary"
