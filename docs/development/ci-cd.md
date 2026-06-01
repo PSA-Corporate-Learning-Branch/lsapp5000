@@ -140,6 +140,18 @@ It runs in the **same** `axe.yml` job (reusing the seeded server + `AXE_BASE_URL
 - **Native-control caveats handled in the harness:** native multi-part inputs (date/time/number) are exempt from the trap heuristic (legitimate internal Tab stops); rich-text widgets (EasyMDE/CodeMirror) are credited via their focused container ring (`.CodeMirror-focused`), since they route focus to a ring-less proxy input.
 - **Output:** `reports/keyboard-results.json` (per-page checks + gating-failure count).
 
+#### Pa11y — second engine (advisory)
+
+Automated a11y engines have famously poor inter-rater agreement — each catches issues the others miss. `scripts/pa11y-audit.js` (`npm run pa11y`) runs **Pa11y's HTML CodeSniffer** runner (`WCAG2AA`), a genuinely different ruleset from axe, over the same routes.
+
+```bash
+npm run pa11y                          # advisory; PA11Y_GATING=1 to make it gate
+```
+
+- **Advisory, non-gating by default.** HTML CodeSniffer reports `error`/`warning`/`notice`; it overlaps axe and carries real false-positives, so the run **reports** to `reports/pa11y-results.json` and never fails the build (set `PA11Y_GATING=1` to flip it once the error set is triaged to zero). It runs in `axe.yml` with `continue-on-error: true`, and in `run-a11y-local.sh` (`both`/`pa11y`).
+- **Browser:** reuses Playwright's already-installed Chromium via `executablePath` (no second browser download), falling back to puppeteer's bundled Chrome.
+- **What it surfaced (baseline run, 366 errors / 45 pages):** a genuine mix. **Real (axe misses):** form controls relying on `placeholder` with no `<label>`/`aria-label` (`F68`, `H91.*.Name`) — axe skips these because they sit in collapsed `<details>`/modals (hidden), HTML CodeSniffer flags them regardless. **Known false-positives:** `H32.2` "no submit button" (the forms do have `<button type="submit">`) and some `G18` icon-font contrast. This split is exactly why it's advisory: the report is a triage queue, not a gate. Triaged suppressions go in `IGNORE_CODES` in the script, each with a justification.
+
 This is the automated layer of the broader strategy; the human half is the [manual accessibility test plan](manual-accessibility-test-plan.md).
 
 > **Lighthouse** (`scripts/lighthouse-audit.js`, `npm run lighthouse`) still exists as a standalone tool but is no longer part of the gate: its accessibility-only configuration is a subset of what axe-core already checks. Don't add it back to CI (full).
