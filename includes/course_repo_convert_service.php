@@ -21,6 +21,7 @@
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/github_client.php';
+require_once __DIR__ . '/logger.php';
 
 /** Basenames never worth committing. */
 const COURSE_CONVERT_JUNK_NAMES = ['.DS_Store', 'Thumbs.db', 'desktop.ini'];
@@ -67,41 +68,97 @@ function courseConvertValidRepoName(string $name): bool
 }
 
 /**
- * Resolve a course's legacy folder to a real on-disk directory under the
- * source's scan root, guarding against path traversal. Returns the absolute
- * path, or null if the source isn't configured / the folder is missing /
- * escapes the scan root.
+ * Diagnose how a course's legacy folder resolves to an on-disk directory under
+ * the source's scan root. This is the single source of truth for path
+ * resolution; `courseConvertResolveFolder()` is a thin wrapper over it.
+ *
+ * Returns an array that always carries a `status` so callers (and the CLI
+ * diagnostic) can tell apart the distinct failure modes that all otherwise
+ * look like "folder not found" — most importantly, a content source that is
+ * not defined at all on this server (e.g. a prod `config.local.php` that
+ * overrides CONTENT_INVENTORY_SOURCES with only the 'learning' entry, silently
+ * dropping 'public') versus one that is defined but has no scan_root, versus a
+ * configured root where the specific folder simply isn't present.
+ *
+ * @return array{
+ *   source:string, folder:string, scan_root:string, candidate:string,
+ *   path:?string, status:string, message:string
+ * }
+ *   status is one of: ok, invalid_folder, unknown_source,
+ *   scan_root_not_configured, scan_root_unreadable, folder_missing,
+ *   folder_escapes_root. `path` is the absolute dir only when status === 'ok'.
  */
-function courseConvertResolveFolder(string $source, string $folder, ?string $scanRootOverride = null): ?string
+function courseConvertDiagnoseFolder(string $source, string $folder, ?string $scanRootOverride = null): array
 {
+    $out = [
+        'source' => $source,
+        'folder' => $folder,
+        'scan_root' => '',
+        'candidate' => '',
+        'path' => null,
+        'status' => 'ok',
+        'message' => 'OK',
+    ];
+
     if ($folder === '' || str_contains($folder, '..')) {
-        return null;
+        $out['status'] = 'invalid_folder';
+        $out['message'] = 'The legacy content folder is empty or contains an illegal "..".';
+        return $out;
     }
 
     $scanRoot = $scanRootOverride;
     if ($scanRoot === null || $scanRoot === '') {
         $cfg = getContentInventorySource($source);
-        $scanRoot = $cfg['scan_root'] ?? '';
+        if ($cfg === null) {
+            $out['status'] = 'unknown_source';
+            $out['message'] = "Content source \"{$source}\" is not defined in CONTENT_INVENTORY_SOURCES on this server. "
+                . "If config.local.php overrides that constant, make sure it lists every source (the override replaces the whole array — it does not merge).";
+            return $out;
+        }
+        $scanRoot = (string)($cfg['scan_root'] ?? '');
     }
+    $out['scan_root'] = $scanRoot;
     if ($scanRoot === '') {
-        return null;
+        $out['status'] = 'scan_root_not_configured';
+        $out['message'] = "Content source \"{$source}\" has no scan_root configured on this server.";
+        return $out;
     }
 
     $realScan = realpath($scanRoot);
     if ($realScan === false) {
-        return null;
+        $out['status'] = 'scan_root_unreadable';
+        $out['message'] = "The configured scan_root for \"{$source}\" does not exist or is not readable by this process: {$scanRoot}";
+        return $out;
     }
 
     $candidate = rtrim($scanRoot, '/\\') . DIRECTORY_SEPARATOR . ltrim(str_replace('\\', '/', $folder), '/');
+    $out['candidate'] = $candidate;
     $real = realpath($candidate);
     if ($real === false || !is_dir($real)) {
-        return null;
+        $out['status'] = 'folder_missing';
+        $out['message'] = "The folder \"{$folder}\" was not found under the \"{$source}\" scan root ({$scanRoot}).";
+        return $out;
     }
     // Must stay inside the scan root.
     if (strncmp($real, $realScan, strlen($realScan)) !== 0) {
-        return null;
+        $out['status'] = 'folder_escapes_root';
+        $out['message'] = "The resolved folder \"{$folder}\" escapes the \"{$source}\" scan root.";
+        return $out;
     }
-    return $real;
+
+    $out['path'] = $real;
+    return $out;
+}
+
+/**
+ * Resolve a course's legacy folder to a real on-disk directory under the
+ * source's scan root, guarding against path traversal. Returns the absolute
+ * path, or null if the source isn't configured / the folder is missing /
+ * escapes the scan root. See `courseConvertDiagnoseFolder()` for the reason.
+ */
+function courseConvertResolveFolder(string $source, string $folder, ?string $scanRootOverride = null): ?string
+{
+    return courseConvertDiagnoseFolder($source, $folder, $scanRootOverride)['path'];
 }
 
 /**
@@ -211,10 +268,19 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
     }
     $source = (string)($row['legacy_content_source'] ?? 'learning');
 
-    $folderPath = courseConvertResolveFolder($source, $folder, $opts['scan_root'] ?? null);
-    if ($folderPath === null) {
-        return ['message' => 'The content folder could not be found on this server (the content source may not be configured here).', 'type' => 'danger'];
+    $diag = courseConvertDiagnoseFolder($source, $folder, $opts['scan_root'] ?? null);
+    if ($diag['path'] === null) {
+        app_log('warning', 'Course repo conversion: legacy content folder not resolvable', [
+            'course_id' => $courseId,
+            'source' => $source,
+            'folder' => $folder,
+            'status' => $diag['status'],
+            'scan_root' => $diag['scan_root'],
+            'candidate' => $diag['candidate'],
+        ]);
+        return ['message' => $diag['message'], 'type' => 'danger'];
     }
+    $folderPath = $diag['path'];
 
     $collected = courseConvertCollectFiles(
         $folderPath,
@@ -462,10 +528,20 @@ function enqueueCourseRepoConversion(
 
     // Fast local pre-validation so obvious problems (missing folder, too big,
     // empty) surface immediately instead of failing in the worker a minute later.
-    $folderPath = courseConvertResolveFolder((string)($row['legacy_content_source'] ?? 'learning'), $folder, $opts['scan_root'] ?? null);
-    if ($folderPath === null) {
-        return ['message' => 'The content folder could not be found on this server (the content source may not be configured here).', 'type' => 'danger'];
+    $source = (string)($row['legacy_content_source'] ?? 'learning');
+    $diag = courseConvertDiagnoseFolder($source, $folder, $opts['scan_root'] ?? null);
+    if ($diag['path'] === null) {
+        app_log('warning', 'Course repo conversion (enqueue): legacy content folder not resolvable', [
+            'course_id' => $courseId,
+            'source' => $source,
+            'folder' => $folder,
+            'status' => $diag['status'],
+            'scan_root' => $diag['scan_root'],
+            'candidate' => $diag['candidate'],
+        ]);
+        return ['message' => $diag['message'], 'type' => 'danger'];
     }
+    $folderPath = $diag['path'];
     $collected = courseConvertCollectFiles(
         $folderPath,
         (int)($opts['max_files'] ?? COURSES_CONVERT_MAX_FILES),
