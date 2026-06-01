@@ -10,8 +10,14 @@
  *   DATABASE_PATH=storage/test_course_management.db php -S localhost:8000 scripts/ci_router.php
  */
 
-// Set REMOTE_USER for authentication
-$_SERVER['REMOTE_USER'] = 'IDIR\\lighthouse-user';
+// Set REMOTE_USER for authentication. Onboarding is, by definition, only
+// reachable by users who are NOT yet in the people table — so for that one
+// route we present an unknown IDIR, letting the page render its access-request
+// form instead of redirecting an already-onboarded user to the dashboard.
+$ciRequestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';
+$_SERVER['REMOTE_USER'] = (rtrim($ciRequestPath, '/') === '/onboarding.php')
+    ? 'IDIR\\newcomer-user'
+    : 'IDIR\\lighthouse-user';
 
 // Suppress PHP version disclosure
 header_remove('X-Powered-By');

@@ -36,6 +36,86 @@ body > main#main-content {
 }
 
 /* ============================================================================
+ * Focus visibility (WCAG 2.4.7 Focus Visible)
+ * ============================================================================
+ * Bootstrap's button focus ring is a box-shadow driven by
+ * --bs-btn-focus-shadow-rgb, which only the *coloured* variants define. A
+ * variant-less `.btn` (e.g. the icon-only edit/delete buttons in the course
+ * sidebar) therefore shows NO focus ring, so keyboard users lose track of
+ * focus as they tab through. This guarantees a visible 2px indicator on every
+ * keyboard-focused element, regardless of variant, in both colour modes.
+ *
+ * The explicit `.btn` / `.form-control` / `.form-select` / `.form-check-input`
+ * selectors are needed because Bootstrap forces `outline: 0` on its own
+ * `:focus`/`:focus-visible` for each of these (relying on a box-shadow glow) at
+ * class specificity — a bare `:focus-visible` (0,1,0) loses to e.g.
+ * `.form-control:focus` (0,2,0). The form-field glow does not render reliably
+ * here, so without these selectors every text/date/select/checkbox field shows
+ * NO keyboard focus indicator at all (verified via scripts/keyboard-audit.js).
+ * This file loads after Bootstrap, so the equal-specificity selectors win on
+ * source order. (The skip-link target #main-content keeps its own `outline: 0`
+ * — higher specificity in the header's inline style + style.css wins.)
+ * ============================================================================ */
+:focus-visible,
+.btn:focus-visible {
+    outline: 2px solid var(--bs-primary, #0d6efd);
+    outline-offset: 2px;
+}
+
+/*
+ * Form controls use `:focus-within` rather than `:focus-visible`. Native
+ * date/time inputs delegate keyboard focus to an internal sub-field, so the
+ * host `<input>` matches `:focus-within` (and not always `:focus`/
+ * `:focus-visible`); `:focus-within` also matches a normally-focused text
+ * input, select, or textarea, so it covers every field type with one selector.
+ * It still beats Bootstrap's `.form-control:focus{outline:0}` on source order
+ * at equal specificity. Showing the ring on pointer focus too is consistent
+ * with Bootstrap's own focus-glow intent and keeps every field's focus state
+ * legible (verified across all field types via scripts/keyboard-audit.js).
+ */
+.form-control:focus-within,
+.form-select:focus-within,
+.form-check-input:focus {
+    outline: 2px solid var(--bs-primary, #0d6efd);
+    outline-offset: 2px;
+}
+
+/*
+ * EasyMDE markdown editor (course description/abstract, feedback notes). It
+ * replaces the underlying `.form-control` textarea with a CodeMirror widget,
+ * so the field's focus ring above never applies — the visible, focusable
+ * surface is the `.CodeMirror` container, which CodeMirror flags with
+ * `.CodeMirror-focused`. Put the ring there so the editor has a keyboard focus
+ * indicator consistent with every other control.
+ */
+.EasyMDEContainer .CodeMirror-focused {
+    outline: 2px solid var(--bs-primary, #0d6efd);
+    outline-offset: 2px;
+}
+
+/* ============================================================================
+ * .text-danger contrast in BOTH colour modes (WCAG 1.4.3)
+ * ============================================================================
+ * Bootstrap's `.text-danger` (#dc3545) fails 4.5:1 in both modes: 4.53:1 on
+ * pure white (passing but zero-margin, so it drops below on the subtle-tinted
+ * form sections several pages use) and only 3.41:1 on the dark-mode body
+ * (#212529). It is the required-field asterisk colour across ~all forms, so a
+ * low-margin/failing red there is a real legibility risk for low-vision users.
+ * Replace the TEXT utility per mode (does NOT touch `.bg-danger`/`.btn-danger`/
+ * `.border-danger`): #b02a37 = 6.5:1 on white, #ea868f = 6.1:1 on the dark body
+ * — both unmistakably "danger" red. Bootstrap sets `.text-danger` with
+ * `!important`, so we match it. Surfaced by the Pa11y second engine, which runs
+ * in dark mode (axe's contrast check passed it in every mode).
+ * ============================================================================ */
+[data-bs-theme="light"] .text-danger,
+html:not([data-bs-theme]) .text-danger {
+    color: #b02a37 !important;
+}
+[data-bs-theme="dark"] .text-danger {
+    color: #ea868f !important;
+}
+
+/* ============================================================================
  * Bootstrap button colour table — comprehensive WCAG 2.1 AA compliance
  * ============================================================================
  *

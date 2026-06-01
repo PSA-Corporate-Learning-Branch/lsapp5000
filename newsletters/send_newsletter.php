@@ -353,7 +353,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if (!$isPreview) : ?>
             <h2 class="h6 mb-2">Template</h2>
             <div class="mb-4">
-                <select class="form-select form-select-sm" id="template_id" name="template_id" form="compose-form">
+                <select class="form-select form-select-sm" id="template_id" name="template_id" form="compose-form" aria-label="Email template">
                     <option value="0">No template</option>
                     <?php foreach ($nlTemplates as $tpl) :
                         $tplSelected = $currentTemplateId === (int)$tpl['id'];
@@ -372,7 +372,7 @@ include __DIR__ . '/../includes/header.php';
             <h2 class="h6 mb-2">Attachment</h2>
             <div class="mb-3">
                 <div class="d-flex gap-2">
-                    <select class="form-select form-select-sm flex-grow-1" id="attach_query_id" name="attach_query_id" form="compose-form">
+                    <select class="form-select form-select-sm flex-grow-1" id="attach_query_id" name="attach_query_id" form="compose-form" aria-label="Attachment saved query">
                         <option value="0">No attachment</option>
                         <?php foreach ($savedQueries as $sq) : ?>
                         <option value="<?= $sq['id'] ?>" <?= $selectedQueryId === (int)$sq['id'] ? 'selected' : '' ?>>

@@ -153,6 +153,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 19,
         ],
+        'course_repo_conversion' => [
+            'label' => 'Course Repo Conversion',
+            'command' => [PHP_CLI, $projectRoot . 'tools/process_course_repo_conversions.php'],
+            'schedule' => '* * * * *',
+            'platform' => 'any',
+            'sort_order' => 20,
+        ],
     ];
 }
 

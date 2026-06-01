@@ -147,3 +147,26 @@ function isSafeExternalUrl(string $url): bool
 
     return $host !== '';
 }
+
+/**
+ * Announce a status message to assistive technology after an htmx in-place swap
+ * (WCAG 4.1.3 Status Messages).
+ *
+ * htmx DOM swaps update content without a page load, so a screen-reader user is
+ * not told what changed unless focus moves there (and even then, only the
+ * focused element is read). This emits an out-of-band update that htmx swaps
+ * into the persistent polite live region `#a11y-live` (rendered once in
+ * includes/footer.php), so the change is announced without stealing focus.
+ *
+ * Call it ONLY inside an htmx response branch (i.e. when `$_SERVER['HTTP_HX_REQUEST']`
+ * is set) — htmx scans the whole response for `hx-swap-oob` elements. The live
+ * region is polite, so the announcement queues after any focus-move speech
+ * (e.g. the tab that htmx re-focuses after the swap). Echoes nothing meaningful
+ * on a non-htmx render, so guard the call site rather than relying on this.
+ */
+function htmxAnnounce(string $message): void
+{
+    echo '<span hx-swap-oob="innerHTML:#a11y-live">'
+        . htmlspecialchars($message, ENT_QUOTES)
+        . '</span>';
+}

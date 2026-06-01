@@ -403,6 +403,12 @@ if ($isHtmxRequest) {
                 <!-- Tabs -->
                 <?php if ($isHtmxRequest) {
                     ob_end_clean();
+                    $tabAnnounce = [
+                        'upcoming' => 'Showing upcoming classes.',
+                        'past' => 'Showing past classes.',
+                        'calendar' => 'Showing the classes calendar.',
+                    ];
+                    htmxAnnounce($tabAnnounce[$tab] ?? 'Classes updated.');
                 } ?>
                 <?php
                 $tabParams = $_GET;
@@ -416,13 +422,13 @@ if ($isHtmxRequest) {
                 <div id="classes-tabs">
                 <ul class="nav nav-tabs mb-3">
                     <li class="nav-item">
-                        <a class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $upcomingUrl ?>" hx-get="<?= $upcomingUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming</a>
+                        <a id="classes-tab-upcoming" class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $upcomingUrl ?>" hx-get="<?= $upcomingUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $pastUrl ?>" hx-get="<?= $pastUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past</a>
+                        <a id="classes-tab-past" class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $pastUrl ?>" hx-get="<?= $pastUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $calendarUrl ?>" hx-get="<?= $calendarUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
+                        <a id="classes-tab-calendar" class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $calendarUrl ?>" hx-get="<?= $calendarUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
                     </li>
                 </ul>
 
@@ -461,11 +467,11 @@ if ($isHtmxRequest) {
                     $nextCalUrl = $base . '/classes.php?' . http_build_query($calNextParams);
                     ?>
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <a href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month: <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>" hx-get="<?= $prevCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <a id="classes-cal-prev" href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month: <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>" hx-get="<?= $prevCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i> <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>
                         </a>
                         <h2 class="h4 mb-0"><?= $monthLabel ?></h2>
-                        <a href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month: <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?>" hx-get="<?= $nextCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <a id="classes-cal-next" href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month: <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?>" hx-get="<?= $nextCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
                             <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </div>
@@ -502,7 +508,7 @@ if ($isHtmxRequest) {
                                         ?>
                                     <td class="p-1 align-top <?= $isToday ? 'bg-primary-subtle' : '' ?>" style="height: 144px; overflow: hidden;">
                                         <div class="d-flex justify-content-between align-items-start mb-1">
-                                            <span class="small fw-semibold <?= $isToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $day ?></span>
+                                            <span class="small fw-semibold <?= $isToday ? 'text-primary-emphasis' : 'text-body-secondary' ?>"><?= $day ?></span>
                                             <?php if (count($dayClasses) > 0) : ?>
                                                 <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.65rem;"><?= count($dayClasses) ?></span>
                                             <?php endif; ?>
@@ -574,12 +580,16 @@ if ($isHtmxRequest) {
                                         </td>
                                         <td>
                                             <?php
+                                            // The visible link text is just the date, so two classes on
+                                            // the same day read identically out of context (screen-reader
+                                            // link list). Give each an aria-label with the course name.
                                             if ($class['start_date']) {
-                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none">';
-                                                echo htmlspecialchars(formatClassDateRange($class['start_date'] ?? null, $class['end_date'] ?? null));
+                                                $clsDateLabel = formatClassDateRange($class['start_date'] ?? null, $class['end_date'] ?? null);
+                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none" aria-label="' . htmlspecialchars($class['course_name'] . ', ' . $clsDateLabel) . '">';
+                                                echo htmlspecialchars($clsDateLabel);
                                                 echo '</a>';
                                             } else {
-                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none">';
+                                                echo '<a href="class.php?id=' . $class['class_id'] . '" class="text-decoration-none" aria-label="' . htmlspecialchars($class['course_name'] . ', date to be determined') . '">';
                                                 echo '<span class="text-warning">TBD</span>';
                                                 echo '</a>';
                                             }

@@ -40,7 +40,8 @@ CREATE TABLE people (
     contractor_org TEXT,
     role_level INTEGER DEFAULT 0,
     flex_schedule TEXT,
-    email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest'))
+    email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest')),
+    annual_vacation_days INTEGER NOT NULL DEFAULT 20
 );
 CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
@@ -213,6 +214,9 @@ CREATE TABLE courses (
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
     course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
     revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
+    repo_publish_target TEXT CHECK(repo_publish_target IN ('private', 'public')),
+    repo_published_at TEXT,
+    repo_published_ref TEXT,
     FOREIGN KEY (learninghub_partner_id) REFERENCES partners(id),
     FOREIGN KEY (topic_id) REFERENCES topics(id),
     FOREIGN KEY (audience_id) REFERENCES audiences(id),
@@ -1137,7 +1141,30 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_pull',       'Page Feedback Pull',            'tools/page-feedback-pull.php',                '*/15 * * * *','any',     16),
     ('page_feedback_repair',     'Page Feedback Repair',          'tools/page-feedback-repair.php',              '0 */2 * * *', 'any',     17),
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
-    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19);
+    ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
+    ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20);
+
+-- Course "convert legacy content folder to GitHub repo" job queue.
+-- Each row is a one-off background job: the course page enqueues it (instant);
+-- the scheduler-run worker packages the folder and creates the repo (minutes),
+-- which is far too long to hold a web request open. No audit triggers — this is
+-- a transient operational queue, not an audited domain entity.
+CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL,
+    repo_name TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error')),
+    message TEXT,
+    repo_url TEXT,
+    requested_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    started_at TEXT,
+    finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_course_repo_conversion_jobs_status ON course_repo_conversion_jobs(status);
+CREATE INDEX IF NOT EXISTS idx_course_repo_conversion_jobs_course ON course_repo_conversion_jobs(course_id);
 
 
 -- Seed default email templates
@@ -1391,6 +1418,22 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'You were mentioned in feedback\n\nHi {{mentioned_name}},\n\n{{commenter_name}} mentioned you in a feedback thread on "{{feedback_title}}".\n\nTheir comment:\n\n"{{comment_preview}}"\n\nView: {{view_url}}',
  'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
 
+-- Course repo conversion (async folder→repo job) — notify the requestor.
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('course-repo-converted', 'course.repo.converted', 'Course Repo Conversion — Complete',
+ 'Notifies the person who requested a folder→repo conversion that the repository is ready.',
+ 'Your course repository “{{repo_name}}” is ready',
+ '<h2>Your course repository is ready</h2><p>The content folder for <strong>{{course_name}}</strong> has been packaged into a new GitHub repository.</p><p><strong>Repository:</strong> <a href="{{repo_url}}">{{repo_url}}</a></p><p>The course is now linked to it — you can publish it as a course site from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Your course repository is ready\n\nThe content folder for {{course_name}} has been packaged into a new GitHub repository.\n\nRepository: {{repo_url}}\n\nThe course is now linked to it — you can publish it as a course site from the course page.\n\nOpen the course: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-repo-conversion-failed', 'course.repo.conversion_failed', 'Course Repo Conversion — Failed',
+ 'Notifies the person who requested a folder→repo conversion that it did not complete.',
+ 'Course repository conversion failed: {{repo_name}}',
+ '<h2>Course repository conversion failed</h2><p>The conversion of the content folder for <strong>{{course_name}}</strong> into the repository <code>{{repo_name}}</code> did not complete.</p><p><strong>Reason:</strong> {{error_message}}</p><p>You can retry from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Course repository conversion failed\n\nThe conversion of the content folder for {{course_name}} into the repository {{repo_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -1512,7 +1555,8 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
             'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
-            'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode));
+            'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
+            'annual_vacation_days', NEW.annual_vacation_days));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1526,7 +1570,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
                 'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
-                'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode),
+                'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
+                'annual_vacation_days', OLD.annual_vacation_days),
             json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
                 'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
                 'director', NEW.director, 'pronouns', NEW.pronouns, 'colors', NEW.colors,
@@ -1535,7 +1580,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'level3_branch', NEW.level3_branch, 'jobcode_desc', NEW.jobcode_desc,
                 'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
-                'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode)));
+                'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
+                'annual_vacation_days', NEW.annual_vacation_days)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1548,7 +1594,8 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'level3_branch', OLD.level3_branch, 'jobcode_desc', OLD.jobcode_desc,
             'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
-            'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode));
+            'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
+            'annual_vacation_days', OLD.annual_vacation_days));
 END;
 
 -- venues
@@ -1622,7 +1669,8 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'hub_persist_state', NEW.hub_persist_state,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                 'chefs_form_id', NEW.chefs_form_id,
-                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
+                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1656,7 +1704,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', OLD.hub_persist_state,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                     'chefs_form_id', OLD.chefs_form_id,
-                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
+                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                    'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)),
             json_patch(json_patch(
                 json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
                     'course_short', NEW.course_short, 'item_code', NEW.item_code,
@@ -1685,7 +1734,8 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', NEW.hub_persist_state,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                     'chefs_form_id', NEW.chefs_form_id,
-                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
+                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                    'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1718,7 +1768,8 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'hub_persist_state', OLD.hub_persist_state,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                 'chefs_form_id', OLD.chefs_form_id,
-                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
+                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)));
 END;
 
 -- classes (JSON keys are snake_case; historical audit_log rows written before

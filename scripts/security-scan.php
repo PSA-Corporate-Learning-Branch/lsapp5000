@@ -100,7 +100,7 @@ $dangerousFunctions = [
 ];
 
 // Directories and files where exec-family functions are expected (CLI tools, backend infra, super-admin pages)
-$execAllowedPrefixes = ['tools/', 'scripts/', 'includes/scheduler.php', 'includes/db_connection.php', 'includes/secondary_db.php', 'sync/', 'settings/'];
+$execAllowedPrefixes = ['tools/', 'scripts/', 'includes/scheduler.php', 'includes/db_connection.php', 'includes/secondary_db.php', 'includes/course_repo_convert_service.php', 'sync/', 'settings/'];
 
 $dangerousFound = [];
 

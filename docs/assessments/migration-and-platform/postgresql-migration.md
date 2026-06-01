@@ -2,258 +2,279 @@
 
 Assessment of the effort required to port this application from SQLite to PostgreSQL.
 
-**Date:** 2026-03-04
-**Current Database:** SQLite 3.43 via PDO
-**Current Data Volume:** ~14,500 rows across 17 active tables
+**Primary driver:** running this app in the **BC Gov Private Cloud OpenShift** platform with **high availability** (multiple application replicas, automatic failover, zero-downtime rolling deploys). That requirement — not query features or scale alone — is what puts this migration on the table. SQLite cannot satisfy it. See [Why migrate: high availability on OpenShift](#why-migrate-high-availability-on-openshift).
+
+**Date:** 2026-05-30 (re-evaluated against the current database shape)
+**Supersedes:** the 2026-03-04 assessment, which described a 14,500-row single-database app. That profile is now badly out of date — see [What Changed Since the Last Assessment](#what-changed-since-the-last-assessment).
+**Current Database:** SQLite 3.43 via PDO — **four separate databases**
+**Current Data Volume:** ~384,000 rows total across four databases
 
 ---
 
 ## Executive Summary
 
-This is a **moderate-effort migration**. The codebase already uses PDO abstraction, which eliminates the hardest part of most database ports. However, there are several SQLite-specific features (FTS5 full-text search, PRAGMAs, `INSERT OR REPLACE`, `strftime()` defaults) that require targeted rewrites. The estimated effort is **3-5 days** for an experienced developer, including data migration and testing.
+This is now a **substantial migration — roughly 3–4 weeks** for an experienced developer, not the 3–5 days the previous assessment estimated. The PDO abstraction is still the single biggest advantage and still eliminates any driver-level rewrite. But the application has grown enormously since March: it now spans **four SQLite databases**, **74 tables**, **182 audit/FTS triggers** that call **custom SQL functions registered in PHP**, **two FTS5 search indexes**, and **~789 calls to SQLite JSON functions** across the codebase. None of those last four items existed (or were noticed) in the prior assessment, and the audit-trigger layer — not full-text search — is now the largest and riskiest piece of work.
+
+The migration is still mechanical in character (no ORM, no exotic SQL), but the *surface area* is an order of magnitude larger than before. And the framing has shifted: if **high availability on OpenShift** is a hard requirement, this is no longer an optional "is the operational gain worth it" trade — it is a **prerequisite**, because SQLite cannot run highly available in a multi-replica container platform. The open question becomes *scope* (whole system vs. the main DB only), not *whether*. See [Why migrate: high availability on OpenShift](#why-migrate-high-availability-on-openshift) and [Should You Even Do This?](#should-you-even-do-this).
+
+---
+
+## Why migrate: high availability on OpenShift
+
+The reason to consider this at all is to run in **BC Gov Private Cloud (OpenShift)** with **high availability**. In that platform, "HA" has a specific, concrete meaning that SQLite is architecturally unable to meet:
+
+- **Multiple application replicas.** HA means running ≥2 pods of the app behind a service/route so a node drain, pod eviction, or crash never takes the app down, and so deploys roll out one pod at a time with no outage. Those replicas land on *different* nodes by design.
+- **The database must be reachable by all replicas simultaneously, with concurrent writers.** That is exactly what an embedded single-file database is not built for.
+
+### Why SQLite can't do this
+
+SQLite is an *embedded* database: the "server" is a library inside each PHP process, and the database is a file on a local filesystem. To make that highly available across replicas you'd have to share the file or replicate it, and every option is a dead end on this platform:
+
+1. **Shared volume (RWX PVC).** You could put the file on a `ReadWriteMany` (network) volume so all pods mount it — but SQLite over a network filesystem is **explicitly discouraged by the SQLite authors** because POSIX advisory locking over NFS/CIFS is unreliable, and a single broken lock means **database corruption**, not just contention. Even if locking worked, you still have only **one writer at a time** across the whole cluster, with the whole file locked — so you've added network-filesystem risk and gained no write concurrency.
+2. **Per-pod local volume (RWO PVC).** The default block storage on the platform is `ReadWriteOnce` — mountable by only one node at a time. That structurally prevents a second replica on another node from even opening the file. You're back to a single pod, i.e. **no HA**.
+3. **SQLite replication layers (LiteFS, rqlite, Litestream).** These exist and provide real replication, but they're **single-writer primary/replica** systems, add a whole new failure domain and operational surface, and are **not** part of the supported BC Gov platform toolkit. You'd be self-operating a niche HA layer instead of using the platform's first-class one.
+
+The bottom line: **a single SQLite file pinned to one pod is a single point of failure**, and you cannot safely fan it out to multiple replicas. You can have SQLite, or you can have OpenShift-style HA — not both. WAL mode, `busy_timeout`, and the recent `SQLITE_BUSY` retry work (commits `5ef1a2e`, `7972b9e`) improve *single-node* write contention; they do nothing for *multi-node* availability.
+
+### Why PostgreSQL fits
+
+PostgreSQL is a client–server database: the app connects over the network, so any number of replicas on any number of nodes share one logical database with full multi-writer concurrency (MVCC). Critically, the **BC Gov Private Cloud platform provides a supported, templated HA PostgreSQL pattern**: the **Crunchy Data PostgreSQL Operator (PGO)**, distributed for platform teams via the [`bcgov/crunchy-postgres`](https://github.com/bcgov/crunchy-postgres) Helm charts. It stands up an HA Postgres cluster with streaming replication and automatic leader failover (failover is handled by **Patroni**, which is embedded inside the Crunchy operator — not a separate thing you run), plus `pgBouncer` connection pooling and `pgBackRest` backups. That is the platform's intended, paved road for a stateful app's database — it's the thing you adopt PG *for*, and it's what makes the app genuinely HA rather than "running in containers but still single-pointed at one file."
+
+> **Naming note.** "Patroni" and "Crunchy" are not alternatives. Crunchy PGO is the operator BC Gov teams deploy; Patroni is the consensus/failover engine *inside* it. An older standalone-Patroni `StatefulSet` pattern also exists in the BC Gov ecosystem (e.g. the Digital Marketplace app and the `cas-postgres` Helm fork), but newer teams are pointed at Crunchy PGO. When scoping this work, target **Crunchy Postgres (PGO)** as the deployment target unless your team already runs the older Patroni StatefulSet.
+
+### What this means for scope
+
+HA pressure does **not** apply evenly across the four databases:
+
+- **`course_management.db` (main)** is where users concurrently write and where availability matters — it *must* move to the HA PostgreSQL cluster.
+- **`content_inventory.db` / `surveys.db` / `newsletters.db`** are append-mostly/batch secondaries. They don't need write-HA, but they *do* still need to be reachable by every replica — so under a multi-pod topology even these can't simply sit on a per-pod local file. They either move into PG (as separate databases or schemas) or live on shared storage with the network-filesystem caveats above. This complicates the otherwise-attractive "leave the secondaries on SQLite" middle path — see [Should You Even Do This?](#should-you-even-do-this).
+
+---
+
+## What Changed Since the Last Assessment
+
+The 2026-03-04 assessment is superseded. The intervening normalization work (Phases E–J), the audit-everywhere rollout, and a wave of new sub-applications changed the database beyond recognition:
+
+| Dimension | 2026-03-04 assessment | Current reality | Source |
+|-----------|----------------------|-----------------|--------|
+| Databases | 1 | **4** (main, `newsletters.db`, `surveys.db`, `content_inventory.db`) | `storage/` |
+| Tables (main DB) | 17 | **74** (84 live incl. FTS shadow tables) | `database/schema.sql` |
+| Total rows (all DBs) | ~14,500 | **~384,000** | live count |
+| Triggers (main schema) | 3 (FTS only) | **182** (≈174 audit + 8 FTS) | `database/schema.sql` |
+| FTS5 virtual tables | 1 (`courses_fts`) | **2** (`courses_fts`, `github_docs_fts`) | `database/schema.sql` |
+| Indexes (main) | 24 | **101–107** | live / schema |
+| CHECK constraints | 1 | **82** | `database/schema.sql` |
+| Custom SQL functions | none noted | **3** (`audit_actor`, `audit_ip`, `audit_diff`), registered in 90+ files | `includes/db_connection.php` |
+| JSON-function call sites | not noted | **~789** (`json_object`/`json_extract`/`json_group_*`) | codebase grep |
+| PHP files touching the DB | ~45 | **~194** | codebase grep |
+| Column naming | mixed PascalCase | **snake_case** everywhere (Phase E) | `database/schema.sql` |
+
+Two structural facts the old document also missed entirely:
+
+1. **The schema is now audited end-to-end.** Almost every business table has INSERT/UPDATE/DELETE triggers that write to `audit_log` via custom functions. This is the dominant porting cost.
+2. **There are four databases, not one.** Any migration plan that treats this as a single-file port is wrong from the first step.
 
 ---
 
 ## Current Database Profile
 
-### Tables and Row Counts
+### The four databases
 
-| Table | Rows | Notes |
-|-------|------|-------|
-| people | 127 | TEXT primary key (IDIR) |
-| venues | 306 | INTEGER primary key |
-| courses | 829 | TEXT primary key (CourseID) |
-| classes | 3,448 | TEXT primary key (ClassID) |
-| classes_changes | 6,534 | TEXT primary key (creqID) |
-| classes_notes | 1,828 | TEXT primary key (creqID) |
-| courses_people | 1,095 | Composite PK (CourseID, IDIR, Role, Date) |
-| partners | 31 | INTEGER primary key |
-| partner_contacts | 49 | AUTOINCREMENT |
-| platforms | 24 | TEXT primary key |
-| topics | 16 | AUTOINCREMENT |
-| audiences | 4 | AUTOINCREMENT |
-| delivery_methods | 5 | AUTOINCREMENT |
-| courses_changes | 236 | TEXT primary key (changeid) |
-| courses_changes_categories | 9 | AUTOINCREMENT |
-| sync_runs | 0 | AUTOINCREMENT |
-| course_changes | 0 | AUTOINCREMENT |
-| + 4 supporting tables | — | comments, timeline, links, files |
+| Database | Tables | Rows | Size | Role |
+|----------|-------:|-----:|-----:|------|
+| `course_management.db` (main) | 74 | ~44,700 | 25 MB | Core app: courses, classes, people, scheduling, feedback, leave, learners, audit |
+| `content_inventory.db` | 7 | ~318,400 | 259 MB | `/Learning` folder inventory — **the bulk of all row volume** (317,847 file rows) |
+| `newsletters.db` | 7 | ~17,800 | 4 MB | Newsletter/campaign management |
+| `surveys.db` | 3 | ~3,250 | 8 MB | CHEFS survey integration |
+| **Total** | **91** | **~384,000** | **~296 MB** | |
 
-### Database Objects
+Connections are created via `getDb()` (main) and `getSecondaryDb($name)` (the three secondaries, with `getNewsletterDb()` / `getContentInventoryDb()` / `getSurveysDb()` wrappers). One `ATTACH DATABASE` exists in the codebase.
 
-- **17 core tables** + FTS5 internal tables
-- **24 indexes**
-- **3 triggers** (FTS sync)
-- **1 FTS5 virtual table** (`courses_fts`)
-- **1 CHECK constraint** (scope on courses_changes)
+### Largest tables (main DB)
+
+| Table | Rows |
+|-------|-----:|
+| audit_log | 17,502 |
+| classes_changes | 6,601 |
+| classes_people | 4,567 |
+| classes | 3,580 |
+| courses_changes_timeline | 2,801 |
+| classes_notes | 1,902 |
+| courses_people | 1,126 |
+| courses (+ `courses_fts` mirror) | 867 |
+| venues | 306 |
+| github_docs (+ `github_docs_fts` mirror) | 155 |
+
+### Database objects (main DB, per `database/schema.sql`)
+
+- **74 tables** + 2 FTS5 virtual tables (each with 4–5 internal shadow tables)
+- **107 indexes** (2 partial), **52 `AUTOINCREMENT`** / **54 `INTEGER PRIMARY KEY`**
+- **82 CHECK constraints** (enum/boolean enforcement added in the normalization phases)
+- **182 triggers** — ≈174 audit triggers (245 `json_object()` calls inside them) + 8 FTS sync triggers
+- No `GENERATED` columns, no `STRICT` tables, no `WITHOUT ROWID` tables (all PG-friendly absences)
+
+---
+
+## ⚠️ Live database ≠ canonical schema (verify before migrating)
+
+The live dev `course_management.db` has only **15 triggers** installed (audit triggers for `courses`, `courses_links`, `link_types`, plus the 8 FTS triggers) — versus **182 declared in `schema.sql`**. The audit-trigger rollout has not been fully applied to the running database.
+
+**Implication for migration:** the *canonical* source of truth for structure is `schema.sql`, but the *data* lives in a database whose triggers and possibly columns lag behind it. Before any port, reconcile the two (run outstanding migrations against the real dev DB, then diff `schema.sql` against `.schema` of the live file). Migrating from a drifted database will silently carry the drift into PostgreSQL. The same caution applies to the three secondary databases.
 
 ---
 
 ## Compatibility Analysis
 
-### What Works As-Is (Low/No Effort)
+### What still works as-is (low/no effort)
 
-These aspects of the codebase are already PostgreSQL-compatible:
+These remain true and are still the foundation that makes this feasible:
 
-1. **PDO abstraction layer** — The entire codebase uses PDO with prepared statements. The connection in `includes/db_connection.php` is the only place the SQLite driver string appears. Changing `new PDO("sqlite:$dbFile")` to a PostgreSQL DSN is trivial.
+1. **PDO abstraction** — `new PDO("sqlite:…")` appears only in `includes/db_connection.php` and `includes/secondary_db.php`. Driver swap is localized.
+2. **Standard SQL** — the bulk of SELECT/INSERT/UPDATE/DELETE with JOIN/WHERE/ORDER BY/LIMIT is portable unchanged.
+3. **Named parameters** (`:name`) — identical under the PG driver.
+4. **Transactions** — PDO `beginTransaction()`/`commit()`/`rollBack()` are identical.
+5. **Foreign keys** — enforced by default in PG (no PRAGMA needed); the schema's `ON DELETE CASCADE`/`SET NULL` clauses port directly.
+6. **CHECK constraints** — all 82 are plain `CHECK(col IN (...))` / range checks and port verbatim.
+7. **`CURRENT_TIMESTAMP` defaults** — native in PG.
+8. **No SQLite-only schema constructs** — no `STRICT`, `WITHOUT ROWID`, or generated columns to unwind.
 
-2. **Standard SQL queries** — The vast majority of queries (SELECT, INSERT, UPDATE, DELETE with JOINs, WHERE, ORDER BY, LIMIT) are standard SQL and will work without modification.
+### What does NOT port without work
 
-3. **Prepared statements with named parameters** — All queries use `:paramName` style binding, which PDO supports identically for PostgreSQL.
-
-4. **Transaction patterns** — All `beginTransaction()` / `commit()` / `rollBack()` calls are PDO-level and work identically.
-
-5. **Foreign key constraints** — PostgreSQL enforces foreign keys by default (no PRAGMA needed).
-
-6. **CHECK constraints** — The `CHECK(scope IN ('Minor', 'Moderate', 'Major'))` constraint on `courses_changes` works as-is.
-
-7. **Index definitions** — All `CREATE INDEX` statements are standard SQL.
-
-8. **`CURRENT_TIMESTAMP` defaults** — Supported natively in PostgreSQL.
-
-9. **`LIKE` operator** — Works in PostgreSQL (though case-sensitivity differs; see below).
-
-10. **`ON DELETE CASCADE`** — Fully supported.
-
-### Files Affected: ~45 PHP files reference the database
+The list below is what actually drives the multi-week estimate.
 
 ---
 
 ## Required Changes
 
-### 1. Connection Layer (Trivial — 1 file)
+### 1. Audit trigger layer — the largest single effort (NEW)
 
-**File:** `includes/db_connection.php`
+**This did not appear in the prior assessment and is now the #1 cost.**
 
-Change from:
-```php
-$db = new PDO("sqlite:$dbFile");
+Almost every business table has three triggers (`audit_<table>_ins/upd/del`) that insert into `audit_log`. They call three **custom SQL functions registered in PHP via `sqliteCreateFunction()`**:
+
+- `audit_actor()` — authenticated IDIR / `'cli'` / `'anonymous'`
+- `audit_ip()` — `REMOTE_ADDR` or `'cli'`
+- `audit_diff(oldJson, newJson)` — field-level JSON diff (UPDATE triggers only)
+
+These functions are registered in **90+ files** — `includes/db_connection.php` for the web app, and once in nearly every one of the **157 one-off migration scripts** in `tools/`, plus sync scripts, `run_scheduler.php`, `run_task.php`, and `tests/TestCase.php`.
+
+PostgreSQL **cannot call PHP functions from a trigger**, so the entire mechanism must be re-implemented server-side. The good news: the intended path is already documented in `includes/audit_service.php`:
+
 ```
-To:
-```php
-$db = new PDO("pgsql:host=$host;dbname=$dbname", $user, $password);
-```
-
-Update `includes/config.php` to define PostgreSQL connection parameters instead of `DATABASE_PATH`.
-
-**Effort:** 30 minutes
-
----
-
-### 2. Schema Translation (Moderate — 1 file)
-
-**File:** `database/schema.sql`
-
-| SQLite | PostgreSQL | Occurrences |
-|--------|-----------|-------------|
-| `INTEGER PRIMARY KEY AUTOINCREMENT` | `SERIAL PRIMARY KEY` | 10 tables |
-| `TEXT` (used loosely for all strings) | `TEXT` or `VARCHAR(n)` | All tables — TEXT is fine in PG |
-| `REAL` | `DOUBLE PRECISION` or `REAL` | 1 column (Weight) |
-| `DATETIME` (stored as TEXT) | `TIMESTAMP` or `TIMESTAMPTZ` | Several columns |
-| `strftime('%s', 'now')` in DEFAULT | `EXTRACT(EPOCH FROM NOW())::INTEGER` | 6 column defaults |
-| `CREATE TABLE IF NOT EXISTS` | Works as-is | Several tables |
-| `INSERT OR IGNORE` | `INSERT ... ON CONFLICT DO NOTHING` | 1 occurrence (seed data) |
-
-**Effort:** 2-3 hours
-
----
-
-### 3. Full-Text Search Replacement (Significant — 3 files)
-
-This is the **single largest effort** in the migration. SQLite's FTS5 has no direct equivalent in PostgreSQL — you must use PostgreSQL's native full-text search, which has different syntax but equivalent (or superior) capabilities.
-
-**Files affected:**
-- `database/schema.sql` — FTS5 virtual table and triggers
-- `courses.php` — FTS MATCH queries and BM25 ranking
-- `tools/setup_fts.php` — FTS setup script
-
-**SQLite FTS5 (current):**
-```sql
-CREATE VIRTUAL TABLE courses_fts USING fts5(...);
-SELECT ... FROM courses_fts WHERE courses_fts MATCH :search;
-SELECT bm25(courses_fts) as rank ...;
+audit_actor()  → current_setting('app.current_user', true)
+audit_ip()     → current_setting('app.client_ip', true)
+audit_diff()   → jsonb diff in plpgsql
+Per-table triggers → single generic trigger function + EXECUTE FUNCTION
+json_object()  → jsonb_build_object() / row_to_json()
 ```
 
-**PostgreSQL equivalent approach:**
+Work required:
+- Write a **single generic plpgsql trigger function** using `row_to_json(NEW)`/`row_to_json(OLD)` and `TG_TABLE_NAME`/`TG_OP`, replacing ~174 hand-written triggers with one function attached to each table. (This is *better* than the current per-column `json_object()` lists, which are a known maintenance hazard — see the audit-trigger note in `CLAUDE.md`.)
+- Implement a `jsonb` diff for the UPDATE case in plpgsql.
+- Set the session GUCs (`SET app.current_user = …; SET app.client_ip = …;`) on **every connection open** — one place in `db_connection.php`/`secondary_db.php`, replacing the `sqliteCreateFunction()` calls, and a CLI default for the tooling scripts.
 
-Option A — **tsvector column + GIN index** (recommended):
-```sql
-ALTER TABLE courses ADD COLUMN search_vector tsvector;
-
-CREATE INDEX idx_courses_fts ON courses USING GIN(search_vector);
-
--- Trigger to auto-populate
-CREATE FUNCTION courses_search_update() RETURNS trigger AS $$
-BEGIN
-  NEW.search_vector := to_tsvector('english',
-    coalesce(NEW.CourseName, '') || ' ' ||
-    coalesce(NEW.CourseShort, '') || ' ' ||
-    coalesce(NEW.CourseDescription, '') || ' ' ||
-    coalesce(NEW.CourseAbstract, '') || ' ' ||
-    coalesce(NEW.Topics, '') || ' ' ||
-    coalesce(NEW.Audience, '') || ' ' ||
-    coalesce(NEW.Keywords, '') || ' ' ||
-    coalesce(NEW.Prerequisites, '')
-  );
-  RETURN NEW;
-END $$ LANGUAGE plpgsql;
-
--- Query becomes:
-SELECT ..., ts_rank(search_vector, query) as rank
-FROM courses, plainto_tsquery('english', :search) query
-WHERE search_vector @@ query;
-```
-
-Option B — **Generated column** (PostgreSQL 12+, simpler but less flexible).
-
-**Effort:** 4-6 hours (including testing search quality parity)
+**Effort:** 1.5–3 days (design the generic trigger + diff, port/regenerate all triggers, wire session GUCs, verify `audit_log` rows match shape across a sample of every entity type).
 
 ---
 
-### 4. SQLite-Specific SQL Functions (Moderate — ~8 files)
+### 2. JSON function surface (NEW — ~789 call sites)
 
-| SQLite Function | PostgreSQL Equivalent | Files Affected |
-|----------------|----------------------|----------------|
-| `datetime('now')` | `NOW()` or `CURRENT_TIMESTAMP` | course_edit.php, course_request.php, sync/elm-course-sync.php |
-| `date('now')` | `CURRENT_DATE` | upcoming_classes.php, course_edit.php |
-| `strftime('%s', 'now')` | `EXTRACT(EPOCH FROM NOW())::INTEGER` | Schema defaults, possibly application code |
-| `INSERT OR REPLACE INTO` | `INSERT ... ON CONFLICT ... DO UPDATE` (UPSERT) | tools/import_csv_data.php, tools/clean_and_import.php |
-| `INSERT OR IGNORE INTO` | `INSERT ... ON CONFLICT DO NOTHING` | database/schema.sql |
+SQLite JSON functions are used heavily in application queries (~789 grep hits across `json_object`, `json_extract`, `json_group_array`, `json_each`). These differ from PostgreSQL:
 
-**Effort:** 2-3 hours
+| SQLite | PostgreSQL |
+|--------|-----------|
+| `json_object('k', v)` | `jsonb_build_object('k', v)` |
+| `json_extract(col, '$.k')` | `col->>'k'` (text) / `col->'k'` (json) |
+| `json_group_array(x)` | `jsonb_agg(x)` |
+| `json_each(col)` | `jsonb_array_elements(col)` |
+| `json_array_length(col)` | `jsonb_array_length(col)` |
 
----
+Not all 789 are distinct query shapes — many repeat — but every distinct one needs translation and re-testing. Triage by file, fix the unique patterns, grep-verify the rest.
 
-### 5. PRAGMA Statements (Easy — 3 files)
-
-All PRAGMA statements must be removed or replaced:
-
-| PRAGMA | PostgreSQL Equivalent | Files |
-|--------|----------------------|-------|
-| `PRAGMA foreign_keys = ON` | Always on by default | schema.sql, db_connection.php |
-| `PRAGMA foreign_keys = OFF` | `SET session_replication_role = 'replica';` or defer constraints | tools/import_csv_data.php, tools/clean_and_import.php |
-| `PRAGMA table_info($table)` | `SELECT column_name FROM information_schema.columns WHERE table_name = $table` | tools/import_csv_data.php |
-
-**Effort:** 1 hour
+**Effort:** 2–4 days (depends how many are in triggers vs. app queries; the trigger ones are folded into item 1).
 
 ---
 
-### 6. LIKE Case Sensitivity (Easy — ~6 files)
+### 3. Full-text search replacement — now TWO indexes
 
-SQLite's `LIKE` is case-insensitive by default. PostgreSQL's `LIKE` is case-sensitive.
+Both `courses_fts` and `github_docs_fts` are FTS5 virtual tables with sync triggers and `bm25()` ranking (4 `bm25()` sites, 181 `MATCH` sites — note many `MATCH` hits are false positives like `array_match`, so audit before counting).
 
-**Fix:** Replace `LIKE` with `ILIKE` in all search queries, or use `LOWER()` on both sides.
+Port each to a `tsvector` column + GIN index + `to_tsvector`/`plainto_tsquery` + `ts_rank`, replacing the FTS sync triggers with a generated column or a small trigger. The previous assessment's example used PascalCase columns (`CourseName`, …) — **columns are snake_case now** (`course_name`, `course_short`, `course_description`, `course_abstract`, `keywords`, `prerequisites`, …), so any prior snippet must be rewritten.
 
-**Files:** courses.php, upcoming_classes.php, people.php, person.php, requested_courses.php, partners.php
+**Files:** `database/schema.sql`, `courses.php`, `search.php`, `documentation/` search, `tools/setup_fts.php` (if present).
 
-**Effort:** 30 minutes
-
----
-
-### 7. Admin/Tooling Scripts (Moderate — 4 files)
-
-| Script | Change Needed |
-|--------|--------------|
-| `tools/wipe_database.php` | Replace `sqlite_master` queries with `information_schema` queries. Remove `VACUUM`. Replace DROP/CREATE logic. |
-| `tools/admin_wipe_database.php` | Same as above |
-| `tools/import_csv_data.php` | Replace `INSERT OR REPLACE`, `PRAGMA` calls |
-| `tools/clean_and_import.php` | Same as import_csv_data.php |
-
-**Effort:** 2-3 hours
+**Effort:** 1–1.5 days (two indexes, plus search-quality parity tuning — `ts_rank` ≠ `bm25`).
 
 ---
 
-### 8. `lastInsertId()` Behaviour (Easy — 1 file)
+### 4. `INSERT OR REPLACE` / `INSERT OR IGNORE` → UPSERT (61 sites)
 
-SQLite's `lastInsertId()` works automatically. PostgreSQL requires specifying the sequence name, or using `RETURNING id` in the INSERT statement.
+61 occurrences across import, sync, and settings code. Convert to `INSERT … ON CONFLICT (cols) DO UPDATE` / `DO NOTHING`. The codebase already uses `ON CONFLICT` in 12 places, so the idiom is familiar. Each needs the correct conflict target named explicitly.
 
-**File:** `sync/elm-course-sync.php`
-
-**Fix:** Append `RETURNING sync_id` to the INSERT and fetch from the result, or pass the sequence name: `$db->lastInsertId('sync_runs_sync_id_seq')`.
-
-**Effort:** 15 minutes
+**Effort:** 0.5–1 day.
 
 ---
 
-### 9. Test Suite Updates (Moderate — 5 files)
+### 5. PRAGMA + `sqlite_master` + tooling (340 + 109 sites)
 
-| Test File | Changes |
-|-----------|---------|
-| `tests/TestCase.php` | Update DB connection for test database |
-| `tests/bootstrap.php` | Point to PostgreSQL test instance |
-| `tests/Unit/DatabaseConnectionTest.php` | Remove PRAGMA assertions, add PG-specific checks |
-| `tests/Unit/CrudOperationsTest.php` | Verify test queries are PG-compatible |
-| `tests/Unit/CsvImportTest.php` | Update import logic assertions |
+- **340 `PRAGMA` references** — most are `PRAGMA table_info()` / `foreign_keys` in the 157 migration scripts and import tools. Replace with `information_schema.columns` and remove FK pragmas (PG defers via `SET CONSTRAINTS` or `session_replication_role`).
+- **109 `sqlite_master` references** — replace with `information_schema` / `pg_catalog` queries (wipe/admin tooling, schema introspection).
+- `tools/wipe_database.php`, `tools/admin_wipe_database.php`, `tools/import_csv_data.php`, `tools/clean_and_import.php` need rework; `VACUUM` semantics differ.
 
-**Effort:** 1-2 hours
+Note: most of the 157 `tools/migrate_*.php` scripts are **historical one-offs already applied to the live DB**. They do not need to run against PostgreSQL — only the *current* `schema.sql` does. They matter only as a source of audit-function-registration boilerplate (item 1). Budget time to *triage* them, not to port them all.
+
+**Effort:** 1.5–2.5 days.
 
 ---
 
-### 10. Setup and Deployment Scripts (Easy — 2 files)
+### 6. SQLite date/time functions (6 sites) and `lastInsertId` (97 sites)
 
-`scripts/setup.sh` currently creates the SQLite file and runs schema. Needs to instead connect to a running PostgreSQL instance and run the translated schema.
+- `strftime()` appears in only **6** PHP sites; `datetime('now')`/`date('now')` mostly live in schema defaults. Map to `NOW()` / `CURRENT_DATE` / `EXTRACT(EPOCH FROM NOW())::INT`.
+- **97 `lastInsertId()` sites** — SQLite needs no argument; PostgreSQL needs the sequence name or a `RETURNING` clause. Most will work via the default sequence-name convention (`<table>_<col>_seq`), but composite/renamed-PK tables and the surrogate `people.id` need checking. Prefer adding `RETURNING id` where ambiguous.
 
-**Effort:** 1 hour
+**Effort:** 1–1.5 days (the 97 `lastInsertId` sites are the bulk; most are trivial but must be eyeballed).
+
+---
+
+### 7. `LIKE` case sensitivity (~112 sites)
+
+SQLite `LIKE` is case-insensitive; PostgreSQL's is not. Replace with `ILIKE` (or `LOWER()` both sides) in search paths. ~112 ` LIKE ` hits, though not all are user-facing searches — audit each. Also audit `=` comparisons that rely on SQLite's loose typing/collation.
+
+**Effort:** 0.5–1 day.
+
+---
+
+### 8. Connection layer & four-database topology
+
+- `includes/db_connection.php` and `includes/secondary_db.php` switch DSNs and add the session-GUC setup from item 1.
+- Decide the **multi-database topology in PostgreSQL**: either four separate PG databases (cleanest mapping, but cross-DB queries impossible — matches today) or one database with four **schemas** (`public`, `newsletters`, `surveys`, `content_inventory`). The single-`ATTACH DATABASE` usage and any cross-database assumptions must be checked.
+- `includes/config.php` gains host/credentials instead of file paths.
+
+**Effort:** 0.5–1 day.
+
+---
+
+### 9. Type strictness & data cleaning (elevated risk)
+
+SQLite is dynamically typed; PostgreSQL is strict. With ~384,000 rows — and `content_inventory.files` holding 317,847 of them — any TEXT column carrying values that should be INTEGER/TIMESTAMP/BOOLEAN will fail on import. The normalization phases converted TEXT booleans to INTEGER and added CHECK constraints, which *helps*, but date-as-TEXT columns (e.g. class `start_date`/`end_date`) and the large content-inventory dataset need a profiling pass before load.
+
+**Effort:** 1–2 days (profiling + cleaning, dominated by the content-inventory table).
+
+---
+
+### 10. Data migration scripts — four of them
+
+A per-database extract→load pipeline (SQLite → CSV/`COPY` or a PHP script) for each of the four databases, respecting FK insertion order, coercing types, and **resetting every sequence** (`SELECT setval(...)`) to `max(id)` after load. Row-count validation per table per database. The content-inventory load (318k rows) dominates wall-clock.
+
+**Effort:** 2–3 days.
+
+---
+
+### 11. Test suite
+
+`tests/TestCase.php` registers the audit functions via `sqliteCreateFunction()` and builds the test DB from `tests/setup.sql`; `tests/bootstrap.php` points at SQLite. A PostgreSQL test target means a running PG instance (or container) in CI, a PG `setup.sql`, and replacing the function-registration with session GUCs. `composer ci` (the local-first gate) must be able to spin this up. Several migration-specific unit tests (e.g. `MigrateRenameVenuesSnakeCaseTest`) assume SQLite.
+
+**Effort:** 1.5–2.5 days.
 
 ---
 
@@ -261,81 +282,82 @@ SQLite's `lastInsertId()` works automatically. PostgreSQL requires specifying th
 
 | Category | Effort | Complexity |
 |----------|--------|-----------|
-| Connection layer | 30 min | Low |
-| Schema translation | 2-3 hrs | Low-Moderate |
-| Full-text search replacement | 4-6 hrs | High |
-| SQL function replacements | 2-3 hrs | Low |
-| PRAGMA removal | 1 hr | Low |
-| LIKE → ILIKE | 30 min | Low |
-| Admin/tooling scripts | 2-3 hrs | Moderate |
-| lastInsertId | 15 min | Low |
-| Data migration script (SQLite → PG) | 3-4 hrs | Moderate |
-| Test suite | 1-2 hrs | Moderate |
-| Setup/deployment | 1 hr | Low |
-| **Integration testing & QA** | **4-6 hrs** | **Moderate** |
-| **Total** | **~23-30 hrs (3-5 days)** | **Moderate** |
+| Audit trigger layer (generic plpgsql + GUCs) | 1.5–3 days | **High** |
+| JSON function surface (~789 sites) | 2–4 days | High |
+| FTS replacement (2 indexes) | 1–1.5 days | High |
+| `INSERT OR REPLACE/IGNORE` → UPSERT (61) | 0.5–1 day | Low-Mod |
+| PRAGMA / `sqlite_master` / tooling | 1.5–2.5 days | Moderate |
+| Date functions + `lastInsertId` (97) | 1–1.5 days | Moderate |
+| `LIKE` → `ILIKE` (~112) | 0.5–1 day | Low |
+| Connection layer + 4-DB topology | 0.5–1 day | Moderate |
+| Type strictness / data cleaning | 1–2 days | Moderate |
+| Data migration scripts (×4 DBs) | 2–3 days | Moderate |
+| Test suite (PG in CI) | 1.5–2.5 days | Moderate |
+| **Integration testing & QA** (194 DB-touching files, all sub-apps) | **3–5 days** | **High** |
+| **Total** | **~17–28 days (≈3–4 weeks)** | **High** |
+
+The previous "3–5 days" estimate reflected a database that no longer exists. The growth in tables (4×), triggers (60×), databases (4×), and JSON usage is what moves this from "a few days of find-and-replace" to "a multi-week project with a high-risk audit-layer rewrite at its core."
 
 ---
 
 ## Risk Assessment
 
-### Low Risk
-- **Data migration** — The dataset is small (~14,500 rows), but the SQLite database is the source of truth. Data must be extracted from SQLite and loaded into PostgreSQL with care to preserve all values, sequences, and relationships. A scripted `sqlite3` → CSV → `COPY` pipeline or a purpose-built PHP migration script is needed.
-- **Query compatibility** — 90%+ of queries are standard SQL that will work without changes.
-- **PDO abstraction** — Already in place, so no ORM migration or driver swap headaches.
+### High risk
+- **Audit-layer behavioural parity.** Re-implementing 174 triggers as one generic plpgsql function + session GUCs is the riskiest change. Actor/IP must be set on *every* connection (web, CLI, scheduler, sync) or audit rows silently lose attribution. Verify `audit_log` output shape against the current SQLite output for a sample of all 28 live entity types.
+- **JSON semantics.** SQLite `json_extract` returns text and is permissive about malformed JSON; `jsonb` is strict and will reject bad data on cast. 789 call sites is a wide net for subtle behavioural drift.
+- **FTS ranking drift.** `ts_rank` ≠ `bm25`. Result ordering will change and needs product sign-off, on two separate search surfaces.
+- **Live/schema drift** (see warning above) — migrating a drifted DB carries the drift forward.
 
-### Medium Risk
-- **Full-text search parity** — PostgreSQL's `ts_rank` behaves differently from SQLite's `bm25()`. Search result ordering may need tuning after migration.
-- **Date/time handling** — The codebase stores some dates as TEXT strings (e.g., `StartDate`, `EndDate` in classes). These would ideally be migrated to proper `DATE` or `TIMESTAMP` columns, but could remain as TEXT initially.
-- **Case sensitivity** — Beyond `LIKE`, PostgreSQL is case-sensitive for string comparisons in `WHERE` clauses. Need to audit any `= :value` comparisons that might rely on SQLite's loose typing.
+### Medium risk
+- **Type coercion at load**, dominated by the 318k-row content-inventory table.
+- **`lastInsertId` (97 sites)** — composite/renamed PKs and `people.id` surrogate need explicit `RETURNING` or sequence names.
+- **Case sensitivity** beyond `LIKE` — any `= :value` that relied on SQLite collation.
 
-### Low Risk but Worth Noting
-- **Type strictness** — SQLite is dynamically typed (any column can hold any type). PostgreSQL enforces column types strictly. Some data may need cleaning before import if TEXT columns contain values that should be integers, etc.
-- **Boolean handling** — SQLite uses `0/1` integers for booleans. PostgreSQL has a native `BOOLEAN` type. The `urgent INTEGER DEFAULT 0` column could optionally be migrated to `BOOLEAN DEFAULT FALSE`, but INTEGER works fine in PG too.
-
----
-
-## Operational Considerations
-
-### What You Gain
-- **Concurrent write access** — SQLite locks the entire database on writes. PostgreSQL supports full concurrent multi-user access.
-- **Better full-text search** — PostgreSQL's FTS supports stemming, language-aware search, phrase search, and custom dictionaries out of the box.
-- **Scalability** — No practical row/size limits. Relevant if the dataset grows significantly.
-- **Proper date/time types** — Native `TIMESTAMP WITH TIME ZONE` support.
-- **Richer query capabilities** — Window functions, CTEs, JSON operators, array types if needed in future.
-
-### What You Lose
-- **Zero-config deployment** — SQLite requires no server process. PostgreSQL requires a running server, connection credentials, and ongoing maintenance.
-- **File-based portability** — Currently the entire database is a single file in `storage/`. With PostgreSQL you need a running instance and backup strategy.
-- **Simplified dev setup** — Developers currently just run `setup.sh` and have a working database. With PostgreSQL, they need a running PG instance (or a container).
-
-### Infrastructure Requirements
-- PostgreSQL 14+ server (for latest FTS improvements and `GENERATED` column support)
-- Connection credential management (environment variables or config file)
-- Backup strategy (pg_dump, WAL archiving, etc.)
-- Dev environment: add PostgreSQL to the Podman/Docker dev container
+### Low risk
+- Query portability for the standard 90%+ of statements.
+- Schema constructs — no `STRICT`/`WITHOUT ROWID`/generated columns to unwind; CHECK constraints port verbatim.
+- PDO abstraction — still the project's biggest asset.
 
 ---
 
-## Recommended Migration Approach
+## Should You Even Do This?
 
-1. **Create a `db_connection_pgsql.php`** alongside the existing one, with a config switch to select the backend during transition
-2. **Translate `schema.sql`** to PostgreSQL syntax in a new `schema_pgsql.sql`
-3. **Replace FTS5** with PostgreSQL tsvector + GIN index
-4. **Find-and-replace** SQLite functions across the ~8 affected application files
-5. **Update import scripts** to use `ON CONFLICT` syntax
-6. **Update tooling scripts** to use `information_schema` instead of `sqlite_master`
-7. **Add `ILIKE`** to all search queries
-8. **Build a data migration script** to extract all data from the SQLite database and load it into PostgreSQL (the SQLite database is the source of truth — the original CSV/JSON import files are a one-time bootstrap and will be archived). This script should:
-   - Export each table from SQLite in insertion order respecting foreign key dependencies
-   - Handle type coercion (e.g., SQLite's loose TEXT dates → PostgreSQL TIMESTAMP if columns are retyped)
-   - Reset PostgreSQL sequences (`SERIAL` / `AUTOINCREMENT` columns) to match the max existing ID after import
-   - Validate row counts match between source and target
-9. **Update test suite** for PostgreSQL test database
-10. **Integration test** all pages and sync workflows
+The prior assessment framed this as nearly free. At current scale it isn't. But the decision hinges almost entirely on **one question: is high-availability hosting on OpenShift a requirement?**
+
+**If HA on OpenShift is a hard requirement, the decision is essentially made.** SQLite cannot run highly available in a multi-replica container platform ([why](#why-migrate-high-availability-on-openshift)), so the question stops being *whether* to migrate and becomes *what scope* and *when*. The 3–4 weeks of porting is the cost of admission to the platform's HA pattern (the Crunchy Postgres operator), not an optional upgrade. Everything below is secondary to this.
+
+**Reasons that independently justify it (the bonuses you get for free once moved):**
+- **Concurrent writes.** SQLite serializes writers and locks the whole file. The recent WAL/`SQLITE_BUSY` retry fixes (commits `5ef1a2e`, `7972b9e`) are symptoms of write contention under the digest/publish/scheduler load. PG's MVCC removes this class of problem outright.
+- Language-aware FTS, native `TIMESTAMPTZ`, window functions/CTEs/`jsonb` operators, no practical size ceiling.
+
+**Reasons to stay on SQLite — valid only if HA on OpenShift is *not* required:**
+- **Zero-config deployment and file portability** are lost permanently — every dev and the CI gate (`composer ci`) would need a running PG instance.
+- The 259 MB content-inventory database is append-mostly batch data with little concurrency pressure; on its own it may not belong in PG at all.
+- WAL mode + the `busy_timeout`/retry work already in place may resolve the *single-node* concurrency symptoms far more cheaply than a multi-week port — but note this does nothing for *availability*.
+
+**Middle path worth considering:** migrate only the **main `course_management.db`** (where concurrent writes and availability actually matter) to the HA PostgreSQL cluster, and keep `content_inventory.db` / `surveys.db` / `newsletters.db` as SQLite batch/secondary stores. That removes the largest data-cleaning load (318k rows) and the bulk of the secondary-DB tooling from scope, cutting the estimate materially.
+
+**Caveat on the middle path under HA:** "leave the secondaries on SQLite" is cleaner on paper than in an HA pod topology. With multiple app replicas spread across nodes, a per-pod SQLite file isn't shared, and a single shared RWX volume reintroduces the network-filesystem corruption risk SQLite warns against. If the secondaries are only ever touched by a *single* batch/scheduler pod (not the user-facing replicas), keeping them on SQLite is defensible — pin that pod, give it its own RWO volume, and keep the HA replicas off those files. If any user-facing replica needs to read them, they should move into PG too. Decide this per-secondary based on *which pods actually open the file*, not just on write volume.
+
+---
+
+## Recommended Migration Approach (if proceeding)
+
+1. **Reconcile the live DBs with `schema.sql` first** (run outstanding migrations on the real dev DB; diff against canonical). Do not migrate a drifted database.
+2. **Decide topology** — four PG databases vs. one DB with four schemas — and decide whether content-inventory is even in scope.
+3. **Rebuild the audit layer** as a single generic plpgsql trigger function + session GUCs; wire GUC-setting into `db_connection.php` / `secondary_db.php` and a CLI default. This is the critical-path item — do it first and validate `audit_log` parity.
+4. **Translate `schema.sql`** to PostgreSQL (`SERIAL`/`IDENTITY`, `TIMESTAMP`, `jsonb`, CHECK constraints verbatim) as `schema_pgsql.sql`.
+5. **Replace both FTS5 indexes** with `tsvector` + GIN.
+6. **Translate JSON functions** — triage by file, fix distinct patterns, grep-verify.
+7. **Convert** `INSERT OR …` → `ON CONFLICT`, `PRAGMA`/`sqlite_master` → `information_schema`, `LIKE` → `ILIKE`, `lastInsertId` → `RETURNING` where ambiguous.
+8. **Build per-database data-migration scripts** (FK order, type coercion, `setval()` on every sequence, row-count validation).
+9. **Stand up PostgreSQL in the test harness** and make `composer ci` provision it.
+10. **Integration-test every sub-app** — the 194 DB-touching files span courses/classes/people, scheduling, feedback, leave, newsletters, surveys, content-inventory, sync, and audit.
 
 ---
 
 ## Conclusion
 
-The migration is straightforward but not trivial. The use of PDO is the single biggest advantage — it means no driver-level rewrite is needed. The full-text search replacement is the most complex piece of work and the area most likely to require iteration to match current search quality. Data migration requires a dedicated script since the SQLite database is the authoritative source of truth — the original CSV/JSON files were a one-time bootstrap and will be archived. The migration script must extract all data from SQLite, handle type differences, and reset PostgreSQL sequences after import. Everything else is mechanical find-and-replace work across a manageable number of files.
+The motivating question isn't really "PostgreSQL vs. SQLite" — it's "**do we need high availability on OpenShift?**" If the answer is yes, the migration is a prerequisite, not a preference: SQLite cannot be made highly available across multiple replicas on this platform, and PG (via the platform's supported **Crunchy Postgres operator**, with Patroni-based failover built in) is the paved road for exactly this.
+
+The cost of getting there has grown sharply. The database this assessment originally described — 17 tables, 14,500 rows, three triggers, one file — has been replaced by a four-database, 74-table, 384,000-row system with an end-to-end audit-trigger layer, two full-text indexes, and ~789 JSON-function call sites. PDO still means no driver-level rewrite (the project's biggest advantage), and the work is still mechanical in nature, but its surface area is roughly an order of magnitude larger, and the audit layer (custom PHP-registered SQL functions that PostgreSQL cannot run) is a genuine rewrite rather than a find-and-replace. Budget **3–4 weeks**, treat the audit layer as the critical path, reconcile the live/canonical schema drift before starting, and seriously weigh the **main-DB-only** middle path — the main DB is both where the HA requirement bites and where the concurrency benefit concentrates, while the largest data and tooling costs live in the secondary databases.

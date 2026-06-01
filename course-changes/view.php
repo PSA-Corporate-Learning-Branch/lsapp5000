@@ -423,7 +423,7 @@ include __DIR__ . '/../includes/header.php';
                             <input type="hidden" name="changeid" value="<?= htmlspecialchars($request['changeid']) ?>">
                             <?= csrfField() ?>
                             <div class="mb-2">
-                                <textarea name="comment" class="form-control" rows="3" data-easymde placeholder="Enter your comment..."></textarea>
+                                <textarea name="comment" class="form-control" rows="3" data-easymde aria-label="Comment" placeholder="Enter your comment..."></textarea>
                             </div>
                             <button type="submit" class="btn btn-primary">Add Comment</button>
                         </form>

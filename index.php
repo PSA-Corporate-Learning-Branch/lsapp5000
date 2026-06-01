@@ -158,12 +158,14 @@ for ($d = 0; $d < 5; $d++) {
 
 $calClasses = $db->prepare("
     SELECT cl.class_id, cl.course_name, cl.start_date, cl.end_date, cl.start_time, cl.end_time,
-           cl.venue_name, cl.venue_city, cl.delivery_method, cl.webinar_link, cl.enrolled
+           cl.venue_name, cl.venue_city, cl.delivery_method, cl.webinar_link, cl.enrolled, cl.status
     FROM classes cl
     WHERE cl.start_date <= ?
       AND COALESCE(NULLIF(cl.end_date, ''), cl.start_date) >= ?
       AND cl.delivery_method IN ('Webinar', 'Blended', 'Classroom')
-      AND cl.status = 'Active'
+      -- Active = still running; Closed/Concluded = ran but since closed (kept on the
+      -- calendar for history, shown muted). Cancelled/Inactive/Deleted stay hidden.
+      AND cl.status IN ('Active', 'Closed', 'Concluded')
     ORDER BY cl.start_date, cl.start_time
 ");
 $calClasses->execute([$calWeekEnd, $calWeekStart]);
@@ -422,13 +424,20 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                         'Blended' => 'info',
                                         default => 'secondary',
                                     };
+                                    // Classes that are no longer Active (Closed, Completed, etc.) stay on the
+                                    // calendar for historical context but are visually muted with a status badge.
+                                    $clStatus = $cl['status'] ?? '';
+                                    $isActiveClass = ($clStatus === 'Active');
                                     $location = classLocation($cl); ?>
                                     <a href="<?= $base ?>/class.php?id=<?= urlencode($cl['class_id']) ?>"
                                        class="d-block text-decoration-none border border-<?= $dmColor ?>-subtle rounded p-2 mb-1 bg-<?= $dmColor ?>-subtle bg-opacity-10">
                                         <div class="d-flex align-items-center gap-2">
                                             <i class="bi <?= $dmIcon ?> text-<?= $dmColor ?>-emphasis flex-shrink-0" style="font-size: 1.4rem;" aria-hidden="true"></i>
                                             <div style="min-width: 0;">
-                                                <div class="fw-semibold text-truncate" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['course_name'] ?? 'Unknown') ?></div>
+                                                <div class="fw-semibold text-truncate<?= $isActiveClass ? '' : ' text-decoration-line-through' ?>" style="font-size: 0.7rem;"><?= htmlspecialchars($cl['course_name'] ?? 'Unknown') ?></div>
+                                                <?php if (!$isActiveClass && $clStatus !== '') : ?>
+                                                    <div><span class="badge bg-secondary-subtle text-body-secondary" style="font-size: 0.55rem;"><?= htmlspecialchars($clStatus) ?></span></div>
+                                                <?php endif; ?>
                                                 <?php if (!empty($cl['start_time'])) : ?>
                                                     <div class="text-body-secondary" style="font-size: 0.65rem;"><?= htmlspecialchars($cl['start_time']) ?><?= !empty($cl['end_time']) ? '–' . htmlspecialchars($cl['end_time']) : '' ?></div>
                                                 <?php endif; ?>

@@ -66,6 +66,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':hub_published' => !empty($data['hub_include']) ? 1 : 0,
         ':registration_link' => $data['registration_link'] ?: null,
         ':repository_url' => $data['repository_url'] ?: null,
+        ':repo_publish_target' => in_array($data['repo_publish_target'] ?? '', ['private', 'public'], true) ? $data['repo_publish_target'] : null,
         ':legacy_content_folder' => $data['legacy_content_folder'] ?: null,
         ':legacy_content_source' => $data['legacy_content_source'] ?? 'learning',
         ':hub_expires_at' => $data['hub_expiration_date'] ?: null,
@@ -109,6 +110,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 hub_published = :hub_published,
                 registration_link = :registration_link,
                 repository_url = :repository_url,
+                repo_publish_target = :repo_publish_target,
                 legacy_content_folder = :legacy_content_folder,
                 legacy_content_source = :legacy_content_source,
                 hub_expires_at = :hub_expires_at,
@@ -137,7 +139,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 topic_id, audience_id, delivery_method_id,
                 keywords, platform, min_enroll, max_enroll, class_days,
                 start_time, end_time, hub_published, registration_link,
-                repository_url, legacy_content_folder, legacy_content_source,
+                repository_url, repo_publish_target, legacy_content_folder, legacy_content_source,
                 hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                 learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
                 course_model, is_moodle, requested, modified_at
@@ -146,7 +148,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
                 :topic_id, :audience_id, :delivery_method_id,
                 :keywords, :platform, :min_enroll, :max_enroll, :class_days,
                 :start_time, :end_time, :hub_published, :registration_link,
-                :repository_url, :legacy_content_folder, :legacy_content_source,
+                :repository_url, :repo_publish_target, :legacy_content_folder, :legacy_content_source,
                 :hub_expires_at, :open_access_optin, :course_name_slug, :chefs_form_id,
                 :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_state, :hub_persist_message,
                 :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')

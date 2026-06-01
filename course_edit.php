@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'hub_include' => $_POST['hub_include'] ?? '',
         'registration_link' => trim($_POST['registration_link'] ?? ''),
         'repository_url' => trim($_POST['repository_url'] ?? ''),
+        'repo_publish_target' => trim($_POST['repo_publish_target'] ?? ''),
         'legacy_content_folder' => trim($_POST['legacy_content_folder'] ?? ''),
         'legacy_content_source' => trim($_POST['legacy_content_source'] ?? 'learning'),
         'hub_expiration_date' => trim($_POST['hub_expiration_date'] ?? ''),
@@ -232,6 +233,22 @@ include 'includes/header.php';
                     <input type="url" class="form-control form-control-sm" id="repository_url" name="repository_url" form="course-form"
                            value="<?= htmlspecialchars($course['repository_url'] ?? '') ?>"
                            placeholder="https://github.com/org/repo">
+                </div>
+                <?php $hasRepo = trim($course['repository_url'] ?? '') !== ''; ?>
+                <div class="mb-3">
+                    <label for="repo_publish_target" class="form-label small"><i class="bi bi-globe" aria-hidden="true"></i> Publish course site</label>
+                    <select class="form-select form-select-sm" id="repo_publish_target" name="repo_publish_target" form="course-form"<?= $hasRepo ? '' : ' disabled' ?>>
+                        <option value="" <?= empty($course['repo_publish_target']) ? 'selected' : '' ?>>Not published</option>
+                        <option value="private" <?= ($course['repo_publish_target'] ?? '') === 'private' ? 'selected' : '' ?>>IDIR-protected (private)</option>
+                        <option value="public" <?= ($course['repo_publish_target'] ?? '') === 'public' ? 'selected' : '' ?>>Public</option>
+                    </select>
+                    <div class="form-text small">
+                        <?php if ($hasRepo) : ?>
+                            Choose where to deploy the repo contents, then use <strong>Sync repo</strong> on the course page to publish.
+                        <?php else : ?>
+                            Set a repository URL first to enable publishing.
+                        <?php endif; ?>
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label for="legacy_content_folder" class="form-label small"><i class="bi bi-folder" aria-hidden="true"></i> Legacy Content</label>

@@ -81,6 +81,16 @@ $base = APP_BASE_PATH;
             top: 0;
         }
         /*
+         * The skip-link target <main id="main-content" tabindex="-1"> is a
+         * programmatic focus landing spot, not an actionable control. Suppress
+         * the 2px focus ring basic.css gives every :focus-visible element so we
+         * don't box the entire main content region when the skip link fires.
+         * (Higher specificity than the bare :focus-visible rule, so it wins.)
+         */
+        #main-content:focus {
+            outline: none;
+        }
+        /*
          * Non-button WCAG AA contrast overrides. Button colours are owned
          * by the comprehensive table in assets/css/basic.css — keep button
          * tweaks out of this block so per-state CSS variables aren't
@@ -249,7 +259,7 @@ $base = APP_BASE_PATH;
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="btn btn-sm btn-primary" href="<?= $base ?>/requests.php"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Requests</a>
+                        <a class="btn btn-sm btn-primary" href="<?= $base ?>/requests.php" aria-label="Service requests"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Requests</a>
                     </li>
                     <?php endif; ?>
                     <!-- Color mode switcher -->
@@ -310,4 +320,4 @@ $base = APP_BASE_PATH;
         });
     })();
     </script>
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">

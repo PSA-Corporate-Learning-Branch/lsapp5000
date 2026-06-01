@@ -1,0 +1,336 @@
+1
+00:00:04,010 --> 00:00:08,090
+ Hi there, today I'd like to talk about the Learning Support App 5000.
+
+2
+00:00:08,570 --> 00:00:12,170
+ We're going to take a speed run of the top five new features that
+
+3
+00:00:12,170 --> 00:00:13,730
+ are coming to LSApp soon.
+
+4
+00:00:19,210 --> 00:00:23,230
+ Technical debt is when you take a shortcut to get something working faster
+
+5
+00:00:23,230 --> 00:00:26,790
+ now, knowing that it'll be harder to maintain or change later.
+
+6
+00:00:27,330 --> 00:00:31,250
+ The longer you leave the shortcut in place, the more it costs you down the road.
+
+7
+00:00:32,450 --> 00:00:35,670
+ You're going to hear me use this phrase a lot in the coming months.
+
+8
+00:00:39,290 --> 00:00:43,930
+ When it was created in 2019, numerous less than desirable technical compromises
+
+9
+00:00:43,930 --> 00:00:47,810
+ were made that enabled us to get the app launched, but those choices have
+
+10
+00:00:47,810 --> 00:00:49,250
+ stayed with us ever since.
+
+11
+00:00:49,850 --> 00:00:53,570
+ While it has served us remarkably well, despite those shortcomings, as we've
+
+12
+00:00:53,570 --> 00:00:57,690
+ wanted to add more functionality into the app, the weaknesses have started to show.
+
+13
+00:00:58,340 --> 00:01:01,540
+ There's interest on the debt and it has compounded.
+
+14
+00:01:06,230 --> 00:01:11,190
+ LSApp 5000 pays down the principal debt created when the app was launched.
+
+15
+00:01:11,980 --> 00:01:15,820
+ At the same time, because LSApp is but one example of the technical debt we're
+
+16
+00:01:15,820 --> 00:01:19,460
+ dealing with, it's also designed with tools that will help us to start paying
+
+17
+00:01:19,460 --> 00:01:22,940
+ down a big portion of our other liabilities.
+
+18
+00:01:25,900 --> 00:01:29,580
+ A couple of quick notes before I dive in here further. LSApp is
+
+19
+00:01:29,580 --> 00:01:35,820
+ operational, so there's no LSApp OKR directly, but LSApp does address many
+
+20
+00:01:35,820 --> 00:01:38,300
+ different OKRs cross-sectionally.
+
+21
+00:01:39,740 --> 00:01:43,380
+ Additionally, the 5000 is just a random project codename.
+
+22
+00:01:43,540 --> 00:01:46,420
+ LSApp 3 didn't seem to cover what we were doing here.
+
+23
+00:01:51,400 --> 00:01:54,160
+ All of the core features of the existing LSApp have been
+
+24
+00:01:54,160 --> 00:01:55,600
+ brought through to the new world.
+
+25
+00:01:56,380 --> 00:02:01,270
+ We've not fundamentally altered what the app is or how it works, but in
+
+26
+00:02:01,270 --> 00:02:04,910
+ rebuilding it, we've put in numerous logical improvements and we'd like to
+
+27
+00:02:04,910 --> 00:02:06,430
+ talk about five of them today.
+
+28
+00:02:10,610 --> 00:02:14,570
+ It's vitally important to us that you all have a voice in how this tool works.
+
+29
+00:02:15,290 --> 00:02:19,370
+ We initially wanted to utilize PageProofer to help us take feedback, but
+
+30
+00:02:19,370 --> 00:02:22,170
+ unfortunately it doesn't really work for web apps like LSApp.
+
+31
+00:02:23,110 --> 00:02:28,690
+ So we made our own version that does. It's built right into the app and works
+
+32
+00:02:28,690 --> 00:02:31,970
+ in much the same way that PageProofer does with features that help us
+
+33
+00:02:31,970 --> 00:02:35,010
+ organize and respond effectively to your contributions.
+
+34
+00:02:35,760 --> 00:02:37,840
+ We're really excited to see what you have to say.
+
+35
+00:02:43,290 --> 00:02:45,450
+ LSApp has never been properly documented.
+
+36
+00:02:46,050 --> 00:02:47,250
+ Those days are over.
+
+37
+00:02:47,930 --> 00:02:51,650
+ There is now comprehensive documentation in place for all aspects
+
+38
+00:02:51,650 --> 00:02:57,250
+ of how the app operates from admin guides to technical references.
+
+39
+00:02:57,370 --> 00:02:59,650
+ LSApp 5000 sets a new standard.
+
+40
+00:03:00,490 --> 00:03:04,570
+ Universal search across those docs and deep integration with the UI means
+
+41
+00:03:04,570 --> 00:03:06,890
+ easier understanding across the board.
+
+42
+00:03:07,540 --> 00:03:12,300
+ Find courses, classes, changes, people, and documentation, all in one
+
+43
+00:03:12,300 --> 00:03:15,740
+ place, all version controlled, and it's built to expand.
+
+44
+00:03:16,180 --> 00:03:19,660
+ So we're looking forward to finding new integrations for all the docs.
+
+45
+00:03:25,470 --> 00:03:28,910
+ Important changes happen all the time in LSApp, but often nobody but the
+
+46
+00:03:28,910 --> 00:03:30,950
+ person who makes the change knows about it.
+
+47
+00:03:31,570 --> 00:03:34,650
+ We've recently made strides to address this issue within the scope of
+
+48
+00:03:34,650 --> 00:03:39,330
+ the course request process, but LSApp 5000 now implements a robust email
+
+49
+00:03:39,330 --> 00:03:42,570
+ notification that will serve to increase awareness of what's happening
+
+50
+00:03:42,570 --> 00:03:43,930
+ in all the places.
+
+51
+00:03:44,890 --> 00:03:49,010
+ We've got complete control over who gets what and when, and
+
+52
+00:03:49,010 --> 00:03:52,770
+ you can even set your profile to receive digest notifications instead
+
+53
+00:03:52,770 --> 00:03:53,650
+ of a steady stream.
+
+54
+00:03:54,650 --> 00:03:59,010
+ There's a lot to unpack here, but please know that we carefully considered
+
+55
+00:03:59,010 --> 00:04:02,730
+ this system and are looking forward to working with you all to refine the
+
+56
+00:04:02,730 --> 00:04:05,450
+ processes and make those notifications useful.
+
+57
+00:04:10,820 --> 00:04:16,900
+ The existing LSApp dashboard is useful-ish, but is overall pretty limited.
+
+58
+00:04:17,460 --> 00:04:20,900
+ In LSApp 5000, the dashboard gets a complete makeover.
+
+59
+00:04:21,720 --> 00:04:26,600
+ The idea is effectively to act as a kind of onboarding tool where reading
+
+60
+00:04:26,600 --> 00:04:30,720
+ that page from top to bottom should give you a solid idea of what the CLB
+
+61
+00:04:30,720 --> 00:04:33,520
+ is, who we are, and what we do.
+
+62
+00:04:34,860 --> 00:04:37,740
+ It calls out top contributors and has pretty graphs.
+
+63
+00:04:38,470 --> 00:04:42,070
+ It's a densely packed snapshot of our organization, and we're looking
+
+64
+00:04:42,070 --> 00:04:44,750
+ forward to bringing in even more widgets in the future.
+
+65
+00:04:50,910 --> 00:04:55,790
+ The content inventory is one of my favorite features and is also likely to
+
+66
+00:04:55,790 --> 00:04:59,630
+ be the most impactful when it comes to addressing the larger pieces of
+
+67
+00:04:59,630 --> 00:05:00,870
+ technical debt that we carry.
+
+68
+00:05:01,630 --> 00:05:05,190
+ We finally have a map of the entirety of Kepler.
+
+69
+00:05:06,020 --> 00:05:11,060
+ And more importantly, we have a way to manage those files safely and
+
+70
+00:05:11,060 --> 00:05:12,020
+ systematically.
+
+71
+00:05:12,680 --> 00:05:14,040
+ Just look at those numbers.
+
+72
+00:05:14,080 --> 00:05:17,680
+ I mean, you know, it's time to clean house.
+
+73
+00:05:18,200 --> 00:05:19,800
+ And this is potentially just the beginning.
+
+74
+00:05:20,400 --> 00:05:24,240
+ With a modest time investment, we're now in a position to index course
+
+75
+00:05:24,240 --> 00:05:26,160
+ content into the universal search.
+
+76
+00:05:26,880 --> 00:05:30,000
+ Among other awesome things, this would enable us to be able to find all
+
+77
+00:05:30,000 --> 00:05:33,680
+ instances of a link across every course in the system.
+
+78
+00:05:37,150 --> 00:05:38,150
+ So that's it for now.
+
+79
+00:05:38,710 --> 00:05:39,710
+ Thank you very much.
+
+80
+00:05:40,110 --> 00:05:42,310
+ As we say here, we look forward to working with you all.
+
+81
+00:05:42,310 --> 00:05:46,830
+ This is an important tool for the branch, and we really want to make
+
+82
+00:05:46,830 --> 00:05:51,750
+ it better and create a foundation for us to build on moving forward.
+
+83
+00:05:52,070 --> 00:05:53,710
+ So thank you very much for your time today.
+
+84
+00:05:53,950 --> 00:05:55,910
+ I look forward to taking your questions.
+

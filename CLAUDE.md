@@ -71,7 +71,7 @@ The application follows a traditional PHP architecture with direct database quer
 Individual PHP files in root directory. Key patterns:
 - **Dashboard** (`index.php`): Widget cards, search bar, leaderboards, upcoming classes
 - **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues.php`): Standard sidebar+filters layout with tables
-- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners. `partner_view.php` shows courses grouped by platform.
+- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners, and a "Course site" panel for publishing/syncing a course's GitHub repo (see [Course Repo Publishing guide](docs/guides/course-repo-publishing.md)). `partner_view.php` shows courses grouped by platform.
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
 - **Search** (`search.php`): Global FTS5 across courses, people, and classes
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
@@ -112,7 +112,8 @@ Standalone directories with own auth/header/footer:
 - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
 - `flash.php`: Flash message helpers — `setFlash()`, `getFlash()`, `redirectWithFlash()`
 - `helpers.php`: Utility functions auto-loaded via config — `classLocation()`, `shortName()`
-- `github_client.php`: GitHub API client for repo stats, docs sync, org info
+- `github_client.php`: GitHub API client for repo stats, docs sync, org info, repo zip download (`githubDownloadRepoZip`)
+- `course_publish_service.php`: Course repo publishing — downloads a course's GitHub repo (zipball) and deploys it to `<COURSES_PUBLISH_DIR>{private,public}/<slug>/` for serving via host junctions. See [Course Repo Publishing guide](docs/guides/course-repo-publishing.md).
 - `import_verifier.php`: Data import cross-validation and constraint checking
 - `logger.php`: File-based logging to `storage/logs/`
 - `newsletter_db.php`: Separate PDO connection to newsletter SQLite database
@@ -143,7 +144,7 @@ Standalone directories with own auth/header/footer:
 
 The SQLite database schema is defined in `database/schema.sql`. Main table groups:
 
-- **Core**: `people`, `venues`, `courses`, `classes`, `courses_people`, `courses_notes`, `courses_links`
+- **Core**: `people`, `venues`, `courses` (incl. `repo_publish_target`/`repo_published_at`/`repo_published_ref` for course-site publishing), `classes`, `courses_people`, `courses_notes`, `courses_links`
 - **Taxonomies**: `topics`, `audiences`, `delivery_methods`, `link_types` (each with `description`, `slug`, `display_order`)
 - **Partners/platforms**: `partners`, `partner_aliases`, `partner_contacts`, `platforms`, `development_partners`, `courses_development_partners`
 - **Teams/functions**: `teams` (with `level3_branch`, `parent_team_id`), `functions`, `functions_people`, `functions_teams`
@@ -157,7 +158,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process), `scheduling_frequencies` (pattern lookup: weekly/biweekly/monthly), `course_scheduling_notes`
 - **Leave calendar**: `leave_types` (canonical leave definitions, 7 seeded), `leave_entries` (date-range records with half-day portions, `source` = manual|import), `holiday_calendar` (stat holidays, 3 years seeded). `people.flex_schedule` stores per-person EDO pattern (e.g., `fri-odd`).
 - **Learner tracking**: `learners` (BCPS employees taking courses, keyed by BC Gov GUID), `enrollments`, `completions`, `cohorts` (completion_mode: content/attendance/hybrid), `cohort_sessions`, `cohort_enrollments`, `session_attendance`, `cohort_completions`, `scorm_data` (SCORM 1.2 runtime), `facilitators`, `sessions`
-- **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `documentation_write_limits`, `scheduled_tasks`
+- **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `documentation_write_limits`, `scheduled_tasks`, `course_repo_conversion_jobs` (async legacy-folder→GitHub-repo conversion queue)
 
 ### Directory Structure
 
@@ -223,7 +224,7 @@ People assigned to teams via `people.Role` → `teams.id`. The `teams.level3_bra
 
 Templated emails sent via CHES (Common Hosted Email Service). Key functions: `triggerEmailEvent()` for inline sends, `queueEmail()` for async delivery with retry.
 
-- **Templates**: 31 seeded in `schema.sql`, editable via `/settings/email-notifications.php?tab=templates`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
+- **Templates**: 36 seeded in `schema.sql`, editable via `/settings/email-notifications.php?tab=templates`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `course.repo.converted`, `course.repo.conversion_failed`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
 - **Queue**: `tools/process_email_queue.php` processes pending emails, retries up to 3 times, respects CHES rate limits (30/min)
 - **Daily digest**: Opted-in recipients (`people.email_notification_mode = 'daily_digest'`) receive one bundled email per day. `triggerEmailEvent()` stages eligible items into `notification_digest_items` instead of `email_queue`; `tools/process_daily_notification_digests.php` (registered in the scheduler, runs every minute) bundles each person's pending items into one `email_queue` row when the clock matches `app_settings.digest_send_time` (default `16:30`). Template opt-in via `email_templates.allow_daily_digest`.
 - **Config**: One settings hub at `/settings/email-notifications.php` (super only) with tabs for CHES credentials, test redirect, daily digest, templates, and the email log.
@@ -270,6 +271,7 @@ Existing service files and their scope:
 | `includes/course_service.php` | Course notes, links, team members (CRUD + ownership) |
 | `includes/class_service.php` | Service requests, class notes, facilitator/assigned lists |
 | `includes/course_edit_service.php` | Course form validation (`validateCourseForm`) and persistence (`saveCourse`) |
+| `includes/course_publish_service.php` | Course repo publishing — download/extract GitHub repo zip, deploy to private/public publish dirs, publish/unpublish state |
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
 | `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |

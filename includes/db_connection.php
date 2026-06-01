@@ -31,6 +31,12 @@ try {
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $db->exec('PRAGMA foreign_keys = ON');
     $db->exec('PRAGMA journal_mode = WAL');
+    // Wait (rather than fail instantly with SQLITE_BUSY "database is locked")
+    // when another connection briefly holds the write lock. WAL still allows
+    // only one writer at a time, so without this a concurrent write — a backup,
+    // the scheduler, an audit-trigger write from another request — makes this
+    // connection error out immediately. 5s covers the common brief contention.
+    $db->exec('PRAGMA busy_timeout = 5000');
 } catch (PDOException $e) {
     app_log('error', 'Database connection failed', ['error' => $e->getMessage()]);
     if (php_sapi_name() === 'cli') {

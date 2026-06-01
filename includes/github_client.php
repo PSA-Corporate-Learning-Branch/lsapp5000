@@ -262,6 +262,86 @@ function parseGitHubRepoUrl(string $url): ?array
 }
 
 /**
+ * Stream a repo zipball (the GitHub /zipball endpoint) straight to $destPath
+ * without ever holding the archive in memory.
+ *
+ * A converted legacy-content repo can be hundreds of MB; loading the whole
+ * archive into a PHP string would blow the web request's memory_limit, so the
+ * curl response is written directly to a file via CURLOPT_FILE. The zipball
+ * endpoint 302-redirects to codeload, so redirects are followed. Honours the
+ * test HTTP hook (which returns raw bytes, not JSON) by writing those bytes to
+ * the file, so callers behave identically in tests and production.
+ *
+ * @param string      $owner    Repository owner (org or user)
+ * @param string      $repo     Repository name
+ * @param string      $destPath Local file path to write the zip to
+ * @param string|null $ref      Branch/tag/sha, or null for the default branch
+ * @return bool True on success (file written), false otherwise.
+ */
+function githubDownloadRepoZipToFile(string $owner, string $repo, string $destPath, ?string $ref = null): bool
+{
+    githubLoadHttpHookFromEnvIfNeeded();
+    $hookInstalled = isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook']);
+
+    $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
+    if (!$config) {
+        return false;
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/zipball';
+    if ($ref !== null && $ref !== '') {
+        $endpoint .= '/' . rawurlencode($ref);
+    }
+    $url = 'https://api.github.com' . $endpoint;
+    $headers = [
+        'Authorization: Bearer ' . $config['token'],
+        'Accept: application/vnd.github+json',
+        'X-GitHub-Api-Version: 2022-11-28',
+        'User-Agent: LSApp/1.0',
+    ];
+
+    // Test hook returns the bytes in-process; write them to the file so callers
+    // are identical in tests and production.
+    if ($hookInstalled) {
+        $result = ($GLOBALS['__github_http_hook'])('GET', $url, $headers, null);
+        $status = (int)($result['status'] ?? 0);
+        $body = $result['body'] ?? false;
+        $curlErr = (int)($result['curl_errno'] ?? 0);
+        if ($curlErr !== 0 || !is_string($body) || $status < 200 || $status >= 300) {
+            app_log('error', "GitHub zipball download failed for $owner/$repo", ['status' => $status]);
+            return false;
+        }
+        return file_put_contents($destPath, $body) !== false;
+    }
+
+    $fh = @fopen($destPath, 'wb');
+    if ($fh === false) {
+        app_log('error', "GitHub zipball download: cannot open $destPath for writing");
+        return false;
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_FILE => $fh,            // stream response straight to disk
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_FOLLOWLOCATION => true, // GitHub 302s to codeload
+        CURLOPT_MAXREDIRS => 5,
+        CURLOPT_TIMEOUT => 600,         // large repos over a slow link
+    ]);
+    $ok = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_errno($ch);
+    curl_close($ch);
+    fclose($fh);
+
+    if ($ok === false || $curlErr !== 0 || $status < 200 || $status >= 300) {
+        app_log('error', "GitHub zipball stream download failed for $owner/$repo", ['status' => $status, 'curl_errno' => $curlErr]);
+        @unlink($destPath);
+        return false;
+    }
+    return true;
+}
+
+/**
  * Make an authenticated POST or PATCH request to the GitHub REST API.
  *
  * @param string $endpoint e.g. '/repos/owner/repo/issues'
@@ -899,4 +979,224 @@ function reopenGitHubIssue(string $owner, string $repo, int $issueNumber): array
     }
 
     return ['ok' => true, 'data' => $result['data']];
+}
+
+/* ------------------------------------------------------------------ */
+/* Git Data API — create a new repo and push an initial commit.        */
+/*                                                                     */
+/* Used by the "convert legacy content folder to GitHub repo" feature  */
+/* (course_repo_convert_service.php): create an empty repo, then build  */
+/* the first commit out of blob -> tree -> commit -> ref. All return    */
+/* the same structured envelope as the file-content helpers above.     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Create a new repository inside an organization.
+ *
+ * @return array Success: ['ok'=>true,'data'=>['full_name'=>string,'html_url'=>string,'default_branch'=>string,'owner'=>string]]
+ *               Failure: structured error envelope
+ */
+function githubCreateOrgRepo(
+    string $org,
+    string $name,
+    ?string $description = null,
+    bool $private = true,
+    bool $autoInit = false
+): array {
+    if ($org === '' || $name === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Org and repo name are both required.',
+            'github_response' => null,
+        ];
+    }
+
+    $body = [
+        'name' => $name,
+        'private' => $private,
+        'auto_init' => $autoInit,
+    ];
+    if ($description !== null && $description !== '') {
+        $body['description'] = $description;
+    }
+
+    $raw = githubApiRequestRaw('POST', '/orgs/' . urlencode($org) . '/repos', $body);
+    if ($raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return [
+            'ok' => true,
+            'data' => [
+                'full_name' => (string)($resp['full_name'] ?? ''),
+                'html_url' => (string)($resp['html_url'] ?? ''),
+                'default_branch' => (string)($resp['default_branch'] ?? 'main'),
+                'owner' => (string)($resp['owner']['login'] ?? $org),
+            ],
+        ];
+    }
+
+    return githubFailureEnvelope($raw, 'Create repo ' . $name . ' failed');
+}
+
+/**
+ * Create a blob (file content) in a repo. Content must be base64-encoded.
+ *
+ * @return array Success: ['ok'=>true,'data'=>['sha'=>string]]
+ */
+function githubCreateBlob(string $owner, string $repo, string $contentBase64): array
+{
+    if ($owner === '' || $repo === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner and repo are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/git/blobs';
+    $raw = githubApiRequestRaw('POST', $endpoint, [
+        'content' => $contentBase64,
+        'encoding' => 'base64',
+    ]);
+    if ($raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return ['ok' => true, 'data' => ['sha' => (string)($resp['sha'] ?? '')]];
+    }
+
+    return githubFailureEnvelope($raw, 'Create blob failed');
+}
+
+/**
+ * Create a tree from a list of entries. Each entry:
+ *   ['path'=>string,'mode'=>'100644','type'=>'blob','sha'=>string]
+ *
+ * @param array<int,array{path:string,mode:string,type:string,sha:string}> $entries
+ * @return array Success: ['ok'=>true,'data'=>['sha'=>string]]
+ */
+function githubCreateTree(string $owner, string $repo, array $entries): array
+{
+    if ($owner === '' || $repo === '' || $entries === []) {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, and at least one tree entry are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/git/trees';
+    $raw = githubApiRequestRaw('POST', $endpoint, ['tree' => array_values($entries)]);
+    if ($raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return ['ok' => true, 'data' => ['sha' => (string)($resp['sha'] ?? '')]];
+    }
+
+    return githubFailureEnvelope($raw, 'Create tree failed');
+}
+
+/**
+ * Create a commit pointing at a tree. Parents may be empty for a root commit.
+ *
+ * @param array<int,string> $parents
+ * @return array Success: ['ok'=>true,'data'=>['sha'=>string]]
+ */
+function githubCreateCommit(string $owner, string $repo, string $message, string $treeSha, array $parents = []): array
+{
+    if ($owner === '' || $repo === '' || $message === '' || $treeSha === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, message, and tree are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/git/commits';
+    $raw = githubApiRequestRaw('POST', $endpoint, [
+        'message' => $message,
+        'tree' => $treeSha,
+        'parents' => array_values($parents),
+    ]);
+    if ($raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return ['ok' => true, 'data' => ['sha' => (string)($resp['sha'] ?? '')]];
+    }
+
+    return githubFailureEnvelope($raw, 'Create commit failed');
+}
+
+/**
+ * Create a git ref (e.g. 'refs/heads/main') pointing at a commit SHA.
+ *
+ * @return array Success: ['ok'=>true,'data'=>['ref'=>string]]
+ */
+function githubCreateRef(string $owner, string $repo, string $ref, string $sha): array
+{
+    if ($owner === '' || $repo === '' || $ref === '' || $sha === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, ref, and sha are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/git/refs';
+    $raw = githubApiRequestRaw('POST', $endpoint, ['ref' => $ref, 'sha' => $sha]);
+    if ($raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return ['ok' => true, 'data' => ['ref' => (string)($resp['ref'] ?? $ref)]];
+    }
+
+    return githubFailureEnvelope($raw, 'Create ref failed');
+}
+
+/**
+ * Move an existing git ref to a commit SHA. `$ref` is the full ref
+ * (e.g. 'refs/heads/main'); the leading 'refs/' is stripped for the endpoint.
+ * `$force` allows a non-fast-forward update (e.g. pointing the default branch
+ * at a fresh root commit).
+ *
+ * @return array Success: ['ok'=>true,'data'=>['ref'=>string]]
+ */
+function githubUpdateRef(string $owner, string $repo, string $ref, string $sha, bool $force = false): array
+{
+    if ($owner === '' || $repo === '' || $ref === '' || $sha === '') {
+        return [
+            'ok' => false,
+            'error' => 'invalid_argument',
+            'http_status' => null,
+            'message' => 'Owner, repo, ref, and sha are required.',
+            'github_response' => null,
+        ];
+    }
+
+    $refPath = preg_replace('#^refs/#', '', $ref);
+    $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo) . '/git/refs/' . $refPath;
+    $raw = githubApiRequestRaw('PATCH', $endpoint, ['sha' => $sha, 'force' => $force]);
+    if ($raw['status'] === 200 || $raw['status'] === 201) {
+        $resp = is_array($raw['body']) ? $raw['body'] : [];
+        return ['ok' => true, 'data' => ['ref' => (string)($resp['ref'] ?? $ref)]];
+    }
+
+    return githubFailureEnvelope($raw, 'Update ref failed');
+}
+
+/**
+ * Whether a repo already exists in the org. A transport error returns false
+ * (callers should treat creation as best-effort and surface the API error).
+ */
+function githubRepoExists(string $owner, string $repo): bool
+{
+    if ($owner === '' || $repo === '') {
+        return false;
+    }
+    $raw = githubApiRequestRaw('GET', '/repos/' . urlencode($owner) . '/' . urlencode($repo));
+    return (int)($raw['status'] ?? 0) === 200;
 }

@@ -41,8 +41,9 @@ composer ci                  # The whole bundle (~6–8 min cold)
 | **Static Analysis** (`static-analysis.yml`) | Push to `main`, manual | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | Push to `main`, manual | PHP CodeSniffer PSR-12 validation |
 | **Security** (`security.yml`) | Push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
-| **Lighthouse** (`lighthouse.yml`) | Push to `main` (UI file changes), manual | Lighthouse accessibility audit on seeded UI routes (100% threshold) |
-| **axe-core** (`axe.yml`) | Push to `main` (UI file changes), manual | WCAG 2.1 AA compliance in both light and dark color modes |
+| **axe-core** (`axe.yml`) | Push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes (`target-size` reported as advisory). Reusable via `workflow_call`. |
+| **Lighthouse** (`lighthouse.yml`) | Manual | Lighthouse accessibility audit (standalone). Superseded by axe-core as the a11y gate — Lighthouse's accessibility category is a subset of axe-core's ruleset — and intentionally **not** bundled into CI (full). |
+| **CI (full)** (`ci.yml`) | Manual (`workflow_dispatch`) | One-click full sweep: runs the entire `composer ci` gate (lint + PHPStan + security + audit-trigger check + tests) **and** the axe-core audit in parallel, without needing a push to trigger it. |
 | **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures page screenshots for documentation |
 
 Each workflow has `concurrency.cancel-in-progress: true` keyed on workflow +
@@ -101,22 +102,63 @@ The security scan (`scripts/security-scan.php`) checks for:
 
 ### Accessibility Testing
 
+axe-core (`scripts/axe-audit.js`) is the accessibility gate. See the [Accessibility Testing Assessment](../assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md) for the wider strategy and roadmap.
+
 ```bash
-npm run axe                  # axe-core WCAG 2.1 AA audit (light + dark mode)
-npm run lighthouse           # Lighthouse accessibility audit
+npm run axe                            # full audit (all routes, all 3 modes)
+npm run axe -- --pages "Dashboard"     # filter by page name/path substring
 ```
 
-Both require the dev server running at `localhost:8383`. They test 84 seeded UI routes using test data seeded by `scripts/seed-lighthouse-data.php`.
+Requires the dev server running at `localhost:8383` (or set `AXE_BASE_URL`/`AXE_BASE_PATH`). The audit uses test data seeded by `scripts/seed-lighthouse-data.php`.
 
-**axe-core** (`scripts/axe-audit.js`):
-- Tests every seeded page in both light and dark color modes (168 total checks)
-- Reports WCAG 2.1 AA violations with element selectors and contrast ratios
-- CI threshold: zero violations
+**What's scanned**
+- **Routes:** the page list is defined in `scripts/a11y-pages.js` (currently 137 routes — every browse/detail/edit page, tab variant, and sub-app). Each entry is `{ path, name, basePath? }`; an optional `skipReason` marks a route as a deliberate skip.
+- **Modes:** every route is audited in **three** browser contexts — `light`, `dark`, and `forced-colors` (Windows High Contrast, via Playwright `forcedColors: 'active'`). That's 137 × 3 ≈ 411 page checks. The mode list and their context options live in `COLOR_MODES` / `contextOptionsForMode()` in `scripts/axe-audit.js`.
+- **Ruleset / standard:** WCAG 2.2 AA + best-practice, via the axe tags `['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa','best-practice']` (see the `.withTags(...)` call in `axe-audit.js`).
+- **Excluded regions:** on LearningHUB pages (`basePath '/learninghub'`) the shared production-matching brand chrome — `.navbar` and `#bcgovfoot` (`LEARNINGHUB_CHROME` in `axe-audit.js`) — is excluded. Its gov-yellow-on-gov-blue branding is accessible (~4.83:1) but axe misattributes the background as white and false-positives on contrast in dark mode. The exclusion is scoped to hub pages, so the main app's navbar is still audited.
 
-**Lighthouse** (`scripts/lighthouse-audit.js`):
-- Audits accessibility score on each page
-- CI threshold: 100% accessibility score
-- Reports are saved to `reports/` directory
+**Gating vs. advisory**
+- **Gating:** any non-advisory violation fails the build (CI threshold: zero gating violations). The run reports each with element selectors, impact, and (for contrast) ratios.
+- **Coverage-integrity gate:** a page that returns HTTP 403/500 at runtime (an **unexpected skip** — broken fixture or regressed auth) or throws (nav timeout/crash) is **gating**. Without this, a silently-dropped page would shrink coverage while the run still reported "all passed". **Deliberate** skips are exempt: mark them with a `skipReason` on the entry in `scripts/a11y-pages.js` (the run prints `SKIP (declared)` and `axe-results.json` records `expectedSkip: true`). Anything skipped at runtime without a declared reason fails — fix the fixture/route or declare the skip.
+- **Advisory (reported, not gating):** rules in the `ADVISORY_RULES` set in `axe-audit.js` are counted and printed but do **not** fail the build. **The set is currently empty — every axe violation gates.** `target-size` (WCAG 2.2 SC 2.5.8) was advisory while we assessed it, but the audit reports **zero** target-size violations across all routes/modes (the small Bootstrap controls either clear 24px or meet the SC's spacing exception, which axe-core 4.11 applies correctly), so it was **promoted to gating** (2026-05-31), completing automatable WCAG 2.2 AA coverage. Caveat: the audit only exercises the 1280×720 desktop viewport, so target size is enforced at desktop widths, not narrow/mobile. To park a future rule as advisory, add its id back to `ADVISORY_RULES`.
+
+**Output:** results are written to `reports/axe-results.json`, including per-result `violationCount` / `advisoryCount` and top-level `totalViolations` / `totalAdvisory` / `advisoryRules`.
+
+#### Keyboard & focus-management audit
+
+axe observes the **static DOM** and is blind to the *operational* half of accessibility. `scripts/keyboard-audit.js` (`npm run keyboard`) is the companion that drives a real Chromium with the keyboard and asserts on `document.activeElement` and the accessibility tree:
+
+```bash
+npm run keyboard                       # representative page set (no --pages filter)
+```
+
+It runs in the **same** `axe.yml` job (reusing the seeded server + `AXE_BASE_URL`/`AXE_BASE_PATH`), so it flows into **CI (full)** alongside axe and `composer ci`. Locally it's part of `./scripts/run-a11y-local.sh` (`both`/`keyboard` modes).
+
+- **Pages:** a representative slice (not all 137) in `scripts/keyboard-pages.js` — table+filter pages, detail pages, forms, the htmx tab/partial-swap flows, a Bootstrap modal, and the navbar dropdown. Keyboard tests are ~10× slower than axe's static scan, so coverage is by interaction *shape*, not exhaustive routes.
+- **Checks (gating):** per page — every tab-stop shows a **rendered** focus ring (outline/box-shadow, not merely a `:focus-visible` match); no positive `tabindex`; no keyboard trap; the skip link moves focus into `<main>`; key landmarks/controls have roles + non-empty accessible names. Targeted — focus survives htmx `hx-swap`; the swap is **announced** to AT (WCAG 4.1.3, see below); modals trap + restore focus; the navbar dropdown is keyboard-operable.
+- **Status-message announcements (WCAG 4.1.3):** htmx swaps content without a page load, so a screen-reader user isn't told what changed. A single persistent polite live region — `<div id="a11y-live" role="status" aria-live="polite" class="visually-hidden">` in `includes/footer.php` — is updated **out-of-band** by `htmxAnnounce()` (`includes/helpers.php`): each tab/partial swap response carries an `hx-swap-oob="innerHTML:#a11y-live"` element with a context message (e.g. "Showing past classes."). htmx-native, zero JS. The `htmx-status-announced` harness check drives a swap and asserts the region carries non-empty text in a live role.
+- **Native-control caveats handled in the harness:** native multi-part inputs (date/time/number) are exempt from the trap heuristic (legitimate internal Tab stops); rich-text widgets (EasyMDE/CodeMirror) are credited via their focused container ring (`.CodeMirror-focused`), since they route focus to a ring-less proxy input.
+- **Output:** `reports/keyboard-results.json` (per-page checks + gating-failure count).
+
+#### Pa11y — second engine (advisory)
+
+Automated a11y engines have famously poor inter-rater agreement — each catches issues the others miss. `scripts/pa11y-audit.js` (`npm run pa11y`) runs **Pa11y's HTML CodeSniffer** runner (`WCAG2AA`), a genuinely different ruleset from axe, over the same routes.
+
+```bash
+npm run pa11y                          # advisory; PA11Y_GATING=1 to make it gate
+```
+
+- **Advisory, non-gating by default.** HTML CodeSniffer reports `error`/`warning`/`notice`; it overlaps axe and carries real false-positives, so the run **reports** to `reports/pa11y-results.json` and never fails the build (set `PA11Y_GATING=1` to flip it once the error set is triaged to zero). It runs in `axe.yml` with `continue-on-error: true`, and in `run-a11y-local.sh` (`both`/`pa11y`).
+- **Browser:** reuses Playwright's already-installed Chromium via `executablePath` (no second browser download), falling back to puppeteer's bundled Chrome.
+- **What it surfaced & triage (baseline 366 errors → 82):** the inter-rater thesis held — the baseline run flagged a genuine mix axe passed.
+  - **Fixed (271, real):** form controls relying on `placeholder` with no `<label>`/`aria-label` (`F68`, `H91.*.Name`). axe skipped them because they sit in collapsed `<details>`/modals (hidden); HTML CodeSniffer flags them regardless. Given proper `aria-label`s across `course.php`, the change-request link forms, and a handful of other inline controls — a real WCAG 1.3.1/4.1.2 win.
+  - **Suppressed (13, false-positive):** `H32.2` "no submit button" — verified every flagged form has a `<button type="submit">` or is a single-input form (valid implicit Enter-submission). In `IGNORE_CODES` with justification.
+  - **`G18` contrast (82 → 0):** the high-value find. **Pa11y runs in dark mode** (puppeteer's default `prefers-color-scheme`), so it caught real **dark-mode** contrast failures axe passed in every mode: `text-danger` required asterisks (#dc3545 = 3.41:1 on the dark body), `text-success` "$" markers, a `bg-info` badge (1.96:1), `text-primary` calendar day numbers, and the dashboard's `opacity-50` "muted" closed-classes (opacity defeats both engines' colour math). Fixed at the source — `.text-danger` darkened per-mode in `basic.css` (and mirrored in `learninghub/style.css`, which doesn't load it), `-emphasis`/`-subtle` variants for the badges/markers, and the dashboard opacity removed (line-through + status badge already convey "closed"). The ~54 EasyMDE toolbar `<i class="separator">` findings were verified false-positives (decorative `color: transparent` dividers) and the toolbar is hidden via `EASYMDE_TOOLBAR`.
+  This is exactly why it's advisory: the report is a triage queue, not a gate. Verified false-positives go in `IGNORE_CODES` / `hideElements` with justification; real findings get fixed. **Lesson:** because Pa11y renders dark, it's a useful complement to axe's explicit light/dark/forced passes — keep it dark.
+
+This is the automated layer of the broader strategy; the human half is the [manual accessibility test plan](manual-accessibility-test-plan.md).
+
+> **Lighthouse** (`scripts/lighthouse-audit.js`, `npm run lighthouse`) still exists as a standalone tool but is no longer part of the gate: its accessibility-only configuration is a subset of what axe-core already checks. Don't add it back to CI (full).
 
 ### Screenshots
 
@@ -130,24 +172,32 @@ Pages with long content use `maxHeight: 2000` to cap screenshot size. The script
 
 ## Test Data
 
-The accessibility and screenshot tools use seeded test data created by `scripts/seed-lighthouse-data.php`. This script creates a temporary test database with:
+The accessibility and screenshot tools use seeded test data created by `scripts/seed-lighthouse-data.php`. It builds the main DB from `database/schema.sql` (registering the audit SQL functions) and three secondary DBs from inline `CREATE TABLE`s, then seeds:
 - Sample courses, classes, venues, people, and teams
 - Change requests with comments and timeline entries
+- Scheduling: term `id=4`, a standalone class (`id=1`) and a 3-session series (`SER-TEST-001`)
+- A documentation doc (`docs/test-guide.md`) and `documentation_write_mode=direct-to-main`
 - Content inventory records
-- Newsletter and survey secondary databases
+- Newsletter and survey secondary DBs (including an `email_queue` table and a valid `reconfirm_token` for the confirm page)
 - Resource reviews, page feedback threads, and saved queries
 
-The seeded data uses predictable IDs (`FCON`, `CLS-001`, `jmoreau`, `CHG-TEST-001`, `RR-001`) that the audit scripts reference.
+The seeded data uses predictable IDs the audit references: `FCON`, `CLS-001`, `jmoreau`, `CHG-TEST-001`, `RR-001`, scheduling term `4` / class `1` / series `SER-TEST-001`, newsletter / survey / campaign `1`.
+
+**Auth in CI:** `scripts/ci_router.php` injects `REMOTE_USER`. It authenticates as `IDIR\lighthouse-user` (a seeded **super** user, which is why admin/super pages render) — except for the `/onboarding.php` route, where it presents an unknown IDIR so the onboarding access-request form renders instead of redirecting an already-onboarded user.
+
+> **Secondary-DB schema drift:** the three secondary DBs are built from **inline** `CREATE TABLE`s in the seed, not from a schema file, so they can fall behind production. When a newsletter/survey/content-inventory page reads a column or table the seed doesn't create, the page fatals. Keep these inline definitions in sync with the production migrations under `tools/`.
 
 ## Adding New Pages to Audits
 
 When adding a new page to the application:
 
-1. Add it to `scripts/a11y-pages.js`
-2. Add it to `scripts/capture-screenshots.js` for documentation screenshots
-3. If the page needs test data, add fixtures to `scripts/seed-lighthouse-data.php`
-4. Choose an appropriate `waitFor` selector (`.card`, `.container-fluid`, `form`, etc.)
-5. For long pages, add `maxHeight: 2000` to prevent oversized screenshots
+1. Add it to `scripts/a11y-pages.js` (`{ path, name, basePath? }`).
+2. Add it to `scripts/capture-screenshots.js` for documentation screenshots.
+3. If the page needs test data, add fixtures to `scripts/seed-lighthouse-data.php`.
+4. Choose an appropriate `waitFor` selector (`.card`, `.container-fluid`, `form`, etc.).
+5. For long pages, add `maxHeight: 2000` to prevent oversized screenshots.
+
+**Verify rendering, not just status.** The PHP built-in server returns HTTP **200 even on a PHP fatal** (the error is in the body), so a 200 does not prove a page rendered. Confirm a new route by checking the server's stderr log for `Fatal error` / `Uncaught`, or by running the actual axe audit (`npm run axe -- --pages "<name>"`) and confirming it isn't silently failing. Pages that return 403/500 are recorded as a skip — watch the run's skip count so missing fixtures don't quietly drop coverage.
 
 ## Why Local-First CI
 

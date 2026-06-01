@@ -158,6 +158,7 @@ php tools/migrate_contractor_org.php
 php tools/migrate_course_team_roles.php
 php tools/migrate_links.php
 php tools/migrate_role_level.php
+php tools/migrate_course_repo_publish.php   # course GitHub repo publishing (see section 8)
 
 # Separate databases
 php tools/migrate_newsletter_db.php
@@ -190,7 +191,104 @@ The `/openaccess/` virtual directory must allow anonymous access — it serves p
 
 ---
 
-## 8. Content Inventory Initial Import
+## 8. Course Repo Publishing (GitHub course sites)
+
+> Feature guide: [Course Repo Publishing](../guides/course-repo-publishing.md)
+> (admin workflow, internals, troubleshooting). This section covers the
+> production hosting setup only.
+
+The course publish service deploys a course's GitHub repo contents to a data
+folder **below web root**, then each host serves it through a directory junction.
+Content is never cloned directly into a web-served folder.
+
+### 8.1 Filesystem layout
+
+`COURSES_PUBLISH_DIR` defaults to `<STORAGE_DIR>\courses\` (no override needed if
+`STORAGE_DIR` is set). Two siblings hold the deployed content:
+
+```
+<STORAGE_DIR>\courses\
+  ├─ private\<repo-slug>\    served by the IDIR-protected (Intranet) host
+  └─ public\<repo-slug>\     served by the public (NonSSO) host
+```
+
+The publish service creates `private/`, `public/`, and per-slug folders
+automatically (recursive `mkdir`) on first publish, but create the two parents
+up front so the junctions below have real targets:
+
+```powershell
+New-Item -ItemType Directory -Force -Path `
+  "E:\WebSites\keplerlms-data\storage\courses\private", `
+  "E:\WebSites\keplerlms-data\storage\courses\public"
+```
+
+### 8.2 Configuration
+
+Set these (env var or `config.local.php` — env var preferred, see
+[windows-environment-config.md](windows-environment-config.md)):
+
+| Key | Purpose | Notes |
+|-----|---------|-------|
+| `STORAGE_DIR` | Drives `COURSES_PUBLISH_DIR` | Required; already set for the rest of the app |
+| `COURSES_PRIVATE_URL` | Base URL of the IDIR host's `/courses` | Optional — falls back to `APP_BASE_PATH . '/courses'` (same host) when empty |
+| `COURSES_PUBLIC_URL` | Base URL of the public host's `/courses` | **Required for public publishing** — no fallback; when empty, public course-site links are not rendered |
+
+Neither URL has a trailing slash. The private side works with `COURSES_PRIVATE_URL`
+unset **only if** the app is served at the site root (`APP_BASE_PATH = ''`) so the
+fallback `/courses/...` resolves through the junction below; if the app is served
+under a path (e.g. `/lsapp`), set `COURSES_PRIVATE_URL` explicitly.
+
+### 8.3 Create the host junctions
+
+Each host's `wwwroot\courses` is a directory junction to the matching subdir.
+Junctions (not symlinks) are used because the link and target are on the same
+volume (`E:`), so no symlink privilege is required.
+
+```powershell
+# Intranet / IDIR-protected host  ->  private content
+# (remove any existing wwwroot\courses first; New-Item fails if it exists)
+New-Item -ItemType Junction `
+  -Path   "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\courses" `
+  -Target "E:\WebSites\keplerlms-data\storage\courses\private"
+
+# Public / NonSSO host  ->  public content
+New-Item -ItemType Junction `
+  -Path   "E:\WebSites\NonSSOLearning\courses" `
+  -Target "E:\WebSites\keplerlms-data\storage\courses\public"
+```
+
+cmd equivalent: `mklink /J "<link>" "<target>"`.
+
+> ⚠️ Point each junction at the `private`/`public` **subdir**, never at the
+> storage root — linking `wwwroot\courses` to `<STORAGE_DIR>` would expose the
+> SQLite databases, logs, and encryption-key file over the web.
+
+### 8.4 Verify
+
+```powershell
+Get-Item "E:\WebSites\Prod\BCPSA\Intranet\wwwroot\courses" | Select-Object LinkType, Target
+# from the app root, with the production PHP:
+& "E:\php-8.3.30\php-cgi.exe" -r "require 'includes/config.php'; echo COURSES_PUBLISH_DIR, PHP_EOL, COURSES_PRIVATE_URL, PHP_EOL, COURSES_PUBLIC_URL;"
+```
+
+Then open a published course's **"Course site"** link and confirm it lands on the
+content. (The migrations in section 6 — `migrate_course_repo_publish.php` and
+`migrate_course_repo_conversions.php` — add the `repo_publish_target` /
+`repo_published_at` / `repo_published_ref` columns, the
+`course_repo_conversion_jobs` queue table, the `course_repo_conversion`
+scheduled task, and the two `course.repo.*` email templates this feature needs.)
+
+For the **Convert to GitHub repo** action (legacy folder → new repo), the GitHub
+token at **Settings → GitHub API** also needs **Administration: Read and write**
+(repo creation) on top of the **Contents: Read and write** the publish flow uses,
+and `git` must be reachable by the service account (set
+`COURSES_CONVERT_GIT_BINARY` in `config.local.php` if it isn't on PATH). See the
+[Course Repo Publishing guide](../guides/course-repo-publishing.md) for the full
+permission matrix.
+
+---
+
+## 9. Content Inventory Initial Import
 
 Import the file inventories from PowerShell-generated CSVs:
 
@@ -219,7 +317,7 @@ Get-ChildItem -Path "E:\WebSites\NonSSOLearning" -Recurse -File |
 
 ---
 
-## 9. Standalone Scanner Deployment (NonSSO Server)
+## 10. Standalone Scanner Deployment (NonSSO Server)
 
 For the public/NonSSO folder, deploy the standalone scanner alongside the content:
 
@@ -242,7 +340,7 @@ The standalone scanner has no dependency on the app's includes — it connects d
 
 ---
 
-## 10. Scheduled Tasks (Windows Task Scheduler)
+## 11. Scheduled Tasks (Windows Task Scheduler)
 
 Create these scheduled tasks. All output to log files in `D:\inetpub\data\lsapp\sync\logs\`.
 
@@ -312,7 +410,7 @@ Emails superusers about open change requests with no assignee.
 
 ---
 
-## 11. Post-Deployment Verification
+## 12. Post-Deployment Verification
 
 1. **Access the app** at `/lsapp/` — should show the dashboard after IDIR login
 2. **Check sub-apps**: `/learninghub/`, `/resource-review/`
@@ -328,7 +426,7 @@ Emails superusers about open change requests with no assignee.
 
 ---
 
-## 12. Ongoing Operations
+## 13. Ongoing Operations
 
 - **Database backups**: Schedule regular copies of `course_management.db`, `newsletters.db`, and `content_inventory.db`
 - **Log rotation**: Logs in `sync/logs/` grow indefinitely — set up periodic archival

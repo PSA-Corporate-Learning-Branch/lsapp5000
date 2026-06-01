@@ -902,12 +902,12 @@ include __DIR__ . '/../includes/header.php';
                                         <div class="link-group mb-2">
                                             <div class="row">
                                                 <div class="col-md-6">
-                                                    <input type="url" class="form-control" name="hyperlinks[]"
+                                                    <input type="url" class="form-control" name="hyperlinks[]" aria-label="Link URL"
                                                            value="<?= htmlspecialchars($link) ?>" placeholder="https://example.com">
                                                 </div>
                                                 <div class="col-md-6">
                                                     <div class="input-group">
-                                                        <input type="text" class="form-control" name="descriptions[]"
+                                                        <input type="text" class="form-control" name="descriptions[]" aria-label="Link description"
                                                                value="<?= htmlspecialchars($descs[$i] ?? '') ?>" placeholder="Link description">
                                                         <button type="button" class="btn btn-outline-danger" onclick="removeLink(this)">Remove</button>
                                                     </div>
@@ -956,7 +956,7 @@ include __DIR__ . '/../includes/header.php';
                     var container = document.getElementById('links-container');
                     var linkGroup = document.createElement('div');
                     linkGroup.className = 'link-group mb-2';
-                    linkGroup.innerHTML = '<div class="row"><div class="col-md-6"><input type="url" class="form-control" name="hyperlinks[]" placeholder="https://example.com"></div><div class="col-md-6"><div class="input-group"><input type="text" class="form-control" name="descriptions[]" placeholder="Link description"><button type="button" class="btn btn-outline-danger" onclick="removeLink(this)">Remove</button></div></div></div>';
+                    linkGroup.innerHTML = '<div class="row"><div class="col-md-6"><input type="url" class="form-control" name="hyperlinks[]" aria-label="Link URL" placeholder="https://example.com"></div><div class="col-md-6"><div class="input-group"><input type="text" class="form-control" name="descriptions[]" aria-label="Link description" placeholder="Link description"><button type="button" class="btn btn-outline-danger" onclick="removeLink(this)">Remove</button></div></div></div>';
                     container.appendChild(linkGroup);
                 }
                 function removeLink(button) {

@@ -132,6 +132,29 @@ if (!defined('OPEN_ACCESS_PUBLIC_URL')) {
 }
 
 /**
+ * COURSES_PRIVATE_URL / COURSES_PUBLIC_URL: base URLs where published course
+ * repos are served. The private (IDIR-protected) and public hosts each symlink
+ * their /courses/ path at COURSES_PUBLISH_DIR's private/ and public/ subdirs.
+ *
+ * Set via the COURSES_PRIVATE_URL / COURSES_PUBLIC_URL environment variables in
+ * production (e.g. the IIS FastCGI environment collection), or override in
+ * config.local.php, e.g.:
+ *   define('COURSES_PRIVATE_URL', 'https://gww.bcpublicservice.gov.bc.ca/courses');
+ *   define('COURSES_PUBLIC_URL',  'https://learn.bcpublicservice.gov.bc.ca/courses');
+ *
+ * Left empty in dev; the dev router serves the private side under the app's
+ * own /courses/ path. Must NOT have a trailing slash.
+ */
+if (!defined('COURSES_PRIVATE_URL')) {
+    $envCoursesPrivateUrl = getenv('COURSES_PRIVATE_URL');
+    define('COURSES_PRIVATE_URL', $envCoursesPrivateUrl ? rtrim($envCoursesPrivateUrl, '/') : '');
+}
+if (!defined('COURSES_PUBLIC_URL')) {
+    $envCoursesPublicUrl = getenv('COURSES_PUBLIC_URL');
+    define('COURSES_PUBLIC_URL', $envCoursesPublicUrl ? rtrim($envCoursesPublicUrl, '/') : '');
+}
+
+/**
  * PHP_CLI: Path to the CLI php binary, used when exec()-ing scripts.
  *
  * Defaults to PHP_BINARY, which works when the web server runs php.exe.
@@ -246,6 +269,55 @@ if (!defined('UPLOADS_DIR')) {
  */
 if (!defined('PUBLISH_DIR')) {
     define('PUBLISH_DIR', normalizePath(STORAGE_DIR . 'publish' . DIRECTORY_SEPARATOR));
+}
+
+/**
+ * COURSES_PUBLISH_DIR: Filesystem directory where course GitHub repo contents
+ * are deployed by the course publish service.
+ *
+ * Content is never cloned into a web-served folder directly. It is extracted
+ * into this data folder (below web root) under two siblings:
+ *   <COURSES_PUBLISH_DIR>private/<repo-slug>/   (IDIR-protected host)
+ *   <COURSES_PUBLISH_DIR>public/<repo-slug>/    (public host)
+ *
+ * In production, override in config.local.php to the data directory that the
+ * two host symlinks point at, e.g.:
+ *   define('COURSES_PUBLISH_DIR', 'E:/WebSites/lsapp-data/courses/');
+ * Then symlink each host's /courses/ at the matching subdir:
+ *   gww   .../courses/ -> <COURSES_PUBLISH_DIR>private/
+ *   learn .../courses/ -> <COURSES_PUBLISH_DIR>public/
+ *
+ * Must end with a trailing directory separator.
+ */
+if (!defined('COURSES_PUBLISH_DIR')) {
+    define('COURSES_PUBLISH_DIR', normalizePath(STORAGE_DIR . 'courses' . DIRECTORY_SEPARATOR));
+}
+
+/**
+ * Guard rails for "Convert legacy content folder to GitHub repo".
+ *
+ * A course's on-disk legacy content folder is packaged file-by-file into a new
+ * GitHub repo synchronously in the web request, so these caps keep the work
+ * bounded. Folders that exceed a cap are rejected with a message asking the
+ * admin to handle the repo manually. Override in config.local.php if needed.
+ *   COURSES_CONVERT_MAX_FILES        max number of files in the folder
+ *   COURSES_CONVERT_MAX_TOTAL_BYTES  total bytes across all files
+ *   COURSES_CONVERT_MAX_FILE_BYTES   per-file ceiling (GitHub rejects blobs > 100MB)
+ */
+if (!defined('COURSES_CONVERT_MAX_FILES')) {
+    define('COURSES_CONVERT_MAX_FILES', 2000);
+}
+if (!defined('COURSES_CONVERT_MAX_TOTAL_BYTES')) {
+    define('COURSES_CONVERT_MAX_TOTAL_BYTES', 250 * 1024 * 1024);
+}
+if (!defined('COURSES_CONVERT_MAX_FILE_BYTES')) {
+    define('COURSES_CONVERT_MAX_FILE_BYTES', 100 * 1024 * 1024);
+}
+// git executable used by the folder→repo worker to push content. Override in
+// config.local.php with an absolute path if git isn't on the service PATH, e.g.
+//   define('COURSES_CONVERT_GIT_BINARY', 'C:/Program Files/Git/cmd/git.exe');
+if (!defined('COURSES_CONVERT_GIT_BINARY')) {
+    define('COURSES_CONVERT_GIT_BINARY', 'git');
 }
 
 /**
@@ -443,6 +515,8 @@ function initializeStorageDirectories(): array
         'uploads_course_changes' => UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR,
         'uploads_profile_images' => UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR,
         'cache_github' => STORAGE_DIR . 'cache' . DIRECTORY_SEPARATOR . 'github' . DIRECTORY_SEPARATOR,
+        'courses_private' => COURSES_PUBLISH_DIR . 'private' . DIRECTORY_SEPARATOR,
+        'courses_public' => COURSES_PUBLISH_DIR . 'public' . DIRECTORY_SEPARATOR,
     ];
 
     $results = [];

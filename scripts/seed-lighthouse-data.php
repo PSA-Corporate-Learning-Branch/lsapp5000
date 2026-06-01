@@ -292,6 +292,23 @@ echo "  Created " . count($teamAssignments) . " course team assignments\n";
 // Link dev partners
 $db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('FCON', 1)");
 
+// Course links for FCON so the sidebar Links section renders with its
+// edit/delete controls (exercises the icon-button focus styles and gives the
+// audit a populated links list instead of the empty state).
+$db->exec("
+    INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
+    SELECT 'FCON', 'https://learning.gov.bc.ca/register/fcon', 2, 'Self-register in ELM', p.id, 0 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+");
+$db->exec("
+    INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
+    SELECT 'FCON', 'https://learning.gov.bc.ca/evals/fcon', 3, 'Post-course evaluation', p.id, 10 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+");
+$db->exec("
+    INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
+    SELECT 'FCON', '\\\\prod\\Learning\\FCON', 4, 'Production source folder', p.id, 20 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+");
+echo "  Created 3 course links for FCON\n";
+
 // -------------------------------------------------------------------------
 // Classes — mix of upcoming, past, completed
 // -------------------------------------------------------------------------
@@ -435,6 +452,43 @@ if ($monthlyId > 0) {
     ")->execute();
 }
 echo "  Created scheduling term (id=4) and FCON scheduling config\n";
+
+// Scheduling classes: one standalone session (id=1, for edit-class.php) plus a
+// 3-session weekly series (series_id SER-TEST-001, for edit-series.php). These
+// also give the term week/month views real sessions to render instead of an
+// empty grid. created_by is the plain IDIR string per the column definition.
+$schedClassStmt = $db->prepare("
+    INSERT INTO scheduling_classes
+        (id, term_id, course_id, start_date, start_time, end_time, time_slot,
+         delivery_method, platform, min_enroll, max_enroll, series_id, created_by)
+    VALUES (?, 4, 'FCON', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'mhoskins')
+");
+// Standalone class (id=1)
+$schedClassStmt->execute([1, '2026-05-12', '09:00', '12:00', 1, 'Webinar', 'Teams', 8, 24, null]);
+// Weekly series SER-TEST-001 (ids 2-4)
+$schedClassStmt->execute([2, '2026-06-02', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
+$schedClassStmt->execute([3, '2026-06-09', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
+$schedClassStmt->execute([4, '2026-06-16', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
+echo "  Created 4 scheduling classes (1 standalone + 3-session series SER-TEST-001)\n";
+
+// -------------------------------------------------------------------------
+// Documentation hub: one synced doc so github-doc.php renders a real page.
+// The github_docs_fts mirror auto-populates via the schema's INSERT trigger.
+// Enable write mode so new.php (and the doc viewer's edit affordances) render
+// instead of redirecting with "writes are currently disabled".
+// -------------------------------------------------------------------------
+$db->exec("INSERT INTO app_settings (key, value) VALUES ('documentation_write_mode', 'direct-to-main')");
+$docContent = "# Test Guide\n\n"
+    . "This is seed content for the accessibility audit of the documentation viewer.\n\n"
+    . "## Overview\n\n"
+    . "It exercises Parsedown rendering with headings, lists, and a link.\n\n"
+    . "- First item\n- Second item\n- Third item\n\n"
+    . "See the [documentation hub](/documentation/) for more.\n";
+$db->prepare("
+    INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+    VALUES ('docs/test-guide.md', 'test-guide.md', 'docs', 'Test Guide', ?, 'seedsha0000000000000000000000000000000000', ?)
+")->execute([$docContent, strlen($docContent)]);
+echo "  Created github_docs entry (docs/test-guide.md)\n";
 
 // -------------------------------------------------------------------------
 // Saved Queries, Page Feedback, and Resource Reviews
@@ -654,6 +708,13 @@ $newsletterDb->exec("
         updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         last_audited_at TEXT,
         audit_flag TEXT,
+        -- Re-confirmation state machine columns (match production via
+        -- tools/migrate_reconfirmation.php). confirm.php and newsletter_dashboard.php
+        -- both read these; without them the test mirror drifts from prod.
+        confirmed_at TEXT,
+        reconfirm_stage INTEGER DEFAULT 0,
+        reconfirm_token TEXT,
+        reconfirm_token_created_at TEXT,
         UNIQUE(email, newsletter_id)
     )
 ");
@@ -687,9 +748,51 @@ $newsletterDb->exec("
         text_body TEXT,
         from_email TEXT NOT NULL,
         sent_to_count INTEGER DEFAULT 0,
+        sent_at TEXT,
+        ches_transaction_id TEXT,
         status TEXT DEFAULT 'pending',
         processing_status TEXT DEFAULT 'pending',
+        processed_count INTEGER DEFAULT 0,
+        failed_count INTEGER DEFAULT 0,
+        last_processed_id INTEGER DEFAULT 0,
+        paused_at TEXT,
+        completed_at TEXT,
+        error_message TEXT,
+        -- scheduled campaigns (tools/migrate_scheduled_campaigns.php)
+        scheduled_for TEXT,
+        schedule_frequency TEXT,
+        schedule_day INTEGER,
+        schedule_time TEXT,
+        -- saved-query attachment (tools/migrate_saved_queries.php + migrate_newsletter_attachment_format.php)
+        query_id INTEGER,
+        query_params_json TEXT,
+        attachment_filename TEXT,
+        attachment_csv TEXT,
+        attachment_format TEXT DEFAULT 'csv',
         created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    )
+");
+// email_queue — required by newsletter_dashboard, send_newsletter, campaign_view
+// and campaign_monitor. Mirrors tools/migrate_newsletter_db.php (plus the saved-
+// query attachment columns from tools/migrate_saved_queries.php).
+$newsletterDb->exec("
+    CREATE TABLE email_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        campaign_id INTEGER NOT NULL,
+        recipient_email TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        html_body TEXT NOT NULL,
+        text_body TEXT,
+        from_email TEXT NOT NULL,
+        status TEXT DEFAULT 'pending',
+        attempts INTEGER DEFAULT 0,
+        ches_transaction_id TEXT,
+        error_message TEXT,
+        attachment_filename TEXT,
+        attachment_base64 TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        sent_at TEXT,
+        FOREIGN KEY (campaign_id) REFERENCES email_campaigns(id)
     )
 ");
 $newsletterDb->exec("
@@ -743,6 +846,17 @@ $newsletterDb->exec("
         ('avery.brown@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), datetime('now', 'localtime'), NULL),
         ('morgan.hoskins@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), NULL, NULL)
 ");
+// Give one subscriber a valid re-confirmation token so confirm.php renders its
+// success state in the a11y audit. Note: visiting confirm.php consumes the
+// token (sets it NULL), so a second audit pass renders the "expired" state —
+// both are valid renderConfirmPage() outputs worth auditing.
+$confirmToken = str_repeat('a1b2c3d4', 8); // 64 hex chars, matches confirm.php's /^[a-f0-9]{64}$/
+$newsletterDb->prepare("
+    UPDATE subscriptions
+    SET reconfirm_token = ?, reconfirm_stage = 1,
+        reconfirm_token_created_at = datetime('now', 'localtime')
+    WHERE email = 'avery.brown@gov.bc.ca'
+")->execute([$confirmToken]);
 $newsletterDb->exec("
     INSERT INTO last_sync (newsletter_id, last_sync_timestamp, sync_type, records_processed, created_at)
     VALUES (1, datetime('now', 'localtime'), 'submissions', 2, datetime('now', 'localtime'))

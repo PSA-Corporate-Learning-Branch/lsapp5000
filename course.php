@@ -40,6 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'edit_scheduling_note' => 'scheduling-notes',
         'delete_scheduling_note' => 'scheduling-notes',
         'create_scheduling_series' => 'scheduling-terms',
+        'sync_repo' => 'repository', 'unpublish_repo' => 'repository',
+        'convert_to_repo' => 'content-folder',
     ];
 
     switch ($action) {
@@ -112,6 +114,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             break;
+        case 'sync_repo':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $result = publishCourseRepo($db, $courseId, $_POST['publish_target'] ?? '');
+            }
+            break;
+        case 'unpublish_repo':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $result = unpublishCourseRepo($db, $courseId);
+            }
+            break;
+        case 'convert_to_repo':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_repo_convert_service.php';
+                // Enqueue only — packaging a real folder (hundreds–thousands of
+                // files) runs in the background worker, not the web request.
+                $result = enqueueCourseRepoConversion(
+                    $db,
+                    $courseId,
+                    trim($_POST['repo_name'] ?? ''),
+                    sanitizeText(trim($_POST['repo_description'] ?? '')),
+                    is_string($currentUser) ? $currentUser : null
+                );
+            }
+            break;
     }
 
     $noteMessage = $result['message'];
@@ -126,9 +154,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             true
         );
         $tabQs = $isSchedulingAction ? '&tab=scheduling' : '';
-        $fragment = $htmxSwapTarget ? '#' . $htmxSwapTarget : '';
+        // Repository (publish/unpublish) messages render in the Repository box,
+        // not the Notes catch-all — flag the target so the GET knows where to show it.
+        $flashQs = in_array($htmxSwapTarget, ['repository', 'content-folder'], true) ? '&flash=' . $htmxSwapTarget : '';
+        $anchor = match ($htmxSwapTarget) {
+            'repository' => 'course-repository',
+            'content-folder' => 'course-content-folder',
+            default => $htmxSwapTarget,
+        };
+        $fragment = $anchor ? '#' . $anchor : '';
         redirectWithFlash(
-            $base . '/course.php?id=' . urlencode($courseId) . $tabQs . $fragment,
+            $base . '/course.php?id=' . urlencode($courseId) . $tabQs . $flashQs . $fragment,
             $noteMessage,
             $noteMessageType
         );
@@ -143,6 +179,9 @@ if (!$isHtmxPost) {
         $noteMessageType = $flash['type'];
     }
 }
+
+// Which section a flash message belongs to ('' = the Notes catch-all).
+$flashTarget = $_GET['flash'] ?? '';
 
 // Get course details with partner name
 $courseStmt = $db->prepare("
@@ -825,7 +864,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <input type="hidden" name="action" value="add_team_member">
                         <div class="mb-2">
                             <input type="text" name="member_idir" class="form-control form-control-sm" placeholder="IDIR" required
-                                   list="people-list">
+                                   aria-label="New team member IDIR" list="people-list">
                             <datalist id="people-list">
                                 <?php
                                 $pplList = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll();
@@ -835,7 +874,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </datalist>
                         </div>
                         <div class="mb-2">
-                            <select name="member_role" class="form-select form-select-sm" required>
+                            <select name="member_role" class="form-select form-select-sm" required aria-label="New team member role">
                                 <option value="">Select role...</option>
                                 <?php foreach ($predefinedRoles as $r) : ?>
                                     <option value="<?= htmlspecialchars($r['name']) ?>"><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
@@ -854,8 +893,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
             <?php if (!empty($course['repository_url'])) : ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" data-pf-anchor="course-repository">
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-repository" data-pf-anchor="course-repository">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
+                <?php if ($noteMessage && $flashTarget === 'repository') : ?>
+                    <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
+                        <?= htmlspecialchars($noteMessage) ?>
+                    </div>
+                <?php endif; ?>
                 <?php if ($repoStats) : ?>
                     <div class="small">
                         <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
@@ -876,6 +920,75 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
                     </div>
                 <?php endif; ?>
+
+                <?php
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $publishTarget = $course['repo_publish_target'] ?? '';
+                $publishSlug = coursePublishSlug($course['repository_url'] ?? '');
+                $isPublished = in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null;
+                $targetLabel = '';
+                $siteUrl = '';
+                if ($isPublished) {
+                    $targetLabel = $publishTarget === 'private' ? 'IDIR-protected' : 'Public';
+                    if ($publishTarget === 'private') {
+                        $siteBase = COURSES_PRIVATE_URL !== '' ? COURSES_PRIVATE_URL : ($base . '/courses');
+                    } else {
+                        $siteBase = COURSES_PUBLIC_URL;
+                    }
+                    $siteUrl = $siteBase !== '' ? rtrim($siteBase, '/') . '/' . rawurlencode($publishSlug) . '/' : '';
+                }
+                ?>
+                <?php /* Visible to all viewers when the course site is actually published and reachable */ ?>
+                <?php if ($isPublished && !empty($course['repo_published_at']) && $siteUrl !== '') : ?>
+                    <div class="mt-2">
+                        <a href="<?= htmlspecialchars($siteUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View published course site
+                        </a>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($targetLabel) ?></span>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (isAdmin() && $isPublished) : ?>
+                    <div class="border-top mt-2 pt-2 small">
+                        <div class="text-body-secondary mb-1">
+                            Course site: <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($targetLabel) ?></span>
+                        </div>
+                        <?php if (!empty($course['repo_published_at'])) : ?>
+                            <div class="text-body-secondary mb-2">
+                                Last synced <?= htmlspecialchars($course['repo_published_at']) ?>
+                                <?php if (!empty($course['repo_published_ref'])) : ?>
+                                    (<code><?= htmlspecialchars($course['repo_published_ref']) ?></code>)
+                                <?php endif; ?>
+                            </div>
+                        <?php else : ?>
+                            <div class="text-body-secondary mb-2">Not yet synced.</div>
+                        <?php endif; ?>
+                        <div class="d-flex flex-column gap-1">
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="sync_repo">
+                                <input type="hidden" name="publish_target" value="<?= htmlspecialchars($publishTarget) ?>">
+                                <button type="submit" class="btn btn-sm btn-primary w-100">
+                                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Sync repo
+                                </button>
+                            </form>
+                            <?php if (!empty($course['repo_published_at'])) : ?>
+                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                                      onsubmit="return confirm('Remove the published course site from both the private and public folders?');">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="unpublish_repo">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Unpublish
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php elseif (isAdmin() && $publishSlug !== null) : ?>
+                    <div class="border-top mt-2 pt-2 small text-body-secondary">
+                        Set a publish target in <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="text-decoration-none">course edit</a> to publish this repo as a course site.
+                    </div>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 
@@ -885,8 +998,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
                 $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
                 ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" data-pf-anchor="course-content-folder">
+            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-content-folder" data-pf-anchor="course-content-folder">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
+                <?php if ($noteMessage && $flashTarget === 'content-folder') : ?>
+                    <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
+                        <?= htmlspecialchars($noteMessage) ?>
+                    </div>
+                <?php endif; ?>
                 <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
                 <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
                 <div class="d-flex flex-column gap-1">
@@ -897,6 +1015,65 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open on Server
                     </a>
                 </div>
+                <?php if (isAdmin() && empty($course['repository_url'])) :
+                    require_once __DIR__ . '/includes/course_repo_convert_service.php';
+                    $convJob = latestCourseRepoConversion($db, $courseId);
+                    $convActive = $convJob && in_array($convJob['status'], ['pending', 'running'], true);
+                    ?>
+                    <?php if ($convActive) : ?>
+                        <div class="border-top mt-2 pt-2 small">
+                            <div class="d-flex align-items-center gap-2 text-body-emphasis">
+                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                Converting <code><?= htmlspecialchars($convJob['repo_name']) ?></code> to a GitHub repo…
+                            </div>
+                            <div class="text-body-secondary mt-1">
+                                Queued <?= htmlspecialchars((string)$convJob['created_at']) ?>. This runs in the background —
+                                <a href="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>#course-content-folder">reload</a> to check.
+                            </div>
+                        </div>
+                    <?php else :
+                        // Suggest a repo name from the course short code, falling back to the folder.
+                        $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
+                        $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
+                        $convertOrg = getGitHubConfig()['org'] ?? 'the org';
+                        ?>
+                        <?php if ($convJob && $convJob['status'] === 'error') : ?>
+                            <div class="alert alert-warning py-2 small mt-2 mb-0" role="alert">
+                                Last conversion failed: <?= htmlspecialchars((string)$convJob['message']) ?>
+                            </div>
+                        <?php endif; ?>
+                        <details class="border-top mt-2 pt-2 small">
+                            <summary class="text-body-secondary" style="cursor: pointer;">
+                                <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to GitHub repo
+                            </summary>
+                            <p class="text-body-secondary mt-2 mb-2">
+                                Packages this folder's contents into a new private repository in
+                                <code><?= htmlspecialchars($convertOrg) ?></code>, then links it to this course so you can publish it as a course site. Runs in the background — you'll see the link here when it finishes.
+                            </p>
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="convert_to_repo">
+                                <div class="mb-2">
+                                    <label for="repo_name" class="form-label mb-1">Repository name</label>
+                                    <input type="text" class="form-control form-control-sm" id="repo_name" name="repo_name"
+                                           value="<?= htmlspecialchars($suggestedRepo) ?>"
+                                           pattern="[A-Za-z0-9._-]+" required
+                                           aria-describedby="repo_name_help">
+                                    <div id="repo_name_help" class="form-text">Letters, numbers, dots, dashes, underscores.</div>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="repo_description" class="form-label mb-1">Description <span class="text-body-secondary">(optional)</span></label>
+                                    <input type="text" class="form-control form-control-sm" id="repo_description" name="repo_description"
+                                           value="<?= htmlspecialchars((string)($course['course_name'] ?? '')) ?>" maxlength="350">
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary w-100"
+                                        onclick="return confirm('Queue this content folder to be converted into a new GitHub repository?');">
+                                    <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to repository
+                                </button>
+                            </form>
+                        </details>
+                    <?php endif; ?>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 
@@ -1013,13 +1190,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="edit_link">
                                 <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                                <select name="link_type_id" class="form-select form-select-sm mb-1" required aria-label="Link type">
                                     <?php foreach ($linkTypes as $lt) : ?>
                                         <option value="<?= $lt['id'] ?>" <?= (int)$link['link_type_id'] === (int)$lt['id'] ? 'selected' : '' ?>><?= htmlspecialchars($lt['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required>
-                                <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)">
+                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required aria-label="Link URL">
+                                <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)" aria-label="Link description">
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                             </form>
                         </div>
@@ -1038,14 +1215,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                           hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_link">
-                        <select name="link_type_id" class="form-select form-select-sm mb-1" required>
+                        <select name="link_type_id" class="form-select form-select-sm mb-1" required aria-label="Link type">
                             <option value="">-- Select Type --</option>
                             <?php foreach ($linkTypes as $lt) : ?>
                                 <option value="<?= $lt['id'] ?>"><?= htmlspecialchars($lt['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required>
-                        <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)">
+                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required aria-label="Link URL">
+                        <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)" aria-label="Link description">
                         <button type="submit" class="btn btn-sm btn-success w-100">Add Link</button>
                     </form>
                 </div>
@@ -1180,17 +1357,25 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Main tabs -->
             <?php if ($isMainTabHtmx) {
                 ob_end_clean();
+                $mainTabAnnounce = [
+                    'info' => 'Showing the course info tab.',
+                    'survey' => 'Showing the survey tab.',
+                    'reviews' => 'Showing the reviews tab.',
+                    'scheduling' => 'Showing the scheduling tab.',
+                    'changes' => 'Showing the course changes tab.',
+                ];
+                htmxAnnounce($mainTabAnnounce[$mainTab] ?? 'Tab updated.');
             } ?>
             <div id="course-main-tabs">
             <ul class="nav nav-tabs mb-3">
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'info' ? 'active' : '' ?>" <?= $mainTab === 'info' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-info" class="nav-link <?= $mainTab === 'info' ? 'active' : '' ?>" <?= $mainTab === 'info' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=info"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=info" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">Course Info</a>
                 </li>
                 <?php if ($hasSurvey) : ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'survey' ? 'active' : '' ?>" <?= $mainTab === 'survey' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-survey" class="nav-link <?= $mainTab === 'survey' ? 'active' : '' ?>" <?= $mainTab === 'survey' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=survey"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=survey" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey
@@ -1198,7 +1383,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </li>
                 <?php endif; ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-reviews" class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=reviews"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=reviews" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Reviews
@@ -1209,7 +1394,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </li>
                 <?php if ($showSchedulingTab) : ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'scheduling' ? 'active' : '' ?>" <?= $mainTab === 'scheduling' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-scheduling" class="nav-link <?= $mainTab === 'scheduling' ? 'active' : '' ?>" <?= $mainTab === 'scheduling' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=scheduling"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=scheduling" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Scheduling
@@ -1217,7 +1402,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </li>
                 <?php endif; ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
+                    <a id="course-tab-changes" class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
                        href="?id=<?= urlencode($courseId) ?>&tab=changes"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Course Changes
@@ -1341,7 +1526,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </h2>
                         </div>
                         <div class="card-body">
-                            <?php if ($noteMessage) : ?>
+                            <?php if ($noteMessage && $flashTarget !== 'repository') : ?>
                                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
                                     <?= htmlspecialchars($noteMessage) ?>
                                 </div>
@@ -1428,6 +1613,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Classes (only for delivery methods with scheduled sessions) -->
                 <?php if ($isHtmxRequest) {
                     ob_end_clean();
+                    $clTabAnnounce = [
+                        'upcoming' => 'Showing upcoming classes.',
+                        'past' => 'Showing past classes.',
+                        'calendar' => 'Showing the classes calendar.',
+                    ];
+                    htmxAnnounce($clTabAnnounce[$courseClassTab] ?? 'Classes updated.');
                 } ?>
             <div id="course-classes-tabs">
                 <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
@@ -1437,9 +1628,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
 
                 <ul class="nav nav-tabs mb-3">
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($coursePast) ?>)</a></li>
-                    <li class="nav-item"><a class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
+                    <li class="nav-item"><a id="cl-tab-upcoming" class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
+                    <li class="nav-item"><a id="cl-tab-past" class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($coursePast) ?>)</a></li>
+                    <li class="nav-item"><a id="cl-tab-calendar" class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
                 </ul>
 
                     <?php if ($courseClassTab === 'calendar') :
@@ -1460,9 +1651,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
                         ?>
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    <a id="cl-cal-prev" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
                     <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear)) ?></h3>
-                    <a href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a id="cl-cal-next" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-bordered mb-0" style="table-layout: fixed;">
@@ -1485,7 +1676,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 $cIsToday = $cDay === $cTodayDay;
                                 $cDayCls = $courseCalClasses[$cDay] ?? []; ?>
                             <td class="p-1 align-top <?= $cIsToday ? 'bg-primary-subtle' : '' ?>" style="height: 90px;">
-                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) :
+                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary-emphasis' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) :
                                     ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($cDayCls) ?></span><?php
                                                                                                            endif; ?></div>
                                 <?php foreach (array_slice($cDayCls, 0, 2) as $cc) :
@@ -1923,11 +2114,17 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
                 <?php if ($isChangesTabHtmx) {
                     ob_end_clean();
+                    $changesTabAnnounce = [
+                        'active' => 'Showing active change requests.',
+                        'completed' => 'Showing completed change requests.',
+                        'timeline' => 'Showing the change request timeline.',
+                    ];
+                    htmxAnnounce($changesTabAnnounce[$changesTab] ?? 'Change requests updated.');
                 } ?>
             <div id="course-changes-tabs">
             <ul class="nav nav-tabs mb-3">
                 <li class="nav-item">
-                    <a class="nav-link <?= $changesTab === 'active' ? 'active' : '' ?>"
+                    <a id="chg-tab-active" class="nav-link <?= $changesTab === 'active' ? 'active' : '' ?>"
                        href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Active <?php if (count($activeChanges) > 0) :
@@ -1936,7 +2133,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $changesTab === 'completed' ? 'active' : '' ?>"
+                    <a id="chg-tab-completed" class="nav-link <?= $changesTab === 'completed' ? 'active' : '' ?>"
                        href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Completed <?php if (count($completedChanges) > 0) :
@@ -1945,7 +2142,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $changesTab === 'timeline' ? 'active' : '' ?>"
+                    <a id="chg-tab-timeline" class="nav-link <?= $changesTab === 'timeline' ? 'active' : '' ?>"
                        href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline"
                        hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
                         Timeline <?php if (count($activityTimeline) > 0) :

@@ -33,9 +33,14 @@ on:
   #     - 'scripts/seed-lighthouse-data.php'
   #     - '.github/workflows/axe.yml'
   workflow_dispatch:
+  # Callable from the aggregate "CI (full)" workflow (ci.yml).
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Static prefix (not ${{ github.workflow }}) so that when this is called as a
+  # reusable workflow it keeps its own group instead of colliding with the
+  # caller's and cancelling sibling jobs (e.g. Lighthouse).
+  group: axe-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -101,10 +106,33 @@ jobs:
           AXE_BASE_URL: http://localhost:8000
           AXE_BASE_PATH: ''
 
-      - name: Upload axe results
+      - name: Run keyboard & focus-management audit
+        # The operational half axe is blind to — keyboard reachability, visible
+        # focus, focus order/traps, and focus management after htmx swaps. Shares
+        # the same server + env (reuses AXE_BASE_URL/AXE_BASE_PATH).
+        run: npm run keyboard
+        env:
+          AXE_BASE_URL: http://localhost:8000
+          AXE_BASE_PATH: ''
+
+      - name: Run Pa11y second-engine audit (advisory)
+        # HTML CodeSniffer is a different ruleset from axe and catches issues axe
+        # misses (and vice-versa). Advisory — PA11Y_GATING unset, so it reports to
+        # reports/pa11y-results.json and never fails the build. continue-on-error
+        # is belt-and-suspenders. Reuses Playwright's Chromium (already installed).
+        run: npm run pa11y
+        continue-on-error: true
+        env:
+          AXE_BASE_URL: http://localhost:8000
+          AXE_BASE_PATH: ''
+
+      - name: Upload audit results
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: axe-results
-          path: reports/axe-results.json
+          name: a11y-results
+          path: |
+            reports/axe-results.json
+            reports/keyboard-results.json
+            reports/pa11y-results.json
           retention-days: 30

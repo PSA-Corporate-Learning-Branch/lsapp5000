@@ -193,7 +193,7 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" value="create_category">
                         <input type="hidden" name="return_url" value="<?= $base ?>/links/">
                         <div class="input-group input-group-sm mb-2">
-                            <input type="text" class="form-control" name="name" placeholder="New category name" required>
+                            <input type="text" class="form-control" name="name" placeholder="New category name" required aria-label="New category name">
                         </div>
                         <div class="mb-2">
                             <label class="visually-hidden" for="create-category-parent">Parent category</label>

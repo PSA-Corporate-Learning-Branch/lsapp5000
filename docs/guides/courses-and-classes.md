@@ -83,8 +83,14 @@ Editable fields include:
 | Featured | Highlighted on the dashboard |
 | LearningHUB | Whether the course is published to the HUB |
 | Launch URL | Direct link to registration or content |
+| Repository URL | GitHub repo for the course content |
+| Publish course site | Publish the repo as a private/public [course site](course-repo-publishing.md) (enabled once a Repository URL is set) |
 
 Changes are saved immediately and recorded in the [Audit Log](admin/audit-log.md).
+
+> **Course sites:** when a course has a GitHub Repository URL, admins can publish
+> its contents as a browsable course site (IDIR-protected or public) and sync it
+> from the course detail page. See [Course Repo Publishing](course-repo-publishing.md).
 
 ### Requesting a New Course
 
