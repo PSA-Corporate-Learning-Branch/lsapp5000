@@ -666,6 +666,17 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
 {
     $stats = ['done' => 0, 'error' => 0, 'healed' => 0, 'errors' => []];
 
+    // CLI worker: packaging + git push + finalize of a large course can run long.
+    // On Windows, max_execution_time counts WALL-CLOCK (including the git
+    // subprocess), so a finite CLI limit kills the worker with an UNCATCHABLE
+    // fatal — typically after the push lands but before the course is linked and
+    // the job finalized, wedging the job 'running' and leaving the repo orphaned.
+    // Disable the limit for the worker run. (CLI-only so a web include is never
+    // affected; in practice only the scheduler/tests call this.)
+    if (PHP_SAPI === 'cli') {
+        set_time_limit(0);
+    }
+
     // The audited courses UPDATE (plus its audit_log write) and the job-status
     // writes contend with the once-a-minute scheduler tasks. Wait out brief
     // SQLITE_BUSY rather than crashing the worker mid-finalize.
