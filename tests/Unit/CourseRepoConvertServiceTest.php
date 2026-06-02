@@ -91,6 +91,67 @@ class CourseRepoConvertServiceTest extends TestCase
         }
     }
 
+    // --- courseConvertDiagnoseFolder ------------------------------------
+
+    public function testDiagnoseOkResolvesFolderUnderScanRoot(): void
+    {
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
+        $d = courseConvertDiagnoseFolder('learning', 'BRIW', $this->scanRoot);
+        $this->assertSame('ok', $d['status']);
+        $this->assertSame(realpath($this->scanRoot . '/BRIW'), $d['path']);
+    }
+
+    public function testDiagnoseInvalidFolderRejectsTraversal(): void
+    {
+        $d = courseConvertDiagnoseFolder('learning', '../BRIW', $this->scanRoot);
+        $this->assertSame('invalid_folder', $d['status']);
+        $this->assertNull($d['path']);
+    }
+
+    public function testDiagnoseUnknownSourceWhenNotInRegistry(): void
+    {
+        // No scan_root override → falls through to CONTENT_INVENTORY_SOURCES,
+        // which has no such key. This is the "config.local.php dropped the
+        // source entirely" case.
+        $d = courseConvertDiagnoseFolder('does-not-exist', 'BRIW');
+        $this->assertSame('unknown_source', $d['status']);
+        $this->assertNull($d['path']);
+    }
+
+    public function testDiagnoseScanRootNotConfiguredForDefinedSource(): void
+    {
+        // 'public' is defined in the default registry but ships with an empty
+        // scan_root — exactly the prod symptom this work targets.
+        $d = courseConvertDiagnoseFolder('public', 'BRIW');
+        $this->assertSame('scan_root_not_configured', $d['status']);
+        $this->assertNull($d['path']);
+    }
+
+    public function testDiagnoseScanRootUnreadableWhenPathMissing(): void
+    {
+        $d = courseConvertDiagnoseFolder('learning', 'BRIW', $this->scanRoot . '/nope-not-here');
+        $this->assertSame('scan_root_unreadable', $d['status']);
+        $this->assertNull($d['path']);
+    }
+
+    public function testDiagnoseFolderMissingUnderConfiguredRoot(): void
+    {
+        $d = courseConvertDiagnoseFolder('learning', 'NOT-PRESENT', $this->scanRoot);
+        $this->assertSame('folder_missing', $d['status']);
+        $this->assertSame($this->scanRoot . DIRECTORY_SEPARATOR . 'NOT-PRESENT', $d['candidate']);
+        $this->assertNull($d['path']);
+    }
+
+    public function testResolveFolderStillReturnsPathForBackwardCompat(): void
+    {
+        $this->writeFiles($this->scanRoot . '/BRIW', ['index.html' => 'x']);
+        $this->assertSame(
+            realpath($this->scanRoot . '/BRIW'),
+            courseConvertResolveFolder('learning', 'BRIW', $this->scanRoot)
+        );
+        $this->assertNull(courseConvertResolveFolder('learning', 'GONE', $this->scanRoot));
+    }
+
     // --- courseConvertRemoteUrl -----------------------------------------
 
     public function testRemoteUrlEmbedsTokenAndAddsGitSuffix(): void
