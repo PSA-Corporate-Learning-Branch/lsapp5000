@@ -526,12 +526,25 @@ function enqueueCourseRepoConversion(
         return ['message' => 'A conversion for this course is already queued or running.', 'type' => 'warning'];
     }
 
-    // Fast local pre-validation so obvious problems (missing folder, too big,
-    // empty) surface immediately instead of failing in the worker a minute later.
+    // Pre-validation. Split by whether the failure is something the web tier can
+    // judge reliably. Config/data problems (bad name, unknown/unconfigured
+    // source, path traversal) are process-independent — fail fast here. But
+    // filesystem *reachability* (scan_root_unreadable / folder_missing) is NOT
+    // reliable from the web request: the public (NonSSO) content lives in a
+    // different app pool, and the IIS identity serving this page often can't
+    // traverse it even though the scheduler-run worker — same identity as the
+    // content scanner, which demonstrably reads that tree — can. So for those we
+    // queue the job anyway and let the worker be the authority on the folder.
     $source = (string)($row['legacy_content_source'] ?? 'learning');
     $diag = courseConvertDiagnoseFolder($source, $folder, $opts['scan_root'] ?? null);
-    if ($diag['path'] === null) {
-        app_log('warning', 'Course repo conversion (enqueue): legacy content folder not resolvable', [
+
+    $hardFail = in_array(
+        $diag['status'],
+        ['invalid_folder', 'unknown_source', 'scan_root_not_configured', 'folder_escapes_root'],
+        true
+    );
+    if ($hardFail) {
+        app_log('warning', 'Course repo conversion (enqueue): rejected', [
             'course_id' => $courseId,
             'source' => $source,
             'folder' => $folder,
@@ -541,18 +554,34 @@ function enqueueCourseRepoConversion(
         ]);
         return ['message' => $diag['message'], 'type' => 'danger'];
     }
-    $folderPath = $diag['path'];
-    $collected = courseConvertCollectFiles(
-        $folderPath,
-        (int)($opts['max_files'] ?? COURSES_CONVERT_MAX_FILES),
-        (int)($opts['max_total_bytes'] ?? COURSES_CONVERT_MAX_TOTAL_BYTES),
-        (int)($opts['max_file_bytes'] ?? COURSES_CONVERT_MAX_FILE_BYTES)
-    );
-    if (isset($collected['error'])) {
-        return ['message' => $collected['error'], 'type' => 'danger'];
-    }
-    if ($collected['files'] === []) {
-        return ['message' => 'The content folder is empty — nothing to convert.', 'type' => 'danger'];
+
+    // When the folder resolves here, do the full fast pre-flight (count/size/empty
+    // checks) so obvious problems surface immediately and we can show an estimate.
+    $estimate = null;
+    if ($diag['status'] === 'ok' && $diag['path'] !== null) {
+        $collected = courseConvertCollectFiles(
+            $diag['path'],
+            (int)($opts['max_files'] ?? COURSES_CONVERT_MAX_FILES),
+            (int)($opts['max_total_bytes'] ?? COURSES_CONVERT_MAX_TOTAL_BYTES),
+            (int)($opts['max_file_bytes'] ?? COURSES_CONVERT_MAX_FILE_BYTES)
+        );
+        if (isset($collected['error'])) {
+            return ['message' => $collected['error'], 'type' => 'danger'];
+        }
+        if ($collected['files'] === []) {
+            return ['message' => 'The content folder is empty — nothing to convert.', 'type' => 'danger'];
+        }
+        $estimate = $collected['files'];
+    } else {
+        // Deferred: the web tier can't reach the folder; the worker will resolve it.
+        app_log('info', 'Course repo conversion (enqueue): folder not reachable from web tier; deferring resolution to worker', [
+            'course_id' => $courseId,
+            'source' => $source,
+            'folder' => $folder,
+            'status' => $diag['status'],
+            'scan_root' => $diag['scan_root'],
+            'candidate' => $diag['candidate'],
+        ]);
     }
 
     $ins = $db->prepare(
@@ -565,8 +594,15 @@ function enqueueCourseRepoConversion(
         $requestedBy,
     ]);
 
-    $count = count($collected['files']);
-    $totalBytes = array_sum(array_column($collected['files'], 'size'));
+    if ($estimate === null) {
+        return [
+            'message' => "Queued “{$repoName}” for conversion. This server can't read the content folder directly, so the background worker will package it — you'll get an email when it's done.",
+            'type' => 'success',
+        ];
+    }
+
+    $count = count($estimate);
+    $totalBytes = array_sum(array_column($estimate, 'size'));
     $sizeLabel = courseConvertFormatBytes($totalBytes);
     // Rough "how big a deal is this" so the requestor knows whether to wait or
     // check back later. The work runs in the background regardless.

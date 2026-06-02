@@ -77,11 +77,48 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->assertJobCount('C1', 0);
     }
 
-    public function testEnqueueRejectsMissingFolderOnDisk(): void
+    public function testEnqueueDefersUnreadableFolderToWorker(): void
     {
+        // The folder doesn't resolve from this (web-tier) process. Rather than
+        // hard-fail — which wrongly blocks public/NonSSO courses whose content
+        // the IIS app pool can't traverse — the job is queued so the worker
+        // (which can reach it) decides. See enqueueCourseRepoConversion().
         $this->insertCourse('C1', 'NOPE', null);
-        $this->assertSame('danger', $this->enqueue('C1', 'briw-course', null, null)['type']);
-        $this->assertJobCount('C1', 0);
+        $result = $this->enqueue('C1', 'briw-course', null, null);
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertJobCount('C1', 1);
+        $job = $this->db->query("SELECT status FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
+        $this->assertSame('pending', $job['status']);
+    }
+
+    public function testEnqueueStillRejectsUnconfiguredSource(): void
+    {
+        // 'public' is a defined source but ships with an empty scan_root — a
+        // config problem the web tier CAN judge, so it must still fail fast and
+        // not queue a doomed job. (No scan_root override → uses the registry.)
+        $this->db->prepare(
+            "INSERT INTO courses (course_id, course_name, legacy_content_folder, legacy_content_source)
+             VALUES ('C2', 'Course C2', 'whatever', 'public')"
+        )->execute();
+        $result = enqueueCourseRepoConversion($this->db, 'C2', 'c2-course', null, null);
+        $this->assertSame('danger', $result['type']);
+        $this->assertJobCount('C2', 0);
+    }
+
+    public function testDeferredMissingFolderEndsAsErrorInWorker(): void
+    {
+        // A genuinely-missing folder that gets deferred at enqueue must still be
+        // reported clearly: the worker hard-fails it and marks the job 'error'.
+        $this->insertCourse('C1', 'NOPE', null);
+        $this->assertSame('success', $this->enqueue('C1', 'briw-course', null, null)['type']);
+
+        $stats = processCourseRepoConversions($this->db, 5, ['scan_root' => $this->scanRoot]);
+        $this->assertSame(0, $stats['done']);
+        $this->assertSame(1, $stats['error']);
+
+        $job = $this->db->query("SELECT status, message FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
+        $this->assertSame('error', $job['status']);
+        $this->assertStringContainsString('was not found', $job['message']);
     }
 
     public function testEnqueueRejectsTooManyFiles(): void

@@ -17,7 +17,7 @@
         "process-timeout": 0
     },
     "scripts": {
-        "test": "phpunit",
+        "test": "phpunit -d max_execution_time=0",
         "test:coverage": "phpunit --coverage-html coverage",
         "phpstan": "phpstan analyse --memory-limit=512M",
         "lint": "phpcs",

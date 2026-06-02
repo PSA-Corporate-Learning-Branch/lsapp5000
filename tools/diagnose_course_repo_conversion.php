@@ -17,6 +17,7 @@
  *   php tools/diagnose_course_repo_conversion.php                 # list configured sources
  *   php tools/diagnose_course_repo_conversion.php --course=ABC123 # diagnose one course
  *   php tools/diagnose_course_repo_conversion.php --source=public --folder=SomeFolder
+ *   php tools/diagnose_course_repo_conversion.php --course=ABC123 --jobs  # + recent job rows
  */
 
 require_once __DIR__ . '/../includes/runtime_guard.php';
@@ -25,7 +26,8 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/course_repo_convert_service.php';
 
-$options = getopt('', ['course:', 'source:', 'folder:']);
+$options = getopt('', ['course:', 'source:', 'folder:', 'jobs']);
+$showJobs = array_key_exists('jobs', $options);
 
 /** Print the registry so a missing 'public' entry is obvious at a glance. */
 function diagPrintSources(): void
@@ -47,6 +49,32 @@ function diagPrintSources(): void
             $state = "ok — {$scanRoot}";
         }
         printf("  - %-12s %s\n", $key, $state);
+    }
+    echo "\n";
+}
+
+/** Print recent conversion job rows for a course (status + message). */
+function diagPrintJobs(PDO $db, string $courseId): void
+{
+    $stmt = $db->prepare(
+        "SELECT id, status, message, repo_url, requested_by, created_at, started_at, finished_at
+         FROM course_repo_conversion_jobs WHERE course_id = ? ORDER BY id DESC LIMIT 10"
+    );
+    $stmt->execute([$courseId]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    echo "Recent conversion jobs for {$courseId}:\n";
+    if ($rows === []) {
+        echo "  (none)\n\n";
+        return;
+    }
+    foreach ($rows as $r) {
+        printf("  #%-5s %-8s created=%s finished=%s\n", $r['id'], $r['status'], $r['created_at'] ?? '-', $r['finished_at'] ?? '-');
+        if (($r['repo_url'] ?? '') !== '') {
+            printf("         repo: %s\n", $r['repo_url']);
+        }
+        if (($r['message'] ?? '') !== '') {
+            printf("         msg : %s\n", $r['message']);
+        }
     }
     echo "\n";
 }
@@ -83,6 +111,10 @@ if ($courseId !== '') {
     echo "  legacy_content_source : " . (string)($row['legacy_content_source'] ?? 'learning') . "\n";
     echo "  legacy_content_folder : " . (string)($row['legacy_content_folder'] ?? '(none)') . "\n";
     echo "  repository_url        : " . ((string)($row['repository_url'] ?? '') ?: '(none)') . "\n\n";
+
+    if ($showJobs) {
+        diagPrintJobs($db, $courseId);
+    }
 
     $cFolder = trim((string)($row['legacy_content_folder'] ?? ''));
     if ($cFolder === '') {
