@@ -664,7 +664,7 @@ if ($isHtmxRequest) {
                                                 <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
                                                     <?php
                                                     $percentage = ($enrollment / $class['max_enroll']) * 100;
-                                                    
+
                                                     $dateDiff = 31;
                                                     if ($class['start_date']) {
                                                         $startDate = new DateTime($class['start_date']);
@@ -673,14 +673,11 @@ if ($isHtmxRequest) {
 
                                                     if ($tab === 'past' || $dateDiff > 30) {
                                                         $progressClass = 'bg-primary';
-                                                    }
-                                                    elseif (!empty($class['min_enroll']) && $enrollment < $class['min_enroll']) {
+                                                    } elseif (!empty($class['min_enroll']) && $enrollment < $class['min_enroll']) {
                                                         $progressClass = 'bg-danger';
-                                                    } 
-                                                    elseif ($enrollment < $class['min_enroll'] + (ceil($class['max_enroll'] * 0.1))) {
+                                                    } elseif ($enrollment < $class['min_enroll'] + (ceil($class['max_enroll'] * 0.1))) {
                                                         $progressClass = 'bg-warning';
-                                                    }
-                                                    else {
+                                                    } else {
                                                         $progressClass = 'bg-success';
                                                     }
                                                     ?>

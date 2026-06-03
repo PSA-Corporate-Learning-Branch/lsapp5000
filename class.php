@@ -249,11 +249,9 @@ $progressClass = 'bg-primary';
 $enrollment = ($class['enrolled'] ?? 0) + ($class['reserved_seats'] ?? 0);
 if ($class['min_enroll'] && $enrollment < $class['min_enroll']) {
     $progressClass = 'bg-danger';
-} 
-elseif (($class['min_enroll'] && $class['max_enroll']) && $enrollment < $class['min_enroll'] + (ceil($class['max_enroll'] * 0.1))) {
+} elseif (($class['min_enroll'] && $class['max_enroll']) && $enrollment < $class['min_enroll'] + (ceil($class['max_enroll'] * 0.1))) {
     $progressClass = 'bg-warning';
-}
-else {
+} else {
     $progressClass = 'bg-success';
 }
 
@@ -335,13 +333,13 @@ include 'includes/header.php';
                             <div class="col-lg-12 col-xl-6 p-0">
                                 <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
                                     <small class="text-body-secondary">Minimum</small>
-                                    <span class="badge text-bg-secondary"><?= $class['min_enroll'] ?? 'N/A' ?></span>
+                                    <span class="badge text-bg-dark"><?= $class['min_enroll'] ?? 'N/A' ?></span>
                                 </div>
                             </div>
                             <div class="col-lg-12 col-xl-6 p-0">
                                 <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
                                     <small class="text-body-secondary">Maximum</small>
-                                    <span class="badge text-bg-secondary"><?= $class['max_enroll'] ?? 'N/A' ?></span>
+                                    <span class="badge text-bg-dark"><?= $class['max_enroll'] ?? 'N/A' ?></span>
                                 </div>
                             </div>
                             <div class="col-lg-12 col-xl-6 p-0">
