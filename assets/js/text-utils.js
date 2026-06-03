@@ -12,7 +12,7 @@ export function applyShowHide() {
     const parentElements = document.querySelectorAll('[data-show]');
 
     // check for prefers reduced motion
-    let prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches === true || window.matchMedia(`(prefers-reduced-motion: reduce)`) === true;
+    let prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
 
     for (const parentElement of parentElements) {
         
