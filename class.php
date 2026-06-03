@@ -807,6 +807,23 @@ Edit Class
                 </div>
 
                 <div class="col-md-4">
+                        
+                        <!-- Request Notes -->
+                        <?php if ($class['request_notes']) : ?>
+                            <div class="card mb-3">
+                                <div class="card-header">
+                                    <h2 class="h6 mb-0">Request Notes</h2>
+                                    <div class="text-body-secondary small">Notes from initial submission.</div>
+                                </div>
+                                <div class="card-body small" data-show="120">
+                                    <div id="request-notes">
+                                        <?= nl2br(htmlspecialchars($class['request_notes'])) ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <hr>
+                        <?php endif; ?>
+
                         <!-- Notes -->
                         <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
                             <?php if (count($notes) > 0) : ?>
@@ -853,16 +870,6 @@ Edit Class
 
                         <?php if (count($notes) === 0) : ?>
                         <p class="text-body-secondary small mb-0">No notes yet.</p>
-                        <?php endif; ?>
-
-                        <?php if ($class['request_notes']) : ?>
-                        <hr>
-                        <details>
-                            <summary class="h6 text-body-secondary text-uppercase">Request Notes</summary>
-                            <div class="p-2 bg-info-subtle rounded small mt-2">
-                                <?= nl2br(htmlspecialchars($class['request_notes'])) ?>
-                            </div>
-                        </details>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -915,6 +922,10 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
         });
     });
 });
+</script>
+<script type="module">
+    import { applyShowHide } from './assets/js/text-utils.js';
+    applyShowHide();
 </script>
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

@@ -1459,20 +1459,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
 
                     <!-- Abstract -->
-                    <?php if ($course['course_abstract'] && $course['course_abstract'] !== $course['course_description']) :
-                        $abstractLong = mb_strlen($course['course_abstract']) > 500;
-                        $abstractPreview = $abstractLong ? mb_substr($course['course_abstract'], 0, 500) : $course['course_abstract'];
-                        ?>
+                    <?php if ($course['course_abstract'] && $course['course_abstract'] !== $course['course_description']) : ?>
                     <div class="card mb-3">
                         <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
-                        <div class="card-body">
-                            <?php if ($abstractLong) : ?>
-                                <div id="abstract-preview"><?= $parsedown->text($abstractPreview . '...') ?></div>
-                                <a href="#" class="small" onclick="document.getElementById('abstract-preview').style.display='none';document.getElementById('abstract-full').style.display='block';this.style.display='none';return false;">Show more</a>
-                                <div id="abstract-full" style="display:none;"><?= $parsedown->text($course['course_abstract']) ?></div>
-                            <?php else : ?>
+                        <div class="card-body" data-show>
                                 <?= $parsedown->text($course['course_abstract']) ?>
-                            <?php endif; ?>
                         </div>
                     </div>
                     <?php endif; ?>
@@ -1505,10 +1496,27 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
 
                 <div class="col-md-4">
-                    <!-- Notes -->
+                    
                     <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
                         ob_end_clean();
                     } ?>
+                    
+                    <!-- Request Notes -->
+                    <?php if ($course['course_notes']) : ?>
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h2 class="h6 mb-0">Request Notes</h2>
+                                <div class="text-body-secondary small">Notes from initial submission.</div>
+                            </div>
+                            <div class="card-body small">
+                                <div id="request-notes" data-show>
+                                    <?= $parsedown->text($course['course_notes']) ?>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    
+                    <!-- Notes -->
                     <div class="card mb-3" id="course-notes-section">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h6 mb-0">Notes
@@ -1599,29 +1607,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
                         exit;
                     } ?>
-
-                    <!-- Request Notes -->
-                    <?php if ($course['course_notes']) :
-                        $requestNotesLong = mb_strlen($course['course_notes']) > 250;
-                        $requestNotesPreview = $requestNotesLong ? mb_substr($course['course_notes'], 0, 250) : $course['course_notes'];
-                        $requestNotesId = 'request-notes-full';
-                        ?>
-                    <div class="card mb-3">
-                        <div class="card-header">
-                            <h2 class="h6 mb-0">Request Notes</h2>
-                            <div class="text-body-secondary small">Notes from initial submission.</div>
-                        </div>
-                        <div class="card-body small">
-                            <?php if ($requestNotesLong) : ?>
-                                <div id="<?= $requestNotesId ?>-preview"><?= $parsedown->text($requestNotesPreview . '...') ?></div>
-                                <a href="#" class="small" onclick="document.getElementById('<?= $requestNotesId ?>-preview').style.display='none';document.getElementById('<?= $requestNotesId ?>').style.display='block';this.style.display='none';return false;">Show more</a>
-                                <div id="<?= $requestNotesId ?>" style="display:none;"><?= $parsedown->text($course['course_notes']) ?></div>
-                            <?php else : ?>
-                                <?= $parsedown->text($course['course_notes']) ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                    <?php endif; ?>
                 </div>
             </div>
 
@@ -2771,5 +2756,10 @@ document.querySelectorAll('.copy-btn').forEach(function (btn) {
     });
 });
 </script>
+<script type="module">
+    import { applyShowHide } from './assets/js/text-utils.js';
+    applyShowHide();
+</script>
+
 
 <?php include 'includes/footer.php'; ?>
