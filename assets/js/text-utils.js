@@ -19,12 +19,12 @@ export function applyShowHide() {
         // capture the total height of the element
         const fullHeight = parentElement.clientHeight;
         // Set default max height
-        let setMaxHeight = '120';
+        let setMaxHeight = 120;
         // get the provided height if exists
-        const inputHeight = parentElement.dataset.show;
-        
+        const inputHeight = parseInt(parentElement.dataset.show);
+
         // initial checks and set height if provided
-        if (inputHeight !== '') {
+        if (!Number.isNaN(inputHeight)) {
             if (fullHeight < inputHeight) {
                 continue;
             } else {
@@ -45,7 +45,7 @@ export function applyShowHide() {
         
         // create a container for the content
         const content = document.createElement('div');
-        content.className = 'container m-0 p-0';
+        content.className = 'm-0 p-0';
         content.style.transition = `max-height ${transitionSpeed}s ease-in-out`;
         content.style.overflow = 'hidden';
         content.style.maxHeight = `${setMaxHeight}px`;
