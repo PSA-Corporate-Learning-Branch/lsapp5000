@@ -8,8 +8,9 @@
  * rows for external assignees who are not in the directory.
  *
  * Relational keys are people.id (issue #78). The picker submits a hidden
- * people.id; idir is accepted only as a legacy / no-JS convenience and always
- * re-resolved here. Depends on displayName() (includes/auth.php) and
+ * people.id (htmx path) or, without JS, a people.id from a <noscript> <select>;
+ * a typed idir is still accepted as a legacy/bookmarked-post convenience and
+ * always re-resolved here. Depends on displayName() (includes/auth.php) and
  * validateEmail() (includes/validation.php), both auto-loaded via config.php.
  */
 

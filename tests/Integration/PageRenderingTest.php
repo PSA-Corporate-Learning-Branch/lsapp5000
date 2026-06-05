@@ -155,6 +155,8 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('name="assigned_person"', $html);
         // facilitator picker exposes the external disclosure
         $this->assertStringContainsString('facilitator_person_ext_email', $html);
+        // the double-dropdown bug: no native datalist on the picker inputs
+        $this->assertStringNotContainsString('<datalist', $html);
     }
 
     public function testAdminCoursePageRendersTeamPicker(): void
