@@ -1,7 +1,9 @@
 # LSApp Backlog — Prioritized
 
 > Scrum-lead triage of all open GitHub issues, grouped by **risk × value × blocking-power**.
-> Generated 2026-06-04. **56 open issues.** Re-run triage as issues are added/closed.
+> Generated 2026-06-04, updated 2026-06-04. **55 open issues.** Re-run triage as issues are added/closed.
+>
+> **Recently closed:** #78 (People table primary key) — ✅ done & deployed to prod. All 6 phases of the `people.id` surrogate migration complete; IDIR renames are now a safe one-cell update. This **unblocks #108**.
 
 ---
 
@@ -12,8 +14,9 @@ These either expose the team to "could break with no lead time" risk or block a 
 | # | Title | Why P0 | Notes |
 |---|-------|--------|-------|
 | **#5** | Get a service account for automations | User-flagged high priority. The ELM→Hub sync currently runs on a personal IDIR from a Mac Mini on a desk — single point of failure, could break anytime. | Procurement/iStore lead-time item. Start the request **now** even though code isn't blocked. Cost scoped (~$5–12.50/mo) + forms. |
-| **#78** | People table primary key (IDIR as PK) | Foundational data-model defect. IDIR changes already break relationships and block edits. **Blocks #108.** | Overlaps in-flight #83 normalization / 5-phase plan. Confirm status before re-opening scope. |
 | **#6** | Automate ELM→LSApp→Hub pipeline | Removes the desktop dependency entirely (scheduled task on Kepler). | **Blocked by #5.** Sequence after the service account lands. |
+
+> ~~#78 (People table primary key)~~ — ✅ **closed**, was the foundational blocker for #108. Done and deployed to prod.
 
 ---
 
@@ -41,6 +44,7 @@ These either expose the team to "could break with no lead time" risk or block a 
 
 | # | Title | Notes |
 |---|-------|-------|
+| **#108** | Consistent people-assignment mechanism | ✅ **Unblocked** (#78 + #83 both done) — **ready to scope now.** Parent epic for the assignment cleanup: unified picker/service for external facilitators, active-only filtering, branch-vs-everyone. Also flag UI still referencing people by IDIR. |
 | **#4** | Partner activation → automated welcome email | Well-scoped; fits existing email-template/event infra. Strong ROI, removes manual follow-up. |
 | **#11** | Approval workflow for course-change guidance | Already proven needed (people adding misleading guidance). **Closely tied to #7.** |
 | **#7** | Course Delivery Update guidance is wrong | Content fix **plus** governance — fold the correction into #11's review process. |
@@ -48,7 +52,6 @@ These either expose the team to "could break with no lead time" risk or block a 
 | **#12** | Monthly report: courses added to the Hub (sortable by platform) | Stakeholder (Shannon) ask; ELM-side query already exists. |
 | **#65** | LST Dashboard updates | Bundle of dashboard improvements from LST meeting; some sub-items deferred. Worth splitting. |
 | **#3** | New-partner request form lists courses they own | Bonus: relate to existing Hub courses. |
-| **#108** | Consistent people-assignment mechanism | **Blocked by #78/#83.** Good "parent" epic for the assignment cleanup. |
 
 ---
 
@@ -82,11 +85,11 @@ Lower-priority pinned-note feedback; batch into a "feedback cleanup" sprint. Sev
 1. **Kick off #5 today** (procurement clock) — non-coding, parallelizable.
 2. **Quick-win bug sweep:** #84 → #106 → #49, then the link cluster (#80/#95) and partner-contacts cluster (#68/#69).
 3. **One feature with clear ROI:** #4 (partner welcome email) — self-contained, uses existing infra.
-4. **Confirm #78/#83 status** before committing #108 (it's the keystone blocker).
+4. **Scope #108** — now unblocked (#78 done). Start with a survey of current assignment patterns, then a unified picker/service design.
 
 ### Dependency chains
 - `#5 → #6` (service account before pipeline automation)
-- `#78 / #83 → #108` (people PK normalization before assignment cleanup)
+- ~~`#78 / #83 → #108`~~ — ✅ resolved; #108 is now unblocked.
 
 ### Merge candidates
 - **#7 + #11** → ship as one piece of work (guidance correction + approval governance).
