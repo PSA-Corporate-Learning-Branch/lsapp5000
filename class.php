@@ -247,13 +247,12 @@ if (!empty($class['chefs_form_id'])) {
 // Progress styling based on enrollment
 $progressClass = 'bg-primary';
 $enrollment = ($class['enrolled'] ?? 0) + ($class['reserved_seats'] ?? 0);
-if ($class['min_enroll'] && $enrollment < $class['min_enroll']) {
-    $progressClass = 'bg-danger';
-} elseif (($class['min_enroll'] && $class['max_enroll']) && $enrollment < $class['min_enroll'] + (ceil($class['max_enroll'] * 0.1))) {
-    $progressClass = 'bg-warning';
-} else {
-    $progressClass = 'bg-success';
-}
+$progressClass = enrollmentProgressClass(
+    $enrollment, 
+    ($class['min_enroll'] ?? 0), 
+    ($class['max_enroll'] ?? 0),
+    !$isPast
+);
 
 // Enrollment percentage
 $percentage = 0;
@@ -264,6 +263,16 @@ if ($class['max_enroll']) {
     }
     if ($class['reserved_seats']) {
         $percentageReserved = ($class['reserved_seats'] / $class['max_enroll']) * 100;
+    }
+    // Scale our values if we're totaling over 100%
+    if ($percentage + $percentageReserved > 100) {
+            $scaleFactor = ($percentage + $percentageReserved) / 100;
+            if ($percentage > 0) {
+                $percentage = $percentage / $scaleFactor;
+            }
+            if ($percentageReserved > 0) {
+                 $percentageReserved = $percentageReserved / $scaleFactor;
+            }
     }
 }
 
@@ -313,11 +322,11 @@ include 'includes/header.php';
                         <span class="ms-auto"><?= $enrollment ?> / <?= $class['max_enroll'] ?? 'N/A' ?></span>
                     </div>
 
-                    <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
+                    <?php if ($class['max_enroll'] && ($enrollment > 0)) : ?>
                         <div class="progress-stacked bg-body-tertiary" style="height: 12px;">
                             <div class="progress" role="progressbar"
-                            aria-label="Enrollment" aria-valuenow="<?= min(100, $percentage) ?>"
-                            aria-valuemin="0" aria-valuemax="100" style="width: <?= min(100, $percentage) ?>%">
+                            aria-label="Enrollment" aria-valuenow="<?= $percentage ?>"
+                            aria-valuemin="0" aria-valuemax="100" style="width: <?= $percentage ?>%">
                                 <div class="progress-bar <?= $progressClass ?>"></div>
                             </div>
                             <div class="progress" role="progressbar" aria-label="Reserved" 
