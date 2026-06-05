@@ -341,6 +341,6 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
 </div>
 <script src="<?= $footerBase ?>/assets/js/page-feedback.js"></script>
 <?php endif; ?>
-<script src="<?= $footerBase ?>/assets/js/people-picker.js" defer></script>
+<script src="<?= $footerBase ?>/assets/js/people-picker.js?v=<?= @filemtime(__DIR__ . '/../assets/js/people-picker.js') ?: '0' ?>" defer></script>
 </body>
 </html>
