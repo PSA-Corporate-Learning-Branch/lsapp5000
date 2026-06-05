@@ -248,8 +248,8 @@ if (!empty($class['chefs_form_id'])) {
 $progressClass = 'bg-primary';
 $enrollment = ($class['enrolled'] ?? 0) + ($class['reserved_seats'] ?? 0);
 $progressClass = enrollmentProgressClass(
-    $enrollment, 
-    ($class['min_enroll'] ?? 0), 
+    $enrollment,
+    ($class['min_enroll'] ?? 0),
     ($class['max_enroll'] ?? 0),
     !$isPast
 );
@@ -266,13 +266,13 @@ if ($class['max_enroll']) {
     }
     // Scale our values if we're totaling over 100%
     if ($percentage + $percentageReserved > 100) {
-            $scaleFactor = ($percentage + $percentageReserved) / 100;
-            if ($percentage > 0) {
-                $percentage = $percentage / $scaleFactor;
-            }
-            if ($percentageReserved > 0) {
-                 $percentageReserved = $percentageReserved / $scaleFactor;
-            }
+        $scaleFactor = ($percentage + $percentageReserved) / 100;
+        if ($percentage > 0) {
+            $percentage = $percentage / $scaleFactor;
+        }
+        if ($percentageReserved > 0) {
+                $percentageReserved = $percentageReserved / $scaleFactor;
+        }
     }
 }
 

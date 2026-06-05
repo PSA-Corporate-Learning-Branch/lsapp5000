@@ -522,7 +522,7 @@ if ($isHtmxRequest) {
                                                 'Closed' => 'secondary',
                                                 default => 'warning',
                                             };
-                                        ?>
+    ?>
                                         <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['class_id']) ?>" class="d-block text-decoration-none mb-1 small rounded py-1 px-1 bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis" style="font-size: 0.7rem; line-height: 1.3; min-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars($cls['course_name']) ?><?= $cls['venue_name'] ? ' — ' . htmlspecialchars($cls['venue_name']) : '' ?>">
                                             <?= htmlspecialchars(mb_strimwidth($cls['course_name'], 0, 25, '...')) ?>
                                         </a>
@@ -614,7 +614,7 @@ if ($isHtmxRequest) {
                                                 'Closed' => 'secondary',
                                                 default => 'warning',
                                             };
-                                            ?>
+    ?>
                                             <?php if ($clsStatus !== '') : ?>
                                                 <span class="badge bg-<?= $clsStatusColor ?>-subtle text-<?= $clsStatusColor ?>-emphasis"><?= htmlspecialchars($clsStatus) ?></span>
                                             <?php endif; ?>
@@ -672,8 +672,8 @@ if ($isHtmxRequest) {
                                                     }
                                                     $isUpcoming = !($tab === 'past' || $dateDiff > 30);
                                                     $progressClass = enrollmentProgressClass(
-                                                        $enrollment, 
-                                                        ($class['min_enroll'] ?? 0), 
+                                                        $enrollment,
+                                                        ($class['min_enroll'] ?? 0),
                                                         ($class['max_enroll'] ?? 0),
                                                         $isUpcoming
                                                     );
