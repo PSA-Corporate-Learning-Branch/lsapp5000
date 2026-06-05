@@ -183,6 +183,7 @@ function queryDemographicAPIByEmailWithFallback(string $email, ?PDO $db = null):
           AND lower(name) LIKE :last_pattern
           AND email LIKE '%@gov.bc.ca'
           AND status = 'Active'
+          AND is_external = 0
         LIMIT 1
     ");
     $stmt->execute([

@@ -162,4 +162,35 @@ class ClassServiceTest extends TestCase
         $result = updateClassIdirList($this->db, 'CLASS001', 'BadField', 'TEST001', 'add');
         $this->assertSame('', $result['message']);
     }
+
+    public function testAddFacilitatorAcceptsPersonId(): void
+    {
+        // #108: the picker submits a people.id rather than an idir.
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', '1', 'add');
+        $this->assertSame('Facilitator added.', $result['message']);
+        $this->assertContains('TEST001', $this->classFacilitatorIdirs('CLASS001'));
+    }
+
+    public function testAddFacilitatorUnknownTokenReturnsNotFound(): void
+    {
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'NOBODY', 'add');
+        $this->assertSame('Person not found.', $result['message']);
+        $this->assertSame('danger', $result['type']);
+    }
+
+    public function testAddExternalFacilitatorViaShellPerson(): void
+    {
+        // #108: external facilitators are created as shell people rows and then
+        // assigned by their new people.id.
+        $extId = findOrCreateExternalPerson($this->db, 'Outside Expert', 'expert@vendor.com', 'TEST002');
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', (string)$extId, 'add');
+        $this->assertSame('Facilitator added.', $result['message']);
+
+        $row = $this->db->query(
+            "SELECT p.is_external FROM classes_people cp JOIN people p ON p.id = cp.person_id
+             WHERE cp.class_id = 'CLASS001' AND cp.person_id = $extId"
+        )->fetch();
+        $this->assertNotFalse($row, 'external facilitator should be assigned');
+        $this->assertSame(1, (int)$row['is_external']);
+    }
 }

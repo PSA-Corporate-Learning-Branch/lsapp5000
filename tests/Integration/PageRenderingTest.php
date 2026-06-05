@@ -144,6 +144,28 @@ class PageRenderingTest extends TestCase
         $this->assertEmpty($response['body']);
     }
 
+    public function testAdminClassPageRendersFacilitatorPicker(): void
+    {
+        // #108: the people picker renders inside the admin-only assignment forms.
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
+        $html = $this->renderPage('class.php', ['id' => 'CLASS001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringContainsString('name="facilitator_person"', $html);
+        $this->assertStringContainsString('pp-facilitator_person-results', $html);
+        $this->assertStringContainsString('name="assigned_person"', $html);
+        // facilitator picker exposes the external disclosure
+        $this->assertStringContainsString('facilitator_person_ext_email', $html);
+    }
+
+    public function testAdminCoursePageRendersTeamPicker(): void
+    {
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringContainsString('name="member_person"', $html);
+        $this->assertStringContainsString('pp-member_person-results', $html);
+    }
+
     public function testClassesViewsRenderMultiDayClassAcrossAllDays(): void
     {
         $monday = new \DateTimeImmutable('monday this week');

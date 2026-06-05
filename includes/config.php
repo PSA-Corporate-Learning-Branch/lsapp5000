@@ -65,6 +65,11 @@ require_once __DIR__ . '/helpers.php';
 // Input validation helpers — requireFields(), validateInt(), validateEmail(), etc.
 require_once __DIR__ . '/validation.php';
 
+// Shared people-assignment service — resolvePersonId(), searchAssignablePeople(),
+// findOrCreateExternalPerson() (issue #108). Used by peoplePickerField() in
+// helpers.php and by assignment handlers; depends on displayName() from auth.php.
+require_once __DIR__ . '/people_picker_service.php';
+
 // Flash message helpers — setFlash(), getFlash(), redirectWithFlash()
 require_once __DIR__ . '/flash.php';
 

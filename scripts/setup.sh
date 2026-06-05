@@ -251,6 +251,11 @@ if [ $? -eq 0 ]; then
     echo "Promoting people.id to primary key..."
     php tools/migrate_people_id_pk.php
 
+    # #108: add is_external flag for external (shell) people rows. No-ops on a
+    # fresh DB (schema.sql already defines it) and on re-runs.
+    echo "Adding people.is_external flag..."
+    php tools/migrate_people_is_external.php
+
     echo "Cleaning up FK orphans from legacy import..."
     php tools/cleanup_fk_orphans.php
 

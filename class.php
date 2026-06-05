@@ -43,7 +43,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             break;
         case 'add_facilitator':
             if (isAdmin()) {
-                $result = updateClassIdirList($db, $classId, 'Facilitating', $_POST['facilitator_idir'] ?? '', 'add');
+                // Picker submits hidden people.id (facilitator_person); no-JS falls
+                // back to a typed idir (facilitator_person_q). Facilitators may be
+                // external — create a shell person from the disclosure fields when
+                // nothing existing was picked. (#108)
+                $token = ($_POST['facilitator_person'] ?? '') !== ''
+                    ? $_POST['facilitator_person']
+                    : ($_POST['facilitator_person_q'] ?? '');
+                if (resolvePersonId($db, (string)$token) === null
+                    && trim($_POST['facilitator_person_ext_email'] ?? '') !== '') {
+                    try {
+                        $token = (string)findOrCreateExternalPerson(
+                            $db,
+                            $_POST['facilitator_person_ext_name'] ?? '',
+                            $_POST['facilitator_person_ext_email'] ?? '',
+                            $userIdir
+                        );
+                    } catch (InvalidArgumentException $e) {
+                        $token = '';
+                        $result = ['message' => $e->getMessage(), 'type' => 'danger'];
+                    }
+                }
+                if (($result['type'] ?? '') !== 'danger') {
+                    $result = updateClassIdirList($db, $classId, 'Facilitating', (string)$token, 'add');
+                }
             }
             break;
         case 'remove_facilitator':
@@ -53,7 +76,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             break;
         case 'add_assigned':
             if (isAdmin()) {
-                $result = updateClassIdirList($db, $classId, 'Assigned', $_POST['assigned_idir'] ?? '', 'add');
+                $token = ($_POST['assigned_person'] ?? '') !== ''
+                    ? $_POST['assigned_person']
+                    : ($_POST['assigned_person_q'] ?? '');
+                $result = updateClassIdirList($db, $classId, 'Assigned', (string)$token, 'add');
             }
             break;
         case 'remove_assigned':
@@ -629,13 +655,6 @@ Edit Class
                 </div>
                 <?php endif; ?>
 
-                <?php
-                // Load people list for add dropdowns (only if admin)
-                $peopleList = [];
-                if (isAdmin()) {
-                    $peopleList = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-                }
-                ?>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <div class="p-3 bg-body-tertiary rounded h-100">
@@ -667,16 +686,17 @@ Edit Class
                                 <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
                             <?php endif; ?>
                             <?php if (isAdmin()) : ?>
-                            <form method="post" class="d-flex gap-1 mt-2">
+                            <form method="post" class="mt-2">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="add_facilitator">
-                                <select name="facilitator_idir" class="form-select form-select-sm" required aria-label="Select facilitator">
-                                    <option value="">Add facilitator...</option>
-                                    <?php foreach ($peopleList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add facilitator"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                                <?= peoplePickerField($db, [
+                                    'name' => 'facilitator_person',
+                                    'scope' => 'active',
+                                    'allow_external' => true,
+                                    'label' => 'Add facilitator',
+                                    'placeholder' => 'Type a name or IDIR…',
+                                ]) ?>
+                                <button type="submit" class="btn btn-sm btn-outline-success mt-1" aria-label="Add facilitator"><i class="bi bi-plus" aria-hidden="true"></i> Add</button>
                             </form>
                             <?php endif; ?>
                         </div>
@@ -711,16 +731,16 @@ Edit Class
                                 <p class="text-body-secondary small mb-2">No admin assigned.</p>
                             <?php endif; ?>
                             <?php if (isAdmin()) : ?>
-                            <form method="post" class="d-flex gap-1 mt-2">
+                            <form method="post" class="mt-2">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="add_assigned">
-                                <select name="assigned_idir" class="form-select form-select-sm" required aria-label="Select administrator">
-                                    <option value="">Add admin...</option>
-                                    <?php foreach ($peopleList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add administrator"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                                <?= peoplePickerField($db, [
+                                    'name' => 'assigned_person',
+                                    'scope' => 'active',
+                                    'label' => 'Add admin',
+                                    'placeholder' => 'Type a name or IDIR…',
+                                ]) ?>
+                                <button type="submit" class="btn btn-sm btn-outline-success mt-1" aria-label="Add administrator"><i class="bi bi-plus" aria-hidden="true"></i> Add</button>
                             </form>
                             <?php endif; ?>
                         </div>

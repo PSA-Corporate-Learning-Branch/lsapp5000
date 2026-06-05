@@ -64,7 +64,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
             break;
         case 'add_team_member':
-            $result = addCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '');
+            // Picker submits the hidden people.id (member_person); the no-JS datalist
+            // falls back to a typed idir (member_person_q). resolvePersonId() in the
+            // service accepts either. (#108)
+            $memberToken = ($_POST['member_person'] ?? '') !== ''
+                ? $_POST['member_person']
+                : ($_POST['member_person_q'] ?? '');
+            $result = addCourseTeamMember($db, $courseId, $memberToken, $_POST['member_role'] ?? '');
             break;
         case 'retire_team_member':
             $result = retireCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
@@ -863,15 +869,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_team_member">
                         <div class="mb-2">
-                            <input type="text" name="member_idir" class="form-control form-control-sm" placeholder="IDIR" required
-                                   aria-label="New team member IDIR" list="people-list">
-                            <datalist id="people-list">
-                                <?php
-                                $pplList = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll();
-                                foreach ($pplList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
-                                <?php endforeach; ?>
-                            </datalist>
+                            <?= peoplePickerField($db, [
+                                'name' => 'member_person',
+                                'scope' => 'active',
+                                'label' => 'New team member',
+                                'placeholder' => 'Type a name or IDIR…',
+                                'required' => true,
+                            ]) ?>
                         </div>
                         <div class="mb-2">
                             <select name="member_role" class="form-select form-select-sm" required aria-label="New team member role">

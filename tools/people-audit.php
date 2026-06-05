@@ -70,7 +70,7 @@ $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
     SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, last_audited_at, audit_flag
     FROM people
-    WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
+    WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND is_external = 0 AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
         CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END,
         last_audited_at ASC

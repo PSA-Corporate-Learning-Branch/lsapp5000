@@ -170,3 +170,116 @@ function htmxAnnounce(string $message): void
         . htmlspecialchars($message, ENT_QUOTES)
         . '</span>';
 }
+
+/**
+ * Render the shared people-assignment picker (issue #108).
+ *
+ * Progressive enhancement: a text input drives an htmx typeahead
+ * (components/people-search.php) whose results set a hidden `people.id` field;
+ * without JS the same input is a `<datalist>` of scoped people whose typed idir
+ * is resolved server-side via resolvePersonId(). Either way the consuming form
+ * handler reads the hidden `{name}` (a people.id) first, then `{name}_q` (a typed
+ * idir) as the no-JS fallback — pass whichever is non-empty to resolvePersonId().
+ *
+ * When `allow_external` is true an "Add someone external" disclosure exposes
+ * `{name}_ext_name` / `{name}_ext_email`; the handler should call
+ * findOrCreateExternalPerson() when no existing person was picked.
+ *
+ * @param PDO   $db
+ * @param array $opts {
+ *   name: string (required) — POST field carrying the chosen people.id,
+ *   scope?: 'active'|'all'|'branch:<x>' (default 'active'),
+ *   allow_external?: bool (default false),
+ *   preselected?: array{id:int,name:string}|null,
+ *   label?: string,
+ *   placeholder?: string,
+ *   required?: bool (default false),
+ *   search_url?: string,
+ * }
+ * @return string HTML to drop inside an existing <form>.
+ */
+function peoplePickerField(PDO $db, array $opts): string
+{
+    $name = (string)($opts['name'] ?? '');
+    if ($name === '') {
+        throw new InvalidArgumentException('peoplePickerField requires a "name".');
+    }
+    $scope = (string)($opts['scope'] ?? 'active');
+    $allowExternal = (bool)($opts['allow_external'] ?? false);
+    $label = (string)($opts['label'] ?? 'Person');
+    $placeholder = (string)($opts['placeholder'] ?? 'Type a name…');
+    $required = (bool)($opts['required'] ?? false);
+    $preselected = $opts['preselected'] ?? null;
+    $base = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+    $searchUrl = (string)($opts['search_url'] ?? ($base . '/components/people-search.php'));
+
+    $slug = preg_replace('/[^A-Za-z0-9_-]/', '-', $name);
+    $valueId = "pp-{$slug}-value";
+    $chipId = "pp-{$slug}-chip";
+    $resultsId = "pp-{$slug}-results";
+    $listId = "pp-{$slug}-list";
+    $qName = $name . '_q';
+
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+    $searchAttrs = $e($searchUrl) . '?field=' . urlencode($name)
+        . '&scope=' . urlencode($scope)
+        . '&allow_external=' . ($allowExternal ? '1' : '0');
+
+    $preId = $preselected['id'] ?? '';
+    $chipHtml = '';
+    if ($preselected && !empty($preselected['id'])) {
+        $chipHtml = peoplePickerChip($name, (int)$preselected['id'], (string)($preselected['name'] ?? ''), $searchUrl);
+    }
+
+    // No-JS / degrade: datalist of scoped people (value = idir, label = name).
+    $options = searchAssignablePeople($db, '', $scope, $allowExternal, 1000);
+    $datalist = '';
+    foreach ($options as $p) {
+        $datalist .= '<option value="' . $e($p['idir']) . '">' . $e($p['name'])
+            . ($p['title'] ? ' — ' . $e($p['title']) : '') . '</option>';
+    }
+
+    $req = $required ? ' aria-required="true"' : '';
+
+    $html = '<div class="people-picker" id="pp-' . $e($slug) . '-wrap" data-field="' . $e($name) . '">';
+    $html .= '<label class="form-label" for="pp-' . $e($slug) . '-q">' . $e($label) . '</label>';
+    $html .= '<input type="hidden" name="' . $e($name) . '" id="' . $valueId . '" value="' . $e($preId) . '">';
+    $html .= '<div id="' . $chipId . '" class="mb-1">' . $chipHtml . '</div>';
+    $html .= '<input type="text" class="form-control" id="pp-' . $e($slug) . '-q" name="' . $e($qName) . '"'
+        . ' placeholder="' . $e($placeholder) . '" autocomplete="off" list="' . $listId . '"'
+        . ' hx-get="' . $searchAttrs . '" hx-trigger="keyup changed delay:250ms, focus"'
+        . ' hx-target="#' . $resultsId . '" hx-swap="innerHTML"' . $req . '>';
+    $html .= '<datalist id="' . $listId . '">' . $datalist . '</datalist>';
+    $html .= '<div id="' . $resultsId . '" class="list-group people-picker-results mt-1"></div>';
+
+    if ($allowExternal) {
+        $html .= '<details class="mt-2"><summary class="small text-body-secondary">Add someone external</summary>';
+        $html .= '<div class="row g-2 mt-1">';
+        $html .= '<div class="col"><input type="text" class="form-control form-control-sm" name="'
+            . $e($name) . '_ext_name" placeholder="Full name" autocomplete="off"></div>';
+        $html .= '<div class="col"><input type="email" class="form-control form-control-sm" name="'
+            . $e($name) . '_ext_email" placeholder="Email" autocomplete="off"></div>';
+        $html .= '</div><div class="form-text">Use this only for people who are not in the directory.</div>';
+        $html .= '</details>';
+    }
+
+    $html .= '</div>';
+    return $html;
+}
+
+/**
+ * Render the "chosen person" chip for the people picker (issue #108).
+ *
+ * Carries a "change" control that clears the selection via htmx. Shared by the
+ * initial render (preselected) and the search endpoint's choose response.
+ */
+function peoplePickerChip(string $name, int $personId, string $personName, string $searchUrl): string
+{
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+    $clear = $e($searchUrl) . '?action=clear&field=' . urlencode($name);
+    return '<span class="badge text-bg-primary-subtle border border-primary-subtle d-inline-flex align-items-center gap-1">'
+        . '<i class="bi bi-person-fill" aria-hidden="true"></i>' . $e($personName)
+        . ' <button type="button" class="btn-close btn-close-sm" aria-label="Change person"'
+        . ' hx-get="' . $clear . '" hx-target="#pp-' . $e(preg_replace('/[^A-Za-z0-9_-]/', '-', $name)) . '-wrap"'
+        . ' hx-swap="none"></button></span>';
+}

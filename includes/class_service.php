@@ -173,20 +173,19 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
  *
  * @return array{message: string, type: string}
  */
-function updateClassIdirList(PDO $db, string $classId, string $field, string $idir, string $mode): array
+function updateClassIdirList(PDO $db, string $classId, string $field, string $person, string $mode): array
 {
-    $idir = trim($idir);
-    if (!$idir || !in_array($field, ['Facilitating', 'Assigned'], true)) {
+    // $person is a people.id (from the picker) or a legacy idir (no-JS fallback);
+    // resolvePersonId() (includes/people_picker_service.php) accepts either. (#108)
+    $person = trim($person);
+    if (!$person || !in_array($field, ['Facilitating', 'Assigned'], true)) {
         return ['message' => '', 'type' => ''];
     }
 
-    $personStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-    $personStmt->execute([$idir]);
-    $personId = $personStmt->fetchColumn();
-    if ($personId === false) {
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null) {
         return ['message' => 'Person not found.', 'type' => 'danger'];
     }
-    $personId = (int)$personId;
 
     if ($field === 'Facilitating') {
         if ($mode === 'add') {
