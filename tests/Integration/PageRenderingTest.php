@@ -150,13 +150,15 @@ class PageRenderingTest extends TestCase
         $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
         $html = $this->renderPage('class.php', ['id' => 'CLASS001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
 
-        $this->assertStringContainsString('name="facilitator_person"', $html);
-        $this->assertStringContainsString('pp-facilitator_person-results', $html);
-        $this->assertStringContainsString('name="assigned_person"', $html);
+        $this->assertStringContainsString('<people-picker', $html);
+        $this->assertStringContainsString('<select name="facilitator_person"', $html);
+        $this->assertStringContainsString('<select name="assigned_person"', $html);
         // facilitator picker exposes the external disclosure
         $this->assertStringContainsString('facilitator_person_ext_email', $html);
-        // the double-dropdown bug: no native datalist on the picker inputs
+        // no native datalist (the old double-dropdown bug)
         $this->assertStringNotContainsString('<datalist', $html);
+        // people section is htmx-swappable
+        $this->assertStringContainsString('id="class-people-section"', $html);
     }
 
     public function testAdminCoursePageRendersTeamPicker(): void
@@ -164,8 +166,38 @@ class PageRenderingTest extends TestCase
         $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
         $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
 
-        $this->assertStringContainsString('name="member_person"', $html);
-        $this->assertStringContainsString('pp-member_person-results', $html);
+        $this->assertStringContainsString('<people-picker', $html);
+        $this->assertStringContainsString('<select name="member_person"', $html);
+    }
+
+    public function testAdminClassAddFacilitatorHtmxReturnsSectionFragment(): void
+    {
+        // #108: an htmx add returns ONLY the #class-people-section fragment (no
+        // full page), with the newly-added person and a fresh picker.
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
+        $response = $this->requestPage(
+            'class.php',
+            ['id' => 'CLASS001'],
+            [
+                'csrf_token' => 'valid-csrf',
+                'action' => 'add_facilitator',
+                'facilitator_person' => '2',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertNull($response['error']);
+        $html = $response['body'];
+        // fragment only — no <html>/header chrome
+        $this->assertStringContainsString('id="class-people-section"', $html);
+        $this->assertStringNotContainsString('<!DOCTYPE', $html);
+        // the added facilitator and a fresh picker are present
+        $this->assertStringContainsString('Test User 2', $html);
+        $this->assertStringContainsString('<select name="facilitator_person"', $html);
+
+        // and it actually persisted
+        $row = $this->db->query("SELECT person_id FROM classes_people WHERE class_id = 'CLASS001' AND role = 'Facilitator'")->fetch();
+        $this->assertSame(2, (int)$row['person_id']);
     }
 
     public function testClassesViewsRenderMultiDayClassAcrossAllDays(): void

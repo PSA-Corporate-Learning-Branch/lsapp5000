@@ -137,6 +137,17 @@ class CourseServiceTest extends TestCase
         $this->assertSame('', $result['message']);
     }
 
+    public function testAddCourseTeamMemberValidPersonEmptyRoleWarns(): void
+    {
+        // A person picked without a role must surface a message, not silently no-op.
+        $result = addCourseTeamMember($this->db, 'COURSE001', '3', '');
+        $this->assertSame('warning', $result['type']);
+        $this->assertStringContainsString('role', strtolower($result['message']));
+
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 3")->fetchColumn();
+        $this->assertSame(0, $count, 'nothing should be added without a role');
+    }
+
     public function testRetireCourseTeamMemberAcceptsPersonId(): void
     {
         $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");

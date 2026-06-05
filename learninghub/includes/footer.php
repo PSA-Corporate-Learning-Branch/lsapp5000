@@ -38,7 +38,13 @@
         </div>
     </footer>
 </div>
+<!-- Live region for htmx status announcements (people picker, etc.). -->
+<div id="a11y-live" role="status" aria-live="polite" class="visually-hidden"></div>
 <script src="<?= APP_BASE_PATH ?>/assets/vendor/htmx/htmx.min.js"></script>
 <script src="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+<!-- #108 people picker: enables the searchable combobox when learninghub adopts
+     peoplePickerField(); harmless on pages that don't use it. -->
+<link href="<?= APP_BASE_PATH ?>/assets/css/people-picker.css" rel="stylesheet">
+<script src="<?= APP_BASE_PATH ?>/assets/js/people-picker.js" defer></script>
 </body>
 </html>

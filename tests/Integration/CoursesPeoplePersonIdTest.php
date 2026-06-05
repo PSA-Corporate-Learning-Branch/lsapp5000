@@ -113,17 +113,17 @@ class CoursesPeoplePersonIdTest extends TestCase
         $this->assertSame(3, (int)$row['person_id']);
     }
 
-    public function testCoursePagePickerNoJsIdirFallback(): void
+    public function testCoursePagePickerAcceptsLegacyIdirValue(): void
     {
-        // No-JS path: only member_person_q (a typed idir) is submitted.
+        // The picker submits member_person = a people.id, but resolvePersonId also
+        // accepts a legacy idir (e.g. a bookmarked post), so this still resolves.
         $this->requestPage(
             'course.php',
             ['id' => 'COURSE003'],
             [
                 'csrf_token' => 'valid-csrf',
                 'action' => 'add_team_member',
-                'member_person' => '',
-                'member_person_q' => 'TEST002',
+                'member_person' => 'TEST002',
                 'member_role' => 'Reviewer',
             ],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
@@ -135,5 +135,32 @@ class CoursesPeoplePersonIdTest extends TestCase
             WHERE course_id = 'COURSE003' AND role = 'Reviewer'
         ")->fetch();
         $this->assertSame(2, (int)$row['person_id']);
+    }
+
+    public function testCoursePageAddTeamMemberHtmxReturnsSectionFragment(): void
+    {
+        // #108: an htmx add returns only the #course-team-section fragment.
+        $response = $this->requestPage(
+            'course.php',
+            ['id' => 'COURSE003'],
+            [
+                'csrf_token' => 'valid-csrf',
+                'action' => 'add_team_member',
+                'member_person' => '3',
+                'member_role' => 'Reviewer',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertNull($response['error']);
+        $html = $response['body'];
+        $this->assertStringContainsString('id="course-team-section"', $html);
+        $this->assertStringNotContainsString('<!DOCTYPE', $html);
+
+        $row = $this->db->query("
+            SELECT person_id FROM courses_people
+            WHERE course_id = 'COURSE003' AND role = 'Reviewer'
+        ")->fetch();
+        $this->assertSame(3, (int)$row['person_id']);
     }
 }

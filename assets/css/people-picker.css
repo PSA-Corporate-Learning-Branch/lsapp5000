@@ -1,0 +1,14 @@
+/* People picker combobox results (#108). Only relevant when the JS enhancement
+   is active; the no-JS native <select> needs no styling. The results list
+   overlays following content rather than pushing it down. */
+.people-picker-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+    margin-top: 0.125rem;
+    max-height: 16rem;
+    overflow-y: auto;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}

@@ -199,10 +199,16 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $person, stri
     // resolvePersonId() (includes/people_picker_service.php) accepts either. (#108)
     $role = sanitizeText($role);
     $personId = resolvePersonId($db, $person);
-    if (!$role || $personId === null) {
-        return $personId === null && trim($person) !== ''
+    if ($personId === null) {
+        // Non-empty but unresolved = bad token; empty = nothing submitted (no-op).
+        return trim($person) !== ''
             ? ['message' => 'Person not found.', 'type' => 'danger']
             : ['message' => '', 'type' => ''];
+    }
+    if (!$role) {
+        // A person was chosen without a role — surface it rather than no-op silently
+        // (e.g. a crafted POST that bypassed the form's required role select). (#108)
+        return ['message' => 'Select a role for the team member.', 'type' => 'warning'];
     }
     $stmt = $db->prepare(
         "INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))"

@@ -341,5 +341,6 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
 </div>
 <script src="<?= $footerBase ?>/assets/js/page-feedback.js"></script>
 <?php endif; ?>
+<script src="<?= $footerBase ?>/assets/js/people-picker.js" defer></script>
 </body>
 </html>
