@@ -29,23 +29,18 @@ class PeopleSurrogateIdTest extends TestCase
         $this->assertEquals('INTEGER', strtoupper($idCol['type']));
     }
 
-    public function testIdColumnHasUniqueIndex(): void
+    public function testIdIsUniquelyConstrained(): void
     {
-        // Phase E (people): indexes live on `people` (the view has none).
-        $indexes = $this->db->query("PRAGMA index_list(people)")->fetchAll(PDO::FETCH_ASSOC);
-        $found = false;
-        foreach ($indexes as $idx) {
-            if ((int)$idx['unique'] !== 1) {
-                continue;
-            }
-            $cols = $this->db->query("PRAGMA index_info(" . $this->db->quote($idx['name']) . ")")->fetchAll(PDO::FETCH_ASSOC);
-            $colNames = array_map(fn($c) => $c['name'], $cols);
-            if ($colNames === ['id']) {
-                $found = true;
-                break;
+        // Phase 6 (#78): id is the INTEGER PRIMARY KEY (rowid alias), so its
+        // uniqueness comes from being the PK — there is no separate index.
+        $columns = $this->db->query("PRAGMA table_info(people)")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($columns as $col) {
+            if ($col['name'] === 'id') {
+                $this->assertSame(1, (int)$col['pk'], 'people.id must be the primary key');
+                return;
             }
         }
-        $this->assertTrue($found, 'people.id must have a UNIQUE index');
+        $this->fail('people.id column not found');
     }
 
     public function testIdirHasCaseInsensitiveUniqueness(): void

@@ -6,8 +6,8 @@ PRAGMA foreign_keys = ON;
 
 -- People table (snake_case post-Phase-E #83).
 CREATE TABLE people (
-    idir TEXT PRIMARY KEY,
-    id INTEGER UNIQUE,
+    idir TEXT NOT NULL,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     role TEXT,
     name TEXT,
     email TEXT,

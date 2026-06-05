@@ -245,6 +245,12 @@ if [ $? -eq 0 ]; then
     echo "Backfilling people.id surrogate..."
     php tools/migrate_people_id_surrogate.php
 
+    # Phase 6 (#78): promote people.id to the formal PRIMARY KEY. No-ops on a
+    # fresh DB (schema.sql already builds it that way) and on re-runs. Must run
+    # after the surrogate backfill so every row has an id before the rebuild.
+    echo "Promoting people.id to primary key..."
+    php tools/migrate_people_id_pk.php
+
     echo "Cleaning up FK orphans from legacy import..."
     php tools/cleanup_fk_orphans.php
 
