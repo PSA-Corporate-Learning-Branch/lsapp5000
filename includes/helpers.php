@@ -170,3 +170,30 @@ function htmxAnnounce(string $message): void
         . htmlspecialchars($message, ENT_QUOTES)
         . '</span>';
 }
+
+/**
+ * Pick the Bootstrap background class for an enrollment progress bar.
+ *
+ * Past or far-out classes can be shown neutral via $isUpcoming; otherwise the color
+ * reflects health: below min = danger, within 10% of max above min = warning,
+ * else success.
+ *
+ * @param int  $enrollment Enrolled + reserved seats
+ * @param int  $min        Minimum enrollment (0 if unset)
+ * @param int  $max        Maximum enrollment (0 if unset)
+ * @param bool $isUpcoming Whether the class is within the upcoming window
+ * @return string Bootstrap bg-* class
+ */
+function enrollmentProgressClass(int $enrollment, int $min, int $max, bool $isUpcoming): string
+{
+    if (!$isUpcoming) {
+        return 'bg-primary';
+    }
+    if ($min && $enrollment < $min) {
+        return 'bg-danger';
+    }
+    if ($min && $max && $enrollment < $min + (int)ceil($max * 0.1)) {
+        return 'bg-warning';
+    }
+    return 'bg-success';
+}
