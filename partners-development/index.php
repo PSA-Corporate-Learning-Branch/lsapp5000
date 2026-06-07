@@ -290,7 +290,7 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <div class="btn-group" role="group">
                                                 <a href="<?= $base ?>/partners-development/edit.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary">Edit</a>
-                                                <?php if ($partner['course_count'] === 0) : ?>
+                                                <?php if ((int)$partner['course_count'] === 0) : ?>
                                                 <form method="post" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="delete">
