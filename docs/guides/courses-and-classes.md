@@ -201,17 +201,44 @@ The **Calendar** tab on the classes page shows a month-view calendar with classe
 
 ### iCalendar Subscriptions
 
-Classes can be subscribed to as live internet calendars (iCal/ICS format) that auto-update in Outlook, Apple Calendar, Google Calendar, and other calendar apps. The feed URL is polled by the calendar app periodically so new and changed classes appear automatically.
+Classes can be subscribed to as live internet calendars (iCal/ICS) that auto-update in Outlook, Apple Calendar, Google Calendar, and other calendar apps. The calendar app polls the feed URL periodically, so new and changed classes appear automatically.
 
-Available feeds:
+Subscriptions are protected by a **per-user, revocable token** -- never an IDIR or network password. Each user creates and manages their own subscription links from the in-app manager at `/documentation/ical-subscribe.php` (linked from the Classes calendar tab and from each course page). Links can be revoked individually at any time without affecting anyone else's, and tokens carry a rolling 12-month expiry.
 
-- **All classes** -- `classes-ical.php` (the firehose)
-- **Per course** -- `classes-ical.php?course_id=88` (classes for a specific course)
-- **Per team** -- `classes-ical.php?team=Operations` (classes for courses staffed by a team)
+Feed scopes (the scope is baked into the token, so the URL carries only the opaque token):
 
-Each calendar event includes the course name, delivery method, enrollment numbers, venue/location, and a link back to the class detail page. Webinars are automatically labeled "Online (Webinar)".
+- **All upcoming classes** -- the firehose
+- **Per course** -- classes for a specific course
+- **Per team** -- classes for courses staffed by a team
 
-The feeds are designed for subscription, not download -- calendar apps poll the URL to pick up changes as they happen. Because the application is behind authentication, users need to include credentials in the subscription URL. An in-app guide at `/documentation/ical-subscribe.php` walks users through the setup for each calendar app.
+Each event includes the course name, delivery method, venue/city, and a link back to the class detail page; webinars are labelled "Online (Webinar)". The feed is deliberately minimal -- **no** enrolment numbers, item codes, street addresses, or attendee names.
+
+**How it works.** A publisher (`includes/ical_publish_service.php`, run by the `ical_publish` scheduler task every 5 minutes, and again the moment a token is created or revoked) rebuilds a single self-contained artifact -- `feed-data.json` -- from the live `calendar_tokens` table and current class data, and writes it atomically into the **storage publish directory** (`ICAL_PUBLISH_DIR`). The public endpoint `ical/feed.php` on the unauthenticated NonSSO host reads **only that file**: it hashes the presented token, looks it up, and streams the matching pre-built scope body. It loads no application code, opens **no database**, and writes nothing. A revoked / expired / departed-person token simply isn't in the next rebuilt artifact (a uniform `404`); calendar apps keep showing already-downloaded events until their next refresh. Feed generation lives in `includes/ical_service.php`; token issue/revoke/list in `includes/calendar_token_service.php`.
+
+Because the artifact is rebuilt wholesale on every publish, there is **nothing to prune** -- there are no per-token or per-scope files that can be orphaned, and a revoked token cannot outlive its next publish.
+
+> **History:** This replaced an earlier design where the only feed (`classes-ical.php`) sat behind IIS Windows authentication and users were told to embed `IDIR:password@host` in the subscription URL -- disclosing a reusable network credential (security finding LSA-01). That endpoint and that guidance have been removed.
+
+#### Calendar feed deployment (admin)
+
+Deployment follows the same model as [course-repo publishing](course-repo-publishing.md) and open access: **the lsapp5000 side publishes into a storage directory, and the NonSSO host junctions to that directory** -- never to the app code tree. The public side reads **files only**: no database access, no write access anywhere.
+
+The one difference from open access (whose published `.php` files are self-contained and self-gating) is that this feed publishes a tiny reader (`feed.php`) plus a data file (`feed-data.json`) that must **not** be directly downloadable -- so the publish dir's `web.config` blocks `feed-data.json` over HTTP while `feed.php` still reads it from the filesystem.
+
+1. **Create the publish directory** in storage (e.g. `E:\WebSites\lsapp-data\ical\`) and set `ICAL_PUBLISH_DIR` to it (env var or `config.local.php`). It defaults to `<STORAGE_DIR>/ical-publish` in dev.
+2. **Deploy the static served files once** into that directory -- copy the repo's `ical/{feed.php, index.php, web.config}` into `ICAL_PUBLISH_DIR` (these are reserved files, analogous to open access's `index.php`/`web.config`; the publisher never overwrites them).
+3. **Junction** the NonSSO web root at that publish directory (run as administrator):
+   ```
+   mklink /J E:\WebSites\NonSSOLearning\ical E:\WebSites\lsapp-data\ical
+   ```
+4. **Grant the NonSSO app-pool identity NTFS `Read`** on the publish directory (read-only is sufficient -- the public side never writes and never touches the database):
+   ```
+   icacls "E:\WebSites\lsapp-data\ical" /grant "IIS AppPool\NonSSO:(OI)(CI)(R)"
+   ```
+5. **Set `ICAL_PUBLIC_URL`** on the **intranet app** (e.g. `https://learn.bcpublicservice.gov.bc.ca/ical`) -- used to build the subscription links shown to users.
+6. **Run the migration** (`php tools/migrate_calendar_tokens.php`) to create `calendar_tokens` and its triggers. The `ical_publish` scheduled task then keeps `feed-data.json` fresh (and token create/revoke republishes immediately).
+
+> **The data file must stay un-downloadable.** `feed-data.json` holds every scope's body, so serving it directly would bypass the token gate. The shipped `web.config` blocks it (IIS request filtering) and disables directory browsing. For defence-in-depth you may instead place `feed-data.json` in a **separate, non-junctioned** storage subdirectory and point `ICAL_PUBLISH_DIR` there -- then the data file is never under any web root at all. Either way, the database is never reachable from the public side.
 
 ## Cross-References
 

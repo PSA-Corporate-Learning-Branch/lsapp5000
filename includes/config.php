@@ -155,6 +155,22 @@ if (!defined('COURSES_PUBLIC_URL')) {
 }
 
 /**
+ * ICAL_PUBLIC_URL: public base URL of the token-gated iCal feed directory.
+ *
+ * In production the /ical/ path on the NonSSO host is a host junction to the app
+ * tree's ical/ directory (mirroring /courses), so the feed is fetchable without
+ * IDIR auth. Used to build the subscription URLs shown to users, e.g.
+ *   define('ICAL_PUBLIC_URL', 'https://learn.bcpublicservice.gov.bc.ca/ical');
+ * Set via the ICAL_PUBLIC_URL environment variable or config.local.php. Left
+ * empty in dev, where the subscription URL is derived from the current request.
+ * Must NOT have a trailing slash.
+ */
+if (!defined('ICAL_PUBLIC_URL')) {
+    $envIcalPublicUrl = getenv('ICAL_PUBLIC_URL');
+    define('ICAL_PUBLIC_URL', $envIcalPublicUrl ? rtrim($envIcalPublicUrl, '/') : '');
+}
+
+/**
  * PHP_CLI: Path to the CLI php binary, used when exec()-ing scripts.
  *
  * Defaults to PHP_BINARY, which works when the web server runs php.exe.
@@ -291,6 +307,25 @@ if (!defined('PUBLISH_DIR')) {
  */
 if (!defined('COURSES_PUBLISH_DIR')) {
     define('COURSES_PUBLISH_DIR', normalizePath(STORAGE_DIR . 'courses' . DIRECTORY_SEPARATOR));
+}
+
+/**
+ * ICAL_PUBLISH_DIR: storage publish directory for the calendar feed. The
+ * publisher writes the feed artifact (feed-data.json) here; the NonSSO host
+ * junctions to this directory and serves it read-only (the reserved static
+ * files — feed.php, index.php, web.config — are deployed here too). `feed.php`
+ * reads feed-data.json from this directory, and the shipped web.config blocks
+ * the artifact from being fetched directly over HTTP. The public side needs
+ * only *read* access here and never touches the database. Override via the
+ * ICAL_PUBLISH_DIR env var or config.local.php.
+ *
+ * Must end with a trailing directory separator.
+ */
+if (!defined('ICAL_PUBLISH_DIR')) {
+    $envIcalDir = getenv('ICAL_PUBLISH_DIR');
+    define('ICAL_PUBLISH_DIR', $envIcalDir
+        ? rtrim($envIcalDir, '/\\') . DIRECTORY_SEPARATOR
+        : normalizePath(STORAGE_DIR . 'ical-publish' . DIRECTORY_SEPARATOR));
 }
 
 /**
