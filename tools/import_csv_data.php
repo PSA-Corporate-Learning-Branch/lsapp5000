@@ -312,7 +312,7 @@ function normalizeDatetime($dateStr)
         $second = substr($dateStr, 12, 2);
 
         // Validate the date components
-        if (checkdate($month, $day, $year)) {
+        if (checkdate((int)$month, (int)$day, (int)$year)) {
             return "$year-$month-$day $hour:$minute:$second";
         }
     }
@@ -326,7 +326,7 @@ function normalizeDatetime($dateStr)
             $day = $parts[2];
             $timePart = $parts[3]; // HH:MM
 
-            if (checkdate($month, $day, $year)) {
+            if (checkdate((int)$month, (int)$day, (int)$year)) {
                 return "$year-$month-$day $timePart:00";
             }
         }
@@ -341,7 +341,7 @@ function normalizeDatetime($dateStr)
         $minute = $matches[5];
         $second = $matches[6];
 
-        if (checkdate($month, $day, $year)) {
+        if (checkdate((int)$month, (int)$day, (int)$year)) {
             return "$year-$month-$day $hour:$minute:$second";
         }
     }
@@ -353,7 +353,7 @@ function normalizeDatetime($dateStr)
         $day = substr($dateStr, 6, 2);
 
         // Validate the date components
-        if (checkdate($month, $day, $year)) {
+        if (checkdate((int)$month, (int)$day, (int)$year)) {
             return "$year-$month-$day";
         }
     }

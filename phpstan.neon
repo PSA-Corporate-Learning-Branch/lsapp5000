@@ -74,9 +74,6 @@ parameters:
         - '#always exists and is always falsy#'
         - '#Empty array passed to foreach#'
 
-        # checkdate expects int but string is auto-cast
-        - '#Parameter \#\d+ \$.* of function checkdate expects int, string given#'
-
         # Duplicate function name in different files - PHPStan picks wrong signature
         -
             message: '#Function logFieldChanges invoked with 4 parameters, 6 required#'
