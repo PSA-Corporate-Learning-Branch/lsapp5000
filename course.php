@@ -554,7 +554,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE course_id = ? AND start_date IS NOT NULL");
                     $hasScheduledClasses->execute([$courseId]);
                     if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
-                <a href="<?= $base ?>/documentation/ical-subscribe.php" class="btn btn-outline-secondary">
+                <a href="<?= $base ?>/documentation/ical-subscribe.php?scope=course:<?= urlencode($courseId) ?>" class="btn btn-outline-secondary">
                     <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Calendar Subscribe
                 </a>
                     <?php endif;

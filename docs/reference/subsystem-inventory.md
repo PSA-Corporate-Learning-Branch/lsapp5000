@@ -86,7 +86,7 @@ These are not subdirectories but matter operationally:
 - `class-bulk-insert.php` — multi-date class creation
 - `function-map.php` — function assignment UI
 - `search.php` — global search
-- `classes-ical.php` — authenticated ICS feeds
+- `ical/feed.php` — public, token-gated ICS feed (NonSSO host; reads a pre-published artifact, no DB access); `documentation/ical-subscribe.php` — per-user subscription-token manager; `includes/ical_publish_service.php` — rebuilds the feed artifact
 - `profile-image.php` — controlled profile image delivery
 
 ## CLI Tool Groups

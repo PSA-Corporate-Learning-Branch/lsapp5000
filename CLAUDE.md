@@ -77,7 +77,8 @@ Individual PHP files in root directory. Key patterns:
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
 - **Functions** (`function-map.php`): Org function mapping
 - **Taxonomy** (`taxonomy.php`): Manage topics, audiences, delivery methods, platforms (admin)
-- **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `course_team_roles_admin.php`, `partner_view.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `classes-ical.php`, `profile-image.php`, `verify-import.php`
+- **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `course_team_roles_admin.php`, `partner_view.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `profile-image.php`, `verify-import.php`
+- **Calendar feed**: `ical/feed.php` (public, token-gated iCal endpoint served from the NonSSO host via a directory junction; reads a pre-published artifact — no database access) with the per-user token manager at `documentation/ical-subscribe.php`. See [Courses and Classes guide](docs/guides/courses-and-classes.md#icalendar-subscriptions).
 
 ### Sub-Applications
 
@@ -104,8 +105,11 @@ Standalone directories with own auth/header/footer:
 ### Helper Libraries (`includes/`)
 
 - `audit_service.php`: Audit logging service
+- `calendar_token_service.php`: Per-user, revocable bearer tokens for the public iCal feed — generate/revoke/list and the publish-eligibility query; tokens stored sha256-hashed (plaintext shown once)
 - `ches_client.php`: CHES email service client
 - `class_calendar.php`: Class calendar rendering
+- `ical_service.php`: iCalendar (RFC 5545) feed generation (`buildClassesIcal()`) shared by the public token-gated endpoint; deliberately minimal content (course/date/venue only)
+- `ical_publish_service.php`: Rebuilds the public feed artifact (`feed-data.json`) from live tokens + class data; atomic wholesale write so there is nothing to prune; run by the `ical_publish` scheduler task and on token create/revoke
 - `email_service.php`: Email sending, template rendering, queue helpers (`queueEmail`, `processEmailQueue`, `triggerEmailEvent`). Branches per recipient into `includes/digest_service.php` when the recipient has opted into daily digests.
 - `digest_service.php`: Daily notification digest — recipient resolution (`findActivePersonByEmail`), per-recipient routing (`resolveDeliveryMode`), staging (`stageDigestItem`), and processor (`processDailyDigests`).
 - `documentation_service.php`: Documentation hub — GitHub docs sync, FTS search, page edit/commit workflow, rate limiting
@@ -151,7 +155,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Course team roles**: `course_team_roles` (importance: required/recommended/optional)
 - **Change requests**: `courses_changes`, `courses_changes_categories`, `courses_changes_comments`, `courses_changes_timeline`, `courses_changes_links`, `courses_changes_files`, `classes_changes`, `classes_notes`
 - **Footer links**: `link_categories` (hierarchical with `parent_id`), `links`
-- **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`
+- **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`, `calendar_tokens` (per-user revocable iCal feed tokens, sha256-hashed, with `scope`/`revoked_at`/`expires_at`)
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
 - **Email**: `email_templates` (31 seeded, `{{placeholder}}` tokens, `allow_daily_digest` flag per template), `email_log` (adds `deferred` status for staged digest items), `email_queue`, `notification_digest_items` (per-person-per-day staging for opt-in daily digests). `people.email_notification_mode` (`instant` | `daily_digest`) selects routing.
 - **Page feedback**: `page_feedback_threads` (pinned notes on documentation pages with GitHub Issues sync), `page_feedback_comments` (thread replies, local or from GitHub), `page_feedback_comment_mentions` (@-mention tracking with notification status), `page_feedback_attachments` (file uploads on threads/comments), `page_feedback_relationships` (parent/blocks links between threads), `page_feedback_sync_runs`
@@ -285,6 +289,9 @@ Existing service files and their scope:
 | `includes/scheduling_service.php` | Tentative scheduling — terms, classes, series, assignments |
 | `includes/scheduling_config_service.php` | Course scheduling config — frequency, tech, platform |
 | `includes/vacation_service.php` | Leave calendar — entries, team queries, flex, holidays |
+| `includes/calendar_token_service.php` | Calendar feed tokens — generate/validate/revoke/list per-user iCal subscription tokens |
+| `includes/ical_service.php` | iCalendar feed generation (`buildClassesIcal`) for the public token-gated feed |
+| `includes/ical_publish_service.php` | Publishes the feed artifact (`feed-data.json`) the public endpoint reads |
 
 **Pattern for new service functions:**
 ```php

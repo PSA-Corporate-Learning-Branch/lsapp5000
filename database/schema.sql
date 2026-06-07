@@ -910,6 +910,27 @@ CREATE TABLE IF NOT EXISTS access_requests (
 CREATE INDEX IF NOT EXISTS idx_access_requests_status ON access_requests(status);
 CREATE INDEX IF NOT EXISTS idx_access_requests_idir ON access_requests(idir);
 
+-- Calendar subscription tokens: per-user, revocable bearer credentials for the
+-- public iCal class feed. Replaces embedding IDIR/network passwords in the
+-- subscription URL. Only the sha256 hash of the token is stored; the plaintext
+-- is shown to the owner once. `scope` selects which shared feed the token serves
+-- (the whole-org firehose, or a single course/team) — there is no per-person
+-- content. Tokens are independently revocable and carry an expiry.
+CREATE TABLE IF NOT EXISTS calendar_tokens (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash   TEXT NOT NULL UNIQUE,
+    person_id    INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    scope        TEXT NOT NULL DEFAULT 'firehose'
+        CHECK(scope = 'firehose' OR scope LIKE 'course:%' OR scope LIKE 'team:%'),
+    label        TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    revoked_at   TEXT,
+    expires_at   TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_calendar_tokens_hash ON calendar_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_calendar_tokens_person ON calendar_tokens(person_id);
+
 -- Page feedback / annotation threads
 CREATE TABLE IF NOT EXISTS page_feedback_threads (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1142,7 +1163,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_repair',     'Page Feedback Repair',          'tools/page-feedback-repair.php',              '0 */2 * * *', 'any',     17),
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
     ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
-    ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20);
+    ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
+    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21);
 
 -- Course "convert legacy content folder to GitHub repo" job queue.
 -- Each row is a one-off background job: the course page enqueues it (instant);
@@ -3751,5 +3773,25 @@ CREATE TRIGGER audit_github_docs_del AFTER DELETE ON github_docs BEGIN
     VALUES ('github_docs.deleted', 'github_docs', OLD.path, 'delete', audit_actor(), audit_ip(),
         json_object('path', OLD.path, 'name', OLD.name, 'directory', OLD.directory,
             'title', OLD.title, 'sha', OLD.sha, 'size', OLD.size));
+END;
+
+-- calendar_tokens — token_hash is a secret and is intentionally OMITTED from
+-- every audit payload below.
+CREATE TRIGGER audit_calendar_tokens_ins AFTER INSERT ON calendar_tokens BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('calendar_tokens.inserted', 'calendar_tokens', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'person_id', NEW.person_id, 'scope', NEW.scope, 'label', NEW.label, 'expires_at', NEW.expires_at));
+END;
+CREATE TRIGGER audit_calendar_tokens_upd AFTER UPDATE ON calendar_tokens BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('calendar_tokens.updated', 'calendar_tokens', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'person_id', OLD.person_id, 'scope', OLD.scope, 'label', OLD.label, 'revoked_at', OLD.revoked_at, 'expires_at', OLD.expires_at),
+            json_object('id', NEW.id, 'person_id', NEW.person_id, 'scope', NEW.scope, 'label', NEW.label, 'revoked_at', NEW.revoked_at, 'expires_at', NEW.expires_at)));
+END;
+CREATE TRIGGER audit_calendar_tokens_del AFTER DELETE ON calendar_tokens BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('calendar_tokens.deleted', 'calendar_tokens', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'person_id', OLD.person_id, 'scope', OLD.scope));
 END;
 
