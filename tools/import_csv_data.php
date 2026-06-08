@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
@@ -40,6 +42,7 @@ enforceCliOnly();
 
 // Load application configuration
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/import_helpers.php';
 require_once __DIR__ . '/course_link_migration.php';
 
 // Set Pacific timezone for all date/time operations
@@ -243,208 +246,11 @@ $jsonFiles = [
     'platforms.json' => 'platforms'
 ];
 
-/**
- * Clean string from Word/Excel artifacts
+/*
+ * cleanString, normalizeDatetime and readCSVFile were extracted to
+ * includes/import_helpers.php (strict-typed, unit-tested) as cleanImportString,
+ * normalizeImportDatetime and readImportCsvFile. Required near the top of this file.
  */
-function cleanString($str)
-{
-    if ($str === null || $str === '') {
-        return $str;
-    }
-
-    // Remove BOM if present
-    $str = str_replace("\xEF\xBB\xBF", '', $str);
-
-    // Replace various quotes and dashes with standard versions
-    $replacements = [
-        "\xe2\x80\x98" => "'",  // left single quote
-        "\xe2\x80\x99" => "'",  // right single quote
-        "\xe2\x80\x9c" => '"',  // left double quote
-        "\xe2\x80\x9d" => '"',  // right double quote
-        "\xe2\x80\x93" => '-',  // en dash
-        "\xe2\x80\x94" => '--', // em dash
-        "\xe2\x80\xa6" => '...', // ellipsis
-        "\xe2\x80\xa2" => '*',  // bullet
-        "\xc2\xa0" => ' ',      // non-breaking space
-        "\r\n" => "\n",         // Windows line endings
-        "\r" => "\n"            // Mac line endings
-    ];
-
-    $str = str_replace(array_keys($replacements), array_values($replacements), $str);
-
-    // Decode HTML entities (e.g. &apos; &amp; &quot;) that appear in source data
-    $str = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-    // Remove any remaining non-printable characters except newlines and tabs
-    $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $str);
-
-    return trim($str);
-}
-
-/**
- * Normalize datetime formats to ISO 8601
- */
-function normalizeDatetime($dateStr)
-{
-    if (empty($dateStr) || $dateStr === null) {
-        return null;
-    }
-
-    $dateStr = trim($dateStr);
-
-    // Already in canonical format (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS)
-    if (preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/', $dateStr)) {
-        return $dateStr;
-    }
-
-    // ISO 8601 with T separator — normalize to space
-    if (preg_match('/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})$/', $dateStr, $m)) {
-        return "$m[1] $m[2]";
-    }
-
-    // YYYYMMDDHHMMSS format (14 digits)
-    if (preg_match('/^\d{14}$/', $dateStr)) {
-        $year = substr($dateStr, 0, 4);
-        $month = substr($dateStr, 4, 2);
-        $day = substr($dateStr, 6, 2);
-        $hour = substr($dateStr, 8, 2);
-        $minute = substr($dateStr, 10, 2);
-        $second = substr($dateStr, 12, 2);
-
-        // Validate the date components
-        if (checkdate((int)$month, (int)$day, (int)$year)) {
-            return "$year-$month-$day $hour:$minute:$second";
-        }
-    }
-
-    // YYYY-MM-DD-HH:MM format (classes.csv Requested format)
-    if (preg_match('/^\d{4}-\d{2}-\d{2}-\d{2}:\d{2}$/', $dateStr)) {
-        $parts = explode('-', $dateStr);
-        if (count($parts) === 4) {
-            $year = $parts[0];
-            $month = $parts[1];
-            $day = $parts[2];
-            $timePart = $parts[3]; // HH:MM
-
-            if (checkdate((int)$month, (int)$day, (int)$year)) {
-                return "$year-$month-$day $timePart:00";
-            }
-        }
-    }
-
-    // YYYYMMDDHHMMSS without separators but potentially malformed (like 2021-08-2313:54:27)
-    if (preg_match('/^(\d{4})-?(\d{2})-?(\d{2})(\d{2}):?(\d{2}):?(\d{2})$/', $dateStr, $matches)) {
-        $year = $matches[1];
-        $month = $matches[2];
-        $day = $matches[3];
-        $hour = $matches[4];
-        $minute = $matches[5];
-        $second = $matches[6];
-
-        if (checkdate((int)$month, (int)$day, (int)$year)) {
-            return "$year-$month-$day $hour:$minute:$second";
-        }
-    }
-
-    // YYYYMMDD format (8 digits)
-    if (preg_match('/^\d{8}$/', $dateStr)) {
-        $year = substr($dateStr, 0, 4);
-        $month = substr($dateStr, 4, 2);
-        $day = substr($dateStr, 6, 2);
-
-        // Validate the date components
-        if (checkdate((int)$month, (int)$day, (int)$year)) {
-            return "$year-$month-$day";
-        }
-    }
-
-    // Try to parse other common formats using DateTime
-    try {
-        $dateFormats = [
-            'Y-m-d H:i:s',
-            'Y/m/d H:i:s',
-            'Y/m/d',
-            'm/d/Y H:i:s',
-            'm/d/Y',
-            'd/m/Y H:i:s',
-            'd/m/Y',
-            'Y-m-d H:i',
-            'Y/m/d H:i',
-            'm/d/Y H:i',
-            'd/m/Y H:i'
-        ];
-
-        foreach ($dateFormats as $format) {
-            $date = DateTime::createFromFormat($format, $dateStr);
-            if ($date !== false) {
-                // Return in ISO 8601 format
-                if (strpos($format, 'H:i') !== false) {
-                    return $date->format('Y-m-d\TH:i:s');
-                } else {
-                    return $date->format('Y-m-d');
-                }
-            }
-        }
-    } catch (Exception $e) {
-        // If all parsing fails, log and return original
-        app_log('warning', "Failed to parse datetime: $dateStr");
-    }
-
-    // Return original if we can't parse it
-    return $dateStr;
-}
-
-/**
- * Read CSV file with better encoding handling
- */
-function readCSVFile($filePath)
-{
-    // Read file content and handle encoding
-    $content = file_get_contents($filePath);
-
-    // Detect and convert encoding if needed
-    $encoding = mb_detect_encoding($content, ['UTF-8', 'ISO-8859-1', 'Windows-1252'], true);
-    if ($encoding && $encoding !== 'UTF-8') {
-        $content = mb_convert_encoding($content, 'UTF-8', $encoding);
-    }
-
-    // Remove BOM if present
-    $content = str_replace("\xEF\xBB\xBF", '', $content);
-
-    // Create temp file with cleaned content
-    $tempFile = tempnam(sys_get_temp_dir(), 'csv_');
-    file_put_contents($tempFile, $content);
-
-    // Open and read CSV with unbounded line length (length=0). Passing
-    // a non-zero length here truncates rows whose content exceeds the
-    // buffer (e.g. a class with a very long HTML RequestNotes value),
-    // which leaves the row half-imported with trailing columns NULL.
-    $handle = fopen($tempFile, 'r');
-    $data = [];
-
-    $headers = fgetcsv($handle, 0, ',', '"', '\\');
-    if ($headers) {
-        $headers = array_map('cleanString', $headers);
-
-        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
-            // Pad row if it's shorter than headers (happens with empty trailing columns)
-            if (count($row) < count($headers)) {
-                $row = array_pad($row, count($headers), '');
-            } elseif (count($row) > count($headers)) {
-                // Truncate if longer (shouldn't happen but just in case)
-                $row = array_slice($row, 0, count($headers));
-            }
-
-            $cleanRow = array_map('cleanString', $row);
-            $data[] = array_combine($headers, $cleanRow);
-        }
-    }
-
-    fclose($handle);
-    unlink($tempFile);
-
-    return $data;
-}
 
 try {
     // Connect to SQLite database
@@ -530,11 +336,11 @@ try {
             foreach ($data as $partner) {
                 $stmt->execute([
                     ':id' => $partner['id'],
-                    ':name' => cleanString($partner['name']),
-                    ':slug' => cleanString($partner['slug']),
-                    ':description' => cleanString($partner['description'] ?? null),
-                    ':link' => cleanString($partner['link'] ?? null),
-                    ':employee_facing_contact' => cleanString($partner['employee_facing_contact'] ?? null),
+                    ':name' => cleanImportString($partner['name']),
+                    ':slug' => cleanImportString($partner['slug']),
+                    ':description' => cleanImportString($partner['description'] ?? null),
+                    ':link' => cleanImportString($partner['link'] ?? null),
+                    ':employee_facing_contact' => cleanImportString($partner['employee_facing_contact'] ?? null),
                     ':status' => $partner['status'] ?? 'active'
                 ]);
                 $rowCount++;
@@ -548,9 +354,16 @@ try {
                 $contactStmt = $db->prepare("INSERT INTO partner_contacts (id, partner_id, idir, person_id, email, name, title, role, added_at)
                                              VALUES (:id, :partner_id, :idir, :person_id, :email, :name, :title, :role, :added_at)");
                 $contactHandle = fopen($contactsCsvPath, 'r');
-                $contactHeaders = fgetcsv($contactHandle, 0, ',', '"', '\\');
+                $contactHeaders = $contactHandle !== false ? fgetcsv($contactHandle, 0, ',', '"', '\\') : false;
+                $contactHeaderCount = is_array($contactHeaders) ? count($contactHeaders) : 0;
                 $contactCount = 0;
-                while (($row = fgetcsv($contactHandle, 0, ',', '"', '\\')) !== false) {
+                while ($contactHandle !== false && $contactHeaderCount > 0 && ($row = fgetcsv($contactHandle, 0, ',', '"', '\\')) !== false) {
+                    // Pad/truncate so array_combine() never throws on a ragged row (short trailing cols).
+                    if (count($row) < $contactHeaderCount) {
+                        $row = array_pad($row, $contactHeaderCount, '');
+                    } elseif (count($row) > $contactHeaderCount) {
+                        $row = array_slice($row, 0, $contactHeaderCount);
+                    }
                     $record = array_combine($contactHeaders, $row);
                     $contactStmt->execute([
                         ':id' => $record['id'],
@@ -558,14 +371,16 @@ try {
                         ':idir' => $record['idir'] ?: null,
                         ':person_id' => $record['person_id'] ?: null,
                         ':email' => $record['email'] ?: null,
-                        ':name' => cleanString($record['name'] ?: null),
-                        ':title' => cleanString($record['title'] ?: null),
-                        ':role' => cleanString($record['role'] ?: null),
+                        ':name' => cleanImportString($record['name'] ?: null),
+                        ':title' => cleanImportString($record['title'] ?: null),
+                        ':role' => cleanImportString($record['role'] ?: null),
                         ':added_at' => $record['added_at'] ?: null,
                     ]);
                     $contactCount++;
                 }
-                fclose($contactHandle);
+                if ($contactHandle !== false) {
+                    fclose($contactHandle);
+                }
                 echo "✓ Imported $contactCount partner contacts from CSV\n";
             } else {
                 echo "  Warning: partner-contacts.csv not found, skipping contacts import\n";
@@ -579,9 +394,9 @@ try {
             foreach ($data as $platform) {
                 $stmt->execute([
                     ':id' => $platform['id'],
-                    ':name' => cleanString($platform['name']),
-                    ':description' => cleanString($platform['description'] ?? null),
-                    ':link' => cleanString($platform['link'] ?? null)
+                    ':name' => cleanImportString($platform['name']),
+                    ':description' => cleanImportString($platform['description'] ?? null),
+                    ':link' => cleanImportString($platform['link'] ?? null)
                 ]);
                 $rowCount++;
             }
@@ -609,7 +424,7 @@ try {
             $guidanceCount = 0;
 
             foreach ($guidanceData as $index => $item) {
-                $category = cleanString($item['category'] ?? '');
+                $category = cleanImportString($item['category'] ?? '');
                 $guidance = $item['guidance'] ?? '';
 
                 // Normalize line endings for consistent Markdown rendering
@@ -645,7 +460,7 @@ try {
             foreach ($linksData['categories'] as $cat) {
                 $catStmt->execute([
                     ':id' => $cat['id'],
-                    ':name' => cleanString($cat['name']),
+                    ':name' => cleanImportString($cat['name']),
                     ':parent_id' => $cat['parent_id'],
                     ':sort_order' => $cat['sort_order']
                 ]);
@@ -656,9 +471,9 @@ try {
                 $linkStmt->execute([
                     ':id' => $link['id'],
                     ':category_id' => $link['category_id'],
-                    ':title' => cleanString($link['title']),
+                    ':title' => cleanImportString($link['title']),
                     ':url' => trim($link['url']),
-                    ':description' => cleanString($link['description'] ?? null),
+                    ':description' => cleanImportString($link['description'] ?? null),
                     ':sort_order' => $link['sort_order']
                 ]);
             }
@@ -698,7 +513,7 @@ try {
 
         // Read CSV data with enhanced handling
         echo "  Reading and cleaning CSV data...\n";
-        $csvData = readCSVFile($filePath);
+        $csvData = readImportCsvFile($filePath);
 
         if ($csvData === []) {
             echo "Warning: No data found in $csvFile, skipping...\n\n";
@@ -990,7 +805,7 @@ try {
                                 'start_date', 'end_date', 'ship_date', 'webinar_date',
                                 'venue_notified', 'attendance_returned', 'evaluations_returned',
                             ])) {
-                                $paramValue = normalizeDatetime($value);
+                                $paramValue = normalizeImportDatetime($value);
                             } else {
                                 $paramValue = $value;
                             }
@@ -1150,7 +965,7 @@ try {
     $functionsPeopleFile = $dataDir . 'functional-map-people.csv';
 
     if (file_exists($functionsFile)) {
-        $functionsData = readCSVFile($functionsFile);
+        $functionsData = readImportCsvFile($functionsFile);
         $db->exec("DELETE FROM functions");
 
         $funcStmt = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
@@ -1181,7 +996,7 @@ try {
     }
 
     if (file_exists($functionsPeopleFile)) {
-        $fpData = readCSVFile($functionsPeopleFile);
+        $fpData = readImportCsvFile($functionsPeopleFile);
         $db->exec("DELETE FROM functions_people");
 
         $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE idir = ? COLLATE NOCASE");
@@ -1338,9 +1153,12 @@ try {
             }
 
             // Helper closures for review field extraction
-            $cleanRvText = fn(?string $v) => ($v === null || $v === '') ? null : trim(html_entity_decode($v, ENT_QUOTES, 'UTF-8'));
-            $cleanYN = fn(?string $v) => ($v === 'Yes' || $v === 'No') ? $v : null;
-            $cleanUpdates = fn(?string $v) => ($v === 'Critical Updates' || $v === 'If Time Allows') ? $v : null;
+            // mixed (not ?string): $data is json_decode()'d WITHOUT assoc, so numeric
+            // JSON fields arrive as int/float and would fatal a ?string param under
+            // strict_types. (string)-cast inside cleanRvText handles them.
+            $cleanRvText = fn(mixed $v): ?string => ($v === null || $v === '') ? null : trim(html_entity_decode((string) $v, ENT_QUOTES, 'UTF-8'));
+            $cleanYN = fn(mixed $v): ?string => ($v === 'Yes' || $v === 'No') ? $v : null;
+            $cleanUpdates = fn(mixed $v): ?string => ($v === 'Critical Updates' || $v === 'If Time Allows') ? $v : null;
             $extractPrinciple = function (mixed $v): ?string {
                 if (is_array($v)) {
                     $hasYes = in_array('Yes', $v, true);

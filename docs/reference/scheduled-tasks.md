@@ -98,6 +98,7 @@ scheduled_tasks (
 | `subscriber_audit` | `0 * * * *` | Any | Verify subscriber emails against PSA API |
 | `people_audit` | `0 6 * * *` | Any | Reconcile people records against PSA API |
 | `github_docs_sync` | `0 */6 * * *` | Any | Mirror docs/ from GitHub into database |
+| `ical_publish` | `*/5 * * * *` | Any | Rebuild the public iCal feed artifact from live tokens + class data |
 | `unassigned_reminder` | `0 9 * * 1` | Any | Email leadership about unassigned change requests |
 | `content_folder_scan` | `0 2 * * *` | Windows | Scan production content folders into inventory DB |
 | `content_inventory_trash` | `0 3 * * *` | Windows | Move approved deletions to trash staging folder |
@@ -190,6 +191,20 @@ Mirrors markdown files from the repository's `docs/` directory into the `github_
 **Options:** `--force` (re-fetch all), `--delay=N` (default 0.5s), `--dry-run`
 **Database:** `course_management.db` (`github_docs` table)
 **Requires:** GitHub API credentials configured in Settings.
+
+---
+
+### Calendar Feed Publisher
+
+**Key:** `ical_publish`
+**Script:** `tools/publish_ical_feeds.php`
+**Default schedule:** Every 5 minutes (`*/5 * * * *`)
+
+Rebuilds the public iCal subscription artifact (`feed-data.json`) from the live `calendar_tokens` table and current class data, writing it atomically into `ICAL_PUBLISH_DIR`. The artifact maps each active token hash to its scope and bundles a pre-rendered ICS body per subscribed scope; the public `ical/feed.php` endpoint on the NonSSO host reads only this file (no database access). The rebuild is wholesale, so revoked/expired tokens simply drop out of the next publish — there is nothing to prune. Token create/revoke in the in-app manager (`documentation/ical-subscribe.php`) republishes immediately, so this scheduled run is the periodic backstop that also picks up class data changes.
+
+**Database:** `course_management.db` (`calendar_tokens`, `classes` — read-only)
+**Config:** `ICAL_PUBLISH_DIR` (where the artifact is written), `ICAL_PUBLIC_URL` (base URL used to build subscription links)
+**See also:** [Courses and Classes — iCalendar Subscriptions](../guides/courses-and-classes.md#icalendar-subscriptions) for the full architecture, security model, and deployment recipe.
 
 ---
 

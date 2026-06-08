@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
@@ -14,6 +16,7 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/includes/sync_warnings.php';
 require_once __DIR__ . '/includes/partner_resolver.php';
+require_once __DIR__ . '/includes/sync_helpers.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php
@@ -99,7 +102,13 @@ if (!empty($warnings)) {
 }
 
 // Functions
-function processCsvFile($filename)
+
+/**
+ * Read an ELM CSV export into a list of header=>cell maps (CP1252→UTF-8, BOM-stripped).
+ *
+ * @return list<array<string, string>>
+ */
+function processCsvFile(string $filename): array
 {
     // ELM exports as Windows-1252, not UTF-8 — without conversion,
     // characters like é (0xE9 in CP1252) read as invalid UTF-8 bytes
@@ -137,7 +146,13 @@ function processCsvFile($filename)
     return $csvData;
 }
 
-function mergeKeywords($keywords)
+/**
+ * Group keyword rows by course code, capturing the partner key (Keyword Type ID 1039).
+ *
+ * @param list<array<string, string>> $keywords
+ * @return array<string, array{keywords: list<string>, partnerKey: string}>
+ */
+function mergeKeywords(array $keywords): array
 {
     $keywordsByCode = [];
     foreach ($keywords as $keyword) {
@@ -154,7 +169,14 @@ function mergeKeywords($keywords)
     return $keywordsByCode;
 }
 
-function mergeCourses(PDO $db, $courses, $keywordsByCode)
+/**
+ * Filter + collapse catalog rows to one 15-column intermediate row per course code.
+ *
+ * @param list<array<string, string>> $courses
+ * @param array<string, array{keywords: list<string>, partnerKey: string}> $keywordsByCode
+ * @return list<list<string>>
+ */
+function mergeCourses(PDO $db, array $courses, array $keywordsByCode): array
 {
     $coursesByCode = [];
 
@@ -259,8 +281,21 @@ function mergeCourses(PDO $db, $courses, $keywordsByCode)
     return $newCourses;
 }
 
-function buildCourseArray($course, $categories, $learningPartner, $keywords, $group, $audience, $topic)
-{
+/**
+ * Assemble one intermediate CSV row (15 columns) from a catalog entry.
+ *
+ * @param array<string, string> $course
+ * @return list<string>
+ */
+function buildCourseArray(
+    array $course,
+    string $categories,
+    string $learningPartner,
+    string $keywords,
+    string $group,
+    string $audience,
+    string $topic
+): array {
     // Course Name and Description pass through as plain text. Templates
     // escape on output via htmlspecialchars(); storing pre-encoded values
     // here would force callers to double-decode and corrupt search/exports.
@@ -268,7 +303,7 @@ function buildCourseArray($course, $categories, $learningPartner, $keywords, $gr
         $course['Course Code'],
         trim_all($course['Course Name'] ?? ''),
         trim_all($course['Course Description'] ?? ''),
-        convertDeliveryMethod($course['Delivery Method']),
+        convertDeliveryMethod($course['Delivery Method'] ?? null),
         $categories,
         $course['Learner Group'],
         $course['Available Classes'],
@@ -283,7 +318,13 @@ function buildCourseArray($course, $categories, $learningPartner, $keywords, $gr
     ];
 }
 
-function writeCsv($filename, $headers, $data)
+/**
+ * Write headers + rows to a CSV file, neutralising CSV-injection per row.
+ *
+ * @param list<string> $headers
+ * @param list<list<string>> $data
+ */
+function writeCsv(string $filename, array $headers, array $data): void
 {
     $fp = fopen($filename, 'w');
     if ($fp === false) {
@@ -296,46 +337,5 @@ function writeCsv($filename, $headers, $data)
     fclose($fp);
 }
 
-function trim_all($str, $what = null, $with = ' ')
-{
-    $what = $what ?? "\\x00-\\x20";
-    return trim(preg_replace("/[" . $what . "]+/", $with, $str), $what);
-}
-
-function convertDeliveryMethod($method)
-{
-    $value = trim($method ?? '');
-    if ($value === '') {
-        return '';
-    }
-
-    $normalized = strtolower($value);
-
-    if (strpos($normalized, 'curated pathway') !== false) {
-        return 'Curated Pathway';
-    }
-
-    if (strpos($normalized, 'webinar') !== false) {
-        return 'Webinar';
-    }
-
-    if (strpos($normalized, 'virtual') !== false) {
-        return 'Virtual';
-    }
-
-    if (
-        strpos($normalized, 'moodle') !== false ||
-        strpos($normalized, 'self-directed') !== false ||
-        strpos($normalized, 'self-paced') !== false ||
-        strpos($normalized, 'scheduled learning activities') !== false ||
-        strpos($normalized, 'elearn') !== false
-    ) {
-        return 'eLearning';
-    }
-
-    if (strpos($normalized, 'blended') !== false) {
-        return 'Blended';
-    }
-
-    return ucwords($normalized);
-}
+// trim_all() and convertDeliveryMethod() now live in sync/includes/sync_helpers.php
+// (extracted, strict-typed, and unit-tested in tests/Unit/SyncHelpersTest.php).

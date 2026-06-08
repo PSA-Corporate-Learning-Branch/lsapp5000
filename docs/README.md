@@ -10,6 +10,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |-------|-------------|
 | [Administrator Guide](guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
 | [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
+|     [iCal Subscriptions](guides/courses-and-classes.md#icalendar-subscriptions) | Live calendar feeds — per-user revocable tokens, scopes, event times, publishing pipeline, NonSSO deployment |
 | [Course Repo Publishing](guides/course-repo-publishing.md) | Publish a course's GitHub repo as a private/public course site — workflow, config, junctions |
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
 | [Course Team Roles](guides/course-team-roles.md) | Per-course team membership, role catalog, importance levels, dashboard, lifecycle |
@@ -185,6 +186,7 @@ Strategic evaluations, migration plans, and architectural analyses are now group
 
 ## Other
 
+- **[Changelog](../CHANGELOG.md)** — Notable user-facing and operational changes, grouped by date
 - **[CL-course-change-process.docx](CL-course-change-process.docx)** — Legacy Word document artifact for the course change process
 - **[screenshots/](screenshots/)** — 50 application screenshots (auto-generated)
 - **[screenshots/README.md](screenshots/README.md)** — Screenshot set index
