@@ -1,0 +1,55 @@
+# Changelog
+
+All notable user-facing and operational changes to lsapp5000 are recorded here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+This project deploys continuously rather than cutting tagged semver releases, so
+entries are grouped by date and reference the merged PR (`#NNN`). Internal-only
+churn (refactors, test-only changes, doc edits) is generally omitted — the full
+history lives in git and the pull requests.
+
+This changelog begins **2026-06-07**; for changes before that point, see the git
+history and closed PRs.
+
+## [Unreleased]
+
+_Nothing yet._
+
+## 2026-06-07
+
+### Added
+- **iCal calendar subscriptions.** Classes can be subscribed to as live internet
+  calendars (iCal/ICS) that auto-update in Outlook, Apple Calendar, Google
+  Calendar, etc. Each user creates and manages their own subscription links from
+  the in-app manager at `/documentation/ical-subscribe.php` (linked from the
+  Classes calendar tab and each course page). Feeds come in three scopes — all
+  upcoming classes (firehose), per course, and per team — with the scope baked
+  into the token so the URL carries only an opaque value. A publisher
+  (`ical_publish` scheduled task, every 5 minutes and on token create/revoke)
+  rebuilds a self-contained `feed-data.json` artifact that the public
+  `ical/feed.php` endpoint on the NonSSO host reads with no database access.
+  (#171)
+- **Timed calendar events.** Classes with a start and end time now appear as
+  timed events (converted from Vancouver local time to UTC); multi-day classes
+  expand to one timed event per day, and classes with no usable time fall back to
+  all-day events. Legacy free-text `start_time`/`end_time` values were normalized
+  to 24-hour `HH:MM` (`tools/migrate_normalize_class_times.php`), and the feed
+  normalizes defensively at read time via `parseClassTime()`. (#174)
+
+### Changed
+- Progress bar styling and class enrollment tweaks. (#168)
+- Type-safety hardening: PHPStan level-6 island (Phase 0/1) and `array{}` return
+  shapes plus native-type guards (Phase 2). (#172, #173)
+
+### Security
+- **Removed IDIR/network passwords from calendar subscription URLs**
+  (audit finding LSA-01). The previous design told users to embed
+  `IDIR:password@host` in the subscription URL behind IIS Windows auth, disclosing
+  a reusable network credential. Subscriptions are now gated by per-user,
+  revocable, sha256-hashed feed tokens (`calendar_tokens`) with a rolling 12-month
+  expiry; the credential-bearing `classes-ical.php` endpoint was removed. (#171)
+
+## 2026-06-04
+
+### Changed
+- `people.id` promoted to a formal `PRIMARY KEY` (issue #78, Phase 6). (#169)

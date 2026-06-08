@@ -4,7 +4,7 @@ LSApp is the central operating application for the Corporate Learning Branch (CL
 
 ## Documentation
 
-Full documentation index: **[docs/README.md](docs/README.md)**
+Full documentation index: **[docs/README.md](docs/README.md)** · Recent changes: **[CHANGELOG.md](CHANGELOG.md)**
 
 | Guide | Description |
 |-------|-------------|

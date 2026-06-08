@@ -49,6 +49,11 @@ define('PUBLISH_DIR', 'E:/WebSites/lsapp-data/');
 // Open access public URL (external-facing domain)
 define('OPEN_ACCESS_PUBLIC_URL', 'https://learn.bcpublicservice.gov.bc.ca/openaccess');
 
+// iCal subscription feed (see section 9). ICAL_PUBLISH_DIR defaults to
+// <STORAGE_DIR>/ical-publish if unset; ICAL_PUBLIC_URL builds the subscription links.
+define('ICAL_PUBLISH_DIR', 'E:/WebSites/lsapp-data/ical/');
+define('ICAL_PUBLIC_URL', 'https://learn.bcpublicservice.gov.bc.ca/ical');
+
 // Content inventory — both content folders
 define('CONTENT_INVENTORY_SOURCES', [
     'learning' => [
@@ -159,6 +164,8 @@ php tools/migrate_course_team_roles.php
 php tools/migrate_links.php
 php tools/migrate_role_level.php
 php tools/migrate_course_repo_publish.php   # course GitHub repo publishing (see section 8)
+php tools/migrate_calendar_tokens.php        # iCal subscription tokens + audit triggers (see section 9)
+php tools/migrate_normalize_class_times.php  # one-time: normalize legacy class start/end times to HH:MM
 
 # Separate databases
 php tools/migrate_newsletter_db.php
@@ -288,7 +295,81 @@ permission matrix.
 
 ---
 
-## 9. Content Inventory Initial Import
+## 9. Calendar Feed Publishing (iCal subscriptions)
+
+> Feature guide: [Courses and Classes — iCalendar Subscriptions](../guides/courses-and-classes.md#icalendar-subscriptions)
+> (user workflow, scopes, security model, event-time handling). This section
+> covers the production hosting setup only.
+
+Like course-repo publishing and open access, the lsapp5000 side publishes into a
+storage directory and the **NonSSO host junctions to that directory** — never to
+the app code tree. The public side reads **files only**: no database, no writes.
+The difference from open access is that this feed publishes a tiny reader
+(`feed.php`) plus a data file (`feed-data.json`) that must **not** be directly
+downloadable, so the publish dir's `web.config` blocks `feed-data.json` over HTTP
+while `feed.php` still reads it from the filesystem.
+
+### 9.1 Configuration
+
+Set both in `config.local.php` (or env var — preferred, see
+[windows-environment-config.md](windows-environment-config.md)):
+
+| Key | Purpose | Notes |
+|-----|---------|-------|
+| `ICAL_PUBLISH_DIR` | Where the publisher writes `feed-data.json` and the served files live | Defaults to `<STORAGE_DIR>/ical-publish`; must end with a separator |
+| `ICAL_PUBLIC_URL` | Public base URL of the feed, used to build subscription links | No trailing slash; e.g. `https://learn.bcpublicservice.gov.bc.ca/ical` |
+
+### 9.2 Deploy the served files and junction
+
+```powershell
+# 1. Create the publish directory
+New-Item -ItemType Directory -Force -Path "E:\WebSites\lsapp-data\ical"
+
+# 2. Copy the repo's reserved static files into it (the publisher never overwrites these)
+Copy-Item ".\ical\feed.php",".\ical\index.php",".\ical\web.config" -Destination "E:\WebSites\lsapp-data\ical"
+
+# 3. Junction the NonSSO web root at the publish directory
+New-Item -ItemType Junction `
+  -Path   "E:\WebSites\NonSSOLearning\ical" `
+  -Target "E:\WebSites\lsapp-data\ical"
+
+# 4. Grant the NonSSO app-pool identity NTFS Read (read-only is sufficient)
+icacls "E:\WebSites\lsapp-data\ical" /grant "IIS AppPool\NonSSO:(OI)(CI)(R)"
+```
+
+cmd equivalent for the junction: `mklink /J "<link>" "<target>"`.
+
+> ⚠️ **`feed-data.json` must stay un-downloadable** — it holds every scope's body,
+> so serving it directly would bypass the token gate. The shipped `web.config`
+> blocks it (IIS request filtering) and disables directory browsing. For
+> defence-in-depth you may instead place `feed-data.json` in a **separate,
+> non-junctioned** storage subdirectory and point `ICAL_PUBLISH_DIR` there — then
+> the data file is never under any web root at all.
+
+### 9.3 Migration and scheduled refresh
+
+`migrate_calendar_tokens.php` (section 6) creates the `calendar_tokens` table and
+its audit triggers. The unified scheduler's `ical_publish` task then keeps
+`feed-data.json` fresh every 5 minutes, and token create/revoke in the in-app
+manager republishes immediately — no separate Windows Task Scheduler entry is
+needed (it runs under the single `run_scheduler.php` cron entry; see
+[Scheduled Tasks](../reference/scheduled-tasks.md#calendar-feed-publisher)).
+
+### 9.4 Verify
+
+```powershell
+Get-Item "E:\WebSites\NonSSOLearning\ical" | Select-Object LinkType, Target
+# Force a publish, then confirm the artifact exists and a token streams a calendar:
+php tools/publish_ical_feeds.php
+```
+
+Then create a subscription in `/documentation/ical-subscribe.php`, open the
+revealed URL, and confirm it returns `text/calendar` content (and that fetching
+`/ical/feed-data.json` directly returns 404).
+
+---
+
+## 10. Content Inventory Initial Import
 
 Import the file inventories from PowerShell-generated CSVs:
 
@@ -317,7 +398,7 @@ Get-ChildItem -Path "E:\WebSites\NonSSOLearning" -Recurse -File |
 
 ---
 
-## 10. Standalone Scanner Deployment (NonSSO Server)
+## 11. Standalone Scanner Deployment (NonSSO Server)
 
 For the public/NonSSO folder, deploy the standalone scanner alongside the content:
 
@@ -340,7 +421,7 @@ The standalone scanner has no dependency on the app's includes — it connects d
 
 ---
 
-## 11. Scheduled Tasks (Windows Task Scheduler)
+## 12. Scheduled Tasks (Windows Task Scheduler)
 
 Create these scheduled tasks. All output to log files in `D:\inetpub\data\lsapp\sync\logs\`.
 
@@ -410,7 +491,7 @@ Emails superusers about open change requests with no assignee.
 
 ---
 
-## 12. Post-Deployment Verification
+## 13. Post-Deployment Verification
 
 1. **Access the app** at `/lsapp/` — should show the dashboard after IDIR login
 2. **Check sub-apps**: `/learninghub/`, `/resource-review/`
@@ -426,7 +507,7 @@ Emails superusers about open change requests with no assignee.
 
 ---
 
-## 13. Ongoing Operations
+## 14. Ongoing Operations
 
 - **Database backups**: Schedule regular copies of `course_management.db`, `newsletters.db`, and `content_inventory.db`
 - **Log rotation**: Logs in `sync/logs/` grow indefinitely — set up periodic archival
