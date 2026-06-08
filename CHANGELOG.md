@@ -13,7 +13,15 @@ history and closed PRs.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+- Type-safety hardening (Phase 3): typed and added `declare(strict_types=1)` to
+  the ELM/PeopleSoft CSV ingestion path (`sync/process.php`,
+  `sync/elm-course-sync.php`, `tools/import_csv_data.php`), with the pure
+  transformation logic extracted into unit-tested helpers
+  (`sync/includes/sync_helpers.php`, `includes/import_helpers.php`). Also fixes
+  latent ingestion bugs: out-of-range datetime components no longer produce an
+  invalid timestamp (falls back to date-only), and ragged partner-contact CSV
+  rows no longer abort the import. (#175)
 
 ## 2026-06-07
 
