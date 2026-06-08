@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../includes/runtime_guard.php';
 enforceCliOnly();
 
@@ -13,6 +15,7 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/includes/sync_warnings.php';
 require_once __DIR__ . '/includes/partner_resolver.php';
+require_once __DIR__ . '/includes/sync_helpers.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php
@@ -495,17 +498,20 @@ try {
 
 // Database Logging Functions
 
-function startSyncRun($db)
+function startSyncRun(PDO $db): string
 {
     $stmt = $db->prepare("
         INSERT INTO sync_runs (started_at, status)
         VALUES (datetime('now', 'localtime'), 'running')
     ");
     $stmt->execute();
-    return $db->lastInsertId();
+    return (string) $db->lastInsertId();
 }
 
-function completeSyncRun($db, $syncId, $stats, $logFile = null)
+/**
+ * @param array{feed_processed?: int, db_checked?: int, new?: int, updated?: int, reactivated?: int, unchanged?: int, removed_from_hub?: int} $stats
+ */
+function completeSyncRun(PDO $db, int|string $syncId, array $stats, ?string $logFile = null): void
 {
     $stmt = $db->prepare("
         UPDATE sync_runs SET
@@ -534,7 +540,7 @@ function completeSyncRun($db, $syncId, $stats, $logFile = null)
     ]);
 }
 
-function failSyncRun($db, $syncId, $errorMessage, $logFile = null)
+function failSyncRun(PDO $db, int|string|null $syncId, ?string $errorMessage, ?string $logFile = null): void
 {
     if ($syncId === null) {
         return;
@@ -556,7 +562,7 @@ function failSyncRun($db, $syncId, $errorMessage, $logFile = null)
     ]);
 }
 
-function logCourseChange($db, $syncId, $courseId, $elmCourseId, $courseName, $changeType, $fieldName = null, $oldValue = null, $newValue = null, $reason = null)
+function logCourseChange(PDO $db, int|string $syncId, string $courseId, ?string $elmCourseId, ?string $courseName, string $changeType, ?string $fieldName = null, int|string|null $oldValue = null, int|string|null $newValue = null, ?string $reason = null): void
 {
     $stmt = $db->prepare("
         INSERT INTO course_changes (
@@ -580,7 +586,7 @@ function logCourseChange($db, $syncId, $courseId, $elmCourseId, $courseName, $ch
     ]);
 }
 
-function logFieldChange($db, $syncId, $courseId, $elmCourseId, $courseName, $fieldName, $oldValue, $newValue)
+function logFieldChange(PDO $db, int|string $syncId, string $courseId, ?string $elmCourseId, ?string $courseName, string $fieldName, int|string|null $oldValue, int|string|null $newValue): bool
 {
     if ($oldValue !== $newValue) {
         logCourseChange($db, $syncId, $courseId, $elmCourseId, $courseName, 'updated', $fieldName, $oldValue, $newValue);
@@ -590,74 +596,30 @@ function logFieldChange($db, $syncId, $courseId, $elmCourseId, $courseName, $fie
 }
 
 // Helper functions
+// hasFieldChanged(), generateSlug(), and normalizeDeliveryMethod() now live in
+// sync/includes/sync_helpers.php (extracted, strict-typed, unit-tested).
 
-function hasFieldChanged($oldValue, $newValue)
-{
-    return $oldValue !== $newValue;
-}
-
-function logSyncFieldChange($log, $courseId, $courseName, $fieldName, $oldValue, $newValue)
+/**
+ * Append a single field change to the run log.
+ *
+ * Values are formatted via formatSyncChangeValue(), which (string)-casts before
+ * strlen()/substr() — change-log values include native-int columns
+ * (delivery_method_id, topic_id, …) that would otherwise fatal under strict_types.
+ *
+ * @param resource $log
+ */
+function logSyncFieldChange($log, string $courseId, ?string $courseName, string $fieldName, int|float|string|null $oldValue, int|float|string|null $newValue): bool
 {
     if ($oldValue !== $newValue) {
-        $oldDisplay = $oldValue === null ? '(null)' : (strlen($oldValue) > 100 ? substr($oldValue, 0, 97) . '...' : $oldValue);
-        $newDisplay = $newValue === null ? '(null)' : (strlen($newValue) > 100 ? substr($newValue, 0, 97) . '...' : $newValue);
+        $oldDisplay = formatSyncChangeValue($oldValue);
+        $newDisplay = formatSyncChangeValue($newValue);
         fwrite($log, "  → $fieldName: \"$oldDisplay\" → \"$newDisplay\"\n");
         return true;
     }
     return false;
 }
 
-function generateSlug($text)
-{
-    $text = strtolower($text);
-    $text = preg_replace('/[^a-z0-9-]+/', '-', $text);
-    $text = preg_replace('/-+/', '-', $text);
-    $text = trim($text, '-');
-    return $text;
-}
-
-function normalizeDeliveryMethod($method)
-{
-    $value = trim((string) $method);
-    if ($value === '') {
-        return '';
-    }
-
-    $normalized = strtolower($value);
-
-    if (strpos($normalized, 'curated pathway') !== false) {
-        return 'Curated Pathway';
-    }
-
-    if (strpos($normalized, 'virtual') !== false || strpos($normalized, 'online') !== false) {
-        return 'Virtual';
-    }
-
-    if (
-        strpos($normalized, 'moodle') !== false ||
-        strpos($normalized, 'elearn') !== false ||
-        strpos($normalized, 'self-paced') !== false ||
-        strpos($normalized, 'self directed') !== false
-    ) {
-        return 'eLearning';
-    }
-
-    if (strpos($normalized, 'class') !== false || strpos($normalized, 'person') !== false) {
-        return 'Classroom';
-    }
-
-    if (strpos($normalized, 'webinar') !== false) {
-        return 'Webinar';
-    }
-
-    if (strpos($normalized, 'blend') !== false) {
-        return 'Blended';
-    }
-
-    return ucwords($normalized);
-}
-
-function ensureSyncLoggingTables($db)
+function ensureSyncLoggingTables(PDO $db): void
 {
     $schemaFile = __DIR__ . '/schema.sql';
     if (!file_exists($schemaFile)) {
