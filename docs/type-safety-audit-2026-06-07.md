@@ -5,6 +5,21 @@
 **Assessment date:** 2026-06-07
 **Assessment type:** Deep multi-agent static type-safety review (read-only analysis + tooling runs)
 
+> ## ⚠️ Correction — Phase 2 execution (2026-06-07): the all-strings premise is false on this runtime
+>
+> Before flipping `PDO::ATTR_STRINGIFY_FETCHES=false`, Phase 2 verified the premise **empirically against the real dev database with the current connection attributes** — and it does not hold:
+>
+> **`pdo_sqlite` returns native PHP types (INTEGER → `int`, REAL → `float`, TEXT → `string`) by DEFAULT since PHP 8.1.** Verified on dev (PHP 8.4.6 / pdo_sqlite 8.4.6 / SQLite 3.53.1); production is **PHP 8.3.30** and CI pins **8.4** — every environment is ≥ 8.1. All four attribute configurations (default / `STRINGIFY=false` / `+EMULATE_PREPARES=false` / `+EMULATE=true`) return **byte-identical native-typed results**, including `COUNT(*)` → `int 0`.
+>
+> Consequences (each item below in this document should be read through this correction):
+>
+> 1. **Setting `ATTR_STRINGIFY_FETCHES=false` is a verified runtime no-op here, not a behaviour change.** The "all-strings DB boundary" claim (executive summary, "The root cause" section, the headline-metrics row) describes **pre-8.1** behaviour and is inaccurate for the deployed stack. The flip was therefore **skipped** — it changes nothing and cannot be TDD'd red→green.
+> 2. **The "78% `mixed`-debt collapses when you flip" expectation does not follow.** PHPStan models `PDOStatement::fetch()` as returning `mixed` from its bundled PDO stubs **regardless of the runtime attribute** — it never observes `STRINGIFY_FETCHES`. The `mixed` debt only resolves when explicit `array{…}` / `array<…>` shapes are added. That — not the flip — is the real lever, and is what Phase 2 actually did.
+> 3. **The two High "`=== 0`-on-`COUNT()`" findings were not live bugs on this runtime.** On 8.1+ `COUNT()` returns native `int 0`, so `$count === 0` is `true` and the Delete affordances render. The Phase 0 cast-before-compare edits are harmless/defensive, not bug fixes. *(The Phase 0 `checkdate` fix **was** legitimate and is unaffected — `substr()`/`explode()` return strings regardless of PDO, so it remains a real `strict_types` hazard.)*
+> 4. **Re-sequence Phase 3+ accordingly.** "Do not roll out `strict_types` before fixing the DB boundary" rested on string-from-SQLite hitting `int` params — but those values are **already `int`**. The genuine `strict_types` risks are elsewhere (string-typed `substr()`/`explode()`/superglobal values flowing into typed params, per the `checkdate` case), not the DB read path.
+>
+> **What Phase 2 shipped instead of the flip:** `array{…}`/`array<…>` return- and param-shapes on the hottest fetch sites in `vacation_service`, `scheduling_service`, and `page_feedback_github_service` (the iCal/calendar services were already shaped); the L6 `includes/` baseline regenerated and shrunk **257 → 174** entries; and a regression lock for the native-type contract (`tests/Unit/DbNativeTypesTest.php` + native-type assertions in `tests/Integration/CourseEditRequestTest.php`) that goes red if `STRINGIFY_FETCHES` is ever forced `true` or the runtime drops below PHP 8.1. `EMULATE_PREPARES` was not touched (and is moot for typing here, per the verification above).
+
 ## Executive summary
 
 The codebase runs **entirely in PHP's coercive (weak) typing mode** — `declare(strict_types=1)` appears in **2 of 553 files** — on top of a PDO layer that returns **every SQLite column as `string|null`**. Neither connection factory (`includes/db_connection.php`, `includes/secondary_db.php`) sets `PDO::ATTR_STRINGIFY_FETCHES=false` or `ATTR_EMULATE_PREPARES=false`, so integer IDs, `role_level`, `0/1` boolean flags, and TEXT dates all arrive as strings.
@@ -19,7 +34,7 @@ The paradox of this codebase is that **signature-level typing is genuinely stron
 |---|---|
 | Files with `declare(strict_types=1)` | **2 / 553** (0.36%) — both in `sync/includes/` |
 | PHPStan level | **5** of 9–10; passes clean (verified, not baselined-away) |
-| PDO `STRINGIFY_FETCHES=false` | **0** occurrences → every fetched column is `string\|null` |
+| PDO `STRINGIFY_FETCHES=false` | **0** occurrences — but ⚠️ **not needed on PHP 8.1+**: `pdo_sqlite` already returns native `int`/`float`/`string` (verified; see Correction banner). The "every fetched column is `string\|null`" inference is pre-8.1 only. |
 | Function return-type coverage | 645 / 705 (**91.5%**); untyped params 109 / 1396 (7.8%) |
 | Production value objects / DTOs / enums | **0 / 0 / 0** — every domain concept is a bare associative array |
 | `(int)` casts (manual normalization) | **1,579** repo-wide (1,106 in non-test code) |
@@ -28,6 +43,8 @@ The paradox of this codebase is that **signature-level typing is genuinely stron
 | PHPStan errors in `includes/` at level max | **1,573**, of which **1,220 (78%) are `mixed`-related** |
 
 ## The root cause: an all-strings DB boundary
+
+> **Corrected (Phase 2):** This section's central claim is **false for the deployed runtime (PHP 8.1+)** — `pdo_sqlite` returns native `int`/`float` by default. See the Correction banner at the top. The reasoning below (`grep STRINGIFY` → zero hits → "therefore all strings") was a deduction from the *absence* of the setting, never verified against a live query; the deduction holds only on PHP < 8.1.
 
 A single structural fact drives almost every downstream symptom. `grep STRINGIFY` across the non-vendor tree returns **zero hits**; both PDO factories set only `ERRMODE_EXCEPTION` + `FETCH_ASSOC` (`db_connection.php:30-31`, `secondary_db.php:62-63`). Therefore:
 
@@ -39,6 +56,8 @@ A single structural fact drives almost every downstream symptom. `grep STRINGIFY
 ## Findings
 
 ### High — Strict `=== N` against uncast DB strings (two confirmed shipped bugs)
+
+> **Corrected (Phase 2):** Not live bugs on PHP 8.1+. `COUNT()` returns native `int 0`, so `$count === 0` is `true` and both affordances render. See the Correction banner. The Phase 0 casts are harmless; keep them as defence-in-depth, but they fixed nothing on the deployed runtime.
 
 `COUNT()` aggregates come back as the string `"0"`, and `"0" === 0` is `false` in PHP, so two delete affordances are **permanent dead code**:
 
@@ -104,7 +123,7 @@ Sequencing is load-bearing: **do not roll out `strict_types` before fixing the D
 |---|---|---|---|
 | **0 — Hotfixes** | Cast-before-compare at `guidance.php:398` + `partners-development/index.php:293`; `(int)`-cast the 4 `checkdate` args; delete the `checkdate` ignore | Small | **Done (this branch)** |
 | **1 — Cheapest floor** | Per-path PHPStan **L6 island for `includes/`** (rest stays L5) + baseline so the gate stays green while debt burns down | Low–Medium | **Done (this branch)** |
-| **2 — Fix the DB boundary** | `PDO::ATTR_STRINGIFY_FETCHES=false` in `db_connection.php:31` **and `secondary_db.php:63`**; benchmark `EMULATE_PREPARES=false` separately. Audit first: grep `=== ''` on numeric columns, the deliberately-TEXT `course_id`/`class_id`, and `CourseEditRequestTest.php:110` (asserts `is_moodle` === string `'1'`). Pair with `array{…}` shapes on the ~20 hottest fetch sites. | Medium–High | Pending |
+| **2 — Fix the DB boundary** | ~~`PDO::ATTR_STRINGIFY_FETCHES=false` in both factories~~ — **flip skipped: verified no-op on PHP 8.1+** (see the Correction banner at the top; `pdo_sqlite` already returns native types). Pre-flight audit completed: no `=== ''` on numeric columns breaks; TEXT `course_id`/`class_id` round-trip unaffected; no raw-row JSON wire format changes from the two factories. **Done instead:** `array{…}`/`array<…>` shapes on the hottest fetch sites (`vacation_service`, `scheduling_service`, `page_feedback_github_service`); L6 baseline shrunk 257→174; native-type regression lock added (`DbNativeTypesTest` + tightened `CourseEditRequestTest`). | Medium–High | **Done — premise corrected, flip skipped** |
 | **3 — Harden input + auth/sync** | Type `auth.php`'s 12 untyped accessors and the ~25 untyped ingestion functions; route id/page GET params through `validateInt()` with explicit `null`→404; fix the 25 `PDOStatement\|false` sites | Medium | Pending |
 | **4 — Enforce `strict_types` on new code, then roll out** | `composer ci` grep gate failing new/changed files lacking `declare(strict_types=1)`; retrofit the 4 iCal services; then batch `strict_types` into the already-100%-typed services behind PHPUnit (after Phase 2) | Small gate + Large rollout | Pending |
 | **5 — Enums + selective DTOs** | Backed enums for closed-set status/mode/scope fields (one source of truth, typos become parse-time errors); optional `readonly fromRow()` DTOs for Person/Course/Class/CalendarToken | Medium–Large | Pending |

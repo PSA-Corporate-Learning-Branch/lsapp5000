@@ -40,6 +40,9 @@ function schedulingEndDate(string $startDate, ?string $classDays): string
     return date('Y-m-d', strtotime($startDate . ' +' . ($durationDays - 1) . ' day'));
 }
 
+/**
+ * @return list<string>
+ */
 function schedulingDatesWithinRange(string $startDate, ?string $classDays, string $rangeStart, string $rangeEnd): array
 {
     return classDatesWithinRange($startDate, schedulingEndDate($startDate, $classDays), $rangeStart, $rangeEnd);
@@ -54,6 +57,10 @@ function getCourseSchedulingDurationDays(PDO $db, string $courseId): int
 
 // ── Term CRUD ────────────────────────────────────────────────────────────
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string, id: ?int}
+ */
 function createSchedulingTerm(PDO $db, array $data, string $userId): array
 {
     $errors = requireFields($data, [
@@ -90,6 +97,10 @@ function createSchedulingTerm(PDO $db, array $data, string $userId): array
     ];
 }
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string}
+ */
 function updateSchedulingTerm(PDO $db, int $termId, array $data): array
 {
     $errors = requireFields($data, ['name' => 'Term name']);
@@ -111,6 +122,9 @@ function updateSchedulingTerm(PDO $db, int $termId, array $data): array
     return ['message' => 'Term updated.', 'type' => 'success'];
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function deleteSchedulingTerm(PDO $db, int $termId, string $userId): array
 {
     $term = getSchedulingTerm($db, $termId);
@@ -127,6 +141,9 @@ function deleteSchedulingTerm(PDO $db, int $termId, string $userId): array
     return ['message' => 'Term and all its classes deleted.', 'type' => 'success'];
 }
 
+/**
+ * @return array{id:int, name:string, start_date:string, end_date:string, status:string, notes:?string, created_by_id:int, created_at:string, updated_at:?string, created_by:?string}|null
+ */
 function getSchedulingTerm(PDO $db, int $termId): ?array
 {
     $stmt = $db->prepare("
@@ -142,6 +159,9 @@ function getSchedulingTerm(PDO $db, int $termId): ?array
     return $row ?: null;
 }
 
+/**
+ * @return list<array{id:int, name:string, start_date:string, end_date:string, status:string, notes:?string, created_by_id:int, created_at:string, updated_at:?string, class_count:int, assignment_count:int, confirmed_count:int}>
+ */
 function listSchedulingTerms(PDO $db): array
 {
     return $db->query(
@@ -159,6 +179,9 @@ function listSchedulingTerms(PDO $db): array
 
 // ── Status Transitions ───────────────────────────────────────────────────
 
+/**
+ * @return array{message: string, type: string}
+ */
 function openTerm(PDO $db, int $termId): array
 {
     $term = getSchedulingTerm($db, $termId);
@@ -221,6 +244,9 @@ function notifyTermFacilitators(PDO $db, int $termId, string $termName): int
     return count($emails);
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function finalizeTerm(PDO $db, int $termId): array
 {
     $term = getSchedulingTerm($db, $termId);
@@ -455,6 +481,7 @@ function findAvailableSlot(PDO $db, int $termId, string $date, int $preferredSlo
  * is placed in the first free slot 1..5. If every slot is full for a date,
  * the whole operation rolls back with an error identifying the date.
  *
+ * @param array<string, mixed> $data
  * @return array{message: string, type: string, count: int, ids: int[]}
  */
 function addRecurringSchedulingClasses(
@@ -557,6 +584,10 @@ function addRecurringSchedulingClasses(
 
 // ── Tentative Class CRUD ─────────────────────────────────────────────────
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string, id: ?int}
+ */
 function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): array
 {
     $errors = requireFields($data, [
@@ -599,6 +630,10 @@ function addSchedulingClass(PDO $db, int $termId, array $data, string $userId): 
     ];
 }
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string}
+ */
 function updateSchedulingClass(PDO $db, int $classId, array $data): array
 {
     $stmt = $db->prepare(
@@ -628,6 +663,9 @@ function updateSchedulingClass(PDO $db, int $classId, array $data): array
     return ['message' => 'Class updated.', 'type' => 'success'];
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function deleteSchedulingClass(PDO $db, int $classId): array
 {
     $db->prepare("DELETE FROM scheduling_classes WHERE id = ?")->execute([$classId]);
@@ -638,6 +676,8 @@ function deleteSchedulingClass(PDO $db, int $classId): array
 
 /**
  * Get all classes in a series.
+ *
+ * @return list<array{id:int, term_id:int, course_id:string, start_date:string, start_time:string, end_time:string, time_slot:int, delivery_method:?string, dedicated:?string, venue_city:?string, webinar_link:?string, platform:?string, min_enroll:?int, max_enroll:?int, notes:?string, series_id:?string, created_by:string, created_at:string, updated_at:?string, course_name:?string, course_short:?string}>
  */
 function getSeriesClasses(PDO $db, string $seriesId): array
 {
@@ -818,7 +858,7 @@ function deleteSeries(PDO $db, string $seriesId): array
 /**
  * Get tentative classes for a given week, grouped by date and time_slot.
  *
- * @return array<string, array<int, array>> Keyed by date string, then by time_slot
+ * @return array<string, array<int, list<array{id:int, term_id:int, course_id:string, start_date:string, start_time:string, end_time:string, time_slot:int, delivery_method:?string, dedicated:?string, venue_city:?string, webinar_link:?string, platform:?string, min_enroll:?int, max_enroll:?int, notes:?string, series_id:?string, created_by:string, created_at:string, updated_at:?string, course_name:?string, course_short:?string, class_days:?string}>>> Keyed by date string, then by time_slot
  */
 function getSchedulingClassesForWeek(PDO $db, int $termId, string $weekStart): array
 {
@@ -843,6 +883,8 @@ function getSchedulingClassesForWeek(PDO $db, int $termId, string $weekStart): a
 
 /**
  * Get all classes for a term with their assignment data.
+ *
+ * @return list<array{id:int, term_id:int, course_id:string, start_date:string, start_time:string, end_time:string, time_slot:int, delivery_method:?string, dedicated:?string, venue_city:?string, webinar_link:?string, platform:?string, min_enroll:?int, max_enroll:?int, notes:?string, series_id:?string, created_by:string, created_at:string, updated_at:?string, course_name:?string, course_short:?string}>
  */
 function getSchedulingClassesForTerm(PDO $db, int $termId): array
 {
@@ -859,6 +901,9 @@ function getSchedulingClassesForTerm(PDO $db, int $termId): array
 
 // ── Assignments ──────────────────────────────────────────────────────────
 
+/**
+ * @return array{message: string, type: string}
+ */
 function assignFacilitator(
     PDO $db,
     int $classId,
@@ -905,6 +950,9 @@ function assignFacilitator(
     }
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function removeFacilitator(PDO $db, int $classId, string $idir, string $role): array
 {
     $db->prepare(
@@ -916,6 +964,9 @@ function removeFacilitator(PDO $db, int $classId, string $idir, string $role): a
     return ['message' => 'Assignment removed.', 'type' => 'success'];
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function respondToAssignment(PDO $db, int $assignmentId, string $status, string $note, string $idir): array
 {
     if (!in_array($status, ['confirmed', 'declined'], true)) {
@@ -984,6 +1035,8 @@ function respondToSeriesAssignments(
 
 /**
  * Get all assignments for a person across open/finalized terms.
+ *
+ * @return list<array{id:int, scheduling_class_id:int, person_id:int, role:string, status:string, responded_at:?string, response_note:?string, tech_type:?string, tech_hours:?float, assigned_by:string, assigned_at:string, start_date:string, start_time:string, end_time:string, platform:?string, series_id:?string, course_name:?string, course_short:?string, term_name:string, term_id:int, term_status:string}>
  */
 function getMyAssignments(PDO $db, string $idir): array
 {
@@ -1004,6 +1057,8 @@ function getMyAssignments(PDO $db, string $idir): array
 
 /**
  * Get assignments for a specific scheduling class.
+ *
+ * @return list<array{id:int, scheduling_class_id:int, person_id:int, role:string, status:string, responded_at:?string, response_note:?string, tech_type:?string, tech_hours:?float, assigned_by:string, assigned_at:string, idir:string, person_name:?string, preferred_name:?string}>
  */
 function getClassAssignments(PDO $db, int $classId): array
 {
@@ -1018,6 +1073,9 @@ function getClassAssignments(PDO $db, int $classId): array
     return $stmt->fetchAll();
 }
 
+/**
+ * @return array{pending:int, confirmed:int, declined:int, total:int}
+ */
 function getTermAssignmentSummary(PDO $db, int $termId): array
 {
     $stmt = $db->prepare(
