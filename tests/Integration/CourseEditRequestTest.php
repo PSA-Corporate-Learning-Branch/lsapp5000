@@ -83,31 +83,35 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('ITEM-101', $course['item_code']);
         $this->assertSame('Updated description', $course['course_description']);
         $this->assertSame('Updated abstract', $course['course_abstract']);
-        $this->assertSame(13, (int) $course['topic_id']);
-        $this->assertSame(1, (int) $course['audience_id']);
-        $this->assertSame(1, (int) $course['delivery_method_id']);
+        // Native-type assertions (no cast): pdo_sqlite returns INTEGER columns
+        // as PHP int on 8.1+, so these guard the native DB boundary contract —
+        // they go red if ATTR_STRINGIFY_FETCHES is ever forced true. See
+        // tests/Unit/DbNativeTypesTest.php and docs/type-safety-audit-2026-06-07.md.
+        $this->assertSame(13, $course['topic_id']);
+        $this->assertSame(1, $course['audience_id']);
+        $this->assertSame(1, $course['delivery_method_id']);
         $this->assertSame('leadership,testing', $course['keywords']);
         $this->assertSame('PSA Learning System', $course['platform']);
-        $this->assertSame(5, (int) $course['min_enroll']);
-        $this->assertSame(25, (int) $course['max_enroll']);
+        $this->assertSame(5, $course['min_enroll']);
+        $this->assertSame(25, $course['max_enroll']);
         $this->assertSame('Mon Tue', $course['class_days']);
         $this->assertSame('09:00', $course['start_time']);
         $this->assertSame('16:00', $course['end_time']);
-        $this->assertSame(1, (int) $course['hub_published']);
+        $this->assertSame(1, $course['hub_published']);
         $this->assertSame('https://example.com/register', $course['registration_link']);
         $this->assertSame('https://github.com/bcgov/lsapp5000', $course['repository_url']);
         $this->assertSame('BRIW/Module1', $course['legacy_content_folder']);
         $this->assertSame('learning', $course['legacy_content_source']);
         $this->assertSame('2026-12-31', $course['hub_expires_at']);
-        $this->assertSame(1, (int) $course['open_access_optin']);
+        $this->assertSame(1, $course['open_access_optin']);
         $this->assertSame('updated-test-course-1', $course['course_name_slug']);
         $this->assertSame('CHEFS-22', $course['chefs_form_id']);
-        $this->assertSame('1', (string) $course['learninghub_partner_id']);
+        $this->assertSame(1, $course['learninghub_partner_id']);
         $this->assertSame('ELM-123', $course['elm_course_id']);
-        $this->assertSame(1, (int) $course['hub_persistent']);
+        $this->assertSame(1, $course['hub_persistent']);
         $this->assertSame('Keep visible after archive', $course['hub_persist_message']);
         $this->assertSame('catalog', $course['course_model']);
-        $this->assertSame('1', (string) $course['is_moodle']);
+        $this->assertSame(1, $course['is_moodle']);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
     }
 }

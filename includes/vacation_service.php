@@ -11,6 +11,10 @@ require_once __DIR__ . '/config.php';
 
 // ── Leave Entry CRUD ────────────────────────────────────────────────────
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string, id?: int}
+ */
 function createLeaveEntry(PDO $db, array $data, string $userId): array
 {
     $errors = requireFields($data, [
@@ -92,6 +96,10 @@ function createLeaveEntry(PDO $db, array $data, string $userId): array
     ];
 }
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string}
+ */
 function updateLeaveEntry(PDO $db, int $id, array $data, string $userId): array
 {
     $entry = getLeaveEntry($db, $id);
@@ -157,6 +165,9 @@ function updateLeaveEntry(PDO $db, int $id, array $data, string $userId): array
     return ['message' => 'Leave entry updated.', 'type' => 'success'];
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function deleteLeaveEntry(PDO $db, int $id, string $userId): array
 {
     $entry = getLeaveEntry($db, $id);
@@ -172,6 +183,9 @@ function deleteLeaveEntry(PDO $db, int $id, string $userId): array
     return ['message' => 'Leave entry deleted.', 'type' => 'success'];
 }
 
+/**
+ * @return array{id:int, person_id:int, leave_type_id:int, start_date:string, end_date:string, start_portion:string, end_portion:string, notes:?string, source:string, created_by_id:?int, created_at:string, updated_at:?string, person_idir:string, leave_code:string, leave_name:string, leave_color:string}|null
+ */
 function getLeaveEntry(PDO $db, int $id): ?array
 {
     $stmt = $db->prepare(
@@ -186,6 +200,9 @@ function getLeaveEntry(PDO $db, int $id): ?array
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+/**
+ * @return list<array{id:int, person_id:int, leave_type_id:int, start_date:string, end_date:string, start_portion:string, end_portion:string, notes:?string, source:string, created_by_id:?int, created_at:string, updated_at:?string, person_idir:string, leave_code:string, leave_name:string, leave_color:string}>
+ */
 function getMyLeaveEntries(PDO $db, string $idir, ?int $year = null): array
 {
     $sql = "SELECT le.*, p.idir AS person_idir,"
@@ -212,6 +229,9 @@ function getMyLeaveEntries(PDO $db, string $idir, ?int $year = null): array
 
 // ── Team Calendar ───────────────────────────────────────────────────────
 
+/**
+ * @return list<array{id:int, person_id:int, leave_type_id:int, start_date:string, end_date:string, start_portion:string, end_portion:string, notes:?string, source:string, created_by_id:?int, created_at:string, updated_at:?string, person_idir:string, leave_code:string, leave_name:string, leave_color:string, person_name:?string, person_team:?string, preferred_name:?string}>
+ */
 function getTeamLeaveEntries(PDO $db, string $startDate, string $endDate, ?string $teamId = null): array
 {
     $sql = "SELECT le.*, p.idir AS person_idir,"
@@ -239,6 +259,8 @@ function getTeamLeaveEntries(PDO $db, string $startDate, string $endDate, ?strin
 
 /**
  * Get active people for the team calendar, optionally filtered by team.
+ *
+ * @return list<array{idir:string, name:?string, preferred_name:?string, last_name:?string, role:?string, flex_schedule:?string, email:?string}>
  */
 function getCalendarPeople(PDO $db, ?string $teamId = null): array
 {
@@ -273,6 +295,11 @@ function canViewTeamCalendar(PDO $db, string $idir): bool
     return (bool) $stmt->fetchColumn();
 }
 
+/**
+ * Holiday lookup for a date range, keyed by date.
+ *
+ * @return array<string, string> date (Y-m-d) => holiday name
+ */
 function getHolidays(PDO $db, string $startDate, string $endDate): array
 {
     $stmt = $db->prepare(
@@ -289,6 +316,9 @@ function getHolidays(PDO $db, string $startDate, string $endDate): array
     return $lookup;
 }
 
+/**
+ * @return list<array{id:int, date:string, name:string, active:int}>
+ */
 function getAllHolidays(PDO $db): array
 {
     $stmt = $db->query("SELECT * FROM holiday_calendar ORDER BY date");
@@ -297,6 +327,9 @@ function getAllHolidays(PDO $db): array
 
 // ── Leave Types ─────────────────────────────────────────────────────────
 
+/**
+ * @return list<array{id:int, code:string, name:string, color:string, counts_against_vacation:int, active:int, display_order:int}>
+ */
 function getLeaveTypes(PDO $db, bool $activeOnly = true): array
 {
     $sql = "SELECT * FROM leave_types";
@@ -307,6 +340,9 @@ function getLeaveTypes(PDO $db, bool $activeOnly = true): array
     return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
+/**
+ * @return array{id:int, code:string, name:string, color:string, counts_against_vacation:int, active:int, display_order:int}|null
+ */
 function getLeaveType(PDO $db, int $id): ?array
 {
     $stmt = $db->prepare("SELECT * FROM leave_types WHERE id = ?");
@@ -314,6 +350,10 @@ function getLeaveType(PDO $db, int $id): ?array
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string}
+ */
 function updateLeaveType(PDO $db, int $id, array $data): array
 {
     $type = getLeaveType($db, $id);
@@ -339,6 +379,10 @@ function updateLeaveType(PDO $db, int $id, array $data): array
 
 // ── Holidays ────────────────────────────────────────────────────────────
 
+/**
+ * @param array<string, mixed> $data
+ * @return array{message: string, type: string, id?: int}
+ */
 function createHoliday(PDO $db, array $data): array
 {
     $errors = requireFields($data, [
@@ -364,6 +408,9 @@ function createHoliday(PDO $db, array $data): array
     return ['message' => 'Holiday added.', 'type' => 'success', 'id' => (int) $db->lastInsertId()];
 }
 
+/**
+ * @return array{message: string, type: string}
+ */
 function deleteHoliday(PDO $db, int $id): array
 {
     $stmt = $db->prepare("SELECT id FROM holiday_calendar WHERE id = ?");
@@ -379,6 +426,8 @@ function deleteHoliday(PDO $db, int $id): array
 /**
  * Seed BC stat holidays for a given year.
  * Returns count of holidays added (skips duplicates).
+ *
+ * @return array{message: string, type: string, count: int}
  */
 function seedBCHolidays(PDO $db, int $year): array
 {
@@ -429,6 +478,8 @@ function checkLeaveOverlap(PDO $db, string $idir, string $startDate, string $end
 
 /**
  * Expand a date range into an array of Y-m-d strings.
+ *
+ * @return list<string>
  */
 function expandDateRange(string $startDate, string $endDate): array
 {
@@ -453,6 +504,8 @@ function isWeekend(string $date): bool
 
 /**
  * Count working days in a range, excluding weekends and holidays.
+ *
+ * @param array<string, mixed> $holidays
  */
 function getWorkingDayCount(string $startDate, string $endDate, array $holidays = []): int
 {
@@ -492,6 +545,9 @@ function contrastTextColor(string $hexColor): string
 /**
  * Build a date-indexed lookup of leave entries for calendar rendering.
  * Returns: [person_idir => [date => [entry, ...]]]
+ *
+ * @param list<array<string, mixed>> $entries
+ * @return array<string, array<string, list<array{id:int, code:string, name:string, color:string, portion:string, notes:string}>>>
  */
 function buildLeaveCalendarData(array $entries): array
 {
@@ -521,6 +577,8 @@ function buildLeaveCalendarData(array $entries): array
 
 /**
  * Get teams that have active people (for filter dropdown).
+ *
+ * @return list<array{id:string, name:string}>
  */
 function getTeamsWithActivePeople(PDO $db): array
 {
@@ -544,6 +602,8 @@ function getTeamsWithActivePeople(PDO $db): array
  *  - 'recipients' => array of email addresses for all active branch-team people
  *  - 'week_start' => Y-m-d (Monday)
  *  - 'week_end' => Y-m-d (Friday)
+ *
+ * @return array{days: list<array{date:string, day_name:string, holiday:?string, people_away:list<array{name:string, code:string, color:string, portion:string}>, flex_people:list<array{name:string}>, total:int}>, total_away:int, recipients:array<int, string>, week_start:string, week_end:string}
  */
 function buildWeeklyDigestData(PDO $db, string $weekStart): array
 {
@@ -629,6 +689,8 @@ function buildWeeklyDigestData(PDO $db, string $weekStart): array
 
 /**
  * Render the digest data into HTML for the email body.
+ *
+ * @param array<string, mixed> $digestData
  */
 function renderDigestHtml(array $digestData): string
 {
@@ -672,6 +734,8 @@ function renderDigestHtml(array $digestData): string
 
 /**
  * Render the digest data into plain text for the email body.
+ *
+ * @param array<string, mixed> $digestData
  */
 function renderDigestText(array $digestData): string
 {
@@ -753,6 +817,8 @@ function isFlexDay(string $date, ?string $flexSchedule): bool
 
 /**
  * Get the EDO leave type record (for rendering flex days on the calendar).
+ *
+ * @return array{id:int, code:string, name:string, color:string, counts_against_vacation:int, active:int, display_order:int}|null
  */
 function getEdoLeaveType(PDO $db): ?array
 {
@@ -763,6 +829,8 @@ function getEdoLeaveType(PDO $db): ?array
 
 /**
  * Update a person's flex schedule.
+ *
+ * @return array{message: string, type: string}
  */
 function updateFlexSchedule(PDO $db, string $idir, ?string $flexSchedule): array
 {
@@ -791,6 +859,8 @@ function updateFlexSchedule(PDO $db, string $idir, ?string $flexSchedule): array
 
 /**
  * Get all active branch-team people with their flex schedules (for admin).
+ *
+ * @return list<array{IDIR:string, name:?string, preferred_name:?string, last_name:?string, role:?string, flex_schedule:?string, team_name:string}>
  */
 function getPeopleFlexSchedules(PDO $db): array
 {
@@ -832,6 +902,9 @@ function isLeaveDirector(PDO $db, string $idir): bool
 /**
  * Working days for a single leave entry, excluding weekends and holidays.
  * Half-day start/end portions count as 0.5. Returns a float (0.5 increments).
+ *
+ * @param array<string, mixed> $entry
+ * @param array<string, mixed> $holidays
  */
 function leaveEntryWorkingDays(array $entry, array $holidays = []): float
 {
@@ -860,6 +933,9 @@ function leaveEntryWorkingDays(array $entry, array $holidays = []): float
 /**
  * Working days for a leave entry clamped to a calendar year. Portions only
  * apply on the entry's true first/last day, not on a clamped boundary.
+ *
+ * @param array<string, mixed> $entry
+ * @param array<string, mixed> $holidays
  */
 function leaveEntryWorkingDaysInYear(array $entry, int $year, array $holidays = []): float
 {
@@ -886,6 +962,8 @@ function leaveEntryWorkingDaysInYear(array $entry, int $year, array $holidays = 
  *                (vacation-counting working days), remaining, percent, by_type
  *   'totals'  => by_type (all leave types, working days) + org allotment totals
  *   'year'    => the year summarised
+ *
+ * @return array{people: list<array{idir:string, name:string, team_name:string, allotment:int, taken:float, remaining:float, percent:int, by_type:array<string, array{name:string, color:string, days:float}>}>, totals: array{by_type:array<string, array{name:string, color:string, days:float}>, total_allotment:int, total_taken:float, total_remaining:float}, year:int}
  */
 function getVacationSummary(PDO $db, int $year, ?string $teamId = null): array
 {
@@ -994,6 +1072,8 @@ function getVacationSummary(PDO $db, int $year, ?string $teamId = null): array
 /**
  * Vacation progress for a single person in a year (for person.php).
  * Returns allotment, taken (vacation-counting working days), remaining, percent.
+ *
+ * @return array{allotment:int, taken:float, remaining:float, percent:int, year:int}
  */
 function getPersonVacationProgress(PDO $db, string $idir, int $year): array
 {
@@ -1035,6 +1115,8 @@ function getPersonVacationProgress(PDO $db, string $idir, int $year): array
 
 /**
  * Update a person's annual vacation entitlement (working days).
+ *
+ * @return array{message: string, type: string}
  */
 function updateAnnualVacationDays(PDO $db, string $idir, int $days): array
 {
@@ -1056,6 +1138,8 @@ function updateAnnualVacationDays(PDO $db, string $idir, int $days): array
 /**
  * Compute BC stat holiday dates for a given year.
  * Returns [date => name] array.
+ *
+ * @return array<string, string>
  */
 function getBCStatHolidayDates(int $year): array
 {

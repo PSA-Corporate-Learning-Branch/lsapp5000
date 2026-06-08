@@ -36,6 +36,8 @@ function resolvePageFeedbackGitHubRepo(PDO $db, string $pagePath): array
  *
  * Pattern: "[Page Feedback] {page_title}: {note_title}"
  * Falls back gracefully when either piece is missing.
+ *
+ * @param array<string, mixed> $thread
  */
 function buildPageFeedbackIssueTitle(array $thread): string
 {
@@ -67,6 +69,8 @@ function buildPageFeedbackIssueTitle(array $thread): string
  * thread row still work; when supplied, we resolve the author's GitHub
  * handle and display name from the `people` table so the issue header
  * carries the right attribution rather than a bare IDIR.
+ *
+ * @param array<string, mixed> $thread
  */
 function buildPageFeedbackIssueBody(array $thread, ?PDO $db = null): string
 {
@@ -131,6 +135,9 @@ function buildPageFeedbackIssueBody(array $thread, ?PDO $db = null): string
  * `status:{status}`. The status label lets GitHub reflect the kanban
  * column the thread sits in — pushes resend the full label list, so
  * stale `status:*` labels are replaced rather than accumulated.
+ *
+ * @param array<string, mixed> $thread
+ * @return list<string>
  */
 function buildPageFeedbackIssueLabels(array $thread): array
 {
@@ -206,6 +213,9 @@ function attributePageFeedbackAuthor(PDO $db, string $idir): string
  * Build a markdown comment payload for GitHub. Prepends an attribution
  * header so readers on GitHub see who wrote it inside the LSApp UI even
  * though the actual GitHub author will be the bot/PAT owner.
+ *
+ * @param array<string, mixed> $comment
+ * @param array<string, mixed> $thread
  */
 function buildPageFeedbackGitHubCommentBody(PDO $db, array $comment, array $thread): string
 {
@@ -246,6 +256,8 @@ function normalizePageFeedbackLabelPath(string $pagePath): string
  * Push a thread to GitHub: create a new issue if not yet linked, otherwise
  * patch the existing issue. Returns the same envelope shape as the GitHub
  * client helpers.
+ *
+ * @return array<string, mixed> GitHub-client-style envelope (ok/error/message/data...).
  */
 function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
 {
@@ -344,6 +356,8 @@ function pushPageFeedbackThreadToGitHub(PDO $db, int $threadId): array
  * Push every pending/error comment for a linked thread.
  *
  * Returns ['ok' => bool, 'data' => ['pushed' => int, 'failed' => int]].
+ *
+ * @return array<string, mixed>
  */
 function pushPendingPageFeedbackComments(PDO $db, int $threadId): array
 {
@@ -455,6 +469,8 @@ function mapPageFeedbackStatusToGitHubState(string $status): string
 
 /**
  * Persist GitHub metadata after a successful create/update issue call.
+ *
+ * @param array<string, mixed> $issue Decoded GitHub REST issue JSON.
  */
 function persistPageFeedbackThreadGitHubMetadata(PDO $db, int $threadId, string $owner, string $repo, array $issue): void
 {
@@ -510,6 +526,8 @@ function persistPageFeedbackThreadGitHubMetadata(PDO $db, int $threadId, string 
 
 /**
  * Persist GitHub metadata for a comment after a successful comment create.
+ *
+ * @param array<string, mixed> $comment Decoded GitHub REST comment JSON.
  */
 function persistPageFeedbackCommentGitHubMetadata(PDO $db, int $commentId, array $comment): void
 {
@@ -617,6 +635,9 @@ GQL;
  *
  * Failure here must NOT fail the parent push — the issue was already
  * created. Callers surface a soft warning on the thread row instead.
+ *
+ * @param array<string, mixed> $issue Decoded GitHub REST issue JSON.
+ * @return array<string, mixed>
  */
 function addPageFeedbackIssueToConfiguredProject(array $issue): array
 {
@@ -709,6 +730,8 @@ function addPageFeedbackIssueToConfiguredProject(array $issue): array
  * Returns ['ok' => bool, 'error' => string|null, 'message' => string|null].
  * On success: marks github_synced=1 + github_last_synced_at.
  * On failure: marks sync_error.
+ *
+ * @return array<string, mixed>
  */
 function pushPageFeedbackRelationshipToGitHub(PDO $db, int $relationshipId): array
 {
@@ -768,6 +791,9 @@ function pushPageFeedbackRelationshipToGitHub(PDO $db, int $relationshipId): arr
  * Mirror a relationship deletion to GitHub. Caller is responsible for
  * passing the captured node_ids + type because the local row is
  * usually gone by the time we want to fire the inverse mutation.
+ *
+ * @param array<string, mixed> $captured
+ * @return array<string, mixed>
  */
 function removePageFeedbackRelationshipFromGitHub(array $captured): array
 {
@@ -788,6 +814,9 @@ function removePageFeedbackRelationshipFromGitHub(array $captured): array
  *
  * Returns ['ok' => bool, 'error' => ?string, 'message' => ?string,
  *          'graphql_response' => ?array].
+ *
+ * @param array<string, mixed> $captured
+ * @return array<string, mixed>
  */
 function pageFeedbackInvokeRelationshipMutation(string $direction, array $captured): array
 {
@@ -961,6 +990,8 @@ function mapGitHubIssueStateToPageFeedbackStatus(string $githubState, string $cu
  *
  * Returns ['ok' => bool, 'data' => ['comments_imported' => int]] or an
  * error envelope.
+ *
+ * @return array<string, mixed>
  */
 function pullPageFeedbackThreadFromGitHub(PDO $db, int $threadId): array
 {
@@ -1249,6 +1280,8 @@ function reconcilePageFeedbackThreadRelationshipsFromGitHub(PDO $db, int $thread
 /**
  * Insert any GitHub-side comments that aren't already mirrored locally.
  * Returns the count newly inserted.
+ *
+ * @param array<int, mixed> $remoteComments Decoded GitHub REST comments JSON (list of objects).
  */
 function importPageFeedbackGitHubComments(PDO $db, int $threadId, array $remoteComments): int
 {
@@ -1316,6 +1349,8 @@ function importPageFeedbackGitHubComments(PDO $db, int $threadId, array $remoteC
 /**
  * Repair a thread's sync state. Re-checks the linked issue exists and
  * refreshes metadata. Marks orphaned if the issue is gone.
+ *
+ * @return array<string, mixed>
  */
 function repairPageFeedbackThreadSync(PDO $db, int $threadId): array
 {
