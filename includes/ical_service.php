@@ -54,8 +54,8 @@ function buildClassesIcal(PDO $db, string $scope = 'firehose', string $linkBaseU
     $whereClause = 'WHERE ' . implode(' AND ', $conditions);
 
     $stmt = $db->prepare("
-        SELECT cl.class_id, cl.start_date, cl.end_date, cl.status,
-               cl.delivery_method,
+        SELECT cl.class_id, cl.start_date, cl.end_date, cl.start_time, cl.end_time,
+               cl.status, cl.delivery_method,
                c.course_id, c.course_name,
                v.venue_name, v.city
         FROM classes cl
@@ -82,35 +82,38 @@ function buildClassesIcal(PDO $db, string $scope = 'firehose', string $linkBaseU
         . "X-WR-TIMEZONE:America/Vancouver\r\n";
 
     foreach ($classes as $cls) {
-        $start = (string)$cls['start_date'];
-        $end = (string)($cls['end_date'] ?: $cls['start_date']);
+        $classId = (string)$cls['class_id'];
+        $startDateRaw = (string)$cls['start_date'];
+        $endDateRaw = (string)($cls['end_date'] ?: $cls['start_date']);
+        $startDate = substr($startDateRaw, 0, 10);
+        $endDate = substr($endDateRaw, 0, 10);
 
-        // A time component (length > 10) => DATETIME; otherwise an all-day DATE.
-        $hasTime = strlen($start) > 10;
-        if ($hasTime) {
-            $dtStart = (new DateTime($start, $tzLocal))->setTimezone($tzUtc)->format('Ymd\THis\Z');
-            $dtEnd = (new DateTime($end, $tzLocal))->setTimezone($tzUtc)->format('Ymd\THis\Z');
-        } else {
-            // All-day end date is exclusive (next day) per RFC 5545.
-            $dtStart = (new DateTime($start, $tzLocal))->format('Ymd');
-            $dtEnd = (new DateTime($end . ' +1 day', $tzLocal))->format('Ymd');
-        }
+        // Resolve wall-clock times from the dedicated columns (normalizing the
+        // messy legacy formats), falling back to a time embedded in the *_date
+        // string (legacy rows / fixtures). A class is "timed" only when both
+        // ends resolve and the end is after the start; otherwise it stays an
+        // all-day event (missing time, junk, or a reversed/invalid pair).
+        $startTime = parseClassTime((string)($cls['start_time'] ?? ''))
+            ?? (strlen($startDateRaw) > 10 ? parseClassTime(substr($startDateRaw, 11)) : null);
+        $endTime = parseClassTime((string)($cls['end_time'] ?? ''))
+            ?? (strlen($endDateRaw) > 10 ? parseClassTime(substr($endDateRaw, 11)) : null);
+        $timed = $startTime !== null && $endTime !== null && $endTime > $startTime;
 
         $location = '';
-        if ($cls['delivery_method'] && stripos($cls['delivery_method'], 'webinar') !== false) {
+        if ($cls['delivery_method'] && stripos((string)$cls['delivery_method'], 'webinar') !== false) {
             $location = 'Online (Webinar)';
         } elseif ($cls['venue_name']) {
             $location = implode(', ', array_filter([$cls['venue_name'], $cls['city']]));
         }
 
-        $classUrl = $linkBaseUrl . '/class.php?id=' . rawurlencode((string)$cls['class_id']);
+        $classUrl = $linkBaseUrl . '/class.php?id=' . rawurlencode($classId);
 
         // Escape each description part, then join with the serialized newline
         // (a literal "\n"). Parts are NOT re-escaped, so the separator stays a
         // real line break rather than a literal backslash-n.
         $descParts = [];
         if ($cls['course_name']) {
-            $descParts[] = icalEscape($cls['course_name']);
+            $descParts[] = icalEscape((string)$cls['course_name']);
         }
         if ($cls['delivery_method']) {
             $descParts[] = icalEscape('Delivery: ' . $cls['delivery_method']);
@@ -118,28 +121,32 @@ function buildClassesIcal(PDO $db, string $scope = 'firehose', string $linkBaseU
         $descParts[] = icalEscape($classUrl);
         $description = implode('\n', $descParts);
 
-        $uid = $cls['class_id'] . '@lsapp.corporate-learning.gov.bc.ca';
+        $summary = (string)($cls['course_name'] ?: 'Class ' . $classId);
+        $status = (string)$cls['status'];
+        $uidHost = '@lsapp.corporate-learning.gov.bc.ca';
 
-        $out .= "BEGIN:VEVENT\r\n";
-        $out .= 'UID:' . icalEscape($uid) . "\r\n";
-        $out .= 'DTSTAMP:' . gmdate('Ymd\THis\Z') . "\r\n";
-        if ($hasTime) {
-            $out .= 'DTSTART:' . $dtStart . "\r\n";
-            $out .= 'DTEND:' . $dtEnd . "\r\n";
+        if ($timed) {
+            // One timed VEVENT per calendar day in [startDate, endDate]. The
+            // single stored start/end pair applies to each day — the only
+            // per-day data we have. Single-day classes keep the bare class UID;
+            // multi-day days are suffixed so each event is unique and stable.
+            $cursor = new DateTime($startDate, $tzLocal);
+            $lastDay = new DateTime($endDate, $tzLocal);
+            $multiDay = $startDate !== $endDate;
+            while ($cursor <= $lastDay) {
+                $day = $cursor->format('Y-m-d');
+                $dtStart = (new DateTime($day . ' ' . $startTime, $tzLocal))->setTimezone($tzUtc)->format('Ymd\THis\Z');
+                $dtEnd = (new DateTime($day . ' ' . $endTime, $tzLocal))->setTimezone($tzUtc)->format('Ymd\THis\Z');
+                $uid = $classId . ($multiDay ? '-' . $cursor->format('Ymd') : '') . $uidHost;
+                $out .= icalVevent($uid, $dtStart, $dtEnd, false, $summary, $description, $location, $classUrl, $status);
+                $cursor->modify('+1 day');
+            }
         } else {
-            $out .= 'DTSTART;VALUE=DATE:' . $dtStart . "\r\n";
-            $out .= 'DTEND;VALUE=DATE:' . $dtEnd . "\r\n";
+            // All-day, spanning the date range (end date exclusive per RFC 5545).
+            $dtStart = (new DateTime($startDate, $tzLocal))->format('Ymd');
+            $dtEnd = (new DateTime($endDate . ' +1 day', $tzLocal))->format('Ymd');
+            $out .= icalVevent($classId . $uidHost, $dtStart, $dtEnd, true, $summary, $description, $location, $classUrl, $status);
         }
-        $out .= 'SUMMARY:' . icalEscape($cls['course_name'] ?: 'Class ' . $cls['class_id']) . "\r\n";
-        if ($description !== '') {
-            $out .= 'DESCRIPTION:' . $description . "\r\n";
-        }
-        if ($location !== '') {
-            $out .= 'LOCATION:' . icalEscape($location) . "\r\n";
-        }
-        $out .= 'URL:' . icalEscape($classUrl) . "\r\n";
-        $out .= 'STATUS:' . icalStatus($cls['status']) . "\r\n";
-        $out .= "END:VEVENT\r\n";
     }
 
     $out .= "END:VCALENDAR\r\n";
@@ -173,4 +180,47 @@ function icalStatus(string $status): string
         'Cancelled', 'Inactive' => 'CANCELLED',
         default => 'TENTATIVE',
     };
+}
+
+/**
+ * Render a single VEVENT block. Centralizes the line set so the timed path,
+ * the all-day path, and per-day expansion of multi-day classes stay identical
+ * apart from the DTSTART/DTEND value type.
+ *
+ * $uid/$summary/$location/$url are raw and escaped here; pass '' for $location
+ * to omit it. $description is pre-built (already escaped and newline-joined) —
+ * pass '' to omit. $status is a raw class status, mapped via icalStatus().
+ */
+function icalVevent(
+    string $uid,
+    string $dtStart,
+    string $dtEnd,
+    bool $allDay,
+    string $summary,
+    string $description,
+    string $location,
+    string $url,
+    string $status
+): string {
+    $out = "BEGIN:VEVENT\r\n";
+    $out .= 'UID:' . icalEscape($uid) . "\r\n";
+    $out .= 'DTSTAMP:' . gmdate('Ymd\THis\Z') . "\r\n";
+    if ($allDay) {
+        $out .= 'DTSTART;VALUE=DATE:' . $dtStart . "\r\n";
+        $out .= 'DTEND;VALUE=DATE:' . $dtEnd . "\r\n";
+    } else {
+        $out .= 'DTSTART:' . $dtStart . "\r\n";
+        $out .= 'DTEND:' . $dtEnd . "\r\n";
+    }
+    $out .= 'SUMMARY:' . icalEscape($summary) . "\r\n";
+    if ($description !== '') {
+        $out .= 'DESCRIPTION:' . $description . "\r\n";
+    }
+    if ($location !== '') {
+        $out .= 'LOCATION:' . icalEscape($location) . "\r\n";
+    }
+    $out .= 'URL:' . icalEscape($url) . "\r\n";
+    $out .= 'STATUS:' . icalStatus($status) . "\r\n";
+    $out .= "END:VEVENT\r\n";
+    return $out;
 }
