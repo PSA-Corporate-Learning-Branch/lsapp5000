@@ -100,34 +100,38 @@ require_once 'includes/header.php';
             ")->fetchAll(PDO::FETCH_ASSOC);
             ?>
             <?php if (!empty($admins)) : ?>
-            <h3 class="h6 mb-2">Team <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($admins) ?></span></h3>
-            <div class="list-group list-group-flush small">
-                <?php foreach ($admins as $a) : ?>
-                <a href="<?= $base ?>/person.php?id=<?= urlencode($a['idir']) ?>" class="list-group-item list-group-item-action px-0 py-2 d-flex align-items-center gap-2">
-                    <?php if (!empty($a['profile_image'])) : ?>
-                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($a['idir']) ?>" alt="" class="rounded-circle" width="28" height="28" style="object-fit: cover;">
-                    <?php else : ?>
-                        <?= profilePlaceholder(displayName($a), 28) ?>
-                    <?php endif; ?>
-                    <div class="flex-grow-1 min-width-0">
-                        <div class="fw-semibold"><?= htmlspecialchars(displayName($a)) ?></div>
-                        <?php if ($a['title']) : ?>
-                            <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($a['title']) ?></div>
-                        <?php endif; ?>
-                    </div>
-                    <div class="d-flex flex-column align-items-end gap-1">
-                        <?php if ((int)$a['role_level'] >= 2) : ?>
-                            <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
+            <details class="bg-light-subtle text-light-emphasis rounded border border-dark-subtle my-1 p-2">
+                <summary>
+                    <h3 class="h6 d-inline mb-2">Admin Team <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($admins) ?></span></h3>
+                </summary>
+                <div class="list-group list-group-flush small">
+                    <?php foreach ($admins as $a) : ?>
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($a['idir']) ?>" class="list-group-item list-group-item-action rounded px-2 py-2 d-flex align-items-center gap-2">
+                        <?php if (!empty($a['profile_image'])) : ?>
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($a['idir']) ?>" alt="" class="rounded-circle" width="28" height="28" style="object-fit: cover;">
                         <?php else : ?>
-                            <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
+                            <?= profilePlaceholder(displayName($a), 28) ?>
                         <?php endif; ?>
-                        <?php if (!empty($a['contractor_org'])) : ?>
-                            <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($a['contractor_org']) ?></span>
-                        <?php endif; ?>
-                    </div>
-                </a>
-                <?php endforeach; ?>
-            </div>
+                        <div class="flex-grow-1 min-width-0" style="min-width: 0;">
+                            <div class="fw-semibold"><?= htmlspecialchars(displayName($a)) ?></div>
+                            <?php if ($a['title']) : ?>
+                                <div class="text-body-secondary small text-truncate"><?= htmlspecialchars($a['title']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                        <div class="d-flex flex-column align-items-end gap-1">
+                            <?php if ((int)$a['role_level'] >= 2) : ?>
+                                <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
+                            <?php else : ?>
+                                <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
+                            <?php endif; ?>
+                            <?php if (!empty($a['contractor_org'])) : ?>
+                                <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($a['contractor_org']) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+            </details>
             <?php endif; ?>
 
         </div>
