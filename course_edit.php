@@ -2,6 +2,8 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/course_edit_service.php';
+require_once __DIR__ . '/includes/course_model_service.php';
+require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
 
 // Require super user authentication to edit courses
 requireAuth(1);
@@ -13,6 +15,28 @@ $errors = [];
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
+
+    // Scaffold-repo actions are standalone sidebar POSTs (own small forms), not a
+    // course save — dispatch and PRG-redirect before the form-save path runs.
+    $repoAction = $_POST['repo_action'] ?? '';
+    if ($repoAction !== '' && $courseId) {
+        $actor = getAuthenticatedUser();
+        $repoResult = ['message' => 'Unknown repository action.', 'type' => 'danger'];
+        switch ($repoAction) {
+            case 'scaffold_repo':
+            case 'retry_scaffold':
+                $repoResult = enqueueCourseRepoScaffold($db, (string)$courseId, 'pending', is_string($actor) ? $actor : null);
+                break;
+            case 'promote_scaffold':
+                $repoResult = promoteScaffoldJob($db, (int)($_POST['job_id'] ?? 0));
+                break;
+        }
+        redirectWithFlash(
+            APP_BASE_PATH . '/course_edit.php?id=' . urlencode((string)$courseId),
+            $repoResult['message'],
+            $repoResult['type']
+        );
+    }
 
     // Parse form data into a data array
     $formData = [
@@ -54,7 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (getContentInventorySource($formData['legacy_content_source']) === null) {
         $formData['legacy_content_source'] = 'learning';
     }
-    if (!in_array($formData['course_model'], ['catalog', 'simple', 'advanced', 'cohort'])) {
+    // Validate against the data-driven course_models lookup (any defined slug,
+    // active or not, so an existing inactive model isn't silently reset).
+    if (!courseModelSlugIsValid($db, (string)$formData['course_model'], false)) {
         $formData['course_model'] = 'catalog';
     }
 
@@ -156,6 +182,17 @@ if ($courseId) {
 $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
+$courseModels = listCourseModels($db, true); // active models for the Course Model selector
+
+// Scaffold-repo state for the Course Settings panel (existing courses only).
+$scaffoldJob = null;
+$currentModelTemplate = '';
+if ($courseId) {
+    $scaffoldJob = latestCourseRepoScaffold($db, (string)$courseId);
+    $cmRow = getCourseModelBySlug($db, (string)($course['course_model'] ?? 'catalog'));
+    $currentModelTemplate = trim((string)($cmRow['repo_template'] ?? ''));
+}
+$flash = getFlash();
 
 // Identify the eLearning delivery method so the form can hide the Course Details
 // card (CSS :has(), no JS) when eLearning is the selected delivery method.
@@ -281,8 +318,72 @@ include 'includes/header.php';
                     </div>
                     <div class="form-text small ms-4 mt-1">Publishes a public, access-code-gated version of this course at <code>/openaccess/</code>. <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/open-access.md') ?>" target="_blank" rel="noopener">Read the guide</a>.</div>
                 </div>
-                <!-- Course Model: hidden until feature is fully implemented -->
-                <input type="hidden" name="course_model" value="<?= htmlspecialchars($course['course_model'] ?? 'catalog') ?>" form="course-form">
+                <div class="mb-3">
+                    <label for="course_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Course Model</label>
+                    <?php
+                    $currentModel = $course['course_model'] ?? 'catalog';
+                    $modelOptions = $courseModels;
+                    // Keep the current model visible even if it has since been deactivated.
+                    if ($currentModel !== '' && !in_array($currentModel, array_column($modelOptions, 'slug'), true)) {
+                        $inactiveModel = getCourseModelBySlug($db, (string)$currentModel);
+                        if ($inactiveModel) {
+                            $modelOptions[] = $inactiveModel;
+                        }
+                    }
+                    ?>
+                    <select class="form-select form-select-sm" id="course_model" name="course_model" form="course-form">
+                        <?php foreach ($modelOptions as $cm) : ?>
+                            <option value="<?= htmlspecialchars($cm['slug']) ?>" <?= $currentModel === $cm['slug'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($cm['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-text small">How this course is delivered. <a href="<?= APP_BASE_PATH ?>/course_models_admin.php">Manage models</a>.</div>
+                </div>
+                <?php if ($courseId) :
+                    $scaffoldActive = $scaffoldJob && in_array($scaffoldJob['status'], ['pending', 'running'], true);
+                    $repoActionUrl = htmlspecialchars(APP_BASE_PATH . '/course_edit.php?id=' . urlencode((string)$courseId));
+                    ?>
+                <div class="mb-3">
+                    <span class="form-label small d-block"><i class="bi bi-github" aria-hidden="true"></i> Course repository</span>
+                    <?php if ($hasRepo) : ?>
+                        <div class="form-text small mt-0">Linked above. Publish it from the
+                            <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= htmlspecialchars(urlencode((string)$courseId)) ?>#course-repository">course page</a>.</div>
+                    <?php elseif ($scaffoldActive) : ?>
+                        <div class="d-flex align-items-center gap-2 small text-body-emphasis">
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            Creating <code><?= htmlspecialchars((string)$scaffoldJob['repo_name']) ?></code>&hellip;
+                        </div>
+                        <div class="form-text small">Runs in the background &mdash; reload to check.</div>
+                    <?php elseif ($scaffoldJob && $scaffoldJob['status'] === 'awaiting_approval') : ?>
+                        <div class="alert alert-info py-2 px-2 small mb-2">The requester asked for a GitHub repository.</div>
+                        <form method="post" action="<?= $repoActionUrl ?>">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="repo_action" value="promote_scaffold">
+                            <input type="hidden" name="job_id" value="<?= (int)$scaffoldJob['id'] ?>">
+                            <button type="submit" class="btn btn-sm btn-primary w-100"
+                                    onclick="return confirm('Create the GitHub repository for this course now?');">
+                                <i class="bi bi-github me-1" aria-hidden="true"></i>Create repository now
+                            </button>
+                        </form>
+                    <?php elseif ($currentModelTemplate !== '') : ?>
+                        <?php if ($scaffoldJob && $scaffoldJob['status'] === 'error') : ?>
+                            <div class="alert alert-warning py-2 px-2 small mb-2">Last attempt failed: <?= htmlspecialchars((string)$scaffoldJob['message']) ?></div>
+                        <?php endif; ?>
+                        <form method="post" action="<?= $repoActionUrl ?>">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="repo_action" value="<?= $scaffoldJob && $scaffoldJob['status'] === 'error' ? 'retry_scaffold' : 'scaffold_repo' ?>">
+                            <button type="submit" class="btn btn-sm btn-outline-primary w-100"
+                                    onclick="return confirm('Create a new GitHub repository seeded with this model’s starter template?');">
+                                <i class="bi bi-github me-1" aria-hidden="true"></i><?= $scaffoldJob && $scaffoldJob['status'] === 'error' ? 'Retry repository' : 'Create course repository' ?>
+                            </button>
+                        </form>
+                        <div class="form-text small">Seeds a private repo from the <strong><?= htmlspecialchars((string)($course['course_model'] ?? '')) ?></strong> model template. Runs in the background.</div>
+                    <?php else : ?>
+                        <div class="form-text small mt-0">This model has no repository template &mdash; choose a model like Simple or Cohort to enable this.</div>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
                 <div class="mb-3">
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" form="course-form"
@@ -364,6 +465,12 @@ include 'includes/header.php';
                     </div>
                 </div>
                 
+                <?php if ($flash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['type'] ?: 'info') ?> mb-4" role="alert">
+                    <?= htmlspecialchars($flash['message']) ?>
+                </div>
+                <?php endif; ?>
+
                 <?php if ($success) : ?>
                 <div class="alert alert-success d-flex align-items-center mb-4" role="alert">
                     <div>

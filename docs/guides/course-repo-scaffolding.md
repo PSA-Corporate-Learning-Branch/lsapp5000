@@ -1,0 +1,115 @@
+# Course Repo Scaffolding (create a repo from a course model)
+
+LSApp can create a **new private GitHub repository for a course**, seeded with a
+starter template chosen by the course's [model](../specs/course-models-and-repo-scaffolding.md).
+This is the "from scratch" counterpart to converting a legacy content folder —
+both end with a repo linked to the course that you can then publish as a
+[course site](course-repo-publishing.md).
+
+- **Audience:** Requesters (any signed-in user) can *opt in*; Admins
+  (`role_level >= 1`) trigger/approve the actual creation; Super sets up the
+  GitHub token once.
+- **Service:** `includes/course_repo_scaffold_service.php`
+- **Templates:** `includes/course_templates/`
+- **Related:** [Course Repo Publishing](course-repo-publishing.md) (serves a repo
+  once it exists), [Course models & repo scaffolding spec](../specs/course-models-and-repo-scaffolding.md).
+
+## What it does
+
+When a course has a model with a starter template (`simple`, `advanced`,
+`cohort`, or `resource` — `catalog` has none), LSApp can:
+
+1. Create a new **private** repo in the configured org.
+2. Commit the model's starter template — a `README.md` composed from the course's
+   own data, a starter `index.php` landing page, and a shared **Lighthouse
+   accessibility** workflow (`.github/workflows/lighthouse.yml`, ~90% a11y gate).
+3. Write the repo URL back to the course and pre-fill its publish target from the
+   model default, so it's ready to publish as a course site.
+4. Email the requester when it finishes (or fails).
+
+## Two entry points
+
+Repo creation is **always asynchronous and admin-completed** — the web tier only
+ever queues a job; the background worker holds the GitHub token and does the work.
+No repo is created for a request that's never approved.
+
+- **Course request wizard** (`course_request.php`, Model step): a requester ticks
+  *"Also create a GitHub repository for this course."* This records **intent
+  only** — a job parked at `awaiting_approval`. Nothing is created yet.
+- **Course editor** (`course_edit.php`, Course Settings sidebar — admin only):
+  - If a requester opted in, the admin sees *"The requester asked for a GitHub
+    repository"* and a **Create repository now** button (promotes the parked job).
+  - Otherwise, **Create course repository** queues a fresh job directly.
+  - After a failure, **Retry repository** re-queues it.
+
+## How it works (technical)
+
+Scaffolding **reuses the existing folder→repo conversion queue** rather than a
+second one. The `course_repo_conversion_jobs` table carries a `job_type`
+discriminator (`convert` | `scaffold`) and an extra `awaiting_approval` status:
+
+```
+requester opt-in   ──▶ scaffold job @ 'awaiting_approval' ──┐
+                                                            ├─▶ admin promotes ─▶ 'pending'
+admin "create now" ──▶ scaffold job @ 'pending' ────────────┘                       │
+                                                                                    ▼
+                              scheduler (≤60s) ─▶ worker claims 'pending' ─▶ orchestrator
+```
+
+The single `course_repo_conversion` scheduler task / worker
+(`tools/process_course_repo_conversions.php`) handles both job types — for a
+`scaffold` job it calls `createCourseRepoWithScaffold()` instead of the folder
+converter, and notifies via the `course.repo.scaffolded` /
+`course.repo.scaffold_failed` email templates. The atomic claim, stale-job
+self-heal, lock-retry, and partial-failure handling are shared verbatim.
+
+### Templates
+
+Each template set lives under `includes/course_templates/<name>/`. The model's
+`repo_template` column names the set:
+
+| Model | `repo_template` | Files committed |
+|-------|-----------------|-----------------|
+| `simple`, `advanced` | `simple` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
+| `cohort` | `cohort` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
+| `resource` | `resource` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
+| `catalog` | *(none)* | no repo offered |
+
+The Lighthouse workflow is identical across models, so it lives once in
+`includes/course_templates/_shared/lighthouse.yml` and is injected into every set.
+The `README.md` is placeholder-substituted at scaffold time:
+
+| Placeholder | Source |
+|-------------|--------|
+| `{{COURSE_NAME}}`, `{{COURSE_ID}}`, `{{COURSE_DESCRIPTION}}` | the `courses` row |
+| `{{DELIVERY_METHOD}}` | `delivery_methods.name` |
+| `{{COURSE_MODEL}}` | `course_models.name` |
+| `{{COURSE_TEAM}}` | `courses_people` ⨝ `people` (role + name, no emails) |
+| `{{DATE}}` | scaffold date |
+
+Growing a template is "add files to the directory" — no schema work.
+
+## Token permission
+
+Creating repos and committing files needs **more than read access**. The org PAT
+in **Settings → GitHub** needs, for a fine-grained token, **Administration:
+write** (create repos) and **Contents: write** (commit files) — or, for a classic
+token, the `repo` scope plus org repo-creation rights. A read-only token will fail
+at the create/commit step; the requester gets the failure email and the admin can
+retry once the scopes are widened.
+
+## Troubleshooting
+
+- **"A repository named … already exists"** — the derived repo name is taken in
+  the org. Rename the course (the name drives the repo slug) or delete the repo,
+  then retry.
+- **"The repository … was created but … the course was not linked"** — a partial
+  failure (repo made, a commit or the link step failed). The repo is left in
+  place and the course is *not* linked; open the URL, fix/delete as needed, and
+  retry.
+- **"The selected course model does not create a repository"** — the course's
+  model has no `repo_template` (e.g. `catalog`). Pick a model like Simple or
+  Cohort first.
+- **Nothing happens after queuing** — the worker runs on the
+  `course_repo_conversion` scheduler task (every minute). Check
+  `/settings/scheduler.php` and the job's status on the course editor.

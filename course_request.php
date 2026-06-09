@@ -3,7 +3,7 @@
 /**
  * Course Request — Step-by-Step Wizard
  *
- * 7-step server-side wizard using POST-redirect-GET pattern.
+ * 8-step server-side wizard using POST-redirect-GET pattern.
  * Data persists in $_SESSION['course_request_draft'] between steps.
  *
  * Steps:
@@ -13,12 +13,14 @@
  *   4. Content      — description, abstract, prerequisites
  *   5. Team         — course team member assignments
  *   6. Notes        — additional notes about the request
- *   7. Review       — summary and submit with notifications
+ *   7. Model        — course delivery model (course_models lookup)
+ *   8. Review       — summary and submit with notifications
  */
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
+require_once __DIR__ . '/includes/course_model_service.php';
 
 requireAuth();
 
@@ -42,7 +44,8 @@ $steps = [
     4 => 'Content',
     5 => 'Team',
     6 => 'Notes',
-    7 => 'Review',
+    7 => 'Model',
+    8 => 'Review',
 ];
 
 // Initialize draft
@@ -58,6 +61,7 @@ $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")-
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
 $platforms = $db->query("SELECT * FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$courseModels = listCourseModels($db, true);
 $people = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $predefinedRoles = [];
 try {
@@ -149,6 +153,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 7:
+            // Course model — validate against the active course_models lookup.
+            $model = $_POST['course_model'] ?? 'catalog';
+            $draft['course_model'] = courseModelSlugIsValid($db, (string)$model, true) ? $model : 'catalog';
+            // Repo opt-in records intent only (D1) — an admin completes it on approval.
+            $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
+            break;
+
+        case 8:
             // Submit
             try {
                 $db->beginTransaction();
@@ -165,7 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         requested_by_person_id, min_enroll, max_enroll, class_days,
                         start_time, end_time, requested, course_notes, platform, learninghub_partner_id,
                         effective_date, is_moodle, repository_url, legacy_content_folder,
-                        legacy_content_source, elm_course_id, chefs_form_id
+                        legacy_content_source, elm_course_id, chefs_form_id, course_model
                     ) VALUES (
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id,
@@ -174,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
                         :effective_date, :is_moodle, :repository_url, :content_folder,
-                        :content_source, :elm_course_id, :chefs_form_id
+                        :content_source, :elm_course_id, :chefs_form_id, :course_model
                     )
                 ");
                 $stmt->execute([
@@ -204,6 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':content_source' => $draft['content_source'] ?: 'learning',
                     ':elm_course_id' => $draft['elm_course_id'] ?: null,
                     ':chefs_form_id' => $draft['chefs_form_id'] ?: null,
+                    ':course_model' => $draft['course_model'] ?? 'catalog',
                 ]);
 
                 // Team members
@@ -231,6 +244,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $db->commit();
+
+                // Optional deferred repo scaffold — requester intent only (D1); an
+                // admin promotes it from course_edit.php. Non-fatal: the request is
+                // already saved, and the model may carry no template (no-op then).
+                if (!empty($draft['repo_requested'])) {
+                    try {
+                        require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
+                        enqueueCourseRepoScaffold($db, $courseId, 'awaiting_approval', $currentUserIdir);
+                    } catch (\Throwable $e) {
+                        // ignore — admin can still trigger the repo from the editor
+                    }
+                }
 
                 // Trigger notification
                 require_once __DIR__ . '/includes/email_service.php';
@@ -274,7 +299,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (PDOException $e) {
                 $db->rollBack();
                 $_SESSION['error'] = 'Error creating course request: ' . $e->getMessage();
-                header('Location: course_request.php?step=7');
+                header('Location: course_request.php?step=8');
                 exit;
             }
     }
@@ -607,11 +632,43 @@ include 'includes/header.php';
                         </div>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=5" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
-                            <button type="submit" class="btn btn-primary">Next: Review <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                            <button type="submit" class="btn btn-primary">Next: Model <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                         </div>
                     </form>
 
             <?php elseif ($step === 7) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="current_step" value="7">
+                        <p class="text-body-secondary">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
+                        <?php $selectedModel = $draft['course_model'] ?? 'catalog'; ?>
+                        <div class="row g-3">
+                            <?php foreach ($courseModels as $cm) : ?>
+                            <div class="col-md-6">
+                                <label class="card h-100 p-3 <?= $selectedModel === $cm['slug'] ? 'border-primary' : '' ?>" style="cursor: pointer;">
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="radio" name="course_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?>>
+                                        <span class="form-check-label fw-semibold">
+                                            <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
+                                        </span>
+                                    </div>
+                                    <span class="small text-body-secondary"><?= htmlspecialchars($cm['description'] ?? '') ?></span>
+                                </label>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
+                            <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-3">
+                            <a href="course_request.php?step=6" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <button type="submit" class="btn btn-primary">Next: Review <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </form>
+
+            <?php elseif ($step === 8) : ?>
                     <dl class="row mb-0">
                         <dt class="col-sm-4">Course Name</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['course_name'] ?? '') ?></dd>
@@ -623,6 +680,23 @@ include 'includes/header.php';
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($audiences, $draft['audience_id'] ?? '')) ?></dd>
                         <dt class="col-sm-4">Delivery Method</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '')) ?></dd>
+                        <dt class="col-sm-4">Course Model</dt>
+                        <dd class="col-sm-8">
+                            <?php
+                            $cmName = $draft['course_model'] ?? 'catalog';
+                            foreach ($courseModels as $cm) {
+                                if ($cm['slug'] === ($draft['course_model'] ?? 'catalog')) {
+                                    $cmName = $cm['name'];
+                                    break;
+                                }
+                            }
+                            echo htmlspecialchars($cmName);
+                            ?>
+                        </dd>
+                        <?php if (!empty($draft['repo_requested'])) : ?>
+                        <dt class="col-sm-4">GitHub repository</dt>
+                        <dd class="col-sm-8">Requested &mdash; an administrator will create it when the course is approved.</dd>
+                        <?php endif; ?>
                         <?php if ($draft['platform_id'] ?? '') : ?>
                         <dt class="col-sm-4">Platform</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($platforms, $draft['platform_id'], 'name')) ?></dd>
@@ -715,9 +789,9 @@ include 'includes/header.php';
 
                     <form method="post">
                         <?= csrfField() ?>
-                        <input type="hidden" name="current_step" value="7">
+                        <input type="hidden" name="current_step" value="8">
                         <div class="d-flex justify-content-between">
-                            <a href="course_request.php?step=6" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <a href="course_request.php?step=7" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check-lg me-1" aria-hidden="true"></i> Submit Course Request</button>
                         </div>
                     </form>

@@ -212,7 +212,7 @@ CREATE TABLE courses (
     legacy_content_folder TEXT,
     chefs_form_id TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
-    course_model TEXT DEFAULT 'catalog' CHECK(course_model IN ('catalog', 'simple', 'advanced', 'cohort')),
+    course_model TEXT DEFAULT 'catalog',  -- model slug; validated in the app layer against course_models.slug (see includes/course_model_service.php)
     revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
     repo_publish_target TEXT CHECK(repo_publish_target IN ('private', 'public')),
     repo_published_at TEXT,
@@ -557,6 +557,47 @@ CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
     INSERT INTO courses_fts(courses_fts, rowid, course_id, course_name, course_short, item_code, course_description, course_abstract, keywords, prerequisites)
     VALUES ('delete', old.rowid, old.course_id, old.course_name, old.course_short, old.item_code, old.course_description, old.course_abstract, old.keywords, old.prerequisites);
 END;
+
+-- =====================================================
+-- COURSE MODELS (data-driven; joined to courses.course_model by slug)
+-- =====================================================
+-- Defines the delivery model each course follows (catalog/simple/advanced/cohort/
+-- resource, plus admin-added models). The slug is the join key to
+-- courses.course_model. Capability flags are declarative: app code reads them to
+-- choose among existing behaviours — adding a model that needs a genuinely new
+-- behaviour is still a code change. Managed via course_models_admin.php.
+CREATE TABLE course_models (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,                 -- join key to courses.course_model; locked once referenced
+    name TEXT NOT NULL,                        -- display label, e.g. "Cohort / Facilitated"
+    description TEXT,
+    badge_class TEXT,                          -- Bootstrap -subtle variant, e.g. 'bg-primary-subtle'
+    display_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1)),
+    is_public INTEGER NOT NULL DEFAULT 0 CHECK(is_public IN (0, 1)),                               -- resource -> 1
+    enables_enrollment INTEGER NOT NULL DEFAULT 1 CHECK(enables_enrollment IN (0, 1)),
+    enables_completion_tracking INTEGER NOT NULL DEFAULT 1 CHECK(enables_completion_tracking IN (0, 1)),
+    enables_cohorts INTEGER NOT NULL DEFAULT 0 CHECK(enables_cohorts IN (0, 1)),
+    default_completion_mode TEXT CHECK(default_completion_mode IN ('content', 'attendance', 'hybrid')),
+    default_publish_target TEXT CHECK(default_publish_target IN ('private', 'public')),
+    repo_template TEXT,                        -- template-set name for repo scaffolding (Phase B); NULL = no repo offered
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT
+);
+
+CREATE INDEX idx_course_models_active ON course_models(is_active, display_order);
+
+-- Seed the canonical models. 'catalog' must exist so the ~300 existing
+-- catalog-default courses still resolve their model row.
+INSERT INTO course_models
+ (slug, name, description, badge_class, display_order, is_active,
+  is_public, enables_enrollment, enables_completion_tracking, enables_cohorts,
+  default_completion_mode, default_publish_target, repo_template) VALUES
+ ('catalog',  'Catalog only',            'Catalog-tracked metadata; not delivered via the LMS.',                     'bg-secondary-subtle', 0, 1, 0, 0, 0, 0, NULL,         NULL,      NULL),
+ ('simple',   'Simple / Self-paced',     'Self-paced content; the learner self-certifies completion.',               'bg-secondary-subtle', 1, 1, 0, 1, 1, 0, 'content',    'private', 'simple'),
+ ('advanced', 'Advanced / Requirements', 'Self-paced with completion requirements (quiz, SCORM, or H5P).',           'bg-info-subtle',      2, 1, 0, 1, 1, 0, 'content',    'private', 'simple'),
+ ('cohort',   'Cohort / Facilitated',    'Facilitated group learning; attendance-based completion.',                 'bg-primary-subtle',   3, 1, 0, 1, 1, 1, 'attendance', 'private', 'cohort'),
+ ('resource', 'Resource / Public',       'Public reference content; no authentication, enrollment, or tracking.',    'bg-warning-subtle',   4, 1, 1, 0, 0, 0, NULL,         'public',  'resource');
 
 -- =====================================================
 -- COURSE CHANGE REQUEST SYSTEM TABLES
@@ -1176,10 +1217,11 @@ CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
     course_id TEXT NOT NULL,
     repo_name TEXT NOT NULL,
     description TEXT,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error', 'awaiting_approval')),
     message TEXT,
     repo_url TEXT,
     requested_by TEXT,
+    job_type TEXT NOT NULL DEFAULT 'convert' CHECK(job_type IN ('convert', 'scaffold')),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     started_at TEXT,
     finished_at TEXT
@@ -1456,6 +1498,22 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Course repository conversion failed\n\nThe conversion of the content folder for {{course_name}} into the repository {{repo_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
  'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
+-- Course repo scaffolding (async create-repo-with-starter-template job) — notify the requestor.
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('course-repo-scaffolded', 'course.repo.scaffolded', 'Course Repo Scaffold — Complete',
+ 'Notifies the person who requested a new course repository that it was created and seeded with a starter template.',
+ 'Your course repository “{{repo_name}}” is ready',
+ '<h2>Your course repository is ready</h2><p>A new GitHub repository for <strong>{{course_name}}</strong> has been created and seeded with the starter template for its course model.</p><p><strong>Repository:</strong> <a href="{{repo_url}}">{{repo_url}}</a></p><p>The course is now linked to it — add content and publish it as a course site from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Your course repository is ready\n\nA new GitHub repository for {{course_name}} has been created and seeded with the starter template for its course model.\n\nRepository: {{repo_url}}\n\nThe course is now linked to it — add content and publish it from the course page.\n\nOpen the course: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-repo-scaffold-failed', 'course.repo.scaffold_failed', 'Course Repo Scaffold — Failed',
+ 'Notifies the person who requested a new course repository that creation did not complete.',
+ 'Course repository creation failed: {{repo_name}}',
+ '<h2>Course repository creation failed</h2><p>Creating the repository <code>{{repo_name}}</code> for <strong>{{course_name}}</strong> did not complete.</p><p><strong>Reason:</strong> {{error_message}}</p><p>You can retry from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Course repository creation failed\n\nCreating the repository {{repo_name}} for {{course_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -1544,6 +1602,40 @@ CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('delivery_methods.deleted', 'delivery_methods', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- course_models
+CREATE TRIGGER audit_course_models_ins AFTER INSERT ON course_models BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_models.inserted', 'course_models', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
+            'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active,
+            'is_public', NEW.is_public, 'enables_enrollment', NEW.enables_enrollment,
+            'enables_completion_tracking', NEW.enables_completion_tracking, 'enables_cohorts', NEW.enables_cohorts,
+            'default_completion_mode', NEW.default_completion_mode, 'default_publish_target', NEW.default_publish_target,
+            'repo_template', NEW.repo_template));
+END;
+CREATE TRIGGER audit_course_models_upd AFTER UPDATE ON course_models BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('course_models.updated', 'course_models', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name, 'description', OLD.description,
+                'badge_class', OLD.badge_class, 'display_order', OLD.display_order, 'is_active', OLD.is_active,
+                'is_public', OLD.is_public, 'enables_enrollment', OLD.enables_enrollment,
+                'enables_completion_tracking', OLD.enables_completion_tracking, 'enables_cohorts', OLD.enables_cohorts,
+                'default_completion_mode', OLD.default_completion_mode, 'default_publish_target', OLD.default_publish_target,
+                'repo_template', OLD.repo_template),
+            json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
+                'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active,
+                'is_public', NEW.is_public, 'enables_enrollment', NEW.enables_enrollment,
+                'enables_completion_tracking', NEW.enables_completion_tracking, 'enables_cohorts', NEW.enables_cohorts,
+                'default_completion_mode', NEW.default_completion_mode, 'default_publish_target', NEW.default_publish_target,
+                'repo_template', NEW.repo_template)));
+END;
+CREATE TRIGGER audit_course_models_del AFTER DELETE ON course_models BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_models.deleted', 'course_models', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name));
 END;
 
 -- link_types

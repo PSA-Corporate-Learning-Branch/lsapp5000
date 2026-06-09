@@ -709,19 +709,28 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
         }
 
         try {
-            $result = convertLegacyFolderToRepo(
-                $db,
-                (string)$job['course_id'],
-                (string)$job['repo_name'],
-                $job['description'] !== null ? (string)$job['description'] : null,
-                $opts
-            );
+            if (($job['job_type'] ?? 'convert') === 'scaffold') {
+                // Same queue/claim/finalize/email machinery, different engine:
+                // create a new repo from the course model's starter template.
+                // The orchestrator has no folder concept, so convert-only $opts
+                // (scan_root/remote_url/…) are ignored here.
+                require_once __DIR__ . '/course_repo_scaffold_service.php';
+                $result = createCourseRepoWithScaffold($db, (string)$job['course_id']);
+            } else {
+                $result = convertLegacyFolderToRepo(
+                    $db,
+                    (string)$job['course_id'],
+                    (string)$job['repo_name'],
+                    $job['description'] !== null ? (string)$job['description'] : null,
+                    $opts
+                );
+            }
         } catch (\Throwable $e) {
             // Never leave a job 'running' on an unexpected error.
-            $result = ['message' => 'Conversion failed: ' . $e->getMessage(), 'type' => 'danger'];
+            $result = ['message' => 'Repository job failed: ' . $e->getMessage(), 'type' => 'danger'];
         }
 
-        $ok = ($result['type'] ?? '') === 'success';
+        $ok = $result['type'] === 'success';
 
         // Finalize must not crash the worker (and leave the job 'running') on a
         // transient lock — the convert step above may already have linked the
@@ -733,7 +742,7 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
                 );
                 $fin->execute([
                     $ok ? 'done' : 'error',
-                    (string)($result['message'] ?? ''),
+                    (string)$result['message'],
                     $result['repo_url'] ?? null,
                     $job['id'],
                 ]);
@@ -746,7 +755,7 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
             $stats['done']++;
         } else {
             $stats['error']++;
-            $stats['errors'][] = (string)($result['message'] ?? 'Unknown error');
+            $stats['errors'][] = (string)$result['message'];
         }
 
         // Email is best-effort — never let a notification failure crash the run.
@@ -761,10 +770,12 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
 }
 
 /**
- * Email the requestor when their conversion finishes (success or failure).
+ * Email the requestor when their repo job finishes (success or failure).
  * No-op when the job has no requestor or the requestor has no active email.
- * Routes through the templated email queue (course.repo.converted /
- * course.repo.conversion_failed), so nothing is sent inline.
+ * Routes through the templated email queue — the convert pair
+ * (course.repo.converted / course.repo.conversion_failed) or the scaffold pair
+ * (course.repo.scaffolded / course.repo.scaffold_failed) per the job_type — so
+ * nothing is sent inline.
  *
  * @param array<string,mixed> $job
  * @param array{message:string,type:string,repo_url?:string} $result
@@ -801,18 +812,25 @@ function notifyCourseRepoConversion(PDO $db, array $job, array $result): void
         'error_message' => $ok ? '' : (string)($result['message'] ?? ''),
     ];
 
-    triggerEmailEvent($ok ? 'course.repo.converted' : 'course.repo.conversion_failed', $context, [], $db);
+    if (($job['job_type'] ?? 'convert') === 'scaffold') {
+        $event = $ok ? 'course.repo.scaffolded' : 'course.repo.scaffold_failed';
+    } else {
+        $event = $ok ? 'course.repo.converted' : 'course.repo.conversion_failed';
+    }
+    triggerEmailEvent($event, $context, [], $db);
 }
 
 /**
- * The most recent conversion job for a course (for status display), or null.
+ * The most recent *conversion* job for a course (for status display), or null.
+ * Scoped to job_type='convert' so scaffold jobs sharing this table don't surface
+ * in the folder→repo conversion panel (use latestCourseRepoScaffold() for those).
  *
  * @return array<string,mixed>|null
  */
 function latestCourseRepoConversion(PDO $db, string $courseId): ?array
 {
     $stmt = $db->prepare(
-        "SELECT * FROM course_repo_conversion_jobs WHERE course_id = ? ORDER BY id DESC LIMIT 1"
+        "SELECT * FROM course_repo_conversion_jobs WHERE course_id = ? AND job_type = 'convert' ORDER BY id DESC LIMIT 1"
     );
     $stmt->execute([$courseId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);

@@ -1,0 +1,337 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+
+/**
+ * Phase B — course repo scaffolding. Covers the orchestrator
+ * (createCourseRepoWithScaffold), README composition, the enqueue/promote
+ * helpers, and — the focus of this slice — the shared worker dispatching a
+ * job_type='scaffold' job to the orchestrator and notifying via the scaffold
+ * email templates rather than the convert ones.
+ *
+ * GitHub is mocked via the $GLOBALS['__github_http_hook'] HTTP seam; the starter
+ * template files on disk (includes/course_templates/) are read for real.
+ */
+class CourseRepoScaffoldServiceTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (!defined('APP_ENCRYPTION_KEY')) {
+            define('APP_ENCRYPTION_KEY', base64_encode(str_repeat('k', SODIUM_CRYPTO_SECRETBOX_KEYBYTES)));
+        }
+
+        require_once __DIR__ . '/../../includes/config.php';
+        require_once __DIR__ . '/../../includes/app_settings.php';
+        require_once __DIR__ . '/../../includes/github_client.php';
+        require_once __DIR__ . '/../../includes/course_repo_convert_service.php';
+        require_once __DIR__ . '/../../includes/course_repo_scaffold_service.php';
+
+        $GLOBALS['db'] = $this->db;
+        $GLOBALS['__github_http_hook'] = null;
+
+        // getGitHubConfig() is called directly by the orchestrator (for the org),
+        // so it must return a usable config even with the HTTP layer mocked.
+        setAppSetting('github_api_token_encrypted', 'fake');
+        setAppSetting('github_org', 'PSA-Corporate-Learning-Branch');
+    }
+
+    protected function tearDown(): void
+    {
+        $GLOBALS['__github_http_hook'] = null;
+        parent::tearDown();
+    }
+
+    // --- composeCourseReadme -------------------------------------------------
+
+    public function testComposeReadmeSubstitutesAllPlaceholders(): void
+    {
+        $this->db->exec("INSERT INTO delivery_methods (name) VALUES ('Online — Self-paced')");
+        $dmId = (int)$this->db->lastInsertId();
+        $this->insertCourse('C1', 'Privacy 101', 'simple', 'Learn the basics.', $dmId);
+        $this->addTeamMember('C1', 'Jane Smith', 'Facilitator');
+
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'C1'")->fetch();
+        $model = $this->model('simple');
+        $readme = composeCourseReadme($this->db, $course, $model);
+
+        $this->assertStringContainsString('# Privacy 101', $readme);
+        $this->assertStringContainsString('Simple / Self-paced', $readme);     // {{COURSE_MODEL}} = model name
+        $this->assertStringContainsString('Online — Self-paced', $readme);     // {{DELIVERY_METHOD}}
+        $this->assertStringContainsString('`C1`', $readme);                    // {{COURSE_ID}}
+        $this->assertStringContainsString('Learn the basics.', $readme);       // {{COURSE_DESCRIPTION}}
+        $this->assertStringContainsString('**Jane Smith** — Facilitator', $readme); // {{COURSE_TEAM}}
+        $this->assertStringNotContainsString('{{', $readme, 'no placeholder may survive');
+    }
+
+    public function testComposeReadmeHandlesEmptyTeamAndDescription(): void
+    {
+        $this->insertCourse('C1', 'Bare Course', 'simple', null, null);
+
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'C1'")->fetch();
+        $readme = composeCourseReadme($this->db, $course, $this->model('simple'));
+
+        $this->assertStringContainsString('No description provided.', $readme);
+        $this->assertStringContainsString('_No team members assigned._', $readme);
+        $this->assertStringNotContainsString('{{', $readme);
+    }
+
+    // --- createCourseRepoWithScaffold ----------------------------------------
+
+    public function testScaffoldCreatesRepoCommitsTemplateAndLinksCourse(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        $puts = [];
+        $GLOBALS['__github_http_hook'] = $this->happyHook(
+            'https://github.com/PSA-Corporate-Learning-Branch/test-course',
+            $puts
+        );
+
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/test-course', $result['repo_url']);
+
+        // All three starter files are committed.
+        $this->assertCount(3, $puts);
+        $joined = implode("\n", $puts);
+        $this->assertStringContainsString('README.md', $joined);
+        $this->assertStringContainsString('index.php', $joined);
+        $this->assertStringContainsString('lighthouse.yml', $joined);
+
+        // Course is linked and the publish target is pre-filled from the model.
+        $row = $this->db->query("SELECT repository_url, repo_publish_target FROM courses WHERE course_id = 'C1'")->fetch();
+        $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/test-course', $row['repository_url']);
+        $this->assertSame('private', $row['repo_publish_target']); // simple model default
+    }
+
+    public function testScaffoldPartialFailureLeavesCourseUnlinked(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        // Repo creates, but the first file commit fails.
+        $GLOBALS['__github_http_hook'] = function ($m, $u, $h, $b): array {
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0];
+            }
+            if ($m === 'POST' && strpos($u, '/repos') !== false) {
+                return ['status' => 201, 'body' => json_encode(['html_url' => 'https://github.com/org/test-course']), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => json_encode(['message' => 'boom']), 'curl_errno' => 0]; // PUT fails
+        };
+
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('was created but', $result['message']);
+        $this->assertSame('https://github.com/org/test-course', $result['repo_url']);
+        $this->assertNull(
+            $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn(),
+            'course must not be linked on a partial failure'
+        );
+    }
+
+    public function testScaffoldRejectsWhenRepoAlreadyExists(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        $GLOBALS['__github_http_hook'] = fn ($m, $u, $h, $b): array =>
+            ['status' => 200, 'body' => json_encode(['full_name' => 'org/test-course']), 'curl_errno' => 0];
+
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('already exists', $result['message']);
+    }
+
+    public function testScaffoldRejectsCourseThatAlreadyHasRepo(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null, 'https://github.com/org/existing');
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('already has a repository', $result['message']);
+    }
+
+    public function testScaffoldRejectsModelWithoutTemplate(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'catalog', null, null); // catalog has repo_template = NULL
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('does not define a repository template', $result['message']);
+    }
+
+    // --- enqueue / promote ---------------------------------------------------
+
+    public function testEnqueueInsertsPendingScaffoldJob(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        $result = enqueueCourseRepoScaffold($this->db, 'C1', 'pending', 'ahaggett');
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $job = $this->db->query("SELECT * FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
+        $this->assertSame('pending', $job['status']);
+        $this->assertSame('scaffold', $job['job_type']);
+        $this->assertSame('test-course', $job['repo_name']);
+        $this->assertSame('ahaggett', $job['requested_by']);
+    }
+
+    public function testEnqueueDeferredRecordsAwaitingApproval(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        $result = enqueueCourseRepoScaffold($this->db, 'C1', 'awaiting_approval', 'requester');
+        $this->assertSame('success', $result['type']);
+        $this->assertSame('awaiting_approval', $this->db->query("SELECT status FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetchColumn());
+    }
+
+    public function testEnqueueDupGuardBlocksSecond(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        $this->assertSame('success', enqueueCourseRepoScaffold($this->db, 'C1')['type']);
+        $this->assertSame('warning', enqueueCourseRepoScaffold($this->db, 'C1')['type']);
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetchColumn());
+    }
+
+    public function testEnqueueRejectsModelWithoutTemplate(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'catalog', null, null);
+        $result = enqueueCourseRepoScaffold($this->db, 'C1');
+        $this->assertSame('warning', $result['type']);
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM course_repo_conversion_jobs")->fetchColumn());
+    }
+
+    public function testPromotePromotesAwaitingApprovalToPending(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'awaiting_approval', 'requester');
+        $jobId = (int)$this->db->query("SELECT id FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetchColumn();
+
+        $result = promoteScaffoldJob($this->db, $jobId);
+        $this->assertSame('success', $result['type']);
+        $this->assertSame('pending', $this->db->query("SELECT status FROM course_repo_conversion_jobs WHERE id = {$jobId}")->fetchColumn());
+
+        // Second promote is a no-op (already pending).
+        $this->assertSame('warning', promoteScaffoldJob($this->db, $jobId)['type']);
+    }
+
+    public function testLatestScaffoldAndConversionDoNotCrossContaminate(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'pending', null);
+
+        // The scaffold job is visible to the scaffold lookup …
+        $this->assertNotNull(latestCourseRepoScaffold($this->db, 'C1'));
+        $this->assertSame('scaffold', latestCourseRepoScaffold($this->db, 'C1')['job_type']);
+        // … but never to the convert lookup.
+        $this->assertNull(latestCourseRepoConversion($this->db, 'C1'));
+    }
+
+    // --- worker dispatch (the engine branch) --------------------------------
+
+    public function testWorkerRunsScaffoldJobAndLinksCourse(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'pending', null);
+        $puts = [];
+        $GLOBALS['__github_http_hook'] = $this->happyHook('https://github.com/org/test-course', $puts);
+
+        $stats = processCourseRepoConversions($this->db, 5);
+
+        $this->assertSame(1, $stats['done'], implode('; ', $stats['errors']));
+        $this->assertSame(0, $stats['error']);
+
+        $job = $this->db->query("SELECT status, repo_url FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetch();
+        $this->assertSame('done', $job['status']);
+        $this->assertSame('https://github.com/org/test-course', $job['repo_url']);
+        $this->assertSame('https://github.com/org/test-course', $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn());
+    }
+
+    public function testWorkerDoesNotClaimAwaitingApprovalJob(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'awaiting_approval', 'requester');
+
+        $stats = processCourseRepoConversions($this->db, 5);
+
+        $this->assertSame(0, $stats['done']);
+        $this->assertSame(0, $stats['error']);
+        $this->assertSame('awaiting_approval', $this->db->query("SELECT status FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetchColumn());
+    }
+
+    public function testWorkerNotifiesViaScaffoldTemplateOnFailure(): void
+    {
+        $this->db->prepare("INSERT INTO people (idir, name, email, status) VALUES (?, ?, ?, 'Active')")
+            ->execute(['ahaggett', 'Allan', 'allan@gov.bc.ca']);
+        $this->insertCourse('C1', 'Test Course', 'simple', null, null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'pending', 'ahaggett');
+        // Repo creation fails outright → scaffold job errors.
+        $GLOBALS['__github_http_hook'] = function ($m, $u, $h, $b): array {
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0];
+            }
+            return ['status' => 422, 'body' => json_encode(['message' => 'name taken']), 'curl_errno' => 0];
+        };
+
+        $stats = processCourseRepoConversions($this->db, 5);
+        $this->assertSame(1, $stats['error']);
+
+        $subject = $this->db->query("SELECT subject FROM email_queue WHERE recipient_email = 'allan@gov.bc.ca'")->fetchColumn();
+        $this->assertNotFalse($subject, 'a notification email should be queued');
+        // Scaffold failure subject is "…creation failed", distinct from the
+        // convert pair's "…conversion failed" — proves the job_type branch.
+        $this->assertStringContainsString('creation failed', (string)$subject);
+        $this->assertStringNotContainsString('conversion failed', (string)$subject);
+    }
+
+    // --- helpers -------------------------------------------------------------
+
+    private function insertCourse(string $id, string $name, string $model, ?string $desc, ?int $deliveryId, ?string $repoUrl = null): void
+    {
+        $stmt = $this->db->prepare(
+            "INSERT INTO courses (course_id, course_name, course_model, course_description, delivery_method_id, repository_url)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([$id, $name, $model, $desc, $deliveryId, $repoUrl]);
+    }
+
+    private function addTeamMember(string $courseId, string $name, string $role): void
+    {
+        $this->db->prepare("INSERT INTO people (idir, name, status) VALUES (?, ?, 'Active')")
+            ->execute([strtolower(str_replace(' ', '', $name)), $name]);
+        $pid = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))")
+            ->execute([$courseId, $pid, $role]);
+    }
+
+    /** @return array<string,mixed> */
+    private function model(string $slug): array
+    {
+        return $this->db->query("SELECT * FROM course_models WHERE slug = '{$slug}'")->fetch();
+    }
+
+    /**
+     * GitHub hook for a clean scaffold: repo absent, create succeeds, every file
+     * commit succeeds. Captures the PUT (file commit) URLs into $puts.
+     *
+     * @param array<int,string> $puts
+     */
+    private function happyHook(string $htmlUrl, array &$puts): callable
+    {
+        return function (string $m, string $u, array $h, ?string $b) use ($htmlUrl, &$puts): array {
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0]; // repo does not exist yet
+            }
+            if ($m === 'POST' && strpos($u, '/repos') !== false) {
+                return ['status' => 201, 'body' => json_encode([
+                    'html_url' => $htmlUrl, 'full_name' => 'org/test-course', 'default_branch' => 'main',
+                ]), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT' && strpos($u, '/contents/') !== false) {
+                $puts[] = $u;
+                return ['status' => 201, 'body' => json_encode([
+                    'content' => ['sha' => 'filesha'], 'commit' => ['sha' => 'commitsha'],
+                ]), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+    }
+}
