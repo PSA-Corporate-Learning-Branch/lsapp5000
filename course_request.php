@@ -156,6 +156,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Course model — validate against the active course_models lookup.
             $model = $_POST['course_model'] ?? 'catalog';
             $draft['course_model'] = courseModelSlugIsValid($db, (string)$model, true) ? $model : 'catalog';
+            // Repo opt-in records intent only (D1) — an admin completes it on approval.
+            $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
             break;
 
         case 8:
@@ -242,6 +244,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $db->commit();
+
+                // Optional deferred repo scaffold — requester intent only (D1); an
+                // admin promotes it from course_edit.php. Non-fatal: the request is
+                // already saved, and the model may carry no template (no-op then).
+                if (!empty($draft['repo_requested'])) {
+                    try {
+                        require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
+                        enqueueCourseRepoScaffold($db, $courseId, 'awaiting_approval', $currentUserIdir);
+                    } catch (\Throwable $e) {
+                        // ignore — admin can still trigger the repo from the editor
+                    }
+                }
 
                 // Trigger notification
                 require_once __DIR__ . '/includes/email_service.php';
@@ -643,6 +657,11 @@ include 'includes/header.php';
                             </div>
                             <?php endforeach; ?>
                         </div>
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
+                            <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
+                        </div>
                         <div class="d-flex justify-content-between mt-3">
                             <a href="course_request.php?step=6" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-primary">Next: Review <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
@@ -674,6 +693,10 @@ include 'includes/header.php';
                             echo htmlspecialchars($cmName);
                             ?>
                         </dd>
+                        <?php if (!empty($draft['repo_requested'])) : ?>
+                        <dt class="col-sm-4">GitHub repository</dt>
+                        <dd class="col-sm-8">Requested &mdash; an administrator will create it when the course is approved.</dd>
+                        <?php endif; ?>
                         <?php if ($draft['platform_id'] ?? '') : ?>
                         <dt class="col-sm-4">Platform</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($platforms, $draft['platform_id'], 'name')) ?></dd>
