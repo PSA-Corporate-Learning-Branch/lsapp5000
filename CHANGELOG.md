@@ -13,6 +13,17 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Course models.** Courses now carry a delivery *model* — `catalog`, `simple`,
+  `advanced`, `cohort`, or `resource` — from a new data-driven `course_models`
+  lookup, managed by admins at `/course_models_admin.php` (add / edit /
+  deactivate, with per-model capability flags and a repo-template pointer for the
+  upcoming repo scaffolding). The course request wizard gains a **Model** step,
+  and the course editor exposes a **Course Model** selector. The legacy `CHECK`
+  constraint on `courses.course_model` is dropped (migration
+  `tools/migrate_course_models.php`, a rowid- and FTS-preserving table rebuild)
+  so models are fully data-driven; a model's slug locks once a course uses it.
+
 ### Changed
 - Type-safety hardening (Phase 3): typed and added `declare(strict_types=1)` to
   the ELM/PeopleSoft CSV ingestion path (`sync/process.php`,

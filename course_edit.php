@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/course_edit_service.php';
+require_once __DIR__ . '/includes/course_model_service.php';
 
 // Require super user authentication to edit courses
 requireAuth(1);
@@ -54,7 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (getContentInventorySource($formData['legacy_content_source']) === null) {
         $formData['legacy_content_source'] = 'learning';
     }
-    if (!in_array($formData['course_model'], ['catalog', 'simple', 'advanced', 'cohort'])) {
+    // Validate against the data-driven course_models lookup (any defined slug,
+    // active or not, so an existing inactive model isn't silently reset).
+    if (!courseModelSlugIsValid($db, (string)$formData['course_model'], false)) {
         $formData['course_model'] = 'catalog';
     }
 
@@ -156,6 +159,7 @@ if ($courseId) {
 $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
+$courseModels = listCourseModels($db, true); // active models for the Course Model selector
 
 // Identify the eLearning delivery method so the form can hide the Course Details
 // card (CSS :has(), no JS) when eLearning is the selected delivery method.
@@ -281,8 +285,28 @@ include 'includes/header.php';
                     </div>
                     <div class="form-text small ms-4 mt-1">Publishes a public, access-code-gated version of this course at <code>/openaccess/</code>. <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/open-access.md') ?>" target="_blank" rel="noopener">Read the guide</a>.</div>
                 </div>
-                <!-- Course Model: hidden until feature is fully implemented -->
-                <input type="hidden" name="course_model" value="<?= htmlspecialchars($course['course_model'] ?? 'catalog') ?>" form="course-form">
+                <div class="mb-3">
+                    <label for="course_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Course Model</label>
+                    <?php
+                    $currentModel = $course['course_model'] ?? 'catalog';
+                    $modelOptions = $courseModels;
+                    // Keep the current model visible even if it has since been deactivated.
+                    if ($currentModel !== '' && !in_array($currentModel, array_column($modelOptions, 'slug'), true)) {
+                        $inactiveModel = getCourseModelBySlug($db, (string)$currentModel);
+                        if ($inactiveModel) {
+                            $modelOptions[] = $inactiveModel;
+                        }
+                    }
+                    ?>
+                    <select class="form-select form-select-sm" id="course_model" name="course_model" form="course-form">
+                        <?php foreach ($modelOptions as $cm) : ?>
+                            <option value="<?= htmlspecialchars($cm['slug']) ?>" <?= $currentModel === $cm['slug'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($cm['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-text small">How this course is delivered. <a href="<?= APP_BASE_PATH ?>/course_models_admin.php">Manage models</a>.</div>
+                </div>
                 <div class="mb-3">
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" form="course-form"
