@@ -3,18 +3,18 @@
 /**
  * Course Request — Step-by-Step Wizard
  *
- * 8-step server-side wizard using POST-redirect-GET pattern.
+ * 7-step server-side wizard using POST-redirect-GET pattern.
  * Data persists in $_SESSION['course_request_draft'] between steps.
  *
  * Steps:
  *   1. Name         — course name and short name
- *   2. Taxonomies   — topic, audience, delivery method, platform, partner
+ *   2. Taxonomies   — topic, audience, delivery method, platform, partner,
+ *                     delivery model (course_models lookup), and repo opt-in
  *   3. Details      — enrollment, duration, times, keywords
  *   4. Content      — description, abstract, prerequisites
  *   5. Team         — course team member assignments
  *   6. Notes        — additional notes about the request
- *   7. Model        — course delivery model (course_models lookup)
- *   8. Review       — summary and submit with notifications
+ *   7. Review       — summary and submit with notifications
  */
 
 require_once __DIR__ . '/includes/auth.php';
@@ -44,8 +44,7 @@ $steps = [
     4 => 'Content',
     5 => 'Team',
     6 => 'Notes',
-    7 => 'Model',
-    8 => 'Review',
+    7 => 'Review',
 ];
 
 // Initialize draft
@@ -97,7 +96,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['delivery_method_id'] = $_POST['delivery_method_id'] ?? '';
             $draft['platform_id'] = $_POST['platform_id'] ?? '';
             $draft['partner_id'] = $_POST['partner_id'] ?? '';
+            // Course model — validate against the active course_models lookup.
+            $model = $_POST['course_model'] ?? 'catalog';
+            $draft['course_model'] = courseModelSlugIsValid($db, (string)$model, true) ? $model : 'catalog';
+            // Repo opt-in records intent only (D1) — an admin completes it on approval.
+            $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
             if (empty($draft['topic_id']) || empty($draft['audience_id']) || empty($draft['delivery_method_id'])) {
+                // Persist before the early exit so the model pick and repo opt-in
+                // (and the taxonomy selects) survive the validation-failure redirect.
+                $_SESSION['course_request_draft'] = $draft;
                 $_SESSION['error'] = 'Topic, audience, and delivery method are required.';
                 header('Location: course_request.php?step=2');
                 exit;
@@ -114,8 +121,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['effective_date'] = trim($_POST['effective_date'] ?? '');
             $draft['is_moodle'] = !empty($_POST['is_moodle']) ? 1 : 0;
             $draft['repository_url'] = trim($_POST['repository_url'] ?? '');
-            $draft['content_folder'] = trim($_POST['content_folder'] ?? '');
-            $draft['content_source'] = trim($_POST['content_source'] ?? 'learning');
             $draft['elm_course_id'] = trim($_POST['elm_course_id'] ?? '');
             $draft['chefs_form_id'] = trim($_POST['chefs_form_id'] ?? '');
             $linkUrls = $_POST['link_url'] ?? [];
@@ -153,14 +158,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 7:
-            // Course model — validate against the active course_models lookup.
-            $model = $_POST['course_model'] ?? 'catalog';
-            $draft['course_model'] = courseModelSlugIsValid($db, (string)$model, true) ? $model : 'catalog';
-            // Repo opt-in records intent only (D1) — an admin completes it on approval.
-            $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
-            break;
-
-        case 8:
             // Submit
             try {
                 $db->beginTransaction();
@@ -212,8 +209,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':effective_date' => $draft['effective_date'] ?: null,
                     ':is_moodle' => !empty($draft['is_moodle']) ? 1 : 0,
                     ':repository_url' => $draft['repository_url'] ?: null,
-                    ':content_folder' => $draft['content_folder'] ?: null,
-                    ':content_source' => $draft['content_source'] ?: 'learning',
+                    ':content_folder' => ($draft['content_folder'] ?? '') ?: null,
+                    ':content_source' => ($draft['content_source'] ?? '') ?: 'learning',
                     ':elm_course_id' => $draft['elm_course_id'] ?: null,
                     ':chefs_form_id' => $draft['chefs_form_id'] ?: null,
                     ':course_model' => $draft['course_model'] ?? 'catalog',
@@ -299,7 +296,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (PDOException $e) {
                 $db->rollBack();
                 $_SESSION['error'] = 'Error creating course request: ' . $e->getMessage();
-                header('Location: course_request.php?step=8');
+                header('Location: course_request.php?step=7');
                 exit;
             }
     }
@@ -438,6 +435,31 @@ include 'includes/header.php';
                                 </select>
                             </div>
                         </div>
+                        <fieldset class="mb-3 mt-4">
+                            <legend class="form-label h6">Course Model</legend>
+                            <p class="text-body-secondary small">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
+                            <?php $selectedModel = $draft['course_model'] ?? 'catalog'; ?>
+                            <div class="row g-3">
+                                <?php foreach ($courseModels as $cm) : ?>
+                                <div class="col-md-6">
+                                    <label class="card h-100 p-3 <?= $selectedModel === $cm['slug'] ? 'border-primary' : '' ?>" style="cursor: pointer;">
+                                        <div class="form-check mb-1">
+                                            <input class="form-check-input" type="radio" name="course_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?>>
+                                            <span class="form-check-label fw-semibold">
+                                                <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
+                                            </span>
+                                        </div>
+                                        <span class="small text-body-secondary"><?= htmlspecialchars($cm['description'] ?? '') ?></span>
+                                    </label>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
+                                <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
+                            </div>
+                        </fieldset>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-primary">Next: Details <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
@@ -511,26 +533,20 @@ include 'includes/header.php';
                                 <div class="form-text">CHEFS evaluation / survey form identifier</div>
                             </div>
                         </div>
+                        <?php if (empty($draft['repo_requested'])) : ?>
                         <div class="mb-3">
                             <label for="repository_url" class="form-label"><i class="bi bi-github me-1" aria-hidden="true"></i>GitHub Repository</label>
                             <input type="url" class="form-control" id="repository_url" name="repository_url" value="<?= htmlspecialchars($draft['repository_url'] ?? '') ?>" placeholder="https://github.com/org/repo">
                         </div>
-                        <div class="mb-3">
-                            <label for="content_folder" class="form-label"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</label>
-                            <div class="input-group">
-                                <select class="form-select" name="content_source" id="content_source" style="max-width: 180px;">
-                                    <?php foreach (CONTENT_INVENTORY_SOURCES as $srcKey => $srcCfg) : ?>
-                                        <option value="<?= htmlspecialchars($srcKey) ?>" <?= (($draft['content_source'] ?? 'learning') === $srcKey) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($srcCfg['label']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <input type="text" class="form-control" id="content_folder" name="content_folder" value="<?= htmlspecialchars($draft['content_folder'] ?? '') ?>" placeholder="e.g. BRIW">
+                        <?php endif; ?>
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" <?= !empty($draft['is_moodle']) ? 'checked' : '' ?>>
+                                    <label for="is_moodle" class="form-check-label">This course is based in Moodle</label>
+                                </div>
+                                <div class="form-text small ms-4 mt-1">Marks this course as hosted on PSA Moodle, the branch&rsquo;s self-managed virtual learning environment (integrated with ELM).</div>
                             </div>
-                        </div>
-                        <div class="form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" <?= !empty($draft['is_moodle']) ? 'checked' : '' ?>>
-                            <label for="is_moodle" class="form-check-label">This course is based in Moodle</label>
                         </div>
                         <fieldset class="mb-3">
                             <legend class="form-label h6"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Links</legend>
@@ -632,43 +648,11 @@ include 'includes/header.php';
                         </div>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=5" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
-                            <button type="submit" class="btn btn-primary">Next: Model <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-                        </div>
-                    </form>
-
-            <?php elseif ($step === 7) : ?>
-                    <form method="post">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="current_step" value="7">
-                        <p class="text-body-secondary">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
-                        <?php $selectedModel = $draft['course_model'] ?? 'catalog'; ?>
-                        <div class="row g-3">
-                            <?php foreach ($courseModels as $cm) : ?>
-                            <div class="col-md-6">
-                                <label class="card h-100 p-3 <?= $selectedModel === $cm['slug'] ? 'border-primary' : '' ?>" style="cursor: pointer;">
-                                    <div class="form-check mb-1">
-                                        <input class="form-check-input" type="radio" name="course_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?>>
-                                        <span class="form-check-label fw-semibold">
-                                            <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
-                                        </span>
-                                    </div>
-                                    <span class="small text-body-secondary"><?= htmlspecialchars($cm['description'] ?? '') ?></span>
-                                </label>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                        <div class="form-check mt-3">
-                            <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
-                            <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
-                        </div>
-                        <div class="d-flex justify-content-between mt-3">
-                            <a href="course_request.php?step=6" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-primary">Next: Review <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                         </div>
                     </form>
 
-            <?php elseif ($step === 8) : ?>
+            <?php elseif ($step === 7) : ?>
                     <dl class="row mb-0">
                         <dt class="col-sm-4">Course Name</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['course_name'] ?? '') ?></dd>
@@ -721,10 +705,6 @@ include 'includes/header.php';
                         <dt class="col-sm-4">Repository</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['repository_url']) ?></dd>
                         <?php endif; ?>
-                        <?php if ($draft['content_folder'] ?? '') : ?>
-                        <dt class="col-sm-4">Content Folder</dt>
-                        <dd class="col-sm-8"><?= htmlspecialchars($draft['content_source'] ?? 'learning') ?> / <?= htmlspecialchars($draft['content_folder']) ?></dd>
-                        <?php endif; ?>
                         <?php if ($draft['elm_course_id'] ?? '') : ?>
                         <dt class="col-sm-4">ELM Course ID</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['elm_course_id']) ?></dd>
@@ -733,12 +713,16 @@ include 'includes/header.php';
                         <dt class="col-sm-4">CHEFS Form ID</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['chefs_form_id']) ?></dd>
                         <?php endif; ?>
-                        <?php if (!empty($draft['links'])) : ?>
+                        <?php if (!empty($draft['links'])) :
+                            $reviewLinkTypes = $db->query("SELECT id, name FROM link_types ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
+                            ?>
                         <dt class="col-sm-4">Links</dt>
                         <dd class="col-sm-8">
                             <ul class="list-unstyled mb-0">
-                                <?php foreach ($draft['links'] as $lnk) : ?>
-                                <li><?= htmlspecialchars($lnk['title']) ?> — <?= htmlspecialchars($lnk['url']) ?></li>
+                                <?php foreach ($draft['links'] as $lnk) :
+                                    $ltName = lookupName($reviewLinkTypes, $lnk['link_type_id'] ?? '');
+                                    ?>
+                                <li><?= $ltName !== '' ? htmlspecialchars($ltName) . ' — ' : '' ?><?= htmlspecialchars($lnk['url']) ?></li>
                                 <?php endforeach; ?>
                             </ul>
                         </dd>
@@ -789,9 +773,9 @@ include 'includes/header.php';
 
                     <form method="post">
                         <?= csrfField() ?>
-                        <input type="hidden" name="current_step" value="8">
+                        <input type="hidden" name="current_step" value="7">
                         <div class="d-flex justify-content-between">
-                            <a href="course_request.php?step=7" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+                            <a href="course_request.php?step=6" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check-lg me-1" aria-hidden="true"></i> Submit Course Request</button>
                         </div>
                     </form>

@@ -1,0 +1,143 @@
+/*
+ * Shared base stylesheet for LSApp-scaffolded course repositories.
+ *
+ * Accessible, responsive, and dependency-free. Replace or extend it as your
+ * course grows — but keep the colour contrast and the visible focus styles,
+ * which the Lighthouse workflow checks on every push to `main`.
+ *
+ * Theming is driven by the custom properties in :root (and their dark-mode
+ * overrides), so a re-skin is usually a few colour edits.
+ */
+
+:root {
+    --bg: #ffffff;
+    --surface: #f4f6f8;
+    --text: #1a1a1a;
+    --muted: #51606e;
+    --brand: #013366;          /* BC Public Service blue */
+    --brand-text: #ffffff;
+    --link: #1a5a96;
+    --border: #d6dce2;
+    --maxw: 46rem;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #14181c;
+        --surface: #1d242b;
+        --text: #e8edf2;
+        --muted: #aab4bf;
+        --brand: #0b4a86;
+        --brand-text: #ffffff;
+        --link: #7db3e8;
+        --border: #2d3742;
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--bg);
+}
+
+.site-header {
+    background: var(--brand);
+    color: var(--brand-text);
+    padding: 1.5rem 1.25rem;
+}
+
+.site-header .wrap,
+main,
+.site-footer {
+    max-width: var(--maxw);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.site-header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.25;
+}
+
+main {
+    padding: 1.5rem 1.25rem 3rem;
+}
+
+h2 {
+    margin-top: 2rem;
+    font-size: 1.25rem;
+}
+
+p {
+    margin: 0 0 1rem;
+}
+
+a {
+    color: var(--link);
+}
+
+a:focus-visible,
+button:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
+}
+
+.meta {
+    list-style: none;
+    margin: 0 0 1.5rem;
+    padding: 0.5rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+}
+
+.meta li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.2rem 0;
+}
+
+.meta .label {
+    color: var(--muted);
+    min-width: 9rem;
+}
+
+.note {
+    border-left: 4px solid var(--brand);
+    background: var(--surface);
+    padding: 0.75rem 1rem;
+    margin: 1.5rem 0;
+    border-radius: 0 6px 6px 0;
+}
+
+.note :last-child {
+    margin-bottom: 0;
+}
+
+.site-footer {
+    padding: 1.25rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    border-top: 1px solid var(--border);
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}

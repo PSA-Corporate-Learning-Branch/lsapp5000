@@ -1034,7 +1034,7 @@ INSERT INTO course_models
   default_completion_mode, default_publish_target, repo_template) VALUES
  ('catalog',  'Catalog only',            'Catalog-tracked metadata; not delivered via the LMS.',                  'bg-secondary-subtle', 0, 1, 0, 0, 0, 0, NULL,         NULL,      NULL),
  ('simple',   'Simple / Self-paced',     'Self-paced content; the learner self-certifies completion.',            'bg-secondary-subtle', 1, 1, 0, 1, 1, 0, 'content',    'private', 'simple'),
- ('advanced', 'Advanced / Requirements', 'Self-paced with completion requirements (quiz, SCORM, or H5P).',        'bg-info-subtle',      2, 1, 0, 1, 1, 0, 'content',    'private', 'simple'),
+ ('advanced', 'Advanced / Requirements', 'Self-paced with completion requirements (quiz, SCORM, or H5P).',        'bg-info-subtle',      2, 1, 0, 1, 1, 0, 'content',    'private', 'advanced'),
  ('cohort',   'Cohort / Facilitated',    'Facilitated group learning; attendance-based completion.',              'bg-primary-subtle',   3, 1, 0, 1, 1, 1, 'attendance', 'private', 'cohort'),
  ('resource', 'Resource / Public',       'Public reference content; no authentication, enrollment, or tracking.', 'bg-warning-subtle',   4, 1, 1, 0, 0, 0, NULL,         'public',  'resource');
 

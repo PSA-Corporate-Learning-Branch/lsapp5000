@@ -21,8 +21,9 @@ When a course has a model with a starter template (`simple`, `advanced`,
 
 1. Create a new **private** repo in the configured org.
 2. Commit the model's starter template — a `README.md` composed from the course's
-   own data, a starter `index.php` landing page, and a shared **Lighthouse
-   accessibility** workflow (`.github/workflows/lighthouse.yml`, ~90% a11y gate).
+   own data, a styled, accessible `index.php` landing page, a shared base
+   `styles.css`, and a shared **Lighthouse accessibility** workflow
+   (`.github/workflows/lighthouse.yml`, ~90% a11y gate).
 3. Write the repo URL back to the course and pre-fill its publish target from the
    model default, so it's ready to publish as a course site.
 4. Email the requester when it finishes (or fails).
@@ -33,9 +34,10 @@ Repo creation is **always asynchronous and admin-completed** — the web tier on
 ever queues a job; the background worker holds the GitHub token and does the work.
 No repo is created for a request that's never approved.
 
-- **Course request wizard** (`course_request.php`, Model step): a requester ticks
-  *"Also create a GitHub repository for this course."* This records **intent
-  only** — a job parked at `awaiting_approval`. Nothing is created yet.
+- **Course request wizard** (`course_request.php`, Taxonomies step): alongside the
+  delivery-model picker, a requester ticks *"Also create a GitHub repository for
+  this course."* This records **intent only** — a job parked at
+  `awaiting_approval`. Nothing is created yet.
 - **Course editor** (`course_edit.php`, Course Settings sidebar — admin only):
   - If a requester opted in, the admin sees *"The requester asked for a GitHub
     repository"* and a **Create repository now** button (promotes the parked job).
@@ -70,13 +72,16 @@ Each template set lives under `includes/course_templates/<name>/`. The model's
 
 | Model | `repo_template` | Files committed |
 |-------|-----------------|-----------------|
-| `simple`, `advanced` | `simple` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
-| `cohort` | `cohort` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
-| `resource` | `resource` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
+| `simple` | `simple` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `advanced` | `advanced` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `cohort` | `cohort` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `resource` | `resource` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
 | `catalog` | *(none)* | no repo offered |
 
-The Lighthouse workflow is identical across models, so it lives once in
-`includes/course_templates/_shared/lighthouse.yml` and is injected into every set.
+The base `styles.css` and the Lighthouse workflow are identical across models, so
+they live once under `includes/course_templates/_shared/` and are injected into
+every set. The landing page links `styles.css`; the stylesheet is theme-aware
+(light/dark) and meets the same accessibility bar the workflow enforces.
 The `README.md` is placeholder-substituted at scaffold time:
 
 | Placeholder | Source |

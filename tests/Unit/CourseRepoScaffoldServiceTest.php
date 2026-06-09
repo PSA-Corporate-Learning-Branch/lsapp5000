@@ -79,6 +79,64 @@ class CourseRepoScaffoldServiceTest extends TestCase
         $this->assertStringNotContainsString('{{', $readme);
     }
 
+    // --- template growth: shared stylesheet + Advanced template --------------
+
+    public function testScaffoldFileSetInjectsSharedStylesheet(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'C1'")->fetch();
+
+        $files = scaffoldFileSet($this->db, $course, $this->model('simple'));
+
+        // The shared stylesheet ships with every scaffold, injected verbatim ...
+        $this->assertArrayHasKey('styles.css', $files);
+        $this->assertStringContainsString(':root', $files['styles.css']);
+        $this->assertStringContainsString('focus-visible', $files['styles.css']);
+        // ... and the landing page links it, with every placeholder substituted
+        // (the HTML-escaped path is distinct from the README's raw path).
+        $this->assertStringContainsString('styles.css', $files['index.php']);
+        $this->assertStringContainsString('Test Course', $files['index.php']);
+        $this->assertStringNotContainsString('{{', $files['index.php']);
+    }
+
+    public function testAdvancedModelScaffoldsFromItsOwnTemplate(): void
+    {
+        $model = $this->model('advanced');
+        // The Advanced model now has a distinct template, not a reuse of 'simple'.
+        $this->assertSame('advanced', $model['repo_template']);
+
+        $this->insertCourse('C1', 'Advanced Course', 'advanced', 'Desc', null);
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'C1'")->fetch();
+
+        $readme = composeCourseReadme($this->db, $course, $model);
+        $this->assertStringContainsString('Advanced / Requirements', $readme);
+        // Advanced-specific guidance the 'simple' template does not carry.
+        $this->assertStringContainsString('SCORM', $readme);
+        $this->assertStringNotContainsString('{{', $readme);
+
+        // The advanced landing page is its own too — not the 'simple' one — and
+        // substitutes cleanly.
+        $files = scaffoldFileSet($this->db, $course, $model);
+        $this->assertStringContainsString('completion requirements', $files['index.php']);
+        $this->assertStringContainsString('styles.css', $files['index.php']);
+        $this->assertStringNotContainsString('{{', $files['index.php']);
+    }
+
+    public function testBlankCourseNameFallsBackSoTitleAndHeadingAreNotEmpty(): void
+    {
+        // course_name is nullable; a blank name must not yield an empty <title> or
+        // <h1> (both are hard Lighthouse accessibility failures the template promises
+        // to pass).
+        $this->insertCourse('C7', '', 'simple', 'Desc', null);
+        $course = $this->db->query("SELECT * FROM courses WHERE course_id = 'C7'")->fetch();
+
+        $files = scaffoldFileSet($this->db, $course, $this->model('simple'));
+
+        $this->assertStringNotContainsString('<title></title>', $files['index.php']);
+        $this->assertStringNotContainsString('<h1></h1>', $files['index.php']);
+        $this->assertStringContainsString('Course C7', $files['index.php']);
+    }
+
     // --- createCourseRepoWithScaffold ----------------------------------------
 
     public function testScaffoldCreatesRepoCommitsTemplateAndLinksCourse(): void
@@ -95,11 +153,13 @@ class CourseRepoScaffoldServiceTest extends TestCase
         $this->assertSame('success', $result['type'], $result['message']);
         $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/test-course', $result['repo_url']);
 
-        // All three starter files are committed.
-        $this->assertCount(3, $puts);
+        // All four starter files are committed (README, landing page, shared
+        // stylesheet, and the Lighthouse workflow).
+        $this->assertCount(4, $puts);
         $joined = implode("\n", $puts);
         $this->assertStringContainsString('README.md', $joined);
         $this->assertStringContainsString('index.php', $joined);
+        $this->assertStringContainsString('styles.css', $joined);
         $this->assertStringContainsString('lighthouse.yml', $joined);
 
         // Course is linked and the publish target is pre-filled from the model.
@@ -280,6 +340,52 @@ class CourseRepoScaffoldServiceTest extends TestCase
         // convert pair's "…conversion failed" — proves the job_type branch.
         $this->assertStringContainsString('creation failed', (string)$subject);
         $this->assertStringNotContainsString('conversion failed', (string)$subject);
+    }
+
+    /**
+     * Regression: the orchestrator must not hold a read snapshot open across the
+     * (slow) GitHub calls. In WAL mode, if another connection writes during those
+     * calls, a pinned read cursor makes the later course-link UPDATE fail with an
+     * un-retryable SQLITE_BUSY_SNAPSHOT ("database is locked"), wedging the job.
+     */
+    public function testScaffoldSurvivesConcurrentWriteDuringGitHubCalls(): void
+    {
+        $this->db->exec('PRAGMA journal_mode = WAL');
+        $this->db->exec('PRAGMA busy_timeout = 3000');
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+
+        // A second connection to the same file that writes mid-flight (during the
+        // create call) to advance the WAL and expose any pinned read snapshot.
+        $other = new \PDO('sqlite:' . $this->dbPath);
+        $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $other->exec('PRAGMA busy_timeout = 3000');
+
+        $bumped = false;
+        $GLOBALS['__github_http_hook'] = function (string $m, string $u, array $h, ?string $b) use ($other, &$bumped): array {
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0];
+            }
+            if ($m === 'POST' && strpos($u, '/repos') !== false) {
+                // Advance the WAL from another connection (trigger-free table, so
+                // no audit UDFs are needed on this connection).
+                $other->exec("INSERT INTO course_repo_conversion_jobs (course_id, repo_name, job_type, status) VALUES ('ZZ', 'zz', 'convert', 'done')");
+                $bumped = true;
+                return ['status' => 201, 'body' => json_encode(['html_url' => 'https://github.com/org/test-course']), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT' && strpos($u, '/contents/') !== false) {
+                return ['status' => 201, 'body' => json_encode(['content' => ['sha' => 's'], 'commit' => ['sha' => 'c']]), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+
+        $this->assertTrue($bumped, 'the concurrent write should have fired during the GitHub calls');
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertSame(
+            'https://github.com/org/test-course',
+            $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn()
+        );
     }
 
     // --- helpers -------------------------------------------------------------

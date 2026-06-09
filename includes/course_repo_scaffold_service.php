@@ -89,13 +89,18 @@ function scaffoldReplacements(PDO $db, array $course, array $model): array
         $d = $db->prepare("SELECT name FROM delivery_methods WHERE id = ?");
         $d->execute([$course['delivery_method_id']]);
         $delivery = (string)($d->fetchColumn() ?: '');
+        $d->closeCursor();
     }
 
     $description = trim((string)($course['course_description'] ?? ''));
+    $courseId = (string)($course['course_id'] ?? '');
+    $name = trim((string)($course['course_name'] ?? ''));
 
     return [
-        'COURSE_NAME' => (string)($course['course_name'] ?? ''),
-        'COURSE_ID' => (string)($course['course_id'] ?? ''),
+        // Always non-empty: a blank name would otherwise yield an empty <title>/<h1>
+        // (Lighthouse accessibility failures), unlike its self-defaulting siblings.
+        'COURSE_NAME' => $name !== '' ? $name : ('Course ' . $courseId),
+        'COURSE_ID' => $courseId,
         'COURSE_DESCRIPTION' => $description !== '' ? $description : 'No description provided.',
         'DELIVERY_METHOD' => $delivery !== '' ? $delivery : '—',
         'COURSE_MODEL' => (string)($model['name'] ?? $course['course_model'] ?? ''),
@@ -143,6 +148,11 @@ function scaffoldFileSet(PDO $db, array $course, array $model): array
     if (is_file($dir . '/index.php')) {
         $files['index.php'] = scaffoldSubstitute((string)file_get_contents($dir . '/index.php'), $repl, true);
     }
+    // Shared, model-agnostic assets injected into every scaffold (no substitution).
+    $styles = __DIR__ . '/course_templates/_shared/styles.css';
+    if (is_file($styles)) {
+        $files['styles.css'] = (string)file_get_contents($styles);
+    }
     $workflow = __DIR__ . '/course_templates/_shared/lighthouse.yml';
     if (is_file($workflow)) {
         $files['.github/workflows/lighthouse.yml'] = (string)file_get_contents($workflow);
@@ -166,6 +176,11 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
     );
     $stmt->execute([$courseId]);
     $course = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Release the read cursor immediately. In WAL mode an open cursor pins this
+    // connection's read snapshot; holding it across the (slow) GitHub calls below
+    // means a concurrent write elsewhere makes our later course-link UPDATE fail
+    // with an un-retryable SQLITE_BUSY_SNAPSHOT ("database is locked").
+    $stmt->closeCursor();
     if ($course === false) {
         return ['type' => 'danger', 'message' => 'Course not found.'];
     }
@@ -211,7 +226,7 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
 
     // Commit README first — on an auto_init=false repo, the first PUT creates the
     // default branch (main); the rest append to it.
-    foreach (['README.md', 'index.php', '.github/workflows/lighthouse.yml'] as $path) {
+    foreach (['README.md', 'index.php', 'styles.css', '.github/workflows/lighthouse.yml'] as $path) {
         if (!isset($files[$path])) {
             continue;
         }

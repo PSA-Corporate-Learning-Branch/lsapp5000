@@ -18,20 +18,24 @@ history and closed PRs.
   `advanced`, `cohort`, or `resource` — from a new data-driven `course_models`
   lookup, managed by admins at `/course_models_admin.php` (add / edit /
   deactivate, with per-model capability flags and a repo-template pointer for the
-  upcoming repo scaffolding). The course request wizard gains a **Model** step,
-  and the course editor exposes a **Course Model** selector. The legacy `CHECK`
+  upcoming repo scaffolding). The course request wizard's **Taxonomies** step
+  gains a delivery-model picker, and the course editor exposes a **Course Model**
+  selector. The legacy `CHECK`
   constraint on `courses.course_model` is dropped (migration
   `tools/migrate_course_models.php`, a rowid- and FTS-preserving table rebuild)
   so models are fully data-driven; a model's slug locks once a course uses it.
 - **Course repository scaffolding.** A course's model can now seed a brand-new
   private GitHub repository from a starter template. Requesters opt in on the
-  course request wizard's **Model** step (records intent only); an admin
+  course request wizard's **Taxonomies** step (records intent only); an admin
   completes it from the course editor — **Create repository now** to honour a
   request, or **Create course repository** directly. A background worker creates
-  the repo, commits the model's template (a `README` composed from the course's
-  data, a starter `index.php`, and a Lighthouse accessibility workflow), links it
-  to the course, and emails the requester. Reuses the existing async repo queue
-  via a `job_type` discriminator (migration
+  the repo, commits the model's template — a `README` composed from the course's
+  data, a styled and accessible `index.php` landing page, a shared base
+  `styles.css`, and a Lighthouse accessibility workflow — links it to the course,
+  and emails the requester. Each model has its own template set (the **Advanced**
+  model now ships a distinct quiz/SCORM/H5P starter rather than reusing
+  **Simple**; migration `tools/migrate_course_models_advanced_template.php`).
+  Reuses the existing async repo queue via a `job_type` discriminator (migration
   `tools/migrate_course_repo_scaffold_jobs.php`). See the
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 

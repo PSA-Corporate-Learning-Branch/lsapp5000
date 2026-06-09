@@ -6,8 +6,8 @@ use App\Tests\TestCase;
 
 /**
  * UI wiring for Phase B repo scaffolding:
- *   - course_request.php Model step records the repo opt-in and, on submit,
- *     enqueues a deferred (awaiting_approval) scaffold job.
+ *   - course_request.php Taxonomies step (2) records the model + repo opt-in and,
+ *     on submit (step 7), enqueues a deferred (awaiting_approval) scaffold job.
  *   - course_edit.php admin controls enqueue a pending job, promote a deferred
  *     one, and surface the awaiting-approval prompt.
  *
@@ -31,6 +31,8 @@ class CourseRepoScaffoldUiTest extends TestCase
     /**
      * A submit-ready draft: the wizard's earlier steps populate every key the
      * final INSERT reads, so include the blank-but-present ones a real run carries.
+     * (Content folder/source are deliberately omitted — the wizard no longer
+     * collects them, so the INSERT must tolerate their absence.)
      *
      * @param array<string,mixed> $overrides
      * @return array<string,mixed>
@@ -40,8 +42,6 @@ class CourseRepoScaffoldUiTest extends TestCase
         return array_merge([
             'effective_date' => '',
             'repository_url' => '',
-            'content_folder' => '',
-            'content_source' => 'learning',
             'elm_course_id' => '',
             'chefs_form_id' => '',
         ], $overrides);
@@ -56,25 +56,62 @@ class CourseRepoScaffoldUiTest extends TestCase
 
     // --- course_request.php (wizard) ----------------------------------------
 
-    public function testStep7RendersRepoOptInCheckbox(): void
+    public function testStep2RendersRepoOptInCheckbox(): void
     {
-        $response = $this->requestPage('course_request.php', ['step' => '7'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+        $response = $this->requestPage('course_request.php', ['step' => '2'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
         $this->assertPageRenders($response);
         $this->assertStringContainsString('name="repo_requested"', $response['body']);
     }
 
-    public function testStep7StoresRepoOptInInDraft(): void
+    public function testStep2StoresRepoOptInInDraft(): void
     {
+        // The Taxonomies step now carries the model + repo opt-in alongside the
+        // required topic/audience/delivery selects, so post valid ones too or the
+        // step-2 validation redirects before the draft is persisted.
         $response = $this->requestPage(
             'course_request.php',
             [],
-            ['csrf_token' => 'valid-csrf', 'current_step' => '7', 'course_model' => 'simple', 'repo_requested' => '1'],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                'course_model' => 'simple',
+                'repo_requested' => '1',
+            ],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
             ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
         );
         $this->assertNull($response['error'] ?? null);
         $this->assertSame(1, $response['session']['course_request_draft']['repo_requested'] ?? null);
         $this->assertSame('simple', $response['session']['course_request_draft']['course_model'] ?? null);
+    }
+
+    public function testStep2PreservesModelAndRepoOptInOnValidationFailure(): void
+    {
+        // Missing required taxonomy re-renders step 2 with an error, but the model
+        // pick and repo opt-in must survive the redirect — the draft is persisted
+        // before the early-exit guard, just like every other field repopulates.
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                // topic_id / audience_id / delivery_method_id deliberately omitted
+                'course_model' => 'cohort',
+                'repo_requested' => '1',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertNull($response['error'] ?? null);
+        // Validation fired ...
+        $this->assertStringContainsString('required', (string)($response['session']['error'] ?? ''));
+        // ... yet the just-made model + repo choices were preserved, not reverted.
+        $this->assertSame('cohort', $response['session']['course_request_draft']['course_model'] ?? null);
+        $this->assertSame(1, $response['session']['course_request_draft']['repo_requested'] ?? null);
     }
 
     public function testSubmitEnqueuesAwaitingApprovalJobWhenOptedIn(): void
@@ -92,7 +129,7 @@ class CourseRepoScaffoldUiTest extends TestCase
         $response = $this->requestPage(
             'course_request.php',
             [],
-            ['csrf_token' => 'valid-csrf', 'current_step' => '8'],
+            ['csrf_token' => 'valid-csrf', 'current_step' => '7'],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
             $session
         );
@@ -124,7 +161,7 @@ class CourseRepoScaffoldUiTest extends TestCase
         $response = $this->requestPage(
             'course_request.php',
             [],
-            ['csrf_token' => 'valid-csrf', 'current_step' => '8'],
+            ['csrf_token' => 'valid-csrf', 'current_step' => '7'],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
             $session
         );

@@ -255,6 +255,11 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
     $stmt = $db->prepare("SELECT course_name, legacy_content_folder, legacy_content_source, repository_url FROM courses WHERE course_id = ?");
     $stmt->execute([$courseId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Release the read cursor before the long git push + the course-link UPDATE.
+    // An open cursor pins the WAL read snapshot; a concurrent write during the
+    // push would then make the UPDATE fail with an un-retryable
+    // SQLITE_BUSY_SNAPSHOT ("database is locked"). See course_repo_scaffold_service.
+    $stmt->closeCursor();
     if ($row === false) {
         return ['message' => 'Course not found.', 'type' => 'danger'];
     }
