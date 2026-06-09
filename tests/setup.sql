@@ -837,10 +837,11 @@ CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
     course_id TEXT NOT NULL,
     repo_name TEXT NOT NULL,
     description TEXT,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error', 'awaiting_approval')),
     message TEXT,
     repo_url TEXT,
     requested_by TEXT,
+    job_type TEXT NOT NULL DEFAULT 'convert' CHECK(job_type IN ('convert', 'scaffold')),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     started_at TEXT,
     finished_at TEXT
@@ -888,7 +889,9 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
 ('course-repo-converted', 'course.repo.converted', 'Course Repo Conversion — Complete', 'Notifies the requestor that the repository is ready.', 'Your course repository “{{repo_name}}” is ready', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
-('course-repo-conversion-failed', 'course.repo.conversion_failed', 'Course Repo Conversion — Failed', 'Notifies the requestor that the conversion failed.', 'Course repository conversion failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+('course-repo-conversion-failed', 'course.repo.conversion_failed', 'Course Repo Conversion — Failed', 'Notifies the requestor that the conversion failed.', 'Course repository conversion failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-repo-scaffolded', 'course.repo.scaffolded', 'Course Repo Scaffold — Complete', 'Notifies the requestor that the new repository is ready.', 'Your course repository “{{repo_name}}” is ready', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-repo-scaffold-failed', 'course.repo.scaffold_failed', 'Course Repo Scaffold — Failed', 'Notifies the requestor that repository creation failed.', 'Course repository creation failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (

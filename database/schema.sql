@@ -1217,10 +1217,11 @@ CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
     course_id TEXT NOT NULL,
     repo_name TEXT NOT NULL,
     description TEXT,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running', 'done', 'error', 'awaiting_approval')),
     message TEXT,
     repo_url TEXT,
     requested_by TEXT,
+    job_type TEXT NOT NULL DEFAULT 'convert' CHECK(job_type IN ('convert', 'scaffold')),
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     started_at TEXT,
     finished_at TEXT
@@ -1495,6 +1496,22 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Course repository conversion failed: {{repo_name}}',
  '<h2>Course repository conversion failed</h2><p>The conversion of the content folder for <strong>{{course_name}}</strong> into the repository <code>{{repo_name}}</code> did not complete.</p><p><strong>Reason:</strong> {{error_message}}</p><p>You can retry from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
  'Course repository conversion failed\n\nThe conversion of the content folder for {{course_name}} into the repository {{repo_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+-- Course repo scaffolding (async create-repo-with-starter-template job) — notify the requestor.
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('course-repo-scaffolded', 'course.repo.scaffolded', 'Course Repo Scaffold — Complete',
+ 'Notifies the person who requested a new course repository that it was created and seeded with a starter template.',
+ 'Your course repository “{{repo_name}}” is ready',
+ '<h2>Your course repository is ready</h2><p>A new GitHub repository for <strong>{{course_name}}</strong> has been created and seeded with the starter template for its course model.</p><p><strong>Repository:</strong> <a href="{{repo_url}}">{{repo_url}}</a></p><p>The course is now linked to it — add content and publish it as a course site from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Your course repository is ready\n\nA new GitHub repository for {{course_name}} has been created and seeded with the starter template for its course model.\n\nRepository: {{repo_url}}\n\nThe course is now linked to it — add content and publish it from the course page.\n\nOpen the course: {{course_url}}',
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+('course-repo-scaffold-failed', 'course.repo.scaffold_failed', 'Course Repo Scaffold — Failed',
+ 'Notifies the person who requested a new course repository that creation did not complete.',
+ 'Course repository creation failed: {{repo_name}}',
+ '<h2>Course repository creation failed</h2><p>Creating the repository <code>{{repo_name}}</code> for <strong>{{course_name}}</strong> did not complete.</p><p><strong>Reason:</strong> {{error_message}}</p><p>You can retry from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
+ 'Course repository creation failed\n\nCreating the repository {{repo_name}} for {{course_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
  'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist: low-risk internal FYI templates only

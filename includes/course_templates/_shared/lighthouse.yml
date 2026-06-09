@@ -1,0 +1,63 @@
+name: Accessibility Audit
+
+# Ported from KeplerLMS. Runs a Lighthouse accessibility audit on every push to
+# main (and on PRs / on demand). The audit is reported but non-blocking (|| true)
+# so it never blocks a content update — treat a sub-90% score as a to-do.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.html'
+      - '**.php'
+      - '**.css'
+      - '.github/workflows/lighthouse.yml'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  lighthouse:
+    name: Lighthouse Accessibility Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Lighthouse CI
+        run: npm install -g @lhci/cli@0.13.x
+
+      - name: Start a local web server
+        run: php -S localhost:8080 &
+
+      - name: Wait for the server
+        run: sleep 2
+
+      - name: Run the accessibility audit
+        run: |
+          lhci autorun \
+            --collect.url=http://localhost:8080/index.php \
+            --collect.settings.onlyCategories=accessibility \
+            --assert.assertions."categories:accessibility"=error \
+            --assert.assertions."categories:accessibility".minScore=0.9 \
+            --upload.target=temporary-public-storage || true
+
+      - name: Threshold note
+        run: echo "Minimum required accessibility score: 90%"
+
+      - name: Upload Lighthouse results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-results
+          path: .lighthouseci/
+          retention-days: 14
