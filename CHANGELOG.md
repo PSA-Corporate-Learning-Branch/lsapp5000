@@ -23,6 +23,17 @@ history and closed PRs.
   constraint on `courses.course_model` is dropped (migration
   `tools/migrate_course_models.php`, a rowid- and FTS-preserving table rebuild)
   so models are fully data-driven; a model's slug locks once a course uses it.
+- **Course repository scaffolding.** A course's model can now seed a brand-new
+  private GitHub repository from a starter template. Requesters opt in on the
+  course request wizard's **Model** step (records intent only); an admin
+  completes it from the course editor — **Create repository now** to honour a
+  request, or **Create course repository** directly. A background worker creates
+  the repo, commits the model's template (a `README` composed from the course's
+  data, a starter `index.php`, and a Lighthouse accessibility workflow), links it
+  to the course, and emails the requester. Reuses the existing async repo queue
+  via a `job_type` discriminator (migration
+  `tools/migrate_course_repo_scaffold_jobs.php`). See the
+  [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
 - Type-safety hardening (Phase 3): typed and added `declare(strict_types=1)` to

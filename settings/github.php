@@ -182,7 +182,11 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="card-body">
                         <p class="text-body-secondary">
-                            Provide a GitHub Personal Access Token (PAT) with read access to your organization's repositories.
+                            Provide a GitHub Personal Access Token (PAT) for your organization. Read access covers
+                            stats, docs sync, and repo lookups; <strong>creating course repositories</strong>
+                            (repo scaffolding and legacy-folder conversion) additionally needs
+                            <strong>Administration: write</strong> and <strong>Contents: write</strong> (fine-grained),
+                            or the classic <code>repo</code> scope plus org repo-creation rights.
                             The token is stored encrypted in the database.
                         </p>
 
@@ -211,7 +215,7 @@ include __DIR__ . '/../includes/header.php';
                                            placeholder="ghp_..." autocomplete="off"
                                            <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
                                 <?php endif; ?>
-                                <div class="form-text">A fine-grained PAT with read access to repositories. Stored encrypted.</div>
+                                <div class="form-text">A fine-grained PAT. Read access to repositories is the minimum; add <em>Administration: write</em> + <em>Contents: write</em> to enable course-repo creation. Stored encrypted.</div>
                             </div>
 
                             <button type="submit" class="btn btn-primary" <?= !isEncryptionConfigured() ? 'disabled' : '' ?>>
