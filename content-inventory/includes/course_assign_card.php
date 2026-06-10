@@ -24,8 +24,9 @@ require_once __DIR__ . '/../../includes/course_service.php';
 // spans all sources, pick the folder's actual source from the inventory.
 $assignSource = $source;
 if ($assignSource === '') {
+    // $assignFolder may be a deep relative path; the source lives on the root folder.
     $srcStmt = $liDb->prepare("SELECT DISTINCT source FROM files WHERE root_folder = ? LIMIT 2");
-    $srcStmt->execute([$assignFolder]);
+    $srcStmt->execute([explode('/', $assignFolder)[0]]);
     $folderSources = $srcStmt->fetchAll(PDO::FETCH_COLUMN);
     $assignSource = count($folderSources) === 1 ? (string) $folderSources[0] : 'learning';
 }

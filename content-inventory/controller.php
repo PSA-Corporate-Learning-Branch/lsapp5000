@@ -88,11 +88,19 @@ switch ($action) {
         break;
 
     case 'flag_folder':
-        $folderPaths = $_POST['folder_paths'] ?? [];
+        // Flags every file in a folder subtree (the folder itself + all descendants),
+        // identified by flag_dir (full directory path) and scoped by flag_root for index speed.
+        $flagRoot = trim($_POST['flag_root'] ?? '');
+        $flagDir = trim($_POST['flag_dir'] ?? '');
+        $flagLabel = trim($_POST['flag_label'] ?? '');
+        if ($flagLabel === '') {
+            $flagLabel = $flagDir;
+        }
         $reason = sanitizeText(trim($_POST['reason'] ?? ''));
+        $flagSource = trim($_POST['source'] ?? '');
 
-        if (empty($folderPaths)) {
-            setFlash('No folders selected.', 'warning');
+        if ($flagRoot === '' || $flagDir === '') {
+            setFlash('No folder specified.', 'warning');
             break;
         }
         if ($reason === '') {
@@ -100,9 +108,27 @@ switch ($action) {
             break;
         }
 
-        $batchId = generateBatchId();
-        $flagSource = trim($_POST['source'] ?? '');
+        $sep = str_contains($flagDir, '\\') ? '\\' : '/';
+        $dirWithSep = $flagDir . $sep;
+        $plen = strlen($dirWithSep);
 
+        // substr-prefix equality (not LIKE) so '_' in folder names isn't a wildcard.
+        $cond = 'root_folder = :root AND (directory = :dir OR substr(directory, 1, :plen) = :dirws) AND queue_status IS NULL';
+        if ($flagSource !== '') {
+            $cond .= ' AND source = :source';
+        }
+        $filesStmt = $liDb->prepare("SELECT id, full_path, size_bytes, source FROM files WHERE $cond");
+        $filesStmt->bindValue(':root', $flagRoot);
+        $filesStmt->bindValue(':dir', $flagDir);
+        $filesStmt->bindValue(':plen', $plen, PDO::PARAM_INT);
+        $filesStmt->bindValue(':dirws', $dirWithSep);
+        if ($flagSource !== '') {
+            $filesStmt->bindValue(':source', $flagSource);
+        }
+        $filesStmt->execute();
+        $folderFiles = $filesStmt->fetchAll();
+
+        $batchId = generateBatchId();
         $insertStmt = $liDb->prepare("
             INSERT INTO deletion_queue (file_id, original_path, size_bytes, reason, flagged_by, batch_id, source)
             VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -111,30 +137,14 @@ switch ($action) {
 
         $liDb->beginTransaction();
         $flagged = 0;
-        foreach ($folderPaths as $folderPath) {
-            $folderPath = trim($folderPath);
-            // Find all files in this folder (by root_folder match), scoped by source if provided
-            $folderCondition = 'root_folder = ? AND queue_status IS NULL';
-            $folderParams = [$folderPath];
-            if ($flagSource !== '') {
-                $folderCondition .= ' AND source = ?';
-                $folderParams[] = $flagSource;
-            }
-            $filesStmt = $liDb->prepare("
-                SELECT id, full_path, size_bytes, source FROM files
-                WHERE $folderCondition
-            ");
-            $filesStmt->execute($folderParams);
-
-            while ($file = $filesStmt->fetch()) {
-                $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId, $file['source'] ?? 'learning']);
-                $updateStmt->execute([$file['id']]);
-                $flagged++;
-            }
+        foreach ($folderFiles as $file) {
+            $insertStmt->execute([$file['id'], $file['full_path'], $file['size_bytes'], $reason, $user, $batchId, $file['source'] ?? 'learning']);
+            $updateStmt->execute([$file['id']]);
+            $flagged++;
         }
         $liDb->commit();
 
-        setFlash("Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " across " . count($folderPaths) . " folder" . (count($folderPaths) !== 1 ? 's' : '') . " for deletion.", 'success');
+        setFlash("Flagged $flagged file" . ($flagged !== 1 ? 's' : '') . " in " . $flagLabel . " for deletion (batch $batchId).", 'success');
         break;
 
     case 'flag_all_matching':
