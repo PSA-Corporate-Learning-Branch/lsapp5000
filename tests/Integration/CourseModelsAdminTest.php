@@ -26,7 +26,7 @@ class CourseModelsAdminTest extends TestCase
     {
         $response = $this->requestPage('course_models_admin.php', [], [], $this->admin());
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('Course Models', $response['body']);
+        $this->assertStringContainsString('Delivery Models', $response['body']);
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
         $this->assertStringContainsString('Resource / Public', $response['body']);
     }
@@ -91,6 +91,6 @@ class CourseModelsAdminTest extends TestCase
         $this->db->exec("UPDATE people SET role_level = 0 WHERE IDIR = 'TEST002'");
         $response = $this->requestPage('course_models_admin.php', [], [], $this->admin());
         // requireAuth(1) blocks non-admins — page must not render its management UI.
-        $this->assertStringNotContainsString('Add a course model', $response['body'] ?? '');
+        $this->assertStringNotContainsString('Add a delivery model', $response['body'] ?? '');
     }
 }

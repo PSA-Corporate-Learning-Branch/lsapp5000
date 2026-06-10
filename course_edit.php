@@ -182,7 +182,7 @@ if ($courseId) {
 $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
-$courseModels = listCourseModels($db, true); // active models for the Course Model selector
+$courseModels = listCourseModels($db, true); // active models for the Delivery Model selector
 
 // Scaffold-repo state for the Course Settings panel (existing courses only).
 $scaffoldJob = null;
@@ -319,7 +319,7 @@ include 'includes/header.php';
                     <div class="form-text small ms-4 mt-1">Publishes a public, access-code-gated version of this course at <code>/openaccess/</code>. <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/open-access.md') ?>" target="_blank" rel="noopener">Read the guide</a>.</div>
                 </div>
                 <div class="mb-3">
-                    <label for="course_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Course Model</label>
+                    <label for="course_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Delivery Model</label>
                     <?php
                     $currentModel = $course['course_model'] ?? 'catalog';
                     $modelOptions = $courseModels;

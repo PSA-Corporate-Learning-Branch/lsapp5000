@@ -24,9 +24,9 @@ class CourseRequestModelStepTest extends TestCase
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
         $this->assertStringContainsString('Resource / Public', $response['body']);
         // The model picker now lives under the Taxonomies step. Assert the body
-        // legend specifically — a bare 'Course Model' also matches the header's
-        // 'Course Models' nav link, which renders on every page.
-        $this->assertStringContainsString('<legend class="form-label h6">Course Model</legend>', $response['body']);
+        // legend specifically — a bare 'Delivery Model' also matches the header's
+        // 'Delivery Models' nav link, which renders on every page.
+        $this->assertStringContainsString('<legend class="form-label h6">Delivery Model</legend>', $response['body']);
     }
 
     public function testReviewStepShowsChosenModel(): void
@@ -39,9 +39,9 @@ class CourseRequestModelStepTest extends TestCase
         ]];
         $response = $this->requestPage('course_request.php', ['step' => '7'], [], ['REMOTE_USER' => 'IDIR\\TEST002'], $session);
         $this->assertPageRenders($response);
-        // Assert the review row's body markup, not a bare 'Course Model' substring
-        // (which the header's 'Course Models' nav link satisfies on every page).
-        $this->assertStringContainsString('<dt class="col-sm-4">Course Model</dt>', $response['body']);
+        // Assert the review row's body markup, not a bare 'Delivery Model' substring
+        // (which the header's 'Delivery Models' nav link satisfies on every page).
+        $this->assertStringContainsString('<dt class="col-sm-4">Delivery Model</dt>', $response['body']);
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
     }
 
