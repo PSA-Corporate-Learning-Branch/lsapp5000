@@ -403,6 +403,13 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
 
+            <!-- Course content folder (root-folder context only) -->
+            <?php if ($folder !== '') :
+                $assignFolder = $folder;
+                $assignReturnUrl = $_SERVER['REQUEST_URI'];
+                include __DIR__ . '/includes/course_assign_card.php';
+            endif; ?>
+
             <!-- Results Table -->
             <form id="flag-form" method="post" action="<?= $base ?>/content-inventory/controller.php">
                 <?= csrfField() ?>
