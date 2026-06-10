@@ -100,7 +100,17 @@ if ($path === $appBasePath) {
         }
         $candidate = $sideRoot . $rel;
         if (is_dir($candidate)) {
-            $candidate = rtrim($candidate, '/') . '/index.html';
+            // Redirect directory requests to the trailing-slash form first so
+            // the page's relative asset/nav URLs resolve under the folder.
+            if (substr($path, -1) !== '/') {
+                $qs = ($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '';
+                header('Location: ' . $path . '/' . $qs);
+                return true;
+            }
+            // Static sites index with index.html; scaffolded course-model
+            // sites are PHP and index with index.php.
+            $dirBase = rtrim($candidate, '/');
+            $candidate = is_file($dirBase . '/index.html') ? $dirBase . '/index.html' : $dirBase . '/index.php';
         }
         $real = realpath($candidate);
         if ($real !== false && strpos($real, $sideRoot) === 0 && is_file($real)) {
@@ -111,6 +121,21 @@ if ($path === $appBasePath) {
     if ($resolved === false) {
         http_response_code(404);
         echo '404 Not Found';
+        return true;
+    }
+    if (strtolower(pathinfo($resolved, PATHINFO_EXTENSION)) === 'php') {
+        // Course-model sites are PHP, executed by the PHP-enabled hosts in
+        // production — execute here too rather than serving the source. chdir
+        // so the site's relative `include 'includes/...'` lines resolve to its
+        // own folder, not the LSApp project root.
+        $_SERVER['PHP_SELF'] = substr($path, -1) === '/' ? $path . 'index.php' : $path;
+        $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'];
+        $prevCwd = getcwd();
+        chdir(dirname($resolved));
+        require $resolved;
+        if ($prevCwd !== false) {
+            chdir($prevCwd);
+        }
         return true;
     }
     $courseMime = [
