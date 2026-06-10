@@ -94,6 +94,17 @@ history and closed PRs.
   rows no longer abort the import. (#175)
 
 ### Fixed
+- **Course-site publish target changes no longer strand orphan copies.** Changing the
+  **Publish course site** dropdown in course edit only updated the database — the deployed
+  folder stayed where it was until the next manual **Sync repo**, and switching to
+  *Not published* never removed it at all (the Unpublish button disappears once the target
+  is cleared, so the copy was stranded with no UI to remove it). Saving the form now
+  reconciles the deployed folders itself: a private ↔ public switch **moves** the content
+  to the other side (same-volume rename, no re-download, sync state kept), *Not published*
+  removes it from both sides and clears the publish state exactly like **Unpublish**, and
+  changing or clearing the repository URL removes the old repo's folder from both sides
+  (the new repo needs a fresh Sync). A publish target without a repository URL is no
+  longer stored.
 - **Content inventory dashboard no longer times out on large datasets.** The dashboard
   built its summary cards with six separate full-table scans, which could exceed the
   30-second execution limit on the full ~318k-row inventory under load. They are now a
