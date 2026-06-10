@@ -26,13 +26,15 @@ history and closed PRs.
   `(source, name, size_bytes)` (there is no content hash); already-trashed copies are
   excluded so reclaimable totals stay honest. Backed by a new `idx_files_dup` index
   (migration `tools/migrate_content_inventory_duplicate_index.php`).
-- **Course models.** Courses now carry a delivery *model* — `catalog`, `simple`,
+- **Delivery models.** Courses now carry a delivery *model* — `catalog`, `simple`,
   `advanced`, `cohort`, or `resource` — from a new data-driven `course_models`
   lookup, managed by admins at `/course_models_admin.php` (add / edit /
   deactivate, with per-model capability flags and a repo-template pointer for the
-  upcoming repo scaffolding). The course request wizard's **Taxonomies** step
-  gains a delivery-model picker, and the course editor exposes a **Course Model**
-  selector. The legacy `CHECK`
+  upcoming repo scaffolding). The course **detail page** shows a *Delivery Model*
+  panel — the model, its full description, and a link to a new
+  [delivery models guide](docs/guides/delivery-models.md); the request wizard's
+  **Taxonomies** step gains a delivery-model picker; and the course editor
+  exposes a **Delivery Model** selector. The legacy `CHECK`
   constraint on `courses.course_model` is dropped (migration
   `tools/migrate_course_models.php`, a rowid- and FTS-preserving table rebuild)
   so models are fully data-driven; a model's slug locks once a course uses it.

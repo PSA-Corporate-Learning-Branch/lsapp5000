@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/surveys_db.php';
 require_once __DIR__ . '/includes/course_service.php';
 require_once __DIR__ . '/includes/scheduling_config_service.php';
+require_once __DIR__ . '/includes/course_model_service.php';
 
 requireAuth();
 
@@ -420,6 +421,13 @@ $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 // Determine the display platform name
 $platformDisplay = $course['platform_name'] ?? $course['platform'] ?? null;
 
+// Resolve the course's delivery model (data-driven lookup) for the header badge.
+// Slug is a soft FK to course_models.slug; an unmatched/blank slug yields no badge.
+$courseModel = null;
+if (!empty($course['course_model'])) {
+    $courseModel = getCourseModelBySlug($db, (string)$course['course_model']);
+}
+
 // Fetch GitHub repo stats if repository_url is set
 $repoStats = null;
 if (!empty($course['repository_url'])) {
@@ -560,6 +568,20 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif;
                 endif; ?>
             </div>
+
+            <!-- Delivery Model -->
+            <?php if ($courseModel) : ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Delivery Model</h2>
+            <div class="p-2 bg-body-secondary rounded" data-pf-anchor="course-model">
+                <div class="fw-semibold mb-1"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i><?= htmlspecialchars($courseModel['name']) ?></div>
+                <?php if (!empty($courseModel['description'])) : ?>
+                    <p class="small text-body-secondary mb-2"><?= htmlspecialchars($courseModel['description']) ?></p>
+                <?php endif; ?>
+                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/delivery-models.md') ?>" target="_blank" rel="noopener" class="small text-decoration-none">
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>What are delivery models?
+                </a>
+            </div>
+            <?php endif; ?>
 
             <!-- Scheduling -->
             <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>

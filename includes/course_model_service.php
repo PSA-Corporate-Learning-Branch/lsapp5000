@@ -120,7 +120,7 @@ function validateCourseModelForm(PDO $db, array $data, ?int $id): array
     $dupStmt = $db->prepare("SELECT COUNT(*) FROM course_models WHERE slug = ? AND id IS NOT ?");
     $dupStmt->execute([$slug, $id]);
     if ((int)$dupStmt->fetchColumn() > 0) {
-        $errors[] = "A course model with the slug \"{$slug}\" already exists.";
+        $errors[] = "A delivery model with the slug \"{$slug}\" already exists.";
     }
 
     // Slug is locked once referenced by any course.
@@ -186,7 +186,7 @@ function saveCourseModel(PDO $db, array $data, ?int $id): array
                 WHERE id = :id
             ");
             $stmt->execute($params);
-            return ['message' => 'Course model updated.', 'type' => 'success', 'id' => $id];
+            return ['message' => 'Delivery model updated.', 'type' => 'success', 'id' => $id];
         }
 
         $stmt = $db->prepare("
@@ -200,12 +200,12 @@ function saveCourseModel(PDO $db, array $data, ?int $id): array
                  :default_completion_mode, :default_publish_target, :repo_template)
         ");
         $stmt->execute($params);
-        return ['message' => 'Course model created.', 'type' => 'success', 'id' => (int)$db->lastInsertId()];
+        return ['message' => 'Delivery model created.', 'type' => 'success', 'id' => (int)$db->lastInsertId()];
     } catch (PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
-            return ['message' => 'A course model with that slug already exists.', 'type' => 'danger'];
+            return ['message' => 'A delivery model with that slug already exists.', 'type' => 'danger'];
         }
-        return ['message' => 'Error saving course model: ' . $e->getMessage(), 'type' => 'danger'];
+        return ['message' => 'Error saving delivery model: ' . $e->getMessage(), 'type' => 'danger'];
     }
 }
 
@@ -219,7 +219,7 @@ function deleteCourseModel(PDO $db, int $id): array
 {
     $model = getCourseModel($db, $id);
     if (!$model) {
-        return ['message' => 'Course model not found.', 'type' => 'danger'];
+        return ['message' => 'Delivery model not found.', 'type' => 'danger'];
     }
     $usage = courseModelSlugUsageCount($db, (string)$model['slug']);
     if ($usage > 0) {
@@ -230,5 +230,5 @@ function deleteCourseModel(PDO $db, int $id): array
     }
     $stmt = $db->prepare("DELETE FROM course_models WHERE id = ?");
     $stmt->execute([$id]);
-    return ['message' => 'Course model deleted.', 'type' => 'success'];
+    return ['message' => 'Delivery model deleted.', 'type' => 'success'];
 }

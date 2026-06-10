@@ -60,7 +60,7 @@ $flagFields = [
     'enables_cohorts' => 'Cohorts / sessions',
 ];
 
-$page_title = 'Course Models';
+$page_title = 'Delivery Models';
 include 'includes/header.php';
 
 /** Render a model form (shared by add + edit). */
@@ -146,7 +146,7 @@ $renderField = static function (?array $item, array $badgeOptions, array $flagFi
         <div class="col p-4">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <div>
-                    <h1 class="h3 mb-1">Course Models</h1>
+                    <h1 class="h3 mb-1">Delivery Models</h1>
                     <p class="text-body-secondary mb-0">Define the delivery models courses can use. The slug joins to each course's model; it locks once a course uses it.</p>
                 </div>
                 <a href="<?= $base ?>/taxonomy.php" class="btn btn-outline-secondary btn-sm">Taxonomy &rarr;</a>
@@ -159,7 +159,7 @@ $renderField = static function (?array $item, array $badgeOptions, array $flagFi
             <!-- Add / Edit form -->
             <div class="card mb-4">
                 <div class="card-header bg-body-secondary-subtle">
-                    <h2 class="h5 mb-0"><?= $editItem ? 'Edit: ' . htmlspecialchars($editItem['name']) : 'Add a course model' ?></h2>
+                    <h2 class="h5 mb-0"><?= $editItem ? 'Edit: ' . htmlspecialchars($editItem['name']) : 'Add a delivery model' ?></h2>
                 </div>
                 <div class="card-body">
                     <form method="post">

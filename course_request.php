@@ -436,7 +436,7 @@ include 'includes/header.php';
                             </div>
                         </div>
                         <fieldset class="mb-3 mt-4">
-                            <legend class="form-label h6">Course Model</legend>
+                            <legend class="form-label h6">Delivery Model</legend>
                             <p class="text-body-secondary small">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
                             <?php $selectedModel = $draft['course_model'] ?? 'catalog'; ?>
                             <div class="row g-3">
@@ -664,7 +664,7 @@ include 'includes/header.php';
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($audiences, $draft['audience_id'] ?? '')) ?></dd>
                         <dt class="col-sm-4">Delivery Method</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '')) ?></dd>
-                        <dt class="col-sm-4">Course Model</dt>
+                        <dt class="col-sm-4">Delivery Model</dt>
                         <dd class="col-sm-8">
                             <?php
                             $cmName = $draft['course_model'] ?? 'catalog';
