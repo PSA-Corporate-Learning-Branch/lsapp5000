@@ -14,6 +14,17 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Curriculum Manager dashboard.** A new admin-only page (`/curriculum-manager.php`,
+  linked from the **Courses** menu) gives curriculum managers one pane on catalog health.
+  A KPI strip plus grouped widgets surface where work and gaps are: active courses missing
+  taxonomy terms (with a per-dimension coverage breakdown), courses with no Course Steward,
+  courses without a GitHub repo, courses missing a description, courses overdue for review
+  (not edited in 12+ months), new courses awaiting approval, open resource reviews, draft
+  courses, the change-request workload (counts by progress / urgency / approval and by
+  assignee), recent *committed* course writes from the audit log (distinct from change
+  requests), the most recently changed courses, and partner churn — most recent partners,
+  new partner administrators, and recently retired administrators. Read-only; all queries
+  live in `includes/curriculum_dashboard_service.php` and are unit-tested.
 - **Content inventory: assign a folder to a course.** From any root-folder view
   (`/content-inventory/folder-detail.php` and the folder-scoped file browser), an admin
   can link the folder to a course — a **Course content folder** card lists active courses
