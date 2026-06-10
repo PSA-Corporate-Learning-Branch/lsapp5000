@@ -664,7 +664,7 @@ function claimNextCourseRepoConversion(PDO $db): ?array
  * Process up to $limit pending conversions. Each runs convertLegacyFolderToRepo
  * with no time limit (worker context) and is marked done/error.
  *
- * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string,stale_minutes?:int} $opts
+ * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string,stale_minutes?:int,finalize_db_factory?:callable():\PDO} $opts
  * @return array{done:int,error:int,healed:int,errors:array<int,string>}
  */
 function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = []): array
@@ -707,6 +707,21 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
     $heal->execute(['-' . $staleMinutes . ' minutes']);
     $stats['healed'] = $heal->rowCount();
 
+    // Finalize + notify run on a SEPARATE connection when a factory is supplied
+    // (the CLI does). The orchestrator's course-link write can hit a sustained lock
+    // and, on this Windows PDO/SQLite build, leave the main connection degraded —
+    // enough that a later write on it surfaces as SQLITE_MISUSE ("bad parameter or
+    // other API misuse") rather than a retryable lock. A fresh connection for the
+    // job-status and notification writes keeps that from swallowing the email.
+    $finalizeDb = $db;
+    if (!empty($opts['finalize_db_factory'])) {
+        try {
+            $finalizeDb = ($opts['finalize_db_factory'])();
+        } catch (\Throwable $e) {
+            $finalizeDb = $db; // a misbehaving factory must not wedge the worker
+        }
+    }
+
     for ($i = 0; $i < $limit; $i++) {
         $job = claimNextCourseRepoConversion($db);
         if ($job === null) {
@@ -741,8 +756,8 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
         // transient lock — the convert step above may already have linked the
         // course. The stale-running self-heal is the backstop.
         try {
-            courseConvertWriteWithRetry(function () use ($db, $ok, $result, $job) {
-                $fin = $db->prepare(
+            courseConvertWriteWithRetry(function () use ($finalizeDb, $ok, $result, $job) {
+                $fin = $finalizeDb->prepare(
                     "UPDATE course_repo_conversion_jobs SET status = ?, message = ?, repo_url = ?, finished_at = datetime('now', 'localtime') WHERE id = ?"
                 );
                 $fin->execute([
@@ -765,7 +780,7 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
 
         // Email is best-effort — never let a notification failure crash the run.
         try {
-            notifyCourseRepoConversion($db, $job, $result);
+            notifyCourseRepoConversion($finalizeDb, $job, $result);
         } catch (\Throwable $e) {
             $stats['errors'][] = 'Notification failed for job ' . $job['id'] . ': ' . $e->getMessage();
         }

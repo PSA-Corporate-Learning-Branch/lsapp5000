@@ -49,6 +49,20 @@ history and closed PRs.
   invalid timestamp (falls back to date-only), and ragged partner-contact CSV
   rows no longer abort the import. (#175)
 
+### Fixed
+- **Course repo scaffolding is recoverable after a lock-induced partial.** When a
+  scaffold created the GitHub repo but the final course-link write lost a database
+  lock race (leaving an orphan repo), retrying used to fail with "a repository …
+  already exists." The worker now **resumes** instead: if the repo exists, no
+  other course is linked to it, and it looks like one of ours (its README carries
+  the scaffold marker), it re-commits the starter files (in place) and links the
+  course — so **Retry repository** finishes the job. A genuine name collision (the
+  repo is linked to a different course) still bails, and an unrelated pre-existing
+  repo that merely shares the derived name is left untouched. The worker
+  also runs the job-status and notification writes on a **separate connection**, so
+  a connection degraded by the lock storm can't cascade into a `SQLITE_MISUSE` that
+  drops the failure email.
+
 ## 2026-06-07
 
 ### Added

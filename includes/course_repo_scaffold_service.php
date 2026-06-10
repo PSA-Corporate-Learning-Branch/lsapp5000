@@ -20,6 +20,11 @@
 require_once __DIR__ . '/github_client.php';
 require_once __DIR__ . '/course_repo_convert_service.php';
 
+// Every scaffolded README ends with this marker (see course_templates/*/README.md).
+// Used to recognise one of our own repos before adopting it on a resume, so we
+// never overwrite an unrelated pre-existing repo that merely shares the slug.
+const COURSE_SCAFFOLD_README_MARKER = 'Scaffolded by LSApp';
+
 /**
  * Derive a valid repo name from a course: slug of the name, else course-<id>.
  *
@@ -205,8 +210,34 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
         return ['type' => 'danger', 'message' => 'Could not derive a valid repository name from the course.'];
     }
 
+    // GitHub html_urls are deterministic, so we can name the repo before creating
+    // it — and use that to tell apart "resume our orphan" from "real collision".
+    $repoUrl = 'https://github.com/' . $org . '/' . $repoName;
+    $resume = false;
     if (githubRepoExists($org, $repoName)) {
-        return ['type' => 'danger', 'message' => "A repository named “{$repoName}” already exists in {$org}. Rename the course or delete the repo, then retry."];
+        // Compare case-insensitively: GitHub treats org/repo names case-insensitively
+        // and stores the org's canonical login casing in repository_url.
+        $own = $db->prepare("SELECT course_id FROM courses WHERE LOWER(repository_url) = LOWER(?) AND course_id <> ?");
+        $own->execute([$repoUrl, $courseId]);
+        $otherOwner = $own->fetchColumn();
+        $own->closeCursor();
+        if ($otherOwner !== false) {
+            return ['type' => 'danger', 'message' => "A repository named “{$repoName}” already exists in {$org} and is linked to another course. Rename this course or delete the repo, then retry."];
+        }
+        // No course tracks it. Only adopt it if it actually looks like one of our
+        // scaffolds — its README carries our marker — so we never clobber an
+        // unrelated pre-existing repo that merely shares the derived name. A genuine
+        // orphan from a prior partial run of THIS course committed the README before
+        // its link write failed (the 2026-06-09 incident), so the marker is present.
+        $existingReadme = githubGetFileFresh($org, $repoName, 'README.md', 'main');
+        $looksOurs = !empty($existingReadme['ok'])
+            && strpos((string)($existingReadme['data']['content'] ?? ''), COURSE_SCAFFOLD_README_MARKER) !== false;
+        if (!$looksOurs) {
+            return ['type' => 'danger', 'message' => "A repository named “{$repoName}” already exists in {$org} but doesn’t look like an LSApp course repository. Delete it or rename the course, then retry."];
+        }
+        // An orphan from a prior partial scaffold of THIS course — resume below:
+        // re-commit the files (upsert) and link, rather than rejecting the retry.
+        $resume = true;
     }
 
     $model = ['name' => (string)($course['model_name'] ?? ''), 'repo_template' => $template];
@@ -215,22 +246,33 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
         return ['type' => 'danger', 'message' => "No starter template found for “{$template}”."];
     }
 
-    $description = trim((string)($course['course_description'] ?? ''));
-    $repoDescription = $description !== '' ? mb_substr($description, 0, 250) : (string)($course['course_name'] ?? $repoName);
+    if (!$resume) {
+        $description = trim((string)($course['course_description'] ?? ''));
+        $repoDescription = $description !== '' ? mb_substr($description, 0, 250) : (string)($course['course_name'] ?? $repoName);
 
-    $created = githubCreateOrgRepo($org, $repoName, $repoDescription, true, false);
-    if (empty($created['ok'])) {
-        return ['type' => 'danger', 'message' => 'Could not create the repository: ' . (string)($created['message'] ?? 'unknown error') . '.'];
+        $created = githubCreateOrgRepo($org, $repoName, $repoDescription, true, false);
+        if (empty($created['ok'])) {
+            return ['type' => 'danger', 'message' => 'Could not create the repository: ' . (string)($created['message'] ?? 'unknown error') . '.'];
+        }
+        $repoUrl = (string)($created['data']['html_url'] ?? $repoUrl);
     }
-    $repoUrl = (string)($created['data']['html_url'] ?? '');
 
-    // Commit README first — on an auto_init=false repo, the first PUT creates the
-    // default branch (main); the rest append to it.
+    // Commit the starter files. On a fresh repo they do not exist yet (sha = null →
+    // create; the first PUT also creates the default branch, main). On a resume they
+    // may already be present, so fetch each file's current sha and update in place —
+    // a create would 422 on an existing path.
     foreach (['README.md', 'index.php', 'styles.css', '.github/workflows/lighthouse.yml'] as $path) {
         if (!isset($files[$path])) {
             continue;
         }
-        $written = githubWriteFile($org, $repoName, $path, $files[$path], 'Scaffold: add ' . $path, null, 'main');
+        $sha = null;
+        if ($resume) {
+            $existing = githubGetFileFresh($org, $repoName, $path, 'main');
+            if (!empty($existing['ok'])) {
+                $sha = (string)($existing['data']['sha'] ?? '') ?: null;
+            }
+        }
+        $written = githubWriteFile($org, $repoName, $path, $files[$path], 'Scaffold: add ' . $path, $sha, 'main');
         if (empty($written['ok'])) {
             $fail = courseConvertPartialFailure($repoUrl, 'committing ' . $path . ' failed (' . (string)($written['message'] ?? 'unknown error') . ')');
             $fail['repo_url'] = $repoUrl;
@@ -259,7 +301,8 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
         return $fail;
     }
 
-    return ['type' => 'success', 'message' => "Created and scaffolded {$repoUrl}.", 'repo_url' => $repoUrl];
+    $verb = $resume ? 'Linked the existing repository' : 'Created and scaffolded';
+    return ['type' => 'success', 'message' => "{$verb} {$repoUrl}.", 'repo_url' => $repoUrl];
 }
 
 /**

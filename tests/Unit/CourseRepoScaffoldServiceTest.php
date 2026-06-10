@@ -193,15 +193,89 @@ class CourseRepoScaffoldServiceTest extends TestCase
         );
     }
 
-    public function testScaffoldRejectsWhenRepoAlreadyExists(): void
+    public function testScaffoldResumesWhenRepoExistsButCourseUnlinked(): void
     {
+        // The exact partial-failure shape from the prod incident: the repo (and its
+        // files) already exist from a prior run whose course-link write lost a lock
+        // race. A retry must RESUME — re-commit (upsert) the files and link — not
+        // reject, and must not re-create the repo.
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        $createCalls = 0;
+        $puts = [];
+        $putBodies = [];
+        $GLOBALS['__github_http_hook'] = function ($m, $u, $h, $b) use (&$createCalls, &$puts, &$putBodies): array {
+            if ($m === 'POST' && strpos($u, '/orgs/') !== false) {              // create repo
+                $createCalls++;
+                return ['status' => 201, 'body' => json_encode(['html_url' => 'x']), 'curl_errno' => 0];
+            }
+            if ($m === 'GET' && strpos($u, '/contents/') !== false) {           // existing file → marked README (provenance) + sha for upsert
+                return ['status' => 200, 'body' => json_encode(['content' => base64_encode("# Test Course\n\nScaffolded by LSApp on 2026-06-09."), 'sha' => 'existingsha', 'size' => 40]), 'curl_errno' => 0];
+            }
+            if ($m === 'GET') {                                                 // repo existence check → exists
+                return ['status' => 200, 'body' => json_encode(['full_name' => 'org/test-course']), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT' && strpos($u, '/contents/') !== false) {           // commit (update in place)
+                $puts[] = $u;
+                $putBodies[] = (string)$b;
+                return ['status' => 200, 'body' => json_encode(['content' => ['sha' => 'newsha'], 'commit' => ['sha' => 'c']]), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertSame(0, $createCalls, 'must NOT re-create a repo that already exists');
+        $this->assertCount(4, $puts, 'commits the four starter files on resume');
+        $this->assertStringContainsString('existingsha', implode("\n", $putBodies), 'upserts with the existing file sha');
+        $this->assertSame(
+            'https://github.com/PSA-Corporate-Learning-Branch/test-course',
+            $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn()
+        );
+    }
+
+    public function testScaffoldRejectsExistingRepoThatIsNotOurs(): void
+    {
+        // A repo of the derived name exists and no course tracks it, but its README
+        // carries no LSApp marker — an unrelated repo we must not adopt or clobber.
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        $puts = [];
+        $GLOBALS['__github_http_hook'] = function ($m, $u, $h, $b) use (&$puts): array {
+            if ($m === 'GET' && strpos($u, '/contents/') !== false) {           // README has no marker
+                return ['status' => 200, 'body' => json_encode(['content' => base64_encode('# Some other project'), 'sha' => 's', 'size' => 20]), 'curl_errno' => 0];
+            }
+            if ($m === 'GET') {                                                 // repo exists
+                return ['status' => 200, 'body' => json_encode(['full_name' => 'org/test-course']), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT') {
+                $puts[] = $u;
+                return ['status' => 200, 'body' => '{}', 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+
+        $result = createCourseRepoWithScaffold($this->db, 'C1');
+
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString("doesn’t look like", $result['message']);
+        $this->assertCount(0, $puts, 'must not write into an unrelated repo');
+        $this->assertNull($this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn());
+    }
+
+    public function testScaffoldRejectsWhenRepoOwnedByAnotherCourse(): void
+    {
+        // A repo of the same derived name exists AND a different course is linked to
+        // it — a genuine name collision, not our orphan. Don't touch it.
+        $this->insertCourse('C2', 'Test Course', 'simple', null, null, 'https://github.com/PSA-Corporate-Learning-Branch/test-course');
         $this->insertCourse('C1', 'Test Course', 'simple', null, null);
         $GLOBALS['__github_http_hook'] = fn ($m, $u, $h, $b): array =>
             ['status' => 200, 'body' => json_encode(['full_name' => 'org/test-course']), 'curl_errno' => 0];
 
         $result = createCourseRepoWithScaffold($this->db, 'C1');
+
         $this->assertSame('danger', $result['type']);
-        $this->assertStringContainsString('already exists', $result['message']);
+        $this->assertStringContainsString('another course', $result['message']);
+        $this->assertNull($this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn());
     }
 
     public function testScaffoldRejectsCourseThatAlreadyHasRepo(): void
@@ -340,6 +414,51 @@ class CourseRepoScaffoldServiceTest extends TestCase
         // convert pair's "…conversion failed" — proves the job_type branch.
         $this->assertStringContainsString('creation failed', (string)$subject);
         $this->assertStringNotContainsString('conversion failed', (string)$subject);
+    }
+
+    public function testWorkerFinalizesAndNotifiesViaInjectedConnection(): void
+    {
+        // Fix #2: finalize + notify must run on the injected connection (not the main
+        // $db the orchestrator can degrade in a lock storm). Prove it by recording the
+        // SQL the injected connection prepares — routing those writes back through $db
+        // would leave these markers absent (mutation-resistant).
+        $this->db->exec('PRAGMA journal_mode = WAL'); // match prod; readers don't block the second writer
+        $this->db->prepare("INSERT INTO people (idir, name, email, status) VALUES (?, ?, ?, 'Active')")
+            ->execute(['ahaggett', 'Allan', 'allan@gov.bc.ca']);
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'pending', 'ahaggett');
+        $puts = [];
+        $GLOBALS['__github_http_hook'] = $this->happyHook('https://github.com/org/test-course', $puts);
+
+        $spy = new class ('sqlite:' . $this->dbPath) extends \PDO {
+            /** @var string[] */
+            public array $prepared = [];
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->prepared[] = $query;
+                return parent::prepare($query, $options);
+            }
+        };
+        $spy->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $spy->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+        $spy->exec('PRAGMA journal_mode = WAL');
+        $spy->exec('PRAGMA busy_timeout = 5000');
+        $spy->sqliteCreateFunction('audit_actor', fn (): string => 'cli', 0);
+        $spy->sqliteCreateFunction('audit_ip', fn (): string => 'cli', 0);
+        $spy->sqliteCreateFunction('audit_diff', fn (?string $o, ?string $n): ?string => null, 2);
+
+        $stats = processCourseRepoConversions($this->db, 5, ['finalize_db_factory' => fn (): \PDO => $spy]);
+
+        $this->assertSame(1, $stats['done'], implode('; ', $stats['errors']));
+        // The finalize (job-status) write AND the notification (email-queue) write
+        // went through the INJECTED connection — proven by the SQL it prepared.
+        $preparedSql = implode("\n", $spy->prepared);
+        $this->assertStringContainsString('UPDATE course_repo_conversion_jobs SET status', $preparedSql);
+        $this->assertStringContainsString('INSERT INTO email_queue', $preparedSql);
+        // … and the outcomes landed.
+        $this->assertSame('done', $this->db->query("SELECT status FROM course_repo_conversion_jobs WHERE course_id = 'C1'")->fetchColumn());
+        $this->assertSame('https://github.com/org/test-course', $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn());
+        $this->assertNotFalse($this->db->query("SELECT subject FROM email_queue WHERE recipient_email = 'allan@gov.bc.ca'")->fetchColumn());
     }
 
     /**
