@@ -21,6 +21,8 @@ $folder = trim($_GET['folder'] ?? '');
 $filter = trim($_GET['filter'] ?? '');
 $search = trim($_GET['search'] ?? '');
 $source = trim($_GET['source'] ?? '');
+$dir = trim($_GET['dir'] ?? '');
+$duplicatesOnly = ($_GET['duplicates'] ?? '') === '1';
 
 $conditions = [];
 $params = [];
@@ -50,6 +52,14 @@ if ($source !== '') {
     $conditions[] = 'source = :source';
     $params[':source'] = $source;
 }
+if ($dir !== '') {
+    $conditions[] = 'directory LIKE :dir';
+    $params[':dir'] = $dir . '%';
+}
+if ($duplicatesOnly) {
+    // Mirror files.php — only files with at least one other live (non-trashed) copy.
+    $conditions[] = "EXISTS (SELECT 1 FROM files d WHERE d.name = files.name AND d.size_bytes = files.size_bytes AND d.source = files.source AND d.id <> files.id AND (d.queue_status IS NULL OR d.queue_status != 'completed'))";
+}
 
 $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
@@ -78,6 +88,8 @@ appAuditEvent('content_inventory', null, 'export_csv', [
         'filter' => $filter,
         'search' => $search,
         'source' => $source,
+        'dir' => $dir,
+        'duplicates' => $duplicatesOnly ? '1' : '',
     ],
 ]);
 
