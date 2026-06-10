@@ -14,6 +14,16 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Content inventory: recursive folder navigation.** Drilling into a subfolder now keeps the
+  folder view all the way down — at every depth you see that folder's immediate subfolders
+  (each sized over its whole subtree) and only the files that live directly in it, instead of
+  every descendant file flattened into one list. Breadcrumbs span the full path, and a folder
+  at any depth can be assigned to a course (e.g. `fin_mgmt/courses/fm111_website`). `files.php`
+  becomes the explicit "all files under here" flat view, with breadcrumbs and per-file folder
+  links back into the folder tree. Path matching is case-insensitive (the filesystem is), and
+  the "flag folder" action now flags the folder's whole subtree. Where a folder holds more than
+  200 files directly, the view shows "showing 200 largest of N" with a link to the full,
+  direct-files-only list.
 - **Curriculum Manager dashboard.** A new admin-only page (`/curriculum-manager.php`,
   linked from the **Courses** menu) gives curriculum managers one pane on catalog health.
   A KPI strip plus grouped widgets surface where work and gaps are: active courses missing

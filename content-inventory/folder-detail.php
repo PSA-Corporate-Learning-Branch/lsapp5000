@@ -3,11 +3,15 @@
 /**
  * Content Inventory — Folder Detail
  *
- * Drill-down view showing subdirectories and files within a specific folder.
+ * Recursive folder navigator: at any depth, shows the current folder's immediate
+ * subfolders (sized over their whole subtree) and the files that live directly in it —
+ * never descendant files merged into one flat list. The folder is identified by a
+ * forward-slash relative path beginning at the root folder (e.g. "fin_mgmt/courses/excel").
  */
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_service.php';
 
 requireAuth(false);
 
@@ -15,23 +19,7 @@ $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
 $baseUrl = LEARNING_INVENTORY_BASE_URL;
 $scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
-
-/**
- * Format bytes to human-readable size.
- */
-function formatSizeHuman(int $bytes): string
-{
-    if ($bytes >= 1073741824) {
-        return number_format($bytes / 1073741824, 1) . ' GB';
-    }
-    if ($bytes >= 1048576) {
-        return number_format($bytes / 1048576, 1) . ' MB';
-    }
-    if ($bytes >= 1024) {
-        return number_format($bytes / 1024, 1) . ' KB';
-    }
-    return $bytes . ' B';
-}
+// formatSizeHuman() / folderListing() are provided by content_inventory_service.php
 
 // Source filter
 $source = trim($_GET['source'] ?? '');
@@ -45,132 +33,91 @@ if ($source !== '') {
 }
 $sourceQsAmp = $source !== '' ? '&source=' . urlencode($source) : '';
 
-$path = trim($_GET['path'] ?? '');
-if ($path === '') {
+// Relative path (forward-slash), e.g. "fin_mgmt" or "fin_mgmt/courses/excel".
+$relPath = trim(str_replace('\\', '/', trim($_GET['path'] ?? '')), '/');
+if ($relPath === '') {
     header('Location: ' . $base . '/content-inventory/' . ($source !== '' ? '?source=' . urlencode($source) : ''));
     exit;
 }
 
-// Normalize scan root for matching
-$normalizedRoot = rtrim(str_replace('\\', '/', $scanRoot), '/');
-
-// Build the full directory path pattern for this folder
-// If path is just a root folder name (e.g., "learning"), match on root_folder
-// If path contains slashes, it's a deeper directory path
-$isRootFolder = (strpos($path, '/') === false && strpos($path, '\\') === false);
-
-if ($isRootFolder) {
-    // Top-level folder view — show subdirectories and files
-
-    // Get total stats for this folder
-    $sourceCondition = $source !== '' ? ' AND source = ?' : '';
-    $sourceParams = $source !== '' ? [$path, $source] : [$path];
-
-    $totals = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE root_folder = ?$sourceCondition");
-    $totals->execute($sourceParams);
-    $totals = $totals->fetch();
-
-    if ((int) $totals['files'] === 0) {
-        $page_title = 'Folder Not Found — Content Inventory';
-        include __DIR__ . '/../includes/header.php';
-        echo '<div class="container py-5 text-center">';
-        echo '<h1>Folder Not Found</h1>';
-        echo '<p class="text-body-secondary">No files found for folder <code>' . htmlspecialchars($path) . '</code>.</p>';
-        echo '<a href="' . $base . '/content-inventory/' . ($source !== '' ? '?source=' . htmlspecialchars(urlencode($source)) : '') . '" class="btn btn-primary">Back to Inventory</a>';
-        echo '</div>';
-        include __DIR__ . '/../includes/footer.php';
-        exit;
-    }
-
-    // Derive the directory prefix from actual DB data (handles both dev CSV import and production scan)
-    $sampleDir = $liDb->prepare("SELECT directory FROM files WHERE root_folder = ?$sourceCondition LIMIT 1");
-    $sampleDir->execute($sourceParams);
-    $sampleDirVal = $sampleDir->fetchColumn();
-    // The directory for root-level files will be the prefix itself; for deeper files, strip after root_folder
-    $sep = str_contains($sampleDirVal ?: '', '\\') ? '\\' : '/';
-    $prefixEnd = strpos($sampleDirVal ?: '', $sep . $path . $sep);
-    $dirPrefixBS = $prefixEnd !== false
-        ? substr($sampleDirVal, 0, $prefixEnd + strlen($sep . $path . $sep))
-        : $sampleDirVal . $sep;
-    $prefixLen = strlen($dirPrefixBS);
-    $substrStart = $prefixLen + 1; // SQLite substr is 1-based
-
-    // char(92) = backslash — avoids PDO escaping issues with literal backslash in SQL
-    // Use positional params — named params don't bind reliably in complex SQLite expressions
-    $subdirSourceCondition = $source !== '' ? 'AND source = ?' : '';
-    $subdirsStmt = $liDb->prepare("
-        SELECT
-            CASE
-                WHEN instr(substr(directory, ?), char(92)) > 0
-                THEN substr(directory, ?, instr(substr(directory, ?), char(92)) - 1)
-                ELSE substr(directory, ?)
-            END AS subfolder,
-            COUNT(*) AS file_count,
-            SUM(size_bytes) AS total_size_bytes
-        FROM files
-        WHERE root_folder = ?
-          AND length(directory) > ?
-          $subdirSourceCondition
-        GROUP BY subfolder
-        HAVING subfolder != ''
-        ORDER BY total_size_bytes DESC
-    ");
-    $paramIdx = 1;
-    $subdirsStmt->bindValue($paramIdx++, $substrStart, PDO::PARAM_INT);
-    $subdirsStmt->bindValue($paramIdx++, $substrStart, PDO::PARAM_INT);
-    $subdirsStmt->bindValue($paramIdx++, $substrStart, PDO::PARAM_INT);
-    $subdirsStmt->bindValue($paramIdx++, $substrStart, PDO::PARAM_INT);
-    $subdirsStmt->bindValue($paramIdx++, $path, PDO::PARAM_STR);
-    $subdirsStmt->bindValue($paramIdx++, $prefixLen, PDO::PARAM_INT);
-    if ($source !== '') {
-        $subdirsStmt->bindValue($paramIdx++, $source, PDO::PARAM_STR);
-    }
-    $subdirsStmt->execute();
-    $subdirs = $subdirsStmt->fetchAll();
-
-    // Get files directly in this folder (not in subdirectories)
-    // Match directory = prefix without trailing separator
-    $dirPrefixNoTrail = rtrim($dirPrefixBS, '\\/');
-    $filesStmt = $liDb->prepare("
-        SELECT * FROM files
-        WHERE root_folder = ?
-          AND directory = ?
-          $subdirSourceCondition
-        ORDER BY size_bytes DESC
-        LIMIT 200
-    ");
-    $directFilesParams = [$path, $dirPrefixNoTrail];
-    if ($source !== '') {
-        $directFilesParams[] = $source;
-    }
-    $filesStmt->execute($directFilesParams);
-    $directFiles = $filesStmt->fetchAll();
-
-    // Extension breakdown for this folder
-    $extBreakdown = $liDb->prepare("
-        SELECT extension, COUNT(*) as file_count, SUM(size_bytes) as total_size_bytes
-        FROM files WHERE root_folder = ?$sourceCondition
-        GROUP BY extension ORDER BY total_size_bytes DESC LIMIT 15
-    ");
-    $extBreakdown->execute($sourceParams);
-    $extensions = $extBreakdown->fetchAll();
-
-    // Dead tech count for this folder
-    $deadTech = $liDb->prepare("SELECT COUNT(*) as files, SUM(size_bytes) as bytes FROM files WHERE root_folder = ? AND is_dead_tech = 1$sourceCondition");
-    $deadTech->execute($sourceParams);
-    $deadTech = $deadTech->fetch();
-} else {
-    // Deeper folder — redirect to files.php with folder filter for now
-    header('Location: ' . $base . '/content-inventory/files.php?folder=' . htmlspecialchars(urlencode($path)) . ($source !== '' ? '&source=' . urlencode($source) : ''));
+$listing = folderListing($liDb, $relPath, $source);
+if ($listing === null) {
+    $page_title = 'Folder Not Found — Content Inventory';
+    include __DIR__ . '/../includes/header.php';
+    echo '<div class="container py-5 text-center">';
+    echo '<h1>Folder Not Found</h1>';
+    echo '<p class="text-body-secondary">No files found for folder <code>' . htmlspecialchars($relPath) . '</code>.</p>';
+    echo '<a href="' . $base . '/content-inventory/' . ($source !== '' ? '?source=' . htmlspecialchars(urlencode($source)) : '') . '" class="btn btn-primary">Back to Inventory</a>';
+    echo '</div>';
+    include __DIR__ . '/../includes/footer.php';
     exit;
 }
+
+$relPath     = $listing['rel_path']; // canonical (DB) casing
+$rootFolder  = $listing['root_folder'];
+$segments    = $listing['segments'];
+$currentDir  = $listing['current_dir'];
+$sep         = $listing['sep'];
+$subdirs     = $listing['subdirs'];
+$directFiles = $listing['direct_files'];
+$directTotal = $listing['direct_total'];
+$totalFiles  = $listing['total_files'];
+$totalBytes  = $listing['total_bytes'];
+$folderName  = $segments[count($segments) - 1];
+
+// Subtree predicate shared by the extension / dead-tech rollups.
+$curWithSep = $currentDir . $sep;
+$plen = strlen($curWithSep);
+$subtreeSql = 'root_folder = :root AND (directory = :cur OR substr(directory, 1, :plen) = :curws)'
+    . ($source !== '' ? ' AND source = :source' : '');
+$bindSubtree = static function (PDOStatement $stmt) use ($rootFolder, $currentDir, $plen, $curWithSep, $source): void {
+    $stmt->bindValue(':root', $rootFolder);
+    $stmt->bindValue(':cur', $currentDir);
+    $stmt->bindValue(':plen', $plen, PDO::PARAM_INT);
+    $stmt->bindValue(':curws', $curWithSep);
+    if ($source !== '') {
+        $stmt->bindValue(':source', $source);
+    }
+};
+
+// Extension breakdown (this folder + below)
+$extStmt = $liDb->prepare("SELECT extension, COUNT(*) AS file_count, SUM(size_bytes) AS total_size_bytes
+    FROM files WHERE $subtreeSql GROUP BY extension ORDER BY total_size_bytes DESC LIMIT 15");
+$bindSubtree($extStmt);
+$extStmt->execute();
+$extensions = $extStmt->fetchAll();
+
+// Dead-tech rollup (this folder + below)
+$deadStmt = $liDb->prepare("SELECT COUNT(*) AS files, COALESCE(SUM(size_bytes), 0) AS bytes
+    FROM files WHERE $subtreeSql AND is_dead_tech = 1");
+$bindSubtree($deadStmt);
+$deadStmt->execute();
+$deadTech = $deadStmt->fetch();
+
+// Breadcrumb trail: cumulative relative paths.
+$crumbs = [];
+$cum = '';
+foreach ($segments as $seg) {
+    $cum = $cum === '' ? $seg : $cum . '/' . $seg;
+    $crumbs[] = ['label' => $seg, 'rel' => $cum];
+}
+
+// Link helpers
+$folderUrl = static function (string $rel) use ($base, $sourceQsAmp): string {
+    return $base . '/content-inventory/folder-detail.php?path=' . urlencode($rel) . $sourceQsAmp;
+};
+$filesUnderHereUrl = $base . '/content-inventory/files.php?folder=' . urlencode($rootFolder)
+    . '&dir=' . urlencode($currentDir) . $sourceQsAmp;
+// Direct-files-only flat view (this folder, not its subfolders) — for when the direct list is capped.
+$filesDirectUrl = $base . '/content-inventory/files.php?folder=' . urlencode($rootFolder)
+    . '&dir=' . urlencode($currentDir) . '&dir_exact=1' . $sourceQsAmp;
 
 // Flash message from controller
 $flash = getFlash();
 $flashMessage = $flash['message'] ?? '';
 $flashType = $flash['type'] ?? 'info';
 
-$page_title = htmlspecialchars($path) . ' — Content Inventory';
+$page_title = htmlspecialchars($folderName) . ' — Content Inventory';
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -195,9 +142,9 @@ include __DIR__ . '/../includes/header.php';
             <!-- Folder stats -->
             <h2 class="h6 mb-3">Folder Summary</h2>
             <ul class="list-unstyled small text-body-secondary mb-4">
-                <li class="mb-1"><strong><?= number_format($totals['files']) ?></strong> files</li>
-                <li class="mb-1"><strong><?= formatSizeHuman($totals['bytes']) ?></strong> total size</li>
-                <li class="mb-1"><strong><?= count($subdirs) ?></strong> subdirectories</li>
+                <li class="mb-1"><strong><?= number_format($totalFiles) ?></strong> files (incl. subfolders)</li>
+                <li class="mb-1"><strong><?= formatSizeHuman($totalBytes) ?></strong> total size</li>
+                <li class="mb-1"><strong><?= count($subdirs) ?></strong> subfolders</li>
                 <?php if ($deadTech['files'] > 0) : ?>
                 <li class="mb-1">
                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= number_format($deadTech['files']) ?> dead tech files</span>
@@ -213,7 +160,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php foreach ($extensions as $ext) : ?>
                 <li class="d-flex justify-content-between mb-1">
                     <span>
-                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&amp;extension=<?= urlencode($ext['extension']) ?><?= htmlspecialchars($sourceQsAmp) ?>" class="text-decoration-none">
+                        <a href="<?= htmlspecialchars($filesUnderHereUrl) ?>&amp;extension=<?= urlencode($ext['extension']) ?>" class="text-decoration-none">
                             <code><?= htmlspecialchars($ext['extension'] ?: '(none)') ?></code>
                         </a>
                         <span class="text-body-secondary">(<?= $ext['file_count'] ?>)</span>
@@ -240,12 +187,21 @@ include __DIR__ . '/../includes/header.php';
                         <nav aria-label="Breadcrumb">
                             <ol class="breadcrumb mb-1">
                                 <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/<?= $source !== '' ? '?source=' . htmlspecialchars(urlencode($source)) : '' ?>">Inventory</a></li>
-                                <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($path) ?></li>
+                                <?php foreach ($crumbs as $i => $bc) :
+                                    $isLast = ($i === count($crumbs) - 1); ?>
+                                <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>"<?= $isLast ? ' aria-current="page"' : '' ?>>
+                                    <?php if (!$isLast) :
+                                        ?><a href="<?= htmlspecialchars($folderUrl($bc['rel'])) ?>"><?= htmlspecialchars($bc['label']) ?></a><?php
+                                    else :
+                                        ?><?= htmlspecialchars($bc['label']) ?><?php
+                                    endif; ?>
+                                </li>
+                                <?php endforeach; ?>
                             </ol>
                         </nav>
-                        <h1 class="mb-0"><i class="bi bi-folder me-2" aria-hidden="true"></i><?= htmlspecialchars($path) ?></h1>
+                        <h1 class="mb-0"><i class="bi bi-folder me-2" aria-hidden="true"></i><?= htmlspecialchars($folderName) ?></h1>
                         <p class="text-body-secondary mb-0 mt-1">
-                            <?= number_format($totals['files']) ?> files &middot; <?= formatSizeHuman($totals['bytes']) ?>
+                            <?= number_format($totalFiles) ?> files (incl. subfolders) &middot; <?= formatSizeHuman($totalBytes) ?>
                         </p>
                     </div>
                 </div>
@@ -259,21 +215,23 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Course content folder -->
             <?php
-            $assignFolder = $path;
+            $assignFolder = $relPath;
             $assignReturnUrl = $_SERVER['REQUEST_URI'];
             include __DIR__ . '/includes/course_assign_card.php';
             ?>
 
-            <!-- Flag entire folder -->
+            <!-- Flag this folder (and everything under it) -->
             <form method="post" action="<?= $base ?>/content-inventory/controller.php" class="card mt-3">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="flag_folder">
-                <input type="hidden" name="folder_paths[]" value="<?= htmlspecialchars($path) ?>">
+                <input type="hidden" name="flag_root" value="<?= htmlspecialchars($rootFolder) ?>">
+                <input type="hidden" name="flag_dir" value="<?= htmlspecialchars($currentDir) ?>">
+                <input type="hidden" name="flag_label" value="<?= htmlspecialchars($relPath) ?>">
                 <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">
                 <input type="hidden" name="return_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
-                <div class="card-body d-flex align-items-center gap-3">
+                <div class="card-body d-flex align-items-center gap-3 flex-wrap">
                     <i class="bi bi-folder-x text-danger fs-5" aria-hidden="true"></i>
-                    <span>Flag all <strong><?= number_format($totals['files']) ?> files</strong> (<?= formatSizeHuman($totals['bytes']) ?>) in <strong><?= htmlspecialchars($path) ?></strong> for deletion</span>
+                    <span>Flag all <strong><?= number_format($totalFiles) ?> files</strong> (<?= formatSizeHuman($totalBytes) ?>) in <strong><?= htmlspecialchars($folderName) ?></strong> and its subfolders for deletion</span>
                     <label for="folder-reason" class="form-label mb-0 text-nowrap fw-semibold ms-auto">Reason:</label>
                     <input type="text" id="folder-reason" name="reason" class="form-control form-control-sm" style="max-width: 300px;"
                            placeholder="e.g., Obsolete test folder">
@@ -283,11 +241,11 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </form>
 
-            <!-- Subdirectories -->
+            <!-- Subfolders -->
             <?php if (!empty($subdirs)) : ?>
             <div class="card mt-3">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Subdirectories (<?= count($subdirs) ?>)</h2>
+                    <h2 class="h5 mb-0">Subfolders (<?= count($subdirs) ?>)</h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -308,8 +266,8 @@ include __DIR__ . '/../includes/header.php';
                                     ?>
                                 <tr>
                                     <td class="ps-3">
-                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?>&amp;dir=<?= htmlspecialchars(urlencode($dirPrefixBS . $sub['subfolder'])) ?><?= htmlspecialchars($sourceQsAmp) ?>" class="text-decoration-none">
-                                            <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['subfolder']) ?>
+                                        <a href="<?= htmlspecialchars($folderUrl($relPath . '/' . $sub['name'])) ?>" class="text-decoration-none">
+                                            <i class="bi bi-folder me-1" aria-hidden="true"></i><?= htmlspecialchars($sub['name']) ?>
                                         </a>
                                     </td>
                                     <td class="text-end"><?= number_format($sub['file_count']) ?></td>
@@ -326,7 +284,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <!-- Direct files in this folder -->
+            <!-- Files directly in this folder -->
             <?php if (!empty($directFiles)) : ?>
             <form method="post" action="<?= $base ?>/content-inventory/controller.php">
                 <?= csrfField() ?>
@@ -336,7 +294,13 @@ include __DIR__ . '/../includes/header.php';
 
             <div class="card mt-3">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Files in Root (<?= count($directFiles) ?>)</h2>
+                    <h2 class="h5 mb-0">Files in this folder
+                        <?php if ($directTotal > count($directFiles)) : ?>
+                            <span class="fw-normal fs-6 text-body-secondary">(showing <?= count($directFiles) ?> largest of <?= number_format($directTotal) ?>)</span>
+                        <?php else : ?>
+                            (<?= count($directFiles) ?>)
+                        <?php endif; ?>
+                    </h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -384,6 +348,12 @@ include __DIR__ . '/../includes/header.php';
                         </table>
                     </div>
                 </div>
+                <?php if ($directTotal > count($directFiles)) : ?>
+                <div class="card-footer small text-body-secondary">
+                    Showing the <?= count($directFiles) ?> largest of <?= number_format($directTotal) ?> files directly in this folder.
+                    <a href="<?= htmlspecialchars($filesDirectUrl) ?>">View all <?= number_format($directTotal) ?> files in this folder &rarr;</a>
+                </div>
+                <?php endif; ?>
                 <div class="card-footer d-flex align-items-center gap-3">
                     <label for="file-reason" class="form-label mb-0 text-nowrap fw-semibold">Reason:</label>
                     <input type="text" id="file-reason" name="reason" class="form-control form-control-sm"
@@ -396,10 +366,10 @@ include __DIR__ . '/../includes/header.php';
             </form>
             <?php endif; ?>
 
-            <!-- Link to full file list -->
+            <!-- Link to the flat file list under here -->
             <div class="mt-3 text-center">
-                <a href="<?= $base ?>/content-inventory/files.php?folder=<?= htmlspecialchars(urlencode($path)) ?><?= htmlspecialchars($sourceQsAmp) ?>" class="btn btn-outline-primary">
-                    <i class="bi bi-list me-1" aria-hidden="true"></i> View all <?= number_format($totals['files']) ?> files in <?= htmlspecialchars($path) ?>
+                <a href="<?= htmlspecialchars($filesUnderHereUrl) ?>" class="btn btn-outline-primary">
+                    <i class="bi bi-list me-1" aria-hidden="true"></i> View all <?= number_format($totalFiles) ?> files under <?= htmlspecialchars($folderName) ?>
                 </a>
             </div>
         </div>

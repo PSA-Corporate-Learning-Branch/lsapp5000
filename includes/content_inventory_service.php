@@ -54,6 +54,198 @@ if (!function_exists('fileToUrl')) {
 }
 
 /**
+ * Convert a stored full directory path to a forward-slash relative path that begins at the
+ * root folder, e.g. ("E:\\..\\Learning\\fin\\courses\\excel", "fin") => "fin/courses/excel".
+ * Matches on the exact root-folder path segment, so a sibling like "finance" can't confuse it.
+ */
+function directoryToRelPath(string $directory, string $rootFolder): string
+{
+    $segments = explode('/', str_replace('\\', '/', $directory));
+    // Case-insensitive match (the filesystem is), but keep the directory's own casing in the result.
+    $idx = false;
+    foreach ($segments as $i => $seg) {
+        if (strcasecmp($seg, $rootFolder) === 0) {
+            $idx = $i;
+            break;
+        }
+    }
+    if ($idx === false) {
+        return $rootFolder;
+    }
+    return implode('/', array_slice($segments, (int) $idx));
+}
+
+/**
+ * Recursive folder listing for the content inventory. Given a forward-slash relative path
+ * (e.g. "fin/courses/excel") it returns that folder's IMMEDIATE subfolders (each sized over
+ * its whole subtree) and only the files that live DIRECTLY in it — never descendant files
+ * merged into one flat list. Returns null when the folder has no files (does not exist).
+ *
+ * @param PDO    $db
+ * @param string $relPath forward-slash path beginning at the root folder
+ * @param string $source  optional content source ('' = any)
+ * @return array{
+ *     rel_path: string, root_folder: string, segments: list<string>, current_dir: string,
+ *     sep: string, subdirs: list<array{name: string, file_count: int, total_size_bytes: int}>,
+ *     direct_files: list<array<string,mixed>>, direct_total: int, total_files: int, total_bytes: int
+ * }|null
+ */
+function folderListing(PDO $db, string $relPath, string $source = ''): ?array
+{
+    $relPath = trim(str_replace('\\', '/', $relPath), '/');
+    if ($relPath === '') {
+        return null;
+    }
+    $segments = explode('/', $relPath);
+    $rootFolder = $segments[0];
+    $sourceCond = $source !== '' ? ' AND source = :source' : '';
+
+    // Sample a directory to derive the full native path + canonical casing. The underlying
+    // filesystem is case-insensitive, so match the root folder case-insensitively and adopt the
+    // DB's casing for the (indexed) exact-match queries below.
+    $sampleStmt = $db->prepare("SELECT root_folder, directory FROM files WHERE lower(root_folder) = :rootl$sourceCond LIMIT 1");
+    $sampleStmt->bindValue(':rootl', strtolower($rootFolder));
+    if ($source !== '') {
+        $sampleStmt->bindValue(':source', $source);
+    }
+    $sampleStmt->execute();
+    $sampleRow = $sampleStmt->fetch();
+    if ($sampleRow === false) {
+        return null;
+    }
+    $rootFolder = (string) $sampleRow['root_folder'];
+    $sample = (string) $sampleRow['directory'];
+
+    $sep = str_contains($sample, '\\') ? '\\' : '/';
+    $marker = $sep . $rootFolder;
+    $pos = stripos($sample, $marker);
+    $rootPrefixIncl = $pos === false ? $sample : substr($sample, 0, $pos + strlen($marker));
+    $deeper = array_slice($segments, 1);
+    $currentDir = $rootPrefixIncl . ($deeper !== [] ? $sep . implode($sep, $deeper) : '');
+
+    $curWithSep = $currentDir . $sep;
+    $plen = strlen($curWithSep);
+
+    // Resolve the real DB-cased directory for this level case-insensitively, which also confirms
+    // the folder exists. Lets a legacy_content_folder typed with different casing still resolve.
+    $canonStmt = $db->prepare(
+        "SELECT directory FROM files
+         WHERE root_folder = :root AND (lower(directory) = :curl OR lower(substr(directory, 1, :plen)) = :curwsl)$sourceCond
+         LIMIT 1"
+    );
+    $canonStmt->bindValue(':root', $rootFolder);
+    $canonStmt->bindValue(':curl', strtolower($currentDir));
+    $canonStmt->bindValue(':plen', $plen, PDO::PARAM_INT);
+    $canonStmt->bindValue(':curwsl', strtolower($curWithSep));
+    if ($source !== '') {
+        $canonStmt->bindValue(':source', $source);
+    }
+    $canonStmt->execute();
+    $canon = $canonStmt->fetchColumn();
+    if ($canon === false) {
+        return null;
+    }
+    $currentDir = substr((string) $canon, 0, strlen($currentDir));
+    $curWithSep = $currentDir . $sep;
+
+    // Re-derive the relative path/segments from the canonical directory so breadcrumbs and links
+    // show the real DB casing even if the inbound path used different casing.
+    $relPath = directoryToRelPath($currentDir, $rootFolder);
+    $segments = explode('/', $relPath);
+
+    // Totals for this folder AND everything below it.
+    $totalsStmt = $db->prepare(
+        "SELECT COUNT(*) AS files, COALESCE(SUM(size_bytes), 0) AS bytes
+         FROM files
+         WHERE root_folder = :root AND (directory = :cur OR substr(directory, 1, :plen) = :curws)$sourceCond"
+    );
+    $totalsStmt->bindValue(':root', $rootFolder);
+    $totalsStmt->bindValue(':cur', $currentDir);
+    $totalsStmt->bindValue(':plen', $plen, PDO::PARAM_INT);
+    $totalsStmt->bindValue(':curws', $curWithSep);
+    if ($source !== '') {
+        $totalsStmt->bindValue(':source', $source);
+    }
+    $totalsStmt->execute();
+    $totals = $totalsStmt->fetch();
+    if ((int) $totals['files'] === 0) {
+        return null;
+    }
+
+    // Immediate subfolders — the first path segment below currentDir, summed over the subtree.
+    // substr-prefix equality (not LIKE) so '_' in folder names isn't treated as a wildcard.
+    // NB: alias must NOT be "name" — that collides with the files.name column and SQLite would
+    // GROUP BY the filename instead of the subfolder.
+    $subStmt = $db->prepare(
+        "SELECT
+            CASE
+                WHEN instr(substr(directory, :start), :sepc) > 0
+                THEN substr(directory, :start, instr(substr(directory, :start), :sepc) - 1)
+                ELSE substr(directory, :start)
+            END AS subfolder,
+            COUNT(*) AS file_count,
+            SUM(size_bytes) AS total_size_bytes
+         FROM files
+         WHERE root_folder = :root AND substr(directory, 1, :plen) = :curws$sourceCond
+         GROUP BY subfolder
+         HAVING subfolder != ''
+         ORDER BY total_size_bytes DESC"
+    );
+    $subStmt->bindValue(':start', $plen + 1, PDO::PARAM_INT);
+    $subStmt->bindValue(':sepc', $sep);
+    $subStmt->bindValue(':root', $rootFolder);
+    $subStmt->bindValue(':plen', $plen, PDO::PARAM_INT);
+    $subStmt->bindValue(':curws', $curWithSep);
+    if ($source !== '') {
+        $subStmt->bindValue(':source', $source);
+    }
+    $subStmt->execute();
+    $subdirs = array_map(static fn (array $row): array => [
+        'name' => (string) $row['subfolder'],
+        'file_count' => (int) $row['file_count'],
+        'total_size_bytes' => (int) $row['total_size_bytes'],
+    ], $subStmt->fetchAll());
+
+    // Files that live DIRECTLY in this folder (biggest first).
+    $filesStmt = $db->prepare(
+        "SELECT * FROM files
+         WHERE root_folder = :root AND directory = :cur$sourceCond
+         ORDER BY size_bytes DESC
+         LIMIT 200"
+    );
+    $filesStmt->bindValue(':root', $rootFolder);
+    $filesStmt->bindValue(':cur', $currentDir);
+    if ($source !== '') {
+        $filesStmt->bindValue(':source', $source);
+    }
+    $filesStmt->execute();
+    $directFiles = $filesStmt->fetchAll();
+
+    // True count of files directly in this folder (the list above is capped at 200).
+    $directCountStmt = $db->prepare("SELECT COUNT(*) FROM files WHERE root_folder = :root AND directory = :cur$sourceCond");
+    $directCountStmt->bindValue(':root', $rootFolder);
+    $directCountStmt->bindValue(':cur', $currentDir);
+    if ($source !== '') {
+        $directCountStmt->bindValue(':source', $source);
+    }
+    $directCountStmt->execute();
+    $directTotal = (int) $directCountStmt->fetchColumn();
+
+    return [
+        'rel_path' => $relPath,
+        'root_folder' => $rootFolder,
+        'segments' => $segments,
+        'current_dir' => $currentDir,
+        'sep' => $sep,
+        'subdirs' => $subdirs,
+        'direct_files' => $directFiles,
+        'direct_total' => $directTotal,
+        'total_files' => (int) $totals['files'],
+        'total_bytes' => (int) $totals['bytes'],
+    ];
+}
+
+/**
  * Stable map key for a duplicate group, used by duplicateCountsForFiles() and its
  * callers to look up a file's copy count without re-deriving the composite key.
  */

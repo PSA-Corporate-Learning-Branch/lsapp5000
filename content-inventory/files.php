@@ -37,6 +37,7 @@ $folder = trim($_GET['folder'] ?? '');
 $filter = trim($_GET['filter'] ?? ''); // 'junk' or 'dead_tech'
 $search = trim($_GET['search'] ?? '');
 $dir = trim($_GET['dir'] ?? ''); // full directory prefix filter (Windows path)
+$dirExact = ($_GET['dir_exact'] ?? '') === '1'; // match this directory exactly (direct files only)
 $duplicatesOnly = ($_GET['duplicates'] ?? '') === '1'; // restrict to files that have duplicates
 $sort = $_GET['sort'] ?? 'size_desc';
 $page = max(1, (int)($_GET['page'] ?? 1));
@@ -78,7 +79,11 @@ if ($search !== '') {
     $conditions[] = 'f.name LIKE :search';
     $params[':search'] = '%' . $search . '%';
 }
-if ($dir !== '') {
+if ($dir !== '' && $dirExact) {
+    // Direct files of exactly this directory (no descendants).
+    $conditions[] = 'f.directory = :dir';
+    $params[':dir'] = $dir;
+} elseif ($dir !== '') {
     // Match files whose directory starts with this prefix (supports any depth)
     $conditions[] = 'f.directory LIKE :dir';
     $params[':dir'] = $dir . '%';
@@ -139,44 +144,23 @@ $flashType = $flash['type'] ?? 'info';
 // (and optionally a deeper dir) render the same breadcrumb trail + folder title rather
 // than a context-free "Browse Files" screen. Each crumb carries a ready-built URL; the
 // last crumb is rendered as the active (unlinked) page.
+// Each folder crumb links into the recursive folder view (folder-detail.php); the flat file
+// list itself is the final, active crumb. The path is the directory relative to the root
+// folder (e.g. "fin_mgmt/courses/excel_advanced").
 $crumbs = [];
 if ($folder !== '') {
-    $crumbs[] = [
-        'label' => $folder,
-        'url' => $base . '/content-inventory/folder-detail.php?path=' . urlencode($folder)
-            . ($source !== '' ? '&source=' . urlencode($source) : ''),
-    ];
-
-    if ($dir !== '') {
-        // Walk the segments of $dir that fall *after* the root folder, rebuilding the
-        // original (backslash) path prefix by cumulative length so repeated folder
-        // names can't be mismatched.
-        $origDir = rtrim($dir, '\\/');
-        $normDir = str_replace('\\', '/', $origDir);
-        $marker = '/' . $folder . '/';
-        // Case-sensitive, matching how folder-detail.php derives the dir= prefix it links here.
-        $markerPos = strpos($normDir, $marker);
-        if ($markerPos !== false) {
-            $cursor = $markerPos + strlen($marker);
-            $rel = substr($normDir, $cursor);
-            if ($rel !== '') {
-                foreach (explode('/', $rel) as $segment) {
-                    if ($segment === '') {
-                        $cursor += 1;
-                        continue;
-                    }
-                    $segEnd = $cursor + strlen($segment);
-                    $prefix = substr($origDir, 0, $segEnd);
-                    $crumbs[] = [
-                        'label' => $segment,
-                        'url' => $base . '/content-inventory/files.php?folder=' . urlencode($folder)
-                            . '&dir=' . urlencode($prefix)
-                            . ($source !== '' ? '&source=' . urlencode($source) : ''),
-                    ];
-                    $cursor = $segEnd + 1;
-                }
-            }
+    $relForCrumbs = $dir !== '' ? directoryToRelPath($dir, $folder) : $folder;
+    $cum = '';
+    foreach (explode('/', $relForCrumbs) as $segment) {
+        if ($segment === '') {
+            continue;
         }
+        $cum = $cum === '' ? $segment : $cum . '/' . $segment;
+        $crumbs[] = [
+            'label' => $segment,
+            'url' => $base . '/content-inventory/folder-detail.php?path=' . urlencode($cum)
+                . ($source !== '' ? '&source=' . urlencode($source) : ''),
+        ];
     }
 }
 $folderContext = $crumbs !== [];
@@ -340,19 +324,10 @@ include __DIR__ . '/../includes/header.php';
                             <nav aria-label="Breadcrumb">
                                 <ol class="breadcrumb mb-1">
                                     <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>">Inventory</a></li>
-                                    <?php foreach ($crumbs as $i => $bc) :
-                                        $isLast = ($i === count($crumbs) - 1); ?>
-                                    <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>"<?= $isLast ? ' aria-current="page"' : '' ?>>
-                                        <?php if (!$isLast) :
-                                            ?><a href="<?= htmlspecialchars($bc['url']) ?>"><?= htmlspecialchars($bc['label']) ?></a><?php
-                                        else :
-                                            ?><?= htmlspecialchars($bc['label']) ?><?php
-                                        endif; ?>
-                                    </li>
+                                    <?php foreach ($crumbs as $bc) : ?>
+                                    <li class="breadcrumb-item"><a href="<?= htmlspecialchars($bc['url']) ?>"><?= htmlspecialchars($bc['label']) ?></a></li>
                                     <?php endforeach; ?>
-                                    <?php if (!$folderContext) : ?>
-                                    <li class="breadcrumb-item active" aria-current="page">Browse files</li>
-                                    <?php endif; ?>
+                                    <li class="breadcrumb-item active" aria-current="page"><?= $folderContext ? 'Files' : 'Browse files' ?></li>
                                 </ol>
                             </nav>
                             <h1 class="mb-2">
@@ -460,8 +435,10 @@ include __DIR__ . '/../includes/header.php';
                                         <br><code class="small text-body-secondary"><?= htmlspecialchars($file['extension']) ?></code>
                                     </td>
                                     <td class="small">
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>" class="text-decoration-none text-body-secondary">
-                                            <?= htmlspecialchars($file['root_folder']) ?>
+                                        <?php $fileRel = directoryToRelPath($file['directory'], $file['root_folder']); ?>
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($fileRel) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>"
+                                           class="text-decoration-none text-body-secondary" title="<?= htmlspecialchars($file['directory']) ?>">
+                                            <?= htmlspecialchars($fileRel) ?>
                                         </a>
                                     </td>
                                     <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>
