@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Content inventory: duplicate-file detection + folder-aware browsing.** The file
+  browser (`/content-inventory/files.php`) now continues the folder drill-down it was
+  reached from — matching breadcrumb, folder title, and a *Folder overview* link —
+  instead of dropping into a context-free list. Every file shows a **Copies** badge
+  when byte-identical siblings exist (same name + exact size), and a new **Duplicates**
+  report (`/content-inventory/duplicates.php`, in the sidebar) ranks duplicate groups by
+  reclaimable space — the boilerplate copied into every published course (`captivate.css`,
+  `img_trans.gif`, `slides.min.js`, …) — with a per-group locations view that flags
+  redundant copies into the existing deletion queue. Detection keys on
+  `(source, name, size_bytes)` (there is no content hash); already-trashed copies are
+  excluded so reclaimable totals stay honest. Backed by a new `idx_files_dup` index
+  (migration `tools/migrate_content_inventory_duplicate_index.php`).
 - **Course models.** Courses now carry a delivery *model* — `catalog`, `simple`,
   `advanced`, `cohort`, or `resource` — from a new data-driven `course_models`
   lookup, managed by admins at `/course_models_admin.php` (add / edit /
@@ -50,6 +62,10 @@ history and closed PRs.
   rows no longer abort the import. (#175)
 
 ### Fixed
+- **Content inventory dashboard no longer times out on large datasets.** The dashboard
+  built its summary cards with six separate full-table scans, which could exceed the
+  30-second execution limit on the full ~318k-row inventory under load. They are now a
+  single conditional-aggregation pass over one scan (identical numbers).
 - **Course repo scaffolding is recoverable after a lock-induced partial.** When a
   scaffold created the GitHub repo but the final course-link write lost a database
   lock race (leaving an orphan repo), retrying used to fail with "a repository …
