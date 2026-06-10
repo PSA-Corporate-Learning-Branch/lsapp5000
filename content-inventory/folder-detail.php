@@ -257,6 +257,13 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
 
+            <!-- Course content folder -->
+            <?php
+            $assignFolder = $path;
+            $assignReturnUrl = $_SERVER['REQUEST_URI'];
+            include __DIR__ . '/includes/course_assign_card.php';
+            ?>
+
             <!-- Flag entire folder -->
             <form method="post" action="<?= $base ?>/content-inventory/controller.php" class="card mt-3">
                 <?= csrfField() ?>

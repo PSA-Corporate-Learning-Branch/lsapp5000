@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Content inventory: assign a folder to a course.** From any root-folder view
+  (`/content-inventory/folder-detail.php` and the folder-scoped file browser), an admin
+  can link the folder to a course — a **Course content folder** card lists active courses
+  that don't yet have a content folder and writes the chosen one's
+  `legacy_content_folder` / `legacy_content_source` (the inverse of the existing
+  course→folder panel on `course.php`). It also surfaces any course already claiming the
+  folder name (across both sources, each tagged) so assignments can't hide or silently
+  duplicate. The card is a shared component; assign/unassign post through the existing
+  content-inventory controller (admin-gated, CSRF-protected, audited).
 - **Content inventory: duplicate-file detection + folder-aware browsing.** The file
   browser (`/content-inventory/files.php`) now continues the folder drill-down it was
   reached from — matching breadcrumb, folder title, and a *Folder overview* link —

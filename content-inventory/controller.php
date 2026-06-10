@@ -5,6 +5,7 @@
  *
  * Handles all POST actions for the deletion queue pipeline:
  * flag_files, flag_folder, approve, reject, approve_batch, reject_batch.
+ * Also handles assigning a folder to a course: assign_course, unassign_course.
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -314,6 +315,26 @@ switch ($action) {
 
         setFlash("Rejected batch $batchId ($count file" . ($count !== 1 ? 's' : '') . ").", 'info');
         $returnUrl = $base . '/content-inventory/queue.php' . $sourceQs;
+        break;
+
+    case 'assign_course':
+        if (!isAdmin()) {
+            setFlash('Only admins can assign content folders to courses.', 'warning');
+            break;
+        }
+        require_once __DIR__ . '/../includes/course_service.php';
+        $assignResult = assignLegacyContentFolder($db, trim($_POST['course_id'] ?? ''), trim($_POST['path'] ?? ''), trim($_POST['source'] ?? ''), $user);
+        setFlash($assignResult['message'], $assignResult['type']);
+        break;
+
+    case 'unassign_course':
+        if (!isAdmin()) {
+            setFlash('Only admins can assign content folders to courses.', 'warning');
+            break;
+        }
+        require_once __DIR__ . '/../includes/course_service.php';
+        $unassignResult = unassignLegacyContentFolder($db, trim($_POST['course_id'] ?? ''), $user);
+        setFlash($unassignResult['message'], $unassignResult['type']);
         break;
 
     default:
