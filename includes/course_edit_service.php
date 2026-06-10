@@ -41,10 +41,17 @@ function validateCourseForm(array $data): array
  * @param array $data Associative array of course fields (already sanitized)
  * @param string|null $courseId Existing course ID for update, null for create
  * @param string $modifiedBy IDIR of the user saving
+ * @param string|null $publishBaseDir COURSES_PUBLISH_DIR override (tests)
  * @return string The course ID (existing or newly generated)
  */
-function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy): string
+function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy, ?string $publishBaseDir = null): string
 {
+    $repositoryUrl = $data['repository_url'] ?: null;
+    // A publish target only means something while there is a repo to publish.
+    $publishTarget = $repositoryUrl !== null && in_array($data['repo_publish_target'] ?? '', ['private', 'public'], true)
+        ? $data['repo_publish_target']
+        : null;
+
     $params = [
         ':course_name' => $data['course_name'],
         ':course_short' => $data['course_short'],
@@ -65,8 +72,8 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':end_time' => $data['end_time'] ?: null,
         ':hub_published' => !empty($data['hub_include']) ? 1 : 0,
         ':registration_link' => $data['registration_link'] ?: null,
-        ':repository_url' => $data['repository_url'] ?: null,
-        ':repo_publish_target' => in_array($data['repo_publish_target'] ?? '', ['private', 'public'], true) ? $data['repo_publish_target'] : null,
+        ':repository_url' => $repositoryUrl,
+        ':repo_publish_target' => $publishTarget,
         ':legacy_content_folder' => $data['legacy_content_folder'] ?: null,
         ':legacy_content_source' => $data['legacy_content_source'] ?? 'learning',
         ':hub_expires_at' => $data['hub_expiration_date'] ?: null,
@@ -81,6 +88,17 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
         ':course_model' => $data['course_model'] ?? 'catalog',
         ':is_moodle' => !empty($data['is_moodle']) ? 1 : 0,
     ];
+
+    // Snapshot the publish-relevant fields before an update so the deployed
+    // course-site folders can be reconciled after the save (moved on a side
+    // switch, removed on unpublish or repo change).
+    $oldPublishState = null;
+    if ($courseId) {
+        $prev = $db->prepare("SELECT repository_url, repo_publish_target FROM courses WHERE course_id = ?");
+        $prev->execute([$courseId]);
+        $oldPublishState = $prev->fetch(PDO::FETCH_ASSOC) ?: null;
+        $prev->closeCursor();
+    }
 
     $db->beginTransaction();
 
@@ -158,5 +176,24 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy)
     }
 
     $db->commit();
+
+    // After the row is committed, bring the deployed course-site folders in
+    // step with the new state. Loaded lazily so saves that don't touch the
+    // publish fields never pay for it.
+    if ($oldPublishState !== null
+        && (($oldPublishState['repository_url'] ?? null) !== $repositoryUrl
+            || ($oldPublishState['repo_publish_target'] ?? null) !== $publishTarget)) {
+        require_once __DIR__ . '/course_publish_service.php';
+        reconcileCoursePublishTransition(
+            $db,
+            $courseId,
+            $oldPublishState['repository_url'] ?? null,
+            $oldPublishState['repo_publish_target'] ?? null,
+            $repositoryUrl,
+            $publishTarget,
+            $publishBaseDir
+        );
+    }
+
     return $courseId;
 }
