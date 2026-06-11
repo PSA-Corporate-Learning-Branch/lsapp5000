@@ -47,6 +47,11 @@ function getDatabaseSchema(PDO $db): array
  * Uses SQLite's URI filename with ?mode=ro to enforce read-only at the engine level.
  * Falls back to PRAGMA query_only if URI mode is not supported.
  *
+ * When present, the surveys and content inventory databases are attached
+ * read-only as schemas `surveys` and `ci`, so saved queries can join across
+ * them (e.g. surveys.responses, ci.files). Unqualified table names always
+ * resolve to the main database first.
+ *
  * @return PDO
  */
 function getReadOnlyDb(): PDO
@@ -60,6 +65,17 @@ function getReadOnlyDb(): PDO
 
         try {
             $roDb = new PDO('sqlite:file:' . $dbPath . '?mode=ro');
+            // Attach secondary databases read-only so saved queries can join
+            // across them (mode=ro would throw on a missing file, so guard).
+            $attachable = [
+                'surveys' => SURVEYS_DB_PATH,
+                'ci' => CONTENT_INVENTORY_DB_PATH,
+            ];
+            foreach ($attachable as $alias => $attachPath) {
+                if (is_file($attachPath)) {
+                    $roDb->exec("ATTACH DATABASE 'file:" . $attachPath . "?mode=ro' AS " . $alias);
+                }
+            }
         } catch (PDOException $e) {
             // Fallback: open normally and set query_only pragma
             $roDb = new PDO('sqlite:' . $dbPath);
