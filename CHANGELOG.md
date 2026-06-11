@@ -14,6 +14,14 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Saved queries: join across the surveys and content inventory databases.** The
+  read-only query runner now attaches `surveys.db` and `content_inventory.db`
+  (when present) as the `surveys` and `ci` schemas, so saved queries can join
+  survey responses or inventory files against live course and class data — e.g.
+  `JOIN classes cl ON cl.item_code = r.class_code` for per-class survey response
+  rates. Both attaches are engine-enforced read-only; user-supplied `ATTACH`
+  remains blocked by the validator. Attached tables don't yet appear in the
+  schema browser sidebar.
 - **Content inventory: recursive folder navigation.** Drilling into a subfolder now keeps the
   folder view all the way down — at every depth you see that folder's immediate subfolders
   (each sized over its whole subtree) and only the files that live directly in it, instead of
