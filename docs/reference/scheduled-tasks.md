@@ -104,9 +104,15 @@ scheduled_tasks (
 | `content_inventory_trash` | `0 3 * * *` | Windows | Move approved deletions to trash staging folder |
 | `content_inventory_purge` | `0 4 * * 0` | Windows | Permanently delete files in trash 30+ days |
 | `sqlite_backup` | `15 1 * * *` | Any | Create verified SQLite backups with retention pruning |
-| `sqlite_backup_health` | `20 * * * *` | Any | Alert if backup health is stale or failed |
+| `sqlite_backup_health` | `0 20 * * *` | Any | Alert if backup health is stale or failed |
 | `leave_digest` | `0 7 * * 1` | Any | Send weekly leave digest email |
 | `daily_notification_digest` | `* * * * *` | Any | Run every minute; bundles opted-in notifications into one email per person when the clock matches the configured `digest_send_time` |
+| `page_feedback_push` | `*/5 * * * *` | Any | Push local feedback changes to GitHub Issues |
+| `page_feedback_pull` | `*/15 * * * *` | Any | Pull linked GitHub issue state into LSApp |
+| `page_feedback_repair` | `0 */2 * * *` | Any | Retry failed page-feedback sync work |
+| `page_feedback_auto_close` | `* * * * *` | Any | Apply the configured feedback-window close time |
+| `open_access_publish` | `*/30 * * * *` | Any | Rebuild code-gated open-access pages |
+| `course_repo_conversion` | `* * * * *` | Any | Process legacy-folder conversions and repo scaffolds |
 
 ---
 
@@ -286,7 +292,7 @@ Backups are stored under `storage/backups/sqlite/` by database and period (`dail
 
 **Key:** `sqlite_backup_health`
 **Script:** `tools/sqlite-backup-health.php`
-**Default schedule:** Hourly at 20 minutes past (`20 * * * *`)
+**Default schedule:** Daily at 8pm (`0 20 * * *`)
 
 Checks `storage/backups/sqlite/backup-status.json` and alerts active superusers through CHES if the most recent backup run failed or if no successful verified backup has completed within the configured threshold (`SQLITE_BACKUP_ALERT_AFTER_HOURS`, default 25). Repeated alerts for the same condition are de-duplicated to avoid hourly spam.
 
@@ -316,6 +322,21 @@ Bundles pending `notification_digest_items` into one bundled email per opted-in 
 **Options:** `--date=YYYY-MM-DD`, `--dry-run`, `--force` (bypass the time gate — used by the Run Now button on `/settings/email-notifications.php?tab=digest`)
 **Database:** `course_management.db` (`notification_digest_items`, `email_queue`, `email_log`)
 **Settings UI:** `/settings/email-notifications.php?tab=digest` (super only)
+
+---
+
+### Feedback and Publishing Tasks
+
+| Key | Script | Behavior |
+|-----|--------|----------|
+| `page_feedback_push` | `tools/page-feedback-push.php` | Pushes new and changed LSApp threads, comments, attachments, and relationships to GitHub Issues |
+| `page_feedback_pull` | `tools/page-feedback-pull.php` | Pulls issue status and comments back into linked LSApp threads |
+| `page_feedback_repair` | `tools/page-feedback-repair.php` | Retries failed or inconsistent feedback synchronization |
+| `page_feedback_auto_close` | `tools/page-feedback-auto-close.php` | Disables new feedback when the configured review window closes |
+| `open_access_publish` | `tools/publish_open_access.php` | Rebuilds generated open-access course pages |
+| `course_repo_conversion` | `tools/process_course_repo_conversions.php` | Processes legacy-folder conversions and delivery-model repository scaffolds |
+
+The iCalendar publisher is documented separately under [Calendar Feed Publisher](#calendar-feed-publisher).
 
 ---
 

@@ -8,9 +8,12 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 
 | Guide | Description |
 |-------|-------------|
-| [Administrator Guide](guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
+| [Administrator Guide](guides/administrator-guide.md) | Feature map, access levels, common tasks, and troubleshooting |
 | [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
 |     [iCal Subscriptions](guides/courses-and-classes.md#icalendar-subscriptions) | Live calendar feeds — per-user revocable tokens, scopes, event times, publishing pipeline, NonSSO deployment |
+| [Curriculum Manager](guides/curriculum-manager.md) | Catalog gaps, requests, reviews, change activity, and partner changes |
+| [Delivery Models](guides/delivery-models.md) | Course behavior, completion, publishing defaults, and repository templates |
+| [Course Repo Scaffolding](guides/course-repo-scaffolding.md) | Create a GitHub repository from a course's delivery-model template |
 | [Course Repo Publishing](guides/course-repo-publishing.md) | Publish a course's GitHub repo as a private/public course site — workflow, config, junctions |
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
 | [Course Team Roles](guides/course-team-roles.md) | Per-course team membership, role catalog, importance levels, dashboard, lifecycle |
@@ -31,16 +34,16 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Leave Calendar](guides/leave-calendar.md) | Team leave visibility, personal time-off entry, flex schedules, stat holidays |
 | [Open Access](guides/open-access.md) | Shared-code public course pages and open access code rotation |
 | [Link Manager](guides/link-manager.md) | Curated link categories and managed links |
-| [Content Inventory](guides/content-inventory.md) | File inventory dashboard, deletion queue, and cleanup operations |
+| [Content Inventory](guides/content-inventory.md) | Recursive folder browser, duplicates, course assignments, and cleanup workflow |
 | [Surveys](guides/surveys.md) | CHEFS survey configuration, sync, reports, and export |
-| [Documentation Hub](guides/documentation-hub.md) | Searchable GitHub-synced documentation browser |
+| [Documentation Hub](guides/documentation-hub.md) | Search, read, create, and edit GitHub-synced documentation |
 | [Page Feedback](guides/page-feedback.md) | Pinned page feedback drawer, review dashboard, GitHub-issue mirror |
 | [Admin and Settings Overview](guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
 | [Admin Dashboard](guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
 | [Application Settings](guides/admin/settings.md) | Demographic API, CHES email, GitHub, scheduler, and backup status |
 | [Taxonomy Management](guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
 | [Audit Log](guides/admin/audit-log.md) | Automatic change tracking and audit trail |
-| [Saved Queries](guides/admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
+| [Saved Queries](guides/admin/saved-queries.md) | SQL editor, cross-database reports, CSV/XLSX export, newsletter attachments |
 | [Global Search](guides/admin/search.md) | Full-text search across courses, people, and classes |
 | [Onboarding](guides/admin/onboarding.md) | New user onboarding and access requests |
 | [Permission Levels](guides/permission-levels.md) | User, Admin, and Super access tiers |
@@ -65,6 +68,8 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [CI/CD & Developer Tooling](development/ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
 | [Testing](development/testing.md) | Developers | PHPUnit setup, running tests, test structure |
 | [Migration Runbook](development/migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |
+| [Course Models Deployment](guides/course-models-deployment.md) | DevOps, admins | Production migration and verification runbook for delivery models and repo scaffolding |
+| [Course Models and Repo Scaffolding Spec](specs/course-models-and-repo-scaffolding.md) | Developers | Architecture and implementation specification |
 | [Legacy Cutover Runbook](development/legacy-cutover.md) | DevOps | Legacy system cutover procedures |
 | [Verify Import Follow-up](development/verify-import-followup-prompt.md) | Developers | Post-import verification prompt and checklist |
 
@@ -83,12 +88,12 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |     [Adding New Events](reference/email/adding-events.md) | Developers | Step-by-step checklist for new email event triggers |
 | [People Audit & Team Sync](reference/people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
 | [Logging Architecture](development/logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
-| [Content Inventory](reference/content-inventory.md) | Developers, admins | Production /Learning folder content inventory, file browser, soft-delete pipeline, scanner |
+| [Content Inventory](reference/content-inventory.md) | Developers, admins | Sources, recursive folders, duplicates, course assignment, deletion pipeline, scanner |
 | [Partners](reference/partners.md) | Developers, admins | Learning partner approval workflow, contacts, and related APIs |
 | [Development Partners](reference/development-partners.md) | Developers, admins | Development partner data model, UI, and API behavior |
 | [Open Access](reference/open-access.md) | Developers, admins | Shared-code public course access model and admin controls |
 | [Links](reference/links.md) | Developers, admins | Link manager hierarchy, controller actions, and data model |
-| [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL query editor, parameterized execution, CSV export, newsletter attachment |
+| [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL editor, attached databases, parameterized execution, CSV/XLSX export |
 | [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
 | [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
 | [Subsystem Inventory](reference/subsystem-inventory.md) | Developers, admins | High-level inventory of scheduled tasks, sub-apps, integrations, and CLI tooling |
