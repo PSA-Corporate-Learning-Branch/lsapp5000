@@ -42,6 +42,79 @@ function getDatabaseSchema(PDO $db): array
 }
 
 /**
+ * Get the schemas of all attached (non-main) databases.
+ *
+ * Enumerates attached databases via PRAGMA database_list and returns their
+ * tables and columns using the same exclusion rules as getDatabaseSchema.
+ *
+ * @param PDO $db Connection with attached databases (see getReadOnlyDb)
+ * @return array Schema alias => (table name => array of column info arrays)
+ */
+function getAttachedSchemas(PDO $db): array
+{
+    $schemas = [];
+    $databases = $db->query('PRAGMA database_list')->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($databases as $database) {
+        $alias = $database['name'];
+        if ($alias === 'main' || $alias === 'temp' || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias)) {
+            continue;
+        }
+
+        $tables = $db->query("
+            SELECT name FROM \"$alias\".sqlite_master
+            WHERE type='table'
+              AND name NOT LIKE 'sqlite%'
+              AND name NOT LIKE '%_fts%'
+              AND name NOT LIKE '%fts_%'
+            ORDER BY name
+        ")->fetchAll(PDO::FETCH_COLUMN);
+
+        $tableSchemas = [];
+        foreach ($tables as $table) {
+            if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
+                continue;
+            }
+            $tableSchemas[$table] = $db->query(
+                'PRAGMA "' . $alias . '".table_info("' . $table . '")'
+            )->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        if ($tableSchemas) {
+            $schemas[$alias] = $tableSchemas;
+        }
+    }
+
+    return $schemas;
+}
+
+/**
+ * Flatten main + attached schemas into the editor autocomplete shape.
+ *
+ * Returns table name => array of column names, with attached tables keyed
+ * by their qualified name (e.g. "surveys.responses"). Identifiers are
+ * already validated to plain word characters by getDatabaseSchema /
+ * getAttachedSchemas.
+ *
+ * @param array $schema Main DB schema (from getDatabaseSchema)
+ * @param array $attachedSchemas Attached schemas (from getAttachedSchemas)
+ * @return array Table name => list of column names
+ */
+function buildEditorSchema(array $schema, array $attachedSchemas): array
+{
+    $editorSchema = [];
+    foreach ($schema as $table => $columns) {
+        $editorSchema[$table] = array_column($columns, 'name');
+    }
+    foreach ($attachedSchemas as $alias => $tables) {
+        foreach ($tables as $table => $columns) {
+            $editorSchema[$alias . '.' . $table] = array_column($columns, 'name');
+        }
+    }
+    return $editorSchema;
+}
+
+/**
  * Get a read-only PDO connection to the main database.
  *
  * Uses SQLite's URI filename with ?mode=ro to enforce read-only at the engine level.

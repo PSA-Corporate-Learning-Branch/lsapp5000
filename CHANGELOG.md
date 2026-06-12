@@ -20,8 +20,22 @@ history and closed PRs.
   survey responses or inventory files against live course and class data — e.g.
   `JOIN classes cl ON cl.item_code = r.class_code` for per-class survey response
   rates. Both attaches are engine-enforced read-only; user-supplied `ATTACH`
-  remains blocked by the validator. Attached tables don't yet appear in the
-  schema browser sidebar.
+  remains blocked by the validator. The schema browser sidebar shows each
+  database as its own collapsible section (main open by default, attached
+  databases collapsed) so the attached tables are browsable without making
+  the sidebar scroll any longer.
+- **Saved queries: a real SQL editor.** The query box on the new/edit pages is now
+  a CodeMirror editor (vendored, scoped to these two pages): SQLite syntax
+  highlighting, line numbers, bracket matching, highlighted `{param}` placeholders,
+  and schema-aware autocomplete — type `cl.` after aliasing a table and get its
+  columns, type `surveys.` and get the attached tables, or press Ctrl-Space
+  anywhere. Light/dark follows the site's color-mode toggle live. Clicking a table
+  or column in the schema browser inserts it at the cursor (clicking right after
+  another identifier comma-separates it, so click-click-click builds a SELECT
+  list; after a keyword like `FROM` it just inserts the name), and each table
+  offers a one-click `SELECT * FROM …` starter. Undo (Ctrl-Z) covers inserts.
+  Without JavaScript the page degrades to the plain textarea and the sidebar
+  becomes a read-only schema reference.
 - **Content inventory: recursive folder navigation.** Drilling into a subfolder now keeps the
   folder view all the way down — at every depth you see that folder's immediate subfolders
   (each sized over its whole subtree) and only the files that live directly in it, instead of
@@ -102,6 +116,11 @@ history and closed PRs.
   rows no longer abort the import. (#175)
 
 ### Fixed
+- **Saved queries: clicking a schema-browser field no longer erases your query.** The
+  sidebar's table/column links carried the SQL as it was when the page was rendered, so
+  clicking one after typing in the editor reloaded the page with just the inserted
+  snippet — wiping everything typed since load. The link-based insertion mechanism is
+  gone entirely, replaced by the client-side editor insertion described under Added.
 - **Course-site publish target changes no longer strand orphan copies.** Changing the
   **Publish course site** dropdown in course edit only updated the database — the deployed
   folder stayed where it was until the next manual **Sync repo**, and switching to
