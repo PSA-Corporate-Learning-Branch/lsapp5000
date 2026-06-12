@@ -1,0 +1,122 @@
+/* Saved-query editor: CodeMirror chrome + schema browser sidebar.
+   Loaded only by /queries/create.php and /queries/edit.php. */
+
+/* --- Editor --- */
+
+.CodeMirror {
+    height: 420px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    font-family: var(--bs-font-monospace);
+    font-size: 0.875rem;
+}
+
+.CodeMirror-focused {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+/* {param} placeholders — this tool's own syntax, highlighted via overlay */
+.cm-lsapp-param {
+    color: var(--bs-warning-text-emphasis);
+    font-weight: 600;
+}
+
+/* The hint dropdown is appended to <body> and statically styled light;
+   restyle it for dark mode (the editor theme cannot reach it). */
+[data-bs-theme="dark"] .CodeMirror-hints {
+    background: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .CodeMirror-hint {
+    color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] li.CodeMirror-hint-active {
+    background: var(--bs-primary);
+    color: #fff;
+}
+
+/* --- Schema browser sidebar --- */
+
+.schema-browser {
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+}
+
+.schema-browser .db-section {
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--bs-border-color);
+    padding-bottom: 0.5rem;
+}
+
+.schema-browser .db-section > summary {
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.25rem 0;
+}
+
+.schema-browser details summary {
+    cursor: pointer;
+    padding: 0.25rem 0;
+}
+
+.schema-browser .col-list {
+    font-size: 0.8rem;
+}
+
+.schema-browser .col-list td {
+    padding: 0.15rem 0.5rem;
+}
+
+.schema-browser .col-type {
+    color: var(--bs-secondary-color);
+    font-style: italic;
+}
+
+.schema-browser .col-pk {
+    font-weight: bold;
+}
+
+/* Insert buttons: render as plain schema text until JS arms them. */
+.schema-browser button[data-insert],
+.schema-browser button[data-insert-statement] {
+    background: none;
+    border: 0;
+    padding: 0 0.125rem;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: default;
+    border-radius: var(--bs-border-radius-sm);
+}
+
+.schema-browser .table-insert {
+    font-family: var(--bs-font-monospace);
+    font-size: 0.875em;
+    color: var(--bs-primary-text-emphasis);
+}
+
+.schema-browser .statement-insert {
+    font-size: 0.75rem;
+    color: var(--bs-success-text-emphasis);
+    display: none; /* only useful once JS can insert it */
+}
+
+/* Armed state: look and behave clickable. */
+.schema-browser.js-insert-enabled button[data-insert],
+.schema-browser.js-insert-enabled button[data-insert-statement] {
+    cursor: pointer;
+}
+
+.schema-browser.js-insert-enabled button[data-insert]:hover,
+.schema-browser.js-insert-enabled button[data-insert]:focus-visible,
+.schema-browser.js-insert-enabled button[data-insert-statement]:hover,
+.schema-browser.js-insert-enabled button[data-insert-statement]:focus-visible {
+    background-color: var(--bs-secondary-bg);
+}
+
+.schema-browser.js-insert-enabled .statement-insert {
+    display: inline-block;
+}
