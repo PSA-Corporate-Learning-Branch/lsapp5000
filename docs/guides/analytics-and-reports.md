@@ -24,7 +24,8 @@ Use it for:
 
 Related docs:
 
-- [Courses and Classes](courses-and-classes.md)
+- [Courses](courses.md)
+- [Classes](classes.md)
 - [People and Teams](people-and-teams.md)
 - [Global Search](admin/search.md)
 

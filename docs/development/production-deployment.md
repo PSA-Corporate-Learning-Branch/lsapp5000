@@ -297,7 +297,7 @@ permission matrix.
 
 ## 9. Calendar Feed Publishing (iCal subscriptions)
 
-> Feature guide: [Courses and Classes — iCalendar Subscriptions](../guides/courses-and-classes.md#icalendar-subscriptions)
+> Feature guide: [Calendar and iCalendar Subscriptions](../guides/calendar.md#icalendar-subscriptions)
 > (user workflow, scopes, security model, event-time handling). This section
 > covers the production hosting setup only.
 

@@ -53,7 +53,7 @@ Each creates tables for a specific feature. Independent of each other unless not
 | `migrate_links.php` | Creates `link_categories` and `links` tables for the Link Manager. Creates audit triggers for both tables. | |
 | `migrate_course_repo_publish.php` | Adds `repo_publish_target` / `repo_published_at` / `repo_published_ref` to `courses` and recreates the courses audit triggers. Backs [Course Repo Publishing](../guides/course-repo-publishing.md). | |
 | `migrate_course_repo_conversions.php` | Creates the `course_repo_conversion_jobs` queue table, registers the `course_repo_conversion` scheduled task, and seeds the `course.repo.converted` / `course.repo.conversion_failed` email templates. Backs the legacy-folder→repo conversion in [Course Repo Publishing](../guides/course-repo-publishing.md). | After `migrate_course_repo_publish.php` |
-| `migrate_calendar_tokens.php` | Creates the `calendar_tokens` table (per-user, sha256-hashed, revocable iCal feed tokens) with its indexes and audit triggers (the trigger column list deliberately excludes `token_hash`). Idempotent; no backfill. Backs [iCal Subscriptions](../guides/courses-and-classes.md#icalendar-subscriptions). | |
+| `migrate_calendar_tokens.php` | Creates the `calendar_tokens` table (per-user, sha256-hashed, revocable iCal feed tokens) with its indexes and audit triggers (the trigger column list deliberately excludes `token_hash`). Idempotent; no backfill. Backs [iCal Subscriptions](../guides/calendar.md#icalendar-subscriptions). | |
 | `migrate_normalize_class_times.php` | One-time data migration: normalizes legacy free-text `classes.start_time` / `classes.end_time` to canonical 24-hour `HH:MM` (junk → NULL) and regenerates the `classes.times` display string. Only rewrites changed rows. Supports `--dry-run`. | |
 | `migrate_scheduling.php` | Creates `scheduling_terms`, `scheduling_classes`, `scheduling_assignments`, and `course_scheduling_config` tables with indexes and audit triggers. Handles `series_id`, `tech_type`, `tech_hours` columns via ALTER TABLE fallback for re-runs. | |
 | `import_scheduling_config.php` | Seeds `course_scheduling_config` from `import-data/course_scheduling_config.json`. Upserts (INSERT OR REPLACE), safe to re-run. | After `migrate_scheduling.php` |
@@ -105,7 +105,7 @@ These run on a schedule or on-demand for ongoing maintenance.
 
 | Script | Purpose | Typical Schedule |
 |--------|---------|-----------------|
-| `people-audit.php` | Syncs people records against demographic API. See [People Audit](people-audit.md). | Daily cron |
+| `people-audit.php` | Syncs people records against demographic API. See [People Audit](../reference/people-audit.md). | Daily cron |
 | `newsletter-subscriber-audit.php` | Verifies newsletter subscriber emails against demographic API. | Hourly cron |
 | `content-folder-scan.php` | Scans production /Learning folder and updates inventory database. | Nightly (Windows Task Scheduler) |
 | `content-inventory-trash.php` | Moves approved deletion queue items to trash folder. | Daily (Windows Task Scheduler) |

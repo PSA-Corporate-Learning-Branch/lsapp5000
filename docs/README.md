@@ -9,8 +9,10 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | Guide | Description |
 |-------|-------------|
 | [Administrator Guide](guides/administrator-guide.md) | Feature map, access levels, common tasks, and troubleshooting |
-| [Courses and Classes](guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
-|     [iCal Subscriptions](guides/courses-and-classes.md#icalendar-subscriptions) | Live calendar feeds — per-user revocable tokens, scopes, event times, publishing pipeline, NonSSO deployment |
+| [Courses](guides/courses.md) | Course catalog, filtering, editing, requests, repositories, and publishing |
+| [Classes](guides/classes.md) | Class lists, details, enrolment, and date requests |
+| [Venues](guides/venues.md) | Training locations and class assignment |
+| [Calendar and iCalendar Subscriptions](guides/calendar.md) | Calendar views, subscription setup, security, publishing, and deployment |
 | [Curriculum Manager](guides/curriculum-manager.md) | Catalog gaps, requests, reviews, change activity, and partner changes |
 | [Delivery Models](guides/delivery-models.md) | Course behavior, completion, publishing defaults, and repository templates |
 | [Course Repo Scaffolding](guides/course-repo-scaffolding.md) | Create a GitHub repository from a course's delivery-model template |
