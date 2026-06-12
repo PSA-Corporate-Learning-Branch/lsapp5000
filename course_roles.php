@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/course_role_service.php';
 
 requireAuth();
 
@@ -21,6 +22,14 @@ $selectedRole = trim($_GET['role'] ?? '');
 $selectedPerson = trim($_GET['person'] ?? '');
 $showUnassigned = !empty($_GET['unassigned']);
 $sort = $_GET['sort'] ?? 'name';
+$isCorporateRole = courseRoleRequiresCorporatePartner($selectedRole);
+$selectedRoleScope = $isCorporateRole
+    ? COURSE_STEWARD_PARTNER_NAME . ' '
+    : '';
+$statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active';
+if ($isCorporateRole) {
+    $statusFilter = 'Active';
+}
 
 // All distinct roles
 $rolesStmt = $db->query("
@@ -41,31 +50,14 @@ $allRoles = $rolesStmt->fetchAll();
 // Count courses with no assignment for each role
 $unassignedByRole = [];
 foreach ($allRoles as $r) {
-    $uStmt = $db->prepare("
-        SELECT COUNT(CASE WHEN c.status = 'Active' THEN 1 END) AS active,
-               COUNT(CASE WHEN c.status != 'Active' THEN 1 END) AS inactive
-        FROM courses c
-        LEFT JOIN courses_people cp ON cp.course_id = c.course_id AND cp.role = ?
-        WHERE cp.course_id IS NULL
-    ");
-    $uStmt->execute([$r['role']]);
-    $unassignedByRole[$r['role']] = $uStmt->fetch();
+    $unassignedByRole[$r['role']] = courseRoleUnassignedCounts($db, $r['role']);
 }
 
 // ── Unassigned courses for a role ─────────────────────────────────────
 
 $unassignedCourses = [];
 if ($showUnassigned && $selectedRole) {
-    $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active';
-    $ucStmt = $db->prepare("
-        SELECT c.course_id, c.course_name, c.status
-        FROM courses c
-        LEFT JOIN courses_people cp ON cp.course_id = c.course_id AND cp.role = ?
-        WHERE cp.course_id IS NULL AND c.status = ?
-        ORDER BY c.course_name
-    ");
-    $ucStmt->execute([$selectedRole, $statusFilter]);
-    $unassignedCourses = $ucStmt->fetchAll();
+    $unassignedCourses = courseRoleUnassignedCourses($db, $selectedRole, $statusFilter);
 }
 
 // ── Drill-down: person → their courses in the selected role ──────────
@@ -193,19 +185,20 @@ include 'includes/header.php';
             <!-- UNASSIGNED: Courses without this role                  -->
             <!-- ═══════════════════════════════════════════════════════ -->
 
-                <?php $statusFilter = ($_GET['status'] ?? 'Active') ?: 'Active'; ?>
             <h1 class="mb-1">Courses Without a <?= htmlspecialchars(ucfirst($selectedRole)) ?><?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h1>
-            <p class="text-body-secondary mb-3"><?= count($unassignedCourses) ?> <?= htmlspecialchars(strtolower($statusFilter)) ?> course<?= count($unassignedCourses) !== 1 ? 's' : '' ?> with no <?= htmlspecialchars($selectedRole) ?> assigned.</p>
+            <p class="text-body-secondary mb-3"><?= count($unassignedCourses) ?> <?= htmlspecialchars(strtolower($statusFilter)) ?> <?= htmlspecialchars($selectedRoleScope) ?>course<?= count($unassignedCourses) !== 1 ? 's' : '' ?> with no <?= htmlspecialchars($selectedRole) ?> assigned.</p>
 
+                <?php if (!$isCorporateRole) : ?>
             <div class="btn-group btn-group-sm mb-4">
                 <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1&status=Active"
                    class="btn <?= $statusFilter === 'Active' ? 'btn-primary' : 'btn-outline-primary' ?>">Active</a>
                 <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1&status=Inactive"
                    class="btn <?= $statusFilter === 'Inactive' ? 'btn-primary' : 'btn-outline-primary' ?>">Inactive</a>
             </div>
+                <?php endif; ?>
 
                 <?php if (empty($unassignedCourses)) : ?>
-                <p class="text-body-secondary">All <?= htmlspecialchars(strtolower($statusFilter)) ?> courses have a <?= htmlspecialchars($selectedRole) ?> assigned.</p>
+                <p class="text-body-secondary">All <?= htmlspecialchars(strtolower($statusFilter)) ?> <?= htmlspecialchars($selectedRoleScope) ?>courses have a <?= htmlspecialchars($selectedRole) ?> assigned.</p>
                 <?php else : ?>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
@@ -303,7 +296,7 @@ include 'includes/header.php';
                 if ($unassignedActive > 0) : ?>
             <div class="alert bg-warning-subtle border-warning-subtle mb-4">
                 <a href="?role=<?= urlencode($selectedRole) ?>&unassigned=1" class="alert-link">
-                    <strong><?= $unassignedActive ?></strong> active course<?= $unassignedActive !== 1 ? 's' : '' ?> do not have a <?= htmlspecialchars($selectedRole) ?> assigned</a><?= $unassignedInactive > 0 ? " ($unassignedInactive inactive also unassigned)" : '' ?>.
+                    <strong><?= $unassignedActive ?></strong> active <?= htmlspecialchars($selectedRoleScope) ?>course<?= $unassignedActive !== 1 ? 's' : '' ?> do not have a <?= htmlspecialchars($selectedRole) ?> assigned</a><?= $unassignedInactive > 0 ? " ($unassignedInactive inactive also unassigned)" : '' ?>.
             </div>
                 <?php endif; ?>
 
@@ -385,11 +378,14 @@ include 'includes/header.php';
                                 <?php
                                 $unassigned = $unassignedByRole[$r['role']] ?? null;
                                 $unassignedActive = (int)($unassigned['active'] ?? 0);
+                                $roleScope = courseRoleRequiresCorporatePartner($r['role'])
+                                    ? COURSE_STEWARD_PARTNER_NAME . ' '
+                                    : '';
                                 if ($unassignedActive > 0) : ?>
                                 <p class="mt-2 mb-0 small">
                                     <a href="?role=<?= urlencode($r['role']) ?>&unassigned=1" class="text-warning-emphasis text-decoration-none">
                                         <i class="bi bi-exclamation-triangle"></i>
-                                        <?= $unassignedActive ?> active course<?= $unassignedActive !== 1 ? 's' : '' ?> without a <?= htmlspecialchars($r['role']) ?>
+                                        <?= $unassignedActive ?> active <?= htmlspecialchars($roleScope) ?>course<?= $unassignedActive !== 1 ? 's' : '' ?> without a <?= htmlspecialchars($r['role']) ?>
                                     </a>
                                 </p>
                                 <?php endif; ?>

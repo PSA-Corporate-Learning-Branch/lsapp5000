@@ -3,10 +3,9 @@
 /**
  * Curriculum Manager Dashboard
  *
- * A single pane for curriculum curation: catalog gaps (missing taxonomy,
- * stewards, repos, descriptions), pending course requests, change-request
- * workload, recent committed writes (audit log), open resource reviews, and
- * partner/administrator churn. Admin-only, read-only — all data comes from
+ * A focused, section-based view of curriculum curation: catalog gaps, pending
+ * requests and reviews, change activity, and partner/administrator churn.
+ * Admin-only, read-only — all data comes from
  * includes/curriculum_dashboard_service.php.
  */
 
@@ -19,24 +18,73 @@ requireAuth(1);
 
 $base = APP_BASE_PATH;
 
-// --- Gather data -----------------------------------------------------------
-$stats              = cmDashboardStats($db);
-$missingTaxonomy    = cmCoursesMissingTaxonomy($db, 25);
-$taxCoverage        = cmTaxonomyCoverageCounts($db);
-$missingSteward     = cmCoursesMissingSteward($db, 25);
-$withoutRepo        = cmCoursesWithoutRepo($db, 25);
-$missingDescription = cmCoursesMissingDescription($db, 15);
-$staleCourses       = cmStaleCourses($db, 12, 15);
-$needingReview      = cmCoursesNeedingReview($db, 25);
-$openReviews        = cmOpenResourceReviews($db, 15);
-$recentlyChanged    = cmRecentlyChangedCourses($db, 12);
-$recentWrites       = cmRecentCourseWrites($db, 15);
-$crSummary          = cmChangeRequestSummary($db);
-$recentCRs          = cmRecentChangeRequests($db, 12);
-$crByAssignee       = cmChangeRequestsByAssignee($db);
-$recentPartners     = cmRecentPartners($db, 10);
-$recentAdmins       = cmRecentPartnerAdmins($db, 10);
-$retiredAdmins      = cmRetiredPartnerAdmins($db, 10);
+$sections = [
+    'overview' => [
+        'label' => 'Overview',
+        'icon' => 'bi-speedometer2',
+        'description' => 'Key curriculum health indicators and workload at a glance.',
+    ],
+    'catalog' => [
+        'label' => 'Catalog gaps',
+        'icon' => 'bi-clipboard-x',
+        'description' => 'Find courses with missing metadata, ownership, repositories, or overdue reviews.',
+    ],
+    'requests' => [
+        'label' => 'Requests & reviews',
+        'icon' => 'bi-inboxes',
+        'description' => 'Triage new courses, resource reviews, and drafts in progress.',
+    ],
+    'activity' => [
+        'label' => 'Change activity',
+        'icon' => 'bi-activity',
+        'description' => 'Review change-request workload and recent committed course edits.',
+    ],
+    'partners' => [
+        'label' => 'Partners & administrators',
+        'icon' => 'bi-building',
+        'description' => 'Monitor recently added partners and administrator changes.',
+    ],
+];
+
+$activeSection = $_GET['section'] ?? 'overview';
+if (!isset($sections[$activeSection])) {
+    $activeSection = 'overview';
+}
+
+// The overview counts support the header, navigation, and KPI page. Detailed
+// queries are limited to the selected section.
+$stats = cmDashboardStats($db);
+
+switch ($activeSection) {
+    case 'catalog':
+        $missingTaxonomy = cmCoursesMissingTaxonomy($db, 25);
+        $taxCoverage = cmTaxonomyCoverageCounts($db);
+        $missingSteward = cmCoursesMissingSteward($db, 25);
+        $withoutRepo = cmCoursesWithoutRepo($db, 25);
+        $missingDescription = cmCoursesMissingDescription($db, 15);
+        $staleCourses = cmStaleCourses($db, 12, 15);
+        break;
+
+    case 'requests':
+        $needingReview = cmCoursesNeedingReview($db, 25);
+        $openReviews = cmOpenResourceReviews($db, 15);
+        $recentlyChanged = cmRecentlyChangedCourses($db, 12);
+        break;
+
+    case 'activity':
+        $recentlyChanged = cmRecentlyChangedCourses($db, 12);
+        $recentWrites = cmRecentCourseWrites($db, 15);
+        $crSummary = cmChangeRequestSummary($db);
+        $recentCRs = cmRecentChangeRequests($db, 12);
+        $crByAssignee = cmChangeRequestsByAssignee($db);
+        break;
+
+    case 'partners':
+        $recentPartners = cmRecentPartners($db, 10);
+        $recentAdmins = cmRecentPartnerAdmins($db, 10);
+        $retiredAdmins = cmRetiredPartnerAdmins($db, 10);
+        break;
+}
 
 require_once 'includes/header.php';
 
@@ -71,47 +119,99 @@ $progressColor = fn (string $p): string => match ($p) {
 /** KPI tiles: [label, value, icon, url, tone]. */
 $kpis = [
     ['Active courses', $stats['active_courses'], 'bi-journal-bookmark-fill', $base . '/courses.php', 'primary'],
-    ['Needs review', $stats['needing_review'], 'bi-inbox-fill', $base . '/requested_courses.php', 'warning'],
-    ['Missing taxonomy', $stats['missing_taxonomy'], 'bi-tags-fill', '#missing-taxonomy', 'warning'],
-    ['No steward', $stats['missing_steward'], 'bi-person-x-fill', '#missing-steward', 'danger'],
-    ['No repo', $stats['without_repo'], 'bi-github', '#without-repo', 'warning'],
-    ['Open change reqs', $stats['open_change_requests'], 'bi-pencil-square', $base . '/course-changes/', 'info'],
-    ['Urgent changes', $stats['urgent_change_requests'], 'bi-exclamation-triangle-fill', $base . '/course-changes/', 'danger'],
-    ['Open reviews', $stats['open_resource_reviews'], 'bi-clipboard-check-fill', RESOURCE_REVIEW_BASE_PATH . '/', 'info'],
+    ['Needs review', $stats['needing_review'], 'bi-inbox-fill', $base . '/curriculum-manager.php?section=requests', 'warning'],
+    ['Missing taxonomy', $stats['missing_taxonomy'], 'bi-tags-fill', $base . '/curriculum-manager.php?section=catalog#missing-taxonomy', 'warning'],
+    ['No steward', $stats['missing_steward'], 'bi-person-x-fill', $base . '/curriculum-manager.php?section=catalog#missing-steward', 'danger'],
+    ['No repo', $stats['without_repo'], 'bi-github', $base . '/curriculum-manager.php?section=catalog#without-repo', 'warning'],
+    ['Open change reqs', $stats['open_change_requests'], 'bi-pencil-square', $base . '/curriculum-manager.php?section=activity', 'info'],
+    ['Urgent changes', $stats['urgent_change_requests'], 'bi-exclamation-triangle-fill', $base . '/curriculum-manager.php?section=activity', 'danger'],
+    ['Open reviews', $stats['open_resource_reviews'], 'bi-clipboard-check-fill', $base . '/curriculum-manager.php?section=requests', 'info'],
+];
+
+$sectionCounts = [
+    'catalog' => (int)$stats['missing_taxonomy'] + (int)$stats['missing_steward'] + (int)$stats['without_repo'],
+    'requests' => (int)$stats['needing_review'] + (int)$stats['open_resource_reviews'] + (int)$stats['draft_courses'],
+    'activity' => (int)$stats['open_change_requests'],
 ];
 ?>
 
-<div class="container-fluid p-4" id="main-content">
-    <!-- Page header -->
-    <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-            <div>
-                <h1 class="mb-2"><i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Curriculum Manager</h1>
-                <p class="text-body-secondary mb-0">Catalog health at a glance — gaps to close, requests to triage, and recent activity.</p>
-            </div>
-            <div class="text-body-emphasis text-end">
-                <div class="fs-3 fw-bold"><?= number_format($stats['active_courses']) ?></div>
-                <div class="small text-body-secondary">active courses</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- KPI strip -->
-    <div class="row row-cols-2 row-cols-md-4 row-cols-xl-8 g-3 mb-5">
-        <?php foreach ($kpis as [$label, $value, $icon, $url, $tone]) : ?>
-        <div class="col">
-            <a href="<?= $h($url) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
-                <div class="card-body text-center py-3">
-                    <i class="bi <?= $h($icon) ?> fs-4 text-<?= $h($tone) ?>-emphasis d-block mb-1" aria-hidden="true"></i>
-                    <div class="fs-4 fw-bold text-body"><?= number_format((int)$value) ?></div>
-                    <div class="small text-body-secondary"><?= $h($label) ?></div>
+<div class="container-fluid">
+    <div class="row gx-0">
+        <aside class="app-sidebar col-md-3 bg-body-tertiary border-end" id="curriculumSidebar">
+            <div class="app-sidebar-inner p-4">
+                <h2 class="h5 mb-3">Curriculum sections</h2>
+                <div class="list-group mb-4">
+                    <?php foreach ($sections as $key => $section) :
+                        $isActive = $key === $activeSection;
+                        $sectionUrl = $base . '/curriculum-manager.php' . ($key === 'overview' ? '' : '?section=' . $key);
+                        ?>
+                    <a href="<?= $h($sectionUrl) ?>"
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $isActive ? 'active' : '' ?>"
+                        <?= $isActive ? 'aria-current="page"' : '' ?>>
+                        <span><i class="bi <?= $h($section['icon']) ?> me-2" aria-hidden="true"></i><?= $h($section['label']) ?></span>
+                        <?php if (isset($sectionCounts[$key]) && $sectionCounts[$key] > 0) : ?>
+                            <span class="badge <?= $isActive ? 'bg-light text-primary' : 'bg-secondary-subtle text-secondary-emphasis' ?> rounded-pill">
+                                <?= number_format($sectionCounts[$key]) ?>
+                            </span>
+                        <?php endif; ?>
+                    </a>
+                    <?php endforeach; ?>
                 </div>
-            </a>
-        </div>
-        <?php endforeach; ?>
-    </div>
+
+                <h2 class="h6 mb-3">Related tools</h2>
+                <div class="list-group list-group-flush small">
+                    <a href="<?= $base ?>/courses.php" class="list-group-item list-group-item-action bg-transparent px-0">
+                        <i class="bi bi-journal-bookmark me-2" aria-hidden="true"></i>Course catalog
+                    </a>
+                    <a href="<?= $base ?>/course-changes/" class="list-group-item list-group-item-action bg-transparent px-0">
+                        <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Change requests
+                    </a>
+                    <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/" class="list-group-item list-group-item-action bg-transparent px-0">
+                        <i class="bi bi-clipboard-check me-2" aria-hidden="true"></i>Resource reviews
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <main class="col p-3 p-md-4" id="main-content">
+            <div class="bg-body-secondary-subtle p-3 p-md-4 mb-4 rounded">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <button class="btn btn-outline-secondary app-sidebar-toggle" type="button"
+                                data-sidebar-target="#curriculumSidebar" aria-expanded="true"
+                                aria-controls="curriculumSidebar" aria-label="Toggle sidebar">
+                            <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                        </button>
+                        <div>
+                            <h1 class="mb-2"><i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Curriculum Manager</h1>
+                            <p class="text-body-secondary mb-0"><?= $h($sections[$activeSection]['description']) ?></p>
+                        </div>
+                    </div>
+                    <div class="text-body-emphasis text-end">
+                        <div class="fs-3 fw-bold"><?= number_format($stats['active_courses']) ?></div>
+                        <div class="small text-body-secondary">active courses</div>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($activeSection === 'overview') : ?>
+            <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+                <?php foreach ($kpis as [$label, $value, $icon, $url, $tone]) : ?>
+                <div class="col">
+                    <a href="<?= $h($url) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
+                        <div class="card-body text-center py-3">
+                            <i class="bi <?= $h($icon) ?> fs-4 text-<?= $h($tone) ?>-emphasis d-block mb-1" aria-hidden="true"></i>
+                            <div class="fs-4 fw-bold text-body"><?= number_format((int)$value) ?></div>
+                            <div class="small text-body-secondary"><?= $h($label) ?></div>
+                        </div>
+                    </a>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
 
     <!-- ============================ CATALOG GAPS ============================ -->
+    <?php if ($activeSection === 'catalog') : ?>
     <h2 class="h4 mb-3 text-body-secondary"><i class="bi bi-clipboard-x me-2" aria-hidden="true"></i>Catalog gaps</h2>
     <div class="row g-4 mb-5">
 
@@ -184,10 +284,11 @@ $kpis = [
                 <div class="card-header">
                     <i class="bi bi-person-x-fill me-1 text-danger-emphasis" aria-hidden="true"></i>Courses without a Course Steward
                     <span class="badge bg-danger-subtle text-danger-emphasis ms-1"><?= (int)$stats['missing_steward'] ?></span>
+                    <div class="small fw-normal text-body-secondary mt-1">PSA Corporate Learning Branch courses only</div>
                 </div>
                 <div class="card-body">
                     <?php if (empty($missingSteward)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active course has a steward.</p>
+                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active PSA Corporate Learning Branch course has a steward.</p>
                     <?php else : ?>
                     <div class="list-group list-group-flush">
                         <?php foreach ($missingSteward as $c) : ?>
@@ -276,6 +377,8 @@ $kpis = [
     </div>
 
     <!-- ===================== REQUESTS & REVIEWS ===================== -->
+    <?php endif; ?>
+    <?php if ($activeSection === 'requests') : ?>
     <h2 class="h4 mb-3 text-body-secondary"><i class="bi bi-inboxes me-2" aria-hidden="true"></i>Requests &amp; reviews</h2>
     <div class="row g-4 mb-5">
 
@@ -376,6 +479,8 @@ $kpis = [
     </div>
 
     <!-- ===================== CHANGE ACTIVITY ===================== -->
+    <?php endif; ?>
+    <?php if ($activeSection === 'activity') : ?>
     <h2 class="h4 mb-3 text-body-secondary"><i class="bi bi-activity me-2" aria-hidden="true"></i>Change activity</h2>
     <div class="row g-4 mb-5">
 
@@ -545,6 +650,8 @@ $kpis = [
     </div>
 
     <!-- ===================== PARTNERS ===================== -->
+    <?php endif; ?>
+    <?php if ($activeSection === 'partners') : ?>
     <h2 class="h4 mb-3 text-body-secondary"><i class="bi bi-building me-2" aria-hidden="true"></i>Partners &amp; administrators</h2>
     <div class="row g-4 mb-4">
 
@@ -652,6 +759,27 @@ $kpis = [
             </div>
         </div>
     </div>
+    <?php endif; ?>
+        </main>
+    </div>
 </div>
+
+<script>
+(function () {
+    var sidebar = document.getElementById('curriculumSidebar');
+    var toggle = document.querySelector('.app-sidebar-toggle[data-sidebar-target="#curriculumSidebar"]');
+    if (!sidebar || !toggle) return;
+
+    if (window.matchMedia('(max-width: 767.98px)').matches) {
+        sidebar.classList.add('app-sidebar-collapsed');
+        toggle.setAttribute('aria-expanded', 'false');
+    }
+
+    toggle.addEventListener('click', function () {
+        var collapsed = sidebar.classList.toggle('app-sidebar-collapsed');
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+    });
+})();
+</script>
 
 <?php require_once 'includes/footer.php'; ?>
