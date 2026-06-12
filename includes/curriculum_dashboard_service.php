@@ -13,6 +13,8 @@
  * resource reviews.
  */
 
+require_once __DIR__ . '/course_role_service.php';
+
 /**
  * Canonical progress lifecycle for course change requests, in display order.
  *
@@ -48,16 +50,8 @@ function cmDashboardStats(PDO $db): array
                 OR platform IS NULL OR platform = '')"
     )->fetchColumn();
 
-    $stats['missing_steward'] = (int)$db->query(
-        "SELECT COUNT(*) FROM courses c
-         WHERE c.status = 'Active'
-           AND NOT EXISTS (
-               SELECT 1 FROM courses_people cp
-               WHERE cp.course_id = c.course_id
-                 AND cp.role = 'Course Steward'
-                 AND cp.ended_at IS NULL
-           )"
-    )->fetchColumn();
+    $stewardCounts = courseRoleUnassignedCounts($db, COURSE_STEWARD_ROLE);
+    $stats['missing_steward'] = $stewardCounts['active'];
 
     $stats['without_repo'] = (int)$db->query(
         "SELECT COUNT(*) FROM courses
@@ -391,29 +385,13 @@ function cmChangeRequestsByAssignee(PDO $db): array
 }
 
 /**
- * Active courses with no currently-assigned Course Steward.
+ * Corporate Learning Branch active courses with no current Course Steward.
  *
  * @return list<array<string, mixed>>
  */
 function cmCoursesMissingSteward(PDO $db, int $limit = 50): array
 {
-    $stmt = $db->prepare(
-        "SELECT c.course_id, c.course_name, c.status, c.modified_at
-         FROM courses c
-         WHERE c.status = 'Active'
-           AND NOT EXISTS (
-               SELECT 1 FROM courses_people cp
-               WHERE cp.course_id = c.course_id
-                 AND cp.role = 'Course Steward'
-                 AND cp.ended_at IS NULL
-           )
-         ORDER BY c.course_name COLLATE NOCASE
-         LIMIT :limit"
-    );
-    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-    $stmt->execute();
-
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    return courseRoleUnassignedCourses($db, COURSE_STEWARD_ROLE, 'Active', $limit);
 }
 
 /**

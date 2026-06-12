@@ -59,6 +59,17 @@ class CurriculumDashboardServiceTest extends TestCase
                  'https://github.com/org/gap2', 'desc', '2026-05-20 09:00:00');
         ");
 
+        // External-partner active course without a steward. It must not count
+        // as Corporate Learning Branch steward work.
+        $this->db->exec("
+            INSERT INTO courses
+                (course_id, status, course_name, topic_id, audience_id, delivery_method_id, platform,
+                 repository_url, course_description, modified_at)
+            VALUES
+                ('EXT1', 'Active', 'External Course', 1, 1, 1, 'Moodle',
+                 'https://github.com/org/ext1', 'External description.', '2026-05-10 09:00:00');
+        ");
+
         // Requested course awaiting approval.
         $this->db->exec("
             INSERT INTO courses
@@ -91,12 +102,16 @@ class CurriculumDashboardServiceTest extends TestCase
         // Partners (ids ascending = creation order).
         $this->db->exec("
             INSERT INTO partners (id, name, slug, status) VALUES
+            (9, 'PSA Corporate Learning Branch', 'psa-clb', 'active'),
             (10, 'Alpha Partner', 'alpha', 'active'),
             (11, 'Beta Partner', 'beta', 'active'),
             (12, 'Gamma Partner', 'gamma', 'inactive');
         ");
-        // Course tied to a partner for course_count.
-        $this->db->exec("UPDATE courses SET learninghub_partner_id = 11 WHERE course_id = 'GOOD1';");
+        $this->db->exec("
+            UPDATE courses SET learninghub_partner_id = 11 WHERE course_id = 'GOOD1';
+            UPDATE courses SET learninghub_partner_id = 9 WHERE course_id = 'GAP1';
+            UPDATE courses SET learninghub_partner_id = 10 WHERE course_id = 'EXT1';
+        ");
 
         // Partner contacts (administrators).
         $this->db->exec("
@@ -129,11 +144,11 @@ class CurriculumDashboardServiceTest extends TestCase
     {
         $s = cmDashboardStats($this->db);
 
-        $this->assertSame(3, $s['active_courses']); // GOOD1, GAP1, GAP2
+        $this->assertSame(4, $s['active_courses']); // GOOD1, GAP1, GAP2, EXT1
         $this->assertSame(1, $s['needing_review']); // REQ1
         $this->assertSame(1, $s['draft_courses']); // DRAFT1
         $this->assertSame(2, $s['missing_taxonomy']); // GAP1, GAP2
-        $this->assertSame(1, $s['missing_steward']); // GAP1 (steward ended); GOOD1+GAP2 have active stewards
+        $this->assertSame(1, $s['missing_steward']); // GAP1 only; external EXT1 is out of scope
         $this->assertSame(1, $s['without_repo']); // GAP1 (empty); GOOD1+GAP2 have repos
         $this->assertSame(3, $s['open_change_requests']); // CR1, CR2, CR4
         $this->assertSame(1, $s['urgent_change_requests']); // CR1
@@ -166,7 +181,7 @@ class CurriculumDashboardServiceTest extends TestCase
     {
         $c = cmTaxonomyCoverageCounts($this->db);
 
-        $this->assertSame(3, $c['total']); // active courses
+        $this->assertSame(4, $c['total']); // active courses
         $this->assertSame(1, $c['topic']); // GAP1
         $this->assertSame(0, $c['audience']);
         $this->assertSame(1, $c['delivery']); // GAP2
@@ -304,6 +319,7 @@ class CurriculumDashboardServiceTest extends TestCase
         $ids = array_column(cmCoursesMissingSteward($this->db), 'course_id');
 
         $this->assertContains('GAP1', $ids); // steward ended -> still missing
+        $this->assertNotContains('EXT1', $ids); // external partner excluded
         $this->assertNotContains('GOOD1', $ids); // active steward
         $this->assertNotContains('GAP2', $ids); // active steward
         $this->assertNotContains('OLD1', $ids); // inactive excluded
