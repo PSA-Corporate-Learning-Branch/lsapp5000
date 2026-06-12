@@ -269,7 +269,7 @@ include 'includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2"><?= $config['label'] ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About course taxonomy') ?></h1>
+                            <h1 class="mb-2"><?= $config['label'] ?><?= docInfoIcon('docs/guides/admin/taxonomy.md', 'About course taxonomy') ?></h1>
                             <p class="text-body-secondary mb-0">Manage <?= strtolower($config['label']) ?> used to categorize courses</p>
                         </div>
                     </div>

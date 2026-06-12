@@ -78,7 +78,7 @@ Individual PHP files in root directory. Key patterns:
 - **Functions** (`function-map.php`): Org function mapping
 - **Taxonomy** (`taxonomy.php`): Manage topics, audiences, delivery methods, platforms (admin)
 - **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `course_team_roles_admin.php`, `partner_view.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `profile-image.php`, `verify-import.php`
-- **Calendar feed**: `ical/feed.php` (public, token-gated iCal endpoint served from the NonSSO host via a directory junction; reads a pre-published artifact — no database access) with the per-user token manager at `documentation/ical-subscribe.php`. See [Courses and Classes guide](docs/guides/courses-and-classes.md#icalendar-subscriptions).
+- **Calendar feed**: `ical/feed.php` (public, token-gated iCal endpoint served from the NonSSO host via a directory junction; reads a pre-published artifact — no database access) with the per-user token manager at `documentation/ical-subscribe.php`. See [Calendar and iCalendar Subscriptions](docs/guides/calendar.md#icalendar-subscriptions).
 
 ### Sub-Applications
 

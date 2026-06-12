@@ -375,7 +375,10 @@ if ($isHtmxRequest) {
                                 aria-label="Toggle sidebar">
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
-                        <h1 class="mb-0">Classes<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                        <h1 class="mb-0">Classes<?= docInfoIcon(
+                            $tab === 'calendar' ? 'docs/guides/calendar.md' : 'docs/guides/classes.md',
+                            $tab === 'calendar' ? 'About the class calendar' : 'About classes'
+                        ) ?></h1>
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <span class="text-body-emphasis"><strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?></span>

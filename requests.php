@@ -56,7 +56,7 @@ include 'includes/header.php';
         <div class="row justify-content-md-center mb-3">
             <div class="col-md-8">
 
-                <h1>Service Requests<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                <h1>Service Requests<?= docInfoIcon('docs/guides/courses.md', 'About course requests') ?></h1>
 
                 <p>In the PSA Learning System there are courses, and courses have classes.
                     If your course doesn't exist in <a href="<?= $base ?>/courses.php">the course list</a>,

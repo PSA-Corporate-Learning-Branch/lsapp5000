@@ -210,7 +210,7 @@ Rebuilds the public iCal subscription artifact (`feed-data.json`) from the live 
 
 **Database:** `course_management.db` (`calendar_tokens`, `classes` — read-only)
 **Config:** `ICAL_PUBLISH_DIR` (where the artifact is written), `ICAL_PUBLIC_URL` (base URL used to build subscription links)
-**See also:** [Courses and Classes — iCalendar Subscriptions](../guides/courses-and-classes.md#icalendar-subscriptions) for the full architecture, security model, and deployment recipe.
+**See also:** [Calendar and iCalendar Subscriptions](../guides/calendar.md#icalendar-subscriptions) for the full architecture, security model, and deployment recipe.
 
 ---
 

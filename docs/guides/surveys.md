@@ -82,4 +82,4 @@ Check whether:
 ## Related
 
 - [Surveys Reference](../reference/surveys.md)
-- [Courses and Classes](courses-and-classes.md)
+- [Courses](courses.md)

@@ -74,5 +74,5 @@ The open-access page only shows future active classes. It does not expose the fu
 
 ## Related
 
-- [Courses and Classes](courses-and-classes.md)
+- [Courses](courses.md)
 - [Permission Levels](permission-levels.md)

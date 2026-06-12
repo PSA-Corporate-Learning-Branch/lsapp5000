@@ -161,6 +161,6 @@ The link is informational -- it connects the review to a course record for refer
 
 ## Cross-References
 
-- Courses that can be linked to reviews are managed in the [Course Catalog](courses-and-classes.md)
+- Courses that can be linked to reviews are managed in the [Course Catalog](courses.md)
 - Review authors are people in the [People Directory](people-and-teams.md)
 - The taxonomy used for topics, audiences, and delivery methods is managed in [Taxonomy Management](admin/taxonomy.md)

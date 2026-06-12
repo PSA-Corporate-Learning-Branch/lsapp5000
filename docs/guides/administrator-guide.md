@@ -32,7 +32,7 @@ The branch dashboard combines upcoming classes, leave, people and team summaries
 
 Browse upcoming or past classes and use the calendar view. Class records include course, venue, dates, facilitators, enrolment, status, and completion details.
 
-See [Courses and Classes](courses-and-classes.md) and [Class Scheduling](class-scheduling.md).
+See [Classes](classes.md), [Calendar and iCalendar Subscriptions](calendar.md), and [Class Scheduling](class-scheduling.md).
 
 ### Courses
 
@@ -43,7 +43,7 @@ See [Courses and Classes](courses-and-classes.md) and [Class Scheduling](class-s
 - **Change Requests**: create and process governed course changes
 - **Change Request Guidance**: review current workflow instructions
 
-See [Courses and Classes](courses-and-classes.md), [Curriculum Manager](curriculum-manager.md), [Surveys](surveys.md), [Course Team Roles](course-team-roles.md), and [Change Requests](change-requests.md).
+See [Courses](courses.md), [Curriculum Manager](curriculum-manager.md), [Surveys](surveys.md), [Course Team Roles](course-team-roles.md), and [Change Requests](change-requests.md).
 
 ### Colleagues
 
@@ -85,8 +85,8 @@ Global search covers courses, people, and classes. See [Global Search](admin/sea
 | Approve access or change a permission level | [Onboarding](admin/onboarding.md), [Permission Levels](permission-levels.md) |
 | Refresh people or maintain teams and functions | [People and Teams](people-and-teams.md) |
 | Review curriculum gaps and workload | [Curriculum Manager](curriculum-manager.md) |
-| Edit, publish, or scaffold a course | [Courses and Classes](courses-and-classes.md), [Course Repo Publishing](course-repo-publishing.md), [Course Repo Scaffolding](course-repo-scaffolding.md) |
-| Process course requests or changes | [Courses and Classes](courses-and-classes.md), [Change Requests](change-requests.md) |
+| Edit, publish, or scaffold a course | [Courses](courses.md), [Course Repo Publishing](course-repo-publishing.md), [Course Repo Scaffolding](course-repo-scaffolding.md) |
+| Process course requests or changes | [Courses](courses.md), [Change Requests](change-requests.md) |
 | Manage partners or public access | [Partners](partners.md), [Development Partners](development-partners.md), [Open Access](open-access.md) |
 | Configure notifications or send a campaign | [Auto Email System](auto-email-system.md), [Newsletter Emailer](newsletter-emailer.md) |
 | Run sync, reports, or cleanup operations | [Data Sync](data-sync.md), [Saved Queries](admin/saved-queries.md), [Content Inventory](content-inventory.md) |

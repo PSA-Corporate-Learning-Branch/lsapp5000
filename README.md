@@ -9,7 +9,10 @@ Start with the [full documentation index](docs/README.md) or [recent changes](CH
 | Guide | Description |
 |-------|-------------|
 | [Administrator Guide](docs/guides/administrator-guide.md) | Feature map, access levels, and common tasks |
-| [Courses and Classes](docs/guides/courses-and-classes.md) | Catalog, course editing, classes, venues, and calendars |
+| [Courses](docs/guides/courses.md) | Catalog, course editing, requests, repositories, and publishing |
+| [Classes](docs/guides/classes.md) | Class lists, details, enrolment, and date requests |
+| [Venues](docs/guides/venues.md) | Training locations and class assignment |
+| [Calendar](docs/guides/calendar.md) | Calendar views and live iCalendar subscriptions |
 | [Curriculum Manager](docs/guides/curriculum-manager.md) | Catalog gaps, requests, reviews, change activity, and partner changes |
 | [People and Teams](docs/guides/people-and-teams.md) | Directory, profiles, teams, functions, and access |
 | [Admin and Settings](docs/guides/admin-and-settings.md) | Admin tools, integrations, scheduler, and backups |

@@ -106,7 +106,7 @@ No critical or high-severity application issues. Tracked medium/low items, in pr
 
 Full detail, source-to-sink traces, and remediation steps are in [`docs/assessments/security/security-audit-2026-06-05.md`](docs/assessments/security/security-audit-2026-06-05.md).
 
-**Recently remediated:** LSA-01 (High) from the [independent audit](docs/independent-security-audit-2026-06-05.md) — the calendar subscription page instructed users to embed their IDIR/network password in the iCal URL. Replaced with per-user, revocable, sha256-hashed feed tokens (`calendar_tokens`) served from a public endpoint (`ical/feed.php`) that reads a pre-published file and never touches the database; the credential-bearing `classes-ical.php` was removed. See [Courses and Classes](docs/guides/courses-and-classes.md#icalendar-subscriptions).
+**Recently remediated:** LSA-01 (High) from the [independent audit](docs/assessments/security/independent-security-audit-2026-06-05.md) — the calendar subscription page instructed users to embed their IDIR/network password in the iCal URL. Replaced with per-user, revocable, sha256-hashed feed tokens (`calendar_tokens`) served from a public endpoint (`ical/feed.php`) that reads a pre-published file and never touches the database; the credential-bearing `classes-ical.php` was removed. See [Calendar and iCalendar Subscriptions](docs/guides/calendar.md#icalendar-subscriptions).
 
 ### False Positives in Scans
 

@@ -351,7 +351,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="card-header d-flex justify-content-between align-items-center position-relative">
             <div>
                 <h2 class="h5 mb-0 d-inline">
-                    <i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Week at a Glance<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?>
+                    <i class="bi bi-calendar-week me-1" aria-hidden="true"></i> Week at a Glance<?= docInfoIcon('docs/guides/calendar.md', 'About calendars') ?>
                 </h2>
                 <?php if ($totalClassesThisWeek > 0) : ?>
                     <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= $totalClassesThisWeek ?> class<?= $totalClassesThisWeek !== 1 ? 'es' : '' ?></span>

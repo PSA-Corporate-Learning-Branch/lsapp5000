@@ -52,7 +52,7 @@ The dashboard does not edit data directly. Follow its links to the course editor
 
 ## Related
 
-- [Courses and Classes](courses-and-classes.md)
+- [Courses](courses.md)
 - [Course Team Roles](course-team-roles.md)
 - [Change Requests](change-requests.md)
 - [Resource Reviews](resource-reviews.md)

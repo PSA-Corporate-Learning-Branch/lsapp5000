@@ -196,7 +196,7 @@ include 'includes/header.php';
                         <li class="breadcrumb-item active" aria-current="page">New Class Dates</li>
                     </ol>
                 </nav>
-                <h1>Request New Class Dates<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                <h1>Request New Class Dates<?= docInfoIcon('docs/guides/classes.md', 'About classes') ?></h1>
                 <h2 class="h4">
                     <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>"><?= htmlspecialchars($course['course_name']) ?></a>
                 </h2>
