@@ -16,6 +16,7 @@ require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/includes/sync_warnings.php';
 require_once __DIR__ . '/includes/partner_resolver.php';
 require_once __DIR__ . '/includes/sync_helpers.php';
+require_once __DIR__ . '/includes/sync_logging.php';
 
 // Set Pacific timezone for all date/time operations
 // Timezone set in config.php
@@ -363,6 +364,9 @@ try {
 // "no longer available" message); non-persistent courses get stripped from
 // the HUB by setting hub_published=0 and hub_include_sync='No'.
 // See docs/guides/data-sync.md § "How feed publishing decides what to include".
+    // Note: $elmId is a foreach key, so PHP delivers it as an int for any
+    // purely-numeric ELM course id. logCourseChange()/logFieldChange() accept
+    // int|string|null and normalize internally (see sync/includes/sync_logging.php).
     foreach ($existingCourses as $elmId => $existing) {
         if (!isset($processedELMIds[$elmId]) && !empty($elmId)) {
             if ((int)($existing['hub_persistent'] ?? 0) === 1) {
@@ -562,38 +566,8 @@ function failSyncRun(PDO $db, int|string|null $syncId, ?string $errorMessage, ?s
     ]);
 }
 
-function logCourseChange(PDO $db, int|string $syncId, string $courseId, ?string $elmCourseId, ?string $courseName, string $changeType, ?string $fieldName = null, int|string|null $oldValue = null, int|string|null $newValue = null, ?string $reason = null): void
-{
-    $stmt = $db->prepare("
-        INSERT INTO course_changes (
-            sync_id, course_id, elm_course_id, course_name,
-            change_type, field_name, old_value, new_value, change_reason
-        ) VALUES (
-            :sync_id, :course_id, :elm_course_id, :course_name,
-            :change_type, :field_name, :old_value, :new_value, :reason
-        )
-    ");
-    $stmt->execute([
-        ':sync_id' => $syncId,
-        ':course_id' => $courseId,
-        ':elm_course_id' => $elmCourseId,
-        ':course_name' => $courseName,
-        ':change_type' => $changeType,
-        ':field_name' => $fieldName,
-        ':old_value' => $oldValue,
-        ':new_value' => $newValue,
-        ':reason' => $reason
-    ]);
-}
-
-function logFieldChange(PDO $db, int|string $syncId, string $courseId, ?string $elmCourseId, ?string $courseName, string $fieldName, int|string|null $oldValue, int|string|null $newValue): bool
-{
-    if ($oldValue !== $newValue) {
-        logCourseChange($db, $syncId, $courseId, $elmCourseId, $courseName, 'updated', $fieldName, $oldValue, $newValue);
-        return true;
-    }
-    return false;
-}
+// logCourseChange() and logFieldChange() now live in
+// sync/includes/sync_logging.php (extracted, strict-typed, unit-tested).
 
 // Helper functions
 // hasFieldChanged(), generateSlug(), and normalizeDeliveryMethod() now live in
