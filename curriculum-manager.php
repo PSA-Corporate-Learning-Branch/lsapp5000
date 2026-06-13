@@ -55,6 +55,18 @@ if (!isset($sections[$activeSection])) {
 // queries are limited to the selected section.
 $stats = cmDashboardStats($db);
 
+// Section datasets are loaded per active section in the switch below, but the
+// templates that dereference these five directly render far from their case.
+// Seed them with empty defaults so they are always defined — both to satisfy
+// static analysis and to stay safe if a future edit reads one outside its
+// section guard. (The remaining section datasets are read behind empty()/isset
+// guards, so they need no default.)
+$taxCoverage        = ['total' => 0, 'topic' => 0, 'audience' => 0, 'delivery' => 0, 'platform' => 0];
+$missingDescription = [];
+$staleCourses       = [];
+$recentlyChanged    = [];
+$crSummary          = ['open_total' => 0, 'urgent_open' => 0, 'closed_total' => 0, 'progress' => []];
+
 switch ($activeSection) {
     case 'catalog':
         $missingTaxonomy = cmCoursesMissingTaxonomy($db, 25);
