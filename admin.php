@@ -32,16 +32,30 @@ $today = new DateTime();
 
 // Get our sort options if provided
 $courseSort = $_GET['course'] ?? 'requested';
-$courseChangeSort = $_GET['course_change'] ?? 'date_created';
+$courseChangeSort = $_GET['course_change'] ?? 'requested';
 $classSort = $_GET['class'] ?? 'requested';
 $classChangeSort = $_GET['class_change'] ?? 'requested';
 
 $courseOptions = [
-    'requested' => ['column' => '', 'label' => 'Date Requested'],
+    'requested' => ['column' => 'requested', 'label' => 'Date Requested'],
     'course' => ['column' => 'course_name', 'label' => 'Course Name'],
-    'effective' => ['column' => 'effective_date ', 'label' => 'Effective Date']
+    'effective' => ['column' => 'effective_date', 'label' => 'Effective Date']
 ];
 
+$courseChangeOptions = [
+    'requested' => ['column' => 'date_created', 'label' => 'Date Requested'],
+    'category' => ['column' => 'category', 'label' => 'Category'],
+    'scope' => ['column' => 'scope', 'label' => 'Scope'],
+    'progress' => ['column' => 'progress', 'label' => 'Progress'],
+    'assigned' => ['column' => 'assign_to', 'label' => 'Assigned To']
+];
+
+$classOptions = [
+    'requested' => ['column' => 'requested', 'label' => 'Date Requested'],
+    'course' => ['column' => 'course_name', 'label' => 'Course Name'],
+    'start' => ['column' => 'start_date', 'label' => 'Start Date'],
+    'assigned' => ['column' => 'assigned_person_id', 'label' => 'Assigned To']
+];
 
 $classChangeOptions = [
     'requested' => ['column' => 'date_requested', 'label' => 'Date Requested'],
@@ -50,7 +64,7 @@ $classChangeOptions = [
     'action' => ['column' => 'scheduled', 'label' => 'Action On']
 ];
 
-// confirm a valid sort option, else fallback to request date
+// confirm valid sort options, else fallback to default
 if (!array_key_exists($classChangeSort, $classChangeOptions)) {
     $classChangeSort = 'requested';
 }
@@ -218,9 +232,12 @@ require_once 'includes/header.php';
                                         Sort
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item <?= $courseSort == 'requested' ? 'active' : '' ?>" href="?<?= updateQueryString('course', 'requested') ?>">Request Date</a></li>
-                                        <li><a class="dropdown-item <?= $courseSort == 'effective' ? 'active' : '' ?>" href="?<?= updateQueryString('course', 'effective') ?>">Effective Date</a></li>
-                                        <li><a class="dropdown-item <?= $courseSort == 'course' ? 'active' : '' ?>" href="?<?= updateQueryString('course', 'course') ?>">Course</a></li>
+                                        <?php foreach ($courseOptions as $key => $option): ?>
+                                        <li>
+                                            <a class="dropdown-item <?= $courseSort == $key ? 'active' : '' ?>" 
+                                            href="?<?= updateQueryString('course', $key) ?>"><?= $option['label'] ?></a>
+                                        </li>
+                                        <?php endforeach; ?>
                                     </ul>
                                 </div>
                             </div>
@@ -259,11 +276,26 @@ require_once 'includes/header.php';
                 <div class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
-                            <h2 class="h6 mb-0">
-                                Pending Course Changes
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">#</span>
-                            </h2>
-                            <div class="text-body-secondary small">Requests assigned to the team of # requests total</div>
+                            <div class="d-flex justify-content-between">
+                                <h2 class="h6 mb-0">
+                                    Pending Course Changes
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">#</span>
+                                    <div class="text-body-secondary small">by <?= $courseChangeOptions[$courseChangeSort]['label'] ?></div>
+                                </h2>
+                                <div class="btn-group">
+                                    <button class="btn btn-secondary btn-sm dropdown-toggle align-self-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Sort
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <?php foreach ($courseChangeOptions as $key => $option): ?>
+                                        <li>
+                                            <a class="dropdown-item <?= $courseChangeSort == $key ? 'active' : '' ?>" 
+                                            href="?<?= updateQueryString('course_change', $key) ?>"><?= $option['label'] ?></a>
+                                        </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                         <?php if (TRUE) : ?>
                             <div class="card-body">
@@ -277,10 +309,26 @@ require_once 'includes/header.php';
                 <div class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
-                            <h2 class="h6 mb-0">
-                                New Class Service Requests
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedClasses) ?></span>
-                            </h2>
+                            <div class="d-flex justify-content-between">
+                                <h2 class="h6 mb-0">
+                                    New Class Service Requests
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedClasses) ?></span>
+                                    <div class="text-body-secondary small">by <?= $classOptions[$classSort]['label'] ?></div>
+                                </h2>
+                                <div class="btn-group">
+                                    <button class="btn btn-secondary btn-sm dropdown-toggle align-self-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Sort
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <?php foreach ($classOptions as $key => $option): ?>
+                                        <li>
+                                            <a class="dropdown-item <?= $classSort == $key ? 'active' : '' ?>" 
+                                            href="?<?= updateQueryString('class', $key) ?>"><?= $option['label'] ?></a>
+                                        </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                         <?php if (empty($requestedClasses)) : ?>
                             <div class="card-body">
@@ -345,10 +393,12 @@ require_once 'includes/header.php';
                                         Sort
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item <?= $classChangeSort == 'requested' ? 'active' : '' ?>" href="?<?= updateQueryString('class_change', 'requested') ?>">Request Date</a></li>
-                                        <li><a class="dropdown-item <?= $classChangeSort == 'start' ? 'active' : '' ?>" href="?<?= updateQueryString('class_change', 'start') ?>">Start Date</a></li>
-                                        <li><a class="dropdown-item <?= $classChangeSort == 'course' ? 'active' : '' ?>" href="?<?= updateQueryString('class_change', 'course') ?>">Course</a></li>
-                                        <li><a class="dropdown-item <?= $classChangeSort == 'action' ? 'active' : '' ?>" href="?<?= updateQueryString('class_change', 'action') ?>">Action On</a></li>
+                                        <?php foreach ($classChangeOptions as $key => $option): ?>
+                                        <li>
+                                            <a class="dropdown-item <?= $classChangeSort == $key ? 'active' : '' ?>" 
+                                            href="?<?= updateQueryString('class_change', $key) ?>"><?= $option['label'] ?></a>
+                                        </li>
+                                        <?php endforeach; ?>
                                     </ul>
                                 </div>
                             </div>
