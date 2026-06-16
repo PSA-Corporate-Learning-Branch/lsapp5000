@@ -1,7 +1,8 @@
 # SSL Certificate Renewal — CSR Generation Runbook
 
 **Site:** `learning.gww.gov.bc.ca` (Moodle)
-**Issuer / CA:** Entrust OV TLS (via CSBC Service Desk)
+**Hosting:** OpenShift — TLS terminates at an **edge route** (install via the route's TLS settings, Steps 5–8).
+**Issuer / CA:** Entrust OV TLS (via CSBC Service Desk). Since the Entrust G2 distrust, the chain now anchors to **Sectigo's USERTrust root** via two intermediates — see Step 5.
 **Cert lifetime:** ~1 year. Renewal reminders arrive from `MYSC@gov.bc.ca` starting ~30 days before expiry.
 
 This is a reusable runbook. Each year, **re-verify the live cert first** (Step 1) rather than trusting the values cached in this doc — names or fields can change.
@@ -105,24 +106,105 @@ cat learning.gww.gov.bc.ca-2026.csr      # paste-able PEM block (-----BEGIN CERT
 
 ---
 
-## Step 5 — When the signed cert comes back
+## Step 5 — When the signed cert comes back: identify the files
 
-You'll receive the issued certificate (and usually an Entrust intermediate/chain).
+You'll receive **4 files** plus a cover email. **Ignore the filenames** — the cover
+email is a generic IMS template (it even name-drops "SSL.com" and "Entrust G2," which may
+not match what you actually got). What matters is *who signed who*. Decode each file:
 
-1. **Match the key:** confirm the returned cert pairs with your saved `.key` —
-   the two modulus hashes must be identical:
-   ```bash
-   openssl x509 -noout -modulus -in issued-cert.crt | openssl md5
-   openssl rsa  -noout -modulus -in learning.gww.gov.bc.ca-2026.key | openssl md5
-   ```
-2. **Install** the cert + chain + key on the Moodle web server (Apache/nginx — whoever owns the host). If CSBC installs it, hand off the issued cert; keep the key under our control.
-3. **Verify** after deploy:
-   ```bash
-   echo | openssl s_client -connect learning.gww.gov.bc.ca:443 \
-     -servername learning.gww.gov.bc.ca 2>/dev/null \
-   | openssl x509 -noout -dates -subject
-   ```
-   `Not After` should show the new ~1-year expiry.
+```bash
+cd ~/Moodle/certs
+for f in *.pem; do
+  echo "=== $f ==="
+  openssl x509 -in "$f" -noout -subject -issuer -dates 2>/dev/null
+done
+```
+
+As of the **2026 renewal**, the files mapped to this chain (leaf at the bottom is signed
+by the one above it; the email's `.txt` names are in brackets):
+
+```
+USERTrust RSA Certification Authority      ← ROOT (self-signed; clients already trust it)  [TrustedRoot.txt]
+  └─ Sectigo Public Server Auth Root R46   ← intermediate #2 (cross-signed → acts as intermediate)  [TLSRoot.txt]
+       └─ Entrust OV TLS Issuing RSA CA 2   ← intermediate #1 (direct issuer of our cert)  [TLSChain.txt]
+            └─ learning.gww.gov.bc.ca       ← our server cert / leaf
+```
+
+> ⚠️ **Why two intermediates (this is the confusing part):** Following the Entrust G2 root
+> distrust, Entrust's issuing CA is now chained under **Sectigo's USERTrust root**. So between
+> our leaf and the trusted root there are **two** CA certs, not one. "Sectigo … **Root** R46"
+> has *"Root"* in its name but here it is functioning as an **intermediate** (it's cross-signed
+> by USERTrust). Both intermediates must be served to clients, or validation fails on systems
+> that don't yet have the new Sectigo root.
+
+**Match the key** — confirm the returned leaf pairs with the `.key` you saved in Step 2.
+The two modulus hashes must be identical:
+
+```bash
+openssl x509 -noout -modulus -in learning.gww.gov.bc.ca.pem      | openssl md5
+openssl rsa  -noout -modulus -in learning.gww.gov.bc.ca-2026.key | openssl md5
+```
+
+---
+
+## Step 6 — Assemble the CA-certificate bundle
+
+OpenShift's **"CA Certificate"** field is **not** a single cert — it takes a *chain*. Stack
+the **two intermediates**, issuer-of-the-leaf **first**, working up toward the root:
+
+```bash
+cd ~/Moodle/certs
+cat "Entrust OV TLS Issuing RSA CA 2.pem" \
+    "Sectigo Public Server Authentication Root R46.pem" \
+    > ca-bundle-for-openshift.pem
+```
+
+Verify the whole chain validates (uses the root only as a local trust anchor for the check):
+
+```bash
+openssl verify \
+  -CAfile   "USERTrust RSA Certification Authority.pem" \
+  -untrusted ca-bundle-for-openshift.pem \
+  learning.gww.gov.bc.ca.pem
+# → learning.gww.gov.bc.ca.pem: OK
+```
+
+> The **USERTrust root** does **not** go on the server — clients already carry it in their
+> trust store. IMS ships it only so an old internal client *missing* it can import it manually.
+> Appending it to the bundle is harmless but unnecessary for public browsers.
+
+---
+
+## Step 7 — Install on the OpenShift route (TLS settings)
+
+The site is fronted by an **OpenShift route** (edge-terminated TLS), not Apache/nginx on a
+host. In the route's TLS settings, paste each PEM **including** its
+`-----BEGIN/END-----` lines:
+
+| Form field | What to paste |
+|---|---|
+| **Certificate** | `learning.gww.gov.bc.ca.pem` (the leaf — **one** cert) |
+| **Private Key** | `learning.gww.gov.bc.ca-2026.key` |
+| **CA Certificate** | `ca-bundle-for-openshift.pem` (the **two** intermediates from Step 6) |
+| **Destination CA Certificate** | *leave blank* — that field is only for **re-encrypt** routes; ours is edge |
+
+So: **one cert in Certificate, two stacked certs in CA Certificate.** That asymmetry is the
+thing that trips people up every cycle.
+
+---
+
+## Step 8 — Verify after deploy
+
+```bash
+echo | openssl s_client -connect learning.gww.gov.bc.ca:443 \
+  -servername learning.gww.gov.bc.ca -showcerts 2>/dev/null \
+| openssl x509 -noout -dates -subject
+```
+
+- `Not After` shows the new expiry.
+- For a full chain check, `-showcerts` should list the leaf **and both intermediates** being
+  served. A browser padlock with no warnings on a *clean* machine (one that never manually
+  imported the root) is the real proof the chain is complete.
 
 ---
 
@@ -136,4 +218,4 @@ You'll receive the issued certificate (and usually an Entrust intermediate/chain
 
 ---
 
-*Last run: June 2026 — cert expiring Jul 12, 2026. Author: Allan Haggett.*
+*Last run: June 2026 — renewed the cert expiring Jul 12, 2026; new cert valid Jun 16 → Dec 31, 2026, installing on the OpenShift edge route (Steps 5–8 documented this cycle). Author: Allan Haggett.*
