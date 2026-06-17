@@ -43,28 +43,38 @@ $courseOptions = [
 ];
 
 $courseChangeOptions = [
-    'requested' => ['column' => 'date_created', 'label' => 'Date Requested'],
-    'category' => ['column' => 'category', 'label' => 'Category'],
-    'scope' => ['column' => 'scope', 'label' => 'Scope'],
-    'progress' => ['column' => 'progress', 'label' => 'Progress'],
-    'assigned' => ['column' => 'assign_to', 'label' => 'Assigned To']
+    'requested' => ['column' => 'cc.date_created', 'label' => 'Date Requested'],
+    'category' => ['column' => 'cc.category', 'label' => 'Category'],
+    'scope' => ['column' => "CASE cc.scope WHEN 'Minor' THEN 2 WHEN 'Moderate' THEN 1 WHEN 'Major' THEN 0 END", 'label' => 'Scope'],
+    'progress' => ['column' => "CASE cc.progress WHEN 'Not Started' THEN 0 WHEN 'In Progress' THEN 1 WHEN 'In Review' THEN 2 WHEN 'Ready to Publish' THEN 3 WHEN 'Closed' THEN 4 END", 
+        'label' => 'Progress'],
+    'assigned' => ['column' => 'people.name', 'label' => 'Assigned To']
 ];
 
 $classOptions = [
-    'requested' => ['column' => 'requested', 'label' => 'Date Requested'],
-    'course' => ['column' => 'course_name', 'label' => 'Course Name'],
-    'start' => ['column' => 'start_date', 'label' => 'Start Date'],
-    'assigned' => ['column' => 'assigned_person_id', 'label' => 'Assigned To']
+    'requested' => ['column' => 'cl.requested', 'label' => 'Date Requested'],
+    'course' => ['column' => 'cl.course_name', 'label' => 'Course Name'],
+    'start' => ['column' => 'cl.start_date', 'label' => 'Start Date'],
+    'assigned' => ['column' => 'assigned_name', 'label' => 'Assigned To']
 ];
 
 $classChangeOptions = [
-    'requested' => ['column' => 'date_requested', 'label' => 'Date Requested'],
-    'start' => ['column' => 'start_date', 'label' => 'Start Date'],
-    'course' => ['column' => 'course_name', 'label' => 'Course Name'],
-    'action' => ['column' => 'scheduled', 'label' => 'Action On']
+    'requested' => ['column' => 'cc.date_requested', 'label' => 'Date Requested'],
+    'start' => ['column' => 'cc.start_date', 'label' => 'Start Date'],
+    'course' => ['column' => 'cc.course_name', 'label' => 'Course Name'],
+    'action' => ['column' => "CASE WHEN cc.scheduled = '' OR cc.scheduled IS NULL THEN 1 ELSE 0 END ASC, cc.scheduled", 'label' => 'Action On']
 ];
 
 // confirm valid sort options, else fallback to default
+if (!array_key_exists($courseSort, $courseOptions)) {
+    $courseSort = 'requested';
+}
+if (!array_key_exists($courseChangeSort, $courseChangeOptions)) {
+    $courseChangeSort = 'requested';
+}
+if (!array_key_exists($classSort, $classOptions)) {
+    $classSort = 'requested';
+}
 if (!array_key_exists($classChangeSort, $classChangeOptions)) {
     $classChangeSort = 'requested';
 }
@@ -92,23 +102,51 @@ $requestedCoursesQuery = "
     FROM courses
     JOIN people ON courses.requested_by_person_id = people.id
     WHERE courses.status = 'Requested'
-    ORDER BY :course_sort ASC
+    ORDER BY {$courseOptions[$courseSort]['column']} ASC
 ";
 $requestedCoursesStmt = $db->prepare($requestedCoursesQuery);
-$requestedCoursesStmt->execute([
-    'course_sort' => 'requested'
-]);
+$requestedCoursesStmt->execute();
 $requestedCourses = $requestedCoursesStmt->fetchAll();
 
+// Pending Course Changes
+$courseChangesQuery = "
+    SELECT cc.changeid, 
+        courses.course_name, 
+        cc.date_created, 
+        cc.category, 
+        cc.scope, 
+        cc.progress,
+        people.name
+    FROM courses_changes AS cc
+    JOIN courses ON cc.courseid = courses.course_id
+    JOIN people ON cc.assign_to = people.idir
+    WHERE cc.approval_status = 'Approved'
+    AND cc.progress != 'Closed'
+    AND people.id IN (
+        SELECT person_id FROM functions_people
+        WHERE function_id IN (
+            SELECT id FROM functions
+            WHERE description LIKE '%Learner Support Team%'
+        )
+    )
+    ORDER BY {$courseChangeOptions[$courseChangeSort]['column']}
+";
+$courseChangesStmt = $db->prepare($courseChangesQuery);
+$courseChangesStmt->execute();
+$courseChanges = $courseChangesStmt->fetchAll();
+
 // New Class Service Requests — classes with status = 'Requested'
-$requestedClasses = $db->query("
+$requestedClassesQuery = "
     SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
            ap.idir AS assigned_idir, ap.name AS assigned_name
     FROM classes cl
     LEFT JOIN people ap ON ap.id = cl.assigned_person_id
     WHERE cl.status = 'Requested'
-    ORDER BY cl.start_date ASC
-")->fetchAll();
+    ORDER BY {$classOptions[$classSort]['column']} ASC
+";
+$requestedClassesStmt = $db->prepare($requestedClassesQuery);
+$requestedClassesStmt->execute();
+$requestedClasses = $requestedClassesStmt->fetchAll();
 
 // Pending Class Changes — service requests with status = 'Pending'
 $upcomingDays = 7;
@@ -118,7 +156,7 @@ $classChangesQuery = "
     FROM classes_changes cc
     LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
     WHERE cc.status = 'Pending'
-    ORDER BY cc.scheduled IS NULL ASC, cc.{$classChangeOptions[$classChangeSort]['column']} ASC
+    ORDER BY {$classChangeOptions[$classChangeSort]['column']} ASC
 ";
 $classChangesStmt = $db->prepare($classChangesQuery);
 $classChangesStmt->execute();
@@ -224,7 +262,7 @@ require_once 'includes/header.php';
                             <div class="d-flex justify-content-between">
                                 <h2 class="h6 mb-0">
                                     New Course Service Requests
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">#</span>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedCourses) ?></span>
                                     <div class="text-body-secondary small">by <?= $courseOptions[$courseSort]['label'] ?></div>
                                 </h2>
                                 <div class="btn-group">
@@ -279,7 +317,7 @@ require_once 'includes/header.php';
                             <div class="d-flex justify-content-between">
                                 <h2 class="h6 mb-0">
                                     Pending Course Changes
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">#</span>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($courseChanges) ?></span>
                                     <div class="text-body-secondary small">by <?= $courseChangeOptions[$courseChangeSort]['label'] ?></div>
                                 </h2>
                                 <div class="btn-group">
@@ -299,6 +337,7 @@ require_once 'includes/header.php';
                         </div>
                         <?php if (TRUE) : ?>
                             <div class="card-body">
+                                <?php print_r($courseChanges); ?>
                                 <p class="text-body-secondary mb-0">No pending class changes.</p>
                             </div>
                         <?php endif; ?>
