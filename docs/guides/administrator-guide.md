@@ -4,7 +4,7 @@ Use this guide to find LSApp features, understand access levels, and open the ri
 
 ## What LSApp Covers
 
-- courses, delivery models, repositories, and publishing
+- courses, completion models, repositories, and publishing
 - curriculum health, course requests, changes, and resource reviews
 - classes, venues, scheduling, and calendar feeds
 - people, teams, functions, partners, and leave
@@ -63,10 +63,10 @@ See [People and Teams](people-and-teams.md), [Partners](partners.md), and [Devel
 - **Page Feedback**: triage pinned feedback and GitHub-synced issues
 - **Resource Reviews**: assess learning resources against BCPS principles
 - **Taxonomy**: manage topics, audiences, delivery methods, and platforms
-- **Delivery Models**: manage course behavior and repository templates
+- **Completion Models**: manage how courses are completed and repository templates
 - **Venues**: maintain class locations
 
-See [Documentation Hub](documentation-hub.md), [Content Inventory](content-inventory.md), [Newsletter Emailer](newsletter-emailer.md), [Page Feedback](page-feedback.md), [Resource Reviews](resource-reviews.md), and [Delivery Models](delivery-models.md).
+See [Documentation Hub](documentation-hub.md), [Content Inventory](content-inventory.md), [Newsletter Emailer](newsletter-emailer.md), [Page Feedback](page-feedback.md), [Resource Reviews](resource-reviews.md), and [Completion Models](completion-models.md).
 
 ### Admin
 

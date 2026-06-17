@@ -330,8 +330,8 @@ $sectionCounts = [
                         <?php foreach ($withoutRepo as $c) : ?>
                         <a href="<?= $h($courseUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
                             <span class="text-truncate me-2"><?= $h($c['course_name'] ?: $c['course_id']) ?></span>
-                            <?php if (!empty($c['course_model']) && $c['course_model'] !== 'catalog') : ?>
-                            <span class="badge bg-secondary-subtle text-body-emphasis text-nowrap"><?= $h($c['course_model']) ?></span>
+                            <?php if (!empty($c['completion_model']) && $c['completion_model'] !== 'undefined') : ?>
+                            <span class="badge bg-secondary-subtle text-body-emphasis text-nowrap"><?= $h($c['completion_model']) ?></span>
                             <?php endif; ?>
                         </a>
                         <?php endforeach; ?>

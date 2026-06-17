@@ -9,7 +9,7 @@
  * Steps:
  *   1. Name         — course name and short name
  *   2. Taxonomies   — topic, audience, delivery method, platform, partner,
- *                     delivery model (course_models lookup), and repo opt-in
+ *                     completion model (completion_models lookup), and repo opt-in
  *   3. Details      — enrollment, duration, times, keywords
  *   4. Content      — description, abstract, prerequisites
  *   5. Team         — course team member assignments
@@ -20,7 +20,9 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
-require_once __DIR__ . '/includes/course_model_service.php';
+require_once __DIR__ . '/includes/completion_model_service.php';
+require_once __DIR__ . '/includes/hosting_platform_service.php';
+require_once __DIR__ . '/includes/course_technology_service.php';
 
 requireAuth();
 
@@ -60,7 +62,9 @@ $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")-
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
 $platforms = $db->query("SELECT * FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-$courseModels = listCourseModels($db, true);
+$completionModels = listCompletionModels($db, true);
+$hostingPlatforms = listHostingPlatforms($db, true);
+$courseTechnologies = listCourseTechnologies($db, true);
 $people = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $predefinedRoles = [];
 try {
@@ -96,9 +100,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['delivery_method_id'] = $_POST['delivery_method_id'] ?? '';
             $draft['platform_id'] = $_POST['platform_id'] ?? '';
             $draft['partner_id'] = $_POST['partner_id'] ?? '';
-            // Course model — validate against the active course_models lookup.
-            $model = $_POST['course_model'] ?? 'catalog';
-            $draft['course_model'] = courseModelSlugIsValid($db, (string)$model, true) ? $model : 'catalog';
+            // Completion model — validate against the active completion_models lookup.
+            $model = $_POST['completion_model'] ?? 'undefined';
+            $draft['completion_model'] = completionModelSlugIsValid($db, (string)$model, true) ? $model : 'undefined';
             // Repo opt-in records intent only (D1) — an admin completes it on approval.
             $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
             if (empty($draft['topic_id']) || empty($draft['audience_id']) || empty($draft['delivery_method_id'])) {
@@ -119,7 +123,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['start_time'] = trim($_POST['start_time'] ?? '');
             $draft['end_time'] = trim($_POST['end_time'] ?? '');
             $draft['effective_date'] = trim($_POST['effective_date'] ?? '');
-            $draft['is_moodle'] = !empty($_POST['is_moodle']) ? 1 : 0;
+            $draft['hosting_platform'] = $_POST['hosting_platform'] ?? '';
+            $draft['course_technologies'] = $_POST['course_technologies'] ?? [];
             $draft['repository_url'] = trim($_POST['repository_url'] ?? '');
             $draft['elm_course_id'] = trim($_POST['elm_course_id'] ?? '');
             $draft['chefs_form_id'] = trim($_POST['chefs_form_id'] ?? '');
@@ -173,8 +178,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         prerequisites, keywords,
                         requested_by_person_id, min_enroll, max_enroll, class_days,
                         start_time, end_time, requested, course_notes, platform, learninghub_partner_id,
-                        effective_date, is_moodle, repository_url, legacy_content_folder,
-                        legacy_content_source, elm_course_id, chefs_form_id, course_model
+                        effective_date, hosting_platform, repository_url, legacy_content_folder,
+                        legacy_content_source, elm_course_id, chefs_form_id, completion_model
                     ) VALUES (
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                         :topic_id, :audience_id, :delivery_method_id,
@@ -182,8 +187,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (SELECT id FROM people WHERE idir = :requested_by COLLATE NOCASE),
                         :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
-                        :effective_date, :is_moodle, :repository_url, :content_folder,
-                        :content_source, :elm_course_id, :chefs_form_id, :course_model
+                        :effective_date, :hosting_platform, :repository_url, :content_folder,
+                        :content_source, :elm_course_id, :chefs_form_id, :completion_model
                     )
                 ");
                 $stmt->execute([
@@ -207,14 +212,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':platform' => $platformName ?: null,
                     ':partner_id' => $draft['partner_id'] ?? null,
                     ':effective_date' => $draft['effective_date'] ?: null,
-                    ':is_moodle' => !empty($draft['is_moodle']) ? 1 : 0,
+                    ':hosting_platform' => ($draft['hosting_platform'] ?? '') !== '' ? $draft['hosting_platform'] : null,
                     ':repository_url' => $draft['repository_url'] ?: null,
                     ':content_folder' => ($draft['content_folder'] ?? '') ?: null,
                     ':content_source' => ($draft['content_source'] ?? '') ?: 'learning',
                     ':elm_course_id' => $draft['elm_course_id'] ?: null,
                     ':chefs_form_id' => $draft['chefs_form_id'] ?: null,
-                    ':course_model' => $draft['course_model'] ?? 'catalog',
+                    ':completion_model' => $draft['completion_model'] ?? 'undefined',
                 ]);
+
+                // Sync selected course technologies via the junction (only when any
+                // were picked) — the request is keyed by the generated $courseId.
+                if (!empty($draft['course_technologies']) && is_array($draft['course_technologies'])) {
+                    require_once __DIR__ . '/includes/course_technology_service.php';
+                    setCourseTechnologiesForCourse($db, $courseId, $draft['course_technologies']);
+                }
 
                 // Team members
                 $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (course_id, role, person_id, date) SELECT ?, ?, id, date('now') FROM people WHERE idir = ? COLLATE NOCASE");
@@ -436,15 +448,15 @@ include 'includes/header.php';
                             </div>
                         </div>
                         <fieldset class="mb-3 mt-4">
-                            <legend class="form-label h6">Delivery Model</legend>
+                            <legend class="form-label h6">Completion Model</legend>
                             <p class="text-body-secondary small">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
-                            <?php $selectedModel = $draft['course_model'] ?? 'catalog'; ?>
+                            <?php $selectedModel = $draft['completion_model'] ?? 'undefined'; ?>
                             <div class="row g-3">
-                                <?php foreach ($courseModels as $cm) : ?>
+                                <?php foreach ($completionModels as $cm) : ?>
                                 <div class="col-md-6">
                                     <label class="card h-100 p-3 <?= $selectedModel === $cm['slug'] ? 'border-primary' : '' ?>" style="cursor: pointer;">
                                         <div class="form-check mb-1">
-                                            <input class="form-check-input" type="radio" name="course_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?>>
+                                            <input class="form-check-input" type="radio" name="completion_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?>>
                                             <span class="form-check-label fw-semibold">
                                                 <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
                                             </span>
@@ -541,11 +553,33 @@ include 'includes/header.php';
                         <?php endif; ?>
                         <div class="card mb-3">
                             <div class="card-body">
-                                <div class="form-check">
-                                    <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" <?= !empty($draft['is_moodle']) ? 'checked' : '' ?>>
-                                    <label for="is_moodle" class="form-check-label">This course is based in Moodle</label>
+                                <div class="mb-3">
+                                    <label for="hosting_platform" class="form-label">Hosting Platform</label>
+                                    <?php $selectedHostingPlatform = $draft['hosting_platform'] ?? ''; ?>
+                                    <select class="form-select" id="hosting_platform" name="hosting_platform">
+                                        <option value="" <?= $selectedHostingPlatform === '' ? 'selected' : '' ?>>&mdash; none &mdash;</option>
+                                        <?php foreach ($hostingPlatforms as $hp) : ?>
+                                        <option value="<?= htmlspecialchars($hp['slug']) ?>" <?= $selectedHostingPlatform === $hp['slug'] ? 'selected' : '' ?>><?= htmlspecialchars($hp['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
                                 </div>
-                                <div class="form-text small ms-4 mt-1">Marks this course as hosted on PSA Moodle, the branch&rsquo;s self-managed virtual learning environment (integrated with ELM).</div>
+                                <?php if (!empty($courseTechnologies)) :
+                                    $selectedTechnologyIds = array_map('intval', $draft['course_technologies'] ?? []);
+                                    ?>
+                                <fieldset class="mb-0">
+                                    <legend class="form-label">Course Technologies</legend>
+                                    <?php foreach ($courseTechnologies as $ct) : ?>
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="course_technology_<?= (int)$ct['id'] ?>"
+                                                   name="course_technologies[]" value="<?= (int)$ct['id'] ?>"
+                                                   <?= in_array((int)$ct['id'], $selectedTechnologyIds, true) ? 'checked' : '' ?>>
+                                            <label for="course_technology_<?= (int)$ct['id'] ?>" class="form-check-label"><?= htmlspecialchars($ct['name']) ?></label>
+                                        </div>
+                                    <?php endforeach; ?>
+                                    <div class="form-text small">Authoring or runtime technologies used in this course.</div>
+                                </fieldset>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <fieldset class="mb-3">
@@ -664,12 +698,12 @@ include 'includes/header.php';
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($audiences, $draft['audience_id'] ?? '')) ?></dd>
                         <dt class="col-sm-4">Delivery Method</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($deliveryMethods, $draft['delivery_method_id'] ?? '')) ?></dd>
-                        <dt class="col-sm-4">Delivery Model</dt>
+                        <dt class="col-sm-4">Completion Model</dt>
                         <dd class="col-sm-8">
                             <?php
-                            $cmName = $draft['course_model'] ?? 'catalog';
-                            foreach ($courseModels as $cm) {
-                                if ($cm['slug'] === ($draft['course_model'] ?? 'catalog')) {
+                            $cmName = $draft['completion_model'] ?? 'undefined';
+                            foreach ($completionModels as $cm) {
+                                if ($cm['slug'] === ($draft['completion_model'] ?? 'undefined')) {
                                     $cmName = $cm['name'];
                                     break;
                                 }
@@ -682,7 +716,7 @@ include 'includes/header.php';
                         <dd class="col-sm-8">Requested &mdash; an administrator will create it when the course is approved.</dd>
                         <?php endif; ?>
                         <?php if ($draft['platform_id'] ?? '') : ?>
-                        <dt class="col-sm-4">Platform</dt>
+                        <dt class="col-sm-4">Registration Platform</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars(lookupName($platforms, $draft['platform_id'], 'name')) ?></dd>
                         <?php endif; ?>
                         <?php if ($draft['partner_id'] ?? '') : ?>
@@ -697,9 +731,31 @@ include 'includes/header.php';
                         <dt class="col-sm-4">Effective Date</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['effective_date']) ?></dd>
                         <?php endif; ?>
-                        <?php if (!empty($draft['is_moodle'])) : ?>
-                        <dt class="col-sm-4">Moodle</dt>
-                        <dd class="col-sm-8">Yes</dd>
+                        <?php if (($draft['hosting_platform'] ?? '') !== '') :
+                            $hpName = $draft['hosting_platform'];
+                            foreach ($hostingPlatforms as $hp) {
+                                if ($hp['slug'] === $draft['hosting_platform']) {
+                                    $hpName = $hp['name'];
+                                    break;
+                                }
+                            }
+                            ?>
+                        <dt class="col-sm-4">Hosting Platform</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars($hpName) ?></dd>
+                        <?php endif; ?>
+                        <?php if (!empty($draft['course_technologies'])) :
+                            $reviewTechIds = array_map('intval', $draft['course_technologies']);
+                            $reviewTechNames = [];
+                            foreach ($courseTechnologies as $ct) {
+                                if (in_array((int)$ct['id'], $reviewTechIds, true)) {
+                                    $reviewTechNames[] = $ct['name'];
+                                }
+                            }
+                            if (!empty($reviewTechNames)) :
+                                ?>
+                        <dt class="col-sm-4">Course Technologies</dt>
+                        <dd class="col-sm-8"><?= htmlspecialchars(implode(', ', $reviewTechNames)) ?></dd>
+                            <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($draft['repository_url'] ?? '') : ?>
                         <dt class="col-sm-4">Repository</dt>

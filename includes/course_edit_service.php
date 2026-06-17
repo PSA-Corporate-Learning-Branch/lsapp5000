@@ -85,8 +85,8 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
         ':hub_persistent' => !empty($data['hub_include_persist']) ? 1 : 0,
         ':hub_persist_state' => !empty($data['hub_include_persist']) ? (($data['hub_persist_state'] ?? '') === 'inactive' ? 'inactive' : 'active') : null,
         ':hub_persist_message' => $data['hub_persist_message'] ?: null,
-        ':course_model' => $data['course_model'] ?? 'catalog',
-        ':is_moodle' => !empty($data['is_moodle']) ? 1 : 0,
+        ':completion_model' => $data['completion_model'] ?? 'undefined',
+        ':hosting_platform' => ($data['hosting_platform'] ?? '') !== '' ? $data['hosting_platform'] : null,
     ];
 
     // Snapshot the publish-relevant fields before an update so the deployed
@@ -140,8 +140,8 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 hub_persistent = :hub_persistent,
                 hub_persist_state = :hub_persist_state,
                 hub_persist_message = :hub_persist_message,
-                course_model = :course_model,
-                is_moodle = :is_moodle,
+                completion_model = :completion_model,
+                hosting_platform = :hosting_platform,
                 modified_at = datetime('now', 'localtime'),
                 modified_by_person_id = (SELECT id FROM people WHERE idir = :modified_by_idir COLLATE NOCASE)
             WHERE course_id = :course_id
@@ -160,7 +160,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 repository_url, repo_publish_target, legacy_content_folder, legacy_content_source,
                 hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                 learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
-                course_model, is_moodle, requested, modified_at
+                completion_model, hosting_platform, requested, modified_at
             ) VALUES (
                 :course_id, :status, :effective_date, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,
@@ -169,10 +169,18 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 :repository_url, :repo_publish_target, :legacy_content_folder, :legacy_content_source,
                 :hub_expires_at, :open_access_optin, :course_name_slug, :chefs_form_id,
                 :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_state, :hub_persist_message,
-                :course_model, :is_moodle, datetime('now', 'localtime'), datetime('now', 'localtime')
+                :completion_model, :hosting_platform, datetime('now', 'localtime'), datetime('now', 'localtime')
             )
         ");
         $stmt->execute($params);
+    }
+
+    // Course technologies (multi-select) — only synced when the caller passes them,
+    // so callers that don't manage technologies leave existing links untouched.
+    if (array_key_exists('course_technologies', $data)) {
+        require_once __DIR__ . '/course_technology_service.php';
+        $techIds = is_array($data['course_technologies']) ? $data['course_technologies'] : [];
+        setCourseTechnologiesForCourse($db, $courseId, $techIds);
     }
 
     $db->commit();

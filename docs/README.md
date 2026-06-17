@@ -14,7 +14,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Venues](guides/venues.md) | Training locations and class assignment |
 | [Calendar and iCalendar Subscriptions](guides/calendar.md) | Calendar views, subscription setup, security, publishing, and deployment |
 | [Curriculum Manager](guides/curriculum-manager.md) | Catalog gaps, requests, reviews, change activity, and partner changes |
-| [Delivery Models](guides/delivery-models.md) | Course behavior, completion, publishing defaults, and repository templates |
+| [Completion Models](guides/completion-models.md) | Course behavior, completion, publishing defaults, and repository templates |
 | [Course Repo Scaffolding](guides/course-repo-scaffolding.md) | Create a GitHub repository from a course's delivery-model template |
 | [Course Repo Publishing](guides/course-repo-publishing.md) | Publish a course's GitHub repo as a private/public course site — workflow, config, junctions |
 | [People and Teams](guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
@@ -70,7 +70,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [CI/CD & Developer Tooling](development/ci-cd.md) | Developers | GitHub workflows, accessibility testing, security scanning, screenshots |
 | [Testing](development/testing.md) | Developers | PHPUnit setup, running tests, test structure |
 | [Migration Runbook](development/migrations.md) | Developers, DevOps | All 30+ migration scripts: purpose, order, dependencies, operational tools |
-| [Course Models Deployment](guides/course-models-deployment.md) | DevOps, admins | Production migration and verification runbook for delivery models and repo scaffolding |
+| [Course Models Deployment](guides/course-models-deployment.md) | DevOps, admins | Production migration and verification runbook for completion models and repo scaffolding |
 | [Course Models and Repo Scaffolding Spec](specs/course-models-and-repo-scaffolding.md) | Developers | Architecture and implementation specification |
 | [Legacy Cutover Runbook](development/legacy-cutover.md) | DevOps | Legacy system cutover procedures |
 | [Verify Import Follow-up](development/verify-import-followup-prompt.md) | Developers | Post-import verification prompt and checklist |

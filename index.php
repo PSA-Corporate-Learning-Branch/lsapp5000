@@ -117,7 +117,7 @@ $cardCounts = $db->query("
     SELECT
         SUM(CASE WHEN hub_published = 1 AND status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
         SUM(CASE WHEN platform = 'PSA Learning System' AND status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
-        SUM(CASE WHEN is_moodle = 1 AND status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
+        SUM(CASE WHEN hosting_platform = 'moodle' AND status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
     FROM courses
 ")->fetch();
 $reviewCount = (int)$db->query("SELECT COUNT(*) FROM resource_reviews")->fetchColumn();

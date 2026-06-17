@@ -86,7 +86,7 @@ if (!$courseid) {
     exit;
 }
 
-$cnStmt = $db->prepare("SELECT course_id, course_name, status, is_moodle, delivery_method_id, alchemer FROM courses WHERE course_id = ?");
+$cnStmt = $db->prepare("SELECT course_id, course_name, status, hosting_platform, delivery_method_id, alchemer FROM courses WHERE course_id = ?");
 $cnStmt->execute([$courseid]);
 $course = $cnStmt->fetch();
 if (!$course) {
@@ -103,7 +103,7 @@ $courseName = $course['course_name'];
 function categoryDisabledReason(string $category, array $course): ?string
 {
     $isActive = ($course['status'] ?? '') === 'Active';
-    $isMoodle = !empty($course['is_moodle']);
+    $isMoodle = ($course['hosting_platform'] ?? '') === 'moodle';
     $isCuratedPathway = (int)($course['delivery_method_id'] ?? 0) === 4;
     $hasSurvey = trim((string)($course['alchemer'] ?? '')) !== '';
 

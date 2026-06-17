@@ -19,7 +19,7 @@
         <p>{{COURSE_DESCRIPTION}}</p>
 
         <ul class="meta">
-            <li><span class="label">Course model</span> <span>{{COURSE_MODEL}}</span></li>
+            <li><span class="label">Completion model</span> <span>{{COMPLETION_MODEL}}</span></li>
             <li><span class="label">Delivery method</span> <span>{{DELIVERY_METHOD}}</span></li>
             <li><span class="label">Course ID</span> <code>{{COURSE_ID}}</code></li>
         </ul>

@@ -50,8 +50,8 @@ class CourseEditRequestTest extends TestCase
                 'elm_course_id' => 'ELM-123',
                 'hub_include_persist' => 'Yes',
                 'hub_persist_message' => 'Keep visible after archive',
-                'course_model' => 'invalid-model',
-                'is_moodle' => '1',
+                'completion_model' => 'invalid-model',
+                'hosting_platform' => 'moodle',
             ],
             ['REMOTE_USER' => 'IDIR\\TEST002'],
             ['csrf_token' => 'valid-csrf']
@@ -64,7 +64,7 @@ class CourseEditRequestTest extends TestCase
                    registration_link, repository_url, legacy_content_folder, legacy_content_source,
                    hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                    learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
-                   course_model, is_moodle
+                   completion_model, hosting_platform
             FROM courses
             WHERE course_id = 'COURSE001'
         ")->fetch();
@@ -110,8 +110,9 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('ELM-123', $course['elm_course_id']);
         $this->assertSame(1, $course['hub_persistent']);
         $this->assertSame('Keep visible after archive', $course['hub_persist_message']);
-        $this->assertSame('catalog', $course['course_model']);
-        $this->assertSame(1, $course['is_moodle']);
+        // An invalid completion_model slug falls back to the 'undefined' default.
+        $this->assertSame('undefined', $course['completion_model']);
+        $this->assertSame('moodle', $course['hosting_platform']);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
     }
 }

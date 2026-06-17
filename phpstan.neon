@@ -41,6 +41,9 @@ parameters:
         -
             message: '#Variable \$(base|path|upstream|attempted) might not be defined#'
             path: documentation/conflict.php
+        -
+            message: '#Variable \$(activeTab|config|base|tableConfig) might not be defined#'
+            path: includes/taxonomy_service_tab.php
 
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'

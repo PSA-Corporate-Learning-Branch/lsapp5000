@@ -57,7 +57,7 @@ Changes are recorded in the [Audit Log](admin/audit-log.md).
 
 For repository and publishing workflows, see:
 
-- [Delivery Models](delivery-models.md)
+- [Completion Models](completion-models.md)
 - [Course Repo Scaffolding](course-repo-scaffolding.md)
 - [Course Repo Publishing](course-repo-publishing.md)
 - [Open Access](open-access.md)

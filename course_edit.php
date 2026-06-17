@@ -2,7 +2,9 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/course_edit_service.php';
-require_once __DIR__ . '/includes/course_model_service.php';
+require_once __DIR__ . '/includes/completion_model_service.php';
+require_once __DIR__ . '/includes/hosting_platform_service.php';
+require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
 
 // Require super user authentication to edit courses
@@ -72,16 +74,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'hub_include_persist' => $_POST['hub_include_persist'] ?? '',
         'hub_persist_state' => $_POST['hub_persist_state'] ?? '',
         'hub_persist_message' => sanitizeText($_POST['hub_persist_message'] ?? ''),
-        'course_model' => $_POST['course_model'] ?? 'catalog',
-        'is_moodle' => $_POST['is_moodle'] ?? '',
+        'completion_model' => $_POST['completion_model'] ?? 'undefined',
+        'hosting_platform' => $_POST['hosting_platform'] ?? '',
+        'course_technologies' => $_POST['course_technologies'] ?? [],
     ];
     if (getContentInventorySource($formData['legacy_content_source']) === null) {
         $formData['legacy_content_source'] = 'learning';
     }
-    // Validate against the data-driven course_models lookup (any defined slug,
+    // Validate against the data-driven completion_models lookup (any defined slug,
     // active or not, so an existing inactive model isn't silently reset).
-    if (!courseModelSlugIsValid($db, (string)$formData['course_model'], false)) {
-        $formData['course_model'] = 'catalog';
+    if (!completionModelSlugIsValid($db, (string)$formData['completion_model'], false)) {
+        $formData['completion_model'] = 'undefined';
     }
 
     $errors = validateCourseForm($formData);
@@ -182,14 +185,17 @@ if ($courseId) {
 $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
-$courseModels = listCourseModels($db, true); // active models for the Delivery Model selector
+$completionModels = listCompletionModels($db, true); // active models for the Completion Model selector
+$hostingPlatforms = listHostingPlatforms($db, true); // active hosting platforms for the single-select
+$courseTechnologies = listCourseTechnologies($db, true); // active technologies for the multi-select group
+$selectedTechnologyIds = $courseId ? getCourseTechnologyIdsForCourse($db, (string)$courseId) : [];
 
 // Scaffold-repo state for the Course Settings panel (existing courses only).
 $scaffoldJob = null;
 $currentModelTemplate = '';
 if ($courseId) {
     $scaffoldJob = latestCourseRepoScaffold($db, (string)$courseId);
-    $cmRow = getCourseModelBySlug($db, (string)($course['course_model'] ?? 'catalog'));
+    $cmRow = getCompletionModelBySlug($db, (string)($course['completion_model'] ?? 'undefined'));
     $currentModelTemplate = trim((string)($cmRow['repo_template'] ?? ''));
 }
 $flash = getFlash();
@@ -319,26 +325,26 @@ include 'includes/header.php';
                     <div class="form-text small ms-4 mt-1">Publishes a public, access-code-gated version of this course at <code>/openaccess/</code>. <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/open-access.md') ?>" target="_blank" rel="noopener">Read the guide</a>.</div>
                 </div>
                 <div class="mb-3">
-                    <label for="course_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Delivery Model</label>
+                    <label for="completion_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Completion Model</label>
                     <?php
-                    $currentModel = $course['course_model'] ?? 'catalog';
-                    $modelOptions = $courseModels;
+                    $currentModel = $course['completion_model'] ?? 'undefined';
+                    $modelOptions = $completionModels;
                     // Keep the current model visible even if it has since been deactivated.
                     if ($currentModel !== '' && !in_array($currentModel, array_column($modelOptions, 'slug'), true)) {
-                        $inactiveModel = getCourseModelBySlug($db, (string)$currentModel);
+                        $inactiveModel = getCompletionModelBySlug($db, (string)$currentModel);
                         if ($inactiveModel) {
                             $modelOptions[] = $inactiveModel;
                         }
                     }
                     ?>
-                    <select class="form-select form-select-sm" id="course_model" name="course_model" form="course-form">
+                    <select class="form-select form-select-sm" id="completion_model" name="completion_model" form="course-form">
                         <?php foreach ($modelOptions as $cm) : ?>
                             <option value="<?= htmlspecialchars($cm['slug']) ?>" <?= $currentModel === $cm['slug'] ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($cm['name']) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <div class="form-text small">How this course is delivered. <a href="<?= APP_BASE_PATH ?>/course_models_admin.php">Manage models</a>.</div>
+                    <div class="form-text small">How this course is delivered. <a href="<?= APP_BASE_PATH ?>/taxonomy.php?tab=completion_models">What are completion models?</a></div>
                 </div>
                 <?php if ($courseId) :
                     $scaffoldActive = $scaffoldJob && in_array($scaffoldJob['status'], ['pending', 'running'], true);
@@ -378,20 +384,39 @@ include 'includes/header.php';
                                 <i class="bi bi-github me-1" aria-hidden="true"></i><?= $scaffoldJob && $scaffoldJob['status'] === 'error' ? 'Retry repository' : 'Create course repository' ?>
                             </button>
                         </form>
-                        <div class="form-text small">Seeds a private repo from the <strong><?= htmlspecialchars((string)($course['course_model'] ?? '')) ?></strong> model template. Runs in the background.</div>
+                        <div class="form-text small">Seeds a private repo from the <strong><?= htmlspecialchars((string)($course['completion_model'] ?? '')) ?></strong> model template. Runs in the background.</div>
                     <?php else : ?>
                         <div class="form-text small mt-0">This model has no repository template &mdash; choose a model like Simple or Cohort to enable this.</div>
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
                 <div class="mb-3">
-                    <div class="form-check">
-                        <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" form="course-form"
-                               <?= (int)($course['isMoodle'] ?? 0) === 1 ? 'checked' : '' ?>>
-                        <label for="is_moodle" class="form-check-label small">Moodle Integration</label>
-                    </div>
-                    <div class="form-text small ms-4 mt-1">Marks this course as hosted on PSA Moodle, the branch&rsquo;s self-managed virtual learning environment (integrated with ELM).</div>
+                    <label for="hosting_platform" class="form-label small"><i class="bi bi-hdd-network" aria-hidden="true"></i> Hosting Platform</label>
+                    <?php $currentHostingPlatform = $course['hosting_platform'] ?? ''; ?>
+                    <select class="form-select form-select-sm" id="hosting_platform" name="hosting_platform" form="course-form">
+                        <option value="" <?= $currentHostingPlatform === '' ? 'selected' : '' ?>>&mdash; none &mdash;</option>
+                        <?php foreach ($hostingPlatforms as $hp) : ?>
+                            <option value="<?= htmlspecialchars($hp['slug']) ?>" <?= $currentHostingPlatform === $hp['slug'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($hp['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
                 </div>
+                <?php if (!empty($courseTechnologies)) : ?>
+                <fieldset class="mb-3">
+                    <legend class="form-label small"><i class="bi bi-tools" aria-hidden="true"></i> Course Technologies</legend>
+                    <?php foreach ($courseTechnologies as $ct) : ?>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="course_technology_<?= (int)$ct['id'] ?>"
+                                   name="course_technologies[]" value="<?= (int)$ct['id'] ?>" form="course-form"
+                                   <?= in_array((int)$ct['id'], $selectedTechnologyIds, true) ? 'checked' : '' ?>>
+                            <label for="course_technology_<?= (int)$ct['id'] ?>" class="form-check-label small"><?= htmlspecialchars($ct['name']) ?></label>
+                        </div>
+                    <?php endforeach; ?>
+                    <div class="form-text small">Authoring or runtime technologies used in this course.</div>
+                </fieldset>
+                <?php endif; ?>
                 </div>
 
                 <div class="bg-body-secondary rounded p-3 mb-3">
@@ -675,7 +700,7 @@ include 'includes/header.php';
                                         </div>
                                         <div class="col-md-3">
                                             <div class="mb-3">
-                                                <label for="platform" class="form-label">Platform</label>
+                                                <label for="platform" class="form-label">Registration Platform</label>
                                                 <?php if ($isElmCourse) :
                                                     ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['platform'] ?? '') ?>"><?php
                                                 endif; ?>

@@ -6,7 +6,9 @@ require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/surveys_db.php';
 require_once __DIR__ . '/includes/course_service.php';
 require_once __DIR__ . '/includes/scheduling_config_service.php';
-require_once __DIR__ . '/includes/course_model_service.php';
+require_once __DIR__ . '/includes/completion_model_service.php';
+require_once __DIR__ . '/includes/course_technology_service.php';
+require_once __DIR__ . '/includes/hosting_platform_service.php';
 
 requireAuth();
 
@@ -421,11 +423,11 @@ $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 // Determine the display platform name
 $platformDisplay = $course['platform_name'] ?? $course['platform'] ?? null;
 
-// Resolve the course's delivery model (data-driven lookup) for the header badge.
-// Slug is a soft FK to course_models.slug; an unmatched/blank slug yields no badge.
+// Resolve the course's completion model (data-driven lookup) for the header badge.
+// Slug is a soft FK to completion_models.slug; an unmatched/blank slug yields no badge.
 $courseModel = null;
-if (!empty($course['course_model'])) {
-    $courseModel = getCourseModelBySlug($db, (string)$course['course_model']);
+if (!empty($course['completion_model'])) {
+    $courseModel = getCompletionModelBySlug($db, (string)$course['completion_model']);
 }
 
 // Fetch GitHub repo stats if repository_url is set
@@ -569,17 +571,37 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 endif; ?>
             </div>
 
-            <!-- Delivery Model -->
+            <!-- Completion Model -->
             <?php if ($courseModel) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Delivery Model</h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Completion Model</h2>
             <div class="p-2 bg-body-secondary rounded" data-pf-anchor="course-model">
                 <div class="fw-semibold mb-1"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i><?= htmlspecialchars($courseModel['name']) ?></div>
                 <?php if (!empty($courseModel['description'])) : ?>
                     <p class="small text-body-secondary mb-2"><?= htmlspecialchars($courseModel['description']) ?></p>
                 <?php endif; ?>
-                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/delivery-models.md') ?>" target="_blank" rel="noopener" class="small text-decoration-none">
-                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>What are delivery models?
+                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/completion-models.md') ?>" target="_blank" rel="noopener" class="small text-decoration-none">
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>What are completion models?
                 </a>
+            </div>
+            <?php endif; ?>
+
+            <!-- Hosting Platform -->
+            <?php $courseHostingPlatform = getHostingPlatformBySlug($db, (string)($course['hosting_platform'] ?? '')); ?>
+            <?php if ($courseHostingPlatform) : ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Hosting Platform</h2>
+            <div class="p-2 bg-body-secondary rounded" data-pf-anchor="course-hosting-platform">
+                <div class="fw-semibold"><i class="bi bi-hdd-network me-1" aria-hidden="true"></i><?= htmlspecialchars($courseHostingPlatform['name']) ?></div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Course Technologies -->
+            <?php $courseTechnologies = getCourseTechnologiesForCourse($db, $course['course_id']); ?>
+            <?php if (!empty($courseTechnologies)) : ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Technologies</h2>
+            <div class="p-2 bg-body-secondary rounded d-flex flex-wrap gap-1" data-pf-anchor="course-technologies">
+                <?php foreach ($courseTechnologies as $tech) : ?>
+                    <span class="badge <?= htmlspecialchars($tech['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($tech['name']) ?></span>
+                <?php endforeach; ?>
             </div>
             <?php endif; ?>
 
@@ -1441,7 +1463,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 ['value' => $course['delivery_method_name'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
                 ['value' => $course['topic'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
                 ['value' => $course['audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
-                ['value' => $platformDisplay,   'label' => 'Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],
+                ['value' => $platformDisplay,   'label' => 'Registration Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],
                 ];
                 ?>
             <div class="row g-2 mb-3">

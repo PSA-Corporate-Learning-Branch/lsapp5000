@@ -217,7 +217,9 @@ $csvAliases = [
         'PathStaging' => 'path_staging',
         'PathLive' => 'path_live',
         'PathNIK' => 'path_nik',
-        'isMoodle' => 'is_moodle',
+        // courses.is_moodle was removed; a truthy isMoodle now maps to
+        // hosting_platform = 'moodle' in the courses-specific block below
+        // (the generic loop never sees an isMoodle alias).
         'ELMCourseID' => 'elm_course_id',
         'Modified' => 'modified_at',
         'Platform' => 'platform',
@@ -586,6 +588,20 @@ try {
                         $row['HubIncludePersistState'] = '';
                     }
                 }
+                // courses.is_moodle was removed in favour of the hosting_platforms
+                // taxonomy: "is it a Moodle course?" is now hosting_platform =
+                // 'moodle'. A truthy legacy isMoodle value maps to that slug;
+                // anything else leaves hosting_platform unset (NULL). Drop the
+                // CSV key either way so the generic loop ignores it.
+                $isMoodleRaw = $row['isMoodle'] ?? $row['ismoodle'] ?? null;
+                if ($isMoodleRaw !== null) {
+                    $boolMap = ['yes' => 1, 'no' => 0, 'true' => 1, 'false' => 0, 'on' => 1, 'off' => 0, 'y' => 1, 'n' => 0, '1' => 1, '0' => 0];
+                    $lc = strtolower(trim((string)$isMoodleRaw));
+                    if (($boolMap[$lc] ?? 0) === 1) {
+                        $row['hosting_platform'] = 'moodle';
+                    }
+                    unset($row['isMoodle'], $row['ismoodle']);
+                }
                 foreach ($taxMap as $csvCol => $info) {
                     if (!array_key_exists($csvCol, $row)) {
                         continue;
@@ -706,7 +722,7 @@ try {
 
         // Get table columns from database (type + NOT NULL + has-DEFAULT).
         // We need notnull/dflt_value because legacy CSVs ship empty strings
-        // for boolean-ish columns (Featured, isMoodle, Active, …) declared
+        // for boolean-ish columns (Featured, Active, …) declared
         // as `INTEGER NOT NULL DEFAULT 0`. Inserting an explicit NULL would
         // violate the constraint — when the CSV value is empty we instead
         // omit the column from the row's INSERT so the table DEFAULT applies.
@@ -778,7 +794,7 @@ try {
                                 $paramValue = intval($value);
                             } else {
                                 // Legacy CSVs ship boolean-shaped INTEGER
-                                // columns (Featured, isMoodle, Active, …) as
+                                // columns (Featured, Active, …) as
                                 // Yes/No/TRUE/FALSE/on. Coerce when target
                                 // is `INTEGER NOT NULL DEFAULT n`; anything
                                 // unrecognized falls back to the DEFAULT.

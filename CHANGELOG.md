@@ -78,18 +78,20 @@ history and closed PRs.
   `(source, name, size_bytes)` (there is no content hash); already-trashed copies are
   excluded so reclaimable totals stay honest. Backed by a new `idx_files_dup` index
   (migration `tools/migrate_content_inventory_duplicate_index.php`).
-- **Delivery models.** Courses now carry a delivery *model* — `catalog`, `simple`,
-  `advanced`, `cohort`, or `resource` — from a new data-driven `course_models`
-  lookup, managed by admins at `/course_models_admin.php` (add / edit /
-  deactivate, with per-model capability flags and a repo-template pointer for the
-  upcoming repo scaffolding). The course **detail page** shows a *Delivery Model*
-  panel — the model, its full description, and a link to a new
-  [delivery models guide](docs/guides/delivery-models.md); the request wizard's
-  **Taxonomies** step gains a delivery-model picker; and the course editor
-  exposes a **Delivery Model** selector. The legacy `CHECK`
-  constraint on `courses.course_model` is dropped (migration
-  `tools/migrate_course_models.php`, a rowid- and FTS-preserving table rebuild)
-  so models are fully data-driven; a model's slug locks once a course uses it.
+- **Completion models.** Courses now carry a completion *model* — `undefined`,
+  `simple`, `advanced`, `cohort`, or `resource` — from a new data-driven
+  `completion_models` lookup, managed by admins at
+  `/taxonomy.php?tab=completion_models` (add / edit / deactivate, with per-model
+  capability flags and a repo-template pointer for the upcoming repo scaffolding).
+  The course **detail page** shows a *Completion Model* panel — the model, its
+  full description, and a link to a new
+  [completion models guide](docs/guides/completion-models.md); the request
+  wizard's **Taxonomies** step gains a completion-model picker; and the course
+  editor exposes a **Completion Model** selector. An unclassified course defaults
+  to `undefined`. The legacy `CHECK` constraint on `courses.completion_model` is
+  dropped (migration `tools/migrate_completion_model_taxonomies.php`, a rowid- and
+  FTS-preserving table rebuild) so models are fully data-driven; a model's slug
+  locks once a course uses it.
 - **Course repository scaffolding.** A course's model can now seed a brand-new
   private GitHub repository from a starter template. Requesters opt in on the
   course request wizard's **Taxonomies** step (records intent only); an admin
@@ -99,8 +101,8 @@ history and closed PRs.
   data, a styled and accessible `index.php` landing page, a shared base
   `styles.css`, and a Lighthouse accessibility workflow — links it to the course,
   and emails the requester. Each model has its own template set (the **Advanced**
-  model now ships a distinct quiz/SCORM/H5P starter rather than reusing
-  **Simple**; migration `tools/migrate_course_models_advanced_template.php`).
+  model ships a distinct quiz/SCORM/H5P starter rather than reusing **Simple**;
+  its template is seeded by `tools/migrate_completion_model_taxonomies.php`).
   Reuses the existing async repo queue via a `job_type` discriminator (migration
   `tools/migrate_course_repo_scaffold_jobs.php`). See the
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
@@ -148,6 +150,35 @@ history and closed PRs.
   also runs the job-status and notification writes on a **separate connection**, so
   a connection degraded by the lock storm can't cascade into a `SQLITE_MISUSE` that
   drops the failure email.
+
+## 2026-06-17
+
+### Changed
+- **"Delivery Model" renamed to "Completion Model" throughout.** The classifier
+  that records how a course is completed is now called the **Completion Model**
+  everywhere — the course detail panel, the request wizard, the course edit form,
+  and the help text ("What are completion models?"). The underlying database table
+  `course_models` was renamed to `completion_models` and the `courses.course_model`
+  column to `courses.completion_model`. An unclassified course now defaults to the
+  new **Undefined** model (slug `undefined`, formerly "Catalog only" / `catalog`),
+  whose description states the completion model has not yet been defined. The
+  completion-model admin moved from the standalone `course_models_admin.php` page
+  into the taxonomy hub at `taxonomy.php?tab=completion_models`; the standalone page
+  was retired.
+- **Platforms relabelled "Registration Platform."** The existing platforms
+  taxonomy (system of record for registration — e.g. PSA Learning System / ELM) is
+  now labelled **Registration Platform** in the UI to distinguish it from the new
+  Hosting Platform axis. The table and `courses.platform` column are unchanged.
+
+### Added
+- **Hosting Platform taxonomy.** A new single-select course attribute records
+  *where the course content runs* — Moodle, a website, or GitHub Pages — managed at
+  `taxonomy.php?tab=hosting_platforms`. This replaces the retired `courses.is_moodle`
+  flag: "is it a Moodle course?" is now `hosting_platform = 'moodle'`.
+- **Course Technologies taxonomy.** A new multi-select course attribute records
+  *what the course is built with* — H5P, Articulate Storyline, Articulate Rise,
+  SCORM, or custom JavaScript — managed at `taxonomy.php?tab=course_technologies`
+  and stored via the `courses_course_technologies` junction.
 
 ## 2026-06-07
 

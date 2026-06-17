@@ -77,7 +77,7 @@ class CourseRepoScaffoldUiTest extends TestCase
                 'topic_id' => '1',
                 'audience_id' => '1',
                 'delivery_method_id' => '1',
-                'course_model' => 'simple',
+                'completion_model' => 'simple',
                 'repo_requested' => '1',
             ],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
@@ -85,7 +85,7 @@ class CourseRepoScaffoldUiTest extends TestCase
         );
         $this->assertNull($response['error'] ?? null);
         $this->assertSame(1, $response['session']['course_request_draft']['repo_requested'] ?? null);
-        $this->assertSame('simple', $response['session']['course_request_draft']['course_model'] ?? null);
+        $this->assertSame('simple', $response['session']['course_request_draft']['completion_model'] ?? null);
     }
 
     public function testStep2PreservesModelAndRepoOptInOnValidationFailure(): void
@@ -100,7 +100,7 @@ class CourseRepoScaffoldUiTest extends TestCase
                 'csrf_token' => 'valid-csrf',
                 'current_step' => '2',
                 // topic_id / audience_id / delivery_method_id deliberately omitted
-                'course_model' => 'cohort',
+                'completion_model' => 'cohort',
                 'repo_requested' => '1',
             ],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
@@ -110,7 +110,7 @@ class CourseRepoScaffoldUiTest extends TestCase
         // Validation fired ...
         $this->assertStringContainsString('required', (string)($response['session']['error'] ?? ''));
         // ... yet the just-made model + repo choices were preserved, not reverted.
-        $this->assertSame('cohort', $response['session']['course_request_draft']['course_model'] ?? null);
+        $this->assertSame('cohort', $response['session']['course_request_draft']['completion_model'] ?? null);
         $this->assertSame(1, $response['session']['course_request_draft']['repo_requested'] ?? null);
     }
 
@@ -122,7 +122,7 @@ class CourseRepoScaffoldUiTest extends TestCase
                 'course_name' => 'Brand New Course',
                 'course_short' => 'BNC',
                 'course_description' => 'Desc',
-                'course_model' => 'simple',
+                'completion_model' => 'simple',
                 'repo_requested' => 1,
             ]),
         ];
@@ -154,7 +154,7 @@ class CourseRepoScaffoldUiTest extends TestCase
             'course_request_draft' => $this->draft([
                 'course_name' => 'No Repo Course',
                 'course_short' => 'NRC',
-                'course_model' => 'simple',
+                'completion_model' => 'simple',
                 // repo_requested absent
             ]),
         ];
@@ -173,7 +173,7 @@ class CourseRepoScaffoldUiTest extends TestCase
 
     public function testEditScaffoldActionEnqueuesPendingJob(): void
     {
-        $this->db->exec("UPDATE courses SET course_model = 'simple' WHERE course_id = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET completion_model = 'simple' WHERE course_id = 'COURSE001'");
 
         $response = $this->requestPage(
             'course_edit.php',
@@ -195,7 +195,7 @@ class CourseRepoScaffoldUiTest extends TestCase
 
     public function testEditRejectsScaffoldForModelWithoutTemplate(): void
     {
-        // COURSE001 defaults to course_model='catalog' (no repo_template).
+        // COURSE001 defaults to completion_model='undefined' (no repo_template).
         $response = $this->requestPage(
             'course_edit.php',
             ['id' => 'COURSE001'],

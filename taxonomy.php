@@ -9,7 +9,7 @@ $base = APP_BASE_PATH;
 
 // Which taxonomy are we managing? Default to topics
 $activeTab = $_GET['tab'] ?? 'topics';
-if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'platforms', 'link_types'], true)) {
+if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'completion_models', 'hosting_platforms', 'course_technologies', 'platforms', 'link_types'], true)) {
     $activeTab = 'topics';
 }
 
@@ -17,11 +17,24 @@ $tableConfig = [
     'topics' => ['label' => 'Topics', 'singular' => 'Topic'],
     'audiences' => ['label' => 'Audiences', 'singular' => 'Audience'],
     'delivery_methods' => ['label' => 'Delivery Methods', 'singular' => 'Delivery Method'],
-    'platforms' => ['label' => 'Platforms', 'singular' => 'Platform'],
+    'completion_models' => ['label' => 'Completion Models', 'singular' => 'Completion Model'],
+    'hosting_platforms' => ['label' => 'Hosting Platforms', 'singular' => 'Hosting Platform'],
+    'course_technologies' => ['label' => 'Course Technologies', 'singular' => 'Course Technology'],
+    'platforms' => ['label' => 'Registration Platforms', 'singular' => 'Registration Platform'],
     'link_types' => ['label' => 'Course Link Types', 'singular' => 'Course Link Type'],
 ];
 
 $config = $tableConfig[$activeTab];
+
+// The data-driven, service-backed taxonomies (completion models, hosting
+// platforms, course technologies) carry richer schemas than the generic
+// name/slug CRUD below. Hand them to their dedicated partial, which owns the
+// full request (PRG + flash) and renders its own page using the tab config above.
+if (in_array($activeTab, ['completion_models', 'hosting_platforms', 'course_technologies'], true)) {
+    require __DIR__ . '/includes/taxonomy_service_tab.php';
+    return;
+}
+
 $message = '';
 $messageType = '';
 

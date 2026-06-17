@@ -1,14 +1,15 @@
 # Course Models & Repo Scaffolding — Production Deployment Run Book
 
-First-time production rollout of the course-models feature (delivery models +
+First-time production rollout of the course-models feature (completion models +
 GitHub repo scaffolding), Phases A + B + C. Nothing in here is in production yet.
-It covers four database migrations, one operational GitHub-token change, and the
+It covers the database migrations, one operational GitHub-token change, and the
 code deploy.
 
 > ⚠️ The riskiest step is the **`courses` table rebuild** in
-> `migrate_course_models.php` (it drops and recreates 6 triggers + 3 indexes to
-> remove the `course_model` CHECK). **Back up the database first** and run during
-> a quiet window.
+> `migrate_completion_model_taxonomies.php` (it drops and recreates the triggers +
+> indexes to rename `course_model` → `completion_model`, add `hosting_platform`,
+> and drop `is_moodle`). **Back up the database first** and run during a quiet
+> window.
 
 ## Scope & branch state
 
@@ -45,17 +46,20 @@ migration window, or run during a known-idle minute. Re-enable in step 5.
 
 ## 3. Run the migrations — in this order
 
-All four are **idempotent** (guarded) and safe to re-run. Re-running prints an
+All three are **idempotent** (guarded) and safe to re-run. Re-running prints an
 "already…/left as-is" note.
 
 | # | Command | What it does | Notes |
 |---|---------|--------------|-------|
 | 1 | `php tools/migrate_course_repo_conversions.php` | Creates `course_repo_conversion_jobs`, registers the `course_repo_conversion` scheduler task, seeds the convert email templates | No-op if the legacy convert feature already shipped. **Prerequisite for #3.** |
-| 2 | `php tools/migrate_course_models.php` | **Phase A.** Creates `course_models` (+ seed + audit triggers); **rebuilds `courses`** to drop the `course_model` CHECK, recreating 6 triggers + 3 indexes verbatim | ⚠️ **Riskiest.** Requires the step-1 backup. Canonicalises the `courses` schema (so columns like `repo_publish_target` exist). |
+| 2 | `php tools/migrate_completion_model_taxonomies.php` | **Phase A + C.** Creates `completion_models` from the schema (+ seed + audit triggers) and adds the sibling `hosting_platforms` + `course_technologies` taxonomies; **rebuilds `courses`** to rename `course_model` → `completion_model`, add `hosting_platform`, and drop `is_moodle`, recreating the triggers + indexes verbatim; creates the `courses_course_technologies` junction | ⚠️ **Riskiest.** Requires the step-1 backup. On a fresh prod DB it handles the old `course_model` CHECK and the legacy `is_moodle` column, and canonicalises the `courses` schema (so columns like `repo_publish_target` exist). |
 | 3 | `php tools/migrate_course_repo_scaffold_jobs.php` | **Phase B.** Rebuilds `course_repo_conversion_jobs` to add `job_type` + `awaiting_approval`; seeds `course.repo.scaffolded` / `scaffold_failed` email templates | Requires #1. |
-| 4 | `php tools/migrate_course_models_advanced_template.php` | **Phase C.** Repoints the `advanced` model's `repo_template` `simple` → `advanced` | Requires #2. Only flips the legacy `'simple'` value; leaves a fresh or admin-customised value untouched. |
 
 Each prints a human-readable report ending in `Migration complete.`
+
+The old `migrate_course_models.php` and
+`migrate_course_models_advanced_template.php` scripts are **superseded** by
+`migrate_completion_model_taxonomies.php` and have been removed.
 
 ## 4. GitHub token scope bump (operational — no code change)
 
@@ -83,14 +87,14 @@ scaffold job errors, and the requester receives the `scaffold_failed` email.
 ```bash
 php tools/check_audit_triggers.php          # expect: all triggers match the schema
 sqlite3 "$STORAGE_DIR/course_management.db" \
-  "SELECT slug, repo_template FROM course_models ORDER BY display_order;"
-# expect: catalog|  · simple|simple · advanced|advanced · cohort|cohort · resource|resource
+  "SELECT slug, repo_template FROM completion_models ORDER BY display_order;"
+# expect: undefined|  · simple|simple · advanced|advanced · cohort|cohort · resource|resource
 ```
 
-- [ ] `course_models_admin.php` loads (admin).
-- [ ] Course request wizard **step 2 (Taxonomies)** shows the model picker and the
-      "create a GitHub repository" opt-in.
-- [ ] `course_edit.php` shows the Course Model `<select>` and the repo controls.
+- [ ] `taxonomy.php?tab=completion_models` loads (admin).
+- [ ] Course request wizard **step 2 (Taxonomies)** shows the completion-model picker
+      and the "create a GitHub repository" opt-in.
+- [ ] `course_edit.php` shows the Completion Model `<select>` and the repo controls.
 - [ ] **End-to-end smoke:** on a throwaway test course with the `advanced` model,
       trigger **Create course repository**. Within ~1 minute the worker creates a
       private repo containing `README.md`, a styled `index.php`, `styles.css`, and
@@ -107,15 +111,20 @@ sqlite3 "$STORAGE_DIR/course_management.db" \
 
 ## Notes & gotchas
 
-- **Idempotent + ordered.** Safe to re-run; respect the order (#1 before #3;
-  #2 before #4).
+- **Idempotent + ordered.** Safe to re-run; respect the order (#1 before #3).
 - **Audit triggers.** Only #2 alters audited-table structure (it recreates the
-  `courses` triggers verbatim). `check_audit_triggers.php` in step 6 is the gate.
-- **`catalog` offers no repo** (`repo_template = NULL`) — expected.
-- **No new `courses` column** was added for models (by design); `course_model`
-  integrity is enforced in the app layer, not by a CHECK/FK.
-- **Phase C is content + one data migration** — the template files deploy with the
-  code; migration #4 only repoints an existing lookup row.
+  `courses` triggers verbatim and adds triggers for the new taxonomies).
+  `check_audit_triggers.php` in step 6 is the gate.
+- **`undefined` offers no repo** (`repo_template = NULL`) — expected. This is the
+  default model for an unclassified course (formerly "Catalog only" / `catalog`).
+- **`courses.completion_model`** (renamed from `course_model`) and the new
+  **`courses.hosting_platform`** are slug soft-FKs; integrity is enforced in the
+  app layer, not by a CHECK/FK. The old `courses.is_moodle` flag is dropped —
+  "is it a Moodle course?" is now `hosting_platform = 'moodle'`. Course
+  Technologies are multi-select via `courses_course_technologies`.
+- **Phase C content** — the Advanced model's `advanced` repo template and other
+  template files deploy with the code; migration #2 seeds `completion_models`
+  (including the Advanced row's `repo_template`) directly from the schema.
 
 See also: the [Course Repo Scaffolding guide](course-repo-scaffolding.md) and the
 [implementation spec](../specs/course-models-and-repo-scaffolding.md).

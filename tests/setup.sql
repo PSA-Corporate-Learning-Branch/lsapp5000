@@ -192,7 +192,6 @@ CREATE TABLE courses (
     path_staging TEXT,
     path_live TEXT,
     path_nik TEXT,
-    is_moodle INTEGER NOT NULL DEFAULT 0 CHECK(is_moodle IN (0, 1)),
     elm_course_id TEXT,
     modified_at TEXT,
     modified_by_person_id INTEGER REFERENCES people(id),
@@ -209,7 +208,8 @@ CREATE TABLE courses (
     repository_url TEXT,
     legacy_content_folder TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
-    course_model TEXT DEFAULT 'catalog',  -- model slug; validated in the app layer against course_models.slug (see includes/course_model_service.php)
+    completion_model TEXT DEFAULT 'undefined',  -- completion-model slug; validated app-side against completion_models.slug (see includes/completion_model_service.php). Distinct from cohorts.completion_mode.
+    hosting_platform TEXT,  -- hosting-platform slug; validated app-side against hosting_platforms.slug. Replaces the former is_moodle flag.
     revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
     chefs_form_id TEXT,
     repo_publish_target TEXT CHECK(repo_publish_target IN ('private', 'public')),
@@ -1005,9 +1005,9 @@ CREATE TRIGGER courses_fts_delete AFTER DELETE ON courses BEGIN
 END;
 
 -- =====================================================
--- COURSE MODELS (data-driven; joined to courses.course_model by slug)
+-- COMPLETION MODELS (data-driven; joined to courses.completion_model by slug)
 -- =====================================================
-CREATE TABLE course_models (
+CREATE TABLE completion_models (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
@@ -1026,17 +1026,67 @@ CREATE TABLE course_models (
     updated_at TEXT
 );
 
-CREATE INDEX idx_course_models_active ON course_models(is_active, display_order);
+CREATE INDEX idx_completion_models_active ON completion_models(is_active, display_order);
 
-INSERT INTO course_models
+INSERT INTO completion_models
  (slug, name, description, badge_class, display_order, is_active,
   is_public, enables_enrollment, enables_completion_tracking, enables_cohorts,
   default_completion_mode, default_publish_target, repo_template) VALUES
- ('catalog',  'Catalog only',            'Catalog-tracked metadata; not delivered via the LMS.',                  'bg-secondary-subtle', 0, 1, 0, 0, 0, 0, NULL,         NULL,      NULL),
+ ('undefined','Undefined',               'This course has not had its completion model defined.',                  'bg-secondary-subtle', 0, 1, 0, 0, 0, 0, NULL,         NULL,      NULL),
  ('simple',   'Simple / Self-paced',     'Self-paced content; the learner self-certifies completion.',            'bg-secondary-subtle', 1, 1, 0, 1, 1, 0, 'content',    'private', 'simple'),
  ('advanced', 'Advanced / Requirements', 'Self-paced with completion requirements (quiz, SCORM, or H5P).',        'bg-info-subtle',      2, 1, 0, 1, 1, 0, 'content',    'private', 'advanced'),
  ('cohort',   'Cohort / Facilitated',    'Facilitated group learning; attendance-based completion.',              'bg-primary-subtle',   3, 1, 0, 1, 1, 1, 'attendance', 'private', 'cohort'),
  ('resource', 'Resource / Public',       'Public reference content; no authentication, enrollment, or tracking.', 'bg-warning-subtle',   4, 1, 1, 0, 0, 0, NULL,         'public',  'resource');
+
+-- =====================================================
+-- COURSE TECH TAXONOMIES — Hosting Platform + Course Technology
+-- =====================================================
+CREATE TABLE hosting_platforms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    description TEXT,
+    badge_class TEXT,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT
+);
+CREATE INDEX idx_hosting_platforms_active ON hosting_platforms(is_active, display_order);
+
+INSERT INTO hosting_platforms (slug, name, description, badge_class, display_order) VALUES
+ ('moodle',       'Moodle',             'Hosted in Moodle (registration via the PSA Learning System / ELM).', 'bg-primary-subtle',   0),
+ ('website',      'Standalone website', 'Served as a standalone website outside any LMS.',                    'bg-secondary-subtle', 1),
+ ('github-pages', 'GitHub Pages',       'Published as a static site via GitHub Pages.',                       'bg-info-subtle',      2);
+
+CREATE TABLE course_technologies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    description TEXT,
+    badge_class TEXT,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT
+);
+CREATE INDEX idx_course_technologies_active ON course_technologies(is_active, display_order);
+
+INSERT INTO course_technologies (slug, name, description, badge_class, display_order) VALUES
+ ('h5p',       'H5P',                  'Interactive HTML5 content (reports completion via xAPI).', 'bg-info-subtle',      0),
+ ('storyline', 'Articulate Storyline', 'Articulate Storyline-authored content.',                  'bg-secondary-subtle', 1),
+ ('rise',      'Articulate Rise',      'Articulate Rise-authored content.',                        'bg-secondary-subtle', 2),
+ ('scorm',     'SCORM package',        'Content packaged to the SCORM standard.',                  'bg-primary-subtle',   3),
+ ('custom-js', 'Custom JavaScript',    'Bespoke JavaScript-driven content.',                       'bg-warning-subtle',   4);
+
+CREATE TABLE courses_course_technologies (
+    course_id TEXT NOT NULL,
+    course_technology_id INTEGER NOT NULL,
+    PRIMARY KEY (course_id, course_technology_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (course_technology_id) REFERENCES course_technologies(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_courses_course_technologies_tech ON courses_course_technologies(course_technology_id);
 
 -- =====================================================
 -- COURSE CHANGE REQUEST SYSTEM TABLES
@@ -1269,10 +1319,10 @@ CREATE TRIGGER audit_delivery_methods_del AFTER DELETE ON delivery_methods BEGIN
         json_object('id', OLD.id, 'name', OLD.name));
 END;
 
--- course_models
-CREATE TRIGGER audit_course_models_ins AFTER INSERT ON course_models BEGIN
+-- completion_models
+CREATE TRIGGER audit_completion_models_ins AFTER INSERT ON completion_models BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('course_models.inserted', 'course_models', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+    VALUES ('completion_models.inserted', 'completion_models', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
             'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active,
             'is_public', NEW.is_public, 'enables_enrollment', NEW.enables_enrollment,
@@ -1280,9 +1330,9 @@ CREATE TRIGGER audit_course_models_ins AFTER INSERT ON course_models BEGIN
             'default_completion_mode', NEW.default_completion_mode, 'default_publish_target', NEW.default_publish_target,
             'repo_template', NEW.repo_template));
 END;
-CREATE TRIGGER audit_course_models_upd AFTER UPDATE ON course_models BEGIN
+CREATE TRIGGER audit_completion_models_upd AFTER UPDATE ON completion_models BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('course_models.updated', 'course_models', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+    VALUES ('completion_models.updated', 'completion_models', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
         audit_diff(
             json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name, 'description', OLD.description,
                 'badge_class', OLD.badge_class, 'display_order', OLD.display_order, 'is_active', OLD.is_active,
@@ -1297,10 +1347,66 @@ CREATE TRIGGER audit_course_models_upd AFTER UPDATE ON course_models BEGIN
                 'default_completion_mode', NEW.default_completion_mode, 'default_publish_target', NEW.default_publish_target,
                 'repo_template', NEW.repo_template)));
 END;
-CREATE TRIGGER audit_course_models_del AFTER DELETE ON course_models BEGIN
+CREATE TRIGGER audit_completion_models_del AFTER DELETE ON completion_models BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('course_models.deleted', 'course_models', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+    VALUES ('completion_models.deleted', 'completion_models', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name));
+END;
+
+-- hosting_platforms
+CREATE TRIGGER audit_hosting_platforms_ins AFTER INSERT ON hosting_platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('hosting_platforms.inserted', 'hosting_platforms', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
+            'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active));
+END;
+CREATE TRIGGER audit_hosting_platforms_upd AFTER UPDATE ON hosting_platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('hosting_platforms.updated', 'hosting_platforms', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name, 'description', OLD.description,
+                'badge_class', OLD.badge_class, 'display_order', OLD.display_order, 'is_active', OLD.is_active),
+            json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
+                'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active)));
+END;
+CREATE TRIGGER audit_hosting_platforms_del AFTER DELETE ON hosting_platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('hosting_platforms.deleted', 'hosting_platforms', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name));
+END;
+
+-- course_technologies
+CREATE TRIGGER audit_course_technologies_ins AFTER INSERT ON course_technologies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_technologies.inserted', 'course_technologies', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
+            'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active));
+END;
+CREATE TRIGGER audit_course_technologies_upd AFTER UPDATE ON course_technologies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('course_technologies.updated', 'course_technologies', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name, 'description', OLD.description,
+                'badge_class', OLD.badge_class, 'display_order', OLD.display_order, 'is_active', OLD.is_active),
+            json_object('id', NEW.id, 'slug', NEW.slug, 'name', NEW.name, 'description', NEW.description,
+                'badge_class', NEW.badge_class, 'display_order', NEW.display_order, 'is_active', NEW.is_active)));
+END;
+CREATE TRIGGER audit_course_technologies_del AFTER DELETE ON course_technologies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_technologies.deleted', 'course_technologies', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'slug', OLD.slug, 'name', OLD.name));
+END;
+
+-- courses_course_technologies (junction; insert/delete only)
+CREATE TRIGGER audit_courses_course_technologies_ins AFTER INSERT ON courses_course_technologies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_course_technologies.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
+        json_object('course_id', NEW.course_id, 'course_technology_id', NEW.course_technology_id));
+END;
+CREATE TRIGGER audit_courses_course_technologies_del AFTER DELETE ON courses_course_technologies BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_course_technologies.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
+        json_object('course_id', OLD.course_id, 'course_technology_id', OLD.course_technology_id));
 END;
 
 -- link_types
@@ -1434,7 +1540,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
             json_object('reporting', NEW.reporting,
                 'path_live', NEW.path_live,
-                'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
+                'elm_course_id', NEW.elm_course_id,
                 'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
                 'platform', NEW.platform, 'hub_published', NEW.hub_published,
                 'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
@@ -1444,7 +1550,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'hub_persist_state', NEW.hub_persist_state,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                 'chefs_form_id', NEW.chefs_form_id,
-                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                'completion_model', NEW.completion_model, 'hosting_platform', NEW.hosting_platform, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
                 'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
@@ -1469,7 +1575,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
                 json_object('reporting', OLD.reporting,
                     'path_live', OLD.path_live,
-                    'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
+                    'elm_course_id', OLD.elm_course_id,
                     'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
                     'platform', OLD.platform, 'hub_published', OLD.hub_published,
                     'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
@@ -1479,7 +1585,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', OLD.hub_persist_state,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                     'chefs_form_id', OLD.chefs_form_id,
-                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                    'completion_model', OLD.completion_model, 'hosting_platform', OLD.hosting_platform, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
                     'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)),
             json_patch(json_patch(
                 json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
@@ -1499,7 +1605,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
                 json_object('reporting', NEW.reporting,
                     'path_live', NEW.path_live,
-                    'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
+                    'elm_course_id', NEW.elm_course_id,
                     'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
                     'platform', NEW.platform, 'hub_published', NEW.hub_published,
                     'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
@@ -1509,7 +1615,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', NEW.hub_persist_state,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                     'chefs_form_id', NEW.chefs_form_id,
-                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                    'completion_model', NEW.completion_model, 'hosting_platform', NEW.hosting_platform, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
                     'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
@@ -1533,7 +1639,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
             json_object('reporting', OLD.reporting,
                 'path_live', OLD.path_live,
-                'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
+                'elm_course_id', OLD.elm_course_id,
                 'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
                 'platform', OLD.platform, 'hub_published', OLD.hub_published,
                 'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
@@ -1543,7 +1649,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'hub_persist_state', OLD.hub_persist_state,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                 'chefs_form_id', OLD.chefs_form_id,
-                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                'completion_model', OLD.completion_model, 'hosting_platform', OLD.hosting_platform, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
                 'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)));
 END;
 

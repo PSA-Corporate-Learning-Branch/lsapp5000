@@ -50,13 +50,16 @@ class CourseRequestDetailsStepTest extends TestCase
         $this->assertStringNotContainsString('name="repository_url"', $response['body']);
     }
 
-    public function testMoodleCheckboxCarriesExplanatoryNote(): void
+    public function testHostingPlatformSelectCarriesExplanatoryNote(): void
     {
         $response = $this->renderStep3();
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('name="is_moodle"', $response['body']);
-        // The same "why" note shown on course_edit.php now accompanies the checkbox.
-        $this->assertStringContainsString('self-managed virtual learning environment', $response['body']);
+        // The is_moodle checkbox has been replaced by a hosting_platform select
+        // populated from the hosting_platforms taxonomy (Moodle, website, …).
+        $this->assertStringContainsString('name="hosting_platform"', $response['body']);
+        $this->assertStringContainsString('>Moodle<', $response['body']);
+        // A short explanatory note accompanies the select.
+        $this->assertStringContainsString('Where this course is hosted', $response['body']);
     }
 
     public function testContentFolderFieldRemoved(): void
