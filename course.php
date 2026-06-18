@@ -591,10 +591,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </div>
             <?php endif; ?>
 
+            <!-- People: corporate partner + development partners + course team -->
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">People</h2>
+
             <!-- Partners -->
             <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
                 <?php if ($course['partner_name']) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2 mt-4 d-flex align-items-center gap-2" data-pf-anchor="course-partner">
+                <div class="p-2 bg-body-secondary rounded mb-2 d-flex align-items-center gap-2" data-pf-anchor="course-partner">
                     <i class="bi bi-building fs-3 text-body-secondary" aria-hidden="true"></i>
                     <div>
                         <div class="text-body-secondary small">Corporate Partner</div>
@@ -636,7 +639,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 $partnerContacts = $partnerContactStmt->fetchAll();
                 ?>
             <div data-pf-anchor="course-partner-contacts">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Partner Contacts<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
+            <h3 class="h6 text-body-secondary mt-3 mb-2">Partner Contacts<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h3>
             <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
                 <?php if (!empty($partnerContacts)) : ?>
                     <?php foreach ($partnerContacts as $contact) :
@@ -682,7 +685,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php else : ?>
             <div id="course-team-section">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Team<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h2>
+            <h3 class="h6 text-body-secondary mt-3 mb-2">Course Team<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h3>
                 <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
                 <?php endif; ?>
@@ -906,10 +909,20 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php endif; /* isExternalPartner */ ?>
 
 
-            <!-- Publishing: repo / content folder / LearningHUB / Open Access -->
-            <?php $showPublishing = !empty($course['repository_url']) || !empty($course['legacy_content_folder']) || isAdmin(); ?>
+            <!-- Publishing: hosting / repo / content folder / LearningHUB / Open Access -->
+            <?php $showPublishing = !empty($courseHostingPlatforms) || !empty($course['repository_url']) || !empty($course['legacy_content_folder']) || isAdmin(); ?>
             <?php if ($showPublishing) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Publishing</h2>
+            <?php endif; ?>
+
+            <!-- Hosting Platform(s): where the course content lives/runs -->
+            <?php if (!empty($courseHostingPlatforms)) : ?>
+            <div class="p-2 bg-body-secondary rounded mb-2 d-flex flex-wrap align-items-center gap-1" data-pf-anchor="course-hosting-platform">
+                <span class="text-body-secondary small me-1"><i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>Hosting</span>
+                <?php foreach ($courseHostingPlatforms as $hp) : ?>
+                    <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
+                <?php endforeach; ?>
+            </div>
             <?php endif; ?>
 
             <?php if (!empty($course['repository_url'])) : ?>
@@ -924,9 +937,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <div class="small">
                         <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
                     </div>
-                    <?php if ($repoStats['description']) : ?>
-                        <div class="small text-body-secondary mt-1"><?= htmlspecialchars($repoStats['description']) ?></div>
-                    <?php endif; ?>
                     <div class="d-flex flex-wrap gap-2 mt-1 small text-body-secondary">
                         <?php if ($repoStats['language']) : ?>
                             <span><?= htmlspecialchars($repoStats['language']) ?></span>
@@ -1458,10 +1468,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($mainTab === 'info') : ?>
                 <?php
                 // "Key Details" — a single horizontal chain summarising the course's
-                // classification across all five axes: Registration Platform · Delivery ·
-                // Completion Model · Hosting Platform(s) · Course Technologies. Replaces the
-                // old card grid (Delivery + Registration Platform) and folds in the three
-                // sidebar sections (Completion Model, Hosting Platform, Course Technologies).
+                // classification: Registration Platform · Delivery · Completion Model ·
+                // Course Technologies. Replaces the old card grid (Delivery + Registration
+                // Platform) and folds in the former Completion Model + Course Technologies
+                // sidebar sections. Hosting Platform lives in the sidebar Publishing group.
                 ?>
             <div class="card border-0 bg-body-tertiary mb-3" data-pf-anchor="course-key-details">
                 <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 small">
@@ -1501,21 +1511,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
                         <?php else : ?>
                             <span class="fw-semibold text-warning-emphasis">Not set</span>
-                        <?php endif; ?>
-                    </span>
-
-                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
-
-                    <!-- Hosting Platform(s) -->
-                    <span class="d-inline-flex flex-wrap align-items-center gap-1">
-                        <i class="bi bi-hdd-stack text-primary-emphasis" aria-hidden="true"></i>
-                        <span class="text-body-secondary">Hosting</span>
-                        <?php if (!empty($courseHostingPlatforms)) : ?>
-                            <?php foreach ($courseHostingPlatforms as $hp) : ?>
-                                <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
-                            <?php endforeach; ?>
-                        <?php else : ?>
-                            <span class="text-body-tertiary">&mdash;</span>
                         <?php endif; ?>
                     </span>
 
