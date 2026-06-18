@@ -123,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['start_time'] = trim($_POST['start_time'] ?? '');
             $draft['end_time'] = trim($_POST['end_time'] ?? '');
             $draft['effective_date'] = trim($_POST['effective_date'] ?? '');
-            $draft['hosting_platform'] = $_POST['hosting_platform'] ?? '';
+            $draft['hosting_platforms'] = $_POST['hosting_platforms'] ?? [];
             $draft['course_technologies'] = $_POST['course_technologies'] ?? [];
             $draft['repository_url'] = trim($_POST['repository_url'] ?? '');
             $draft['elm_course_id'] = trim($_POST['elm_course_id'] ?? '');
@@ -178,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         prerequisites, keywords,
                         requested_by_person_id, min_enroll, max_enroll, class_days,
                         start_time, end_time, requested, course_notes, platform, learninghub_partner_id,
-                        effective_date, hosting_platform, repository_url, legacy_content_folder,
+                        effective_date, repository_url, legacy_content_folder,
                         legacy_content_source, elm_course_id, chefs_form_id, completion_model
                     ) VALUES (
                         :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
@@ -187,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         (SELECT id FROM people WHERE idir = :requested_by COLLATE NOCASE),
                         :min_enroll, :max_enroll, :class_days,
                         :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
-                        :effective_date, :hosting_platform, :repository_url, :content_folder,
+                        :effective_date, :repository_url, :content_folder,
                         :content_source, :elm_course_id, :chefs_form_id, :completion_model
                     )
                 ");
@@ -212,7 +212,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':platform' => $platformName ?: null,
                     ':partner_id' => $draft['partner_id'] ?? null,
                     ':effective_date' => $draft['effective_date'] ?: null,
-                    ':hosting_platform' => ($draft['hosting_platform'] ?? '') !== '' ? $draft['hosting_platform'] : null,
                     ':repository_url' => $draft['repository_url'] ?: null,
                     ':content_folder' => ($draft['content_folder'] ?? '') ?: null,
                     ':content_source' => ($draft['content_source'] ?? '') ?: 'learning',
@@ -220,6 +219,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':chefs_form_id' => $draft['chefs_form_id'] ?: null,
                     ':completion_model' => $draft['completion_model'] ?? 'undefined',
                 ]);
+
+                // Sync selected hosting platforms via the junction (only when any
+                // were picked) — the request is keyed by the generated $courseId.
+                if (!empty($draft['hosting_platforms']) && is_array($draft['hosting_platforms'])) {
+                    require_once __DIR__ . '/includes/hosting_platform_service.php';
+                    setHostingPlatformsForCourse($db, $courseId, $draft['hosting_platforms']);
+                }
 
                 // Sync selected course technologies via the junction (only when any
                 // were picked) — the request is keyed by the generated $courseId.
@@ -553,17 +559,22 @@ include 'includes/header.php';
                         <?php endif; ?>
                         <div class="card mb-3">
                             <div class="card-body">
-                                <div class="mb-3">
-                                    <label for="hosting_platform" class="form-label">Hosting Platform</label>
-                                    <?php $selectedHostingPlatform = $draft['hosting_platform'] ?? ''; ?>
-                                    <select class="form-select" id="hosting_platform" name="hosting_platform">
-                                        <option value="" <?= $selectedHostingPlatform === '' ? 'selected' : '' ?>>&mdash; none &mdash;</option>
-                                        <?php foreach ($hostingPlatforms as $hp) : ?>
-                                        <option value="<?= htmlspecialchars($hp['slug']) ?>" <?= $selectedHostingPlatform === $hp['slug'] ? 'selected' : '' ?>><?= htmlspecialchars($hp['name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
+                                <?php if (!empty($hostingPlatforms)) :
+                                    $selectedHostingPlatformIds = array_map('intval', $draft['hosting_platforms'] ?? []);
+                                    ?>
+                                <fieldset class="mb-3">
+                                    <legend class="form-label">Hosting Platform</legend>
+                                    <?php foreach ($hostingPlatforms as $hp) : ?>
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="hosting_platform_<?= (int)$hp['id'] ?>"
+                                                   name="hosting_platforms[]" value="<?= (int)$hp['id'] ?>"
+                                                   <?= in_array((int)$hp['id'], $selectedHostingPlatformIds, true) ? 'checked' : '' ?>>
+                                            <label for="hosting_platform_<?= (int)$hp['id'] ?>" class="form-check-label"><?= htmlspecialchars($hp['name']) ?></label>
+                                        </div>
+                                    <?php endforeach; ?>
                                     <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
-                                </div>
+                                </fieldset>
+                                <?php endif; ?>
                                 <?php if (!empty($courseTechnologies)) :
                                     $selectedTechnologyIds = array_map('intval', $draft['course_technologies'] ?? []);
                                     ?>
@@ -731,17 +742,19 @@ include 'includes/header.php';
                         <dt class="col-sm-4">Effective Date</dt>
                         <dd class="col-sm-8"><?= htmlspecialchars($draft['effective_date']) ?></dd>
                         <?php endif; ?>
-                        <?php if (($draft['hosting_platform'] ?? '') !== '') :
-                            $hpName = $draft['hosting_platform'];
+                        <?php if (!empty($draft['hosting_platforms'])) :
+                            $reviewHostingIds = array_map('intval', $draft['hosting_platforms']);
+                            $reviewHostingNames = [];
                             foreach ($hostingPlatforms as $hp) {
-                                if ($hp['slug'] === $draft['hosting_platform']) {
-                                    $hpName = $hp['name'];
-                                    break;
+                                if (in_array((int)$hp['id'], $reviewHostingIds, true)) {
+                                    $reviewHostingNames[] = $hp['name'];
                                 }
                             }
-                            ?>
+                            if (!empty($reviewHostingNames)) :
+                                ?>
                         <dt class="col-sm-4">Hosting Platform</dt>
-                        <dd class="col-sm-8"><?= htmlspecialchars($hpName) ?></dd>
+                        <dd class="col-sm-8"><?= htmlspecialchars(implode(', ', $reviewHostingNames)) ?></dd>
+                            <?php endif; ?>
                         <?php endif; ?>
                         <?php if (!empty($draft['course_technologies'])) :
                             $reviewTechIds = array_map('intval', $draft['course_technologies']);

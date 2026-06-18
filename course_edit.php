@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'hub_persist_state' => $_POST['hub_persist_state'] ?? '',
         'hub_persist_message' => sanitizeText($_POST['hub_persist_message'] ?? ''),
         'completion_model' => $_POST['completion_model'] ?? 'undefined',
-        'hosting_platform' => $_POST['hosting_platform'] ?? '',
+        'hosting_platforms' => $_POST['hosting_platforms'] ?? [],
         'course_technologies' => $_POST['course_technologies'] ?? [],
     ];
     if (getContentInventorySource($formData['legacy_content_source']) === null) {
@@ -186,7 +186,8 @@ $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetch
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
 $completionModels = listCompletionModels($db, true); // active models for the Completion Model selector
-$hostingPlatforms = listHostingPlatforms($db, true); // active hosting platforms for the single-select
+$hostingPlatforms = listHostingPlatforms($db, true); // active hosting platforms for the multi-select group
+$selectedHostingPlatformIds = $courseId ? getHostingPlatformIdsForCourse($db, (string)$courseId) : [];
 $courseTechnologies = listCourseTechnologies($db, true); // active technologies for the multi-select group
 $selectedTechnologyIds = $courseId ? getCourseTechnologyIdsForCourse($db, (string)$courseId) : [];
 
@@ -390,19 +391,20 @@ include 'includes/header.php';
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
-                <div class="mb-3">
-                    <label for="hosting_platform" class="form-label small"><i class="bi bi-hdd-network" aria-hidden="true"></i> Hosting Platform</label>
-                    <?php $currentHostingPlatform = $course['hosting_platform'] ?? ''; ?>
-                    <select class="form-select form-select-sm" id="hosting_platform" name="hosting_platform" form="course-form">
-                        <option value="" <?= $currentHostingPlatform === '' ? 'selected' : '' ?>>&mdash; none &mdash;</option>
-                        <?php foreach ($hostingPlatforms as $hp) : ?>
-                            <option value="<?= htmlspecialchars($hp['slug']) ?>" <?= $currentHostingPlatform === $hp['slug'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($hp['name']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                <?php if (!empty($hostingPlatforms)) : ?>
+                <fieldset class="mb-3">
+                    <legend class="form-label small"><i class="bi bi-hdd-network" aria-hidden="true"></i> Hosting Platform</legend>
+                    <?php foreach ($hostingPlatforms as $hp) : ?>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="hosting_platform_<?= (int)$hp['id'] ?>"
+                                   name="hosting_platforms[]" value="<?= (int)$hp['id'] ?>" form="course-form"
+                                   <?= in_array((int)$hp['id'], $selectedHostingPlatformIds, true) ? 'checked' : '' ?>>
+                            <label for="hosting_platform_<?= (int)$hp['id'] ?>" class="form-check-label small"><?= htmlspecialchars($hp['name']) ?></label>
+                        </div>
+                    <?php endforeach; ?>
                     <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
-                </div>
+                </fieldset>
+                <?php endif; ?>
                 <?php if (!empty($courseTechnologies)) : ?>
                 <fieldset class="mb-3">
                     <legend class="form-label small"><i class="bi bi-tools" aria-hidden="true"></i> Course Technologies</legend>

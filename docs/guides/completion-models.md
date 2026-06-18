@@ -53,9 +53,12 @@ actually drives session attendance and completion tracking.
 The completion model is one of several axes that classify a course. The others
 are managed alongside it on the taxonomy hub:
 
-- **Hosting Platform** (`hosting_platforms`, single-select) — *where the course
-  content runs*: Moodle, a website, or GitHub Pages. This replaces the old
-  `is_moodle` flag; "is it a Moodle course?" is now `hosting_platform = 'moodle'`.
+- **Hosting Platform** (`hosting_platforms`, multi-select via the
+  `courses_hosting_platforms` junction) — *where the course content runs*: Moodle,
+  a website, or GitHub Pages. A course can be hosted in more than one place at once
+  (e.g. Moodle for a SCORM component AND a standalone server). This replaces the old
+  `is_moodle` flag; "is it a Moodle course?" is now "is the course linked to the
+  'moodle' hosting platform?".
   Managed at `taxonomy.php?tab=hosting_platforms`.
 - **Course Technologies** (`course_technologies`, multi-select) — *what the
   course is built with*: H5P, Articulate Storyline, Articulate Rise, SCORM, or

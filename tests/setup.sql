@@ -208,8 +208,7 @@ CREATE TABLE courses (
     repository_url TEXT,
     legacy_content_folder TEXT,
     legacy_content_source TEXT NOT NULL DEFAULT 'learning',
-    completion_model TEXT DEFAULT 'undefined',  -- completion-model slug; validated app-side against completion_models.slug (see includes/completion_model_service.php). Distinct from cohorts.completion_mode.
-    hosting_platform TEXT,  -- hosting-platform slug; validated app-side against hosting_platforms.slug. Replaces the former is_moodle flag.
+    completion_model TEXT DEFAULT 'undefined',  -- completion-model slug; validated app-side against completion_models.slug. Distinct from cohorts.completion_mode. Hosting platform(s) live in courses_hosting_platforms (multi-select).
     revoke_access_on_completion INTEGER DEFAULT 0 CHECK(revoke_access_on_completion IN (0, 1)),
     chefs_form_id TEXT,
     repo_publish_target TEXT CHECK(repo_publish_target IN ('private', 'public')),
@@ -1088,6 +1087,15 @@ CREATE TABLE courses_course_technologies (
 );
 CREATE INDEX idx_courses_course_technologies_tech ON courses_course_technologies(course_technology_id);
 
+CREATE TABLE courses_hosting_platforms (
+    course_id TEXT NOT NULL,
+    hosting_platform_id INTEGER NOT NULL,
+    PRIMARY KEY (course_id, hosting_platform_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (hosting_platform_id) REFERENCES hosting_platforms(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_courses_hosting_platforms_platform ON courses_hosting_platforms(hosting_platform_id);
+
 -- =====================================================
 -- COURSE CHANGE REQUEST SYSTEM TABLES
 -- =====================================================
@@ -1409,6 +1417,17 @@ CREATE TRIGGER audit_courses_course_technologies_del AFTER DELETE ON courses_cou
         json_object('course_id', OLD.course_id, 'course_technology_id', OLD.course_technology_id));
 END;
 
+CREATE TRIGGER audit_courses_hosting_platforms_ins AFTER INSERT ON courses_hosting_platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_hosting_platforms.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
+        json_object('course_id', NEW.course_id, 'hosting_platform_id', NEW.hosting_platform_id));
+END;
+CREATE TRIGGER audit_courses_hosting_platforms_del AFTER DELETE ON courses_hosting_platforms BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_hosting_platforms.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
+        json_object('course_id', OLD.course_id, 'hosting_platform_id', OLD.hosting_platform_id));
+END;
+
 -- link_types
 CREATE TRIGGER audit_link_types_ins AFTER INSERT ON link_types BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1550,7 +1569,7 @@ CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
                 'hub_persist_state', NEW.hub_persist_state,
                 'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                 'chefs_form_id', NEW.chefs_form_id,
-                'completion_model', NEW.completion_model, 'hosting_platform', NEW.hosting_platform, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                'completion_model', NEW.completion_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
                 'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref)));
 END;
 CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
@@ -1585,7 +1604,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', OLD.hub_persist_state,
                     'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                     'chefs_form_id', OLD.chefs_form_id,
-                    'completion_model', OLD.completion_model, 'hosting_platform', OLD.hosting_platform, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                    'completion_model', OLD.completion_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
                     'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)),
             json_patch(json_patch(
                 json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
@@ -1615,7 +1634,7 @@ CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
                     'hub_persist_state', NEW.hub_persist_state,
                     'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
                     'chefs_form_id', NEW.chefs_form_id,
-                    'completion_model', NEW.completion_model, 'hosting_platform', NEW.hosting_platform, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
+                    'completion_model', NEW.completion_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion,
                     'repo_publish_target', NEW.repo_publish_target, 'repo_published_at', NEW.repo_published_at, 'repo_published_ref', NEW.repo_published_ref))));
 END;
 CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
@@ -1649,7 +1668,7 @@ CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
                 'hub_persist_state', OLD.hub_persist_state,
                 'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
                 'chefs_form_id', OLD.chefs_form_id,
-                'completion_model', OLD.completion_model, 'hosting_platform', OLD.hosting_platform, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
+                'completion_model', OLD.completion_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion,
                 'repo_publish_target', OLD.repo_publish_target, 'repo_published_at', OLD.repo_published_at, 'repo_published_ref', OLD.repo_published_ref)));
 END;
 

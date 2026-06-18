@@ -16,6 +16,13 @@ class CourseEditRequestTest extends TestCase
 
     public function testCourseEditPersistsExpandedCourseInputs(): void
     {
+        // Hosting is MULTI-select via the courses_hosting_platforms junction now;
+        // POST the 'moodle' hosting platform's id (looked up from the test DB)
+        // rather than a scalar slug.
+        $moodleHostingId = (int)$this->db->query(
+            "SELECT id FROM hosting_platforms WHERE slug = 'moodle'"
+        )->fetchColumn();
+
         $response = $this->requestPage(
             'course_edit.php',
             ['id' => 'COURSE001'],
@@ -51,7 +58,7 @@ class CourseEditRequestTest extends TestCase
                 'hub_include_persist' => 'Yes',
                 'hub_persist_message' => 'Keep visible after archive',
                 'completion_model' => 'invalid-model',
-                'hosting_platform' => 'moodle',
+                'hosting_platforms' => [$moodleHostingId],
             ],
             ['REMOTE_USER' => 'IDIR\\TEST002'],
             ['csrf_token' => 'valid-csrf']
@@ -64,7 +71,7 @@ class CourseEditRequestTest extends TestCase
                    registration_link, repository_url, legacy_content_folder, legacy_content_source,
                    hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                    learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
-                   completion_model, hosting_platform
+                   completion_model
             FROM courses
             WHERE course_id = 'COURSE001'
         ")->fetch();
@@ -112,7 +119,15 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('Keep visible after archive', $course['hub_persist_message']);
         // An invalid completion_model slug falls back to the 'undefined' default.
         $this->assertSame('undefined', $course['completion_model']);
-        $this->assertSame('moodle', $course['hosting_platform']);
+        // Hosting is the courses_hosting_platforms junction now: the course should
+        // be linked to the platform whose slug is 'moodle'.
+        $hostingSlug = $this->db->query("
+            SELECT hp.slug
+            FROM courses_hosting_platforms j
+            JOIN hosting_platforms hp ON hp.id = j.hosting_platform_id
+            WHERE j.course_id = 'COURSE001'
+        ")->fetchColumn();
+        $this->assertSame('moodle', $hostingSlug);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
     }
 }

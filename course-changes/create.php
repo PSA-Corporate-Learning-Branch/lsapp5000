@@ -86,7 +86,7 @@ if (!$courseid) {
     exit;
 }
 
-$cnStmt = $db->prepare("SELECT course_id, course_name, status, hosting_platform, delivery_method_id, alchemer FROM courses WHERE course_id = ?");
+$cnStmt = $db->prepare("SELECT course_id, course_name, status, delivery_method_id, alchemer FROM courses WHERE course_id = ?");
 $cnStmt->execute([$courseid]);
 $course = $cnStmt->fetch();
 if (!$course) {
@@ -96,6 +96,20 @@ if (!$course) {
 }
 $courseName = $course['course_name'];
 
+// "Is it a Moodle course?" is now a courses_hosting_platforms link to the
+// hosting platform whose slug = 'moodle' (the scalar courses.hosting_platform
+// column was replaced by a MULTI-select junction). Resolve it once here so
+// categoryDisabledReason() can gate the 'New Moodle Cohort' category.
+$moodleStmt = $db->prepare("
+    SELECT 1
+    FROM courses_hosting_platforms j
+    JOIN hosting_platforms hp ON hp.id = j.hosting_platform_id
+    WHERE j.course_id = ? AND hp.slug = 'moodle'
+    LIMIT 1
+");
+$moodleStmt->execute([$courseid]);
+$course['is_moodle'] = $moodleStmt->fetchColumn() !== false;
+
 /**
  * Returns null if the category applies to this course, or a reason string
  * explaining why it does not. Reasons are shown in the disabled UI.
@@ -103,7 +117,7 @@ $courseName = $course['course_name'];
 function categoryDisabledReason(string $category, array $course): ?string
 {
     $isActive = ($course['status'] ?? '') === 'Active';
-    $isMoodle = ($course['hosting_platform'] ?? '') === 'moodle';
+    $isMoodle = !empty($course['is_moodle']);
     $isCuratedPathway = (int)($course['delivery_method_id'] ?? 0) === 4;
     $hasSurvey = trim((string)($course['alchemer'] ?? '')) !== '';
 

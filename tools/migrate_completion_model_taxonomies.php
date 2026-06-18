@@ -159,8 +159,37 @@ function runCompletionModelTaxonomiesMigration(PDO $db, string $schemaSql): arra
     $oldCols = completionTaxColumns($db, 'courses');
     $hasOldModel = in_array('course_model', $oldCols, true);
     $hasOldMoodle = in_array('is_moodle', $oldCols, true);
-    if (!$hasOldModel && !$hasOldMoodle) {
-        $report[] = 'courses already migrated (no course_model / is_moodle columns); no rebuild needed.';
+    $hasScalarHosting = in_array('hosting_platform', $oldCols, true); // a prior single-select run of this migration
+
+    // Capture each course's hosting platform(s) BEFORE the rebuild drops the
+    // source columns, so Part F can populate the courses_hosting_platforms
+    // junction. Sources: the legacy is_moodle flag (=1 -> 'moodle') and/or a
+    // scalar hosting_platform column left by an earlier single-select run.
+    $hostingMap = []; // course_id => string[] of hosting-platform slugs
+    if ($hasOldMoodle || $hasScalarHosting) {
+        $parts = ['course_id'];
+        if ($hasOldMoodle) {
+            $parts[] = "CASE WHEN is_moodle = 1 THEN 'moodle' END AS hp_moodle";
+        }
+        if ($hasScalarHosting) {
+            $parts[] = 'hosting_platform AS hp_scalar';
+        }
+        foreach ($db->query('SELECT ' . implode(', ', $parts) . ' FROM courses')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $slugs = [];
+            if (!empty($r['hp_moodle'])) {
+                $slugs[] = (string)$r['hp_moodle'];
+            }
+            if (!empty($r['hp_scalar'])) {
+                $slugs[] = (string)$r['hp_scalar'];
+            }
+            if ($slugs) {
+                $hostingMap[(string)$r['course_id']] = array_values(array_unique($slugs));
+            }
+        }
+    }
+
+    if (!$hasOldModel && !$hasOldMoodle && !$hasScalarHosting) {
+        $report[] = 'courses already migrated (no course_model / is_moodle / scalar hosting_platform); no rebuild needed.';
     } else {
         $newTable = completionTaxExtract($schemaSql, '/CREATE TABLE courses \(.*?\n\);/s', 'CREATE TABLE courses');
         $newTable = preg_replace('/^CREATE TABLE courses\b/', 'CREATE TABLE courses_new', $newTable, 1);
@@ -168,8 +197,8 @@ function runCompletionModelTaxonomiesMigration(PDO $db, string $schemaSql): arra
         if (preg_match('/^\s*is_moodle\s/m', $newTable) || preg_match('/^\s*course_model\s/m', $newTable)) {
             throw new RuntimeException('database/schema.sql still defines is_moodle/course_model columns on courses; update schema.sql first.');
         }
-        if (!preg_match('/^\s*completion_model\s/m', $newTable) || !preg_match('/^\s*hosting_platform\s/m', $newTable)) {
-            throw new RuntimeException('database/schema.sql courses table is missing the completion_model/hosting_platform columns; update schema.sql first.');
+        if (!preg_match('/^\s*completion_model\s/m', $newTable) || preg_match('/^\s*hosting_platform\s/m', $newTable)) {
+            throw new RuntimeException('database/schema.sql courses must define completion_model and must NOT define a hosting_platform column (hosting is now the courses_hosting_platforms junction); update schema.sql first.');
         }
 
         $triggerNames = ['courses_fts_insert', 'courses_fts_update', 'courses_fts_delete', 'audit_courses_ins', 'audit_courses_upd', 'audit_courses_del'];
@@ -202,15 +231,7 @@ function runCompletionModelTaxonomiesMigration(PDO $db, string $schemaSql): arra
             $insertCols .= ', "completion_model"';
             $selectCols .= ", CASE WHEN course_model IS NULL OR course_model = '' OR course_model = 'catalog' THEN 'undefined' ELSE course_model END";
         }
-        if ($hasOldMoodle) {
-            $insertCols .= ', "hosting_platform"';
-            $selectCols .= ", CASE WHEN is_moodle = 1 THEN 'moodle' ELSE NULL END";
-        }
         $db->exec("INSERT INTO courses_new (rowid, {$insertCols}) SELECT rowid, {$selectCols} FROM courses");
-
-        $portedMoodle = $hasOldMoodle
-            ? (int)$db->query("SELECT COUNT(*) FROM courses_new WHERE hosting_platform = 'moodle'")->fetchColumn()
-            : 0;
 
         $db->exec('DROP TABLE courses');
         $db->exec('ALTER TABLE courses_new RENAME TO courses');
@@ -232,7 +253,7 @@ function runCompletionModelTaxonomiesMigration(PDO $db, string $schemaSql): arra
         if ($fkErrors) {
             $report[] = 'WARNING: PRAGMA foreign_key_check returned ' . count($fkErrors) . ' row(s) — review before deploying.';
         }
-        $report[] = "Rebuilt courses: course_model -> completion_model, added hosting_platform (ported {$portedMoodle} Moodle course(s) from is_moodle), dropped is_moodle (rowids + FTS preserved).";
+        $report[] = 'Rebuilt courses: course_model -> completion_model, dropped is_moodle' . ($hasScalarHosting ? ' and the scalar hosting_platform column' : '') . ' (rowids + FTS preserved).';
     }
 
     // ── Part E: courses_course_technologies junction ────────────────────────
@@ -253,6 +274,42 @@ function runCompletionModelTaxonomiesMigration(PDO $db, string $schemaSql): arra
         $report[] = 'Created courses_course_technologies junction (table, index, audit triggers).';
     } else {
         $report[] = 'courses_course_technologies already present; left as-is.';
+    }
+
+    // ── Part F: courses_hosting_platforms junction (multi-select) ────────────
+    if (!completionTaxTableExists($db, 'courses_hosting_platforms')) {
+        $db->exec(<<<'SQL'
+            CREATE TABLE courses_hosting_platforms (
+                course_id TEXT NOT NULL,
+                hosting_platform_id INTEGER NOT NULL,
+                PRIMARY KEY (course_id, hosting_platform_id),
+                FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+                FOREIGN KEY (hosting_platform_id) REFERENCES hosting_platforms(id) ON DELETE CASCADE
+            )
+            SQL);
+        $db->exec('CREATE INDEX idx_courses_hosting_platforms_platform ON courses_hosting_platforms(hosting_platform_id)');
+        foreach (['ins', 'del'] as $kind) {
+            $db->exec(completionTaxExtract($schemaSql, '/CREATE TRIGGER audit_courses_hosting_platforms_' . $kind . '\b.*?\nEND;/s', "audit_courses_hosting_platforms_{$kind}"));
+        }
+
+        // Port the hosting platform(s) captured before the rebuild (slug -> id).
+        $slugToId = [];
+        foreach ($db->query('SELECT id, slug FROM hosting_platforms')->fetchAll(PDO::FETCH_ASSOC) as $hp) {
+            $slugToId[(string)$hp['slug']] = (int)$hp['id'];
+        }
+        $ins = $db->prepare('INSERT OR IGNORE INTO courses_hosting_platforms (course_id, hosting_platform_id) VALUES (?, ?)');
+        $portedLinks = 0;
+        foreach ($hostingMap as $courseId => $slugs) {
+            foreach ($slugs as $slug) {
+                if (isset($slugToId[$slug])) {
+                    $ins->execute([$courseId, $slugToId[$slug]]);
+                    $portedLinks += $ins->rowCount() > 0 ? 1 : 0;
+                }
+            }
+        }
+        $report[] = "Created courses_hosting_platforms junction (table, index, audit triggers); ported {$portedLinks} hosting link(s).";
+    } else {
+        $report[] = 'courses_hosting_platforms already present; left as-is.';
     }
 
     return $report;

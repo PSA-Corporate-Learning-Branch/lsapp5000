@@ -9,85 +9,106 @@ require_once __DIR__ . '/../../includes/text_sanitizer.php';
 require_once __DIR__ . '/../../includes/hosting_platform_service.php';
 
 /**
- * Covers the data-driven hosting_platforms lookup (where a course runs; replaces
- * the former is_moodle flag): seed, the soft FK (courses.hosting_platform), and
- * the service business rules (validation, slug-locking, delete guard).
+ * Covers the data-driven hosting_platforms lookup (WHERE a course runs; replaces
+ * the former is_moodle flag; multi-select via the courses_hosting_platforms
+ * junction): seed, the junction helpers, usage counting, and the service
+ * business rules.
  */
 class HostingPlatformServiceTest extends TestCase
 {
-    private function insertCourse(string $courseId, ?string $hostingSlug): void
+    private function insertCourse(string $courseId): void
     {
-        $stmt = $this->db->prepare(
-            "INSERT INTO courses (course_id, course_name, hosting_platform) VALUES (?, ?, ?)"
-        );
-        $stmt->execute([$courseId, "Course {$courseId}", $hostingSlug]);
+        $stmt = $this->db->prepare("INSERT INTO courses (course_id, course_name) VALUES (?, ?)");
+        $stmt->execute([$courseId, "Course {$courseId}"]);
+    }
+
+    private function platformId(string $slug): int
+    {
+        return (int)$this->db->query("SELECT id FROM hosting_platforms WHERE slug = " . $this->db->quote($slug))->fetchColumn();
     }
 
     public function testSeededPlatformsPresent(): void
     {
         $slugs = array_column(listHostingPlatforms($this->db), 'slug');
         $this->assertSame(['moodle', 'website', 'github-pages'], $slugs);
-
-        $moodle = getHostingPlatformBySlug($this->db, 'moodle');
-        $this->assertSame('Moodle', $moodle['name']);
+        $this->assertSame('Moodle', getHostingPlatformBySlug($this->db, 'moodle')['name']);
     }
 
-    public function testValidSlugsReturnsActiveOnly(): void
+    public function testSetAndGetHostingPlatforms(): void
     {
-        $this->db->exec("UPDATE hosting_platforms SET is_active = 0 WHERE slug = 'website'");
-        $slugs = validHostingPlatformSlugs($this->db, true);
+        $this->insertCourse('C1');
+        $moodle = $this->platformId('moodle');
+        $website = $this->platformId('website');
+
+        setHostingPlatformsForCourse($this->db, 'C1', [$moodle, $website]);
+
+        $ids = getHostingPlatformIdsForCourse($this->db, 'C1');
+        sort($ids);
+        $expected = [$moodle, $website];
+        sort($expected);
+        $this->assertSame($expected, $ids);
+
+        $slugs = array_column(getHostingPlatformsForCourse($this->db, 'C1'), 'slug');
         $this->assertContains('moodle', $slugs);
-        $this->assertNotContains('website', $slugs);
-        $this->assertTrue(hostingPlatformSlugIsValid($this->db, 'moodle'));
-        $this->assertFalse(hostingPlatformSlugIsValid($this->db, 'website'));
-        $this->assertTrue(hostingPlatformSlugIsValid($this->db, 'website', false));
+        $this->assertContains('website', $slugs);
+
+        $this->assertSame(1, hostingPlatformUsageCount($this->db, $moodle));
     }
 
-    public function testValidateRejectsMissingName(): void
+    public function testSetReplacesExistingLinks(): void
     {
-        $errors = validateHostingPlatformForm($this->db, ['name' => '', 'slug' => ''], null);
-        $this->assertNotEmpty($errors);
+        $this->insertCourse('C1');
+        $moodle = $this->platformId('moodle');
+        $website = $this->platformId('website');
+
+        setHostingPlatformsForCourse($this->db, 'C1', [$moodle, $website]);
+        setHostingPlatformsForCourse($this->db, 'C1', [$website]); // replace
+
+        $this->assertSame([$website], getHostingPlatformIdsForCourse($this->db, 'C1'));
+        $this->assertSame(0, hostingPlatformUsageCount($this->db, $moodle));
     }
 
-    public function testValidateRejectsDuplicateSlug(): void
+    public function testSetFiltersInvalidIds(): void
     {
-        $errors = validateHostingPlatformForm($this->db, ['name' => 'Moodle copy', 'slug' => 'moodle'], null);
-        $this->assertStringContainsString('already exists', implode(' ', $errors));
+        $this->insertCourse('C1');
+        $moodle = $this->platformId('moodle');
+
+        setHostingPlatformsForCourse($this->db, 'C1', [$moodle, 999999]); // 999999 unknown
+        $this->assertSame([$moodle], getHostingPlatformIdsForCourse($this->db, 'C1'));
     }
 
-    public function testValidateLocksSlugWhenReferenced(): void
+    public function testSetEmptyClearsLinks(): void
     {
-        $moodleId = (int)$this->db->query("SELECT id FROM hosting_platforms WHERE slug = 'moodle'")->fetchColumn();
-        $this->insertCourse('C1', 'moodle');
-        $errors = validateHostingPlatformForm($this->db, ['name' => 'Moodle renamed', 'slug' => 'moodle-v2'], $moodleId);
-        $this->assertStringContainsString('locked', implode(' ', $errors));
+        $this->insertCourse('C1');
+        setHostingPlatformsForCourse($this->db, 'C1', [$this->platformId('moodle')]);
+        setHostingPlatformsForCourse($this->db, 'C1', []);
+        $this->assertSame([], getHostingPlatformIdsForCourse($this->db, 'C1'));
+    }
+
+    public function testValidateRejectsMissingNameAndDuplicateSlug(): void
+    {
+        $this->assertNotEmpty(validateHostingPlatformForm($this->db, ['name' => '', 'slug' => ''], null));
+        $dup = validateHostingPlatformForm($this->db, ['name' => 'Moodle copy', 'slug' => 'moodle'], null);
+        $this->assertStringContainsString('already exists', implode(' ', $dup));
     }
 
     public function testSaveCreatesAndUpdates(): void
     {
-        $result = saveHostingPlatform($this->db, ['name' => 'SharePoint', 'slug' => '', 'description' => 'Intranet'], null);
+        $result = saveHostingPlatform($this->db, ['name' => 'SharePoint', 'slug' => ''], null);
         $this->assertSame('success', $result['type']);
-        $row = getHostingPlatformBySlug($this->db, 'sharepoint');
-        $this->assertSame('SharePoint', $row['name']);
+        $this->assertSame('SharePoint', getHostingPlatformBySlug($this->db, 'sharepoint')['name']);
 
         $update = saveHostingPlatform($this->db, ['name' => 'SharePoint Online', 'slug' => 'sharepoint'], (int)$result['id']);
         $this->assertSame('success', $update['type']);
         $this->assertSame('SharePoint Online', getHostingPlatform($this->db, (int)$result['id'])['name']);
     }
 
-    public function testSavePreservesLockedSlugOnUpdate(): void
-    {
-        $moodleId = (int)$this->db->query("SELECT id FROM hosting_platforms WHERE slug = 'moodle'")->fetchColumn();
-        $this->insertCourse('C2', 'moodle');
-        saveHostingPlatform($this->db, ['name' => 'Moodle renamed', 'slug' => 'moodle-x'], $moodleId);
-        $this->assertSame('moodle', getHostingPlatform($this->db, $moodleId)['slug']);
-    }
-
     public function testDeleteGuard(): void
     {
-        $moodleId = (int)$this->db->query("SELECT id FROM hosting_platforms WHERE slug = 'moodle'")->fetchColumn();
-        $this->insertCourse('C3', 'moodle');
-        $this->assertSame('danger', deleteHostingPlatform($this->db, $moodleId)['type']);
+        $this->insertCourse('C1');
+        $moodle = $this->platformId('moodle');
+        setHostingPlatformsForCourse($this->db, 'C1', [$moodle]);
+        $this->assertSame('danger', deleteHostingPlatform($this->db, $moodle)['type']);
 
         $created = saveHostingPlatform($this->db, ['name' => 'Throwaway', 'slug' => 'throwaway'], null);
         $this->assertSame('success', deleteHostingPlatform($this->db, (int)$created['id'])['type']);

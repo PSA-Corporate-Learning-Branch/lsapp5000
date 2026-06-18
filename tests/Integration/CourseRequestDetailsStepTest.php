@@ -50,15 +50,16 @@ class CourseRequestDetailsStepTest extends TestCase
         $this->assertStringNotContainsString('name="repository_url"', $response['body']);
     }
 
-    public function testHostingPlatformSelectCarriesExplanatoryNote(): void
+    public function testHostingPlatformCheckboxesCarryExplanatoryNote(): void
     {
         $response = $this->renderStep3();
         $this->assertPageRenders($response);
-        // The is_moodle checkbox has been replaced by a hosting_platform select
-        // populated from the hosting_platforms taxonomy (Moodle, website, …).
-        $this->assertStringContainsString('name="hosting_platform"', $response['body']);
+        // The is_moodle checkbox is now a MULTI-select checkbox group populated
+        // from the hosting_platforms taxonomy (Moodle, website, …) — mirroring
+        // Course Technologies. Each option posts as hosting_platforms[].
+        $this->assertStringContainsString('name="hosting_platforms[]"', $response['body']);
         $this->assertStringContainsString('>Moodle<', $response['body']);
-        // A short explanatory note accompanies the select.
+        // A short explanatory note accompanies the checkbox group.
         $this->assertStringContainsString('Where this course is hosted', $response['body']);
     }
 

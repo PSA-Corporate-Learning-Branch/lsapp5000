@@ -586,11 +586,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php endif; ?>
 
             <!-- Hosting Platform -->
-            <?php $courseHostingPlatform = getHostingPlatformBySlug($db, (string)($course['hosting_platform'] ?? '')); ?>
-            <?php if ($courseHostingPlatform) : ?>
+            <?php $courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']); ?>
+            <?php if (!empty($courseHostingPlatforms)) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Hosting Platform</h2>
-            <div class="p-2 bg-body-secondary rounded" data-pf-anchor="course-hosting-platform">
-                <div class="fw-semibold"><i class="bi bi-hdd-network me-1" aria-hidden="true"></i><?= htmlspecialchars($courseHostingPlatform['name']) ?></div>
+            <div class="p-2 bg-body-secondary rounded d-flex flex-wrap gap-1" data-pf-anchor="course-hosting-platform">
+                <?php foreach ($courseHostingPlatforms as $hp) : ?>
+                    <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
+                <?php endforeach; ?>
             </div>
             <?php endif; ?>
 

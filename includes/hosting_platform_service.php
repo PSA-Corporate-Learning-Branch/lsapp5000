@@ -5,16 +5,16 @@
  *
  * CRUD and validation for the data-driven `hosting_platforms` lookup — WHERE a
  * course's content lives/runs (Moodle, a standalone website, GitHub Pages…).
- * The `slug` is the soft foreign key joined to `courses.hosting_platform`
- * (single-select); validity is enforced here, not by a DB CHECK.
+ * MULTI-select: a course links to zero or more hosting platforms via the
+ * `courses_hosting_platforms` junction — a course can be hosted in more than one
+ * place at once (e.g. in Moodle for a SCORM component AND on a standalone server).
  *
- * This replaces the former boolean `courses.is_moodle` ("is it a Moodle course?"
- * == hosting_platform = 'moodle'). It is DISTINCT from the `platforms` taxonomy,
- * which is the *registration* platform / system of record (e.g. PSA Learning
- * System / ELM).
- *
- * Business rules mirror completion_model_service: slug locks once referenced;
- * a referenced platform cannot be hard-deleted (deactivate instead).
+ * Replaces the former boolean `courses.is_moodle` ("is it a Moodle course?" ==
+ * the course is linked to the 'moodle' hosting platform). DISTINCT from the
+ * `platforms` taxonomy, which is the *registration* platform / system of record
+ * (e.g. PSA Learning System / ELM). The junction links by id, so a platform's
+ * slug can be renamed freely without orphaning courses; slug uniqueness is still
+ * enforced.
  *
  * Service functions return a result array and never redirect or exit.
  */
@@ -57,25 +57,90 @@ function validHostingPlatformSlugs(PDO $db, bool $activeOnly = true): array
     return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN);
 }
 
-function hostingPlatformSlugIsValid(PDO $db, string $slug, bool $activeOnly = true): bool
-{
-    return in_array($slug, validHostingPlatformSlugs($db, $activeOnly), true);
-}
-
-/** Count of courses referencing $slug via courses.hosting_platform. */
-function hostingPlatformSlugUsageCount(PDO $db, string $slug): int
-{
-    $stmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE hosting_platform = ?");
-    $stmt->execute([$slug]);
-    return (int)$stmt->fetchColumn();
-}
-
 function hostingPlatformSlugify(string $value): string
 {
     $slug = strtolower(trim($value));
     $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
     return trim($slug, '-');
 }
+
+/** Count of courses linked to this platform id via the junction. */
+function hostingPlatformUsageCount(PDO $db, int $id): int
+{
+    $stmt = $db->prepare("SELECT COUNT(*) FROM courses_hosting_platforms WHERE hosting_platform_id = ?");
+    $stmt->execute([$id]);
+    return (int)$stmt->fetchColumn();
+}
+
+// ── Junction helpers (course <-> hosting platforms) ─────────────────────────
+
+/**
+ * Platforms linked to a course, joined for display (ordered).
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function getHostingPlatformsForCourse(PDO $db, string $courseId): array
+{
+    $stmt = $db->prepare("
+        SELECT hp.*
+        FROM courses_hosting_platforms j
+        JOIN hosting_platforms hp ON hp.id = j.hosting_platform_id
+        WHERE j.course_id = ?
+        ORDER BY hp.display_order, hp.name
+    ");
+    $stmt->execute([$courseId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Linked platform ids for a course (for pre-selecting checkboxes).
+ *
+ * @return int[]
+ */
+function getHostingPlatformIdsForCourse(PDO $db, string $courseId): array
+{
+    $stmt = $db->prepare("SELECT hosting_platform_id FROM courses_hosting_platforms WHERE course_id = ?");
+    $stmt->execute([$courseId]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
+ * Replace a course's hosting-platform links with the given set of ids. Unknown
+ * ids are silently dropped. Runs in a transaction so the junction is never left
+ * partial; joins an existing transaction if one is open.
+ *
+ * @param int[] $platformIds
+ */
+function setHostingPlatformsForCourse(PDO $db, string $courseId, array $platformIds): void
+{
+    $valid = array_map('intval', $db->query("SELECT id FROM hosting_platforms")->fetchAll(PDO::FETCH_COLUMN));
+    $ids = array_values(array_unique(array_filter(array_map('intval', $platformIds), static fn($id) => in_array($id, $valid, true))));
+
+    $ownTransaction = !$db->inTransaction();
+    if ($ownTransaction) {
+        $db->beginTransaction();
+    }
+    try {
+        $del = $db->prepare("DELETE FROM courses_hosting_platforms WHERE course_id = ?");
+        $del->execute([$courseId]);
+        if ($ids) {
+            $ins = $db->prepare("INSERT INTO courses_hosting_platforms (course_id, hosting_platform_id) VALUES (?, ?)");
+            foreach ($ids as $id) {
+                $ins->execute([$courseId, $id]);
+            }
+        }
+        if ($ownTransaction) {
+            $db->commit();
+        }
+    } catch (Throwable $e) {
+        if ($ownTransaction && $db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $e;
+    }
+}
+
+// ── Taxonomy CRUD ───────────────────────────────────────────────────────────
 
 /**
  * @param array<string, mixed> $data
@@ -100,14 +165,6 @@ function validateHostingPlatformForm(PDO $db, array $data, ?int $id): array
         $errors[] = "A hosting platform with the slug \"{$slug}\" already exists.";
     }
 
-    if ($id !== null) {
-        $current = getHostingPlatform($db, $id);
-        if ($current && $current['slug'] !== $slug && hostingPlatformSlugUsageCount($db, (string)$current['slug']) > 0) {
-            $count = hostingPlatformSlugUsageCount($db, (string)$current['slug']);
-            $errors[] = "The slug is locked: {$count} course(s) use \"{$current['slug']}\". Renaming would orphan them.";
-        }
-    }
-
     return $errors;
 }
 
@@ -128,10 +185,6 @@ function saveHostingPlatform(PDO $db, array $data, ?int $id): array
 
     try {
         if ($id !== null) {
-            $current = getHostingPlatform($db, $id);
-            if ($current && $current['slug'] !== $params[':slug'] && hostingPlatformSlugUsageCount($db, (string)$current['slug']) > 0) {
-                $params[':slug'] = $current['slug'];
-            }
             $params[':id'] = $id;
             $stmt = $db->prepare("
                 UPDATE hosting_platforms SET
@@ -159,6 +212,9 @@ function saveHostingPlatform(PDO $db, array $data, ?int $id): array
 }
 
 /**
+ * Hard-delete a platform. Blocked while any course is linked to it (deactivate
+ * instead). The junction's ON DELETE CASCADE is a backstop, not the intended path.
+ *
  * @return array{message: string, type: string}
  */
 function deleteHostingPlatform(PDO $db, int $id): array
@@ -167,7 +223,7 @@ function deleteHostingPlatform(PDO $db, int $id): array
     if (!$platform) {
         return ['message' => 'Hosting platform not found.', 'type' => 'danger'];
     }
-    $usage = hostingPlatformSlugUsageCount($db, (string)$platform['slug']);
+    $usage = hostingPlatformUsageCount($db, $id);
     if ($usage > 0) {
         return [
             'message' => "Cannot delete \"{$platform['name']}\": {$usage} course(s) use it. Deactivate it instead.",

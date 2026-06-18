@@ -171,7 +171,7 @@ history and closed PRs.
   Hosting Platform axis. The table and `courses.platform` column are unchanged.
 
 ### Added
-- **Hosting Platform taxonomy.** A new single-select course attribute records
+- **Hosting Platform taxonomy.** A new multi-select course attribute (the `courses_hosting_platforms` junction) records
   *where the course content runs* — Moodle, a website, or GitHub Pages — managed at
   `taxonomy.php?tab=hosting_platforms`. This replaces the retired `courses.is_moodle`
   flag: "is it a Moodle course?" is now `hosting_platform = 'moodle'`.

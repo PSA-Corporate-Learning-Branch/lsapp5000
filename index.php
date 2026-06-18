@@ -112,12 +112,23 @@ $platformsList = $db->query("
     ORDER BY course_count DESC, p.name
 ")->fetchAll();
 
-// Card counts for platform and feature sections (single query)
+// Card counts for platform and feature sections (single query).
+// moodle_courses now counts Active courses linked to the 'moodle' hosting
+// platform via the courses_hosting_platforms junction (the scalar
+// courses.hosting_platform column was replaced by a MULTI-select junction).
 $cardCounts = $db->query("
     SELECT
         SUM(CASE WHEN hub_published = 1 AND status = 'Active' THEN 1 ELSE 0 END) as hub_courses,
         SUM(CASE WHEN platform = 'PSA Learning System' AND status = 'Active' THEN 1 ELSE 0 END) as psals_courses,
-        SUM(CASE WHEN hosting_platform = 'moodle' AND status = 'Active' THEN 1 ELSE 0 END) as moodle_courses
+        (
+            SELECT COUNT(*) FROM courses c
+            WHERE c.status = 'Active'
+              AND EXISTS (
+                  SELECT 1 FROM courses_hosting_platforms j
+                  JOIN hosting_platforms hp ON hp.id = j.hosting_platform_id
+                  WHERE j.course_id = c.course_id AND hp.slug = 'moodle'
+              )
+        ) as moodle_courses
     FROM courses
 ")->fetch();
 $reviewCount = (int)$db->query("SELECT COUNT(*) FROM resource_reviews")->fetchColumn();

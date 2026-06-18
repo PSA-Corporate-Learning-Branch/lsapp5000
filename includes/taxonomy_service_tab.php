@@ -29,7 +29,7 @@ $svc = [
     'hosting_platforms' => [
         'list' => 'listHostingPlatforms', 'get' => 'getHostingPlatform',
         'validate' => 'validateHostingPlatformForm', 'save' => 'saveHostingPlatform', 'delete' => 'deleteHostingPlatform',
-        'usage' => static fn(PDO $db, array $row): int => hostingPlatformSlugUsageCount($db, (string)$row['slug']),
+        'usage' => static fn(PDO $db, array $row): int => hostingPlatformUsageCount($db, (int)$row['id']),
         'rich' => false,
     ],
     'course_technologies' => [

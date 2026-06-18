@@ -45,7 +45,7 @@ class CourseEditServicePersistTest extends TestCase
             'learning_hub_partner' => '',
             'elm_course_id' => '',
             'completion_model' => 'undefined',
-            'hosting_platform' => '',
+            'hosting_platforms' => [],
             'course_technologies' => [],
             'hub_persist_message' => '',
         ], $overrides);

@@ -13,8 +13,9 @@ require_once __DIR__ . '/../../tools/migrate_completion_model_taxonomies.php';
  * external-content courses_fts). The migration must:
  *   - create completion_models / hosting_platforms / course_technologies from schema,
  *   - rebuild courses: course_model -> completion_model (catalog -> undefined),
- *     is_moodle=1 -> hosting_platform='moodle', drop is_moodle,
- *   - create the courses_course_technologies junction,
+ *     drop is_moodle (no hosting_platform column survives — hosting is now a junction),
+ *   - create the courses_course_technologies and courses_hosting_platforms junctions,
+ *     porting is_moodle=1 -> a courses_hosting_platforms link to the 'moodle' platform,
  *   - keep rows, rowids, and the FTS index intact, and be idempotent.
  *
  * This exercises the "create from schema" path (no pre-existing course_models
@@ -99,6 +100,7 @@ class MigrateCompletionModelTaxonomiesTest extends TestCase
         $this->assertTrue($this->tableExists('hosting_platforms'));
         $this->assertTrue($this->tableExists('course_technologies'));
         $this->assertTrue($this->tableExists('courses_course_technologies'));
+        $this->assertTrue($this->tableExists('courses_hosting_platforms'));
 
         $modelSlugs = $this->db->query("SELECT slug FROM completion_models ORDER BY display_order")->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(['undefined', 'simple', 'advanced', 'cohort', 'resource'], $modelSlugs);
@@ -114,7 +116,7 @@ class MigrateCompletionModelTaxonomiesTest extends TestCase
 
         $cols = $this->courseColumns();
         $this->assertContains('completion_model', $cols);
-        $this->assertContains('hosting_platform', $cols);
+        $this->assertNotContains('hosting_platform', $cols); // hosting is now the courses_hosting_platforms junction
         $this->assertNotContains('course_model', $cols);
         $this->assertNotContains('is_moodle', $cols);
 
@@ -123,17 +125,32 @@ class MigrateCompletionModelTaxonomiesTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('CHECK(course_model', $coursesSql);
     }
 
+    /** @return string[] hosting-platform slugs linked to $courseId via the junction */
+    private function hostingSlugsForCourse(string $courseId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT hp.slug
+            FROM courses_hosting_platforms j
+            JOIN hosting_platforms hp ON hp.id = j.hosting_platform_id
+            WHERE j.course_id = ?
+            ORDER BY hp.display_order
+        ");
+        $stmt->execute([$courseId]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function testCatalogRemappedToUndefinedAndMoodlePorted(): void
     {
         $this->migrate();
 
-        $c1 = $this->db->query("SELECT completion_model, hosting_platform FROM courses WHERE course_id = 'C1'")->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame('undefined', $c1['completion_model']); // was 'catalog'
-        $this->assertSame('moodle', $c1['hosting_platform']);    // was is_moodle = 1
+        // completion_model is renamed in place; hosting is now the junction.
+        $this->assertSame('undefined', $this->db->query("SELECT completion_model FROM courses WHERE course_id = 'C1'")->fetchColumn()); // was 'catalog'
+        $this->assertSame('simple', $this->db->query("SELECT completion_model FROM courses WHERE course_id = 'C2'")->fetchColumn());
 
-        $c2 = $this->db->query("SELECT completion_model, hosting_platform FROM courses WHERE course_id = 'C2'")->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame('simple', $c2['completion_model']);
-        $this->assertNull($c2['hosting_platform']);              // was is_moodle = 0
+        // C1 had is_moodle = 1 -> a courses_hosting_platforms link to the 'moodle' platform.
+        $this->assertSame(['moodle'], $this->hostingSlugsForCourse('C1'));
+        // C2 had is_moodle = 0 -> no hosting link.
+        $this->assertSame([], $this->hostingSlugsForCourse('C2'));
     }
 
     public function testRowidsAndFtsPreserved(): void
