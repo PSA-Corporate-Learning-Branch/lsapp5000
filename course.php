@@ -430,6 +430,10 @@ if (!empty($course['completion_model'])) {
     $courseModel = getCompletionModelBySlug($db, (string)$course['completion_model']);
 }
 
+// Multi-select course-tech taxonomies for the "Key Details" chain on the info tab.
+$courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']);
+$courseTechnologies = getCourseTechnologiesForCourse($db, $course['course_id']);
+
 // Fetch GitHub repo stats if repository_url is set
 $repoStats = null;
 if (!empty($course['repository_url'])) {
@@ -570,42 +574,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif;
                 endif; ?>
             </div>
-
-            <!-- Completion Model -->
-            <?php if ($courseModel) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Completion Model</h2>
-            <div class="p-2 bg-body-secondary rounded" data-pf-anchor="course-model">
-                <div class="fw-semibold mb-1"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i><?= htmlspecialchars($courseModel['name']) ?></div>
-                <?php if (!empty($courseModel['description'])) : ?>
-                    <p class="small text-body-secondary mb-2"><?= htmlspecialchars($courseModel['description']) ?></p>
-                <?php endif; ?>
-                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/completion-models.md') ?>" target="_blank" rel="noopener" class="small text-decoration-none">
-                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>What are completion models?
-                </a>
-            </div>
-            <?php endif; ?>
-
-            <!-- Hosting Platform -->
-            <?php $courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']); ?>
-            <?php if (!empty($courseHostingPlatforms)) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Hosting Platform</h2>
-            <div class="p-2 bg-body-secondary rounded d-flex flex-wrap gap-1" data-pf-anchor="course-hosting-platform">
-                <?php foreach ($courseHostingPlatforms as $hp) : ?>
-                    <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
-                <?php endforeach; ?>
-            </div>
-            <?php endif; ?>
-
-            <!-- Course Technologies -->
-            <?php $courseTechnologies = getCourseTechnologiesForCourse($db, $course['course_id']); ?>
-            <?php if (!empty($courseTechnologies)) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Course Technologies</h2>
-            <div class="p-2 bg-body-secondary rounded d-flex flex-wrap gap-1" data-pf-anchor="course-technologies">
-                <?php foreach ($courseTechnologies as $tech) : ?>
-                    <span class="badge <?= htmlspecialchars($tech['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($tech['name']) ?></span>
-                <?php endforeach; ?>
-            </div>
-            <?php endif; ?>
 
             <!-- Scheduling -->
             <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>
@@ -937,6 +905,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 } ?>
             <?php endif; /* isExternalPartner */ ?>
 
+
+            <!-- Publishing: repo / content folder / LearningHUB / Open Access -->
+            <?php $showPublishing = !empty($course['repository_url']) || !empty($course['legacy_content_folder']) || isAdmin(); ?>
+            <?php if ($showPublishing) : ?>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Publishing</h2>
+            <?php endif; ?>
 
             <?php if (!empty($course['repository_url'])) : ?>
             <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-repository" data-pf-anchor="course-repository">
@@ -1400,6 +1374,28 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </p>
             <?php endif; ?>
 
+            <!-- Topic + Audience: classification chips pulled up beside the title -->
+            <div class="d-flex flex-wrap gap-2 mb-3" data-pf-anchor="course-classification">
+                <?php if (!empty($course['topic'])) : ?>
+                    <a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($course['topic']) ?>" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-bookmark" aria-hidden="true"></i><?= htmlspecialchars($course['topic']) ?>
+                    </a>
+                <?php else : ?>
+                    <span class="badge bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-bookmark" aria-hidden="true"></i>Topic not set
+                    </span>
+                <?php endif; ?>
+                <?php if (!empty($course['audience'])) : ?>
+                    <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($course['audience']) ?>" class="badge bg-info-subtle text-info-emphasis text-decoration-none d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-people" aria-hidden="true"></i><?= htmlspecialchars($course['audience']) ?>
+                    </a>
+                <?php else : ?>
+                    <span class="badge bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-people" aria-hidden="true"></i>Audience not set
+                    </span>
+                <?php endif; ?>
+            </div>
+
             <!-- Main tabs -->
             <?php if ($isMainTabHtmx) {
                 ob_end_clean();
@@ -1461,35 +1457,84 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'info') : ?>
                 <?php
-                $taxWidgets = [
-                ['value' => $course['delivery_method_name'],  'label' => 'Delivery', 'icon' => 'bi-easel',       'param' => 'delivery[]'],
-                ['value' => $course['topic'],  'label' => 'Topic',    'icon' => 'bi-bookmark',     'param' => 'topics[]'],
-                ['value' => $course['audience'],'label' => 'Audience', 'icon' => 'bi-people',       'param' => 'audiences[]'],
-                ['value' => $platformDisplay,   'label' => 'Registration Platform', 'icon' => 'bi-hdd-network',  'param' => 'platforms[]'],
-                ];
+                // "Key Details" — a single horizontal chain summarising the course's
+                // classification across all five axes: Registration Platform · Delivery ·
+                // Completion Model · Hosting Platform(s) · Course Technologies. Replaces the
+                // old card grid (Delivery + Registration Platform) and folds in the three
+                // sidebar sections (Completion Model, Hosting Platform, Course Technologies).
                 ?>
-            <div class="row g-2 mb-3">
-                <?php foreach ($taxWidgets as $tw) : ?>
-                <div class="col">
-                    <?php if ($tw['value']) : ?>
-                    <a href="<?= $base ?>/courses.php?<?= $tw['param'] ?>=<?= urlencode($tw['value']) ?>" class="card text-decoration-none h-100 border-0 bg-body-tertiary">
-                        <div class="card-body text-center py-3">
-                            <i class="bi <?= $tw['icon'] ?> fs-4 text-primary-emphasis d-block mb-1" aria-hidden="true"></i>
-                            <div class="small text-body-secondary"><?= $tw['label'] ?></div>
-                            <div class="fw-semibold small text-body"><?= htmlspecialchars($tw['value']) ?></div>
-                        </div>
-                    </a>
-                    <?php else : ?>
-                    <div class="card h-100 border-warning-subtle">
-                        <div class="card-body text-center py-3">
-                            <i class="bi <?= $tw['icon'] ?> fs-4 text-warning d-block mb-1" aria-hidden="true"></i>
-                            <div class="small text-body-secondary"><?= $tw['label'] ?></div>
-                            <div class="fw-semibold small text-warning-emphasis">Not set</div>
-                        </div>
-                    </div>
-                    <?php endif; ?>
+            <div class="card border-0 bg-body-tertiary mb-3" data-pf-anchor="course-key-details">
+                <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 small">
+
+                    <!-- Registration Platform -->
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-hdd-network text-primary-emphasis" aria-hidden="true"></i>
+                        <span class="text-body-secondary">Registration</span>
+                        <?php if ($platformDisplay) : ?>
+                            <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
+                        <?php else : ?>
+                            <span class="fw-semibold text-warning-emphasis">Not set</span>
+                        <?php endif; ?>
+                    </span>
+
+                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
+
+                    <!-- Delivery Method -->
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-easel text-primary-emphasis" aria-hidden="true"></i>
+                        <span class="text-body-secondary">Delivery</span>
+                        <?php if (!empty($course['delivery_method_name'])) : ?>
+                            <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['delivery_method_name']) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($course['delivery_method_name']) ?></a>
+                        <?php else : ?>
+                            <span class="fw-semibold text-warning-emphasis">Not set</span>
+                        <?php endif; ?>
+                    </span>
+
+                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
+
+                    <!-- Completion Model -->
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-mortarboard text-primary-emphasis" aria-hidden="true"></i>
+                        <span class="text-body-secondary">Completion</span>
+                        <?php if ($courseModel) : ?>
+                            <span class="badge <?= htmlspecialchars($courseModel['badge_class'] ?: 'bg-secondary-subtle') ?>"<?= !empty($courseModel['description']) ? ' title="' . htmlspecialchars($courseModel['description']) . '"' : '' ?>><?= htmlspecialchars($courseModel['name']) ?></span>
+                            <?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
+                        <?php else : ?>
+                            <span class="fw-semibold text-warning-emphasis">Not set</span>
+                        <?php endif; ?>
+                    </span>
+
+                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
+
+                    <!-- Hosting Platform(s) -->
+                    <span class="d-inline-flex flex-wrap align-items-center gap-1">
+                        <i class="bi bi-hdd-stack text-primary-emphasis" aria-hidden="true"></i>
+                        <span class="text-body-secondary">Hosting</span>
+                        <?php if (!empty($courseHostingPlatforms)) : ?>
+                            <?php foreach ($courseHostingPlatforms as $hp) : ?>
+                                <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
+                            <?php endforeach; ?>
+                        <?php else : ?>
+                            <span class="text-body-tertiary">&mdash;</span>
+                        <?php endif; ?>
+                    </span>
+
+                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
+
+                    <!-- Course Technologies -->
+                    <span class="d-inline-flex flex-wrap align-items-center gap-1">
+                        <i class="bi bi-tools text-primary-emphasis" aria-hidden="true"></i>
+                        <span class="text-body-secondary">Technologies</span>
+                        <?php if (!empty($courseTechnologies)) : ?>
+                            <?php foreach ($courseTechnologies as $tech) : ?>
+                                <span class="badge <?= htmlspecialchars($tech['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($tech['name']) ?></span>
+                            <?php endforeach; ?>
+                        <?php else : ?>
+                            <span class="text-body-tertiary">&mdash;</span>
+                        <?php endif; ?>
+                    </span>
+
                 </div>
-                <?php endforeach; ?>
             </div>
 
             <div class="row">
