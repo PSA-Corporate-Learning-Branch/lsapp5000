@@ -394,15 +394,41 @@ if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
 }
 
 // Hosted content = where the actual course content lives/runs (the *hosting
-// platform* side): a dedicated elearning/webinar link, else the live path.
+// platform* side). In priority: the published course site (this course's repo
+// deployed to the private/public course hosts), else a dedicated elearning/
+// webinar link, else the live path.
+//
+// Resolve the published-site URL here (was previously inline in the Repository
+// sidebar panel) so it can feed the "View Hosted Content" action. The panel's
+// admin sync section reuses these same vars.
+require_once __DIR__ . '/includes/course_publish_service.php';
+$publishTarget = $course['repo_publish_target'] ?? '';
+$publishSlug = coursePublishSlug($course['repository_url'] ?? '');
+$isPublished = in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null;
+$targetLabel = '';
+$siteUrl = '';
+if ($isPublished) {
+    $targetLabel = $publishTarget === 'private' ? 'IDIR-protected' : 'Public';
+    $siteBase = $publishTarget === 'private'
+        ? (COURSES_PRIVATE_URL !== '' ? COURSES_PRIVATE_URL : ($base . '/courses'))
+        : COURSES_PUBLIC_URL;
+    $siteUrl = $siteBase !== '' ? rtrim($siteBase, '/') . '/' . rawurlencode($publishSlug) . '/' : '';
+}
+// Only linkable once the site has actually been deployed (reachable to all viewers).
+$publishedSiteUrl = ($isPublished && !empty($course['repo_published_at']) && $siteUrl !== '') ? $siteUrl : null;
+
 $hostedContentUrl = null;
-$eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
-$eLearningLinkStmt->execute([':id' => $courseId]);
-$eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
-if ($eLearningLinkUrl) {
-    $hostedContentUrl = $eLearningLinkUrl;
-} elseif ($course['path_live']) {
-    $hostedContentUrl = $course['path_live'];
+if ($publishedSiteUrl !== null) {
+    $hostedContentUrl = $publishedSiteUrl;
+} else {
+    $eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
+    $eLearningLinkStmt->execute([':id' => $courseId]);
+    $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
+    if ($eLearningLinkUrl) {
+        $hostedContentUrl = $eLearningLinkUrl;
+    } elseif ($course['path_live']) {
+        $hostedContentUrl = $course['path_live'];
+    }
 }
 
 // Registration-platform completeness. A course with no registration platform is
@@ -985,32 +1011,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </div>
                 <?php endif; ?>
 
-                <?php
-                require_once __DIR__ . '/includes/course_publish_service.php';
-                $publishTarget = $course['repo_publish_target'] ?? '';
-                $publishSlug = coursePublishSlug($course['repository_url'] ?? '');
-                $isPublished = in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null;
-                $targetLabel = '';
-                $siteUrl = '';
-                if ($isPublished) {
-                    $targetLabel = $publishTarget === 'private' ? 'IDIR-protected' : 'Public';
-                    if ($publishTarget === 'private') {
-                        $siteBase = COURSES_PRIVATE_URL !== '' ? COURSES_PRIVATE_URL : ($base . '/courses');
-                    } else {
-                        $siteBase = COURSES_PUBLIC_URL;
-                    }
-                    $siteUrl = $siteBase !== '' ? rtrim($siteBase, '/') . '/' . rawurlencode($publishSlug) . '/' : '';
-                }
-                ?>
-                <?php /* Visible to all viewers when the course site is actually published and reachable */ ?>
-                <?php if ($isPublished && !empty($course['repo_published_at']) && $siteUrl !== '') : ?>
-                    <div class="mt-2">
-                        <a href="<?= htmlspecialchars($siteUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View published course site
-                        </a>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($targetLabel) ?></span>
-                    </div>
-                <?php endif; ?>
+                <?php /* $publishTarget/$publishSlug/$isPublished/$targetLabel/$siteUrl are
+                         resolved in the data-prep block at the top of the page. The public
+                         "view published course site" link is now the sidebar "View Hosted
+                         Content" action, so only the admin sync controls remain here. */ ?>
 
                 <?php if (isAdmin() && $isPublished) : ?>
                     <div class="border-top mt-2 pt-2 small">
