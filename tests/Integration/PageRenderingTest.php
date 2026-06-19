@@ -125,6 +125,24 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('completion-models.md', $html);
     }
 
+    public function testCoursePageFlagsNoRegistrationOnEnrolmentModel(): void
+    {
+        // "No registration" is valid only for the Resource/Public model. On a model
+        // that expects enrolment it's a contradiction and must be flagged as danger.
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'No registration', registration_link = NULL, completion_model = 'simple'
+            WHERE course_id = 'COURSE001'
+        ");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+        $this->assertStringContainsString('expects learners to enrol', $html);
+
+        // The very same platform is fine for Resource/Public — no contradiction.
+        $this->db->exec("UPDATE courses SET completion_model = 'resource' WHERE course_id = 'COURSE001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+        $this->assertStringNotContainsString('expects learners to enrol', $html);
+    }
+
     public function testCoursePageShowsSchedulingTabForLiveCourseRegardlessOfPartner(): void
     {
         $this->db->exec("

@@ -148,4 +148,28 @@ class CourseEditRequestTest extends TestCase
         $this->assertStringContainsString('id="registration_link"', $response['body']);
         $this->assertStringContainsString('https://reg.example/course1', $response['body']);
     }
+
+    /** Editing warns when "No registration" is paired with an enrolment model. */
+    public function testCourseEditWarnsOnNoRegistrationContradiction(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'No registration', completion_model = 'simple' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Only the Resource / Public model can have no registration', $response['body']);
+
+        // Valid for Resource/Public — no warning.
+        $this->db->exec("UPDATE courses SET completion_model = 'resource' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+        $this->assertStringNotContainsString('Only the Resource / Public model can have no registration', $response['body']);
+    }
 }

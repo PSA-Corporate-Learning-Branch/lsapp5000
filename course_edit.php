@@ -723,6 +723,15 @@ include 'includes/header.php';
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>
+                                                <?php
+                                                $editIsResource = (($course['completion_model'] ?? '') === 'resource');
+                                                $editNoRegistration = (($course['platform'] ?? '') === 'No registration');
+                                                if ($editNoRegistration && !$editIsResource) : ?>
+                                                <div class="alert alert-warning py-2 px-2 small mt-2 mb-0 d-flex align-items-start gap-2" role="alert">
+                                                    <i class="bi bi-exclamation-triangle mt-1 flex-shrink-0" aria-hidden="true"></i>
+                                                    <div><strong>&ldquo;No registration&rdquo; with a completion model that expects enrolment.</strong> Only the Resource / Public model can have no registration &mdash; pick a registration platform or change the completion model.</div>
+                                                </div>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>

@@ -431,14 +431,24 @@ if ($publishedSiteUrl !== null) {
     }
 }
 
-// Registration-platform completeness. A course with no registration platform is
-// allowed, but flagged: a subtle warning for Resource/Public content (which
-// legitimately needs no enrolment), escalating to a danger alert for any other
-// completion model (where enrolment is expected).
+// Registration-platform completeness, judged against the completion model.
+//  - No platform set: allowed but flagged — a subtle warning for Resource/Public
+//    content (which legitimately needs no enrolment), escalating to a danger for
+//    any other model (where enrolment is expected).
+//  - Explicit "No registration": fine for Resource/Public, but a danger-level
+//    contradiction for any other model (the course needs enrolment yet is marked
+//    as needing none).
+$isResourceModel = (($course['completion_model'] ?? '') === 'resource');
 $registrationPlatformMissing = empty($course['platform']);
-$registrationAlertLevel = null;
+$registrationIsNone = (($course['platform'] ?? '') === 'No registration');
+$registrationAlertLevel = null;   // null | 'warning' | 'danger'
+$registrationAlertKind = null;    // null | 'missing' | 'contradiction'
 if ($registrationPlatformMissing) {
-    $registrationAlertLevel = (($course['completion_model'] ?? '') === 'resource') ? 'warning' : 'danger';
+    $registrationAlertKind = 'missing';
+    $registrationAlertLevel = $isResourceModel ? 'warning' : 'danger';
+} elseif ($registrationIsNone && !$isResourceModel) {
+    $registrationAlertKind = 'contradiction';
+    $registrationAlertLevel = 'danger';
 }
 
 // Look up survey if course has a CHEFS form ID
@@ -595,10 +605,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <div class="alert alert-<?= $registrationAlertLevel ?> py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
                         <i class="bi bi-exclamation-triangle<?= $registrationAlertLevel === 'danger' ? '-fill' : '' ?> mt-1 flex-shrink-0" aria-hidden="true"></i>
                         <div>
-                            <strong>No registration platform set.</strong>
-                            <?php if ($registrationAlertLevel === 'danger') : ?>
+                            <?php if ($registrationAlertKind === 'contradiction') : ?>
+                                <strong>Marked &ldquo;No registration&rdquo;.</strong>
+                                This course&rsquo;s completion model expects learners to enrol &mdash; set a registration platform or switch it to the Resource/Public model.
+                            <?php elseif ($registrationAlertLevel === 'danger') : ?>
+                                <strong>No registration platform set.</strong>
                                 Learners have no way to enrol in this course.
                             <?php else : ?>
+                                <strong>No registration platform set.</strong>
                                 That&rsquo;s fine for Resource/Public content.
                             <?php endif; ?>
                         </div>
