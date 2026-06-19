@@ -381,21 +381,38 @@ $syncChanges = $syncStmt->fetchAll();
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
 
-// Build launch URL
-$launchUrl = null;
+// Build registration + hosted-content URLs, separated by concern.
+//
+// Registration = where a learner enrols (the *registration platform* side):
+// PSALS courses register in ELM via elm_course_id; otherwise an explicit
+// registration_link.
+$registrationUrl = null;
 if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
-    $launchUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['elm_course_id'];
+    $registrationUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['elm_course_id'];
 } elseif ($course['registration_link']) {
-    $launchUrl = $course['registration_link'];
-} else {
-    $eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
-    $eLearningLinkStmt->execute([':id' => $courseId]);
-    $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
-    if ($eLearningLinkUrl) {
-        $launchUrl = $eLearningLinkUrl;
-    } elseif ($course['path_live']) {
-        $launchUrl = $course['path_live'];
-    }
+    $registrationUrl = $course['registration_link'];
+}
+
+// Hosted content = where the actual course content lives/runs (the *hosting
+// platform* side): a dedicated elearning/webinar link, else the live path.
+$hostedContentUrl = null;
+$eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
+$eLearningLinkStmt->execute([':id' => $courseId]);
+$eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
+if ($eLearningLinkUrl) {
+    $hostedContentUrl = $eLearningLinkUrl;
+} elseif ($course['path_live']) {
+    $hostedContentUrl = $course['path_live'];
+}
+
+// Registration-platform completeness. A course with no registration platform is
+// allowed, but flagged: a subtle warning for Resource/Public content (which
+// legitimately needs no enrolment), escalating to a danger alert for any other
+// completion model (where enrolment is expected).
+$registrationPlatformMissing = empty($course['platform']);
+$registrationAlertLevel = null;
+if ($registrationPlatformMissing) {
+    $registrationAlertLevel = (($course['completion_model'] ?? '') === 'resource') ? 'warning' : 'danger';
 }
 
 // Look up survey if course has a CHEFS form ID
@@ -544,9 +561,26 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
         <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
             <div class="d-grid gap-2 mb-3" data-pf-anchor="course-actions">
-                <?php if ($launchUrl) : ?>
-                    <a href="<?= htmlspecialchars($launchUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary">
-                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Launch Course
+                <?php if ($registrationUrl) : ?>
+                    <a href="<?= htmlspecialchars($registrationUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View Registration
+                    </a>
+                <?php elseif ($registrationAlertLevel !== null) : ?>
+                    <div class="alert alert-<?= $registrationAlertLevel ?> py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
+                        <i class="bi bi-exclamation-triangle<?= $registrationAlertLevel === 'danger' ? '-fill' : '' ?> mt-1 flex-shrink-0" aria-hidden="true"></i>
+                        <div>
+                            <strong>No registration platform set.</strong>
+                            <?php if ($registrationAlertLevel === 'danger') : ?>
+                                Learners have no way to enrol in this course.
+                            <?php else : ?>
+                                That&rsquo;s fine for Resource/Public content.
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <?php if ($hostedContentUrl) : ?>
+                    <a href="<?= htmlspecialchars($hostedContentUrl) ?>" target="_blank" rel="noopener" class="btn <?= $registrationUrl ? 'btn-outline-primary' : 'btn-primary' ?>">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View Hosted Content
                     </a>
                 <?php endif; ?>
                 <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
