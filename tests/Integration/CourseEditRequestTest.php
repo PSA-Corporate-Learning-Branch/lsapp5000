@@ -147,6 +147,36 @@ class CourseEditRequestTest extends TestCase
         $this->assertPageRenders($response);
         $this->assertStringContainsString('id="registration_link"', $response['body']);
         $this->assertStringContainsString('https://reg.example/course1', $response['body']);
+        // The Survey ID field guides admins to the survey-creation doc.
+        $this->assertStringContainsString('creating-surveys.md', $response['body']);
+    }
+
+    /**
+     * Registration Link is required (danger if blank) for a real external platform
+     * that registers through the link; PSALS (ELM) and "No registration" are exempt.
+     */
+    public function testCourseEditRequiresRegistrationLinkForExternalPlatform(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'Eventbrite', registration_link = '' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($r);
+        $this->assertStringContainsString('border-danger', $r['body']);
+        $this->assertStringContainsString('register through this link', $r['body']);
+
+        // Filling it clears the danger.
+        $this->db->exec("UPDATE courses SET registration_link = 'https://example.com/reg' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('register through this link', $r['body']);
+
+        // PSALS registers via ELM — exempt even when blank.
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', registration_link = '' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('register through this link', $r['body']);
+
+        // "No registration" — exempt.
+        $this->db->exec("UPDATE courses SET platform = 'No registration', completion_model = 'resource' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('register through this link', $r['body']);
     }
 
     /** Editing warns when "No registration" is paired with an enrolment model. */

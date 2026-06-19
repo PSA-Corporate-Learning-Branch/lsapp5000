@@ -646,7 +646,8 @@ include 'includes/header.php';
                                             <div class="mb-0">
                                                 <label for="chefs_form_id" class="form-label">Survey ID <small class="text-body-secondary">(CHEFS form ID)</small></label>
                                                 <input type="text" class="form-control" id="chefs_form_id" name="chefs_form_id"
-                                                       value="<?= htmlspecialchars($course['chefs_form_id'] ?? '') ?>">
+                                                       value="<?= htmlspecialchars($course['chefs_form_id'] ?? '') ?>" aria-describedby="chefs_form_id_help">
+                                                <div id="chefs_form_id_help" class="form-text small">Links this course to its CHEFS feedback survey (enables the Survey tab). See <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/creating-surveys.md') ?>" target="_blank" rel="noopener">Creating surveys</a> for how to build one and find its form ID.</div>
                                             </div>
                                         </div>
                                     </div>
@@ -761,13 +762,27 @@ include 'includes/header.php';
                                         </div>
                                     </div>
 
+                                    <?php
+                                    // A registration link is required for courses that register through it: any
+                                    // real platform that isn't "No registration" and isn't PSA Learning System
+                                    // (which registers via ELM / the Course ID). An empty platform is handled by
+                                    // the missing-platform alert on the course page, not here.
+                                    $platformVal = $course['platform'] ?? '';
+                                    $registrationLinkRequired = $platformVal !== ''
+                                        && $platformVal !== 'No registration'
+                                        && $platformVal !== 'PSA Learning System';
+                                    $registrationLinkMissing = $registrationLinkRequired && empty($course['registration_link']);
+                                    ?>
                                     <div class="mb-3">
-                                        <label for="registration_link" class="form-label">Registration Link</label>
-                                        <input type="url" class="form-control" id="registration_link" name="registration_link" placeholder="https://..."
+                                        <label for="registration_link" class="form-label">Registration Link<?= $registrationLinkRequired ? ' <span class="text-danger" title="Required — this platform registers through the link">*</span>' : '' ?></label>
+                                        <input type="url" class="form-control<?= $registrationLinkMissing ? ' border-danger border-2' : '' ?>" id="registration_link" name="registration_link" placeholder="https://..."
                                                value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
                                                     ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"><?php
                                                       endif; ?>
-                                        <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); otherwise paste the external registration URL.</div>
+                                        <?php if ($registrationLinkMissing) : ?>
+                                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; learners register through this link, so they can&rsquo;t enrol while it&rsquo;s blank.</div>
+                                        <?php endif; ?>
+                                        <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); &ldquo;No registration&rdquo; courses need none; otherwise paste the external registration URL.</div>
                                     </div>
 
                                     <div class="mb-0">
