@@ -190,14 +190,31 @@ class CourseEditRequestTest extends TestCase
         $this->assertStringContainsString('sync without an Item Code', $response['body']);
         $this->assertStringContainsString('registration link can', $response['body']);
         $this->assertStringContainsString('Required for an active PSA Learning System course', $response['body']);
-        // Guidance is present regardless.
+        // The Item Code guidance links to the data sync guide; both fields are visible.
+        $this->assertStringContainsString('data-sync.md', $response['body']);
+        $this->assertStringContainsString('id="item_code"', $response['body']);
+        $this->assertStringContainsString('id="elm_course_id"', $response['body']);
         $this->assertStringContainsString('Course Code', $response['body']);
         $this->assertStringContainsString('LM_CI_ID', $response['body']);
+    }
 
-        // A non-PSALS course carries no required-marker or warning on these fields.
-        $this->db->exec("UPDATE courses SET platform = 'Eventbrite' WHERE course_id = 'COURSE001'");
+    /** The ELM identifier fields are hidden for a non-PSALS course, but their values are preserved. */
+    public function testCourseEditHidesElmIdentifiersForNonPsals(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'Eventbrite', item_code = 'KEEP-ITEM', elm_course_id = 'KEEP-CID'
+            WHERE course_id = 'COURSE001'
+        ");
         $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        // No visible inputs / required markers / guidance.
+        $this->assertStringNotContainsString('id="item_code"', $response['body']);
+        $this->assertStringNotContainsString('id="elm_course_id"', $response['body']);
         $this->assertStringNotContainsString('Required for an active PSA Learning System course', $response['body']);
-        $this->assertStringNotContainsString('sync without an Item Code', $response['body']);
+        $this->assertStringNotContainsString('data-sync.md', $response['body']);
+        // ...but the values survive a save via hidden inputs.
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="item_code" value="KEEP-ITEM"/', $response['body']);
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="elm_course_id" value="KEEP-CID"/', $response['body']);
     }
 }

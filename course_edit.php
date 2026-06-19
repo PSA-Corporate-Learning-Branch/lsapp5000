@@ -603,16 +603,19 @@ include 'includes/header.php';
                                 </div>
                                 <div class="card-body">
                                     <?php
-                                    // For an ACTIVE PSA Learning System course these two ELM identifiers are
-                                    // effectively required: the Item Code drives the sync/feed, and the Course ID
-                                    // (LM_CI_ID) builds the registration link. Highlight whichever is missing.
-                                    // Non-PSALS or non-active courses leave them optional.
-                                    $psalsActive = (($course['status'] ?? '') === 'Active')
-                                        && (($course['platform'] ?? '') === 'PSA Learning System');
+                                    // The ELM Item Code and Course ID are PSA Learning System concepts, so they
+                                    // only show for a PSALS course; otherwise their values are preserved in
+                                    // hidden inputs (so saving doesn't wipe them) and the fields are hidden.
+                                    // On an ACTIVE PSALS course both are effectively required — the Item Code
+                                    // drives the sync/feed, the Course ID (LM_CI_ID) builds the registration
+                                    // link — so highlight whichever is missing.
+                                    $isPsals = (($course['platform'] ?? '') === 'PSA Learning System');
+                                    $psalsActive = $isPsals && (($course['status'] ?? '') === 'Active');
                                     $itemCodeMissing = $psalsActive && empty($course['item_code']);
                                     $courseIdMissing = $psalsActive && empty($course['elm_course_id']);
                                     ?>
                                     <div class="row">
+                                        <?php if ($isPsals) : ?>
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
                                                 <label for="item_code" class="form-label">ELM Item Code<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
@@ -621,7 +624,7 @@ include 'includes/header.php';
                                                 <?php if ($itemCodeMissing) : ?>
                                                 <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; an active PSA Learning System course can&rsquo;t sync without an Item Code.</div>
                                                 <?php endif; ?>
-                                                <div id="item_code_help" class="form-text small">ELM&rsquo;s <strong>Course Code</strong> (catalog identifier). Drives the PSA Learning System sync and the published HUB feed.</div>
+                                                <div id="item_code_help" class="form-text small">ELM&rsquo;s <strong>Course Code</strong> (catalog identifier). Drives the PSA Learning System sync and the published HUB feed &mdash; see the <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/data-sync.md') ?>" target="_blank" rel="noopener">data sync guide</a> for the full breakdown.</div>
                                             </div>
                                         </div>
                                         <div class="col-md-4">
@@ -635,6 +638,10 @@ include 'includes/header.php';
                                                 <div id="elm_course_id_help" class="form-text small">ELM&rsquo;s internal course id (the <code>LM_CI_ID</code> in the course&rsquo;s ELM URL); builds the registration link. To find it, open the course in ELM (Catalog &rarr; Maintain Courses &rarr; Course Details) and copy the <code>LM_CI_ID=</code> value from the address bar.</div>
                                             </div>
                                         </div>
+                                        <?php else : ?>
+                                        <input type="hidden" name="item_code" value="<?= htmlspecialchars($course['item_code'] ?? '') ?>">
+                                        <input type="hidden" name="elm_course_id" value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>">
+                                        <?php endif; ?>
                                         <div class="col-md-4">
                                             <div class="mb-0">
                                                 <label for="chefs_form_id" class="form-label">Survey ID <small class="text-body-secondary">(CHEFS form ID)</small></label>
