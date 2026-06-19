@@ -172,4 +172,32 @@ class CourseEditRequestTest extends TestCase
         );
         $this->assertStringNotContainsString('Only the Resource / Public model can have no registration', $response['body']);
     }
+
+    /**
+     * An active PSA Learning System course flags a missing ELM Item Code / Course ID
+     * (which gate sync and the registration link); both fields carry admin guidance.
+     */
+    public function testCourseEditFlagsMissingElmIdentifiersForActivePsals(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'PSA Learning System', status = 'Active', item_code = '', elm_course_id = ''
+            WHERE course_id = 'COURSE001'
+        ");
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('border-warning', $response['body']);
+        $this->assertStringContainsString('sync without an Item Code', $response['body']);
+        $this->assertStringContainsString('registration link can', $response['body']);
+        $this->assertStringContainsString('Required for an active PSA Learning System course', $response['body']);
+        // Guidance is present regardless.
+        $this->assertStringContainsString('Course Code', $response['body']);
+        $this->assertStringContainsString('LM_CI_ID', $response['body']);
+
+        // A non-PSALS course carries no required-marker or warning on these fields.
+        $this->db->exec("UPDATE courses SET platform = 'Eventbrite' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('Required for an active PSA Learning System course', $response['body']);
+        $this->assertStringNotContainsString('sync without an Item Code', $response['body']);
+    }
 }
