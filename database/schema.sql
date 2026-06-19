@@ -138,9 +138,11 @@ CREATE TABLE link_types (
     created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
+-- NB: there is deliberately no 'Registration Link' type. Registration lives in
+-- the first-class courses.registration_link column (edited on course_edit.php /
+-- the course request wizard), not as a course link. id 2 is left unused.
 INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
 (1, 'ELM Direct Link', 'elm-direct-link', 'url', 0),
-(2, 'Registration Link', 'registration-link', 'url', 10),
 (3, 'Evaluations Link', 'evaluations-link', 'url', 20),
 (4, 'Production Path', 'production-path', 'path', 30),
 (5, 'LAN Path', 'lan-path', 'path', 40),
@@ -482,6 +484,14 @@ CREATE TABLE platforms (
     display_order INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
+
+-- Real external registration platforms are imported from platforms.json. The one
+-- built-in, non-external option is "No registration": an explicit, intentional
+-- value meaning the course needs no enrolment (appropriate for Resource/Public
+-- completion). Distinct from an empty platform, which means "not yet triaged"
+-- and is what course.php flags as a missing-registration warning/danger.
+INSERT INTO platforms (id, name, slug, display_order) VALUES
+ ('no-registration', 'No registration', 'no-registration', 0);
 
 
 -- Teams table

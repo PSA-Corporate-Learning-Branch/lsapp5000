@@ -62,7 +62,6 @@ if (!in_array('link_types', $tables, true)) {
     $db->exec("
         INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
         (1, 'ELM Direct Link', 'elm-direct-link', 'url', 0),
-        (2, 'Registration Link', 'registration-link', 'url', 10),
         (3, 'Evaluations Link', 'evaluations-link', 'url', 20),
         (4, 'Production Path', 'production-path', 'path', 30),
         (5, 'LAN Path', 'lan-path', 'path', 40),
@@ -71,7 +70,7 @@ if (!in_array('link_types', $tables, true)) {
         (8, 'eLearning / Webinar Link', 'elearning-webinar-link', 'url', 70),
         (9, 'Repository', 'repository', 'url', 80)
     ");
-    echo "  Seeded 9 link types.\n";
+    echo "  Seeded 8 link types (no 'Registration Link' — it's a first-class column).\n";
 }
 
 $cols = array_column(

@@ -138,9 +138,10 @@ CREATE TABLE link_types (
     created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
 
+-- No 'Registration Link' type: registration is the first-class
+-- courses.registration_link column, not a course link. id 2 left unused.
 INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
 (1, 'ELM Direct Link', 'elm-direct-link', 'url', 0),
-(2, 'Registration Link', 'registration-link', 'url', 10),
 (3, 'Evaluations Link', 'evaluations-link', 'url', 20),
 (4, 'Production Path', 'production-path', 'path', 30),
 (5, 'LAN Path', 'lan-path', 'path', 40),
@@ -462,6 +463,10 @@ CREATE TABLE platforms (
     display_order INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT (datetime('now', 'localtime'))
 );
+
+-- Built-in "No registration" option (mirrors schema.sql).
+INSERT INTO platforms (id, name, slug, display_order) VALUES
+ ('no-registration', 'No registration', 'no-registration', 0);
 
 -- Teams table
 CREATE TABLE teams (

@@ -727,6 +727,15 @@ include 'includes/header.php';
                                         </div>
                                     </div>
 
+                                    <div class="mb-3">
+                                        <label for="registration_link" class="form-label">Registration Link</label>
+                                        <input type="url" class="form-control" id="registration_link" name="registration_link" placeholder="https://..."
+                                               value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"><?php
+                                                      endif; ?>
+                                        <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); otherwise paste the external registration URL.</div>
+                                    </div>
+
                                     <div class="mb-0">
                                         <label for="keywords" class="form-label">Keywords</label>
                                         <input type="text" class="form-control" id="keywords" name="keywords"

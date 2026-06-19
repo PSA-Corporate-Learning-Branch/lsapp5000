@@ -123,14 +123,14 @@ class CourseNotesAndLinksTest extends TestCase
         $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://old.com', 1, 1)");
         $id = $this->db->lastInsertId();
 
-        $this->db->prepare("UPDATE courses_links SET url = ?, link_type_id = ?, updated_at = datetime('now') WHERE id = ?")->execute(['https://new.com', 2, $id]);
+        $this->db->prepare("UPDATE courses_links SET url = ?, link_type_id = ?, updated_at = datetime('now') WHERE id = ?")->execute(['https://new.com', 3, $id]);
 
         $stmt = $this->db->prepare("SELECT url, link_type_id, updated_at FROM courses_links WHERE id = ?");
         $stmt->execute([$id]);
         $link = $stmt->fetch();
 
         $this->assertEquals('https://new.com', $link['url']);
-        $this->assertEquals(2, (int)$link['link_type_id']);
+        $this->assertEquals(3, (int)$link['link_type_id']);
         $this->assertNotNull($link['updated_at']);
     }
 
@@ -162,19 +162,19 @@ class CourseNotesAndLinksTest extends TestCase
         $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://old.com', 1, 1)");
         $id = $this->db->lastInsertId();
 
-        $this->db->prepare("UPDATE courses_links SET link_type_id = ? WHERE id = ?")->execute([2, $id]);
+        $this->db->prepare("UPDATE courses_links SET link_type_id = ? WHERE id = ?")->execute([3, $id]);
 
         $stmt = $this->db->query("SELECT changes_json FROM audit_log WHERE entity_type = 'courses_links' AND action = 'update' ORDER BY id DESC LIMIT 1");
         $changes = json_decode($stmt->fetchColumn(), true);
 
         $this->assertArrayHasKey('link_type_id', $changes);
         $this->assertEquals(1, $changes['link_type_id']['old']);
-        $this->assertEquals(2, $changes['link_type_id']['new']);
+        $this->assertEquals(3, $changes['link_type_id']['new']);
     }
 
     public function testLinkSortOrder(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, sort_order) VALUES ('COURSE001', 'https://b.com', 2, 20)");
+        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, sort_order) VALUES ('COURSE001', 'https://b.com', 3, 20)");
         $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, sort_order) VALUES ('COURSE001', 'https://a.com', 1, 10)");
 
         $stmt = $this->db->prepare("SELECT url FROM courses_links WHERE course_id = ? ORDER BY sort_order");
@@ -214,16 +214,22 @@ class CourseNotesAndLinksTest extends TestCase
         $stmt->execute(['COURSE001']);
         $links = $stmt->fetchAll();
 
-        $this->assertSame(2, $stats['migrated']);
-        $this->assertSame(2, (int)$links[0]['link_type_id']);
-        $this->assertSame('https://example.com/register', $links[0]['url']);
-        $this->assertSame(9, (int)$links[1]['link_type_id']);
-        $this->assertSame('https://github.com/example/repo', $links[1]['url']);
-        $this->assertNull($links[1]['created_by_id'], 'Migration-sourced rows have no created_by_id');
+        // registration_link is a first-class column now and is NOT mapped to a
+        // course link — only repository_url migrates.
+        $this->assertSame(1, $stats['migrated']);
+        $this->assertCount(1, $links);
+        $this->assertSame(9, (int)$links[0]['link_type_id']);
+        $this->assertSame('https://github.com/example/repo', $links[0]['url']);
+        $this->assertNull($links[0]['created_by_id'], 'Migration-sourced rows have no created_by_id');
+        // The registration URL was deliberately not copied into courses_links.
+        $regCount = $this->db->query(
+            "SELECT COUNT(*) FROM courses_links WHERE url = 'https://example.com/register'"
+        )->fetchColumn();
+        $this->assertSame(0, (int)$regCount);
 
         $rerun = migrateLegacyCourseLinks($this->db);
         $this->assertSame(0, $rerun['migrated']);
-        $this->assertGreaterThanOrEqual(2, $rerun['skipped_exists']);
+        $this->assertGreaterThanOrEqual(1, $rerun['skipped_exists']);
     }
 
     // ── Course Team (courses_people with freeform roles) ────────────────

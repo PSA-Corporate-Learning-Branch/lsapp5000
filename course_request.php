@@ -73,6 +73,52 @@ try {
     // Table may not exist
 }
 
+/**
+ * Render the registration-platform field for the Taxonomies step. The built-in
+ * "No registration" option is offered only for the Resource / Public completion
+ * model. htmx re-renders this fragment when the model radio changes; with no JS
+ * it reflects the persisted draft, and the rule is enforced again on submit.
+ *
+ * @param array<int,array<string,mixed>> $platforms
+ */
+function renderRequestPlatformField(array $platforms, string $selectedPlatform, string $selectedModel): string
+{
+    $allowNoReg = ($selectedModel === 'resource');
+    ob_start();
+    ?>
+    <div class="col-md-6" id="platform-field">
+        <label for="platform_id" class="form-label">Registration Platform</label>
+        <select class="form-select" id="platform_id" name="platform_id">
+            <option value="">Select platform...</option>
+            <?php foreach ($platforms as $p) : ?>
+                <?php if (($p['id'] ?? '') === 'no-registration') {
+                    continue; // offered conditionally below, not in the general list
+                } ?>
+                <option value="<?= htmlspecialchars((string)$p['id']) ?>" <?= $selectedPlatform === (string)$p['id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$p['name']) ?></option>
+            <?php endforeach; ?>
+            <?php if ($allowNoReg) : ?>
+                <option value="no-registration" <?= $selectedPlatform === 'no-registration' ? 'selected' : '' ?>>No registration</option>
+            <?php endif; ?>
+        </select>
+        <?php if ($allowNoReg) : ?>
+            <div class="form-text small">Resource / Public content may use &ldquo;No registration&rdquo;.</div>
+        <?php endif; ?>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
+// htmx fragment: re-render the registration-platform field when the completion
+// model changes, so "No registration" appears only for Resource / Public.
+if (!empty($_SERVER['HTTP_HX_REQUEST']) && ($_GET['pf'] ?? '') === 'platform') {
+    echo renderRequestPlatformField(
+        $platforms,
+        (string)($_GET['platform_id'] ?? ''),
+        (string)($_GET['completion_model'] ?? '')
+    );
+    exit;
+}
+
 // POST handler — save step data, redirect to next
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
@@ -100,16 +146,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['delivery_method_id'] = $_POST['delivery_method_id'] ?? '';
             $draft['platform_id'] = $_POST['platform_id'] ?? '';
             $draft['partner_id'] = $_POST['partner_id'] ?? '';
-            // Completion model — validate against the active completion_models lookup.
-            $model = $_POST['completion_model'] ?? 'undefined';
-            $draft['completion_model'] = completionModelSlugIsValid($db, (string)$model, true) ? $model : 'undefined';
+            // Registration is a first-class field (the courses.registration_link column),
+            // not a course link.
+            $draft['registration_link'] = trim($_POST['registration_link'] ?? '');
+            // Completion model is required up front — 'undefined' is not a choice here.
+            $draft['completion_model'] = $_POST['completion_model'] ?? '';
             // Repo opt-in records intent only (D1) — an admin completes it on approval.
             $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
+
+            $model = (string)$draft['completion_model'];
+            $errors = [];
+            if ($model === '' || $model === 'undefined' || !completionModelSlugIsValid($db, $model, true)) {
+                $errors[] = 'Choose a completion model.';
+            }
             if (empty($draft['topic_id']) || empty($draft['audience_id']) || empty($draft['delivery_method_id'])) {
+                $errors[] = 'Topic, audience, and delivery method are required.';
+            }
+            // "No registration" is reserved for Resource / Public content.
+            if ($draft['platform_id'] === 'no-registration' && $model !== 'resource') {
+                $errors[] = '"No registration" is only valid for the Resource / Public completion model.';
+            }
+            if ($errors) {
                 // Persist before the early exit so the model pick and repo opt-in
                 // (and the taxonomy selects) survive the validation-failure redirect.
                 $_SESSION['course_request_draft'] = $draft;
-                $_SESSION['error'] = 'Topic, audience, and delivery method are required.';
+                $_SESSION['error'] = implode(' ', $errors);
                 header('Location: course_request.php?step=2');
                 exit;
             }
@@ -177,7 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         topic_id, audience_id, delivery_method_id,
                         prerequisites, keywords,
                         requested_by_person_id, min_enroll, max_enroll, class_days,
-                        start_time, end_time, requested, course_notes, platform, learninghub_partner_id,
+                        start_time, end_time, requested, course_notes, platform, registration_link, learninghub_partner_id,
                         effective_date, repository_url, legacy_content_folder,
                         legacy_content_source, elm_course_id, chefs_form_id, completion_model
                     ) VALUES (
@@ -186,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         :prerequisites, :keywords,
                         (SELECT id FROM people WHERE idir = :requested_by COLLATE NOCASE),
                         :min_enroll, :max_enroll, :class_days,
-                        :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :partner_id,
+                        :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :registration_link, :partner_id,
                         :effective_date, :repository_url, :content_folder,
                         :content_source, :elm_course_id, :chefs_form_id, :completion_model
                     )
@@ -210,6 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':end_time' => $draft['end_time'] ?? null,
                     ':course_notes' => $draft['notes'] ?? null,
                     ':platform' => $platformName ?: null,
+                    ':registration_link' => ($draft['registration_link'] ?? '') ?: null,
                     ':partner_id' => $draft['partner_id'] ?? null,
                     ':effective_date' => $draft['effective_date'] ?: null,
                     ':repository_url' => $draft['repository_url'] ?: null,
@@ -404,6 +466,38 @@ include 'includes/header.php';
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="current_step" value="2">
+
+                        <?php $selectedModel = (string)($draft['completion_model'] ?? ''); ?>
+                        <fieldset class="mb-4">
+                            <legend class="form-label h6">Completion Model <span class="text-danger">*</span></legend>
+                            <p class="text-body-secondary small">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
+                            <div class="row g-3">
+                                <?php foreach ($completionModels as $cm) : ?>
+                                    <?php if (($cm['slug'] ?? '') === 'undefined') {
+                                        continue; // 'undefined' is the system default, not a choice here
+                                    } ?>
+                                <div class="col-md-6">
+                                    <label class="card h-100 p-3 <?= $selectedModel === $cm['slug'] ? 'border-primary' : '' ?>" style="cursor: pointer;">
+                                        <div class="form-check mb-1">
+                                            <input class="form-check-input" type="radio" name="completion_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?> required
+                                                   hx-get="course_request.php?step=2&amp;pf=platform"
+                                                   hx-target="#platform-field" hx-swap="outerHTML" hx-include="#platform_id">
+                                            <span class="form-check-label fw-semibold">
+                                                <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
+                                            </span>
+                                        </div>
+                                        <span class="small text-body-secondary"><?= htmlspecialchars($cm['description'] ?? '') ?></span>
+                                    </label>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
+                                <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
+                            </div>
+                        </fieldset>
+
                         <div class="mb-3">
                             <label for="topic_id" class="form-label">Topic <span class="text-danger">*</span></label>
                             <select class="form-select" id="topic_id" name="topic_id" required>
@@ -434,15 +528,7 @@ include 'includes/header.php';
                             </div>
                         </div>
                         <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label for="platform_id" class="form-label">Registration Platform</label>
-                                <select class="form-select" id="platform_id" name="platform_id">
-                                    <option value="">Select platform...</option>
-                                    <?php foreach ($platforms as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['id']) ?>" <?= ($draft['platform_id'] ?? '') == $p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
+                            <?= renderRequestPlatformField($platforms, (string)($draft['platform_id'] ?? ''), $selectedModel) ?>
                             <div class="col-md-6">
                                 <label for="partner_id" class="form-label">Learning Partner</label>
                                 <select class="form-select" id="partner_id" name="partner_id">
@@ -453,31 +539,12 @@ include 'includes/header.php';
                                 </select>
                             </div>
                         </div>
-                        <fieldset class="mb-3 mt-4">
-                            <legend class="form-label h6">Completion Model</legend>
-                            <p class="text-body-secondary small">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
-                            <?php $selectedModel = $draft['completion_model'] ?? 'undefined'; ?>
-                            <div class="row g-3">
-                                <?php foreach ($completionModels as $cm) : ?>
-                                <div class="col-md-6">
-                                    <label class="card h-100 p-3 <?= $selectedModel === $cm['slug'] ? 'border-primary' : '' ?>" style="cursor: pointer;">
-                                        <div class="form-check mb-1">
-                                            <input class="form-check-input" type="radio" name="completion_model" value="<?= htmlspecialchars($cm['slug']) ?>" <?= $selectedModel === $cm['slug'] ? 'checked' : '' ?>>
-                                            <span class="form-check-label fw-semibold">
-                                                <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
-                                            </span>
-                                        </div>
-                                        <span class="small text-body-secondary"><?= htmlspecialchars($cm['description'] ?? '') ?></span>
-                                    </label>
-                                </div>
-                                <?php endforeach; ?>
-                            </div>
-                            <div class="form-check mt-3">
-                                <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
-                                <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
-                                <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
-                            </div>
-                        </fieldset>
+                        <div class="mb-3">
+                            <label for="registration_link" class="form-label">Registration Link</label>
+                            <input type="url" class="form-control" id="registration_link" name="registration_link"
+                                   value="<?= htmlspecialchars($draft['registration_link'] ?? '') ?>" placeholder="https://…">
+                            <div class="form-text">Where learners enrol (the external registration URL). PSA Learning System courses register via ELM instead.</div>
+                        </div>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-primary">Next: Details <i class="bi bi-arrow-right" aria-hidden="true"></i></button>

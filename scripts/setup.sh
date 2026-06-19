@@ -266,6 +266,9 @@ if [ $? -eq 0 ]; then
     echo "Migrating course link types..."
     php tools/migrate_link_types.php
 
+    echo "Making registration_link first-class (retiring the 'Registration Link' type)..."
+    php tools/migrate_registration_link_firstclass.php
+
     echo
     echo "✓ Setup completed successfully!"
     echo

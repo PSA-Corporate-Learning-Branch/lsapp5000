@@ -130,4 +130,22 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('moodle', $hostingSlug);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
     }
+
+    /**
+     * Registration Link must be a first-class, editable form field — previously the
+     * page read $_POST['registration_link'] with no input, silently wiping it.
+     */
+    public function testCourseEditRendersRegistrationLinkInput(): void
+    {
+        $this->db->exec("UPDATE courses SET registration_link = 'https://reg.example/course1' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('id="registration_link"', $response['body']);
+        $this->assertStringContainsString('https://reg.example/course1', $response['body']);
+    }
 }
