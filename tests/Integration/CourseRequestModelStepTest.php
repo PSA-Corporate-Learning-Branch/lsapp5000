@@ -5,8 +5,8 @@ namespace App\Tests\Integration;
 use App\Tests\TestCase;
 
 /**
- * Smoke-renders the Model picker now folded into the Taxonomies step (2) and the
- * renumbered Review step (7) of the course request wizard.
+ * Smoke-renders the Model picker at the top of the Classification step (2) and the
+ * Review step (7) of the course request wizard.
  */
 class CourseRequestModelStepTest extends TestCase
 {
@@ -23,7 +23,7 @@ class CourseRequestModelStepTest extends TestCase
         $this->assertStringContainsString('name="completion_model"', $response['body']);
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
         $this->assertStringContainsString('Resource / Public', $response['body']);
-        // The model picker now lives at the top of the Taxonomies step. Assert the
+        // The model picker now lives at the top of the Classification step. Assert the
         // body legend specifically — a bare 'Completion Model' also matches the
         // header's 'Completion Models' nav link, which renders on every page.
         $this->assertStringContainsString('<legend class="form-label h6">Completion Model', $response['body']);

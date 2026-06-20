@@ -92,8 +92,10 @@ sqlite3 "$STORAGE_DIR/course_management.db" \
 ```
 
 - [ ] `taxonomy.php?tab=completion_models` loads (admin).
-- [ ] Course request wizard **step 2 (Taxonomies)** shows the completion-model picker
-      and the "create a GitHub repository" opt-in.
+- [ ] Course request wizard **step 2 (Classification)** shows the completion-model
+      picker, the registration & hosting platforms, and (for a non-PSALS platform)
+      the Registration Link field. Submitting with a blank repository URL auto-queues
+      a scaffold job.
 - [ ] `course_edit.php` shows the Completion Model `<select>` and the repo controls.
 - [ ] **End-to-end smoke:** on a throwaway test course with the `advanced` model,
       trigger **Create course repository**. Within ~1 minute the worker creates a

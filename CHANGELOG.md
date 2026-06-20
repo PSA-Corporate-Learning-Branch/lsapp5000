@@ -108,6 +108,20 @@ history and closed PRs.
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
+- **Course request wizard: the step-2 "Taxonomies" step is now "Classification",**
+  reorganised so a course's shape is settled up front. The step opens with the
+  completion-model picker, then groups **Registration Platform** beside **Hosting
+  Platform** (moved up from the Details step), followed by topic, audience, delivery
+  method, learning partner, and the registration link. The **Registration Link**
+  field now hides itself for PSA Learning System courses (which enrol through ELM)
+  via htmx, and the value is cleared server-side for that platform even without
+  JavaScript.
+- **Course request wizard: a course repository is now scaffolded automatically on
+  submit.** The old "Also create a GitHub repository" opt-in checkbox is gone;
+  instead, submitting a request with the GitHub Repository URL left blank
+  auto-queues a scaffold job that runs without an admin-approval gate (for
+  completion models that define a starter template). Supplying an existing repo URL
+  skips scaffolding. Admins can still create/retry a repo from the course editor.
 - Type-safety hardening (Phase 3): typed and added `declare(strict_types=1)` to
   the ELM/PeopleSoft CSV ingestion path (`sync/process.php`,
   `sync/elm-course-sync.php`, `tools/import_csv_data.php`), with the pure

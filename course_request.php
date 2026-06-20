@@ -7,14 +7,15 @@
  * Data persists in $_SESSION['course_request_draft'] between steps.
  *
  * Steps:
- *   1. Name         — course name and short name
- *   2. Taxonomies   — topic, audience, delivery method, platform, partner,
- *                     completion model (completion_models lookup), and repo opt-in
- *   3. Details      — enrollment, duration, times, keywords
- *   4. Content      — description, abstract, prerequisites
- *   5. Team         — course team member assignments
- *   6. Notes        — additional notes about the request
- *   7. Review       — summary and submit with notifications
+ *   1. Name           — course name and short name
+ *   2. Classification — completion model, registration & hosting platform, topic,
+ *                       audience, delivery method, partner, registration link
+ *   3. Details        — enrollment, duration, times, keywords, course technologies,
+ *                       repository URL, links
+ *   4. Content        — description, abstract, prerequisites
+ *   5. Team           — course team member assignments
+ *   6. Notes          — additional notes about the request
+ *   7. Review         — summary and submit with notifications
  */
 
 require_once __DIR__ . '/includes/auth.php';
@@ -41,7 +42,7 @@ if (($_GET['action'] ?? '') === 'cancel') {
 // Step definitions
 $steps = [
     1 => 'Name',
-    2 => 'Taxonomies',
+    2 => 'Classification',
     3 => 'Details',
     4 => 'Content',
     5 => 'Team',
@@ -74,10 +75,15 @@ try {
 }
 
 /**
- * Render the registration-platform field for the Taxonomies step. The built-in
+ * Render the registration-platform field for the Classification step. The built-in
  * "No registration" option is offered only for the Resource / Public completion
  * model. htmx re-renders this fragment when the model radio changes; with no JS
  * it reflects the persisted draft, and the rule is enforced again on submit.
+ *
+ * The select also drives a SECOND htmx interaction: changing the platform
+ * re-renders the registration-link field (hidden for PSA Learning System, which
+ * enrols via ELM). Those hx-* attributes live here so they survive this
+ * fragment's own re-render when the completion model changes.
  *
  * @param array<int,array<string,mixed>> $platforms
  */
@@ -88,7 +94,9 @@ function renderRequestPlatformField(array $platforms, string $selectedPlatform, 
     ?>
     <div class="col-md-6" id="platform-field">
         <label for="platform_id" class="form-label">Registration Platform</label>
-        <select class="form-select" id="platform_id" name="platform_id">
+        <select class="form-select" id="platform_id" name="platform_id"
+                hx-get="course_request.php?step=2&amp;pf=reglink"
+                hx-target="#registration-link-field" hx-swap="outerHTML" hx-include="#registration_link">
             <option value="">Select platform...</option>
             <?php foreach ($platforms as $p) : ?>
                 <?php if (($p['id'] ?? '') === 'no-registration') {
@@ -108,6 +116,32 @@ function renderRequestPlatformField(array $platforms, string $selectedPlatform, 
     return (string)ob_get_clean();
 }
 
+/**
+ * Render the registration-link field for the Classification step. PSA Learning
+ * System courses enrol through ELM, so the external Registration Link is hidden
+ * for that platform. htmx re-renders this fragment when the platform changes;
+ * with no JS it reflects the persisted draft, and the rule is enforced again on
+ * submit (the link is cleared server-side for PSA Learning System).
+ */
+function renderRequestRegistrationLinkField(string $registrationLink, string $selectedPlatform): string
+{
+    $isPsals = ($selectedPlatform === 'psa-learning-system');
+    ob_start();
+    ?>
+    <div class="mb-3" id="registration-link-field">
+        <?php if ($isPsals) : ?>
+            <div class="form-text">Registration Link is not required &mdash; PSA Learning System courses enrol through ELM.</div>
+        <?php else : ?>
+            <label for="registration_link" class="form-label">Registration Link</label>
+            <input type="url" class="form-control" id="registration_link" name="registration_link"
+                   value="<?= htmlspecialchars($registrationLink) ?>" placeholder="https://…">
+            <div class="form-text">Where learners enrol (the external registration URL).</div>
+        <?php endif; ?>
+    </div>
+    <?php
+    return (string)ob_get_clean();
+}
+
 // htmx fragment: re-render the registration-platform field when the completion
 // model changes, so "No registration" appears only for Resource / Public.
 if (!empty($_SERVER['HTTP_HX_REQUEST']) && ($_GET['pf'] ?? '') === 'platform') {
@@ -115,6 +149,16 @@ if (!empty($_SERVER['HTTP_HX_REQUEST']) && ($_GET['pf'] ?? '') === 'platform') {
         $platforms,
         (string)($_GET['platform_id'] ?? ''),
         (string)($_GET['completion_model'] ?? '')
+    );
+    exit;
+}
+
+// htmx fragment: re-render the registration-link field when the platform changes,
+// so it is hidden for PSA Learning System (which enrols via ELM).
+if (!empty($_SERVER['HTTP_HX_REQUEST']) && ($_GET['pf'] ?? '') === 'reglink') {
+    echo renderRequestRegistrationLinkField(
+        (string)($_GET['registration_link'] ?? ''),
+        (string)($_GET['platform_id'] ?? '')
     );
     exit;
 }
@@ -146,13 +190,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['delivery_method_id'] = $_POST['delivery_method_id'] ?? '';
             $draft['platform_id'] = $_POST['platform_id'] ?? '';
             $draft['partner_id'] = $_POST['partner_id'] ?? '';
+            // Hosting platform(s) — multi-select, synced via courses_hosting_platforms
+            // on submit. Captured on the Classification step (moved up from Details).
+            $draft['hosting_platforms'] = $_POST['hosting_platforms'] ?? [];
             // Registration is a first-class field (the courses.registration_link column),
             // not a course link.
             $draft['registration_link'] = trim($_POST['registration_link'] ?? '');
+            // PSA Learning System courses enrol through ELM — never keep an external
+            // registration link for them (the field is hidden, but a no-JS submit
+            // could still carry a stale value).
+            if ($draft['platform_id'] === 'psa-learning-system') {
+                $draft['registration_link'] = '';
+            }
             // Completion model is required up front — 'undefined' is not a choice here.
             $draft['completion_model'] = $_POST['completion_model'] ?? '';
-            // Repo opt-in records intent only (D1) — an admin completes it on approval.
-            $draft['repo_requested'] = isset($_POST['repo_requested']) ? 1 : 0;
 
             $model = (string)$draft['completion_model'];
             $errors = [];
@@ -184,7 +235,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['start_time'] = trim($_POST['start_time'] ?? '');
             $draft['end_time'] = trim($_POST['end_time'] ?? '');
             $draft['effective_date'] = trim($_POST['effective_date'] ?? '');
-            $draft['hosting_platforms'] = $_POST['hosting_platforms'] ?? [];
             $draft['course_technologies'] = $_POST['course_technologies'] ?? [];
             $draft['repository_url'] = trim($_POST['repository_url'] ?? '');
             $draft['elm_course_id'] = trim($_POST['elm_course_id'] ?? '');
@@ -322,15 +372,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $db->commit();
 
-                // Optional deferred repo scaffold — requester intent only (D1); an
-                // admin promotes it from course_edit.php. Non-fatal: the request is
-                // already saved, and the model may carry no template (no-op then).
-                if (!empty($draft['repo_requested'])) {
+                // Auto-scaffold a course repo on submit unless the requester supplied
+                // an existing repository URL. The job runs automatically (status
+                // 'pending'); no admin-approval gate. Non-fatal: the request is already
+                // saved, and the completion model may carry no template (enqueue
+                // no-ops with a warning then).
+                if (empty($draft['repository_url'])) {
                     try {
                         require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
-                        enqueueCourseRepoScaffold($db, $courseId, 'awaiting_approval', $currentUserIdir);
+                        enqueueCourseRepoScaffold($db, $courseId, 'pending', $currentUserIdir);
                     } catch (\Throwable $e) {
-                        // ignore — admin can still trigger the repo from the editor
+                        // ignore — an admin can still trigger the repo from the editor
                     }
                 }
 
@@ -458,7 +510,7 @@ include 'includes/header.php';
                         </div>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?action=cancel" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Next: Taxonomies <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                            <button type="submit" class="btn btn-primary">Next: Classification <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                         </div>
                     </form>
 
@@ -491,12 +543,29 @@ include 'includes/header.php';
                                 </div>
                                 <?php endforeach; ?>
                             </div>
-                            <div class="form-check mt-3">
-                                <input class="form-check-input" type="checkbox" id="repo_requested" name="repo_requested" value="1" <?= !empty($draft['repo_requested']) ? 'checked' : '' ?>>
-                                <label class="form-check-label" for="repo_requested">Also create a GitHub repository for this course</label>
-                                <div class="form-text">For models with a starter template. An administrator creates it when the course is approved &mdash; nothing is created now.</div>
-                            </div>
                         </fieldset>
+
+                        <div class="row g-3 mb-3">
+                            <?= renderRequestPlatformField($platforms, (string)($draft['platform_id'] ?? ''), $selectedModel) ?>
+                            <?php if (!empty($hostingPlatforms)) :
+                                $selectedHostingPlatformIds = array_map('intval', $draft['hosting_platforms'] ?? []);
+                                ?>
+                            <div class="col-md-6">
+                                <fieldset class="mb-0">
+                                    <legend class="form-label">Hosting Platform</legend>
+                                    <?php foreach ($hostingPlatforms as $hp) : ?>
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="hosting_platform_<?= (int)$hp['id'] ?>"
+                                                   name="hosting_platforms[]" value="<?= (int)$hp['id'] ?>"
+                                                   <?= in_array((int)$hp['id'], $selectedHostingPlatformIds, true) ? 'checked' : '' ?>>
+                                            <label for="hosting_platform_<?= (int)$hp['id'] ?>" class="form-check-label"><?= htmlspecialchars($hp['name']) ?></label>
+                                        </div>
+                                    <?php endforeach; ?>
+                                    <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
+                                </fieldset>
+                            </div>
+                            <?php endif; ?>
+                        </div>
 
                         <div class="mb-3">
                             <label for="topic_id" class="form-label">Topic <span class="text-danger">*</span></label>
@@ -527,24 +596,16 @@ include 'includes/header.php';
                                 </select>
                             </div>
                         </div>
-                        <div class="row g-3 mb-3">
-                            <?= renderRequestPlatformField($platforms, (string)($draft['platform_id'] ?? ''), $selectedModel) ?>
-                            <div class="col-md-6">
-                                <label for="partner_id" class="form-label">Learning Partner</label>
-                                <select class="form-select" id="partner_id" name="partner_id">
-                                    <option value="">Select partner...</option>
-                                    <?php foreach ($partners as $p) : ?>
-                                    <option value="<?= $p['id'] ?>" <?= ($draft['partner_id'] ?? '') == $p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
                         <div class="mb-3">
-                            <label for="registration_link" class="form-label">Registration Link</label>
-                            <input type="url" class="form-control" id="registration_link" name="registration_link"
-                                   value="<?= htmlspecialchars($draft['registration_link'] ?? '') ?>" placeholder="https://…">
-                            <div class="form-text">Where learners enrol (the external registration URL). PSA Learning System courses register via ELM instead.</div>
+                            <label for="partner_id" class="form-label">Learning Partner</label>
+                            <select class="form-select" id="partner_id" name="partner_id">
+                                <option value="">Select partner...</option>
+                                <?php foreach ($partners as $p) : ?>
+                                <option value="<?= $p['id'] ?>" <?= ($draft['partner_id'] ?? '') == $p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
+                        <?= renderRequestRegistrationLinkField((string)($draft['registration_link'] ?? ''), (string)($draft['platform_id'] ?? '')) ?>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
                             <button type="submit" class="btn btn-primary">Next: Details <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
@@ -618,33 +679,16 @@ include 'includes/header.php';
                                 <div class="form-text">CHEFS evaluation / survey form identifier</div>
                             </div>
                         </div>
-                        <?php if (empty($draft['repo_requested'])) : ?>
                         <div class="mb-3">
                             <label for="repository_url" class="form-label"><i class="bi bi-github me-1" aria-hidden="true"></i>GitHub Repository</label>
                             <input type="url" class="form-control" id="repository_url" name="repository_url" value="<?= htmlspecialchars($draft['repository_url'] ?? '') ?>" placeholder="https://github.com/org/repo">
+                            <div class="form-text">Leave blank to have one created automatically when you submit (for completion models with a starter template).</div>
                         </div>
-                        <?php endif; ?>
+                        <?php if (!empty($courseTechnologies)) :
+                            $selectedTechnologyIds = array_map('intval', $draft['course_technologies'] ?? []);
+                            ?>
                         <div class="card mb-3">
                             <div class="card-body">
-                                <?php if (!empty($hostingPlatforms)) :
-                                    $selectedHostingPlatformIds = array_map('intval', $draft['hosting_platforms'] ?? []);
-                                    ?>
-                                <fieldset class="mb-3">
-                                    <legend class="form-label">Hosting Platform</legend>
-                                    <?php foreach ($hostingPlatforms as $hp) : ?>
-                                        <div class="form-check">
-                                            <input type="checkbox" class="form-check-input" id="hosting_platform_<?= (int)$hp['id'] ?>"
-                                                   name="hosting_platforms[]" value="<?= (int)$hp['id'] ?>"
-                                                   <?= in_array((int)$hp['id'], $selectedHostingPlatformIds, true) ? 'checked' : '' ?>>
-                                            <label for="hosting_platform_<?= (int)$hp['id'] ?>" class="form-check-label"><?= htmlspecialchars($hp['name']) ?></label>
-                                        </div>
-                                    <?php endforeach; ?>
-                                    <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
-                                </fieldset>
-                                <?php endif; ?>
-                                <?php if (!empty($courseTechnologies)) :
-                                    $selectedTechnologyIds = array_map('intval', $draft['course_technologies'] ?? []);
-                                    ?>
                                 <fieldset class="mb-0">
                                     <legend class="form-label">Course Technologies</legend>
                                     <?php foreach ($courseTechnologies as $ct) : ?>
@@ -657,9 +701,9 @@ include 'includes/header.php';
                                     <?php endforeach; ?>
                                     <div class="form-text small">Authoring or runtime technologies used in this course.</div>
                                 </fieldset>
-                                <?php endif; ?>
                             </div>
                         </div>
+                        <?php endif; ?>
                         <fieldset class="mb-3">
                             <legend class="form-label h6"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Links</legend>
                             <div class="form-text mb-2">Add any relevant links (registration, content, documentation, etc.). Empty rows are ignored.</div>
@@ -789,9 +833,9 @@ include 'includes/header.php';
                             echo htmlspecialchars($cmName);
                             ?>
                         </dd>
-                        <?php if (!empty($draft['repo_requested'])) : ?>
+                        <?php if (empty($draft['repository_url'])) : ?>
                         <dt class="col-sm-4">GitHub repository</dt>
-                        <dd class="col-sm-8">Requested &mdash; an administrator will create it when the course is approved.</dd>
+                        <dd class="col-sm-8">A repository will be created automatically when you submit (for completion models with a starter template).</dd>
                         <?php endif; ?>
                         <?php if ($draft['platform_id'] ?? '') : ?>
                         <dt class="col-sm-4">Registration Platform</dt>
