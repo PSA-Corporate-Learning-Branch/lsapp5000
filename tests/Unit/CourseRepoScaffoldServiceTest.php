@@ -288,7 +288,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
 
     public function testScaffoldRejectsModelWithoutTemplate(): void
     {
-        $this->insertCourse('C1', 'Test Course', 'catalog', null, null); // catalog has repo_template = NULL
+        $this->insertCourse('C1', 'Test Course', 'undefined', null, null); // undefined has repo_template = NULL
         $result = createCourseRepoWithScaffold($this->db, 'C1');
         $this->assertSame('danger', $result['type']);
         $this->assertStringContainsString('does not define a repository template', $result['message']);
@@ -327,7 +327,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
 
     public function testEnqueueRejectsModelWithoutTemplate(): void
     {
-        $this->insertCourse('C1', 'Test Course', 'catalog', null, null);
+        $this->insertCourse('C1', 'Test Course', 'undefined', null, null);
         $result = enqueueCourseRepoScaffold($this->db, 'C1');
         $this->assertSame('warning', $result['type']);
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM course_repo_conversion_jobs")->fetchColumn());
@@ -512,7 +512,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
     private function insertCourse(string $id, string $name, string $model, ?string $desc, ?int $deliveryId, ?string $repoUrl = null): void
     {
         $stmt = $this->db->prepare(
-            "INSERT INTO courses (course_id, course_name, course_model, course_description, delivery_method_id, repository_url)
+            "INSERT INTO courses (course_id, course_name, completion_model, course_description, delivery_method_id, repository_url)
              VALUES (?, ?, ?, ?, ?, ?)"
         );
         $stmt->execute([$id, $name, $model, $desc, $deliveryId, $repoUrl]);
@@ -530,7 +530,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
     /** @return array<string,mixed> */
     private function model(string $slug): array
     {
-        return $this->db->query("SELECT * FROM course_models WHERE slug = '{$slug}'")->fetch();
+        return $this->db->query("SELECT * FROM completion_models WHERE slug = '{$slug}'")->fetch();
     }
 
     /**

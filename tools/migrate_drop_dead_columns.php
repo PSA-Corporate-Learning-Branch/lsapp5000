@@ -204,148 +204,20 @@ SQL);
         }
     }
 
-    echo "  Recreating audit triggers on courses (without dropped columns)...\n";
-
-    // ── audit_courses_ins ─────────────────────────────────────────────
-    $db->exec(<<<'SQL'
-CREATE TRIGGER audit_courses_ins AFTER INSERT ON courses BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
-        json_patch(json_patch(
-            json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
-                'course_short', NEW.course_short, 'item_code', NEW.item_code,
-                'class_days', NEW.class_days, 'elm', NEW.elm, 'pre_work', NEW.pre_work, 'post_work', NEW.post_work,
-                'course_notes', NEW.course_notes,
-                'requested', NEW.requested, 'requested_by_person_id', NEW.requested_by_person_id, 'effective_date', NEW.effective_date,
-                'course_description', NEW.course_description, 'course_abstract', NEW.course_abstract,
-                'prerequisites', NEW.prerequisites, 'keywords', NEW.keywords),
-            json_object('project_number', NEW.project_number, 'responsibility', NEW.responsibility,
-                'service_line', NEW.service_line, 'stob', NEW.stob, 'min_enroll', NEW.min_enroll,
-                'max_enroll', NEW.max_enroll, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
-                'color', NEW.color, 'featured', NEW.featured,
-                'evaluations_link', NEW.evaluations_link, 'learninghub_partner_id', NEW.learninghub_partner_id,
-                'alchemer', NEW.alchemer,
-                'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
-                'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
-            json_object('reporting', NEW.reporting,
-                'path_live', NEW.path_live,
-                'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
-                'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
-                'platform', NEW.platform, 'hub_published', NEW.hub_published,
-                'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
-                'hub_expires_at', NEW.hub_expires_at, 'open_access_optin', NEW.open_access_optin,
-                'hub_include_sync', NEW.hub_include_sync, 'hub_persistent', NEW.hub_persistent,
-                'hub_persist_message', NEW.hub_persist_message,
-                'hub_persist_state', NEW.hub_persist_state,
-                'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
-                'chefs_form_id', NEW.chefs_form_id,
-                'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion)));
-END
-SQL);
-
-    // ── audit_courses_upd ─────────────────────────────────────────────
-    $db->exec(<<<'SQL'
-CREATE TRIGGER audit_courses_upd AFTER UPDATE ON courses BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('courses.updated', 'courses', NEW.course_id, 'update', audit_actor(), audit_ip(),
-        audit_diff(
-            json_patch(json_patch(
-                json_object('course_id', OLD.course_id, 'status', OLD.status, 'course_name', OLD.course_name,
-                    'course_short', OLD.course_short, 'item_code', OLD.item_code,
-                    'class_days', OLD.class_days, 'elm', OLD.elm, 'pre_work', OLD.pre_work, 'post_work', OLD.post_work,
-                    'course_notes', OLD.course_notes,
-                    'requested', OLD.requested, 'requested_by_person_id', OLD.requested_by_person_id, 'effective_date', OLD.effective_date,
-                    'course_description', OLD.course_description, 'course_abstract', OLD.course_abstract,
-                    'prerequisites', OLD.prerequisites, 'keywords', OLD.keywords),
-                json_object('project_number', OLD.project_number, 'responsibility', OLD.responsibility,
-                    'service_line', OLD.service_line, 'stob', OLD.stob, 'min_enroll', OLD.min_enroll,
-                    'max_enroll', OLD.max_enroll, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
-                    'color', OLD.color, 'featured', OLD.featured,
-                    'evaluations_link', OLD.evaluations_link, 'learninghub_partner_id', OLD.learninghub_partner_id,
-                    'alchemer', OLD.alchemer,
-                    'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
-                    'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
-                json_object('reporting', OLD.reporting,
-                    'path_live', OLD.path_live,
-                    'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
-                    'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
-                    'platform', OLD.platform, 'hub_published', OLD.hub_published,
-                    'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
-                    'hub_expires_at', OLD.hub_expires_at, 'open_access_optin', OLD.open_access_optin,
-                    'hub_include_sync', OLD.hub_include_sync, 'hub_persistent', OLD.hub_persistent,
-                    'hub_persist_message', OLD.hub_persist_message,
-                    'hub_persist_state', OLD.hub_persist_state,
-                    'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
-                    'chefs_form_id', OLD.chefs_form_id,
-                    'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)),
-            json_patch(json_patch(
-                json_object('course_id', NEW.course_id, 'status', NEW.status, 'course_name', NEW.course_name,
-                    'course_short', NEW.course_short, 'item_code', NEW.item_code,
-                    'class_days', NEW.class_days, 'elm', NEW.elm, 'pre_work', NEW.pre_work, 'post_work', NEW.post_work,
-                    'course_notes', NEW.course_notes,
-                    'requested', NEW.requested, 'requested_by_person_id', NEW.requested_by_person_id, 'effective_date', NEW.effective_date,
-                    'course_description', NEW.course_description, 'course_abstract', NEW.course_abstract,
-                    'prerequisites', NEW.prerequisites, 'keywords', NEW.keywords),
-                json_object('project_number', NEW.project_number, 'responsibility', NEW.responsibility,
-                    'service_line', NEW.service_line, 'stob', NEW.stob, 'min_enroll', NEW.min_enroll,
-                    'max_enroll', NEW.max_enroll, 'start_time', NEW.start_time, 'end_time', NEW.end_time,
-                    'color', NEW.color, 'featured', NEW.featured,
-                    'evaluations_link', NEW.evaluations_link, 'learninghub_partner_id', NEW.learninghub_partner_id,
-                    'alchemer', NEW.alchemer,
-                    'topic_id', NEW.topic_id, 'audience_id', NEW.audience_id,
-                    'delivery_method_id', NEW.delivery_method_id, 'levels', NEW.levels)),
-                json_object('reporting', NEW.reporting,
-                    'path_live', NEW.path_live,
-                    'is_moodle', NEW.is_moodle, 'elm_course_id', NEW.elm_course_id,
-                    'modified_at', NEW.modified_at, 'modified_by_person_id', NEW.modified_by_person_id,
-                    'platform', NEW.platform, 'hub_published', NEW.hub_published,
-                    'registration_link', NEW.registration_link, 'course_name_slug', NEW.course_name_slug,
-                    'hub_expires_at', NEW.hub_expires_at, 'open_access_optin', NEW.open_access_optin,
-                    'hub_include_sync', NEW.hub_include_sync, 'hub_persistent', NEW.hub_persistent,
-                    'hub_persist_message', NEW.hub_persist_message,
-                    'hub_persist_state', NEW.hub_persist_state,
-                    'repository_url', NEW.repository_url, 'legacy_content_folder', NEW.legacy_content_folder, 'legacy_content_source', NEW.legacy_content_source,
-                    'chefs_form_id', NEW.chefs_form_id,
-                    'course_model', NEW.course_model, 'revoke_access_on_completion', NEW.revoke_access_on_completion))));
-END
-SQL);
-
-    // ── audit_courses_del ─────────────────────────────────────────────
-    $db->exec(<<<'SQL'
-CREATE TRIGGER audit_courses_del AFTER DELETE ON courses BEGIN
-    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
-    VALUES ('courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
-        json_patch(json_patch(
-            json_object('course_id', OLD.course_id, 'status', OLD.status, 'course_name', OLD.course_name,
-                'course_short', OLD.course_short, 'item_code', OLD.item_code,
-                'class_days', OLD.class_days, 'elm', OLD.elm, 'pre_work', OLD.pre_work, 'post_work', OLD.post_work,
-                'course_notes', OLD.course_notes,
-                'requested', OLD.requested, 'requested_by_person_id', OLD.requested_by_person_id, 'effective_date', OLD.effective_date,
-                'course_description', OLD.course_description, 'course_abstract', OLD.course_abstract,
-                'prerequisites', OLD.prerequisites, 'keywords', OLD.keywords),
-            json_object('project_number', OLD.project_number, 'responsibility', OLD.responsibility,
-                'service_line', OLD.service_line, 'stob', OLD.stob, 'min_enroll', OLD.min_enroll,
-                'max_enroll', OLD.max_enroll, 'start_time', OLD.start_time, 'end_time', OLD.end_time,
-                'color', OLD.color, 'featured', OLD.featured,
-                'evaluations_link', OLD.evaluations_link, 'learninghub_partner_id', OLD.learninghub_partner_id,
-                'alchemer', OLD.alchemer,
-                'topic_id', OLD.topic_id, 'audience_id', OLD.audience_id,
-                'delivery_method_id', OLD.delivery_method_id, 'levels', OLD.levels)),
-            json_object('reporting', OLD.reporting,
-                'path_live', OLD.path_live,
-                'is_moodle', OLD.is_moodle, 'elm_course_id', OLD.elm_course_id,
-                'modified_at', OLD.modified_at, 'modified_by_person_id', OLD.modified_by_person_id,
-                'platform', OLD.platform, 'hub_published', OLD.hub_published,
-                'registration_link', OLD.registration_link, 'course_name_slug', OLD.course_name_slug,
-                'hub_expires_at', OLD.hub_expires_at, 'open_access_optin', OLD.open_access_optin,
-                'hub_include_sync', OLD.hub_include_sync, 'hub_persistent', OLD.hub_persistent,
-                'hub_persist_message', OLD.hub_persist_message,
-                'hub_persist_state', OLD.hub_persist_state,
-                'repository_url', OLD.repository_url, 'legacy_content_folder', OLD.legacy_content_folder, 'legacy_content_source', OLD.legacy_content_source,
-                'chefs_form_id', OLD.chefs_form_id,
-                'course_model', OLD.course_model, 'revoke_access_on_completion', OLD.revoke_access_on_completion)));
-END
-SQL);
+    echo "  Recreating audit triggers on courses (from database/schema.sql)...\n";
+    // Recreate the courses audit triggers from the canonical schema.sql so this
+    // migration never drifts from the live courses columns (it predated the
+    // completion_model rename and the is_moodle retirement).
+    $schemaForTriggers = file_get_contents(__DIR__ . '/../database/schema.sql');
+    if ($schemaForTriggers === false) {
+        throw new RuntimeException('Could not read database/schema.sql to recreate courses audit triggers.');
+    }
+    foreach (['ins', 'upd', 'del'] as $auditKind) {
+        if (!preg_match('/CREATE TRIGGER audit_courses_' . $auditKind . '\b.*?\nEND;/s', $schemaForTriggers, $auditMatch)) {
+            throw new RuntimeException("Could not locate audit_courses_{$auditKind} in schema.sql");
+        }
+        $db->exec($auditMatch[0]);
+    }
 
     $db->commit();
     echo "\nCommitted.\n";

@@ -89,7 +89,7 @@ These are not subdirectories but matter operationally:
 
 - `admin.php` — LST dashboard
 - `curriculum-manager.php` — read-only curriculum health and workload dashboard
-- `course_models_admin.php` — delivery-model definitions and repository-template settings
+- `taxonomy.php?tab=completion_models` — completion-model definitions and repository-template settings (formerly the retired course_models_admin.php)
 - `course_roles.php` — course-team role coverage and assignments
 - `course_request.php` — new course request flow
 - `requested_courses.php` — requested course review list

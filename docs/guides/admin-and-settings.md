@@ -21,14 +21,14 @@ This page maps LSApp's admin and superuser tools. Use the linked guides for task
 Administrative work also appears in the main menus:
 
 - **Curriculum Manager**: catalog gaps, requests, reviews, and change activity
-- **Delivery Models**: course capabilities, completion defaults, publishing targets, and repo templates
+- **Completion Models**: how a course is completed, plus capabilities, publishing targets, and repo templates
 - **Content Inventory**: all users can browse; admins can assign course folders; superusers approve or reject deletion work
 - **Page Feedback**: triage feedback when the feature is enabled
 - **Partners**: approve requests and maintain partner records
 - **Surveys**: configure CHEFS forms and run response sync
 - **Taxonomy and Venues**: maintain shared course and class lookup data
 
-See [Curriculum Manager](curriculum-manager.md), [Delivery Models](delivery-models.md), [Content Inventory](content-inventory.md), [Page Feedback](page-feedback.md), [Partners](partners.md), [Surveys](surveys.md), and [Taxonomy Management](admin/taxonomy.md).
+See [Curriculum Manager](curriculum-manager.md), [Completion Models](completion-models.md), [Content Inventory](content-inventory.md), [Page Feedback](page-feedback.md), [Partners](partners.md), [Surveys](surveys.md), and [Taxonomy Management](admin/taxonomy.md).
 
 ## Settings
 

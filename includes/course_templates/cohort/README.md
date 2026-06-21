@@ -1,6 +1,6 @@
 # {{COURSE_NAME}}
 
-> **Course model:** {{COURSE_MODEL}} · **Delivery method:** {{DELIVERY_METHOD}} · **Course ID:** `{{COURSE_ID}}`
+> **Completion model:** {{COMPLETION_MODEL}} · **Delivery method:** {{DELIVERY_METHOD}} · **Course ID:** `{{COURSE_ID}}`
 
 {{COURSE_DESCRIPTION}}
 

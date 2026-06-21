@@ -2,7 +2,9 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/course_edit_service.php';
-require_once __DIR__ . '/includes/course_model_service.php';
+require_once __DIR__ . '/includes/completion_model_service.php';
+require_once __DIR__ . '/includes/hosting_platform_service.php';
+require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
 
 // Require super user authentication to edit courses
@@ -72,16 +74,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'hub_include_persist' => $_POST['hub_include_persist'] ?? '',
         'hub_persist_state' => $_POST['hub_persist_state'] ?? '',
         'hub_persist_message' => sanitizeText($_POST['hub_persist_message'] ?? ''),
-        'course_model' => $_POST['course_model'] ?? 'catalog',
-        'is_moodle' => $_POST['is_moodle'] ?? '',
+        'completion_model' => $_POST['completion_model'] ?? 'undefined',
+        'hosting_platforms' => $_POST['hosting_platforms'] ?? [],
+        'course_technologies' => $_POST['course_technologies'] ?? [],
     ];
     if (getContentInventorySource($formData['legacy_content_source']) === null) {
         $formData['legacy_content_source'] = 'learning';
     }
-    // Validate against the data-driven course_models lookup (any defined slug,
+    // Validate against the data-driven completion_models lookup (any defined slug,
     // active or not, so an existing inactive model isn't silently reset).
-    if (!courseModelSlugIsValid($db, (string)$formData['course_model'], false)) {
-        $formData['course_model'] = 'catalog';
+    if (!completionModelSlugIsValid($db, (string)$formData['completion_model'], false)) {
+        $formData['completion_model'] = 'undefined';
     }
 
     $errors = validateCourseForm($formData);
@@ -182,14 +185,18 @@ if ($courseId) {
 $topics = $db->query("SELECT * FROM topics ORDER BY display_order, name")->fetchAll();
 $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")->fetchAll();
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll();
-$courseModels = listCourseModels($db, true); // active models for the Delivery Model selector
+$completionModels = listCompletionModels($db, true); // active models for the Completion Model selector
+$hostingPlatforms = listHostingPlatforms($db, true); // active hosting platforms for the multi-select group
+$selectedHostingPlatformIds = $courseId ? getHostingPlatformIdsForCourse($db, (string)$courseId) : [];
+$courseTechnologies = listCourseTechnologies($db, true); // active technologies for the multi-select group
+$selectedTechnologyIds = $courseId ? getCourseTechnologyIdsForCourse($db, (string)$courseId) : [];
 
 // Scaffold-repo state for the Course Settings panel (existing courses only).
 $scaffoldJob = null;
 $currentModelTemplate = '';
 if ($courseId) {
     $scaffoldJob = latestCourseRepoScaffold($db, (string)$courseId);
-    $cmRow = getCourseModelBySlug($db, (string)($course['course_model'] ?? 'catalog'));
+    $cmRow = getCompletionModelBySlug($db, (string)($course['completion_model'] ?? 'undefined'));
     $currentModelTemplate = trim((string)($cmRow['repo_template'] ?? ''));
 }
 $flash = getFlash();
@@ -319,26 +326,26 @@ include 'includes/header.php';
                     <div class="form-text small ms-4 mt-1">Publishes a public, access-code-gated version of this course at <code>/openaccess/</code>. <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/open-access.md') ?>" target="_blank" rel="noopener">Read the guide</a>.</div>
                 </div>
                 <div class="mb-3">
-                    <label for="course_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Delivery Model</label>
+                    <label for="completion_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Completion Model</label>
                     <?php
-                    $currentModel = $course['course_model'] ?? 'catalog';
-                    $modelOptions = $courseModels;
+                    $currentModel = $course['completion_model'] ?? 'undefined';
+                    $modelOptions = $completionModels;
                     // Keep the current model visible even if it has since been deactivated.
                     if ($currentModel !== '' && !in_array($currentModel, array_column($modelOptions, 'slug'), true)) {
-                        $inactiveModel = getCourseModelBySlug($db, (string)$currentModel);
+                        $inactiveModel = getCompletionModelBySlug($db, (string)$currentModel);
                         if ($inactiveModel) {
                             $modelOptions[] = $inactiveModel;
                         }
                     }
                     ?>
-                    <select class="form-select form-select-sm" id="course_model" name="course_model" form="course-form">
+                    <select class="form-select form-select-sm" id="completion_model" name="completion_model" form="course-form">
                         <?php foreach ($modelOptions as $cm) : ?>
                             <option value="<?= htmlspecialchars($cm['slug']) ?>" <?= $currentModel === $cm['slug'] ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($cm['name']) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <div class="form-text small">How this course is delivered. <a href="<?= APP_BASE_PATH ?>/course_models_admin.php">Manage models</a>.</div>
+                    <div class="form-text small">How this course is delivered. <a href="<?= APP_BASE_PATH ?>/taxonomy.php?tab=completion_models">What are completion models?</a></div>
                 </div>
                 <?php if ($courseId) :
                     $scaffoldActive = $scaffoldJob && in_array($scaffoldJob['status'], ['pending', 'running'], true);
@@ -378,20 +385,40 @@ include 'includes/header.php';
                                 <i class="bi bi-github me-1" aria-hidden="true"></i><?= $scaffoldJob && $scaffoldJob['status'] === 'error' ? 'Retry repository' : 'Create course repository' ?>
                             </button>
                         </form>
-                        <div class="form-text small">Seeds a private repo from the <strong><?= htmlspecialchars((string)($course['course_model'] ?? '')) ?></strong> model template. Runs in the background.</div>
+                        <div class="form-text small">Seeds a private repo from the <strong><?= htmlspecialchars((string)($course['completion_model'] ?? '')) ?></strong> model template. Runs in the background.</div>
                     <?php else : ?>
                         <div class="form-text small mt-0">This model has no repository template &mdash; choose a model like Simple or Cohort to enable this.</div>
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
-                <div class="mb-3">
-                    <div class="form-check">
-                        <input type="checkbox" class="form-check-input" id="is_moodle" name="is_moodle" value="1" form="course-form"
-                               <?= (int)($course['isMoodle'] ?? 0) === 1 ? 'checked' : '' ?>>
-                        <label for="is_moodle" class="form-check-label small">Moodle Integration</label>
-                    </div>
-                    <div class="form-text small ms-4 mt-1">Marks this course as hosted on PSA Moodle, the branch&rsquo;s self-managed virtual learning environment (integrated with ELM).</div>
-                </div>
+                <?php if (!empty($hostingPlatforms)) : ?>
+                <fieldset class="mb-3">
+                    <legend class="form-label small"><i class="bi bi-hdd-network" aria-hidden="true"></i> Hosting Platform</legend>
+                    <?php foreach ($hostingPlatforms as $hp) : ?>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="hosting_platform_<?= (int)$hp['id'] ?>"
+                                   name="hosting_platforms[]" value="<?= (int)$hp['id'] ?>" form="course-form"
+                                   <?= in_array((int)$hp['id'], $selectedHostingPlatformIds, true) ? 'checked' : '' ?>>
+                            <label for="hosting_platform_<?= (int)$hp['id'] ?>" class="form-check-label small"><?= htmlspecialchars($hp['name']) ?></label>
+                        </div>
+                    <?php endforeach; ?>
+                    <div class="form-text small">Where this course is hosted &mdash; e.g. PSA Moodle, a standalone website, or GitHub Pages.</div>
+                </fieldset>
+                <?php endif; ?>
+                <?php if (!empty($courseTechnologies)) : ?>
+                <fieldset class="mb-3">
+                    <legend class="form-label small"><i class="bi bi-tools" aria-hidden="true"></i> Course Technologies</legend>
+                    <?php foreach ($courseTechnologies as $ct) : ?>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="course_technology_<?= (int)$ct['id'] ?>"
+                                   name="course_technologies[]" value="<?= (int)$ct['id'] ?>" form="course-form"
+                                   <?= in_array((int)$ct['id'], $selectedTechnologyIds, true) ? 'checked' : '' ?>>
+                            <label for="course_technology_<?= (int)$ct['id'] ?>" class="form-check-label small"><?= htmlspecialchars($ct['name']) ?></label>
+                        </div>
+                    <?php endforeach; ?>
+                    <div class="form-text small">Authoring or runtime technologies used in this course.</div>
+                </fieldset>
+                <?php endif; ?>
                 </div>
 
                 <div class="bg-body-secondary rounded p-3 mb-3">
@@ -575,26 +602,52 @@ include 'includes/header.php';
                                     <h2 class="h5 mb-0">Course identifiers</h2>
                                 </div>
                                 <div class="card-body">
+                                    <?php
+                                    // The ELM Item Code and Course ID are PSA Learning System concepts, so they
+                                    // only show for a PSALS course; otherwise their values are preserved in
+                                    // hidden inputs (so saving doesn't wipe them) and the fields are hidden.
+                                    // On an ACTIVE PSALS course both are effectively required — the Item Code
+                                    // drives the sync/feed, the Course ID (LM_CI_ID) builds the registration
+                                    // link — so highlight whichever is missing.
+                                    $isPsals = (($course['platform'] ?? '') === 'PSA Learning System');
+                                    $psalsActive = $isPsals && (($course['status'] ?? '') === 'Active');
+                                    $itemCodeMissing = $psalsActive && empty($course['item_code']);
+                                    $courseIdMissing = $psalsActive && empty($course['elm_course_id']);
+                                    ?>
                                     <div class="row">
+                                        <?php if ($isPsals) : ?>
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
-                                                <label for="item_code" class="form-label">ELM Item Code</label>
-                                                <input type="text" class="form-control" id="item_code" name="item_code"
-                                                       value="<?= htmlspecialchars($course['item_code'] ?? '') ?>">
+                                                <label for="item_code" class="form-label">ELM Item Code<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
+                                                <input type="text" class="form-control<?= $itemCodeMissing ? ' border-warning border-2' : '' ?>" id="item_code" name="item_code"
+                                                       value="<?= htmlspecialchars($course['item_code'] ?? '') ?>" aria-describedby="item_code_help">
+                                                <?php if ($itemCodeMissing) : ?>
+                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; an active PSA Learning System course can&rsquo;t sync without an Item Code.</div>
+                                                <?php endif; ?>
+                                                <div id="item_code_help" class="form-text small">ELM&rsquo;s <strong>Course Code</strong> (catalog identifier). Drives the PSA Learning System sync and the published HUB feed &mdash; see the <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/data-sync.md') ?>" target="_blank" rel="noopener">data sync guide</a> for the full breakdown.</div>
                                             </div>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
-                                                <label for="elm_course_id" class="form-label">ELM Course ID</label>
-                                                <input type="text" class="form-control" id="elm_course_id" name="elm_course_id"
-                                                       value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>">
+                                                <label for="elm_course_id" class="form-label">ELM Course ID<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
+                                                <input type="text" class="form-control<?= $courseIdMissing ? ' border-warning border-2' : '' ?>" id="elm_course_id" name="elm_course_id"
+                                                       value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>" aria-describedby="elm_course_id_help">
+                                                <?php if ($courseIdMissing) : ?>
+                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; the registration link can&rsquo;t be built without it. It&rsquo;s normally filled in by the sync once the course is included on the HUB, so if it&rsquo;s been synced and this is still empty, something is wrong.</div>
+                                                <?php endif; ?>
+                                                <div id="elm_course_id_help" class="form-text small">ELM&rsquo;s internal course id (the <code>LM_CI_ID</code> in the course&rsquo;s ELM URL); builds the registration link. To find it, open the course in ELM (Catalog &rarr; Maintain Courses &rarr; Course Details) and copy the <code>LM_CI_ID=</code> value from the address bar.</div>
                                             </div>
                                         </div>
+                                        <?php else : ?>
+                                        <input type="hidden" name="item_code" value="<?= htmlspecialchars($course['item_code'] ?? '') ?>">
+                                        <input type="hidden" name="elm_course_id" value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>">
+                                        <?php endif; ?>
                                         <div class="col-md-4">
                                             <div class="mb-0">
                                                 <label for="chefs_form_id" class="form-label">Survey ID <small class="text-body-secondary">(CHEFS form ID)</small></label>
                                                 <input type="text" class="form-control" id="chefs_form_id" name="chefs_form_id"
-                                                       value="<?= htmlspecialchars($course['chefs_form_id'] ?? '') ?>">
+                                                       value="<?= htmlspecialchars($course['chefs_form_id'] ?? '') ?>" aria-describedby="chefs_form_id_help">
+                                                <div id="chefs_form_id_help" class="form-text small">Links this course to its CHEFS feedback survey (enables the Survey tab). See <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/creating-surveys.md') ?>" target="_blank" rel="noopener">Creating surveys</a> for how to build one and find its form ID.</div>
                                             </div>
                                         </div>
                                     </div>
@@ -675,7 +728,7 @@ include 'includes/header.php';
                                         </div>
                                         <div class="col-md-3">
                                             <div class="mb-3">
-                                                <label for="platform" class="form-label">Platform</label>
+                                                <label for="platform" class="form-label">Registration Platform</label>
                                                 <?php if ($isElmCourse) :
                                                     ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['platform'] ?? '') ?>"><?php
                                                 endif; ?>
@@ -696,8 +749,40 @@ include 'includes/header.php';
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>
+                                                <?php
+                                                $editIsResource = (($course['completion_model'] ?? '') === 'resource');
+                                                $editNoRegistration = (($course['platform'] ?? '') === 'No registration');
+                                                if ($editNoRegistration && !$editIsResource) : ?>
+                                                <div class="alert alert-warning py-2 px-2 small mt-2 mb-0 d-flex align-items-start gap-2" role="alert">
+                                                    <i class="bi bi-exclamation-triangle mt-1 flex-shrink-0" aria-hidden="true"></i>
+                                                    <div><strong>&ldquo;No registration&rdquo; with a completion model that expects enrolment.</strong> Only the Resource / Public model can have no registration &mdash; pick a registration platform or change the completion model.</div>
+                                                </div>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <?php
+                                    // A registration link is required for courses that register through it: any
+                                    // real platform that isn't "No registration" and isn't PSA Learning System
+                                    // (which registers via ELM / the Course ID). An empty platform is handled by
+                                    // the missing-platform alert on the course page, not here.
+                                    $platformVal = $course['platform'] ?? '';
+                                    $registrationLinkRequired = $platformVal !== ''
+                                        && $platformVal !== 'No registration'
+                                        && $platformVal !== 'PSA Learning System';
+                                    $registrationLinkMissing = $registrationLinkRequired && empty($course['registration_link']);
+                                    ?>
+                                    <div class="mb-3">
+                                        <label for="registration_link" class="form-label">Registration Link<?= $registrationLinkRequired ? ' <span class="text-danger" title="Required — this platform registers through the link">*</span>' : '' ?></label>
+                                        <input type="url" class="form-control<?= $registrationLinkMissing ? ' border-danger border-2' : '' ?>" id="registration_link" name="registration_link" placeholder="https://..."
+                                               value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                                    ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"><?php
+                                                      endif; ?>
+                                        <?php if ($registrationLinkMissing) : ?>
+                                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; learners register through this link, so they can&rsquo;t enrol while it&rsquo;s blank.</div>
+                                        <?php endif; ?>
+                                        <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); &ldquo;No registration&rdquo; courses need none; otherwise paste the external registration URL.</div>
                                     </div>
 
                                     <div class="mb-0">

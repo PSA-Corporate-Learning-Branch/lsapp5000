@@ -5,8 +5,8 @@ namespace App\Tests\Integration;
 use App\Tests\TestCase;
 
 /**
- * Smoke-renders the Model picker now folded into the Taxonomies step (2) and the
- * renumbered Review step (7) of the course request wizard.
+ * Smoke-renders the Model picker at the top of the Classification step (2) and the
+ * Review step (7) of the course request wizard.
  */
 class CourseRequestModelStepTest extends TestCase
 {
@@ -20,13 +20,15 @@ class CourseRequestModelStepTest extends TestCase
     {
         $response = $this->requestPage('course_request.php', ['step' => '2'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('name="course_model"', $response['body']);
+        $this->assertStringContainsString('name="completion_model"', $response['body']);
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
         $this->assertStringContainsString('Resource / Public', $response['body']);
-        // The model picker now lives under the Taxonomies step. Assert the body
-        // legend specifically — a bare 'Delivery Model' also matches the header's
-        // 'Delivery Models' nav link, which renders on every page.
-        $this->assertStringContainsString('<legend class="form-label h6">Delivery Model</legend>', $response['body']);
+        // The model picker now lives at the top of the Classification step. Assert the
+        // body legend specifically — a bare 'Completion Model' also matches the
+        // header's 'Completion Models' nav link, which renders on every page.
+        $this->assertStringContainsString('<legend class="form-label h6">Completion Model', $response['body']);
+        // 'undefined' is not an offered choice in the wizard.
+        $this->assertStringNotContainsString('value="undefined"', $response['body']);
     }
 
     public function testReviewStepShowsChosenModel(): void
@@ -35,13 +37,13 @@ class CourseRequestModelStepTest extends TestCase
             'course_name' => 'Sample Course',
             'course_short' => 'SC',
             'course_description' => 'Desc',
-            'course_model' => 'cohort',
+            'completion_model' => 'cohort',
         ]];
         $response = $this->requestPage('course_request.php', ['step' => '7'], [], ['REMOTE_USER' => 'IDIR\\TEST002'], $session);
         $this->assertPageRenders($response);
-        // Assert the review row's body markup, not a bare 'Delivery Model' substring
-        // (which the header's 'Delivery Models' nav link satisfies on every page).
-        $this->assertStringContainsString('<dt class="col-sm-4">Delivery Model</dt>', $response['body']);
+        // Assert the review row's body markup, not a bare 'Completion Model' substring
+        // (which the header's 'Completion Models' nav link satisfies on every page).
+        $this->assertStringContainsString('<dt class="col-sm-4">Completion Model</dt>', $response['body']);
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
     }
 
@@ -52,7 +54,7 @@ class CourseRequestModelStepTest extends TestCase
             'course_short' => 'SC',
             'course_description' => 'Desc',
             'links' => [
-                ['url' => 'https://example.com/register', 'link_type_id' => 2],
+                ['url' => 'https://example.com/eval', 'link_type_id' => 3],
                 ['url' => 'https://example.com/plain', 'link_type_id' => null],
             ],
         ]];
@@ -61,9 +63,97 @@ class CourseRequestModelStepTest extends TestCase
         // No "Undefined array key" warning from the links loop.
         $this->assertNull($response['error'] ?? null);
         // The link type name is resolved from link_type_id and shown with its URL.
-        $this->assertStringContainsString('Registration Link', $response['body']);
-        $this->assertStringContainsString('https://example.com/register', $response['body']);
+        $this->assertStringContainsString('Evaluations Link', $response['body']);
+        $this->assertStringContainsString('https://example.com/eval', $response['body']);
         // A typeless link still renders its URL.
         $this->assertStringContainsString('https://example.com/plain', $response['body']);
+    }
+
+    /** A completion model is now required up front — 'undefined' is not accepted. */
+    public function testStep2RequiresCompletionModel(): void
+    {
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                // completion_model deliberately omitted
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertStringContainsStringIgnoringCase('completion model', (string)($response['session']['error'] ?? ''));
+    }
+
+    /** Explicitly submitting 'undefined' is rejected too. */
+    public function testStep2RejectsUndefinedModel(): void
+    {
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                'completion_model' => 'undefined',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertStringContainsStringIgnoringCase('completion model', (string)($response['session']['error'] ?? ''));
+    }
+
+    /** "No registration" is rejected for any model other than Resource / Public. */
+    public function testNoRegistrationRejectedForNonResourceModel(): void
+    {
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                'completion_model' => 'simple',
+                'platform_id' => 'no-registration',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertStringContainsStringIgnoringCase('no registration', (string)($response['session']['error'] ?? ''));
+    }
+
+    /** "No registration" is accepted for the Resource / Public model and stored. */
+    public function testNoRegistrationAcceptedForResourceModel(): void
+    {
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                'completion_model' => 'resource',
+                'platform_id' => 'no-registration',
+                'registration_link' => 'https://example.com/enrol',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertNull($response['session']['error'] ?? null);
+        $draft = $response['session']['course_request_draft'] ?? [];
+        $this->assertSame('no-registration', $draft['platform_id'] ?? null);
+        $this->assertSame('resource', $draft['completion_model'] ?? null);
+        // Registration link is captured as a first-class field, not a course link.
+        $this->assertSame('https://example.com/enrol', $draft['registration_link'] ?? null);
     }
 }

@@ -425,7 +425,7 @@ function cmOpenResourceReviews(PDO $db, int $limit = 10): array
 function cmCoursesWithoutRepo(PDO $db, int $limit = 50): array
 {
     $stmt = $db->prepare(
-        "SELECT c.course_id, c.course_name, c.status, c.course_model
+        "SELECT c.course_id, c.course_name, c.status, c.completion_model
          FROM courses c
          WHERE c.status = 'Active'
            AND (c.repository_url IS NULL OR c.repository_url = '')

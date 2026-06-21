@@ -108,7 +108,7 @@ function scaffoldReplacements(PDO $db, array $course, array $model): array
         'COURSE_ID' => $courseId,
         'COURSE_DESCRIPTION' => $description !== '' ? $description : 'No description provided.',
         'DELIVERY_METHOD' => $delivery !== '' ? $delivery : '—',
-        'COURSE_MODEL' => (string)($model['name'] ?? $course['course_model'] ?? ''),
+        'COMPLETION_MODEL' => (string)($model['name'] ?? $course['completion_model'] ?? ''),
         'COURSE_TEAM' => scaffoldTeamMarkdown($db, (string)($course['course_id'] ?? '')),
         'DATE' => date('Y-m-d'),
     ];
@@ -176,7 +176,7 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare(
         "SELECT c.*, m.name AS model_name, m.repo_template AS repo_template, m.default_publish_target AS model_publish_target
-           FROM courses c LEFT JOIN course_models m ON m.slug = c.course_model
+           FROM courses c LEFT JOIN completion_models m ON m.slug = c.completion_model
           WHERE c.course_id = ?"
     );
     $stmt->execute([$courseId]);
@@ -195,8 +195,8 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
 
     $template = trim((string)($course['repo_template'] ?? ''));
     if ($template === '') {
-        $label = (string)($course['model_name'] ?? $course['course_model'] ?? 'this model');
-        return ['type' => 'danger', 'message' => "The course model “{$label}” does not define a repository template."];
+        $label = (string)($course['model_name'] ?? $course['completion_model'] ?? 'this model');
+        return ['type' => 'danger', 'message' => "The completion model “{$label}” does not define a repository template."];
     }
 
     $config = getGitHubConfig();
@@ -317,7 +317,7 @@ function enqueueCourseRepoScaffold(PDO $db, string $courseId, string $status = '
 
     $stmt = $db->prepare(
         "SELECT c.course_name, c.repository_url, m.repo_template
-           FROM courses c LEFT JOIN course_models m ON m.slug = c.course_model
+           FROM courses c LEFT JOIN completion_models m ON m.slug = c.completion_model
           WHERE c.course_id = ?"
     );
     $stmt->execute([$courseId]);
@@ -329,7 +329,7 @@ function enqueueCourseRepoScaffold(PDO $db, string $courseId, string $status = '
         return ['type' => 'danger', 'message' => 'This course already has a repository URL.'];
     }
     if (trim((string)($course['repo_template'] ?? '')) === '') {
-        return ['type' => 'warning', 'message' => 'The selected course model does not create a repository.'];
+        return ['type' => 'warning', 'message' => 'The selected completion model does not create a repository.'];
     }
 
     $existing = $db->prepare(

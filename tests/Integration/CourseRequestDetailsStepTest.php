@@ -6,8 +6,10 @@ use App\Tests\TestCase;
 
 /**
  * Step 3 (Details) render behaviour of the course request wizard:
- *   - the GitHub Repository URL field is hidden when the requester already opted
- *     in to having a repo created on the Taxonomies step (repo_requested);
+ *   - the GitHub Repository URL field is always shown (leave it blank to have a
+ *     repo auto-created on submit);
+ *   - hosting platforms moved to the Classification step (2), so they no longer
+ *     render here — only Course Technologies remain;
  *   - the legacy Content Folder field has been removed entirely.
  */
 class CourseRequestDetailsStepTest extends TestCase
@@ -34,29 +36,23 @@ class CourseRequestDetailsStepTest extends TestCase
         );
     }
 
-    public function testRepoUrlFieldShownWhenRepoNotRequested(): void
+    public function testRepoUrlFieldAlwaysShown(): void
     {
-        $response = $this->renderStep3(); // repo_requested absent
+        // The repo URL field is always present now; a blank value triggers the
+        // auto-scaffold on submit.
+        $response = $this->renderStep3();
         $this->assertPageRenders($response);
         $this->assertStringContainsString('name="repository_url"', $response['body']);
     }
 
-    public function testRepoUrlFieldHiddenWhenRepoRequested(): void
-    {
-        $response = $this->renderStep3(['repo_requested' => 1]);
-        $this->assertPageRenders($response);
-        // The field is simply hidden — no replacement note (the opt-in was already
-        // made on step 2 and the Review step summarises it).
-        $this->assertStringNotContainsString('name="repository_url"', $response['body']);
-    }
-
-    public function testMoodleCheckboxCarriesExplanatoryNote(): void
+    public function testHostingPlatformCheckboxesMovedToClassificationStep(): void
     {
         $response = $this->renderStep3();
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('name="is_moodle"', $response['body']);
-        // The same "why" note shown on course_edit.php now accompanies the checkbox.
-        $this->assertStringContainsString('self-managed virtual learning environment', $response['body']);
+        // Hosting platforms moved to the Classification step (2); the Details step
+        // no longer renders them, but keeps the Course Technologies group.
+        $this->assertStringNotContainsString('name="hosting_platforms[]"', $response['body']);
+        $this->assertStringContainsString('name="course_technologies[]"', $response['body']);
     }
 
     public function testContentFolderFieldRemoved(): void

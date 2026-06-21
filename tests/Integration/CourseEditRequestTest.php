@@ -16,6 +16,13 @@ class CourseEditRequestTest extends TestCase
 
     public function testCourseEditPersistsExpandedCourseInputs(): void
     {
+        // Hosting is MULTI-select via the courses_hosting_platforms junction now;
+        // POST the 'moodle' hosting platform's id (looked up from the test DB)
+        // rather than a scalar slug.
+        $moodleHostingId = (int)$this->db->query(
+            "SELECT id FROM hosting_platforms WHERE slug = 'moodle'"
+        )->fetchColumn();
+
         $response = $this->requestPage(
             'course_edit.php',
             ['id' => 'COURSE001'],
@@ -50,8 +57,8 @@ class CourseEditRequestTest extends TestCase
                 'elm_course_id' => 'ELM-123',
                 'hub_include_persist' => 'Yes',
                 'hub_persist_message' => 'Keep visible after archive',
-                'course_model' => 'invalid-model',
-                'is_moodle' => '1',
+                'completion_model' => 'invalid-model',
+                'hosting_platforms' => [$moodleHostingId],
             ],
             ['REMOTE_USER' => 'IDIR\\TEST002'],
             ['csrf_token' => 'valid-csrf']
@@ -64,7 +71,7 @@ class CourseEditRequestTest extends TestCase
                    registration_link, repository_url, legacy_content_folder, legacy_content_source,
                    hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                    learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
-                   course_model, is_moodle
+                   completion_model
             FROM courses
             WHERE course_id = 'COURSE001'
         ")->fetch();
@@ -110,8 +117,134 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('ELM-123', $course['elm_course_id']);
         $this->assertSame(1, $course['hub_persistent']);
         $this->assertSame('Keep visible after archive', $course['hub_persist_message']);
-        $this->assertSame('catalog', $course['course_model']);
-        $this->assertSame(1, $course['is_moodle']);
+        // An invalid completion_model slug falls back to the 'undefined' default.
+        $this->assertSame('undefined', $course['completion_model']);
+        // Hosting is the courses_hosting_platforms junction now: the course should
+        // be linked to the platform whose slug is 'moodle'.
+        $hostingSlug = $this->db->query("
+            SELECT hp.slug
+            FROM courses_hosting_platforms j
+            JOIN hosting_platforms hp ON hp.id = j.hosting_platform_id
+            WHERE j.course_id = 'COURSE001'
+        ")->fetchColumn();
+        $this->assertSame('moodle', $hostingSlug);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
+    }
+
+    /**
+     * Registration Link must be a first-class, editable form field — previously the
+     * page read $_POST['registration_link'] with no input, silently wiping it.
+     */
+    public function testCourseEditRendersRegistrationLinkInput(): void
+    {
+        $this->db->exec("UPDATE courses SET registration_link = 'https://reg.example/course1' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('id="registration_link"', $response['body']);
+        $this->assertStringContainsString('https://reg.example/course1', $response['body']);
+        // The Survey ID field guides admins to the survey-creation doc.
+        $this->assertStringContainsString('creating-surveys.md', $response['body']);
+    }
+
+    /**
+     * Registration Link is required (danger if blank) for a real external platform
+     * that registers through the link; PSALS (ELM) and "No registration" are exempt.
+     */
+    public function testCourseEditRequiresRegistrationLinkForExternalPlatform(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'Eventbrite', registration_link = '' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($r);
+        $this->assertStringContainsString('border-danger', $r['body']);
+        $this->assertStringContainsString('register through this link', $r['body']);
+
+        // Filling it clears the danger.
+        $this->db->exec("UPDATE courses SET registration_link = 'https://example.com/reg' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('register through this link', $r['body']);
+
+        // PSALS registers via ELM — exempt even when blank.
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', registration_link = '' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('register through this link', $r['body']);
+
+        // "No registration" — exempt.
+        $this->db->exec("UPDATE courses SET platform = 'No registration', completion_model = 'resource' WHERE course_id = 'COURSE001'");
+        $r = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertStringNotContainsString('register through this link', $r['body']);
+    }
+
+    /** Editing warns when "No registration" is paired with an enrolment model. */
+    public function testCourseEditWarnsOnNoRegistrationContradiction(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'No registration', completion_model = 'simple' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Only the Resource / Public model can have no registration', $response['body']);
+
+        // Valid for Resource/Public — no warning.
+        $this->db->exec("UPDATE courses SET completion_model = 'resource' WHERE course_id = 'COURSE001'");
+        $response = $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+        $this->assertStringNotContainsString('Only the Resource / Public model can have no registration', $response['body']);
+    }
+
+    /**
+     * An active PSA Learning System course flags a missing ELM Item Code / Course ID
+     * (which gate sync and the registration link); both fields carry admin guidance.
+     */
+    public function testCourseEditFlagsMissingElmIdentifiersForActivePsals(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'PSA Learning System', status = 'Active', item_code = '', elm_course_id = ''
+            WHERE course_id = 'COURSE001'
+        ");
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('border-warning', $response['body']);
+        $this->assertStringContainsString('sync without an Item Code', $response['body']);
+        $this->assertStringContainsString('registration link can', $response['body']);
+        $this->assertStringContainsString('Required for an active PSA Learning System course', $response['body']);
+        // The Item Code guidance links to the data sync guide; both fields are visible.
+        $this->assertStringContainsString('data-sync.md', $response['body']);
+        $this->assertStringContainsString('id="item_code"', $response['body']);
+        $this->assertStringContainsString('id="elm_course_id"', $response['body']);
+        $this->assertStringContainsString('Course Code', $response['body']);
+        $this->assertStringContainsString('LM_CI_ID', $response['body']);
+    }
+
+    /** The ELM identifier fields are hidden for a non-PSALS course, but their values are preserved. */
+    public function testCourseEditHidesElmIdentifiersForNonPsals(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'Eventbrite', item_code = 'KEEP-ITEM', elm_course_id = 'KEEP-CID'
+            WHERE course_id = 'COURSE001'
+        ");
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        // No visible inputs / required markers / guidance.
+        $this->assertStringNotContainsString('id="item_code"', $response['body']);
+        $this->assertStringNotContainsString('id="elm_course_id"', $response['body']);
+        $this->assertStringNotContainsString('Required for an active PSA Learning System course', $response['body']);
+        $this->assertStringNotContainsString('data-sync.md', $response['body']);
+        // ...but the values survive a save via hidden inputs.
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="item_code" value="KEEP-ITEM"/', $response['body']);
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="elm_course_id" value="KEEP-CID"/', $response['body']);
     }
 }

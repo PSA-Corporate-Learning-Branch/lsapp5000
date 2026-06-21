@@ -208,7 +208,7 @@ $base = APP_BASE_PATH;
                             <?php endif; ?>
                             <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php">Taxonomy</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course_models_admin.php">Delivery Models</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php?tab=completion_models">Completion Models</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
                         </ul>
                     </li>

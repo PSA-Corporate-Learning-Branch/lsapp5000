@@ -72,8 +72,9 @@ class CoursePublishTransitionTest extends TestCase
             'chefs_form_id' => '',
             'learning_hub_partner' => '',
             'elm_course_id' => '',
-            'course_model' => 'catalog',
-            'is_moodle' => '',
+            'completion_model' => 'undefined',
+            'hosting_platforms' => [],
+            'course_technologies' => [],
             'hub_persist_message' => '',
         ], $overrides);
     }

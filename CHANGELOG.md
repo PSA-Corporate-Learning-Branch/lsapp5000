@@ -14,6 +14,16 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Courses can't be made Active with an incomplete registration setup.** Setting a
+  course to Active now requires a working way for learners to enrol: PSA Learning
+  System courses must have an ELM Item Code, and any other course must have a
+  registration link — unless its completion model is **Resource / Public**, which
+  needs no enrolment. The course editor blocks the save and explains what's
+  missing. The course page also flags misconfigured Active courses with a danger
+  alert: a non-PSALS course missing its registration link shows a banner at the top
+  of the page, while an Active PSALS course missing its **ELM Item Code** or **ELM
+  Course ID** (needed to build the registration link) is flagged right beside the
+  registration actions.
 - **Saved queries: join across the surveys and content inventory databases.** The
   read-only query runner now attaches `surveys.db` and `content_inventory.db`
   (when present) as the `surveys` and `ci` schemas, so saved queries can join
@@ -78,18 +88,20 @@ history and closed PRs.
   `(source, name, size_bytes)` (there is no content hash); already-trashed copies are
   excluded so reclaimable totals stay honest. Backed by a new `idx_files_dup` index
   (migration `tools/migrate_content_inventory_duplicate_index.php`).
-- **Delivery models.** Courses now carry a delivery *model* — `catalog`, `simple`,
-  `advanced`, `cohort`, or `resource` — from a new data-driven `course_models`
-  lookup, managed by admins at `/course_models_admin.php` (add / edit /
-  deactivate, with per-model capability flags and a repo-template pointer for the
-  upcoming repo scaffolding). The course **detail page** shows a *Delivery Model*
-  panel — the model, its full description, and a link to a new
-  [delivery models guide](docs/guides/delivery-models.md); the request wizard's
-  **Taxonomies** step gains a delivery-model picker; and the course editor
-  exposes a **Delivery Model** selector. The legacy `CHECK`
-  constraint on `courses.course_model` is dropped (migration
-  `tools/migrate_course_models.php`, a rowid- and FTS-preserving table rebuild)
-  so models are fully data-driven; a model's slug locks once a course uses it.
+- **Completion models.** Courses now carry a completion *model* — `undefined`,
+  `simple`, `advanced`, `cohort`, or `resource` — from a new data-driven
+  `completion_models` lookup, managed by admins at
+  `/taxonomy.php?tab=completion_models` (add / edit / deactivate, with per-model
+  capability flags and a repo-template pointer for the upcoming repo scaffolding).
+  The course **detail page** shows a *Completion Model* panel — the model, its
+  full description, and a link to a new
+  [completion models guide](docs/guides/completion-models.md); the request
+  wizard's **Taxonomies** step gains a completion-model picker; and the course
+  editor exposes a **Completion Model** selector. An unclassified course defaults
+  to `undefined`. The legacy `CHECK` constraint on `courses.completion_model` is
+  dropped (migration `tools/migrate_completion_model_taxonomies.php`, a rowid- and
+  FTS-preserving table rebuild) so models are fully data-driven; a model's slug
+  locks once a course uses it.
 - **Course repository scaffolding.** A course's model can now seed a brand-new
   private GitHub repository from a starter template. Requesters opt in on the
   course request wizard's **Taxonomies** step (records intent only); an admin
@@ -99,13 +111,27 @@ history and closed PRs.
   data, a styled and accessible `index.php` landing page, a shared base
   `styles.css`, and a Lighthouse accessibility workflow — links it to the course,
   and emails the requester. Each model has its own template set (the **Advanced**
-  model now ships a distinct quiz/SCORM/H5P starter rather than reusing
-  **Simple**; migration `tools/migrate_course_models_advanced_template.php`).
+  model ships a distinct quiz/SCORM/H5P starter rather than reusing **Simple**;
+  its template is seeded by `tools/migrate_completion_model_taxonomies.php`).
   Reuses the existing async repo queue via a `job_type` discriminator (migration
   `tools/migrate_course_repo_scaffold_jobs.php`). See the
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
+- **Course request wizard: the step-2 "Taxonomies" step is now "Classification",**
+  reorganised so a course's shape is settled up front. The step opens with the
+  completion-model picker, then groups **Registration Platform** beside **Hosting
+  Platform** (moved up from the Details step), followed by topic, audience, delivery
+  method, learning partner, and the registration link. The **Registration Link**
+  field now hides itself for PSA Learning System courses (which enrol through ELM)
+  via htmx, and the value is cleared server-side for that platform even without
+  JavaScript.
+- **Course request wizard: a course repository is now scaffolded automatically on
+  submit.** The old "Also create a GitHub repository" opt-in checkbox is gone;
+  instead, submitting a request with the GitHub Repository URL left blank
+  auto-queues a scaffold job that runs without an admin-approval gate (for
+  completion models that define a starter template). Supplying an existing repo URL
+  skips scaffolding. Admins can still create/retry a repo from the course editor.
 - Type-safety hardening (Phase 3): typed and added `declare(strict_types=1)` to
   the ELM/PeopleSoft CSV ingestion path (`sync/process.php`,
   `sync/elm-course-sync.php`, `tools/import_csv_data.php`), with the pure
@@ -116,6 +142,23 @@ history and closed PRs.
   rows no longer abort the import. (#175)
 
 ### Fixed
+- **ELM course sync now matches on Item Code.** The course sync matched feed rows to
+  courses by ELM Course ID only. A PSA Learning System course that originates in LSApp —
+  where an admin pastes in the Item Code but the ELM Course ID is awkward to obtain —
+  therefore wouldn't match its feed row: the sync re-created it as an `ELM_…` duplicate
+  and never stored the Item Code at all. Matching is now
+  keyed on the admin-entered Item Code (case/whitespace-insensitive), falling back to
+  ELM Course ID. On a match the sync backfills whichever identity column is blank from
+  the feed; when a populated value disagrees, the feed wins for ELM Course ID and the
+  admin value is kept for Item Code (both logged). A restored name-collision guard skips
+  inserting a course that matches an existing one by name and emails super-admins with
+  the pairs to resolve, and the "no longer in feed" sweep is now keyed by the unique
+  course ID so blank Item Codes can never collide and drop a course (the cause of a 2025
+  data-loss incident). New courses are inserted with both identity columns populated. As
+  blank Item Codes get backfilled, the public course-feed `id` for those rows changes
+  from the internal course ID to the Item Code; the LearningHUB consumer keys on a
+  separate stable field, so this is transparent. (Stale-course deactivation remains a
+  separate, deferred cleanup.)
 - **Saved queries: clicking a schema-browser field no longer erases your query.** The
   sidebar's table/column links carried the SQL as it was when the page was rendered, so
   clicking one after typing in the editor reloaded the page with just the inserted
@@ -148,6 +191,35 @@ history and closed PRs.
   also runs the job-status and notification writes on a **separate connection**, so
   a connection degraded by the lock storm can't cascade into a `SQLITE_MISUSE` that
   drops the failure email.
+
+## 2026-06-17
+
+### Changed
+- **"Delivery Model" renamed to "Completion Model" throughout.** The classifier
+  that records how a course is completed is now called the **Completion Model**
+  everywhere — the course detail panel, the request wizard, the course edit form,
+  and the help text ("What are completion models?"). The underlying database table
+  `course_models` was renamed to `completion_models` and the `courses.course_model`
+  column to `courses.completion_model`. An unclassified course now defaults to the
+  new **Undefined** model (slug `undefined`, formerly "Catalog only" / `catalog`),
+  whose description states the completion model has not yet been defined. The
+  completion-model admin moved from the standalone `course_models_admin.php` page
+  into the taxonomy hub at `taxonomy.php?tab=completion_models`; the standalone page
+  was retired.
+- **Platforms relabelled "Registration Platform."** The existing platforms
+  taxonomy (system of record for registration — e.g. PSA Learning System / ELM) is
+  now labelled **Registration Platform** in the UI to distinguish it from the new
+  Hosting Platform axis. The table and `courses.platform` column are unchanged.
+
+### Added
+- **Hosting Platform taxonomy.** A new multi-select course attribute (the `courses_hosting_platforms` junction) records
+  *where the course content runs* — Moodle, a website, or GitHub Pages — managed at
+  `taxonomy.php?tab=hosting_platforms`. This replaces the retired `courses.is_moodle`
+  flag: "is it a Moodle course?" is now `hosting_platform = 'moodle'`.
+- **Course Technologies taxonomy.** A new multi-select course attribute records
+  *what the course is built with* — H5P, Articulate Storyline, Articulate Rise,
+  SCORM, or custom JavaScript — managed at `taxonomy.php?tab=course_technologies`
+  and stored via the `courses_course_technologies` junction.
 
 ## 2026-06-07
 

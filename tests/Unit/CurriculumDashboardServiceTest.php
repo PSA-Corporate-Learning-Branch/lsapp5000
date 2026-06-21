@@ -33,20 +33,20 @@ class CurriculumDashboardServiceTest extends TestCase
         $this->db->exec("
             INSERT INTO courses
                 (course_id, status, course_name, topic_id, audience_id, delivery_method_id, platform,
-                 repository_url, course_description, modified_at, modified_by_person_id, course_model)
+                 repository_url, course_description, modified_at, modified_by_person_id, completion_model)
             VALUES
                 ('GOOD1', 'Active', 'Complete Course', 1, 1, 1, 'Moodle',
-                 'https://github.com/org/good1', 'A full description.', '2026-06-01 09:00:00', 1, 'catalog');
+                 'https://github.com/org/good1', 'A full description.', '2026-06-01 09:00:00', 1, 'undefined');
         ");
 
         // Active course missing topic + platform, no steward, no repo, no description.
         $this->db->exec("
             INSERT INTO courses
                 (course_id, status, course_name, topic_id, audience_id, delivery_method_id, platform,
-                 repository_url, course_description, modified_at, course_model)
+                 repository_url, course_description, modified_at, completion_model)
             VALUES
                 ('GAP1', 'Active', 'Gappy Course', NULL, 1, 1, '',
-                 '', NULL, '2024-01-01 09:00:00', 'catalog');
+                 '', NULL, '2024-01-01 09:00:00', 'undefined');
         ");
 
         // Active course missing only delivery method; has steward + repo.
