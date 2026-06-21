@@ -14,6 +14,16 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Courses can't be made Active with an incomplete registration setup.** Setting a
+  course to Active now requires a working way for learners to enrol: PSA Learning
+  System courses must have an ELM Item Code, and any other course must have a
+  registration link — unless its completion model is **Resource / Public**, which
+  needs no enrolment. The course editor blocks the save and explains what's
+  missing. The course page also flags misconfigured Active courses with a danger
+  alert: a non-PSALS course missing its registration link shows a banner at the top
+  of the page, while an Active PSALS course missing its **ELM Item Code** or **ELM
+  Course ID** (needed to build the registration link) is flagged right beside the
+  registration actions.
 - **Saved queries: join across the surveys and content inventory databases.** The
   read-only query runner now attaches `surveys.db` and `content_inventory.db`
   (when present) as the `surveys` and `ci` schemas, so saved queries can join
@@ -132,6 +142,23 @@ history and closed PRs.
   rows no longer abort the import. (#175)
 
 ### Fixed
+- **ELM course sync now matches on Item Code.** The course sync matched feed rows to
+  courses by ELM Course ID only. A PSA Learning System course that originates in LSApp —
+  where an admin pastes in the Item Code but the ELM Course ID is awkward to obtain —
+  therefore wouldn't match its feed row: the sync re-created it as an `ELM_…` duplicate
+  and never stored the Item Code at all. Matching is now
+  keyed on the admin-entered Item Code (case/whitespace-insensitive), falling back to
+  ELM Course ID. On a match the sync backfills whichever identity column is blank from
+  the feed; when a populated value disagrees, the feed wins for ELM Course ID and the
+  admin value is kept for Item Code (both logged). A restored name-collision guard skips
+  inserting a course that matches an existing one by name and emails super-admins with
+  the pairs to resolve, and the "no longer in feed" sweep is now keyed by the unique
+  course ID so blank Item Codes can never collide and drop a course (the cause of a 2025
+  data-loss incident). New courses are inserted with both identity columns populated. As
+  blank Item Codes get backfilled, the public course-feed `id` for those rows changes
+  from the internal course ID to the Item Code; the LearningHUB consumer keys on a
+  separate stable field, so this is transparent. (Stale-course deactivation remains a
+  separate, deferred cleanup.)
 - **Saved queries: clicking a schema-browser field no longer erases your query.** The
   sidebar's table/column links carried the SQL as it was when the page was rendered, so
   clicking one after typing in the editor reloaded the page with just the inserted

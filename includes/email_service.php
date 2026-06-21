@@ -139,6 +139,15 @@ function getDefaultEmailTemplates(): array
             'body_text' => "New Course Change Request\n\nA new {{category}} course change request has been created for {{course_name}}.\n\nYou are receiving this because you are connected to the course team or were selected as a stakeholder to notify. This request is {{assignment_status}}.\n\nCreated by: {{creator_name}}\nScope: {{scope}}\nPreview: {{description_preview}}\n\nView change request: {{view_url}}",
             'recipient_type' => 'dynamic',
         ],
+        'course-sync-duplicate-detected' => [
+            'event_trigger' => 'course.sync.duplicate_detected',
+            'name' => 'ELM Course Sync — Duplicate Detected',
+            'description' => 'Alerts superusers when the ELM course sync finds a feed course that matches an existing LSApp course by name but not by Item Code, so no duplicate is created.',
+            'subject' => 'ELM Course Sync — {{count}} potential duplicate(s) detected',
+            'body_html' => '<h2>ELM Course Sync — Potential Duplicates</h2><p>{{count}} course(s) in the ELM feed matched an existing LSApp course by name but not by Item Code, so they were <strong>not</strong> created as duplicates.</p>{{collision_table}}<p><strong>To resolve:</strong> confirm each pair is the same course, then paste the ELM Item Code into the matching LSApp course. The next sync will update it in place.</p><p>Sync completed: {{sync_time}}</p>',
+            'body_text' => "ELM Course Sync — Potential Duplicates\n\n{{count}} course(s) in the ELM feed matched an existing LSApp course by name but not by Item Code, so they were NOT created as duplicates.\n\n{{collision_list}}\nTo resolve: paste the ELM Item Code into the matching LSApp course; the next sync will update it in place.\n\nSync completed: {{sync_time}}",
+            'recipient_type' => 'superusers',
+        ],
     ];
 }
 

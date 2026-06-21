@@ -1603,7 +1603,15 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Course repository creation failed: {{repo_name}}',
  '<h2>Course repository creation failed</h2><p>Creating the repository <code>{{repo_name}}</code> for <strong>{{course_name}}</strong> did not complete.</p><p><strong>Reason:</strong> {{error_message}}</p><p>You can retry from the course page.</p><p><a href="{{course_url}}">Open the course</a></p>',
  'Course repository creation failed\n\nCreating the repository {{repo_name}} for {{course_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
- 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+ 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
+-- ELM course sync alert
+('course-sync-duplicate-detected', 'course.sync.duplicate_detected', 'ELM Course Sync — Duplicate Detected',
+ 'Alerts superusers when the ELM course sync finds a feed course that matches an existing LSApp course by name but not by Item Code, so no duplicate is created.',
+ 'ELM Course Sync — {{count}} potential duplicate(s) detected',
+ '<h2>ELM Course Sync — Potential Duplicates</h2><p>{{count}} course(s) in the ELM feed matched an existing LSApp course by name but not by Item Code, so they were <strong>not</strong> created as duplicates.</p>{{collision_table}}<p><strong>To resolve:</strong> confirm each pair is the same course, then paste the ELM Item Code into the matching LSApp course. The next sync will update it in place.</p><p>Sync completed: {{sync_time}}</p>',
+ 'ELM Course Sync — Potential Duplicates\n\n{{count}} course(s) in the ELM feed matched an existing LSApp course by name but not by Item Code, so they were NOT created as duplicates.\n\n{{collision_list}}\nTo resolve: paste the ELM Item Code into the matching LSApp course; the next sync will update it in place.\n\nSync completed: {{sync_time}}',
+ 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (

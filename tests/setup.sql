@@ -895,7 +895,8 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-repo-converted', 'course.repo.converted', 'Course Repo Conversion — Complete', 'Notifies the requestor that the repository is ready.', 'Your course repository “{{repo_name}}” is ready', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-repo-conversion-failed', 'course.repo.conversion_failed', 'Course Repo Conversion — Failed', 'Notifies the requestor that the conversion failed.', 'Course repository conversion failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-repo-scaffolded', 'course.repo.scaffolded', 'Course Repo Scaffold — Complete', 'Notifies the requestor that the new repository is ready.', 'Your course repository “{{repo_name}}” is ready', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
-('course-repo-scaffold-failed', 'course.repo.scaffold_failed', 'Course Repo Scaffold — Failed', 'Notifies the requestor that repository creation failed.', 'Course repository creation failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca');
+('course-repo-scaffold-failed', 'course.repo.scaffold_failed', 'Course Repo Scaffold — Failed', 'Notifies the requestor that repository creation failed.', 'Course repository creation failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-sync-duplicate-detected', 'course.sync.duplicate_detected', 'ELM Course Sync — Duplicate Detected', 'Alerts superusers when the ELM course sync finds a feed course matching an existing LSApp course by name but not Item Code.', 'ELM Course Sync — {{count}} potential duplicate(s) detected', '', '', 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca');
 
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
