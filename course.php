@@ -5,6 +5,7 @@ require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/surveys_db.php';
 require_once __DIR__ . '/includes/course_service.php';
+require_once __DIR__ . '/includes/course_edit_service.php';
 require_once __DIR__ . '/includes/scheduling_config_service.php';
 require_once __DIR__ . '/includes/completion_model_service.php';
 require_once __DIR__ . '/includes/course_technology_service.php';
@@ -451,6 +452,26 @@ if ($registrationPlatformMissing) {
     $registrationAlertLevel = 'danger';
 }
 
+$courseIsActive = (($course['status'] ?? '') === 'Active');
+$isPsalsCourse = (($course['platform'] ?? '') === 'PSA Learning System');
+
+// PSA Learning System identifier completeness for an ACTIVE course: it needs both
+// its ELM Item Code (drives the sync/HUB feed) and its ELM Course ID (builds the
+// registration link). Flagged right by the registration actions, mirroring the
+// course editor. This is the dedicated PSALS warning, so the generic activation
+// banner below is scoped to non-PSALS courses to avoid doubling up.
+$psalsActive = $isPsalsCourse && $courseIsActive;
+$psalsItemCodeMissing = $psalsActive && empty($course['item_code']);
+$psalsCourseIdMissing = $psalsActive && empty($course['elm_course_id']);
+
+// Hard registration-config errors that make an *Active* (non-PSALS) course invalid
+// — it is live, yet learners have no working way to enrol. Same rule the editor
+// enforces before a course can be set Active; surfaced here as a loud banner for
+// any course that reached (or remains) Active while misconfigured.
+$activationConfigErrors = ($courseIsActive && !$isPsalsCourse)
+    ? courseActivationConfigErrors($course)
+    : [];
+
 // Look up survey if course has a CHEFS form ID
 $surveyLink = null;
 if (!empty($course['chefs_form_id'])) {
@@ -615,6 +636,23 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <strong>No registration platform set.</strong>
                                 That&rsquo;s fine for Resource/Public content.
                             <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <?php if ($psalsItemCodeMissing || $psalsCourseIdMissing) : ?>
+                    <div class="alert alert-danger py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
+                        <div>
+                            <strong>Incomplete PSA Learning System setup.</strong>
+                            This active course is missing
+                            <?php if ($psalsItemCodeMissing && $psalsCourseIdMissing) : ?>
+                                its <strong>ELM Item Code</strong> and <strong>ELM Course ID</strong> &mdash; it can&rsquo;t sync to the HUB feed and learners have no registration link.
+                            <?php elseif ($psalsItemCodeMissing) : ?>
+                                its <strong>ELM Item Code</strong> &mdash; it can&rsquo;t sync to the HUB feed without one.
+                            <?php else : ?>
+                                its <strong>ELM Course ID</strong> &mdash; the registration link can&rsquo;t be built without it.
+                            <?php endif; ?>
+                            <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="alert-link">Edit course</a>.
                         </div>
                     </div>
                 <?php endif; ?>
@@ -1403,6 +1441,25 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </ol>
                 </nav>
             </div>
+            <?php if (!empty($activationConfigErrors)) : ?>
+                <div class="alert alert-danger d-flex align-items-start mb-3" role="alert">
+                    <i class="bi bi-exclamation-octagon-fill me-2 fs-4 flex-shrink-0" aria-hidden="true"></i>
+                    <div>
+                        <strong>This active course is misconfigured.</strong>
+                        Learners can&rsquo;t enrol until this is fixed
+                        &mdash; <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="alert-link">edit the course</a>.
+                        <?php if (count($activationConfigErrors) === 1) : ?>
+                            <div class="mt-1"><?= htmlspecialchars($activationConfigErrors[0]) ?></div>
+                        <?php else : ?>
+                            <ul class="mb-0 mt-1">
+                                <?php foreach ($activationConfigErrors as $problem) : ?>
+                                    <li><?= htmlspecialchars($problem) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php $pendingEffective = pendingEffectiveDate($course['effective_date'] ?? ''); ?>
             <?php if ($pendingEffective !== null) : ?>
                 <div class="alert alert-warning d-flex align-items-center mb-3" role="alert">

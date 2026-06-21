@@ -29,9 +29,58 @@ function validateCourseForm(array $data): array
         if ($pending !== null) {
             $errors[] = "Cannot set status to Active before the effective date ($pending).";
         }
+
+        // Nor without a complete registration configuration (how learners enrol).
+        $errors = array_merge($errors, courseActivationConfigErrors($data));
     }
 
     return $errors;
+}
+
+/**
+ * Registration-config problems that must be resolved before a course can be Active.
+ *
+ * Activation readiness — how a learner enrols:
+ *  - PSA Learning System (PSALS) courses register via ELM, so they need an ELM
+ *    Item Code.
+ *  - Any other registration platform enrols learners through a link, so a
+ *    registration link is required — unless the completion model is "resource"
+ *    (Resource / Public content needs no enrolment).
+ *
+ * Shared by validateCourseForm() (blocking save) and course.php (danger banner
+ * on a course that is already Active but misconfigured).
+ *
+ * @param array $course Fields: platform, item_code, registration_link, completion_model
+ * @return string[] Problem messages (empty = registration config is valid for Active)
+ */
+function courseActivationConfigErrors(array $course): array
+{
+    $problems = [];
+    $platform = trim((string)($course['platform'] ?? ''));
+
+    if ($platform === 'PSA Learning System') {
+        // PSALS always needs the Item Code — the "resource" exception below does
+        // not apply, because ELM is still the registration system of record.
+        if (trim((string)($course['item_code'] ?? '')) === '') {
+            $problems[] = 'PSA Learning System courses register through ELM, so an ELM Item Code is required before this course can be Active.';
+        }
+        return $problems;
+    }
+
+    // Non-PSALS: registers through a link, unless it's Resource / Public content.
+    if ((string)($course['completion_model'] ?? '') === 'resource') {
+        return $problems;
+    }
+
+    if (trim((string)($course['registration_link'] ?? '')) === '') {
+        if ($platform === 'No registration') {
+            $problems[] = 'This course is marked "No registration", but its completion model expects learners to enrol. Choose a registration platform and add a registration link, or set the completion model to Resource / Public.';
+        } else {
+            $problems[] = 'A registration link is required before this course can be Active. Add the link, or set the completion model to Resource / Public (which needs no registration).';
+        }
+    }
+
+    return $problems;
 }
 
 /**
