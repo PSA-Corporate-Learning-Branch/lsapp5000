@@ -43,9 +43,10 @@ class CourseRolesPartnerScopeTest extends TestCase
 
     public function testCurriculumCatalogLimitsMissingStewardsToCorporateCourses(): void
     {
+        // The steward gap list lives on the "Course gaps" sub-tab.
         $html = $this->renderPage(
             'catalog-manager.php',
-            ['section' => 'catalog'],
+            ['section' => 'catalog', 'gap' => 'courses'],
             [],
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );

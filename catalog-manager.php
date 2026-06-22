@@ -61,6 +61,7 @@ $stats = cmDashboardStats($db);
 // static analysis and to stay safe if a future edit reads one outside its
 // section guard. (The remaining section datasets are read behind empty()/isset
 // guards, so they need no default.)
+$gapTab             = 'taxonomy';
 $taxCoverage        = [];
 $selectedTax        = null;
 $selectedTaxLabel   = null;
@@ -72,27 +73,40 @@ $crSummary          = ['open_total' => 0, 'urgent_open' => 0, 'closed_total' => 
 
 switch ($activeSection) {
     case 'catalog':
-        $taxCoverage = cmTaxonomyCoverage($db);
-        // Drill-down: list the courses missing one selected taxonomy term at a time,
-        // so the view never has to render every taxonomy across hundreds of courses.
+        // Catalog gaps is split into two sub-tabs so the view isn't all at once:
+        // taxonomy coverage vs. the course-level gaps (steward/repo/description/stale).
+        $gapTab = $_GET['gap'] ?? 'taxonomy';
+        if (!in_array($gapTab, ['taxonomy', 'courses'], true)) {
+            $gapTab = 'taxonomy';
+        }
         $selectedTax = $_GET['tax'] ?? null;
         if ($selectedTax !== null) {
-            foreach ($taxCoverage as $dim) {
-                if ($dim['key'] === $selectedTax) {
-                    $selectedTaxLabel = $dim['label'];
-                    break;
+            $gapTab = 'taxonomy'; // a drill-down request implies the taxonomy tab
+        }
+
+        if ($gapTab === 'taxonomy') {
+            $taxCoverage = cmTaxonomyCoverage($db);
+            // Drill-down: list the courses missing one selected taxonomy term at a time,
+            // so the view never has to render every taxonomy across hundreds of courses.
+            if ($selectedTax !== null) {
+                foreach ($taxCoverage as $dim) {
+                    if ($dim['key'] === $selectedTax) {
+                        $selectedTaxLabel = $dim['label'];
+                        break;
+                    }
+                }
+                if ($selectedTaxLabel === null) {
+                    $selectedTax = null; // unknown key — ignore
+                } else {
+                    $taxDrillCourses = cmCoursesMissingTaxonomyTerm($db, $selectedTax, 200);
                 }
             }
-            if ($selectedTaxLabel === null) {
-                $selectedTax = null; // unknown key — ignore
-            } else {
-                $taxDrillCourses = cmCoursesMissingTaxonomyTerm($db, $selectedTax, 200);
-            }
+        } else {
+            $missingSteward = cmCoursesMissingSteward($db, 25);
+            $withoutRepo = cmCoursesWithoutRepo($db, 25);
+            $missingDescription = cmCoursesMissingDescription($db, 15);
+            $staleCourses = cmStaleCourses($db, 12, 15);
         }
-        $missingSteward = cmCoursesMissingSteward($db, 25);
-        $withoutRepo = cmCoursesWithoutRepo($db, 25);
-        $missingDescription = cmCoursesMissingDescription($db, 15);
-        $staleCourses = cmStaleCourses($db, 12, 15);
         break;
 
     case 'requests':
@@ -150,9 +164,9 @@ $progressColor = fn (string $p): string => match ($p) {
 $kpis = [
     ['Active courses', $stats['active_courses'], 'bi-journal-bookmark-fill', $base . '/courses.php', 'primary'],
     ['Needs review', $stats['needing_review'], 'bi-inbox-fill', $base . '/catalog-manager.php?section=requests', 'warning'],
-    ['Missing taxonomy', $stats['missing_taxonomy'], 'bi-tags-fill', $base . '/catalog-manager.php?section=catalog#taxonomy-coverage', 'warning'],
-    ['No steward', $stats['missing_steward'], 'bi-person-x-fill', $base . '/catalog-manager.php?section=catalog#missing-steward', 'danger'],
-    ['No repo', $stats['without_repo'], 'bi-github', $base . '/catalog-manager.php?section=catalog#without-repo', 'warning'],
+    ['Missing taxonomy', $stats['missing_taxonomy'], 'bi-tags-fill', $base . '/catalog-manager.php?section=catalog&gap=taxonomy#taxonomy-coverage', 'warning'],
+    ['No steward', $stats['missing_steward'], 'bi-person-x-fill', $base . '/catalog-manager.php?section=catalog&gap=courses#missing-steward', 'danger'],
+    ['No repo', $stats['without_repo'], 'bi-github', $base . '/catalog-manager.php?section=catalog&gap=courses#without-repo', 'warning'],
     ['Open change reqs', $stats['open_change_requests'], 'bi-pencil-square', $base . '/catalog-manager.php?section=activity', 'info'],
     ['Urgent changes', $stats['urgent_change_requests'], 'bi-exclamation-triangle-fill', $base . '/catalog-manager.php?section=activity', 'danger'],
     ['Open reviews', $stats['open_resource_reviews'], 'bi-clipboard-check-fill', $base . '/catalog-manager.php?section=requests', 'info'],
@@ -243,6 +257,20 @@ $sectionCounts = [
     <!-- ============================ CATALOG GAPS ============================ -->
     <?php if ($activeSection === 'catalog') : ?>
     <h2 class="h4 mb-3 text-body-secondary"><i class="bi bi-clipboard-x me-2" aria-hidden="true"></i>Catalog gaps</h2>
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link <?= $gapTab === 'taxonomy' ? 'active' : '' ?>" <?= $gapTab === 'taxonomy' ? 'aria-current="page"' : '' ?> href="?section=catalog&amp;gap=taxonomy">
+                <i class="bi bi-tags-fill me-1" aria-hidden="true"></i>Taxonomy coverage
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link <?= $gapTab === 'courses' ? 'active' : '' ?>" <?= $gapTab === 'courses' ? 'aria-current="page"' : '' ?> href="?section=catalog&amp;gap=courses">
+                <i class="bi bi-clipboard-x me-1" aria-hidden="true"></i>Course gaps
+            </a>
+        </li>
+    </ul>
+
+        <?php if ($gapTab === 'taxonomy') : ?>
     <div class="row g-4 mb-5">
 
         <!-- Taxonomy coverage: compact summary across every dimension -->
@@ -320,6 +348,9 @@ $sectionCounts = [
             </div>
             <?php endif; ?>
         </div>
+    </div>
+        <?php else : ?>
+    <div class="row g-4 mb-5">
 
         <!-- Missing steward -->
         <div class="col-xl-6" id="missing-steward">
@@ -418,6 +449,7 @@ $sectionCounts = [
             </div>
         </div>
     </div>
+        <?php endif; ?>
 
     <!-- ===================== REQUESTS & REVIEWS ===================== -->
     <?php endif; ?>
