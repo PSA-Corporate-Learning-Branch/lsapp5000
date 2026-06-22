@@ -204,8 +204,8 @@ class CourseEditRequestTest extends TestCase
     }
 
     /**
-     * An active PSA Learning System course flags a missing ELM Item Code / Course ID
-     * (which gate sync and the registration link); both fields carry admin guidance.
+     * An active PSA Learning System course missing BOTH identifiers is a danger: the
+     * Item Code (the sync's match key) is the blocker, so neither field is "pending".
      */
     public function testCourseEditFlagsMissingElmIdentifiersForActivePsals(): void
     {
@@ -216,7 +216,9 @@ class CourseEditRequestTest extends TestCase
         ");
         $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('border-warning', $response['body']);
+        // Both missing -> both fields danger (Item Code is the unrecoverable blocker).
+        $this->assertStringContainsString('border-danger', $response['body']);
+        $this->assertStringNotContainsString('Not synced yet', $response['body']); // not the pending state
         $this->assertStringContainsString('sync without an Item Code', $response['body']);
         $this->assertStringContainsString('registration link can', $response['body']);
         $this->assertStringContainsString('Required for an active PSA Learning System course', $response['body']);
@@ -226,6 +228,54 @@ class CourseEditRequestTest extends TestCase
         $this->assertStringContainsString('id="elm_course_id"', $response['body']);
         $this->assertStringContainsString('Course Code', $response['body']);
         $this->assertStringContainsString('LM_CI_ID', $response['body']);
+    }
+
+    /**
+     * Item Code present, Course ID missing, and no course sync has run since the course
+     * went Active -> the Course ID is merely *pending* (warning): a sync should fill it.
+     */
+    public function testCourseEditCourseIdPendingShowsWarning(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'PSA Learning System', status = 'Active', item_code = 'ITEM-PEND', elm_course_id = ''
+            WHERE course_id = 'COURSE001'
+        ");
+        // Anchor activation to the far future so no existing sync counts -> pending.
+        $this->db->exec(
+            "INSERT INTO audit_log (event_type, entity_type, entity_id, action, changes_json, created_at)
+             VALUES ('courses.updated', 'courses', 'COURSE001', 'update',
+                     '{\"status\":{\"old\":\"Requested\",\"new\":\"Active\"}}', '2099-01-01 00:00:00')"
+        );
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('border-warning', $response['body']);
+        $this->assertStringContainsString('Not synced yet', $response['body']);
+        $this->assertStringNotContainsString('matches the course in ELM', $response['body']); // not the broken note
+    }
+
+    /**
+     * Item Code present, Course ID missing, but a course sync HAS completed since the
+     * course went Active -> the Course ID is *broken* (danger): the Item Code isn't
+     * matching the ELM feed.
+     */
+    public function testCourseEditCourseIdBrokenShowsDanger(): void
+    {
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'PSA Learning System', status = 'Active', item_code = 'ITEM-BRK', elm_course_id = ''
+            WHERE course_id = 'COURSE001'
+        ");
+        // A completed course sync dated far in the future beats any activation timestamp.
+        $this->db->exec(
+            "INSERT INTO sync_runs (started_at, completed_at, status, sync_type)
+             VALUES ('2099-01-01 00:00:00', '2099-01-01 00:00:00', 'completed', 'course')"
+        );
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('border-danger', $response['body']);
+        $this->assertStringContainsString('Didn', $response['body']); // "Didn't sync"
+        $this->assertStringContainsString('matches the course in ELM', $response['body']);
     }
 
     /** The ELM identifier fields are hidden for a non-PSALS course, but their values are preserved. */
