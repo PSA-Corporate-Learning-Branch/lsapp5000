@@ -156,7 +156,7 @@ $base = APP_BASE_PATH;
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Catalog</a></li>
                             <?php if (isAdmin()) : ?>
-                            <li><a class="dropdown-item" href="<?= $base ?>/curriculum-manager.php">Curriculum Manager</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/catalog-manager.php">Catalog Manager</a></li>
                             <?php endif; ?>
                             <li><a class="dropdown-item" href="<?= $base ?>/surveys/">Surveys</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Course Team Roles</a></li>

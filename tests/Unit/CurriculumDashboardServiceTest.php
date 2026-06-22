@@ -7,7 +7,7 @@ use App\Tests\TestCase;
 require_once __DIR__ . '/../../includes/curriculum_dashboard_service.php';
 
 /**
- * Tests for the read-only Curriculum Manager dashboard data providers.
+ * Tests for the read-only Catalog Manager dashboard data providers.
  */
 class CurriculumDashboardServiceTest extends TestCase
 {
@@ -150,43 +150,77 @@ class CurriculumDashboardServiceTest extends TestCase
         $this->assertSame(2, $s['missing_taxonomy']); // GAP1, GAP2
         $this->assertSame(1, $s['missing_steward']); // GAP1 only; external EXT1 is out of scope
         $this->assertSame(1, $s['without_repo']); // GAP1 (empty); GOOD1+GAP2 have repos
+        $this->assertSame(1, $s['missing_description']); // GAP1 (NULL description)
+        $this->assertSame(1, $s['stale']); // GAP1 (edited 2024); the others edited 2026
         $this->assertSame(3, $s['open_change_requests']); // CR1, CR2, CR4
         $this->assertSame(1, $s['urgent_change_requests']); // CR1
         $this->assertSame(1, $s['open_resource_reviews']); // RR1
     }
 
-    public function testCoursesMissingTaxonomy(): void
+    public function testTaxonomyCoverage(): void
     {
-        $rows = cmCoursesMissingTaxonomy($this->db);
-        $byId = [];
-        foreach ($rows as $r) {
-            $byId[$r['course_id']] = $r;
+        $cov = [];
+        foreach (cmTaxonomyCoverage($this->db) as $row) {
+            $cov[$row['key']] = $row;
         }
 
-        $this->assertArrayHasKey('GAP1', $byId);
-        $this->assertArrayHasKey('GAP2', $byId);
-        $this->assertArrayNotHasKey('GOOD1', $byId); // fully tagged
-        $this->assertArrayNotHasKey('OLD1', $byId); // inactive excluded
+        // All seven dimensions, in display order; optional flags on the context ones.
+        $this->assertSame(
+            ['topic', 'audience', 'delivery', 'platform', 'completion', 'hosting', 'technology'],
+            array_keys($cov)
+        );
+        $this->assertFalse($cov['completion']['optional']);
+        $this->assertTrue($cov['hosting']['optional']);
+        $this->assertTrue($cov['technology']['optional']);
 
-        $this->assertSame(1, (int)$byId['GAP1']['missing_topic']);
-        $this->assertSame(1, (int)$byId['GAP1']['missing_platform']);
-        $this->assertSame(0, (int)$byId['GAP1']['missing_audience']);
-        $this->assertSame(2, $byId['GAP1']['missing_count']);
+        // Core dimensions over 4 active courses (GOOD1, GAP1, GAP2, EXT1).
+        $this->assertSame(4, $cov['topic']['applicable']); // core => every active course
+        $this->assertSame(1, $cov['topic']['missing']);    // GAP1
+        $this->assertSame(0, $cov['audience']['missing']);
+        $this->assertSame(1, $cov['delivery']['missing']); // GAP2
+        $this->assertSame(1, $cov['platform']['missing']); // GAP1
+        $this->assertSame(4, $cov['completion']['missing']); // all default to 'undefined'
 
-        $this->assertSame(1, (int)$byId['GAP2']['missing_delivery']);
-        $this->assertSame(1, $byId['GAP2']['missing_count']);
+        // Optional dimensions only count non-classroom courses (GOOD1, GAP1, EXT1 are
+        // delivery 1 = blended; GAP2 has no delivery method so it's excluded).
+        $this->assertSame(3, $cov['hosting']['applicable']);
+        $this->assertSame(3, $cov['hosting']['missing']);
+        $this->assertSame(3, $cov['technology']['applicable']);
+        $this->assertSame(3, $cov['technology']['missing']);
     }
 
-    public function testTaxonomyCoverageCounts(): void
+    public function testCoursesMissingTaxonomyTerm(): void
     {
-        $c = cmTaxonomyCoverageCounts($this->db);
+        $this->assertSame(['GAP1'], array_column(cmCoursesMissingTaxonomyTerm($this->db, 'topic'), 'course_id'));
+        $this->assertSame(['GAP2'], array_column(cmCoursesMissingTaxonomyTerm($this->db, 'delivery'), 'course_id'));
+        $this->assertSame(['GAP1'], array_column(cmCoursesMissingTaxonomyTerm($this->db, 'platform'), 'course_id'));
 
-        $this->assertSame(4, $c['total']); // active courses
-        $this->assertSame(1, $c['topic']); // GAP1
-        $this->assertSame(0, $c['audience']);
-        $this->assertSame(1, $c['delivery']); // GAP2
-        $this->assertSame(1, $c['platform']); // GAP1
-        $this->assertSame(2, $c['any']); // GAP1, GAP2
+        // Inactive courses are excluded; an unknown term returns [].
+        $this->assertNotContains('OLD1', array_column(cmCoursesMissingTaxonomyTerm($this->db, 'completion'), 'course_id'));
+        $this->assertSame([], cmCoursesMissingTaxonomyTerm($this->db, 'not-a-dimension'));
+    }
+
+    public function testOptionalTaxonomyTermsRespectExpectedRules(): void
+    {
+        // A classroom course -> neither hosting platform nor course technology is
+        // expected -> not flagged. A non-classroom (eLearning) course -> both are.
+        $this->db->exec("INSERT INTO courses (course_id, status, course_name, delivery_method_id) VALUES ('CLASS1', 'Active', 'Classroom Course', 3)");
+        $this->db->exec("INSERT INTO courses (course_id, status, course_name, delivery_method_id) VALUES ('ONLINE1', 'Active', 'Online Course', 6)");
+
+        foreach (['technology', 'hosting'] as $term) {
+            $missing = array_column(cmCoursesMissingTaxonomyTerm($this->db, $term, 500), 'course_id');
+            $this->assertNotContains('CLASS1', $missing, "Classroom course is not flagged for missing $term");
+            $this->assertContains('ONLINE1', $missing, "Non-classroom course with no $term is flagged");
+        }
+
+        // Linking a technology / hosting platform clears the respective gap.
+        $techId = (int)$this->db->query("SELECT id FROM course_technologies LIMIT 1")->fetchColumn();
+        $this->db->exec("INSERT INTO courses_course_technologies (course_id, course_technology_id) VALUES ('ONLINE1', {$techId})");
+        $this->assertNotContains('ONLINE1', array_column(cmCoursesMissingTaxonomyTerm($this->db, 'technology', 500), 'course_id'));
+
+        $hostId = (int)$this->db->query("SELECT id FROM hosting_platforms LIMIT 1")->fetchColumn();
+        $this->db->exec("INSERT INTO courses_hosting_platforms (course_id, hosting_platform_id) VALUES ('ONLINE1', {$hostId})");
+        $this->assertNotContains('ONLINE1', array_column(cmCoursesMissingTaxonomyTerm($this->db, 'hosting', 500), 'course_id'));
     }
 
     public function testCoursesNeedingReview(): void

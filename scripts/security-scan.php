@@ -182,6 +182,11 @@ $safeSqlInterpolationFiles = [
     // by the function to either `'WHERE is_active = 1'` or `''` based on
     // a boolean parameter. No user input, no SQL injection surface.
     'includes/scheduling_config_service.php',
+    // includes/curriculum_dashboard_service.php — the catalog-gaps coverage/drill-down
+    // build queries from cmTaxonomyDimensions(), whose SQL fragments are hardcoded (no
+    // user input). The drill-down's $term is matched against those fixed dimension keys
+    // before any query runs, and $limit is a bound int. No SQL injection surface.
+    'includes/curriculum_dashboard_service.php',
 ];
 
 // Exclude test and maintenance directories to keep the scan focused on runtime app code.

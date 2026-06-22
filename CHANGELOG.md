@@ -118,6 +118,18 @@ history and closed PRs.
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
+- **Curriculum Manager is now the Catalog Manager, with a reworked Catalog gaps view.**
+  The dashboard moved to `catalog-manager.php`. Its single "Courses missing taxonomy
+  terms" card — which only covered topic/audience/delivery/registration — is replaced
+  by two sub-tabs: **Taxonomy coverage** (a left-hand list of all seven taxonomies —
+  adding completion model, hosting platform, course technology — each driving a
+  right-hand drill-down of the courses missing just that term, swapped in place via
+  htmx) and **Other Gaps** (the course-level gaps — no steward, no repo, no
+  description, overdue for review — as a left-nav of widgets, one course list at a
+  time). So the page shows one focused list at a time instead of every gap across
+  hundreds of courses. Hosting platform and course technology are counted only where
+  they're expected — both apply to any non-classroom course (a classroom course has no
+  digital content to host or build).
 - **Completion model, hosting platform, and course technology now display as plain
   text, not badges.** These three taxonomies render as plain text wherever they appear
   (the course page's Key Details, the sidebar Hosting line, and the course-request

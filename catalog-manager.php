@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Curriculum Manager Dashboard
+ * Catalog Manager Dashboard
  *
  * A focused, section-based view of curriculum curation: catalog gaps, pending
  * requests and reviews, change activity, and partner/administrator churn.
@@ -10,7 +10,7 @@
  */
 
 require_once __DIR__ . '/includes/auth.php';
-$page_title = 'Curriculum Manager';
+$page_title = 'Catalog Manager';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/curriculum_dashboard_service.php';
 
@@ -61,20 +61,87 @@ $stats = cmDashboardStats($db);
 // static analysis and to stay safe if a future edit reads one outside its
 // section guard. (The remaining section datasets are read behind empty()/isset
 // guards, so they need no default.)
-$taxCoverage        = ['total' => 0, 'topic' => 0, 'audience' => 0, 'delivery' => 0, 'platform' => 0];
-$missingDescription = [];
-$staleCourses       = [];
+$gapTab             = 'taxonomy';
+$taxCoverage        = [];
+$selectedTax        = null;
+$selectedTaxLabel   = null;
+$taxDrillCourses    = [];
+$selectedOther      = 'steward';
+$otherGapCourses    = [];
 $recentlyChanged    = [];
 $crSummary          = ['open_total' => 0, 'urgent_open' => 0, 'closed_total' => 0, 'progress' => []];
 
+// "Other gaps" — the course-level gaps under the second sub-tab. Each is its own
+// left-nav entry driving a course list; metadata (label/icon/count/link style) here,
+// the selected widget's list is loaded in the switch below.
+$otherGaps = [
+    'steward' => [
+        'label' => 'No Course Steward', 'title' => 'Courses without a Course Steward', 'icon' => 'bi-person-x-fill',
+        'count' => (int)$stats['missing_steward'], 'url' => 'course',
+        'note' => 'PSA Corporate Learning Branch courses only',
+        'empty' => 'Every active PSA Corporate Learning Branch course has a steward.',
+    ],
+    'repo' => [
+        'label' => 'No GitHub repo', 'title' => 'Courses without a GitHub repo', 'icon' => 'bi-github',
+        'count' => (int)$stats['without_repo'], 'url' => 'course', 'note' => '',
+        'empty' => 'Every active course has a repo.',
+    ],
+    'description' => [
+        'label' => 'No description', 'title' => 'Courses without a description', 'icon' => 'bi-card-text',
+        'count' => (int)$stats['missing_description'], 'url' => 'edit', 'note' => '',
+        'empty' => 'All active courses describe themselves.',
+    ],
+    'overdue' => [
+        'label' => 'Overdue for review', 'title' => 'Overdue for review', 'icon' => 'bi-hourglass-split',
+        'count' => (int)$stats['stale'], 'url' => 'course',
+        'note' => 'Active, not edited in 12+ months',
+        'empty' => 'Nothing is stale right now.',
+    ],
+];
+
 switch ($activeSection) {
     case 'catalog':
-        $missingTaxonomy = cmCoursesMissingTaxonomy($db, 25);
-        $taxCoverage = cmTaxonomyCoverageCounts($db);
-        $missingSteward = cmCoursesMissingSteward($db, 25);
-        $withoutRepo = cmCoursesWithoutRepo($db, 25);
-        $missingDescription = cmCoursesMissingDescription($db, 15);
-        $staleCourses = cmStaleCourses($db, 12, 15);
+        // Catalog gaps is split into two sub-tabs so the view isn't all at once:
+        // taxonomy coverage vs. the course-level gaps (steward/repo/description/stale).
+        $gapTab = $_GET['gap'] ?? 'taxonomy';
+        if (!in_array($gapTab, ['taxonomy', 'courses'], true)) {
+            $gapTab = 'taxonomy';
+        }
+        $selectedTax = $_GET['tax'] ?? null;
+        if ($selectedTax !== null) {
+            $gapTab = 'taxonomy'; // a drill-down request implies the taxonomy tab
+        }
+
+        if ($gapTab === 'taxonomy') {
+            $taxCoverage = cmTaxonomyCoverage($db);
+            // Drill-down: list the courses missing one selected taxonomy term at a time,
+            // so the view never has to render every taxonomy across hundreds of courses.
+            if ($selectedTax !== null) {
+                foreach ($taxCoverage as $dim) {
+                    if ($dim['key'] === $selectedTax) {
+                        $selectedTaxLabel = $dim['label'];
+                        break;
+                    }
+                }
+                if ($selectedTaxLabel === null) {
+                    $selectedTax = null; // unknown key — ignore
+                } else {
+                    $taxDrillCourses = cmCoursesMissingTaxonomyTerm($db, $selectedTax, 200);
+                }
+            }
+        } else {
+            // Other gaps: a left nav of gap types, one widget's course list at a time.
+            $selectedOther = $_GET['other'] ?? 'steward';
+            if (!isset($otherGaps[$selectedOther])) {
+                $selectedOther = 'steward';
+            }
+            $otherGapCourses = match ($selectedOther) {
+                'repo'        => cmCoursesWithoutRepo($db, 200),
+                'description' => cmCoursesMissingDescription($db, 200),
+                'overdue'     => cmStaleCourses($db, 12, 200),
+                default       => cmCoursesMissingSteward($db, 200),
+            };
+        }
         break;
 
     case 'requests':
@@ -97,8 +164,6 @@ switch ($activeSection) {
         $retiredAdmins = cmRetiredPartnerAdmins($db, 10);
         break;
 }
-
-require_once 'includes/header.php';
 
 // --- Render helpers ---------------------------------------------------------
 $h         = fn ($s): string => htmlspecialchars((string)($s ?? ''), ENT_QUOTES);
@@ -128,20 +193,186 @@ $progressColor = fn (string $p): string => match ($p) {
     default            => 'secondary',
 };
 
+// Taxonomy coverage content — a left-hand list of taxonomies that drives the
+// right-hand course list. Wrapped in #taxonomy-content so an htmx drill-down can
+// swap the whole block (keeping the selected item highlighted) in place. Shared by
+// the full page and the htmx fragment so the two render identically.
+$renderTaxonomyContent = function () use ($taxCoverage, $selectedTax, $selectedTaxLabel, $taxDrillCourses, $h, $editUrl): void {
+    ?>
+    <div id="taxonomy-content" class="row g-4 mb-5">
+
+        <!-- Left: the list of taxonomies -->
+        <div class="col-md-5 col-lg-4" id="taxonomy-coverage">
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi bi-tags-fill me-1 text-warning-emphasis" aria-hidden="true"></i>Taxonomy coverage
+                    <div class="small fw-normal text-body-secondary mt-1">Active courses missing each term</div>
+                </div>
+                <?php if (empty($taxCoverage)) : ?>
+                <div class="card-body">
+                    <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active course is fully tagged.</p>
+                </div>
+                <?php else : ?>
+                <div class="list-group list-group-flush">
+                    <?php foreach ($taxCoverage as $dim) :
+                        $applicable = max(1, (int)$dim['applicable']);
+                        $pct = round(((int)$dim['missing'] / $applicable) * 100);
+                        $isSel = ($selectedTax === $dim['key']);
+                        ?>
+                    <a class="list-group-item list-group-item-action <?= $isSel ? 'active' : '' ?>"
+                       href="?section=catalog&amp;gap=taxonomy&amp;tax=<?= $h($dim['key']) ?>"
+                       hx-get="?section=catalog&amp;gap=taxonomy&amp;tax=<?= $h($dim['key']) ?>"
+                       hx-target="#taxonomy-content" hx-swap="outerHTML" hx-push-url="true"
+                        <?= $isSel ? 'aria-current="true"' : '' ?>>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold"><?= $h($dim['label']) ?><?php if ($dim['optional']) :
+                                ?> <span class="badge bg-secondary-subtle text-body-secondary fw-normal" title="Only counts courses where this term is expected">optional</span><?php
+                                                      endif; ?></span>
+                            <span class="small text-nowrap ms-2"><?= (int)$dim['missing'] ?> / <?= (int)$dim['applicable'] ?></span>
+                        </div>
+                        <div class="progress mt-1" role="progressbar" aria-label="<?= $h($dim['label']) ?> missing" aria-valuenow="<?= (int)$dim['missing'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$dim['applicable'] ?>" style="height: .4rem;">
+                            <div class="progress-bar <?= (int)$dim['missing'] ? 'bg-warning' : 'bg-success' ?>" style="width: <?= $pct ?>%"></div>
+                        </div>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Right: courses missing the selected taxonomy term -->
+        <div class="col-md-7 col-lg-8">
+            <?php if ($selectedTaxLabel !== null) : ?>
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>Courses missing <strong><?= $h($selectedTaxLabel) ?></strong>
+                    <span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= count($taxDrillCourses) ?></span>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($taxDrillCourses)) : ?>
+                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>No active courses are missing this term.</p>
+                    <?php else : ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($taxDrillCourses as $c) : ?>
+                        <a href="<?= $h($editUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 text-truncate"><?= $h($c['course_name'] ?: $c['course_id']) ?></a>
+                        <?php endforeach; ?>
+                        <?php if (count($taxDrillCourses) >= 200) : ?>
+                        <div class="list-group-item px-0 small text-body-secondary border-0">Showing the first 200 &mdash; fix these and refresh for more.</div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php else : ?>
+            <div class="card h-100 border-0 bg-body-tertiary">
+                <div class="card-body d-flex align-items-center text-body-secondary">
+                    <i class="bi bi-arrow-left-circle me-2 fs-5" aria-hidden="true"></i>Select a taxonomy on the left to list the active courses missing it.
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+};
+
+// Other-gaps content — a left nav of course-level gap types driving a per-widget
+// course list, with the same #other-content swap pattern as the taxonomy tab.
+$renderOtherGapsContent = function () use ($otherGaps, $selectedOther, $otherGapCourses, $h, $courseUrl, $editUrl, $fmtDate): void {
+    $sel = $otherGaps[$selectedOther] ?? reset($otherGaps);
+    ?>
+    <div id="other-content" class="row g-4 mb-5">
+
+        <!-- Left: the list of course-level gaps -->
+        <div class="col-md-5 col-lg-4">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-clipboard-x me-1" aria-hidden="true"></i>Other gaps</div>
+                <div class="list-group list-group-flush">
+                    <?php foreach ($otherGaps as $key => $g) : ?>
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $selectedOther === $key ? 'active' : '' ?>"
+                       href="?section=catalog&amp;gap=courses&amp;other=<?= $h($key) ?>"
+                       hx-get="?section=catalog&amp;gap=courses&amp;other=<?= $h($key) ?>"
+                       hx-target="#other-content" hx-swap="outerHTML" hx-push-url="true"
+                        <?= $selectedOther === $key ? 'aria-current="true"' : '' ?>>
+                        <span class="text-truncate me-2"><i class="bi <?= $h($g['icon']) ?> me-2" aria-hidden="true"></i><?= $h($g['label']) ?></span>
+                        <span class="badge text-nowrap <?= $selectedOther === $key ? 'text-bg-light' : 'bg-secondary-subtle text-body-emphasis' ?>"><?= (int)$g['count'] ?></span>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: the selected gap's course list -->
+        <div class="col-md-7 col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi <?= $h($sel['icon']) ?> me-1" aria-hidden="true"></i><?= $h($sel['title']) ?>
+                    <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= (int)$sel['count'] ?></span>
+                    <?php if ($sel['note'] !== '') : ?>
+                    <div class="small fw-normal text-body-secondary mt-1"><?= $h($sel['note']) ?></div>
+                    <?php endif; ?>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($otherGapCourses)) : ?>
+                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i><?= $h($sel['empty']) ?></p>
+                    <?php else : ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($otherGapCourses as $c) :
+                            $url = $sel['url'] === 'edit' ? $editUrl($c['course_id']) : $courseUrl($c['course_id']);
+                            ?>
+                        <a href="<?= $h($url) ?>" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+                            <span class="text-truncate me-2"><?= $h($c['course_name'] ?: $c['course_id']) ?></span>
+                            <?php if ($selectedOther === 'steward') : ?>
+                                <span class="badge bg-danger-subtle text-danger-emphasis text-nowrap">no steward</span>
+                            <?php elseif ($selectedOther === 'repo' && !empty($c['completion_model']) && $c['completion_model'] !== 'undefined') : ?>
+                                <span class="badge bg-secondary-subtle text-body-emphasis text-nowrap"><?= $h($c['completion_model']) ?></span>
+                            <?php elseif ($selectedOther === 'overdue') : ?>
+                                <span class="small text-body-secondary text-nowrap"><?= $h($fmtDate($c['modified_at'] ?? null)) ?></span>
+                            <?php endif; ?>
+                        </a>
+                        <?php endforeach; ?>
+                        <?php if (count($otherGapCourses) >= 200) : ?>
+                        <div class="list-group-item px-0 small text-body-secondary border-0">Showing the first 200 &mdash; fix these and refresh for more.</div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php
+};
+
+// htmx: a taxonomy drill-down returns just the #taxonomy-content block, swapped in
+// place — no full reload, no fragment jump. The plain href is the no-JS fallback.
+if (!empty($_SERVER['HTTP_HX_REQUEST']) && $activeSection === 'catalog') {
+    if (isset($_GET['tax'])) {
+        $renderTaxonomyContent();
+        exit;
+    }
+    if (isset($_GET['other'])) {
+        $renderOtherGapsContent();
+        exit;
+    }
+}
+
+require_once 'includes/header.php';
+
 /** KPI tiles: [label, value, icon, url, tone]. */
 $kpis = [
     ['Active courses', $stats['active_courses'], 'bi-journal-bookmark-fill', $base . '/courses.php', 'primary'],
-    ['Needs review', $stats['needing_review'], 'bi-inbox-fill', $base . '/curriculum-manager.php?section=requests', 'warning'],
-    ['Missing taxonomy', $stats['missing_taxonomy'], 'bi-tags-fill', $base . '/curriculum-manager.php?section=catalog#missing-taxonomy', 'warning'],
-    ['No steward', $stats['missing_steward'], 'bi-person-x-fill', $base . '/curriculum-manager.php?section=catalog#missing-steward', 'danger'],
-    ['No repo', $stats['without_repo'], 'bi-github', $base . '/curriculum-manager.php?section=catalog#without-repo', 'warning'],
-    ['Open change reqs', $stats['open_change_requests'], 'bi-pencil-square', $base . '/curriculum-manager.php?section=activity', 'info'],
-    ['Urgent changes', $stats['urgent_change_requests'], 'bi-exclamation-triangle-fill', $base . '/curriculum-manager.php?section=activity', 'danger'],
-    ['Open reviews', $stats['open_resource_reviews'], 'bi-clipboard-check-fill', $base . '/curriculum-manager.php?section=requests', 'info'],
+    ['Needs review', $stats['needing_review'], 'bi-inbox-fill', $base . '/catalog-manager.php?section=requests', 'warning'],
+    ['Missing taxonomy', $stats['missing_taxonomy'], 'bi-tags-fill', $base . '/catalog-manager.php?section=catalog&gap=taxonomy#taxonomy-coverage', 'warning'],
+    ['No steward', $stats['missing_steward'], 'bi-person-x-fill', $base . '/catalog-manager.php?section=catalog&gap=courses&other=steward', 'danger'],
+    ['No repo', $stats['without_repo'], 'bi-github', $base . '/catalog-manager.php?section=catalog&gap=courses&other=repo', 'warning'],
+    ['Open change reqs', $stats['open_change_requests'], 'bi-pencil-square', $base . '/catalog-manager.php?section=activity', 'info'],
+    ['Urgent changes', $stats['urgent_change_requests'], 'bi-exclamation-triangle-fill', $base . '/catalog-manager.php?section=activity', 'danger'],
+    ['Open reviews', $stats['open_resource_reviews'], 'bi-clipboard-check-fill', $base . '/catalog-manager.php?section=requests', 'info'],
 ];
 
+// No rolled-up badge for Catalog gaps: summing taxonomy + no-repo + no-steward
+// double-counts courses and is dominated by "no GitHub repo". The per-taxonomy and
+// per-widget counts inside the section carry the real numbers.
 $sectionCounts = [
-    'catalog' => (int)$stats['missing_taxonomy'] + (int)$stats['missing_steward'] + (int)$stats['without_repo'],
     'requests' => (int)$stats['needing_review'] + (int)$stats['open_resource_reviews'] + (int)$stats['draft_courses'],
     'activity' => (int)$stats['open_change_requests'],
 ];
@@ -151,11 +382,11 @@ $sectionCounts = [
     <div class="row gx-0">
         <aside class="app-sidebar col-md-3 bg-body-tertiary border-end" id="curriculumSidebar">
             <div class="app-sidebar-inner p-4">
-                <h2 class="h5 mb-3">Curriculum sections</h2>
+                <h2 class="h5 mb-3">Catalog sections</h2>
                 <div class="list-group mb-4">
                     <?php foreach ($sections as $key => $section) :
                         $isActive = $key === $activeSection;
-                        $sectionUrl = $base . '/curriculum-manager.php' . ($key === 'overview' ? '' : '?section=' . $key);
+                        $sectionUrl = $base . '/catalog-manager.php' . ($key === 'overview' ? '' : '?section=' . $key);
                         ?>
                     <a href="<?= $h($sectionUrl) ?>"
                        class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $isActive ? 'active' : '' ?>"
@@ -195,7 +426,7 @@ $sectionCounts = [
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2"><i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Curriculum Manager</h1>
+                            <h1 class="mb-2"><i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Catalog Manager</h1>
                             <p class="text-body-secondary mb-0"><?= $h($sections[$activeSection]['description']) ?></p>
                         </div>
                     </div>
@@ -225,168 +456,24 @@ $sectionCounts = [
     <!-- ============================ CATALOG GAPS ============================ -->
     <?php if ($activeSection === 'catalog') : ?>
     <h2 class="h4 mb-3 text-body-secondary"><i class="bi bi-clipboard-x me-2" aria-hidden="true"></i>Catalog gaps</h2>
-    <div class="row g-4 mb-5">
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link <?= $gapTab === 'taxonomy' ? 'active' : '' ?>" <?= $gapTab === 'taxonomy' ? 'aria-current="page"' : '' ?> href="?section=catalog&amp;gap=taxonomy">
+                <i class="bi bi-tags-fill me-1" aria-hidden="true"></i>Taxonomy coverage
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link <?= $gapTab === 'courses' ? 'active' : '' ?>" <?= $gapTab === 'courses' ? 'aria-current="page"' : '' ?> href="?section=catalog&amp;gap=courses">
+                <i class="bi bi-clipboard-x me-1" aria-hidden="true"></i>Other Gaps
+            </a>
+        </li>
+    </ul>
 
-        <!-- Missing taxonomy -->
-        <div class="col-xl-6" id="missing-taxonomy">
-            <div class="card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-tags-fill me-1 text-warning-emphasis" aria-hidden="true"></i>Courses missing taxonomy terms
-                        <span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= (int)$stats['missing_taxonomy'] ?></span>
-                    </span>
-                </div>
-                <div class="card-body">
-                    <!-- Coverage breakdown -->
-                    <?php
-                    $total = max(1, (int)$taxCoverage['total']);
-                    $dims = [
-                        'Topic' => $taxCoverage['topic'],
-                        'Audience' => $taxCoverage['audience'],
-                        'Delivery method' => $taxCoverage['delivery'],
-                        'Platform' => $taxCoverage['platform'],
-                    ];
-                    ?>
-                    <div class="mb-3 small">
-                        <?php foreach ($dims as $label => $missing) :
-                            $pct = round(($missing / $total) * 100);
-                            ?>
-                        <div class="d-flex align-items-center mb-1">
-                            <div class="text-body-secondary" style="width: 8rem;"><?= $h($label) ?></div>
-                            <div class="progress flex-grow-1 me-2" role="progressbar"
-                                 aria-label="<?= $h($label) ?> missing" aria-valuenow="<?= (int)$missing ?>"
-                                 aria-valuemin="0" aria-valuemax="<?= $total ?>" style="height: .5rem;">
-                                <div class="progress-bar bg-warning" style="width: <?= $pct ?>%"></div>
-                            </div>
-                            <div class="text-body-emphasis" style="width: 3.5rem;"><?= (int)$missing ?> open</div>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php if (empty($missingTaxonomy)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active course is fully tagged.</p>
-                    <?php else : ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($missingTaxonomy as $c) : ?>
-                        <a href="<?= $h($editUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
-                            <span class="text-truncate me-2"><?= $h($c['course_name'] ?: $c['course_id']) ?></span>
-                            <span class="text-nowrap">
-                                <?php if ((int)$c['missing_topic']) :
-                                    ?><span class="badge bg-secondary-subtle text-body-emphasis">topic</span><?php
-                                endif; ?>
-                                <?php if ((int)$c['missing_audience']) :
-                                    ?><span class="badge bg-secondary-subtle text-body-emphasis">audience</span><?php
-                                endif; ?>
-                                <?php if ((int)$c['missing_delivery']) :
-                                    ?><span class="badge bg-secondary-subtle text-body-emphasis">delivery</span><?php
-                                endif; ?>
-                                <?php if ((int)$c['missing_platform']) :
-                                    ?><span class="badge bg-secondary-subtle text-body-emphasis">platform</span><?php
-                                endif; ?>
-                            </span>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- Missing steward -->
-        <div class="col-xl-6" id="missing-steward">
-            <div class="card h-100">
-                <div class="card-header">
-                    <i class="bi bi-person-x-fill me-1 text-danger-emphasis" aria-hidden="true"></i>Courses without a Course Steward
-                    <span class="badge bg-danger-subtle text-danger-emphasis ms-1"><?= (int)$stats['missing_steward'] ?></span>
-                    <div class="small fw-normal text-body-secondary mt-1">PSA Corporate Learning Branch courses only</div>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($missingSteward)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active PSA Corporate Learning Branch course has a steward.</p>
-                    <?php else : ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($missingSteward as $c) : ?>
-                        <a href="<?= $h($courseUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
-                            <span class="text-truncate me-2"><?= $h($c['course_name'] ?: $c['course_id']) ?></span>
-                            <span class="badge bg-danger-subtle text-danger-emphasis text-nowrap">no steward</span>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- Without repo -->
-        <div class="col-xl-4" id="without-repo">
-            <div class="card h-100">
-                <div class="card-header">
-                    <i class="bi bi-github me-1" aria-hidden="true"></i>Courses without a GitHub repo
-                    <span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= (int)$stats['without_repo'] ?></span>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($withoutRepo)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active course has a repo.</p>
-                    <?php else : ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($withoutRepo as $c) : ?>
-                        <a href="<?= $h($courseUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
-                            <span class="text-truncate me-2"><?= $h($c['course_name'] ?: $c['course_id']) ?></span>
-                            <?php if (!empty($c['completion_model']) && $c['completion_model'] !== 'undefined') : ?>
-                            <span class="badge bg-secondary-subtle text-body-emphasis text-nowrap"><?= $h($c['completion_model']) ?></span>
-                            <?php endif; ?>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- Missing description -->
-        <div class="col-xl-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <i class="bi bi-card-text me-1" aria-hidden="true"></i>Courses without a description
-                    <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= count($missingDescription) ?></span>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($missingDescription)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>All active courses describe themselves.</p>
-                    <?php else : ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($missingDescription as $c) : ?>
-                        <a href="<?= $h($editUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 text-truncate"><?= $h($c['course_name'] ?: $c['course_id']) ?></a>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- Stale courses -->
-        <div class="col-xl-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Overdue for review
-                    <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= count($staleCourses) ?></span>
-                    <div class="small fw-normal text-body-secondary mt-1">Active, not edited in 12+ months</div>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($staleCourses)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Nothing is stale right now.</p>
-                    <?php else : ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($staleCourses as $c) : ?>
-                        <a href="<?= $h($courseUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
-                            <span class="text-truncate me-2"><?= $h($c['course_name'] ?: $c['course_id']) ?></span>
-                            <span class="small text-body-secondary text-nowrap"><?= $h($fmtDate($c['modified_at'])) ?></span>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
+        <?php if ($gapTab === 'taxonomy') : ?>
+            <?php $renderTaxonomyContent(); ?>
+        <?php else : ?>
+            <?php $renderOtherGapsContent(); ?>
+        <?php endif; ?>
 
     <!-- ===================== REQUESTS & REVIEWS ===================== -->
     <?php endif; ?>

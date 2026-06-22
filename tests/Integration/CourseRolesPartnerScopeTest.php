@@ -43,15 +43,31 @@ class CourseRolesPartnerScopeTest extends TestCase
 
     public function testCurriculumCatalogLimitsMissingStewardsToCorporateCourses(): void
     {
+        // The steward gap list lives on the "Course gaps" sub-tab.
         $html = $this->renderPage(
-            'curriculum-manager.php',
-            ['section' => 'catalog'],
+            'catalog-manager.php',
+            ['section' => 'catalog', 'gap' => 'courses'],
             [],
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
         $this->assertStringContainsString('Test Course 1', $html);
         $this->assertStringNotContainsString('Test Course 2', $html);
+    }
+
+    /** A taxonomy drill-down over htmx returns just the swappable block, no page chrome. */
+    public function testTaxonomyDrillReturnsHtmxFragmentOnly(): void
+    {
+        $html = $this->renderPage(
+            'catalog-manager.php',
+            ['section' => 'catalog', 'gap' => 'taxonomy', 'tax' => 'topic'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002', 'HTTP_HX_REQUEST' => 'true']
+        );
+
+        $this->assertStringContainsString('id="taxonomy-content"', $html);
+        $this->assertStringNotContainsString('<!DOCTYPE', $html);   // no full document
+        $this->assertStringNotContainsString('app-sidebar', $html); // no section sidebar
     }
 
     public function testCourseRolesLimitsUnassignedStewardsToCorporateCourses(): void
