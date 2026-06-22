@@ -165,17 +165,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             true
         );
         $tabQs = $isSchedulingAction ? '&tab=scheduling' : '';
-        // Repository (publish/unpublish) messages render in the Repository box,
-        // not the Notes catch-all — flag the target so the GET knows where to show it.
-        $flashQs = in_array($htmxSwapTarget, ['repository', 'content-folder'], true) ? '&flash=' . $htmxSwapTarget : '';
-        $anchor = match ($htmxSwapTarget) {
-            'repository' => 'course-repository',
-            'content-folder' => 'course-content-folder',
-            default => $htmxSwapTarget,
-        };
-        $fragment = $anchor ? '#' . $anchor : '';
         redirectWithFlash(
-            $base . '/course.php?id=' . urlencode($courseId) . $tabQs . $flashQs . $fragment,
+            $base . '/course.php?id=' . urlencode($courseId) . $tabQs,
             $noteMessage,
             $noteMessageType
         );
@@ -191,8 +182,6 @@ if (!$isHtmxPost) {
     }
 }
 
-// Which section a flash message belongs to ('' = the Notes catch-all).
-$flashTarget = $_GET['flash'] ?? '';
 
 // Get course details with partner name
 $courseStmt = $db->prepare("
@@ -1062,11 +1051,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php if (!empty($course['repository_url'])) : ?>
             <div class="list-group-item py-2" id="course-repository" data-pf-anchor="course-repository">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
-                    <?php if ($noteMessage && $flashTarget === 'repository') : ?>
-                    <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                        <?= htmlspecialchars($noteMessage) ?>
-                    </div>
-                    <?php endif; ?>
                     <?php if ($repoStats) : ?>
                     <div class="small">
                         <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
@@ -1135,11 +1119,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     ?>
             <div class="list-group-item py-2" id="course-content-folder" data-pf-anchor="course-content-folder">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
-                    <?php if ($noteMessage && $flashTarget === 'content-folder') : ?>
-                    <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                        <?= htmlspecialchars($noteMessage) ?>
-                    </div>
-                    <?php endif; ?>
                 <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
                 <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
                 <div class="d-flex flex-column gap-1">
@@ -1459,6 +1438,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </ol>
                 </nav>
             </div>
+            <?php if ($noteMessage) : ?>
+                <div class="alert alert-<?= htmlspecialchars($noteMessageType ?: 'info') ?> alert-dismissible mb-3" role="alert">
+                    <?= htmlspecialchars($noteMessage) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
             <?php if (!empty($activationConfigErrors)) : ?>
                 <div class="alert alert-danger d-flex align-items-start mb-3" role="alert">
                     <i class="bi bi-exclamation-octagon-fill me-2 fs-4 flex-shrink-0" aria-hidden="true"></i>
@@ -1820,7 +1805,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </h2>
                         </div>
                         <div class="card-body">
-                            <?php if ($noteMessage && $flashTarget !== 'repository') : ?>
+                            <?php if ($noteMessage && $htmxSwapTarget === 'notes') : ?>
                                 <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
                                     <?= htmlspecialchars($noteMessage) ?>
                                 </div>
@@ -2068,16 +2053,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
                 <?php
-            // Flash message from sync
-                $svFlash = getFlash();
-                if ($svFlash) : ?>
-                <div class="alert alert-<?= htmlspecialchars($svFlash['type']) ?> alert-dismissible mb-3" role="alert">
-                    <?= htmlspecialchars($svFlash['message']) ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-                <?php endif; ?>
-                <?php
-            // Load survey data inline
+            // Load survey data inline (any sync flash renders in the page-top alert)
                 $svDb = getSurveysDb();
                 $svSurvey = $svDb->prepare("SELECT * FROM surveys WHERE id = ?");
                 $svSurvey->execute([$surveyLink['id']]);
