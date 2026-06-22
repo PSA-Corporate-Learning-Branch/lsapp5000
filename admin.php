@@ -46,7 +46,7 @@ $courseChangeOptions = [
     'requested' => ['column' => 'cc.date_created', 'label' => 'Date Requested'],
     'category' => ['column' => 'cc.category', 'label' => 'Category'],
     'scope' => ['column' => "CASE cc.scope WHEN 'Minor' THEN 2 WHEN 'Moderate' THEN 1 WHEN 'Major' THEN 0 END", 'label' => 'Scope'],
-    'progress' => ['column' => "CASE cc.progress WHEN 'Not Started' THEN 0 WHEN 'In Progress' THEN 1 WHEN 'In Review' THEN 2 WHEN 'Ready to Publish' THEN 3 WHEN 'Closed' THEN 4 END", 
+    'progress' => ['column' => "CASE cc.progress WHEN 'Not Started' THEN 0 WHEN 'In Progress' THEN 1 WHEN 'In Review' THEN 2 WHEN 'Ready to Publish' THEN 3 WHEN 'Closed' THEN 4 END",
         'label' => 'Progress'],
     'assigned' => ['column' => 'people.name', 'label' => 'Assigned To']
 ];
@@ -79,16 +79,6 @@ if (!array_key_exists($classChangeSort, $classChangeOptions)) {
     $classChangeSort = 'requested';
 }
 
-
-
-
-function updateQueryString($var, $newValue) {
-    $queryParams = $_GET;
-    $queryParams[$var] = $newValue;
-    return http_build_query($queryParams);
-}
-
-
 // New Course Service Requests — Courses with status = 'Requested'
 $requestedCoursesQuery = "
     SELECT 
@@ -96,9 +86,12 @@ $requestedCoursesQuery = "
         courses.status,
         courses.course_name,
         courses.requested,
-        people.name,
         courses.effective_date,
-        courses.platform
+        courses.platform,
+        people.name,
+        people.preferred_name,
+        people.last_name,
+        people.idir
     FROM courses
     JOIN people ON courses.requested_by_person_id = people.id
     WHERE courses.status = 'Requested'
@@ -116,7 +109,11 @@ $courseChangesQuery = "
         cc.category, 
         cc.scope, 
         cc.progress,
-        people.name
+        cc.urgent,
+        people.name,
+        people.preferred_name,
+        people.last_name,
+        people.idir
     FROM courses_changes AS cc
     JOIN courses ON cc.courseid = courses.course_id
     JOIN people ON cc.assign_to = people.idir
@@ -126,7 +123,7 @@ $courseChangesQuery = "
         SELECT person_id FROM functions_people
         WHERE function_id IN (
             SELECT id FROM functions
-            WHERE description LIKE '%Learner Support Team%'
+            WHERE description LIKE 'Learner Support Team%'
         )
     )
     ORDER BY {$courseChangeOptions[$courseChangeSort]['column']}
@@ -138,7 +135,7 @@ $courseChanges = $courseChangesStmt->fetchAll();
 // New Class Service Requests — classes with status = 'Requested'
 $requestedClassesQuery = "
     SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
-           ap.idir AS assigned_idir, ap.name AS assigned_name
+           ap.idir, ap.name, ap.preferred_name, ap.last_name
     FROM classes cl
     LEFT JOIN people ap ON ap.id = cl.assigned_person_id
     WHERE cl.status = 'Requested'
@@ -152,7 +149,8 @@ $requestedClasses = $requestedClassesStmt->fetchAll();
 $upcomingDays = 7;
 $classChangesQuery = "
     SELECT cc.id, cc.class_id, cc.course_name, cc.start_date, cc.city,
-           cc.date_requested, rb.idir AS requested_by_idir, cc.request, cc.request_type, cc.scheduled
+           cc.date_requested, cc.request, cc.request_type, cc.scheduled,
+           rb.idir, rb.name, rb.preferred_name, rb.name
     FROM classes_changes cc
     LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
     WHERE cc.status = 'Pending'
@@ -191,15 +189,23 @@ require_once 'includes/header.php';
                 <p class="text-body-secondary text-uppercase small fw-semibold mb-2">Summary</p>
                 <ul class="list-unstyled small">
                     <li class="d-flex justify-content-between mb-1">
+                        <span>New Course Requests</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedCourses) ?></span>
+                    </li>
+                    <li class="d-flex justify-content-between mb-1">
+                        <span>Pending Course Changes</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($courseChanges) ?></span>
+                    </li>
+                    <li class="d-flex justify-content-between mb-1">
                         <span>New Class Requests</span>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedClasses) ?></span>
                     </li>
                     <li class="d-flex justify-content-between mb-1">
-                        <span>Pending Changes</span>
+                        <span>Pending Class Changes</span>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($pendingChanges) ?></span>
                     </li>
                     <li class="d-flex justify-content-between mb-1">
-                        <span>Upcoming Changes</span>
+                        <span>Upcoming Class Changes</span>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($upcomingChanges) ?></span>
                     </li>
                 </ul>
@@ -207,17 +213,25 @@ require_once 'includes/header.php';
 
             <?php
             $admins = $db->query("
-                SELECT idir, name, preferred_name, last_name, title, role_level, profile_image, contractor_org
-                FROM people WHERE role_level >= 1 AND status = 'Active'
-                ORDER BY CASE WHEN contractor_org IS NOT NULL AND contractor_org != '' THEN 0 ELSE 1 END, role_level DESC, name
-            ")->fetchAll(PDO::FETCH_ASSOC);
+                SELECT idir, name, preferred_name, last_name, title, role_level, profile_image
+                FROM people 
+                WHERE status = 'Active'
+                AND id IN (
+                    SELECT person_id FROM functions_people
+                    WHERE function_id IN (
+                        SELECT id FROM functions
+                        WHERE description LIKE 'Learner Support Team%'
+                    )
+                )
+                ORDER BY name
+            ")->fetchAll();
             ?>
             <?php if (!empty($admins)) : ?>
             <details class="bg-light-subtle text-light-emphasis rounded border border-dark-subtle my-1 p-2">
                 <summary>
                     <h3 class="h6 d-inline mb-2">Admin Team <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($admins) ?></span></h3>
                 </summary>
-                <div class="list-group list-group-flush small">
+                <div class="list-group list-group-flush small mt-2">
                     <?php foreach ($admins as $a) : ?>
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($a['idir']) ?>" class="list-group-item list-group-item-action rounded px-2 py-2 d-flex align-items-center gap-2">
                         <?php if (!empty($a['profile_image'])) : ?>
@@ -246,7 +260,6 @@ require_once 'includes/header.php';
                 </div>
             </details>
             <?php endif; ?>
-
         </div>
 
         <!-- Main Content -->
@@ -270,7 +283,7 @@ require_once 'includes/header.php';
                                         Sort
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <?php foreach ($courseOptions as $key => $option): ?>
+                                        <?php foreach ($courseOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $courseSort == $key ? 'active' : '' ?>" 
                                             href="?<?= updateQueryString('course', $key) ?>"><?= $option['label'] ?></a>
@@ -280,28 +293,28 @@ require_once 'includes/header.php';
                                 </div>
                             </div>
                         </div>
-                        <?php if (FALSE) : ?>
+                        <?php if (count($requestedCourses) < 1) : ?>
                             <div class="card-body">
                                 <p class="text-body-secondary mb-0">No new course requests.</p>
-                                <?php print_r($requestedCourses); ?>
-                                <?= $_SERVER['QUERY_STRING'] ?>
                             </div>
-                        <?php else: ?>
+                        <?php else : ?>
                             <div class="list-group list-group-flush">
-                            <?php foreach($requestedCourses as $course): ?>
+                            <?php foreach ($requestedCourses as $course) : ?>
                                 <?php $requestedDate = new DateTime($course['requested'] ?? ''); ?>
+                                <?php $effectiveDate = $course['effective_date'] ? new DateTime($course['effective_date']) : ''; ?>
                                 <a class="list-group-item list-group-item-action" href="course.php?id=<?= $course['course_id'] ?>">
-                                    <!-- <span class="badge text-warning-emphasis bg-warning-subtle mb-2"><?= $course['status'] ?></span> -->
                                     <div class="d-flex justify-content-between align-items-start mb-1 px-1">
                                         <small class="text-secondary"><?= $today->diff($requestedDate)->days ?> days ago</small>
                                         <div class="badge text-secondary-emphasis float-end bg-secondary-subtle mb-1"><?= $course['platform'] ?></div>
                                     </div>
                                     <div class="d-flex mb-1 ps-3">
-                                        <h5><?= $course['course_name'] ?></h5>
+                                        <h5 class="text-primary-emphasis"><?= $course['course_name'] ?></h5>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-start mb-1">
-                                        <small class="text-secondary">Requested by <?= substr($course['name'], 0, strpos($course['name'], ' ') + 2) ?></small>
-                                        <small class="text-secondary">Effective date: <?= $course['effective_date'] ?></small>
+                                        <small class="text-secondary">Requested <?= $requestedDate->format('M j') ?> by <?= shortName($course) ?></small>
+                                        <?php if ($effectiveDate) : ?>
+                                            <small class="text-secondary">Effective date: <?= $effectiveDate->format('M j') ?></small>
+                                        <?php endif; ?>
                                     </div>
                                 </a>
                             <?php endforeach; ?>
@@ -325,7 +338,7 @@ require_once 'includes/header.php';
                                         Sort
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <?php foreach ($courseChangeOptions as $key => $option): ?>
+                                        <?php foreach ($courseChangeOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $courseChangeSort == $key ? 'active' : '' ?>" 
                                             href="?<?= updateQueryString('course_change', $key) ?>"><?= $option['label'] ?></a>
@@ -335,10 +348,34 @@ require_once 'includes/header.php';
                                 </div>
                             </div>
                         </div>
-                        <?php if (TRUE) : ?>
+                        <?php if (false) : ?>
                             <div class="card-body">
-                                <?php print_r($courseChanges); ?>
-                                <p class="text-body-secondary mb-0">No pending class changes.</p>
+                                <p class="text-body-secondary mb-0">No pending course changes.</p>
+                            </div>
+                        <?php else : ?>
+                            <div class="list-group list-group-flush">
+                                <?php //print_r($courseChanges); ?>
+                                <?php foreach ($courseChanges as $change) : ?>
+                                    <?php $changeRequestedDate = new DateTime(); ?>
+                                    <?php $changeRequestedDate->setTimestamp($change['date_created']); ?>
+                                    <a class="list-group-item list-group-item-action" href="./course-changes/view.php?id=<?= $change['changeid'] ?>">
+                                        <div class="d-flex mb-1 px-1">
+                                            <small class="text-secondary"><?= $today->diff($changeRequestedDate)->days ?> days ago</small>
+                                            <span class="badge text-secondary-emphasis bg-secondary-subtle ms-auto mx-1 mb-1"><?= $change['progress'] ?></span>
+                                            <span class="badge text-secondary-emphasis bg-secondary-subtle mx-1 mb-1"><?= $change['scope'] ?></span>
+                                            <?php if ($change['urgent']) : ?>
+                                                <span class="badge text-danger-emphasis bg-danger-subtle mx-1 mb-1">Urgent</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="mb-1 ps-3">
+                                            <h6 class="m-0 p-0"> <?= $change['category'] ?></h6>
+                                            <h5 class="text-primary-emphasis m-0 py-1"><?= $change['course_name'] ?></h5>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <small class="text-secondary">Assigned to <?= shortName($change) ?></small>
+                                        </div>
+                                    </a>
+                                <?php endforeach; ?>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -359,7 +396,7 @@ require_once 'includes/header.php';
                                         Sort
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <?php foreach ($classOptions as $key => $option): ?>
+                                        <?php foreach ($classOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $classSort == $key ? 'active' : '' ?>" 
                                             href="?<?= updateQueryString('class', $key) ?>"><?= $option['label'] ?></a>
@@ -375,7 +412,7 @@ require_once 'includes/header.php';
                             </div>
                         <?php else : ?>
                             <div class="table-responsive">
-                                <table class="table table-sm align-middle mb-0">
+                                <table class="table table-hover align-middle mb-0">
                                     <thead>
                                         <tr>
                                             <th>Claimed</th>
@@ -384,28 +421,28 @@ require_once 'includes/header.php';
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($requestedClasses as $cls) : ?>
+                                        <?php foreach ($requestedClasses as $class) : ?>
                                             <tr>
                                                 <td>
-                                                    <?php if (empty($cls['assigned_idir'])) : ?>
+                                                    <?php if (empty($class['idir'])) : ?>
                                                         <form method="post" action="<?= $base ?>/admin.php">
                                                             <?= csrfField() ?>
                                                             <input type="hidden" name="action" value="claim">
-                                                            <input type="hidden" name="ClassID" value="<?= htmlspecialchars($cls['class_id']) ?>">
+                                                            <input type="hidden" name="ClassID" value="<?= htmlspecialchars($class['class_id']) ?>">
                                                             <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
                                                         </form>
                                                     <?php else : ?>
-                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($cls['assigned_idir']) ?>"><?= htmlspecialchars($cls['assigned_name'] ?: $cls['assigned_idir']) ?></a>
+                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($class['idir']) ?>"><?= shortName($class) ?></a>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td class="text-nowrap">
-                                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($cls['class_id']) ?>">
-                                                        <?= !empty($cls['start_date']) ? date('M j, Y', strtotime($cls['start_date'])) : 'TBD' ?>
+                                                    <a href="<?= $base ?>/class.php?id=<?= urlencode($class['class_id']) ?>">
+                                                        <?= !empty($class['start_date']) ? date('M j, Y', strtotime($class['start_date'])) : 'TBD' ?>
                                                     </a>
                                                 </td>
                                                 <td>
-                                                    <a href="<?= $base ?>/course.php?id=<?= urlencode($cls['course_id']) ?>">
-                                                        <?= htmlspecialchars($cls['course_name'] ?: 'Unknown') ?>
+                                                    <a href="<?= $base ?>/course.php?id=<?= urlencode($class['course_id']) ?>">
+                                                        <?= htmlspecialchars($class['course_name'] ?: 'Unknown') ?>
                                                     </a>
                                                 </td>
                                             </tr>
@@ -432,7 +469,7 @@ require_once 'includes/header.php';
                                         Sort
                                     </button>
                                     <ul class="dropdown-menu">
-                                        <?php foreach ($classChangeOptions as $key => $option): ?>
+                                        <?php foreach ($classChangeOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $classChangeSort == $key ? 'active' : '' ?>" 
                                             href="?<?= updateQueryString('class_change', $key) ?>"><?= $option['label'] ?></a>
@@ -464,7 +501,7 @@ require_once 'includes/header.php';
                                         $urgency = 'danger';
                                     }
                                     ?>
-                                    <div class="list-group-item">
+                                    <div class="list-group-item list-group-item-action">
                                         <div class="d-flex justify-content-between align-items-start mb-1">
                                             <a href="<?= $base ?>/class.php?id=<?= urlencode($change['class_id']) ?>">
                                                 <?= !empty($change['start_date']) ? date('M j', strtotime($change['start_date'])) : '' ?>
@@ -483,7 +520,7 @@ require_once 'includes/header.php';
                                         </div>
                                         <small class="text-body-secondary">
                                             Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['requested_by_idir'] ?? '') ?>"><?= htmlspecialchars($change['requested_by_idir'] ?: 'Unknown') ?></a>
+                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= shortName($change) ?></a>
                                         </small>
                                     </div>
                                 <?php endforeach; ?>
@@ -497,38 +534,36 @@ require_once 'includes/header.php';
                             Upcoming Class Changes
                             <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($upcomingChanges) ?></span>
                         </summary>
-                        <div class="card mt-2">
-                            <div class="list-group list-group-flush">
-                                <?php foreach ($upcomingChanges as $change) :
-                                    $alertClass = 'secondary';
-                                    if ($change['request_type'] === 'Cancel') {
-                                        $alertClass = 'danger';
-                                    }
-                                    ?>
-                                    <div class="list-group-item">
-                                        <div class="d-flex justify-content-between align-items-start mb-1">
-                                            <a href="<?= $base ?>/class.php?id=<?= urlencode($change['class_id']) ?>">
-                                                <?= !empty($change['start_date']) ? date('M j', strtotime($change['start_date'])) : '' ?>
-                                                <?= htmlspecialchars($change['course_name'] ?: '') ?>
-                                                <?= !empty($change['city']) ? 'in ' . htmlspecialchars($change['city']) : '' ?>
-                                            </a>
-                                            <small class="text-body-secondary text-nowrap ms-2">
-                                                Action: <?= date('M j', strtotime($change['scheduled'])) ?>
-                                            </small>
-                                        </div>
-                                        <div class="alert alert-<?= $alertClass ?>-subtle mb-1 p-2">
-                                            <?php if ($change['request_type']) : ?>
-                                                <strong><?= htmlspecialchars($change['request_type']) ?></strong>
-                                            <?php endif; ?>
-                                            <?= htmlspecialchars($change['request'] ?: '') ?>
-                                        </div>
-                                        <small class="text-body-secondary">
-                                            Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['requested_by_idir'] ?? '') ?>"><?= htmlspecialchars($change['requested_by_idir'] ?: 'Unknown') ?></a>
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($upcomingChanges as $change) :
+                                $alertClass = 'secondary';
+                                if ($change['request_type'] === 'Cancel') {
+                                    $alertClass = 'danger';
+                                }
+                                ?>
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start mb-1">
+                                        <a href="<?= $base ?>/class.php?id=<?= urlencode($change['class_id']) ?>">
+                                            <?= !empty($change['start_date']) ? date('M j', strtotime($change['start_date'])) : '' ?>
+                                            <?= htmlspecialchars($change['course_name'] ?: '') ?>
+                                            <?= !empty($change['city']) ? 'in ' . htmlspecialchars($change['city']) : '' ?>
+                                        </a>
+                                        <small class="text-body-secondary text-nowrap ms-2">
+                                            Action: <?= date('M j', strtotime($change['scheduled'])) ?>
                                         </small>
                                     </div>
-                                <?php endforeach; ?>
-                            </div>
+                                    <div class="alert alert-<?= $alertClass ?> mb-1 p-2">
+                                        <?php if ($change['request_type']) : ?>
+                                            <strong><?= htmlspecialchars($change['request_type']) ?></strong>
+                                        <?php endif; ?>
+                                        <?= htmlspecialchars($change['request'] ?: '') ?>
+                                    </div>
+                                    <small class="text-body-secondary">
+                                        Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
+                                        by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= shortName($change) ?></a>
+                                    </small>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
                     </details>
                     <?php endif; ?>
