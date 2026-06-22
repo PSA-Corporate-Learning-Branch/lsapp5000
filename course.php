@@ -190,12 +190,15 @@ $flashTarget = $_GET['flash'] ?? '';
 // Get course details with partner name
 $courseStmt = $db->prepare("
     SELECT c.*, p.name AS partner_name, p.slug AS partner_slug,
-           plat.name AS platform_name,
+           plat.name AS platform_name, plat.description AS platform_description,
            dm.slug AS delivery_method_slug, dm.name AS delivery_method_name,
+           dm.description AS delivery_method_description,
            a.name AS audience, t.name AS topic
     FROM courses c
     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
-    LEFT JOIN platforms plat ON c.platform = plat.id
+    -- courses.platform holds the platform NAME for legacy rows but the slug id for
+    -- newer ones; match either so the name + description resolve in both cases.
+    LEFT JOIN platforms plat ON c.platform = plat.id OR c.platform = plat.name
     LEFT JOIN delivery_methods dm ON c.delivery_method_id = dm.id
     LEFT JOIN audiences a ON c.audience_id = a.id
     LEFT JOIN topics t ON c.topic_id = t.id
@@ -1576,69 +1579,131 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'info') : ?>
                 <?php
-                // "Key Details" — a single horizontal chain summarising the course's
-                // classification: Registration Platform · Delivery · Completion Model ·
-                // Course Technologies. Replaces the old card grid (Delivery + Registration
-                // Platform) and folds in the former Completion Model + Course Technologies
-                // sidebar sections. Hosting Platform lives in the sidebar Publishing group.
+                // "Key Details" — a responsive card grid summarising the course's
+                // classification: Registration Platform, Delivery, Completion Model and
+                // Course Technologies. Each taxonomy term is shown with its NAME and its
+                // taxonomy DESCRIPTION. Blank terms (and the "undefined" completion model)
+                // are highlighted with a warning background to flag the data gap.
+                // Hosting Platform lives in the sidebar Publishing group.
+                $registrationMissing  = empty($platformDisplay);
+                $deliveryMissing      = empty($course['delivery_method_name']);
+                // No completion model, or the explicit "undefined" placeholder, both count
+                // as "not yet classified" and warrant the warning treatment.
+                $completionUndefined  = !$courseModel || (($courseModel['slug'] ?? '') === 'undefined');
+                // Course technologies are genuinely optional for classroom delivery, so an
+                // empty list only warrants a warning for non-classroom delivery methods.
+                $technologiesEmpty    = empty($courseTechnologies);
+                $isClassroomDelivery  = (($course['delivery_method_slug'] ?? '') === 'classroom');
+                $technologiesMissing  = $technologiesEmpty && !$isClassroomDelivery;
                 ?>
-            <div class="card border-0 bg-body-tertiary mb-3" data-pf-anchor="course-key-details">
-                <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 small">
+            <div class="row row-cols-1 row-cols-md-2 g-2 mb-3" data-pf-anchor="course-key-details">
 
-                    <!-- Registration Platform -->
-                    <span class="d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-hdd-network text-primary-emphasis" aria-hidden="true"></i>
-                        <span class="text-body-secondary">Registration</span>
-                        <?php if ($platformDisplay) : ?>
-                            <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
-                        <?php else : ?>
-                            <span class="fw-semibold text-warning-emphasis">Not set</span>
-                        <?php endif; ?>
-                    </span>
-
-                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
-
-                    <!-- Delivery Method -->
-                    <span class="d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-easel text-primary-emphasis" aria-hidden="true"></i>
-                        <span class="text-body-secondary">Delivery</span>
-                        <?php if (!empty($course['delivery_method_name'])) : ?>
-                            <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['delivery_method_name']) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($course['delivery_method_name']) ?></a>
-                        <?php else : ?>
-                            <span class="fw-semibold text-warning-emphasis">Not set</span>
-                        <?php endif; ?>
-                    </span>
-
-                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
-
-                    <!-- Completion Model -->
-                    <span class="d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-mortarboard text-primary-emphasis" aria-hidden="true"></i>
-                        <span class="text-body-secondary">Completion</span>
-                        <?php if ($courseModel) : ?>
-                            <span class="badge <?= htmlspecialchars($courseModel['badge_class'] ?: 'bg-secondary-subtle') ?>"<?= !empty($courseModel['description']) ? ' title="' . htmlspecialchars($courseModel['description']) . '"' : '' ?>><?= htmlspecialchars($courseModel['name']) ?></span>
-                            <?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
-                        <?php else : ?>
-                            <span class="fw-semibold text-warning-emphasis">Not set</span>
-                        <?php endif; ?>
-                    </span>
-
-                    <i class="bi bi-chevron-right text-body-tertiary" aria-hidden="true"></i>
-
-                    <!-- Course Technologies -->
-                    <span class="d-inline-flex flex-wrap align-items-center gap-1">
-                        <i class="bi bi-tools text-primary-emphasis" aria-hidden="true"></i>
-                        <span class="text-body-secondary">Technologies</span>
-                        <?php if (!empty($courseTechnologies)) : ?>
-                            <?php foreach ($courseTechnologies as $tech) : ?>
-                                <span class="badge <?= htmlspecialchars($tech['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($tech['name']) ?></span>
-                            <?php endforeach; ?>
-                        <?php else : ?>
-                            <span class="text-body-tertiary">&mdash;</span>
-                        <?php endif; ?>
-                    </span>
-
+                <!-- Registration Platform -->
+                <div class="col">
+                    <div class="card h-100 <?= $registrationMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $registrationMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
+                                    <i class="bi bi-hdd-network" aria-hidden="true"></i>Registration
+                                </span>
+                                <?php if ($registrationMissing) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                            </div>
+                            <?php if (!$registrationMissing) : ?>
+                                <div class="fw-semibold mb-1">
+                                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
+                                </div>
+                                <?php if (!empty($course['platform_description'])) : ?>
+                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['platform_description']) ?></div>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
+                                <div class="small text-warning-emphasis mb-0">No registration platform recorded.</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </div>
+
+                <!-- Delivery Method -->
+                <div class="col">
+                    <div class="card h-100 <?= $deliveryMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $deliveryMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
+                                    <i class="bi bi-easel" aria-hidden="true"></i>Delivery
+                                </span>
+                                <?php if ($deliveryMissing) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                            </div>
+                            <?php if (!$deliveryMissing) : ?>
+                                <div class="fw-semibold mb-1">
+                                    <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['delivery_method_name']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['delivery_method_name']) ?></a>
+                                </div>
+                                <?php if (!empty($course['delivery_method_description'])) : ?>
+                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['delivery_method_description']) ?></div>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
+                                <div class="small text-warning-emphasis mb-0">No delivery method recorded.</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Completion Model -->
+                <div class="col">
+                    <div class="card h-100 <?= $completionUndefined ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
+                                    <i class="bi bi-mortarboard" aria-hidden="true"></i>Completion<?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
+                                </span>
+                                <?php if ($completionUndefined) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                            </div>
+                            <?php if ($courseModel) : ?>
+                                <div class="mb-1">
+                                    <span class="badge <?= htmlspecialchars($courseModel['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($courseModel['name']) ?></span>
+                                </div>
+                                <?php if (!empty($courseModel['description'])) : ?>
+                                    <div class="small mb-0 <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>"><?= htmlspecialchars($courseModel['description']) ?></div>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
+                                <div class="small text-warning-emphasis mb-0">No completion model recorded.</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Course Technologies -->
+                <div class="col">
+                    <div class="card h-100 <?= $technologiesMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $technologiesMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
+                                    <i class="bi bi-tools" aria-hidden="true"></i>Technologies
+                                </span>
+                                <?php if ($technologiesMissing) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                            </div>
+                            <?php if (!$technologiesEmpty) : ?>
+                                <?php $lastTechKey = array_key_last($courseTechnologies); ?>
+                                <?php foreach ($courseTechnologies as $techKey => $tech) : ?>
+                                    <div class="<?= $techKey === $lastTechKey ? 'mb-0' : 'mb-2' ?>">
+                                        <span class="badge <?= htmlspecialchars($tech['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($tech['name']) ?></span>
+                                        <?php if (!empty($tech['description'])) : ?>
+                                            <div class="text-body-secondary small mt-1"><?= htmlspecialchars($tech['description']) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php elseif ($technologiesMissing) : ?>
+                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
+                                <div class="small text-warning-emphasis mb-0">No course technologies recorded.</div>
+                            <?php else : ?>
+                                <div class="fw-semibold text-body-tertiary mb-1">&mdash;</div>
+                                <div class="small text-body-secondary mb-0">Not typically used for classroom delivery.</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
             <div class="row">
