@@ -73,10 +73,6 @@ if (isset($_GET['edit'])) {
     $editItem = $svc['get']($db, (int)$_GET['edit']);
 }
 
-$badgeOptions = [
-    'bg-secondary-subtle', 'bg-primary-subtle', 'bg-info-subtle', 'bg-success-subtle',
-    'bg-warning-subtle', 'bg-danger-subtle', 'bg-body-secondary',
-];
 $flagFields = [
     'is_public' => 'Public (no auth / served from the public site)',
     'enables_enrollment' => 'Enrollment',
@@ -89,7 +85,7 @@ $page_title = 'Taxonomy: ' . $config['label'];
 include __DIR__ . '/header.php';
 
 /** Render the create/edit form fields (shared by add + edit). */
-$renderForm = static function (?array $item, bool $isRich, array $badgeOptions, array $flagFields): void {
+$renderForm = static function (?array $item, bool $isRich, array $flagFields): void {
     $v = static fn(string $k, $default = '') => htmlspecialchars((string)($item[$k] ?? $default));
     $checked = static fn(string $k, int $default = 0) => (int)($item[$k] ?? $default) === 1 ? 'checked' : '';
     $isLocked = !empty($item['_locked']);
@@ -115,18 +111,9 @@ $renderForm = static function (?array $item, bool $isRich, array $badgeOptions, 
         <label for="description" class="form-label">Description</label>
         <textarea class="form-control" id="description" name="description" rows="2"><?= $v('description') ?></textarea>
     </div>
+    <?php if ($isRich) : ?>
     <div class="row">
-        <div class="col-md-4 mb-3">
-            <label for="badge_class" class="form-label">Badge style</label>
-            <select class="form-select" id="badge_class" name="badge_class">
-                <option value="">— none —</option>
-                <?php foreach ($badgeOptions as $bo) : ?>
-                    <option value="<?= $bo ?>" <?= ($item['badge_class'] ?? '') === $bo ? 'selected' : '' ?>><?= $bo ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <?php if ($isRich) : ?>
-        <div class="col-md-4 mb-3">
+        <div class="col-md-6 mb-3">
             <label for="default_completion_mode" class="form-label">Default completion mode</label>
             <select class="form-select" id="default_completion_mode" name="default_completion_mode">
                 <?php foreach (['' => '— none —', 'content' => 'Content', 'attendance' => 'Attendance', 'hybrid' => 'Hybrid'] as $val => $lbl) : ?>
@@ -134,7 +121,7 @@ $renderForm = static function (?array $item, bool $isRich, array $badgeOptions, 
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="col-md-4 mb-3">
+        <div class="col-md-6 mb-3">
             <label for="default_publish_target" class="form-label">Default publish target</label>
             <select class="form-select" id="default_publish_target" name="default_publish_target">
                 <?php foreach (['' => '— none —', 'private' => 'Private (IDIR-gated)', 'public' => 'Public'] as $val => $lbl) : ?>
@@ -142,8 +129,8 @@ $renderForm = static function (?array $item, bool $isRich, array $badgeOptions, 
                 <?php endforeach; ?>
             </select>
         </div>
-        <?php endif; ?>
     </div>
+    <?php endif; ?>
     <?php if ($isRich) : ?>
     <div class="row">
         <div class="col-md-8 mb-3">
@@ -232,7 +219,7 @@ $renderForm = static function (?array $item, bool $isRich, array $badgeOptions, 
                         if ($formItem) {
                             $formItem['_locked'] = ($usage[(int)$editItem['id']] ?? 0) > 0;
                         }
-                        $renderForm($formItem, $isRich, $badgeOptions, $flagFields);
+                        $renderForm($formItem, $isRich, $flagFields);
                         ?>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary"><?= $editItem ? 'Update' : 'Add' ?></button>
@@ -267,7 +254,7 @@ $renderForm = static function (?array $item, bool $isRich, array $badgeOptions, 
                                     $count = $usage[(int)$m['id']] ?? 0; ?>
                                 <tr>
                                     <td>
-                                        <span class="badge <?= htmlspecialchars($m['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($m['name']) ?></span>
+                                        <span class="fw-semibold"><?= htmlspecialchars($m['name']) ?></span>
                                         <?php if (!empty($m['description'])) : ?>
                                             <div class="small text-body-secondary mt-1"><?= htmlspecialchars($m['description']) ?></div>
                                         <?php endif; ?>

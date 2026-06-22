@@ -118,6 +118,11 @@ history and closed PRs.
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
+- **Completion model, hosting platform, and course technology now display as plain
+  text, not badges.** These three taxonomies render as plain text wherever they appear
+  (the course page's Key Details, the sidebar Hosting line, and the course-request
+  wizard), matching how the registration-platform and delivery-method taxonomies read.
+  The **Badge style** option has been removed from the taxonomy editor for all three.
 - **"Include in HUB" is now read-only for every PSA Learning System course.** In the
   course editor's LearningHUB panel, the **Include in HUB** checkbox is shown but
   disabled for any PSALS course — previously only once it had an ELM Course ID — with

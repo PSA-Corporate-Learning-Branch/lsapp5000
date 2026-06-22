@@ -178,7 +178,6 @@ function saveHostingPlatform(PDO $db, array $data, ?int $id): array
         ':slug' => hostingPlatformSlugify((string)($data['slug'] ?? '') ?: (string)($data['name'] ?? '')),
         ':name' => sanitizeText((string)($data['name'] ?? '')),
         ':description' => sanitizeText((string)($data['description'] ?? '')) ?: null,
-        ':badge_class' => trim((string)($data['badge_class'] ?? '')) ?: null,
         ':display_order' => (int)($data['display_order'] ?? 0),
         ':is_active' => !empty($data['is_active']) ? 1 : 0,
     ];
@@ -188,7 +187,7 @@ function saveHostingPlatform(PDO $db, array $data, ?int $id): array
             $params[':id'] = $id;
             $stmt = $db->prepare("
                 UPDATE hosting_platforms SET
-                    slug = :slug, name = :name, description = :description, badge_class = :badge_class,
+                    slug = :slug, name = :name, description = :description,
                     display_order = :display_order, is_active = :is_active,
                     updated_at = datetime('now', 'localtime')
                 WHERE id = :id
@@ -198,8 +197,8 @@ function saveHostingPlatform(PDO $db, array $data, ?int $id): array
         }
 
         $stmt = $db->prepare("
-            INSERT INTO hosting_platforms (slug, name, description, badge_class, display_order, is_active)
-            VALUES (:slug, :name, :description, :badge_class, :display_order, :is_active)
+            INSERT INTO hosting_platforms (slug, name, description, display_order, is_active)
+            VALUES (:slug, :name, :description, :display_order, :is_active)
         ");
         $stmt->execute($params);
         return ['message' => 'Hosting platform created.', 'type' => 'success', 'id' => (int)$db->lastInsertId()];

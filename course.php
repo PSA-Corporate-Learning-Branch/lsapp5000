@@ -1037,9 +1037,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if (!empty($courseHostingPlatforms)) : ?>
             <div class="p-2 bg-body-secondary rounded mb-2 d-flex flex-wrap align-items-center gap-1" data-pf-anchor="course-hosting-platform">
                 <span class="text-body-secondary small me-1"><i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>Hosting</span>
-                <?php foreach ($courseHostingPlatforms as $hp) : ?>
-                    <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
-                <?php endforeach; ?>
+                <span class="fw-semibold small"><?= htmlspecialchars(implode(', ', array_column($courseHostingPlatforms, 'name'))) ?></span>
             </div>
             <?php endif; ?>
 
@@ -1662,9 +1660,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?php if ($completionUndefined) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
                             </div>
                             <?php if ($courseModel) : ?>
-                                <div class="mb-1">
-                                    <span class="badge <?= htmlspecialchars($courseModel['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($courseModel['name']) ?></span>
-                                </div>
+                                <div class="fw-semibold mb-1 <?= $completionUndefined ? 'text-warning-emphasis' : '' ?>"><?= htmlspecialchars($courseModel['name']) ?></div>
                                 <?php if (!empty($courseModel['description'])) : ?>
                                     <div class="small mb-0 <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>"><?= htmlspecialchars($courseModel['description']) ?></div>
                                 <?php endif; ?>
@@ -1690,9 +1686,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?php $lastTechKey = array_key_last($courseTechnologies); ?>
                                 <?php foreach ($courseTechnologies as $techKey => $tech) : ?>
                                     <div class="<?= $techKey === $lastTechKey ? 'mb-0' : 'mb-2' ?>">
-                                        <span class="badge <?= htmlspecialchars($tech['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($tech['name']) ?></span>
+                                        <div class="fw-semibold"><?= htmlspecialchars($tech['name']) ?></div>
                                         <?php if (!empty($tech['description'])) : ?>
-                                            <div class="text-body-secondary small mt-1"><?= htmlspecialchars($tech['description']) ?></div>
+                                            <div class="text-body-secondary small"><?= htmlspecialchars($tech['description']) ?></div>
                                         <?php endif; ?>
                                     </div>
                                 <?php endforeach; ?>
