@@ -3,8 +3,8 @@
 /**
  * Curriculum Dashboard Service
  *
- * Read-only data providers for the Curriculum Manager dashboard
- * (curriculum-manager.php). Every function takes a PDO connection and returns
+ * Read-only data providers for the Catalog Manager dashboard
+ * (catalog-manager.php). Every function takes a PDO connection and returns
  * plain arrays for the page to render — no output, no redirects, no writes.
  *
  * The dashboard surfaces catalog gaps and curation work: courses missing
@@ -74,67 +74,101 @@ function cmDashboardStats(PDO $db): array
 }
 
 /**
- * Active courses missing one or more taxonomy terms (topic, audience, delivery
- * method, or platform). Each row carries per-term missing flags plus a count.
+ * Canonical taxonomy dimensions surfaced on the catalog-gaps coverage, in display
+ * order. Each carries SQL fragments aliased to `c` (the courses table):
+ *   - missing:  true when the term is absent on the course.
+ *   - expected: true when the term is expected on this course. Always true for the
+ *     core dimensions; the optional ones are context-dependent —
+ *       · course technology is expected unless the course is classroom-delivered
+ *         (matches the neutral state on the course page's Key Details);
+ *       · hosting platform is expected only for courses that have hosted content
+ *         (a repo, a legacy content folder, or a live path).
+ *
+ * Fragments are static (no user input), so they are safe to interpolate into the
+ * coverage / drill-down queries below.
+ *
+ * @return list<array{key: string, label: string, optional: bool, missing: string, expected: string}>
+ */
+function cmTaxonomyDimensions(): array
+{
+    $noTech = "NOT EXISTS (SELECT 1 FROM courses_course_technologies j WHERE j.course_id = c.course_id)";
+    $noHosting = "NOT EXISTS (SELECT 1 FROM courses_hosting_platforms j WHERE j.course_id = c.course_id)";
+    $techExpected = "EXISTS (SELECT 1 FROM delivery_methods dm WHERE dm.id = c.delivery_method_id AND dm.slug <> 'classroom')";
+    $hostingExpected = "(COALESCE(c.repository_url, '') <> '' OR COALESCE(c.legacy_content_folder, '') <> '' OR COALESCE(c.path_live, '') <> '')";
+
+    return [
+        ['key' => 'topic',      'label' => 'Topic',                 'optional' => false, 'missing' => 'c.topic_id IS NULL',           'expected' => '1'],
+        ['key' => 'audience',   'label' => 'Audience',              'optional' => false, 'missing' => 'c.audience_id IS NULL',        'expected' => '1'],
+        ['key' => 'delivery',   'label' => 'Delivery method',       'optional' => false, 'missing' => 'c.delivery_method_id IS NULL', 'expected' => '1'],
+        ['key' => 'platform',   'label' => 'Registration platform', 'optional' => false, 'missing' => "c.platform IS NULL OR c.platform = ''", 'expected' => '1'],
+        ['key' => 'completion', 'label' => 'Completion model',      'optional' => false, 'missing' => "c.completion_model IS NULL OR c.completion_model = '' OR c.completion_model = 'undefined'", 'expected' => '1'],
+        ['key' => 'hosting',    'label' => 'Hosting platform',      'optional' => true,  'missing' => $noHosting, 'expected' => $hostingExpected],
+        ['key' => 'technology', 'label' => 'Course technology',     'optional' => true,  'missing' => $noTech,    'expected' => $techExpected],
+    ];
+}
+
+/**
+ * Coverage summary across every taxonomy dimension for active courses: how many
+ * *applicable* courses are missing each term. "Applicable" = active courses where
+ * the term is expected (all of them for core dimensions; the context-dependent
+ * subset for the optional ones — see cmTaxonomyDimensions()).
+ *
+ * @return list<array{key: string, label: string, optional: bool, missing: int, applicable: int}>
+ */
+function cmTaxonomyCoverage(PDO $db): array
+{
+    $out = [];
+    foreach (cmTaxonomyDimensions() as $dim) {
+        $applicable = (int)$db->query(
+            "SELECT COUNT(*) FROM courses c WHERE c.status = 'Active' AND ({$dim['expected']})"
+        )->fetchColumn();
+        $missing = (int)$db->query(
+            "SELECT COUNT(*) FROM courses c
+             WHERE c.status = 'Active' AND ({$dim['expected']}) AND ({$dim['missing']})"
+        )->fetchColumn();
+        $out[] = [
+            'key' => $dim['key'],
+            'label' => $dim['label'],
+            'optional' => $dim['optional'],
+            'missing' => $missing,
+            'applicable' => $applicable,
+        ];
+    }
+
+    return $out;
+}
+
+/**
+ * Active courses missing a single taxonomy term, for the drill-down list. $term is a
+ * dimension key from cmTaxonomyDimensions(); an unknown key returns []. Respects the
+ * same "expected" rules as the coverage summary.
  *
  * @return list<array<string, mixed>>
  */
-function cmCoursesMissingTaxonomy(PDO $db, int $limit = 50): array
+function cmCoursesMissingTaxonomyTerm(PDO $db, string $term, int $limit = 100): array
 {
+    $dim = null;
+    foreach (cmTaxonomyDimensions() as $d) {
+        if ($d['key'] === $term) {
+            $dim = $d;
+            break;
+        }
+    }
+    if ($dim === null) {
+        return [];
+    }
+
     $stmt = $db->prepare(
-        "SELECT c.course_id, c.course_name, c.status,
-                CASE WHEN c.topic_id IS NULL THEN 1 ELSE 0 END AS missing_topic,
-                CASE WHEN c.audience_id IS NULL THEN 1 ELSE 0 END AS missing_audience,
-                CASE WHEN c.delivery_method_id IS NULL THEN 1 ELSE 0 END AS missing_delivery,
-                CASE WHEN c.platform IS NULL OR c.platform = '' THEN 1 ELSE 0 END AS missing_platform
+        "SELECT c.course_id, c.course_name, c.status
          FROM courses c
-         WHERE c.status = 'Active'
-           AND (c.topic_id IS NULL OR c.audience_id IS NULL OR c.delivery_method_id IS NULL
-                OR c.platform IS NULL OR c.platform = '')
+         WHERE c.status = 'Active' AND ({$dim['expected']}) AND ({$dim['missing']})
          ORDER BY c.course_name COLLATE NOCASE
          LIMIT :limit"
     );
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
     $stmt->execute();
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    foreach ($rows as &$row) {
-        $row['missing_count'] = (int)$row['missing_topic'] + (int)$row['missing_audience']
-            + (int)$row['missing_delivery'] + (int)$row['missing_platform'];
-    }
-    unset($row);
-
-    return $rows;
-}
-
-/**
- * Per-term counts of active courses missing each taxonomy dimension, plus the
- * number missing at least one. Feeds the coverage breakdown bars.
- *
- * @return array{topic: int, audience: int, delivery: int, platform: int, any: int, total: int}
- */
-function cmTaxonomyCoverageCounts(PDO $db): array
-{
-    $row = $db->query(
-        "SELECT
-            SUM(CASE WHEN topic_id IS NULL THEN 1 ELSE 0 END) AS topic,
-            SUM(CASE WHEN audience_id IS NULL THEN 1 ELSE 0 END) AS audience,
-            SUM(CASE WHEN delivery_method_id IS NULL THEN 1 ELSE 0 END) AS delivery,
-            SUM(CASE WHEN platform IS NULL OR platform = '' THEN 1 ELSE 0 END) AS platform,
-            SUM(CASE WHEN topic_id IS NULL OR audience_id IS NULL OR delivery_method_id IS NULL
-                          OR platform IS NULL OR platform = '' THEN 1 ELSE 0 END) AS any,
-            COUNT(*) AS total
-         FROM courses WHERE status = 'Active'"
-    )->fetch(PDO::FETCH_ASSOC) ?: [];
-
-    return [
-        'topic' => (int)($row['topic'] ?? 0),
-        'audience' => (int)($row['audience'] ?? 0),
-        'delivery' => (int)($row['delivery'] ?? 0),
-        'platform' => (int)($row['platform'] ?? 0),
-        'any' => (int)($row['any'] ?? 0),
-        'total' => (int)($row['total'] ?? 0),
-    ];
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**

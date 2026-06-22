@@ -44,7 +44,7 @@ class CourseRolesPartnerScopeTest extends TestCase
     public function testCurriculumCatalogLimitsMissingStewardsToCorporateCourses(): void
     {
         $html = $this->renderPage(
-            'curriculum-manager.php',
+            'catalog-manager.php',
             ['section' => 'catalog'],
             [],
             ['REMOTE_USER' => 'IDIR\\TEST002']
