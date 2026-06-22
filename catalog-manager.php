@@ -130,8 +130,6 @@ switch ($activeSection) {
         break;
 }
 
-require_once 'includes/header.php';
-
 // --- Render helpers ---------------------------------------------------------
 $h         = fn ($s): string => htmlspecialchars((string)($s ?? ''), ENT_QUOTES);
 $courseUrl = fn (string $id): string => $base . '/course.php?id=' . urlencode($id);
@@ -159,6 +157,97 @@ $progressColor = fn (string $p): string => match ($p) {
     'Closed'           => 'success',
     default            => 'secondary',
 };
+
+// Taxonomy coverage content — a left-hand list of taxonomies that drives the
+// right-hand course list. Wrapped in #taxonomy-content so an htmx drill-down can
+// swap the whole block (keeping the selected item highlighted) in place. Shared by
+// the full page and the htmx fragment so the two render identically.
+$renderTaxonomyContent = function () use ($taxCoverage, $selectedTax, $selectedTaxLabel, $taxDrillCourses, $h, $editUrl): void {
+    ?>
+    <div id="taxonomy-content" class="row g-4 mb-5">
+
+        <!-- Left: the list of taxonomies -->
+        <div class="col-md-5 col-lg-4" id="taxonomy-coverage">
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi bi-tags-fill me-1 text-warning-emphasis" aria-hidden="true"></i>Taxonomy coverage
+                    <div class="small fw-normal text-body-secondary mt-1">Active courses missing each term</div>
+                </div>
+                <?php if (empty($taxCoverage)) : ?>
+                <div class="card-body">
+                    <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active course is fully tagged.</p>
+                </div>
+                <?php else : ?>
+                <div class="list-group list-group-flush">
+                    <?php foreach ($taxCoverage as $dim) :
+                        $applicable = max(1, (int)$dim['applicable']);
+                        $pct = round(((int)$dim['missing'] / $applicable) * 100);
+                        $isSel = ($selectedTax === $dim['key']);
+                        ?>
+                    <a class="list-group-item list-group-item-action <?= $isSel ? 'active' : '' ?>"
+                       href="?section=catalog&amp;gap=taxonomy&amp;tax=<?= $h($dim['key']) ?>"
+                       hx-get="?section=catalog&amp;gap=taxonomy&amp;tax=<?= $h($dim['key']) ?>"
+                       hx-target="#taxonomy-content" hx-swap="outerHTML" hx-push-url="true"
+                        <?= $isSel ? 'aria-current="true"' : '' ?>>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold"><?= $h($dim['label']) ?><?php if ($dim['optional']) :
+                                ?> <span class="badge bg-secondary-subtle text-body-secondary fw-normal" title="Only counts courses where this term is expected">optional</span><?php
+                                                      endif; ?></span>
+                            <span class="small text-nowrap ms-2"><?= (int)$dim['missing'] ?> / <?= (int)$dim['applicable'] ?></span>
+                        </div>
+                        <div class="progress mt-1" role="progressbar" aria-label="<?= $h($dim['label']) ?> missing" aria-valuenow="<?= (int)$dim['missing'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$dim['applicable'] ?>" style="height: .4rem;">
+                            <div class="progress-bar <?= (int)$dim['missing'] ? 'bg-warning' : 'bg-success' ?>" style="width: <?= $pct ?>%"></div>
+                        </div>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Right: courses missing the selected taxonomy term -->
+        <div class="col-md-7 col-lg-8">
+            <?php if ($selectedTaxLabel !== null) : ?>
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>Courses missing <strong><?= $h($selectedTaxLabel) ?></strong>
+                    <span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= count($taxDrillCourses) ?></span>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($taxDrillCourses)) : ?>
+                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>No active courses are missing this term.</p>
+                    <?php else : ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($taxDrillCourses as $c) : ?>
+                        <a href="<?= $h($editUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 text-truncate"><?= $h($c['course_name'] ?: $c['course_id']) ?></a>
+                        <?php endforeach; ?>
+                        <?php if (count($taxDrillCourses) >= 200) : ?>
+                        <div class="list-group-item px-0 small text-body-secondary border-0">Showing the first 200 &mdash; fix these and refresh for more.</div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php else : ?>
+            <div class="card h-100 border-0 bg-body-tertiary">
+                <div class="card-body d-flex align-items-center text-body-secondary">
+                    <i class="bi bi-arrow-left-circle me-2 fs-5" aria-hidden="true"></i>Select a taxonomy on the left to list the active courses missing it.
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+};
+
+// htmx: a taxonomy drill-down returns just the #taxonomy-content block, swapped in
+// place — no full reload, no fragment jump. The plain href is the no-JS fallback.
+if (!empty($_SERVER['HTTP_HX_REQUEST']) && $activeSection === 'catalog' && isset($_GET['tax'])) {
+    $renderTaxonomyContent();
+    exit;
+}
+
+require_once 'includes/header.php';
 
 /** KPI tiles: [label, value, icon, url, tone]. */
 $kpis = [
@@ -271,84 +360,7 @@ $sectionCounts = [
     </ul>
 
         <?php if ($gapTab === 'taxonomy') : ?>
-    <div class="row g-4 mb-5">
-
-        <!-- Taxonomy coverage: compact summary across every dimension -->
-        <div class="col-12" id="taxonomy-coverage">
-            <div class="card">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <span><i class="bi bi-tags-fill me-1 text-warning-emphasis" aria-hidden="true"></i>Taxonomy coverage</span>
-                    <span class="small text-body-secondary">Active courses missing each term &mdash; pick one to work through</span>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($taxCoverage)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Every active course is fully tagged.</p>
-                    <?php else : ?>
-                    <div class="row g-2">
-                        <?php foreach ($taxCoverage as $dim) :
-                            $applicable = max(1, (int)$dim['applicable']);
-                            $pct = round(((int)$dim['missing'] / $applicable) * 100);
-                            $isSel = ($selectedTax === $dim['key']);
-                            ?>
-                        <div class="col-md-6 col-xl-4">
-                            <a href="?section=catalog&amp;tax=<?= $h($dim['key']) ?>#taxonomy-drill"
-                               class="d-block text-decoration-none p-2 rounded border <?= $isSel ? 'border-primary bg-primary-subtle' : '' ?>"
-                               <?= $isSel ? 'aria-current="true"' : '' ?>>
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-semibold text-body"><?= $h($dim['label']) ?><?php if ($dim['optional']) :
-                                        ?> <span class="badge bg-secondary-subtle text-body-secondary fw-normal" title="Only counts courses where this term is expected">optional</span><?php
-                                                                        endif; ?></span>
-                                    <span class="text-body-emphasis"><?= (int)$dim['missing'] ?><span class="text-body-secondary small"> / <?= (int)$dim['applicable'] ?></span></span>
-                                </div>
-                                <div class="progress" role="progressbar"
-                                     aria-label="<?= $h($dim['label']) ?> missing"
-                                     aria-valuenow="<?= (int)$dim['missing'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$dim['applicable'] ?>"
-                                     style="height: .4rem;">
-                                    <div class="progress-bar <?= (int)$dim['missing'] ? 'bg-warning' : 'bg-success' ?>" style="width: <?= $pct ?>%"></div>
-                                </div>
-                            </a>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- Drill-down: courses missing the selected term, one taxonomy at a time -->
-        <div class="col-12" id="taxonomy-drill">
-            <?php if ($selectedTaxLabel !== null) : ?>
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>Courses missing <strong><?= $h($selectedTaxLabel) ?></strong>
-                        <span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= count($taxDrillCourses) ?></span>
-                    </span>
-                    <a href="?section=catalog#taxonomy-coverage" class="small text-decoration-none"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Clear</a>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($taxDrillCourses)) : ?>
-                        <p class="text-success-emphasis mb-0"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>No active courses are missing this term.</p>
-                    <?php else : ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($taxDrillCourses as $c) : ?>
-                        <a href="<?= $h($editUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 text-truncate"><?= $h($c['course_name'] ?: $c['course_id']) ?></a>
-                        <?php endforeach; ?>
-                        <?php if (count($taxDrillCourses) >= 200) : ?>
-                        <div class="list-group-item px-0 small text-body-secondary border-0">Showing the first 200 &mdash; fix these and refresh for more.</div>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-            <?php else : ?>
-            <div class="card border-0 bg-body-tertiary">
-                <div class="card-body text-body-secondary small py-2">
-                    <i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>Select a taxonomy above to list the active courses missing it.
-                </div>
-            </div>
-            <?php endif; ?>
-        </div>
-    </div>
+            <?php $renderTaxonomyContent(); ?>
         <?php else : ?>
     <div class="row g-4 mb-5">
 
