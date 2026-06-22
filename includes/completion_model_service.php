@@ -161,7 +161,6 @@ function saveCompletionModel(PDO $db, array $data, ?int $id): array
         ':slug' => completionModelSlugify((string)($data['slug'] ?? '') ?: (string)($data['name'] ?? '')),
         ':name' => sanitizeText((string)($data['name'] ?? '')),
         ':description' => sanitizeText((string)($data['description'] ?? '')) ?: null,
-        ':badge_class' => trim((string)($data['badge_class'] ?? '')) ?: null,
         ':display_order' => (int)($data['display_order'] ?? 0),
         ':is_active' => !empty($data['is_active']) ? 1 : 0,
         ':is_public' => !empty($data['is_public']) ? 1 : 0,
@@ -183,7 +182,7 @@ function saveCompletionModel(PDO $db, array $data, ?int $id): array
             $params[':id'] = $id;
             $stmt = $db->prepare("
                 UPDATE completion_models SET
-                    slug = :slug, name = :name, description = :description, badge_class = :badge_class,
+                    slug = :slug, name = :name, description = :description,
                     display_order = :display_order, is_active = :is_active, is_public = :is_public,
                     enables_enrollment = :enables_enrollment, enables_completion_tracking = :enables_completion_tracking,
                     enables_cohorts = :enables_cohorts, default_completion_mode = :default_completion_mode,
@@ -197,11 +196,11 @@ function saveCompletionModel(PDO $db, array $data, ?int $id): array
 
         $stmt = $db->prepare("
             INSERT INTO completion_models
-                (slug, name, description, badge_class, display_order, is_active, is_public,
+                (slug, name, description, display_order, is_active, is_public,
                  enables_enrollment, enables_completion_tracking, enables_cohorts,
                  default_completion_mode, default_publish_target, repo_template)
             VALUES
-                (:slug, :name, :description, :badge_class, :display_order, :is_active, :is_public,
+                (:slug, :name, :description, :display_order, :is_active, :is_public,
                  :enables_enrollment, :enables_completion_tracking, :enables_cohorts,
                  :default_completion_mode, :default_publish_target, :repo_template)
         ");

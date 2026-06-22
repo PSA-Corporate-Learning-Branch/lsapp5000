@@ -236,6 +236,11 @@ include 'includes/header.php';
                 <?php
                 $isElmCourse = $courseId && ($course['platform'] ?? '') === 'PSA Learning System' && !empty($course['elm_course_id']);
                 $elmLock = $isElmCourse ? ' disabled' : '';
+                // "Include in HUB" is decided by the ELM sync for *any* PSA Learning System
+                // course — whether or not it has synced yet / has an ELM Course ID — so the
+                // checkbox is shown but disabled for PSALS. Distinct from $isElmCourse, which
+                // also locks ELM-owned content fields and requires an actually-synced course.
+                $hubManagedBySync = ($course['platform'] ?? '') === 'PSA Learning System';
                 ?>
 
                 <?php if ($isElmCourse) : ?>
@@ -425,15 +430,15 @@ include 'includes/header.php';
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">LearningHUB</h2>
 
                 <div class="form-check mb-3">
-                    <?php if ($isElmCourse) : ?>
+                    <?php if ($hubManagedBySync) : ?>
                         <input type="hidden" name="hub_include" value="<?= (int)($course['hub_published'] ?? 0) === 1 ? '1' : '0' ?>" form="course-form">
                     <?php endif; ?>
-                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" value="1" form="course-form"
-                           <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $elmLock ?>>
+                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $hubManagedBySync ? '' : 'hub_include' ?>" value="1" form="course-form"
+                           <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $hubManagedBySync ? ' disabled' : '' ?>>
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
-                <?php if ($isElmCourse) : ?>
-                    <div class="form-text small mb-3">Locked because this is a PSA Learning System (ELM) course &mdash; the ELM sync controls whether it appears on the HUB. To remove it, make any active classes for this course inactive, or close it <strong>in ELM.</strong></div>
+                <?php if ($hubManagedBySync) : ?>
+                    <div class="form-text small mb-3">Because this is a <strong>PSA Learning System</strong> course, whether it appears on the HUB is handled by the ELM sync &mdash; you can&rsquo;t set it here. The sync includes it while it&rsquo;s in the ELM feed and drops it when it leaves (unless <strong>Persist on HUB</strong> is set below).</div>
                 <?php endif; ?>
                 <!-- URL Slug: auto-generated, not user-editable -->
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['course_name_slug'] ?? '') ?>" form="course-form">
@@ -608,21 +613,30 @@ include 'includes/header.php';
                                     // hidden inputs (so saving doesn't wipe them) and the fields are hidden.
                                     // On an ACTIVE PSALS course both are effectively required — the Item Code
                                     // drives the sync/feed, the Course ID (LM_CI_ID) builds the registration
-                                    // link — so highlight whichever is missing.
+                                    // link — so highlight whichever is missing. The Course ID is normally
+                                    // backfilled by the sync from the Item Code, so a missing Course ID is only
+                                    // *broken* (danger) once a sync has run since the course went Active; before
+                                    // that it is merely *pending* (warning). Same verdict as course.php.
                                     $isPsals = (($course['platform'] ?? '') === 'PSA Learning System');
                                     $psalsActive = $isPsals && (($course['status'] ?? '') === 'Active');
                                     $itemCodeMissing = $psalsActive && empty($course['item_code']);
                                     $courseIdMissing = $psalsActive && empty($course['elm_course_id']);
+                                    $psalsAlert = $psalsActive ? psalsElmIdentifierAlert($db, $course) : ['level' => null, 'reason' => null];
+                                    // Course-ID field states: broken (synced, still empty), pending (no sync
+                                    // yet), or 'both' (Item Code also missing — the real blocker). It's danger
+                                    // unless specifically pending its first sync.
+                                    $courseIdBroken = ($psalsAlert['reason'] === 'course_id_broken');
+                                    $courseIdPending = ($psalsAlert['reason'] === 'course_id_pending');
                                     ?>
                                     <div class="row">
                                         <?php if ($isPsals) : ?>
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
                                                 <label for="item_code" class="form-label">ELM Item Code<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
-                                                <input type="text" class="form-control<?= $itemCodeMissing ? ' border-warning border-2' : '' ?>" id="item_code" name="item_code"
+                                                <input type="text" class="form-control<?= $itemCodeMissing ? ' border-danger border-2' : '' ?>" id="item_code" name="item_code"
                                                        value="<?= htmlspecialchars($course['item_code'] ?? '') ?>" aria-describedby="item_code_help">
                                                 <?php if ($itemCodeMissing) : ?>
-                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; an active PSA Learning System course can&rsquo;t sync without an Item Code.</div>
+                                                <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; an active PSA Learning System course can&rsquo;t sync without an Item Code.</div>
                                                 <?php endif; ?>
                                                 <div id="item_code_help" class="form-text small">ELM&rsquo;s <strong>Course Code</strong> (catalog identifier). Drives the PSA Learning System sync and the published HUB feed &mdash; see the <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/data-sync.md') ?>" target="_blank" rel="noopener">data sync guide</a> for the full breakdown.</div>
                                             </div>
@@ -630,10 +644,14 @@ include 'includes/header.php';
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
                                                 <label for="elm_course_id" class="form-label">ELM Course ID<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
-                                                <input type="text" class="form-control<?= $courseIdMissing ? ' border-warning border-2' : '' ?>" id="elm_course_id" name="elm_course_id"
+                                                <input type="text" class="form-control<?= $courseIdMissing ? ($courseIdPending ? ' border-warning border-2' : ' border-danger border-2') : '' ?>" id="elm_course_id" name="elm_course_id"
                                                        value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>" aria-describedby="elm_course_id_help">
-                                                <?php if ($courseIdMissing) : ?>
-                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; the registration link can&rsquo;t be built without it. It&rsquo;s normally filled in by the sync once the course is included on the HUB, so if it&rsquo;s been synced and this is still empty, something is wrong.</div>
+                                                <?php if ($courseIdBroken) : ?>
+                                                <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><strong>Didn&rsquo;t sync.</strong> A course sync has run since this course went Active, but the Course ID is still empty &mdash; the registration link can&rsquo;t be built. Check that the <strong>Item Code</strong> matches the course in ELM.</div>
+                                                <?php elseif ($courseIdPending) : ?>
+                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Not synced yet &mdash; the ELM sync fills this from the Item Code, so running a course sync should bring it in. You can also paste it manually.</div>
+                                                <?php elseif ($courseIdMissing) : ?>
+                                                <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>The registration link can&rsquo;t be built without this. Set the <strong>Item Code</strong> above; the ELM sync backfills the Course ID once the course is matched in the feed.</div>
                                                 <?php endif; ?>
                                                 <div id="elm_course_id_help" class="form-text small">ELM&rsquo;s internal course id (the <code>LM_CI_ID</code> in the course&rsquo;s ELM URL); builds the registration link. To find it, open the course in ELM (Catalog &rarr; Maintain Courses &rarr; Course Details) and copy the <code>LM_CI_ID=</code> value from the address bar.</div>
                                             </div>

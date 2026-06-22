@@ -535,7 +535,7 @@ include 'includes/header.php';
                                                    hx-get="course_request.php?step=2&amp;pf=platform"
                                                    hx-target="#platform-field" hx-swap="outerHTML" hx-include="#platform_id">
                                             <span class="form-check-label fw-semibold">
-                                                <span class="badge <?= htmlspecialchars($cm['badge_class'] ?: 'bg-body-secondary') ?> text-body"><?= htmlspecialchars($cm['name']) ?></span>
+                                                <?= htmlspecialchars($cm['name']) ?>
                                             </span>
                                         </div>
                                         <span class="small text-body-secondary"><?= htmlspecialchars($cm['description'] ?? '') ?></span>

@@ -50,7 +50,7 @@ function validateCourseForm(array $data): array
  * Shared by validateCourseForm() (blocking save) and course.php (danger banner
  * on a course that is already Active but misconfigured).
  *
- * @param array $course Fields: platform, item_code, registration_link, completion_model
+ * @param array<string, mixed> $course Fields: platform, item_code, registration_link, completion_model
  * @return string[] Problem messages (empty = registration config is valid for Active)
  */
 function courseActivationConfigErrors(array $course): array
@@ -81,6 +81,105 @@ function courseActivationConfigErrors(array $course): array
     }
 
     return $problems;
+}
+
+/**
+ * Timestamp the course most recently entered the Active state, from the audit log.
+ *
+ * The courses audit trigger records a field-level diff, so a status transition is
+ * stored as {"status":{"old":..,"new":"Active"}}. We take the LATEST such row so an
+ * Active -> Inactive -> Active course anchors to its current active spell, not an
+ * earlier one. Returns null when no activation transition was ever recorded (e.g. a
+ * legacy course imported already-Active, before audit tracking).
+ */
+function mostRecentCourseActivationAt(PDO $db, string $courseId): ?string
+{
+    if ($courseId === '') {
+        return null;
+    }
+    $stmt = $db->prepare(
+        "SELECT created_at FROM audit_log
+         WHERE entity_type = 'courses' AND entity_id = :id
+           AND json_extract(changes_json, '$.status.new') = 'Active'
+         ORDER BY created_at DESC
+         LIMIT 1"
+    );
+    $stmt->execute([':id' => $courseId]);
+    $at = $stmt->fetchColumn();
+    return $at !== false ? (string)$at : null;
+}
+
+/**
+ * Has the ELM course-catalog sync had a real chance at this course since it last
+ * went Active? True when a COMPLETED, course-type sync run finished on/after the
+ * course's most-recent activation. Enrolment syncs and errored runs do not backfill
+ * the ELM Course ID, so they don't count. A course with no recorded activation is
+ * treated as active "since the epoch", so any completed course sync qualifies.
+ *
+ * @param array<string, mixed> $course
+ */
+function courseHasBeenSyncedSinceActive(PDO $db, array $course): bool
+{
+    $courseId = (string)($course['course_id'] ?? '');
+    $activeSince = mostRecentCourseActivationAt($db, $courseId) ?? '1970-01-01 00:00:00';
+
+    $stmt = $db->prepare(
+        "SELECT 1 FROM sync_runs
+         WHERE sync_type = 'course' AND status = 'completed'
+           AND completed_at IS NOT NULL AND completed_at >= :activeSince
+         LIMIT 1"
+    );
+    $stmt->execute([':activeSince' => $activeSince]);
+    return (bool)$stmt->fetchColumn();
+}
+
+/**
+ * Classify the ELM-identifier readiness of an active PSA Learning System course.
+ *
+ * PSALS courses register through ELM, so an Active one needs both its Item Code
+ * (the sync's primary match key) and its ELM Course ID (the LM_CI_ID that builds the
+ * registration link). The Course ID is normally backfilled by the sync from the Item
+ * Code — so a missing Course ID is only genuinely *broken* once a sync has run since
+ * the course went Active; before that it is merely *pending* (run the sync).
+ *
+ * Shared by course.php (sidebar banner) and course_edit.php (field highlight) so the
+ * danger/warning verdict is identical on both.
+ *
+ * @param array<string, mixed> $course
+ * @return array{level: ?string, reason: ?string}
+ *   level  : null | 'warning' | 'danger'
+ *   reason : null | 'both' | 'item_code' | 'course_id_pending' | 'course_id_broken'
+ */
+function psalsElmIdentifierAlert(PDO $db, array $course): array
+{
+    $none = ['level' => null, 'reason' => null];
+
+    $isPsals = trim((string)($course['platform'] ?? '')) === 'PSA Learning System';
+    $isActive = (string)($course['status'] ?? '') === 'Active';
+    if (!$isPsals || !$isActive) {
+        return $none;
+    }
+
+    $itemCodeMissing = trim((string)($course['item_code'] ?? '')) === '';
+    $courseIdMissing = trim((string)($course['elm_course_id'] ?? '')) === '';
+
+    // Item Code is admin-entered and is the sync's match key — the sync can't help
+    // without it, so a missing Item Code is always a danger.
+    if ($itemCodeMissing && $courseIdMissing) {
+        return ['level' => 'danger', 'reason' => 'both'];
+    }
+    if ($itemCodeMissing) {
+        return ['level' => 'danger', 'reason' => 'item_code'];
+    }
+
+    // Item Code present, Course ID missing: pending until a sync has had its chance.
+    if ($courseIdMissing) {
+        return courseHasBeenSyncedSinceActive($db, $course)
+            ? ['level' => 'danger', 'reason' => 'course_id_broken']
+            : ['level' => 'warning', 'reason' => 'course_id_pending'];
+    }
+
+    return $none;
 }
 
 /**
