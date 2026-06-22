@@ -179,10 +179,11 @@ class CurriculumDashboardServiceTest extends TestCase
         $this->assertSame(1, $cov['platform']['missing']); // GAP1
         $this->assertSame(4, $cov['completion']['missing']); // all default to 'undefined'
 
-        // Optional dimensions only count the courses where the term is expected.
-        $this->assertSame(3, $cov['hosting']['applicable']);    // GOOD1, GAP2, EXT1 have hosted content
+        // Optional dimensions only count non-classroom courses (GOOD1, GAP1, EXT1 are
+        // delivery 1 = blended; GAP2 has no delivery method so it's excluded).
+        $this->assertSame(3, $cov['hosting']['applicable']);
         $this->assertSame(3, $cov['hosting']['missing']);
-        $this->assertSame(3, $cov['technology']['applicable']); // GOOD1, GAP1, EXT1 are non-classroom
+        $this->assertSame(3, $cov['technology']['applicable']);
         $this->assertSame(3, $cov['technology']['missing']);
     }
 
@@ -199,31 +200,25 @@ class CurriculumDashboardServiceTest extends TestCase
 
     public function testOptionalTaxonomyTermsRespectExpectedRules(): void
     {
-        // Classroom course, no technologies -> technology NOT expected -> not flagged.
+        // A classroom course -> neither hosting platform nor course technology is
+        // expected -> not flagged. A non-classroom (eLearning) course -> both are.
         $this->db->exec("INSERT INTO courses (course_id, status, course_name, delivery_method_id) VALUES ('CLASS1', 'Active', 'Classroom Course', 3)");
-        // eLearning course, no technologies -> technology expected -> flagged.
         $this->db->exec("INSERT INTO courses (course_id, status, course_name, delivery_method_id) VALUES ('ONLINE1', 'Active', 'Online Course', 6)");
-        // Hosted content (repo) but no hosting platform -> hosting flagged.
-        $this->db->exec("INSERT INTO courses (course_id, status, course_name, repository_url) VALUES ('HOSTED1', 'Active', 'Hosted Course', 'https://github.com/org/hosted1')");
-        // No hosted content -> hosting NOT expected -> not flagged.
-        $this->db->exec("INSERT INTO courses (course_id, status, course_name) VALUES ('NOHOST1', 'Active', 'No Content Course')");
 
-        $techMissing = array_column(cmCoursesMissingTaxonomyTerm($this->db, 'technology', 200), 'course_id');
-        $this->assertNotContains('CLASS1', $techMissing, 'Classroom course is not flagged for missing technology');
-        $this->assertContains('ONLINE1', $techMissing, 'Online course with no technology is flagged');
+        foreach (['technology', 'hosting'] as $term) {
+            $missing = array_column(cmCoursesMissingTaxonomyTerm($this->db, $term, 500), 'course_id');
+            $this->assertNotContains('CLASS1', $missing, "Classroom course is not flagged for missing $term");
+            $this->assertContains('ONLINE1', $missing, "Non-classroom course with no $term is flagged");
+        }
 
-        $hostMissing = array_column(cmCoursesMissingTaxonomyTerm($this->db, 'hosting', 200), 'course_id');
-        $this->assertContains('HOSTED1', $hostMissing, 'Course with hosted content but no hosting platform is flagged');
-        $this->assertNotContains('NOHOST1', $hostMissing, 'Course with no hosted content is not flagged for hosting');
-
-        // Linking a technology clears the gap.
+        // Linking a technology / hosting platform clears the respective gap.
         $techId = (int)$this->db->query("SELECT id FROM course_technologies LIMIT 1")->fetchColumn();
         $this->db->exec("INSERT INTO courses_course_technologies (course_id, course_technology_id) VALUES ('ONLINE1', {$techId})");
-        $this->assertNotContains(
-            'ONLINE1',
-            array_column(cmCoursesMissingTaxonomyTerm($this->db, 'technology', 200), 'course_id'),
-            'A linked technology removes the course from the gap list'
-        );
+        $this->assertNotContains('ONLINE1', array_column(cmCoursesMissingTaxonomyTerm($this->db, 'technology', 500), 'course_id'));
+
+        $hostId = (int)$this->db->query("SELECT id FROM hosting_platforms LIMIT 1")->fetchColumn();
+        $this->db->exec("INSERT INTO courses_hosting_platforms (course_id, hosting_platform_id) VALUES ('ONLINE1', {$hostId})");
+        $this->assertNotContains('ONLINE1', array_column(cmCoursesMissingTaxonomyTerm($this->db, 'hosting', 500), 'course_id'));
     }
 
     public function testCoursesNeedingReview(): void

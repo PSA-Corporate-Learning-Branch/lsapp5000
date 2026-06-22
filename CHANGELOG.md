@@ -126,8 +126,8 @@ history and closed PRs.
   technology). Each row shows a count and links to a drill-down listing the courses
   missing just that one term, so the page shows a single taxonomy's list at a time
   instead of every badge across hundreds of courses. Hosting platform and course
-  technology are counted only where they're expected (hosting for courses with hosted
-  content; technology for non-classroom courses).
+  technology are counted only where they're expected — both apply to any non-classroom
+  course (a classroom course has no digital content to host or build).
 - **Completion model, hosting platform, and course technology now display as plain
   text, not badges.** These three taxonomies render as plain text wherever they appear
   (the course page's Key Details, the sidebar Hosting line, and the course-request
