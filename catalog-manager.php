@@ -261,8 +261,10 @@ $kpis = [
     ['Open reviews', $stats['open_resource_reviews'], 'bi-clipboard-check-fill', $base . '/catalog-manager.php?section=requests', 'info'],
 ];
 
+// No rolled-up badge for Catalog gaps: summing taxonomy + no-repo + no-steward
+// double-counts courses and is dominated by "no GitHub repo". The per-taxonomy and
+// per-widget counts inside the section carry the real numbers.
 $sectionCounts = [
-    'catalog' => (int)$stats['missing_taxonomy'] + (int)$stats['missing_steward'] + (int)$stats['without_repo'],
     'requests' => (int)$stats['needing_review'] + (int)$stats['open_resource_reviews'] + (int)$stats['draft_courses'],
     'activity' => (int)$stats['open_change_requests'],
 ];
