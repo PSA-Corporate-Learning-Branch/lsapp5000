@@ -193,7 +193,8 @@ $courseStmt = $db->prepare("
            plat.name AS platform_name, plat.description AS platform_description,
            dm.slug AS delivery_method_slug, dm.name AS delivery_method_name,
            dm.description AS delivery_method_description,
-           a.name AS audience, t.name AS topic
+           a.name AS audience, a.description AS audience_description,
+           t.name AS topic, t.description AS topic_description
     FROM courses c
     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
     -- courses.platform holds the platform NAME for legacy rows but the slug id for
@@ -458,13 +459,14 @@ if ($registrationPlatformMissing) {
 $courseIsActive = (($course['status'] ?? '') === 'Active');
 $isPsalsCourse = (($course['platform'] ?? '') === 'PSA Learning System');
 
-// PSA Learning System identifier readiness for an ACTIVE course: it needs both its
-// ELM Item Code (the sync's match key / HUB feed) and its ELM Course ID (builds the
-// registration link). The classifier distinguishes a *broken* setup — a sync has run
-// since the course went Active yet the Course ID is still empty — from one merely
-// *pending* its first sync. Same verdict the editor shows. Scoped to PSALS, so the
-// generic activation banner below stays non-PSALS to avoid doubling up.
-$psalsAlert = psalsElmIdentifierAlert($db, $course);
+// PSA Learning System identifier completeness for an ACTIVE course: it needs both
+// its ELM Item Code (drives the sync/HUB feed) and its ELM Course ID (builds the
+// registration link). Flagged right by the registration actions, mirroring the
+// course editor. This is the dedicated PSALS warning, so the generic activation
+// banner below is scoped to non-PSALS courses to avoid doubling up.
+$psalsActive = $isPsalsCourse && $courseIsActive;
+$psalsItemCodeMissing = $psalsActive && empty($course['item_code']);
+$psalsCourseIdMissing = $psalsActive && empty($course['elm_course_id']);
 
 // Hard registration-config errors that make an *Active* (non-PSALS) course invalid
 // — it is live, yet learners have no working way to enrol. Same rule the editor
@@ -506,9 +508,21 @@ if (!empty($course['completion_model'])) {
     $courseModel = getCompletionModelBySlug($db, (string)$course['completion_model']);
 }
 
-// Multi-select course-tech taxonomies for the "Key Details" chain on the info tab.
+// Multi-select course-tech taxonomies for the "Key Details" grid on the info tab.
 $courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']);
 $courseTechnologies = getCourseTechnologiesForCourse($db, $course['course_id']);
+
+// Per-term flags for the Key Details grid. Blank terms get a warning treatment;
+// completion 'undefined' counts as unset, and course technology is only "missing"
+// for non-classroom courses (a classroom course needs none).
+$registrationMissing = empty($platformDisplay);
+$deliveryMissing     = empty($course['delivery_method_name']);
+$completionUndefined = !$courseModel || (($courseModel['slug'] ?? '') === 'undefined');
+$isClassroomDelivery = (($course['delivery_method_slug'] ?? '') === 'classroom');
+$technologiesEmpty   = empty($courseTechnologies);
+$technologiesMissing = $technologiesEmpty && !$isClassroomDelivery;
+$topicMissing        = empty($course['topic']);
+$audienceMissing     = empty($course['audience']);
 
 // Fetch GitHub repo stats if repository_url is set
 $repoStats = null;
@@ -641,22 +655,18 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         </div>
                     </div>
                 <?php endif; ?>
-                <?php if ($psalsAlert['level'] !== null) : ?>
-                    <div class="alert alert-<?= $psalsAlert['level'] ?> py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
-                        <i class="bi bi-exclamation-triangle<?= $psalsAlert['level'] === 'danger' ? '-fill' : '' ?> mt-1 flex-shrink-0" aria-hidden="true"></i>
+                <?php if ($psalsItemCodeMissing || $psalsCourseIdMissing) : ?>
+                    <div class="alert alert-danger py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
                         <div>
-                            <?php if ($psalsAlert['reason'] === 'both') : ?>
-                                <strong>Incomplete PSA Learning System setup.</strong>
-                                This active course is missing its <strong>ELM Item Code</strong> and <strong>ELM Course ID</strong> &mdash; it can&rsquo;t sync to the HUB feed and learners have no registration link.
-                            <?php elseif ($psalsAlert['reason'] === 'item_code') : ?>
-                                <strong>Incomplete PSA Learning System setup.</strong>
-                                This active course is missing its <strong>ELM Item Code</strong> &mdash; it can&rsquo;t sync to the HUB feed without one.
-                            <?php elseif ($psalsAlert['reason'] === 'course_id_broken') : ?>
-                                <strong>ELM Course ID didn&rsquo;t sync.</strong>
-                                A sync has run since this course went Active, but its <strong>ELM Course ID</strong> is still empty &mdash; the registration link can&rsquo;t be built. Check that the <strong>Item Code</strong> matches the course in ELM.
+                            <strong>Incomplete PSA Learning System setup.</strong>
+                            This active course is missing
+                            <?php if ($psalsItemCodeMissing && $psalsCourseIdMissing) : ?>
+                                its <strong>ELM Item Code</strong> and <strong>ELM Course ID</strong> &mdash; it can&rsquo;t sync to the HUB feed and learners have no registration link.
+                            <?php elseif ($psalsItemCodeMissing) : ?>
+                                its <strong>ELM Item Code</strong> &mdash; it can&rsquo;t sync to the HUB feed without one.
                             <?php else : ?>
-                                <strong>ELM Course ID not synced yet.</strong>
-                                This active course has no <strong>ELM Course ID</strong> yet &mdash; the ELM sync fills it from the Item Code, so running a course sync should bring it in.
+                                its <strong>ELM Course ID</strong> &mdash; the registration link can&rsquo;t be built without it.
                             <?php endif; ?>
                             <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="alert-link">Edit course</a>.
                         </div>
@@ -1037,7 +1047,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if (!empty($courseHostingPlatforms)) : ?>
             <div class="p-2 bg-body-secondary rounded mb-2 d-flex flex-wrap align-items-center gap-1" data-pf-anchor="course-hosting-platform">
                 <span class="text-body-secondary small me-1"><i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>Hosting</span>
-                <span class="fw-semibold small"><?= htmlspecialchars(implode(', ', array_column($courseHostingPlatforms, 'name'))) ?></span>
+                <?php foreach ($courseHostingPlatforms as $hp) : ?>
+                    <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
+                <?php endforeach; ?>
             </div>
             <?php endif; ?>
 
@@ -1497,27 +1509,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </p>
             <?php endif; ?>
 
-            <!-- Topic + Audience: classification chips pulled up beside the title -->
-            <div class="d-flex flex-wrap gap-2 mb-3" data-pf-anchor="course-classification">
-                <?php if (!empty($course['topic'])) : ?>
-                    <a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($course['topic']) ?>" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-bookmark" aria-hidden="true"></i><?= htmlspecialchars($course['topic']) ?>
-                    </a>
-                <?php else : ?>
-                    <span class="badge bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-bookmark" aria-hidden="true"></i>Topic not set
-                    </span>
-                <?php endif; ?>
-                <?php if (!empty($course['audience'])) : ?>
-                    <a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($course['audience']) ?>" class="badge bg-info-subtle text-info-emphasis text-decoration-none d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-people" aria-hidden="true"></i><?= htmlspecialchars($course['audience']) ?>
-                    </a>
-                <?php else : ?>
-                    <span class="badge bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-people" aria-hidden="true"></i>Audience not set
-                    </span>
-                <?php endif; ?>
-            </div>
 
             <!-- Main tabs -->
             <?php if ($isMainTabHtmx) {
@@ -1580,24 +1571,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'info') : ?>
                 <?php
-                // "Key Details" — a responsive card grid summarising the course's
-                // classification: Registration Platform, Delivery, Completion Model and
-                // Course Technologies. Each taxonomy term is shown with its NAME and its
-                // taxonomy DESCRIPTION. Blank terms (and the "undefined" completion model)
-                // are highlighted with a warning background to flag the data gap.
-                // Hosting Platform lives in the sidebar Publishing group.
-                $registrationMissing  = empty($platformDisplay);
-                $deliveryMissing      = empty($course['delivery_method_name']);
-                // No completion model, or the explicit "undefined" placeholder, both count
-                // as "not yet classified" and warrant the warning treatment.
-                $completionUndefined  = !$courseModel || (($courseModel['slug'] ?? '') === 'undefined');
-                // Course technologies are genuinely optional for classroom delivery, so an
-                // empty list only warrants a warning for non-classroom delivery methods.
-                $technologiesEmpty    = empty($courseTechnologies);
-                $isClassroomDelivery  = (($course['delivery_method_slug'] ?? '') === 'classroom');
-                $technologiesMissing  = $technologiesEmpty && !$isClassroomDelivery;
+            // "Key Details" — a responsive grid of the course's classification, one card
+            // per taxonomy term showing its name AND description (no badges). Blank terms
+            // (and the "undefined" completion model) get a warning treatment. Topic and
+            // Audience sit at the end; Hosting Platform lives in the sidebar Publishing group.
                 ?>
-            <div class="row row-cols-1 row-cols-md-2 g-2 mb-3" data-pf-anchor="course-key-details">
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2 mb-3" data-pf-anchor="course-key-details">
 
                 <!-- Registration Platform -->
                 <div class="col">
@@ -1607,14 +1586,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $registrationMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-hdd-network" aria-hidden="true"></i>Registration
                                 </span>
-                                <?php if ($registrationMissing) :
-                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
-                                endif; ?>
+                                <?php if ($registrationMissing) : ?>
+                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
+                                <?php endif; ?>
                             </div>
                             <?php if (!$registrationMissing) : ?>
-                                <div class="fw-semibold mb-1">
-                                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
-                                </div>
+                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a></div>
                                 <?php if (!empty($course['platform_description'])) : ?>
                                     <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['platform_description']) ?></div>
                                 <?php endif; ?>
@@ -1634,14 +1611,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $deliveryMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-easel" aria-hidden="true"></i>Delivery
                                 </span>
-                                <?php if ($deliveryMissing) :
-                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
-                                endif; ?>
+                                <?php if ($deliveryMissing) : ?>
+                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
+                                <?php endif; ?>
                             </div>
                             <?php if (!$deliveryMissing) : ?>
-                                <div class="fw-semibold mb-1">
-                                    <a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['delivery_method_name']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['delivery_method_name']) ?></a>
-                                </div>
+                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['delivery_method_name']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['delivery_method_name']) ?></a></div>
                                 <?php if (!empty($course['delivery_method_description'])) : ?>
                                     <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['delivery_method_description']) ?></div>
                                 <?php endif; ?>
@@ -1661,9 +1636,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-mortarboard" aria-hidden="true"></i>Completion<?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
                                 </span>
-                                <?php if ($completionUndefined) :
-                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
-                                endif; ?>
+                                <?php if ($completionUndefined) : ?>
+                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
+                                <?php endif; ?>
                             </div>
                             <?php if ($courseModel) : ?>
                                 <div class="fw-semibold mb-1 <?= $completionUndefined ? 'text-warning-emphasis' : '' ?>"><?= htmlspecialchars($courseModel['name']) ?></div>
@@ -1686,9 +1661,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $technologiesMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-tools" aria-hidden="true"></i>Technologies
                                 </span>
-                                <?php if ($technologiesMissing) :
-                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
-                                endif; ?>
+                                <?php if ($technologiesMissing) : ?>
+                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
+                                <?php endif; ?>
                             </div>
                             <?php if (!$technologiesEmpty) : ?>
                                 <?php $lastTechKey = array_key_last($courseTechnologies); ?>
@@ -1706,6 +1681,56 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <?php else : ?>
                                 <div class="fw-semibold text-body-tertiary mb-1">&mdash;</div>
                                 <div class="small text-body-secondary mb-0">Not typically used for classroom delivery.</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Topic -->
+                <div class="col">
+                    <div class="card h-100 <?= $topicMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $topicMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
+                                    <i class="bi bi-bookmark" aria-hidden="true"></i>Topic
+                                </span>
+                                <?php if ($topicMissing) : ?>
+                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (!$topicMissing) : ?>
+                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($course['topic']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['topic']) ?></a></div>
+                                <?php if (!empty($course['topic_description'])) : ?>
+                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['topic_description']) ?></div>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
+                                <div class="small text-warning-emphasis mb-0">No topic recorded.</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audience -->
+                <div class="col">
+                    <div class="card h-100 <?= $audienceMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $audienceMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
+                                    <i class="bi bi-people" aria-hidden="true"></i>Audience
+                                </span>
+                                <?php if ($audienceMissing) : ?>
+                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (!$audienceMissing) : ?>
+                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($course['audience']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['audience']) ?></a></div>
+                                <?php if (!empty($course['audience_description'])) : ?>
+                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['audience_description']) ?></div>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
+                                <div class="small text-warning-emphasis mb-0">No audience recorded.</div>
                             <?php endif; ?>
                         </div>
                     </div>
