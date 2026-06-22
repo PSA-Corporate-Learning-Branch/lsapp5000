@@ -50,7 +50,7 @@ function validateCourseForm(array $data): array
  * Shared by validateCourseForm() (blocking save) and course.php (danger banner
  * on a course that is already Active but misconfigured).
  *
- * @param array $course Fields: platform, item_code, registration_link, completion_model
+ * @param array<string, mixed> $course Fields: platform, item_code, registration_link, completion_model
  * @return string[] Problem messages (empty = registration config is valid for Active)
  */
 function courseActivationConfigErrors(array $course): array
@@ -115,6 +115,8 @@ function mostRecentCourseActivationAt(PDO $db, string $courseId): ?string
  * course's most-recent activation. Enrolment syncs and errored runs do not backfill
  * the ELM Course ID, so they don't count. A course with no recorded activation is
  * treated as active "since the epoch", so any completed course sync qualifies.
+ *
+ * @param array<string, mixed> $course
  */
 function courseHasBeenSyncedSinceActive(PDO $db, array $course): bool
 {
@@ -143,6 +145,7 @@ function courseHasBeenSyncedSinceActive(PDO $db, array $course): bool
  * Shared by course.php (sidebar banner) and course_edit.php (field highlight) so the
  * danger/warning verdict is identical on both.
  *
+ * @param array<string, mixed> $course
  * @return array{level: ?string, reason: ?string}
  *   level  : null | 'warning' | 'danger'
  *   reason : null | 'both' | 'item_code' | 'course_id_pending' | 'course_id_broken'
