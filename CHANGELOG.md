@@ -118,6 +118,20 @@ history and closed PRs.
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
+- **Course page "Key Details" is now a card grid with descriptions.** The horizontal
+  chain of taxonomy terms at the top of a course's Course Info tab (Registration ›
+  Delivery › Completion › Technologies) is now a set of cards, each showing the term's
+  name **and** its taxonomy description. Blank terms — and the "Undefined" completion
+  model — are highlighted with a warning background so the gaps stand out; an empty
+  Course Technologies card stays neutral for classroom-delivery courses, where having
+  none is expected.
+- **A missing ELM Course ID now reads as "pending" vs "broken".** An Active PSA Learning
+  System course missing its **ELM Course ID** used to always show a danger alert. Because
+  the sync backfills that ID from the Item Code, the course page and editor now
+  distinguish two cases: if no course sync has run since the course was made Active it's a
+  gentler **warning** ("run a sync and it should populate"); only once a sync has run and
+  the ID is still empty does it escalate to **danger** ("didn't sync — check the Item Code
+  matches ELM"). A missing Item Code remains a danger throughout.
 - **Course request wizard: the step-2 "Taxonomies" step is now "Classification",**
   reorganised so a course's shape is settled up front. The step opens with the
   completion-model picker, then groups **Registration Platform** beside **Hosting

@@ -392,6 +392,8 @@ Search() function performs simple text matching:
 
 ### 8.1 Current lsapp5000 Sync Process
 
+> **Note:** This simplified snippet predates the June 2026 sync re-key. The course sync now matches on **Item Code** (with ELM Course ID as a fallback), not on ELM Course ID alone — see [data-sync.md](../../guides/data-sync.md#how-courses-are-matched) for the current behaviour.
+
 ```php
 // Simplified sync logic from elm-course-sync.php
 foreach ($csvCourses as $course) {

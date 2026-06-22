@@ -458,14 +458,13 @@ if ($registrationPlatformMissing) {
 $courseIsActive = (($course['status'] ?? '') === 'Active');
 $isPsalsCourse = (($course['platform'] ?? '') === 'PSA Learning System');
 
-// PSA Learning System identifier completeness for an ACTIVE course: it needs both
-// its ELM Item Code (drives the sync/HUB feed) and its ELM Course ID (builds the
-// registration link). Flagged right by the registration actions, mirroring the
-// course editor. This is the dedicated PSALS warning, so the generic activation
-// banner below is scoped to non-PSALS courses to avoid doubling up.
-$psalsActive = $isPsalsCourse && $courseIsActive;
-$psalsItemCodeMissing = $psalsActive && empty($course['item_code']);
-$psalsCourseIdMissing = $psalsActive && empty($course['elm_course_id']);
+// PSA Learning System identifier readiness for an ACTIVE course: it needs both its
+// ELM Item Code (the sync's match key / HUB feed) and its ELM Course ID (builds the
+// registration link). The classifier distinguishes a *broken* setup — a sync has run
+// since the course went Active yet the Course ID is still empty — from one merely
+// *pending* its first sync. Same verdict the editor shows. Scoped to PSALS, so the
+// generic activation banner below stays non-PSALS to avoid doubling up.
+$psalsAlert = psalsElmIdentifierAlert($db, $course);
 
 // Hard registration-config errors that make an *Active* (non-PSALS) course invalid
 // — it is live, yet learners have no working way to enrol. Same rule the editor
@@ -642,18 +641,22 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         </div>
                     </div>
                 <?php endif; ?>
-                <?php if ($psalsItemCodeMissing || $psalsCourseIdMissing) : ?>
-                    <div class="alert alert-danger py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
+                <?php if ($psalsAlert['level'] !== null) : ?>
+                    <div class="alert alert-<?= $psalsAlert['level'] ?> py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
+                        <i class="bi bi-exclamation-triangle<?= $psalsAlert['level'] === 'danger' ? '-fill' : '' ?> mt-1 flex-shrink-0" aria-hidden="true"></i>
                         <div>
-                            <strong>Incomplete PSA Learning System setup.</strong>
-                            This active course is missing
-                            <?php if ($psalsItemCodeMissing && $psalsCourseIdMissing) : ?>
-                                its <strong>ELM Item Code</strong> and <strong>ELM Course ID</strong> &mdash; it can&rsquo;t sync to the HUB feed and learners have no registration link.
-                            <?php elseif ($psalsItemCodeMissing) : ?>
-                                its <strong>ELM Item Code</strong> &mdash; it can&rsquo;t sync to the HUB feed without one.
+                            <?php if ($psalsAlert['reason'] === 'both') : ?>
+                                <strong>Incomplete PSA Learning System setup.</strong>
+                                This active course is missing its <strong>ELM Item Code</strong> and <strong>ELM Course ID</strong> &mdash; it can&rsquo;t sync to the HUB feed and learners have no registration link.
+                            <?php elseif ($psalsAlert['reason'] === 'item_code') : ?>
+                                <strong>Incomplete PSA Learning System setup.</strong>
+                                This active course is missing its <strong>ELM Item Code</strong> &mdash; it can&rsquo;t sync to the HUB feed without one.
+                            <?php elseif ($psalsAlert['reason'] === 'course_id_broken') : ?>
+                                <strong>ELM Course ID didn&rsquo;t sync.</strong>
+                                A sync has run since this course went Active, but its <strong>ELM Course ID</strong> is still empty &mdash; the registration link can&rsquo;t be built. Check that the <strong>Item Code</strong> matches the course in ELM.
                             <?php else : ?>
-                                its <strong>ELM Course ID</strong> &mdash; the registration link can&rsquo;t be built without it.
+                                <strong>ELM Course ID not synced yet.</strong>
+                                This active course has no <strong>ELM Course ID</strong> yet &mdash; the ELM sync fills it from the Item Code, so running a course sync should bring it in.
                             <?php endif; ?>
                             <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="alert-link">Edit course</a>.
                         </div>

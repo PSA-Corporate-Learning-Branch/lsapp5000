@@ -608,21 +608,26 @@ include 'includes/header.php';
                                     // hidden inputs (so saving doesn't wipe them) and the fields are hidden.
                                     // On an ACTIVE PSALS course both are effectively required — the Item Code
                                     // drives the sync/feed, the Course ID (LM_CI_ID) builds the registration
-                                    // link — so highlight whichever is missing.
+                                    // link — so highlight whichever is missing. The Course ID is normally
+                                    // backfilled by the sync from the Item Code, so a missing Course ID is only
+                                    // *broken* (danger) once a sync has run since the course went Active; before
+                                    // that it is merely *pending* (warning). Same verdict as course.php.
                                     $isPsals = (($course['platform'] ?? '') === 'PSA Learning System');
                                     $psalsActive = $isPsals && (($course['status'] ?? '') === 'Active');
                                     $itemCodeMissing = $psalsActive && empty($course['item_code']);
                                     $courseIdMissing = $psalsActive && empty($course['elm_course_id']);
+                                    $psalsAlert = $psalsActive ? psalsElmIdentifierAlert($db, $course) : ['level' => null, 'reason' => null];
+                                    $courseIdBroken = ($psalsAlert['reason'] === 'course_id_broken' || $psalsAlert['reason'] === 'both');
                                     ?>
                                     <div class="row">
                                         <?php if ($isPsals) : ?>
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
                                                 <label for="item_code" class="form-label">ELM Item Code<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
-                                                <input type="text" class="form-control<?= $itemCodeMissing ? ' border-warning border-2' : '' ?>" id="item_code" name="item_code"
+                                                <input type="text" class="form-control<?= $itemCodeMissing ? ' border-danger border-2' : '' ?>" id="item_code" name="item_code"
                                                        value="<?= htmlspecialchars($course['item_code'] ?? '') ?>" aria-describedby="item_code_help">
                                                 <?php if ($itemCodeMissing) : ?>
-                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; an active PSA Learning System course can&rsquo;t sync without an Item Code.</div>
+                                                <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; an active PSA Learning System course can&rsquo;t sync without an Item Code.</div>
                                                 <?php endif; ?>
                                                 <div id="item_code_help" class="form-text small">ELM&rsquo;s <strong>Course Code</strong> (catalog identifier). Drives the PSA Learning System sync and the published HUB feed &mdash; see the <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/data-sync.md') ?>" target="_blank" rel="noopener">data sync guide</a> for the full breakdown.</div>
                                             </div>
@@ -630,10 +635,12 @@ include 'includes/header.php';
                                         <div class="col-md-4">
                                             <div class="mb-3 mb-md-0">
                                                 <label for="elm_course_id" class="form-label">ELM Course ID<?= $psalsActive ? ' <span class="text-danger" title="Required for an active PSA Learning System course">*</span>' : '' ?></label>
-                                                <input type="text" class="form-control<?= $courseIdMissing ? ' border-warning border-2' : '' ?>" id="elm_course_id" name="elm_course_id"
+                                                <input type="text" class="form-control<?= $courseIdMissing ? ($courseIdBroken ? ' border-danger border-2' : ' border-warning border-2') : '' ?>" id="elm_course_id" name="elm_course_id"
                                                        value="<?= htmlspecialchars($course['elm_course_id'] ?? '') ?>" aria-describedby="elm_course_id_help">
-                                                <?php if ($courseIdMissing) : ?>
-                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Required &mdash; the registration link can&rsquo;t be built without it. It&rsquo;s normally filled in by the sync once the course is included on the HUB, so if it&rsquo;s been synced and this is still empty, something is wrong.</div>
+                                                <?php if ($courseIdMissing && $courseIdBroken) : ?>
+                                                <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><strong>Didn&rsquo;t sync.</strong> A course sync has run since this course went Active, but the Course ID is still empty &mdash; the registration link can&rsquo;t be built. Check that the <strong>Item Code</strong> matches the course in ELM.</div>
+                                                <?php elseif ($courseIdMissing) : ?>
+                                                <div class="text-warning-emphasis small mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Not synced yet &mdash; the ELM sync fills this from the Item Code, so running a course sync should bring it in. You can also paste it manually.</div>
                                                 <?php endif; ?>
                                                 <div id="elm_course_id_help" class="form-text small">ELM&rsquo;s internal course id (the <code>LM_CI_ID</code> in the course&rsquo;s ELM URL); builds the registration link. To find it, open the course in ELM (Catalog &rarr; Maintain Courses &rarr; Course Details) and copy the <code>LM_CI_ID=</code> value from the address bar.</div>
                                             </div>
