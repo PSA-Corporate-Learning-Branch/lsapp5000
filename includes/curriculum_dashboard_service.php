@@ -58,6 +58,17 @@ function cmDashboardStats(PDO $db): array
          WHERE status = 'Active' AND (repository_url IS NULL OR repository_url = '')"
     )->fetchColumn();
 
+    $stats['missing_description'] = (int)$db->query(
+        "SELECT COUNT(*) FROM courses
+         WHERE status = 'Active' AND (course_description IS NULL OR TRIM(course_description) = '')"
+    )->fetchColumn();
+
+    $stats['stale'] = (int)$db->query(
+        "SELECT COUNT(*) FROM courses
+         WHERE status = 'Active'
+           AND (modified_at IS NULL OR modified_at = '' OR modified_at < date('now', '-12 months'))"
+    )->fetchColumn();
+
     $stats['open_change_requests'] = (int)$db->query(
         "SELECT COUNT(*) FROM courses_changes WHERE progress <> 'Closed'"
     )->fetchColumn();

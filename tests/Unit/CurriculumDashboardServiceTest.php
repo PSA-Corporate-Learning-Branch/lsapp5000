@@ -150,6 +150,8 @@ class CurriculumDashboardServiceTest extends TestCase
         $this->assertSame(2, $s['missing_taxonomy']); // GAP1, GAP2
         $this->assertSame(1, $s['missing_steward']); // GAP1 only; external EXT1 is out of scope
         $this->assertSame(1, $s['without_repo']); // GAP1 (empty); GOOD1+GAP2 have repos
+        $this->assertSame(1, $s['missing_description']); // GAP1 (NULL description)
+        $this->assertSame(1, $s['stale']); // GAP1 (edited 2024); the others edited 2026
         $this->assertSame(3, $s['open_change_requests']); // CR1, CR2, CR4
         $this->assertSame(1, $s['urgent_change_requests']); // CR1
         $this->assertSame(1, $s['open_resource_reviews']); // RR1
