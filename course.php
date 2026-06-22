@@ -45,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'delete_scheduling_note' => 'scheduling-notes',
         'create_scheduling_series' => 'scheduling-terms',
         'sync_repo' => 'repository', 'unpublish_repo' => 'repository',
+        'set_publish_target' => 'repository',
         'convert_to_repo' => 'content-folder',
     ];
 
@@ -128,6 +129,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (isAdmin()) {
                 require_once __DIR__ . '/includes/course_publish_service.php';
                 $result = unpublishCourseRepo($db, $courseId);
+            }
+            break;
+        case 'set_publish_target':
+            if (isAdmin()) {
+                require_once __DIR__ . '/includes/course_publish_service.php';
+                $result = setCoursePublishTarget($db, $courseId, $_POST['publish_target'] ?? '');
             }
             break;
         case 'convert_to_repo':
@@ -1041,27 +1048,26 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php $showPublishing = !empty($courseHostingPlatforms) || !empty($course['repository_url']) || !empty($course['legacy_content_folder']) || isAdmin(); ?>
             <?php if ($showPublishing) : ?>
             <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Publishing</h2>
-            <?php endif; ?>
+            <div class="card mb-3" data-pf-anchor="course-publishing">
+                <div class="list-group list-group-flush">
 
             <!-- Hosting Platform(s): where the course content lives/runs -->
-            <?php if (!empty($courseHostingPlatforms)) : ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 d-flex flex-wrap align-items-center gap-1" data-pf-anchor="course-hosting-platform">
-                <span class="text-body-secondary small me-1"><i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>Hosting</span>
-                <?php foreach ($courseHostingPlatforms as $hp) : ?>
-                    <span class="badge <?= htmlspecialchars($hp['badge_class'] ?: 'bg-secondary-subtle') ?>"><?= htmlspecialchars($hp['name']) ?></span>
-                <?php endforeach; ?>
+                <?php if (!empty($courseHostingPlatforms)) : ?>
+            <div class="list-group-item py-2 d-flex flex-wrap align-items-baseline gap-2" data-pf-anchor="course-hosting-platform">
+                <span class="text-body-secondary small"><i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>Hosting</span>
+                <span class="fw-semibold small"><?= htmlspecialchars(implode(', ', array_column($courseHostingPlatforms, 'name'))) ?></span>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
-            <?php if (!empty($course['repository_url'])) : ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-repository" data-pf-anchor="course-repository">
+                <?php if (!empty($course['repository_url'])) : ?>
+            <div class="list-group-item py-2" id="course-repository" data-pf-anchor="course-repository">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
-                <?php if ($noteMessage && $flashTarget === 'repository') : ?>
+                    <?php if ($noteMessage && $flashTarget === 'repository') : ?>
                     <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
                         <?= htmlspecialchars($noteMessage) ?>
                     </div>
-                <?php endif; ?>
-                <?php if ($repoStats) : ?>
+                    <?php endif; ?>
+                    <?php if ($repoStats) : ?>
                     <div class="small">
                         <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
                     </div>
@@ -1073,33 +1079,40 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <span><?= number_format($repoStats['open_issues_count']) ?> issues</span>
                         <?php endif; ?>
                     </div>
-                <?php else : ?>
+                    <?php else : ?>
                     <div class="small">
                         <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
                     </div>
-                <?php endif; ?>
+                    <?php endif; ?>
 
-                <?php /* $publishTarget/$publishSlug/$isPublished/$targetLabel/$siteUrl are
-                         resolved in the data-prep block at the top of the page. The public
-                         "view published course site" link is now the sidebar "View Hosted
-                         Content" action, so only the admin sync controls remain here. */ ?>
+                    <?php /* The public "view site" link is the sidebar "View Hosted Content"
+                         action; admins flip the publish target inline here. The target is
+                         set (and folders reconciled) without a download — deploy/refresh is
+                         the separate Sync repo button. */ ?>
 
-                <?php if (isAdmin() && $isPublished) : ?>
+                    <?php if (isAdmin() && $publishSlug !== null) : ?>
                     <div class="border-top mt-2 pt-2 small">
-                        <div class="text-body-secondary mb-1">
-                            Course site: <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($targetLabel) ?></span>
-                        </div>
-                        <?php if (!empty($course['repo_published_at'])) : ?>
+                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="mb-2">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="set_publish_target">
+                            <label for="publish_target_select" class="form-label mb-1 text-body-secondary">Course site</label>
+                            <div class="d-flex gap-1">
+                                <select class="form-select form-select-sm" id="publish_target_select" name="publish_target">
+                                    <option value="" <?= $isPublished ? '' : 'selected' ?>>Not published</option>
+                                    <option value="private" <?= $publishTarget === 'private' ? 'selected' : '' ?>>Private (IDIR-protected)</option>
+                                    <option value="public" <?= $publishTarget === 'public' ? 'selected' : '' ?>>Public</option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">Apply</button>
+                            </div>
+                        </form>
+                        <?php if ($isPublished) : ?>
                             <div class="text-body-secondary mb-2">
-                                Last synced <?= htmlspecialchars($course['repo_published_at']) ?>
-                                <?php if (!empty($course['repo_published_ref'])) : ?>
-                                    (<code><?= htmlspecialchars($course['repo_published_ref']) ?></code>)
+                                <?php if (!empty($course['repo_published_at'])) : ?>
+                                    Last synced <?= htmlspecialchars($course['repo_published_at']) ?>
+                                <?php else : ?>
+                                    Not yet synced.
                                 <?php endif; ?>
                             </div>
-                        <?php else : ?>
-                            <div class="text-body-secondary mb-2">Not yet synced.</div>
-                        <?php endif; ?>
-                        <div class="d-flex flex-column gap-1">
                             <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="sync_repo">
@@ -1108,39 +1121,25 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Sync repo
                                 </button>
                             </form>
-                            <?php if (!empty($course['repo_published_at'])) : ?>
-                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
-                                      onsubmit="return confirm('Remove the published course site from both the private and public folders?');">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="unpublish_repo">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
-                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Unpublish
-                                    </button>
-                                </form>
-                            <?php endif; ?>
-                        </div>
+                        <?php endif; ?>
                     </div>
-                <?php elseif (isAdmin() && $publishSlug !== null) : ?>
-                    <div class="border-top mt-2 pt-2 small text-body-secondary">
-                        Set a publish target in <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="text-decoration-none">course edit</a> to publish this repo as a course site.
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
-            <?php if (!empty($course['legacy_content_folder'])) :
-                $contentSource = $course['legacy_content_source'] ?? 'learning';
-                $contentSourceCfg = getContentInventorySource($contentSource);
-                $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
-                $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
-                ?>
-            <div class="p-2 bg-body-secondary rounded mb-2 mt-4" id="course-content-folder" data-pf-anchor="course-content-folder">
+                <?php if (!empty($course['legacy_content_folder'])) :
+                    $contentSource = $course['legacy_content_source'] ?? 'learning';
+                    $contentSourceCfg = getContentInventorySource($contentSource);
+                    $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
+                    $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
+                    ?>
+            <div class="list-group-item py-2" id="course-content-folder" data-pf-anchor="course-content-folder">
                 <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
-                <?php if ($noteMessage && $flashTarget === 'content-folder') : ?>
+                    <?php if ($noteMessage && $flashTarget === 'content-folder') : ?>
                     <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
                         <?= htmlspecialchars($noteMessage) ?>
                     </div>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
                 <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
                 <div class="d-flex flex-column gap-1">
@@ -1151,12 +1150,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open on Server
                     </a>
                 </div>
-                <?php if (isAdmin() && empty($course['repository_url'])) :
-                    require_once __DIR__ . '/includes/course_repo_convert_service.php';
-                    $convJob = latestCourseRepoConversion($db, $courseId);
-                    $convActive = $convJob && in_array($convJob['status'], ['pending', 'running'], true);
-                    ?>
-                    <?php if ($convActive) : ?>
+                    <?php if (isAdmin() && empty($course['repository_url'])) :
+                        require_once __DIR__ . '/includes/course_repo_convert_service.php';
+                        $convJob = latestCourseRepoConversion($db, $courseId);
+                        $convActive = $convJob && in_array($convJob['status'], ['pending', 'running'], true);
+                        ?>
+                        <?php if ($convActive) : ?>
                         <div class="border-top mt-2 pt-2 small">
                             <div class="d-flex align-items-center gap-2 text-body-emphasis">
                                 <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -1167,17 +1166,17 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <a href="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>#course-content-folder">reload</a> to check.
                             </div>
                         </div>
-                    <?php else :
+                        <?php else :
                         // Suggest a repo name from the course short code, falling back to the folder.
-                        $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
-                        $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
-                        $convertOrg = getGitHubConfig()['org'] ?? 'the org';
-                        ?>
-                        <?php if ($convJob && $convJob['status'] === 'error') : ?>
+                            $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
+                            $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
+                            $convertOrg = getGitHubConfig()['org'] ?? 'the org';
+                            ?>
+                            <?php if ($convJob && $convJob['status'] === 'error') : ?>
                             <div class="alert alert-warning py-2 small mt-2 mb-0" role="alert">
                                 Last conversion failed: <?= htmlspecialchars((string)$convJob['message']) ?>
                             </div>
-                        <?php endif; ?>
+                            <?php endif; ?>
                         <details class="border-top mt-2 pt-2 small">
                             <summary class="text-body-secondary" style="cursor: pointer;">
                                 <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to GitHub repo
@@ -1208,19 +1207,19 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 </button>
                             </form>
                         </details>
+                        <?php endif; ?>
                     <?php endif; ?>
-                <?php endif; ?>
             </div>
-            <?php endif; ?>
+                <?php endif; ?>
 
             <!-- LearningHUB Status -->
-            <?php
-            $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
-            $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
-            $hubSync = !empty($course['hub_include_sync']);
-            ?>
-            <?php if (isAdmin()) : ?>
-            <div class="mt-4 p-2 bg-body-secondary rounded" data-pf-anchor="course-learninghub">
+                <?php
+                $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
+                $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
+                $hubSync = !empty($course['hub_include_sync']);
+                ?>
+                <?php if (isAdmin()) : ?>
+            <div class="list-group-item py-2" data-pf-anchor="course-learninghub">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="fw-semibold small">LearningHUB</span>
                     <?php if ($hubInclude) : ?>
@@ -1239,32 +1238,32 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
                     <?php endif; ?>
                 </div>
-                <?php if ($hubPersist && ($course['hub_persist_state'] ?? '') === 'inactive') : ?>
+                    <?php if ($hubPersist && ($course['hub_persist_state'] ?? '') === 'inactive') : ?>
                     <div class="small text-body-secondary mt-1">
                         <span class="badge bg-warning-subtle text-warning-emphasis">Retired</span>
                         <span class="ms-1">Launch button replaced by the message below</span>
                     </div>
-                <?php endif; ?>
-                <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>
+                    <?php endif; ?>
+                    <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>
                     <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['hub_persist_message']) ?></div>
-                <?php endif; ?>
-                <?php if (!empty($course['hub_expires_at'])) : ?>
+                    <?php endif; ?>
+                    <?php if (!empty($course['hub_expires_at'])) : ?>
                     <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_expires_at']) ?></div>
-                <?php endif; ?>
-                <?php if ($hubInclude && $course['course_name_slug']) : ?>
+                    <?php endif; ?>
+                    <?php if ($hubInclude && $course['course_name_slug']) : ?>
                     <div class="small mt-1">
                         <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['course_name_slug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
                             <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
                         </a>
                     </div>
-                <?php endif; ?>
+                    <?php endif; ?>
             </div>
 
             <!-- Open Access -->
-                <?php
-                $openAccess = !empty($course['open_access_optin']);
-                ?>
-            <div class="mt-2 p-2 bg-body-secondary rounded" data-pf-anchor="course-open-access">
+                    <?php
+                    $openAccess = !empty($course['open_access_optin']);
+                    ?>
+            <div class="list-group-item py-2" data-pf-anchor="course-open-access">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="fw-semibold small">Open Access<?= docInfoIcon('docs/guides/open-access.md', 'About Open Access') ?></span>
                     <?php if ($openAccess) : ?>
@@ -1272,6 +1271,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php else : ?>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
                     <?php endif; ?>
+                </div>
+            </div>
+                <?php endif; ?>
                 </div>
             </div>
             <?php endif; ?>

@@ -310,6 +310,49 @@ function reconcileCoursePublishTransition(PDO $db, string $courseId, ?string $ol
 }
 
 /**
+ * Set a course's repo_publish_target inline (the "Course site" switch on course.php)
+ * and reconcile the deployed folders exactly as the course editor does: a side switch
+ * (private ↔ public) moves the folder, "Not published" removes it. Does NOT download —
+ * the admin deploys/refreshes with the Sync repo button. $target is '' (Not published),
+ * 'private' or 'public'.
+ *
+ * @return array{message: string, type: string}
+ */
+function setCoursePublishTarget(PDO $db, string $courseId, string $target, ?string $baseDirOverride = null): array
+{
+    $newTarget = in_array($target, COURSE_PUBLISH_TARGETS, true) ? $target : null;
+
+    $stmt = $db->prepare("SELECT repository_url, repo_publish_target FROM courses WHERE course_id = ?");
+    $stmt->execute([$courseId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return ['message' => 'Course not found.', 'type' => 'danger'];
+    }
+    $repoUrl = trim((string)($row['repository_url'] ?? ''));
+    if ($repoUrl === '') {
+        return ['message' => 'This course has no repository URL to publish.', 'type' => 'danger'];
+    }
+    $oldTarget = in_array($row['repo_publish_target'] ?? null, COURSE_PUBLISH_TARGETS, true)
+        ? (string)$row['repo_publish_target']
+        : null;
+    if ($oldTarget === $newTarget) {
+        return ['message' => 'Course site setting unchanged.', 'type' => 'info'];
+    }
+
+    coursePublishRetryWrite(function () use ($db, $courseId, $newTarget): void {
+        $upd = $db->prepare("UPDATE courses SET repo_publish_target = :t WHERE course_id = :id");
+        $upd->execute([':t' => $newTarget, ':id' => $courseId]);
+    });
+    reconcileCoursePublishTransition($db, $courseId, $repoUrl, $oldTarget, $repoUrl, $newTarget, $baseDirOverride);
+
+    if ($newTarget === null) {
+        return ['message' => 'Course site unpublished.', 'type' => 'success'];
+    }
+    $label = $newTarget === 'private' ? 'Private (IDIR-protected)' : 'Public';
+    return ['message' => "Course site set to {$label}. Use Sync repo to deploy the latest.", 'type' => 'success'];
+}
+
+/**
  * Remove one side's published folder for a slug. Guarded so it can never delete
  * anything outside the publish base directory.
  */
