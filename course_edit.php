@@ -236,6 +236,11 @@ include 'includes/header.php';
                 <?php
                 $isElmCourse = $courseId && ($course['platform'] ?? '') === 'PSA Learning System' && !empty($course['elm_course_id']);
                 $elmLock = $isElmCourse ? ' disabled' : '';
+                // "Include in HUB" is decided by the ELM sync for *any* PSA Learning System
+                // course — whether or not it has synced yet / has an ELM Course ID — so the
+                // checkbox is shown but disabled for PSALS. Distinct from $isElmCourse, which
+                // also locks ELM-owned content fields and requires an actually-synced course.
+                $hubManagedBySync = ($course['platform'] ?? '') === 'PSA Learning System';
                 ?>
 
                 <?php if ($isElmCourse) : ?>
@@ -425,15 +430,15 @@ include 'includes/header.php';
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">LearningHUB</h2>
 
                 <div class="form-check mb-3">
-                    <?php if ($isElmCourse) : ?>
+                    <?php if ($hubManagedBySync) : ?>
                         <input type="hidden" name="hub_include" value="<?= (int)($course['hub_published'] ?? 0) === 1 ? '1' : '0' ?>" form="course-form">
                     <?php endif; ?>
-                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $isElmCourse ? '' : 'hub_include' ?>" value="1" form="course-form"
-                           <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $elmLock ?>>
+                    <input type="checkbox" class="form-check-input" id="hub_include" name="<?= $hubManagedBySync ? '' : 'hub_include' ?>" value="1" form="course-form"
+                           <?= (int)($course['hub_published'] ?? 0) === 1 ? 'checked' : '' ?><?= $hubManagedBySync ? ' disabled' : '' ?>>
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
-                <?php if ($isElmCourse) : ?>
-                    <div class="form-text small mb-3">Locked because this is a PSA Learning System (ELM) course &mdash; the ELM sync controls whether it appears on the HUB. To remove it, make any active classes for this course inactive, or close it <strong>in ELM.</strong></div>
+                <?php if ($hubManagedBySync) : ?>
+                    <div class="form-text small mb-3">Because this is a <strong>PSA Learning System</strong> course, whether it appears on the HUB is handled by the ELM sync &mdash; you can&rsquo;t set it here. The sync includes it while it&rsquo;s in the ELM feed and drops it when it leaves (unless <strong>Persist on HUB</strong> is set below).</div>
                 <?php endif; ?>
                 <!-- URL Slug: auto-generated, not user-editable -->
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['course_name_slug'] ?? '') ?>" form="course-form">

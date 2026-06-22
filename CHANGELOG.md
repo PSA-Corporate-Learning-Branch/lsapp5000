@@ -118,6 +118,12 @@ history and closed PRs.
   [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
 
 ### Changed
+- **"Include in HUB" is now read-only for every PSA Learning System course.** In the
+  course editor's LearningHUB panel, the **Include in HUB** checkbox is shown but
+  disabled for any PSALS course — previously only once it had an ELM Course ID — with
+  a note that the flag is managed by the ELM sync (which includes the course while
+  it's in the ELM feed and drops it when it leaves, unless **Persist on HUB** is set).
+  Non-PSALS courses are unaffected, and the stored value is preserved on save.
 - **Course page "Key Details" is now a card grid with descriptions.** The horizontal
   chain of taxonomy terms at the top of a course's Course Info tab (Registration ›
   Delivery › Completion › Technologies) is now a set of cards, each showing the term's
