@@ -8,6 +8,7 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_service.php';
 
 requireAuth(false);
 
@@ -27,22 +28,7 @@ if ($source !== '') {
     $scanRoot = $srcCfg['scan_root'] ?: $scanRoot;
 }
 
-/**
- * Format bytes to human-readable size.
- */
-function formatSizeHuman(int $bytes): string
-{
-    if ($bytes >= 1073741824) {
-        return number_format($bytes / 1073741824, 1) . ' GB';
-    }
-    if ($bytes >= 1048576) {
-        return number_format($bytes / 1048576, 1) . ' MB';
-    }
-    if ($bytes >= 1024) {
-        return number_format($bytes / 1024, 1) . ' KB';
-    }
-    return $bytes . ' B';
-}
+// formatSizeHuman() is provided by includes/content_inventory_service.php
 
 // ----- Filter parameters -----
 $minSize = isset($_GET['min_size']) ? max(0, (int)$_GET['min_size']) : 0;
@@ -51,6 +37,8 @@ $folder = trim($_GET['folder'] ?? '');
 $filter = trim($_GET['filter'] ?? ''); // 'junk' or 'dead_tech'
 $search = trim($_GET['search'] ?? '');
 $dir = trim($_GET['dir'] ?? ''); // full directory prefix filter (Windows path)
+$dirExact = ($_GET['dir_exact'] ?? '') === '1'; // match this directory exactly (direct files only)
+$duplicatesOnly = ($_GET['duplicates'] ?? '') === '1'; // restrict to files that have duplicates
 $sort = $_GET['sort'] ?? 'size_desc';
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 50;
@@ -91,7 +79,11 @@ if ($search !== '') {
     $conditions[] = 'f.name LIKE :search';
     $params[':search'] = '%' . $search . '%';
 }
-if ($dir !== '') {
+if ($dir !== '' && $dirExact) {
+    // Direct files of exactly this directory (no descendants).
+    $conditions[] = 'f.directory = :dir';
+    $params[':dir'] = $dir;
+} elseif ($dir !== '') {
     // Match files whose directory starts with this prefix (supports any depth)
     $conditions[] = 'f.directory LIKE :dir';
     $params[':dir'] = $dir . '%';
@@ -99,6 +91,11 @@ if ($dir !== '') {
 if ($source !== '') {
     $conditions[] = 'f.source = :source';
     $params[':source'] = $source;
+}
+if ($duplicatesOnly) {
+    // Keep only files that share name + size + source with at least one other *live* file
+    // (ignore already-trashed siblings, matching the duplicate badge/report counts).
+    $conditions[] = "EXISTS (SELECT 1 FROM files d WHERE d.name = f.name AND d.size_bytes = f.size_bytes AND d.source = f.source AND d.id <> f.id AND (d.queue_status IS NULL OR d.queue_status != 'completed'))";
 }
 
 $whereClause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
@@ -134,50 +131,54 @@ $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
 $files = $stmt->fetchAll();
 
+// Copy counts for the files on this page — drives the "N copies" duplicate badges.
+$dupCounts = duplicateCountsForFiles($liDb, $files);
+
 // Flash message from controller
 $flash = getFlash();
 $flashMessage = $flash['message'] ?? '';
 $flashType = $flash['type'] ?? 'info';
 
-// Build breadcrumb segments from the dir param
-$breadcrumbs = [];
-if ($dir !== '') {
-    // Extract path segments after the scan root prefix
-    $normalizedDir = str_replace('\\', '/', rtrim($dir, '\\/'));
-    // Find the root folder name in the path to start breadcrumbs from there
-    $scanRootPrefix = $scanRoot ?: '';
-    if ($scanRootPrefix === '' && $folder !== '') {
-        // Derive from the dir param — find the folder name and work from there
-        $folderPos = strpos($normalizedDir, '/' . $folder);
-        if ($folderPos !== false) {
-            $relativePath = substr($normalizedDir, $folderPos + 1);
-        } else {
-            $relativePath = $normalizedDir;
-        }
-    } else {
-        $normalizedPrefix = rtrim(str_replace('\\', '/', $scanRootPrefix), '/');
-        $relativePath = $normalizedPrefix ? substr($normalizedDir, strlen($normalizedPrefix) + 1) : $normalizedDir;
-    }
-
-    $segments = explode('/', $relativePath);
-    $cumulativePath = '';
-    foreach ($segments as $i => $segment) {
+// ----- Folder-aware navigation context -----
+// Make this view a continuation of folder-detail.php: when we arrive with a folder
+// (and optionally a deeper dir) render the same breadcrumb trail + folder title rather
+// than a context-free "Browse Files" screen. Each crumb carries a ready-built URL; the
+// last crumb is rendered as the active (unlinked) page.
+// Each folder crumb links into the recursive folder view (folder-detail.php); the flat file
+// list itself is the final, active crumb. The path is the directory relative to the root
+// folder (e.g. "fin_mgmt/courses/excel_advanced").
+$crumbs = [];
+if ($folder !== '') {
+    $relForCrumbs = $dir !== '' ? directoryToRelPath($dir, $folder) : $folder;
+    $cum = '';
+    foreach (explode('/', $relForCrumbs) as $segment) {
         if ($segment === '') {
             continue;
         }
-        // Rebuild the Windows path incrementally for the dir param
-        $cumulativePath .= ($cumulativePath !== '' ? '\\' : '') . $segment;
-        // Build the full dir prefix from the original dir param up to this segment
-        $segEndPos = strpos($dir, $segment) + strlen($segment);
-        $dirUpToHere = substr($dir, 0, $segEndPos);
-
-        $breadcrumbs[] = [
+        $cum = $cum === '' ? $segment : $cum . '/' . $segment;
+        $crumbs[] = [
             'label' => $segment,
-            'dir' => $dirUpToHere,
-            'is_root' => ($i === 0),
+            'url' => $base . '/content-inventory/folder-detail.php?path=' . urlencode($cum)
+                . ($source !== '' ? '&source=' . urlencode($source) : ''),
         ];
     }
 }
+$folderContext = $crumbs !== [];
+$pageHeading = $folderContext ? $crumbs[array_key_last($crumbs)]['label'] : 'Browse Files';
+
+// Contextual link to the duplicates report, scoped to the current source/folder/type.
+$dupReportParams = [];
+if ($source !== '') {
+    $dupReportParams['source'] = $source;
+}
+if ($folder !== '') {
+    $dupReportParams['root_folder'] = $folder;
+}
+if ($extension !== '') {
+    $dupReportParams['extension'] = $extension;
+}
+$dupReportUrl = $base . '/content-inventory/duplicates.php'
+    . ($dupReportParams !== [] ? '?' . http_build_query($dupReportParams) : '');
 
 // Dropdown data
 $allExtensions = $liDb->query("SELECT extension FROM summary_by_extension ORDER BY total_size_bytes DESC")->fetchAll(PDO::FETCH_COLUMN);
@@ -198,19 +199,7 @@ function buildQueryString(array $overrides = []): string
     return http_build_query($params);
 }
 
-/**
- * Convert a full Windows path to a relative URL.
- */
-function fileToUrl(string $fullPath, string $scanRoot, string $baseUrl): string
-{
-    $normalized = str_replace('\\', '/', $fullPath);
-    $normalizedRoot = rtrim(str_replace('\\', '/', $scanRoot), '/') . '/';
-    if (stripos($normalized, $normalizedRoot) === 0) {
-        $relative = substr($normalized, strlen($normalizedRoot));
-        return rtrim($baseUrl, '/') . '/' . $relative;
-    }
-    return '#';
-}
+// fileToUrl() is provided by includes/content_inventory_service.php
 
 $page_title = 'Browse Files — Content Inventory';
 include __DIR__ . '/../includes/header.php';
@@ -295,6 +284,13 @@ include __DIR__ . '/../includes/header.php';
                     </select>
                 </div>
 
+                <!-- Duplicates -->
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="duplicates" name="duplicates" value="1" <?= $duplicatesOnly ? 'checked' : '' ?>>
+                    <label class="form-check-label fw-semibold" for="duplicates">Only files with duplicates</label>
+                    <div class="form-text">Files that share a name and exact size with another file.</div>
+                </div>
+
                 <!-- Sort -->
                 <div class="mb-3">
                     <label for="sort" class="form-label fw-semibold">Sort by</label>
@@ -316,7 +312,7 @@ include __DIR__ . '/../includes/header.php';
         <div class="col p-4" id="mainContent">
             <!-- Header -->
             <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center">
                         <button class="btn btn-outline-secondary me-3" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#filterSidebar"
@@ -325,38 +321,29 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <?php if (!empty($breadcrumbs)) : ?>
                             <nav aria-label="Breadcrumb">
                                 <ol class="breadcrumb mb-1">
                                     <li class="breadcrumb-item"><a href="<?= $base ?>/content-inventory/<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>">Inventory</a></li>
-                                    <?php foreach ($breadcrumbs as $i => $bc) :
-                                        $isLast = ($i === count($breadcrumbs) - 1);
-                                        if ($bc['is_root']) :
-                                            ?>
-                                    <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
-                                            <?php if (!$isLast) : ?>
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($bc['label']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>"><?= htmlspecialchars($bc['label']) ?></a>
-                                            <?php else : ?>
-                                                <?= htmlspecialchars($bc['label']) ?>
-                                            <?php endif; ?>
-                                    </li>
-                                        <?php else : ?>
-                                    <li class="breadcrumb-item<?= $isLast ? ' active' : '' ?>">
-                                            <?php if (!$isLast) : ?>
-                                        <a href="<?= $base ?>/content-inventory/files.php?folder=<?= urlencode($folder) ?>&dir=<?= urlencode($bc['dir']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>"><?= htmlspecialchars($bc['label']) ?></a>
-                                            <?php else : ?>
-                                                <?= htmlspecialchars($bc['label']) ?>
-                                            <?php endif; ?>
-                                    </li>
-                                        <?php endif; ?>
+                                    <?php foreach ($crumbs as $bc) : ?>
+                                    <li class="breadcrumb-item"><a href="<?= htmlspecialchars($bc['url']) ?>"><?= htmlspecialchars($bc['label']) ?></a></li>
                                     <?php endforeach; ?>
+                                    <li class="breadcrumb-item active" aria-current="page"><?= $folderContext ? 'Files' : 'Browse files' ?></li>
                                 </ol>
                             </nav>
-                            <?php endif; ?>
-                            <h1 class="mb-2">Browse Files</h1>
+                            <h1 class="mb-2">
+                                <?php if ($folderContext) :
+                                    ?><i class="bi bi-folder2-open me-2" aria-hidden="true"></i><?php
+                                endif; ?><?= htmlspecialchars($pageHeading) ?>
+                            </h1>
                             <p class="text-body-secondary mb-0">
+                                <?php if ($folderContext) :
+                                    ?><span class="me-1">Files &middot;</span><?php
+                                endif; ?>
                                 <?= number_format($totalResults) ?> file<?= $totalResults !== 1 ? 's' : '' ?>
                                 &middot; <?= formatSizeHuman($totalMatchingSize) ?> total
+                                <?php if ($duplicatesOnly) :
+                                    ?> &middot; <span class="badge bg-info-subtle text-info-emphasis">Duplicates only</span><?php
+                                endif; ?>
                                 <?php if ($filter === 'junk') :
                                     ?> &middot; <span class="badge bg-secondary-subtle text-body-emphasis">Junk files</span><?php
                                 endif; ?>
@@ -369,7 +356,15 @@ include __DIR__ . '/../includes/header.php';
                             </p>
                         </div>
                     </div>
-                    <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <?php if ($folderContext) : ?>
+                        <a href="<?= htmlspecialchars($crumbs[0]['url']) ?>" class="btn btn-outline-secondary btn-sm" title="Back to the folder overview">
+                            <i class="bi bi-folder2-open me-1" aria-hidden="true"></i> Folder overview
+                        </a>
+                        <?php endif; ?>
+                        <a href="<?= htmlspecialchars($dupReportUrl) ?>" class="btn btn-outline-secondary btn-sm" title="Find duplicate files<?= $folderContext ? ' in this folder' : '' ?>">
+                            <i class="bi bi-files me-1" aria-hidden="true"></i> Find duplicates
+                        </a>
                         <a href="<?= $base ?>/content-inventory/export.php?<?= buildQueryString() ?>" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
                         </a>
@@ -382,6 +377,13 @@ include __DIR__ . '/../includes/header.php';
                     <?= htmlspecialchars($flashMessage) ?>
                 </div>
             <?php endif; ?>
+
+            <!-- Course content folder (root-folder context only) -->
+            <?php if ($folder !== '') :
+                $assignFolder = $folder;
+                $assignReturnUrl = $_SERVER['REQUEST_URI'];
+                include __DIR__ . '/includes/course_assign_card.php';
+            endif; ?>
 
             <!-- Results Table -->
             <form id="flag-form" method="post" action="<?= $base ?>/content-inventory/controller.php">
@@ -406,6 +408,7 @@ include __DIR__ . '/../includes/header.php';
                                     <th>Name</th>
                                     <th>Folder</th>
                                     <th class="text-end">Size</th>
+                                    <th>Copies</th>
                                     <th>Modified</th>
                                     <th>Flags</th>
                                 </tr>
@@ -432,11 +435,30 @@ include __DIR__ . '/../includes/header.php';
                                         <br><code class="small text-body-secondary"><?= htmlspecialchars($file['extension']) ?></code>
                                     </td>
                                     <td class="small">
-                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($file['root_folder']) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>" class="text-decoration-none text-body-secondary">
-                                            <?= htmlspecialchars($file['root_folder']) ?>
+                                        <?php $fileRel = directoryToRelPath($file['directory'], $file['root_folder']); ?>
+                                        <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($fileRel) ?><?= $source !== '' ? '&source=' . urlencode($source) : '' ?>"
+                                           class="text-decoration-none text-body-secondary" title="<?= htmlspecialchars($file['directory']) ?>">
+                                            <?= htmlspecialchars($fileRel) ?>
                                         </a>
                                     </td>
                                     <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>
+                                    <td>
+                                        <?php
+                                        $dupKey = duplicateGroupKey((string)$file['name'], (int)$file['size_bytes'], (string)($file['source'] ?? 'learning'));
+                                        $copies = $dupCounts[$dupKey] ?? 1;
+                                        if ($copies > 1) :
+                                            $locUrl = $base . '/content-inventory/duplicates.php?name=' . urlencode($file['name'])
+                                                . '&size=' . (int)$file['size_bytes']
+                                                . '&source=' . urlencode($file['source'] ?? 'learning');
+                                            ?>
+                                        <a href="<?= htmlspecialchars($locUrl) ?>" class="badge bg-info-subtle text-info-emphasis text-decoration-none"
+                                           title="<?= number_format($copies) ?> identical copies (same name &amp; size) — view all locations">
+                                            <i class="bi bi-files me-1" aria-hidden="true"></i><?= number_format($copies) ?>
+                                        </a>
+                                        <?php else : ?>
+                                        <span class="text-body-secondary">—</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
                                     <td>
                                         <?php if ($queued === 'pending') : ?>

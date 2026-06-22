@@ -95,7 +95,7 @@ include __DIR__ . '/../includes/header.php';
         </ol>
     </nav>
 
-    <h1 class="mb-2">Subscribe to Class Calendar</h1>
+    <h1 class="mb-2">Subscribe to Class Calendar<?= docInfoIcon('docs/guides/calendar.md', 'About calendar subscriptions') ?></h1>
     <p class="text-body-secondary mb-4">Add Corporate Learning classes to Outlook, Apple Calendar, or Google Calendar as a live feed that updates automatically. Each subscription link is private to you and can be revoked at any time — no password required.</p>
 
     <?php if ($flash) : ?>

@@ -293,3 +293,136 @@ function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, st
     $stmt->execute([$courseId, $idir, $role, $date]);
     return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];
 }
+
+/**
+ * Active courses that do not yet have a legacy content folder assigned — the candidate
+ * list for assigning a content-inventory folder to a course.
+ *
+ * @return list<array{course_id: string, course_name: ?string, course_short: ?string, status: ?string}>
+ */
+function coursesWithoutLegacyContentFolder(PDO $db): array
+{
+    $stmt = $db->query(
+        "SELECT course_id, course_name, course_short, status
+         FROM courses
+         WHERE status = 'Active'
+           AND (legacy_content_folder IS NULL OR legacy_content_folder = '')
+         ORDER BY course_name COLLATE NOCASE"
+    );
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Courses currently pointing at a given content folder within a source.
+ *
+ * @return list<array{course_id: string, course_name: ?string, course_short: ?string, status: ?string}>
+ */
+function coursesAssignedToFolder(PDO $db, string $folder, string $source): array
+{
+    $stmt = $db->prepare(
+        "SELECT course_id, course_name, course_short, status
+         FROM courses
+         WHERE legacy_content_folder = :folder AND legacy_content_source = :source
+         ORDER BY course_name COLLATE NOCASE"
+    );
+    $stmt->execute([':folder' => $folder, ':source' => $source]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Courses pointing at a given content folder NAME across *all* sources (each row carries
+ * its own legacy_content_source). A root-folder name can legitimately exist in more than
+ * one content source, so surfacing every assignment — regardless of which source the
+ * folder view is scoped to — keeps admins from double-assigning a folder blindly.
+ *
+ * @return list<array{course_id: string, course_name: ?string, course_short: ?string, status: ?string, legacy_content_source: ?string}>
+ */
+function coursesAssignedToFolderAnySource(PDO $db, string $folder): array
+{
+    $stmt = $db->prepare(
+        "SELECT course_id, course_name, course_short, status, legacy_content_source
+         FROM courses
+         WHERE legacy_content_folder = :folder AND legacy_content_folder != ''
+         ORDER BY course_name COLLATE NOCASE"
+    );
+    $stmt->execute([':folder' => $folder]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Assign a content-inventory folder to a course (sets courses.legacy_content_folder
+ * and legacy_content_source). The source is validated/normalized by the caller; a blank
+ * source falls back to the default 'learning'.
+ *
+ * @return array{message: string, type: string}
+ */
+function assignLegacyContentFolder(PDO $db, string $courseId, string $folder, string $source, string $actorIdir): array
+{
+    $courseId = trim($courseId);
+    $folder = trim($folder);
+    $source = trim($source) !== '' ? trim($source) : 'learning';
+
+    if ($courseId === '') {
+        return ['message' => 'Select a course to assign this folder to.', 'type' => 'warning'];
+    }
+    if ($folder === '') {
+        return ['message' => 'No folder specified.', 'type' => 'warning'];
+    }
+
+    $lookup = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
+    $lookup->execute([$courseId]);
+    $courseName = $lookup->fetchColumn();
+    if ($courseName === false) {
+        return ['message' => 'Course not found.', 'type' => 'danger'];
+    }
+
+    $stmt = $db->prepare(
+        "UPDATE courses SET
+            legacy_content_folder = :folder,
+            legacy_content_source = :source,
+            modified_at = datetime('now', 'localtime'),
+            modified_by_person_id = (SELECT id FROM people WHERE idir = :idir COLLATE NOCASE)
+         WHERE course_id = :course_id"
+    );
+    $stmt->execute([
+        ':folder' => $folder,
+        ':source' => $source,
+        ':idir' => $actorIdir,
+        ':course_id' => $courseId,
+    ]);
+
+    $label = (string) $courseName !== '' ? (string) $courseName : $courseId;
+    return ['message' => 'Assigned folder to ' . $label . '.', 'type' => 'success'];
+}
+
+/**
+ * Clear a course's legacy content folder assignment.
+ *
+ * @return array{message: string, type: string}
+ */
+function unassignLegacyContentFolder(PDO $db, string $courseId, string $actorIdir): array
+{
+    $courseId = trim($courseId);
+    if ($courseId === '') {
+        return ['message' => 'No course specified.', 'type' => 'warning'];
+    }
+
+    $lookup = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?");
+    $lookup->execute([$courseId]);
+    $courseName = $lookup->fetchColumn();
+    if ($courseName === false) {
+        return ['message' => 'Course not found.', 'type' => 'danger'];
+    }
+
+    $stmt = $db->prepare(
+        "UPDATE courses SET
+            legacy_content_folder = '',
+            modified_at = datetime('now', 'localtime'),
+            modified_by_person_id = (SELECT id FROM people WHERE idir = :idir COLLATE NOCASE)
+         WHERE course_id = :course_id"
+    );
+    $stmt->execute([':idir' => $actorIdir, ':course_id' => $courseId]);
+
+    $label = (string) $courseName !== '' ? (string) $courseName : $courseId;
+    return ['message' => 'Removed the folder assignment from ' . $label . '.', 'type' => 'success'];
+}

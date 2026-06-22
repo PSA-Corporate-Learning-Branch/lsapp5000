@@ -30,6 +30,11 @@ parameters:
         # $db is the global PDO handle defined in db_connection.php, pulled in via include.
         - '#Variable \$db might not be defined#'
 
+        # Variables injected by taxonomy.php into this included partial.
+        -
+            message: '#Variable \$(activeTab|config|base|tableConfig) might not be defined#'
+            path: includes/taxonomy_service_tab.php
+
         # Constants defined in config.php / config.local.php (not visible to static analysis).
         - '#Constant (APP_ENCRYPTION_KEY|NEWSLETTER_DB_PATH|DATABASE_PATH|STORAGE_DIR|SYNC_DIR|SYNC_LOGS_DIR|SYNC_ARCHIVE_DIR|UPLOADS_DIR|COURSES_PUBLISH_DIR|DATA_DIR|LEARNING_INVENTORY_DB_PATH|LEARNING_INVENTORY_SCAN_ROOT|LEARNING_INVENTORY_BASE_URL|LEARNING_INVENTORY_TRASH_ROOT|CONTENT_INVENTORY_DB_PATH|CONTENT_INVENTORY_SOURCES|SURVEYS_DB_PATH) not found#'
 

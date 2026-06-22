@@ -6,8 +6,9 @@ use App\Tests\TestCase;
 
 /**
  * UI wiring for Phase B repo scaffolding:
- *   - course_request.php Model step records the repo opt-in and, on submit,
- *     enqueues a deferred (awaiting_approval) scaffold job.
+ *   - course_request.php Classification step (2) records the completion model and
+ *     hosting platforms; on submit (step 7) the wizard auto-enqueues a `pending`
+ *     scaffold job unless the requester supplied an existing repository URL.
  *   - course_edit.php admin controls enqueue a pending job, promote a deferred
  *     one, and surface the awaiting-approval prompt.
  *
@@ -31,6 +32,8 @@ class CourseRepoScaffoldUiTest extends TestCase
     /**
      * A submit-ready draft: the wizard's earlier steps populate every key the
      * final INSERT reads, so include the blank-but-present ones a real run carries.
+     * (Content folder/source are deliberately omitted — the wizard no longer
+     * collects them, so the INSERT must tolerate their absence.)
      *
      * @param array<string,mixed> $overrides
      * @return array<string,mixed>
@@ -40,8 +43,6 @@ class CourseRepoScaffoldUiTest extends TestCase
         return array_merge([
             'effective_date' => '',
             'repository_url' => '',
-            'content_folder' => '',
-            'content_source' => 'learning',
             'elm_course_id' => '',
             'chefs_form_id' => '',
         ], $overrides);
@@ -56,43 +57,83 @@ class CourseRepoScaffoldUiTest extends TestCase
 
     // --- course_request.php (wizard) ----------------------------------------
 
-    public function testStep7RendersRepoOptInCheckbox(): void
+    public function testStep2NoLongerRendersRepoOptInCheckbox(): void
     {
-        $response = $this->requestPage('course_request.php', ['step' => '7'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+        $response = $this->requestPage('course_request.php', ['step' => '2'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('name="repo_requested"', $response['body']);
+        // Positive control: the Classification step rendered its completion-model radios.
+        $this->assertStringContainsString('name="completion_model"', $response['body']);
+        // The repo opt-in checkbox is gone — a repo is auto-scaffolded on submit instead.
+        $this->assertStringNotContainsString('name="repo_requested"', $response['body']);
     }
 
-    public function testStep7StoresRepoOptInInDraft(): void
+    public function testStep2StoresCompletionModelAndHostingInDraft(): void
     {
+        // The Classification step carries the completion model and hosting platforms
+        // alongside the required topic/audience/delivery selects, so post valid ones
+        // too or the step-2 validation redirects before the draft is persisted.
         $response = $this->requestPage(
             'course_request.php',
             [],
-            ['csrf_token' => 'valid-csrf', 'current_step' => '7', 'course_model' => 'simple', 'repo_requested' => '1'],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                'completion_model' => 'simple',
+                'hosting_platforms' => ['1'],
+            ],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
             ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
         );
         $this->assertNull($response['error'] ?? null);
-        $this->assertSame(1, $response['session']['course_request_draft']['repo_requested'] ?? null);
-        $this->assertSame('simple', $response['session']['course_request_draft']['course_model'] ?? null);
+        $this->assertSame('simple', $response['session']['course_request_draft']['completion_model'] ?? null);
+        $this->assertSame(['1'], $response['session']['course_request_draft']['hosting_platforms'] ?? null);
     }
 
-    public function testSubmitEnqueuesAwaitingApprovalJobWhenOptedIn(): void
+    public function testStep2PreservesModelOnValidationFailure(): void
     {
+        // Missing required taxonomy re-renders step 2 with an error, but the model
+        // pick must survive the redirect — the draft is persisted before the
+        // early-exit guard, just like every other field repopulates.
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                // topic_id / audience_id / delivery_method_id deliberately omitted
+                'completion_model' => 'cohort',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertNull($response['error'] ?? null);
+        // Validation fired ...
+        $this->assertStringContainsString('required', (string)($response['session']['error'] ?? ''));
+        // ... yet the just-made model choice was preserved, not reverted.
+        $this->assertSame('cohort', $response['session']['course_request_draft']['completion_model'] ?? null);
+    }
+
+    public function testSubmitEnqueuesPendingScaffoldWhenNoRepoUrl(): void
+    {
+        // No repository URL supplied → the wizard auto-scaffolds a repo on submit,
+        // queued as a `pending` job that runs without an admin-approval gate.
         $session = [
             'csrf_token' => 'valid-csrf',
             'course_request_draft' => $this->draft([
                 'course_name' => 'Brand New Course',
                 'course_short' => 'BNC',
                 'course_description' => 'Desc',
-                'course_model' => 'simple',
-                'repo_requested' => 1,
+                'completion_model' => 'simple',
+                // repository_url is blank (draft() default) → auto-scaffold.
             ]),
         ];
         $response = $this->requestPage(
             'course_request.php',
             [],
-            ['csrf_token' => 'valid-csrf', 'current_step' => '8'],
+            ['csrf_token' => 'valid-csrf', 'current_step' => '7'],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
             $session
         );
@@ -104,27 +145,28 @@ class CourseRepoScaffoldUiTest extends TestCase
                JOIN courses c ON c.course_id = j.course_id
               WHERE j.job_type = 'scaffold'"
         )->fetch();
-        $this->assertNotFalse($job, 'a scaffold job should be enqueued on submit');
-        $this->assertSame('awaiting_approval', $job['status']);
+        $this->assertNotFalse($job, 'a scaffold job should be auto-enqueued on submit');
+        $this->assertSame('pending', $job['status']);
         $this->assertSame('Brand New Course', $job['course_name']);
         $this->assertSame('TEST001', $job['requested_by']);
     }
 
-    public function testSubmitDoesNotEnqueueWhenNotOptedIn(): void
+    public function testSubmitDoesNotEnqueueWhenRepoUrlProvided(): void
     {
+        // An existing repository URL means there is nothing to scaffold.
         $session = [
             'csrf_token' => 'valid-csrf',
             'course_request_draft' => $this->draft([
-                'course_name' => 'No Repo Course',
-                'course_short' => 'NRC',
-                'course_model' => 'simple',
-                // repo_requested absent
+                'course_name' => 'Has Repo Course',
+                'course_short' => 'HRC',
+                'completion_model' => 'simple',
+                'repository_url' => 'https://github.com/org/existing-repo',
             ]),
         ];
         $response = $this->requestPage(
             'course_request.php',
             [],
-            ['csrf_token' => 'valid-csrf', 'current_step' => '8'],
+            ['csrf_token' => 'valid-csrf', 'current_step' => '7'],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
             $session
         );
@@ -136,7 +178,7 @@ class CourseRepoScaffoldUiTest extends TestCase
 
     public function testEditScaffoldActionEnqueuesPendingJob(): void
     {
-        $this->db->exec("UPDATE courses SET course_model = 'simple' WHERE course_id = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET completion_model = 'simple' WHERE course_id = 'COURSE001'");
 
         $response = $this->requestPage(
             'course_edit.php',
@@ -158,7 +200,7 @@ class CourseRepoScaffoldUiTest extends TestCase
 
     public function testEditRejectsScaffoldForModelWithoutTemplate(): void
     {
-        // COURSE001 defaults to course_model='catalog' (no repo_template).
+        // COURSE001 defaults to completion_model='undefined' (no repo_template).
         $response = $this->requestPage(
             'course_edit.php',
             ['id' => 'COURSE001'],

@@ -5,9 +5,11 @@ namespace App\Tests\Integration;
 use App\Tests\TestCase;
 
 /**
- * End-to-end render + CRUD for the course models admin page.
+ * End-to-end render + CRUD for the completion-model admin, now folded into
+ * taxonomy.php?tab=completion_models (the standalone course_models_admin.php is a
+ * 301 redirect). The tab handler lives in includes/taxonomy_service_tab.php.
  */
-class CourseModelsAdminTest extends TestCase
+class CompletionModelsAdminTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -24,9 +26,9 @@ class CourseModelsAdminTest extends TestCase
 
     public function testPageRendersWithSeededModels(): void
     {
-        $response = $this->requestPage('course_models_admin.php', [], [], $this->admin());
+        $response = $this->requestPage('taxonomy.php', ['tab' => 'completion_models'], [], $this->admin());
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('Course Models', $response['body']);
+        $this->assertStringContainsString('Completion Models', $response['body']);
         $this->assertStringContainsString('Cohort / Facilitated', $response['body']);
         $this->assertStringContainsString('Resource / Public', $response['body']);
     }
@@ -34,8 +36,8 @@ class CourseModelsAdminTest extends TestCase
     public function testCreateModel(): void
     {
         $response = $this->requestPage(
-            'course_models_admin.php',
-            [],
+            'taxonomy.php',
+            ['tab' => 'completion_models'],
             [
                 'csrf_token' => 'valid-csrf',
                 'action' => 'create',
@@ -51,7 +53,7 @@ class CourseModelsAdminTest extends TestCase
         );
         $this->assertNull($response['error'] ?? null);
 
-        $row = $this->db->query("SELECT name, default_publish_target FROM course_models WHERE slug = 'microlearning'")->fetch();
+        $row = $this->db->query("SELECT name, default_publish_target FROM completion_models WHERE slug = 'microlearning'")->fetch();
         $this->assertSame('Microlearning', $row['name']);
         $this->assertSame('private', $row['default_publish_target']);
     }
@@ -59,38 +61,38 @@ class CourseModelsAdminTest extends TestCase
     public function testCreateRejectsDuplicateSlug(): void
     {
         $response = $this->requestPage(
-            'course_models_admin.php',
-            [],
+            'taxonomy.php',
+            ['tab' => 'completion_models'],
             ['csrf_token' => 'valid-csrf', 'action' => 'create', 'name' => 'Cohort copy', 'slug' => 'cohort'],
             $this->admin(),
             ['csrf_token' => 'valid-csrf']
         );
         $this->assertFlashMessage($response, 'already exists', 'danger');
         // No second 'cohort' row created.
-        $this->assertSame('1', (string)$this->db->query("SELECT COUNT(*) FROM course_models WHERE slug = 'cohort'")->fetchColumn());
+        $this->assertSame('1', (string)$this->db->query("SELECT COUNT(*) FROM completion_models WHERE slug = 'cohort'")->fetchColumn());
     }
 
     public function testDeleteUnreferencedModel(): void
     {
-        $this->db->exec("INSERT INTO course_models (slug, name) VALUES ('throwaway', 'Throwaway')");
-        $id = (int)$this->db->query("SELECT id FROM course_models WHERE slug = 'throwaway'")->fetchColumn();
+        $this->db->exec("INSERT INTO completion_models (slug, name) VALUES ('throwaway', 'Throwaway')");
+        $id = (int)$this->db->query("SELECT id FROM completion_models WHERE slug = 'throwaway'")->fetchColumn();
 
         $response = $this->requestPage(
-            'course_models_admin.php',
-            [],
+            'taxonomy.php',
+            ['tab' => 'completion_models'],
             ['csrf_token' => 'valid-csrf', 'action' => 'delete', 'id' => (string)$id],
             $this->admin(),
             ['csrf_token' => 'valid-csrf']
         );
         $this->assertNull($response['error'] ?? null);
-        $this->assertFalse($this->db->query("SELECT 1 FROM course_models WHERE slug = 'throwaway'")->fetchColumn());
+        $this->assertFalse($this->db->query("SELECT 1 FROM completion_models WHERE slug = 'throwaway'")->fetchColumn());
     }
 
     public function testNonAdminIsDenied(): void
     {
         $this->db->exec("UPDATE people SET role_level = 0 WHERE IDIR = 'TEST002'");
-        $response = $this->requestPage('course_models_admin.php', [], [], $this->admin());
+        $response = $this->requestPage('taxonomy.php', ['tab' => 'completion_models'], [], $this->admin());
         // requireAuth(1) blocks non-admins — page must not render its management UI.
-        $this->assertStringNotContainsString('Add a course model', $response['body'] ?? '');
+        $this->assertStringNotContainsString('Add a completion model', $response['body'] ?? '');
     }
 }

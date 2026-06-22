@@ -34,6 +34,46 @@ if (isset($options['heal-minutes'])) {
     $processOpts['stale_minutes'] = max(0, (int) $options['heal-minutes']);
 }
 
+// Finalize (job status) + notify (email) run on a fresh connection, separate from
+// the one the orchestrator uses for the slow GitHub calls + course-link write. On
+// this Windows PDO/SQLite build a sustained lock during that write can leave the
+// main connection degraded enough to throw SQLITE_MISUSE on the next write; a
+// clean connection keeps the status + notification writes from cascading.
+$processOpts['finalize_db_factory'] = static function (): PDO {
+    $conn = new PDO('sqlite:' . DATABASE_PATH);
+    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $conn->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $conn->exec('PRAGMA foreign_keys = ON');
+    $conn->exec('PRAGMA journal_mode = WAL');
+    $conn->exec('PRAGMA busy_timeout = 30000');
+    // notifyCourseRepoConversion() → triggerEmailEvent() repairs seeded rows in the
+    // audited `email_templates` table, so this connection needs the same audit UDFs
+    // the shared connection registers — otherwise that write throws "no such
+    // function: audit_actor".
+    $conn->sqliteCreateFunction('audit_actor', static fn (): string => 'cli', 0);
+    $conn->sqliteCreateFunction('audit_ip', static fn (): string => 'cli', 0);
+    $conn->sqliteCreateFunction('audit_diff', static function (?string $oldJson, ?string $newJson): ?string {
+        if ($oldJson === null || $newJson === null) {
+            return null;
+        }
+        $old = json_decode($oldJson, true) ?? [];
+        $new = json_decode($newJson, true) ?? [];
+        $diff = [];
+        foreach ($old as $key => $val) {
+            if ((string)($val ?? '') !== (string)($new[$key] ?? '')) {
+                $diff[$key] = ['old' => $val, 'new' => $new[$key] ?? null];
+            }
+        }
+        foreach ($new as $key => $val) {
+            if (!array_key_exists($key, $old)) {
+                $diff[$key] = ['old' => null, 'new' => $val];
+            }
+        }
+        return $diff ? json_encode($diff) : null;
+    }, 2);
+    return $conn;
+};
+
 $check = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='course_repo_conversion_jobs'");
 if (!$check->fetch()) {
     echo "[" . date('Y-m-d H:i:s') . "] ERROR: course_repo_conversion_jobs table missing. "

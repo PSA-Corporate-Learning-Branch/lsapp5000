@@ -1,6 +1,6 @@
 # Subsystem Inventory
 
-**Last verified against code:** 2026-04-23
+**Last verified against code:** 2026-06-11
 
 This page is the high-level systems map for LSApp. Use it to answer:
 
@@ -26,20 +26,27 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 | `content_inventory_trash` | 3 AM daily | windows | Move approved deletion queue items to trash staging |
 | `content_inventory_purge` | 4 AM Sunday | windows | Permanently delete old trash items |
 | `sqlite_backup` | 1:15 AM daily | any | Create verified SQLite backups |
-| `sqlite_backup_health` | 20 minutes past each hour | any | Alert if backup health is stale or failed |
+| `sqlite_backup_health` | 8 PM daily | any | Alert if backup health is stale or failed |
 | `leave_digest` | Monday 7 AM | any | Send weekly leave digest email |
 | `daily_notification_digest` | Every minute | any | Bundle opted-in notifications into one per-person email at configurable send time (`app_settings.digest_send_time`) |
+| `page_feedback_push` | Every 5 minutes | any | Push new or changed LSApp feedback to GitHub Issues |
+| `page_feedback_pull` | Every 15 minutes | any | Pull linked GitHub issue state and comments into LSApp |
+| `page_feedback_repair` | Every 2 hours | any | Retry failed feedback synchronization |
+| `page_feedback_auto_close` | Every minute | any | Stop accepting feedback when the configured review window closes |
+| `open_access_publish` | Every 30 minutes | any | Rebuild code-gated open-access course pages |
+| `course_repo_conversion` | Every minute | any | Process legacy-folder conversions and delivery-model repo scaffolds |
+| `ical_publish` | Every 5 minutes | any | Rebuild the public calendar-feed artifact |
 
 ## Sub-Applications
 
 | Directory / Surface | Access Level | Description |
 |---------------------|--------------|-------------|
 | `audit/` | Admin (1) | Audit log viewer with filters by entity, actor, and date |
-| `content-inventory/` | Super (2) | Filesystem inventory, deletion queue, export, and cleanup workflow |
+| `content-inventory/` | User (0) browse; Admin (1) assignments; Super (2) approvals | Filesystem inventory, recursive folders, duplicates, course-folder assignment, export, and cleanup workflow |
 | `course-changes/` | User (0) | Course change request workflow with comments, files, links, and timeline |
-| `documentation/` | User (0) | Searchable, GitHub-synced internal docs browser |
+| `documentation/` | User (0); writes depend on repository access | Searchable GitHub-synced docs browser and authoring interface |
 | `settings/email-notifications.php` | Super (2) | Event-triggered email template editor, send log, CHES config, daily digest settings |
-| `feedback/` | User (0) | Page feedback system — pinned-note dashboard, thread detail, GitHub Issues two-way sync, attachments |
+| `feedback/` | User (0), when enabled | Pinned feedback, triage board, thread detail, attachments, and GitHub Issues two-way sync |
 | `learninghub/` | Partner auth | Partner-facing LearningHUB portal — production-matching template, course CRUD, contact access requests with async demographic API lookup |
 | `links/` | Admin (1) | Link/category manager used for curated footer and utility links |
 | `newsletters/` | Admin (1) | Newsletter and one-off campaign management with separate DB |
@@ -61,7 +68,7 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 |-------------|-------------|-------------|---------|
 | CHES Email API | `includes/ches_client.php` | OAuth2 client credentials | Notification queue, newsletter sends, reminders, backup alerts |
 | PSA Demographic API | `includes/demographic_client.php` | `x-cdata-authtoken` | People audit, onboarding lookups, newsletter subscriber audit |
-| GitHub REST API | `includes/github_client.php` | Bearer token (PAT) | Docs sync, repo stats, org info |
+| GitHub REST API | `includes/github_client.php` | Bearer token (PAT) | Docs sync, page feedback, course repo scaffolding/conversion, publishing, repo stats |
 | CHEFS Forms API | `surveys/sync.php` and newsletter sync flows | Basic auth / form credentials | Survey sync, newsletter subscriber sync |
 
 All integrations are outbound. There are no inbound webhook receivers in the current architecture.
@@ -81,6 +88,9 @@ All delegate to `getSecondaryDb($name)` in `includes/secondary_db.php`.
 These are not subdirectories but matter operationally:
 
 - `admin.php` — LST dashboard
+- `curriculum-manager.php` — read-only curriculum health and workload dashboard
+- `taxonomy.php?tab=completion_models` — completion-model definitions and repository-template settings (formerly the retired course_models_admin.php)
+- `course_roles.php` — course-team role coverage and assignments
 - `course_request.php` — new course request flow
 - `requested_courses.php` — requested course review list
 - `class-bulk-insert.php` — multi-date class creation
@@ -120,6 +130,16 @@ These are not subdirectories but matter operationally:
 - `tools/send_leave_digest.php`
 - `tools/process_daily_notification_digests.php`
 - `tools/unassigned-changes-reminder.php`
+
+### Feedback and publishing
+
+- `tools/page-feedback-push.php`
+- `tools/page-feedback-pull.php`
+- `tools/page-feedback-repair.php`
+- `tools/page-feedback-auto-close.php`
+- `tools/publish_open_access.php`
+- `tools/process_course_repo_conversions.php`
+- `tools/publish_ical_feeds.php`
 
 ### Backups and health
 

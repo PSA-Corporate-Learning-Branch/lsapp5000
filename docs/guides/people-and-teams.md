@@ -249,6 +249,6 @@ People not found in the API are flagged with `not_found`. The flag is automatica
 ## Cross-References
 
 - Team membership is displayed on the [Dashboard](analytics-and-reports.md)
-- People are linked to courses on the [Course Detail](courses-and-classes.md) page
+- People are linked to courses on the [Course Detail](courses.md) page
 - The demographic API is configured in [Application Settings](admin/settings.md)
 - Newsletter subscriber audit (a related but separate process) is covered in [Newsletter Emailer](newsletter-emailer.md)

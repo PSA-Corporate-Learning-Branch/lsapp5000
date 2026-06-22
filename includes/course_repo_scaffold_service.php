@@ -20,6 +20,11 @@
 require_once __DIR__ . '/github_client.php';
 require_once __DIR__ . '/course_repo_convert_service.php';
 
+// Every scaffolded README ends with this marker (see course_templates/*/README.md).
+// Used to recognise one of our own repos before adopting it on a resume, so we
+// never overwrite an unrelated pre-existing repo that merely shares the slug.
+const COURSE_SCAFFOLD_README_MARKER = 'Scaffolded by LSApp';
+
 /**
  * Derive a valid repo name from a course: slug of the name, else course-<id>.
  *
@@ -89,16 +94,21 @@ function scaffoldReplacements(PDO $db, array $course, array $model): array
         $d = $db->prepare("SELECT name FROM delivery_methods WHERE id = ?");
         $d->execute([$course['delivery_method_id']]);
         $delivery = (string)($d->fetchColumn() ?: '');
+        $d->closeCursor();
     }
 
     $description = trim((string)($course['course_description'] ?? ''));
+    $courseId = (string)($course['course_id'] ?? '');
+    $name = trim((string)($course['course_name'] ?? ''));
 
     return [
-        'COURSE_NAME' => (string)($course['course_name'] ?? ''),
-        'COURSE_ID' => (string)($course['course_id'] ?? ''),
+        // Always non-empty: a blank name would otherwise yield an empty <title>/<h1>
+        // (Lighthouse accessibility failures), unlike its self-defaulting siblings.
+        'COURSE_NAME' => $name !== '' ? $name : ('Course ' . $courseId),
+        'COURSE_ID' => $courseId,
         'COURSE_DESCRIPTION' => $description !== '' ? $description : 'No description provided.',
         'DELIVERY_METHOD' => $delivery !== '' ? $delivery : '—',
-        'COURSE_MODEL' => (string)($model['name'] ?? $course['course_model'] ?? ''),
+        'COMPLETION_MODEL' => (string)($model['name'] ?? $course['completion_model'] ?? ''),
         'COURSE_TEAM' => scaffoldTeamMarkdown($db, (string)($course['course_id'] ?? '')),
         'DATE' => date('Y-m-d'),
     ];
@@ -143,6 +153,11 @@ function scaffoldFileSet(PDO $db, array $course, array $model): array
     if (is_file($dir . '/index.php')) {
         $files['index.php'] = scaffoldSubstitute((string)file_get_contents($dir . '/index.php'), $repl, true);
     }
+    // Shared, model-agnostic assets injected into every scaffold (no substitution).
+    $styles = __DIR__ . '/course_templates/_shared/styles.css';
+    if (is_file($styles)) {
+        $files['styles.css'] = (string)file_get_contents($styles);
+    }
     $workflow = __DIR__ . '/course_templates/_shared/lighthouse.yml';
     if (is_file($workflow)) {
         $files['.github/workflows/lighthouse.yml'] = (string)file_get_contents($workflow);
@@ -161,11 +176,16 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
 {
     $stmt = $db->prepare(
         "SELECT c.*, m.name AS model_name, m.repo_template AS repo_template, m.default_publish_target AS model_publish_target
-           FROM courses c LEFT JOIN course_models m ON m.slug = c.course_model
+           FROM courses c LEFT JOIN completion_models m ON m.slug = c.completion_model
           WHERE c.course_id = ?"
     );
     $stmt->execute([$courseId]);
     $course = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Release the read cursor immediately. In WAL mode an open cursor pins this
+    // connection's read snapshot; holding it across the (slow) GitHub calls below
+    // means a concurrent write elsewhere makes our later course-link UPDATE fail
+    // with an un-retryable SQLITE_BUSY_SNAPSHOT ("database is locked").
+    $stmt->closeCursor();
     if ($course === false) {
         return ['type' => 'danger', 'message' => 'Course not found.'];
     }
@@ -175,8 +195,8 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
 
     $template = trim((string)($course['repo_template'] ?? ''));
     if ($template === '') {
-        $label = (string)($course['model_name'] ?? $course['course_model'] ?? 'this model');
-        return ['type' => 'danger', 'message' => "The course model “{$label}” does not define a repository template."];
+        $label = (string)($course['model_name'] ?? $course['completion_model'] ?? 'this model');
+        return ['type' => 'danger', 'message' => "The completion model “{$label}” does not define a repository template."];
     }
 
     $config = getGitHubConfig();
@@ -190,8 +210,34 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
         return ['type' => 'danger', 'message' => 'Could not derive a valid repository name from the course.'];
     }
 
+    // GitHub html_urls are deterministic, so we can name the repo before creating
+    // it — and use that to tell apart "resume our orphan" from "real collision".
+    $repoUrl = 'https://github.com/' . $org . '/' . $repoName;
+    $resume = false;
     if (githubRepoExists($org, $repoName)) {
-        return ['type' => 'danger', 'message' => "A repository named “{$repoName}” already exists in {$org}. Rename the course or delete the repo, then retry."];
+        // Compare case-insensitively: GitHub treats org/repo names case-insensitively
+        // and stores the org's canonical login casing in repository_url.
+        $own = $db->prepare("SELECT course_id FROM courses WHERE LOWER(repository_url) = LOWER(?) AND course_id <> ?");
+        $own->execute([$repoUrl, $courseId]);
+        $otherOwner = $own->fetchColumn();
+        $own->closeCursor();
+        if ($otherOwner !== false) {
+            return ['type' => 'danger', 'message' => "A repository named “{$repoName}” already exists in {$org} and is linked to another course. Rename this course or delete the repo, then retry."];
+        }
+        // No course tracks it. Only adopt it if it actually looks like one of our
+        // scaffolds — its README carries our marker — so we never clobber an
+        // unrelated pre-existing repo that merely shares the derived name. A genuine
+        // orphan from a prior partial run of THIS course committed the README before
+        // its link write failed (the 2026-06-09 incident), so the marker is present.
+        $existingReadme = githubGetFileFresh($org, $repoName, 'README.md', 'main');
+        $looksOurs = !empty($existingReadme['ok'])
+            && strpos((string)($existingReadme['data']['content'] ?? ''), COURSE_SCAFFOLD_README_MARKER) !== false;
+        if (!$looksOurs) {
+            return ['type' => 'danger', 'message' => "A repository named “{$repoName}” already exists in {$org} but doesn’t look like an LSApp course repository. Delete it or rename the course, then retry."];
+        }
+        // An orphan from a prior partial scaffold of THIS course — resume below:
+        // re-commit the files (upsert) and link, rather than rejecting the retry.
+        $resume = true;
     }
 
     $model = ['name' => (string)($course['model_name'] ?? ''), 'repo_template' => $template];
@@ -200,22 +246,33 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
         return ['type' => 'danger', 'message' => "No starter template found for “{$template}”."];
     }
 
-    $description = trim((string)($course['course_description'] ?? ''));
-    $repoDescription = $description !== '' ? mb_substr($description, 0, 250) : (string)($course['course_name'] ?? $repoName);
+    if (!$resume) {
+        $description = trim((string)($course['course_description'] ?? ''));
+        $repoDescription = $description !== '' ? mb_substr($description, 0, 250) : (string)($course['course_name'] ?? $repoName);
 
-    $created = githubCreateOrgRepo($org, $repoName, $repoDescription, true, false);
-    if (empty($created['ok'])) {
-        return ['type' => 'danger', 'message' => 'Could not create the repository: ' . (string)($created['message'] ?? 'unknown error') . '.'];
+        $created = githubCreateOrgRepo($org, $repoName, $repoDescription, true, false);
+        if (empty($created['ok'])) {
+            return ['type' => 'danger', 'message' => 'Could not create the repository: ' . (string)($created['message'] ?? 'unknown error') . '.'];
+        }
+        $repoUrl = (string)($created['data']['html_url'] ?? $repoUrl);
     }
-    $repoUrl = (string)($created['data']['html_url'] ?? '');
 
-    // Commit README first — on an auto_init=false repo, the first PUT creates the
-    // default branch (main); the rest append to it.
-    foreach (['README.md', 'index.php', '.github/workflows/lighthouse.yml'] as $path) {
+    // Commit the starter files. On a fresh repo they do not exist yet (sha = null →
+    // create; the first PUT also creates the default branch, main). On a resume they
+    // may already be present, so fetch each file's current sha and update in place —
+    // a create would 422 on an existing path.
+    foreach (['README.md', 'index.php', 'styles.css', '.github/workflows/lighthouse.yml'] as $path) {
         if (!isset($files[$path])) {
             continue;
         }
-        $written = githubWriteFile($org, $repoName, $path, $files[$path], 'Scaffold: add ' . $path, null, 'main');
+        $sha = null;
+        if ($resume) {
+            $existing = githubGetFileFresh($org, $repoName, $path, 'main');
+            if (!empty($existing['ok'])) {
+                $sha = (string)($existing['data']['sha'] ?? '') ?: null;
+            }
+        }
+        $written = githubWriteFile($org, $repoName, $path, $files[$path], 'Scaffold: add ' . $path, $sha, 'main');
         if (empty($written['ok'])) {
             $fail = courseConvertPartialFailure($repoUrl, 'committing ' . $path . ' failed (' . (string)($written['message'] ?? 'unknown error') . ')');
             $fail['repo_url'] = $repoUrl;
@@ -244,7 +301,8 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
         return $fail;
     }
 
-    return ['type' => 'success', 'message' => "Created and scaffolded {$repoUrl}.", 'repo_url' => $repoUrl];
+    $verb = $resume ? 'Linked the existing repository' : 'Created and scaffolded';
+    return ['type' => 'success', 'message' => "{$verb} {$repoUrl}.", 'repo_url' => $repoUrl];
 }
 
 /**
@@ -259,7 +317,7 @@ function enqueueCourseRepoScaffold(PDO $db, string $courseId, string $status = '
 
     $stmt = $db->prepare(
         "SELECT c.course_name, c.repository_url, m.repo_template
-           FROM courses c LEFT JOIN course_models m ON m.slug = c.course_model
+           FROM courses c LEFT JOIN completion_models m ON m.slug = c.completion_model
           WHERE c.course_id = ?"
     );
     $stmt->execute([$courseId]);
@@ -271,7 +329,7 @@ function enqueueCourseRepoScaffold(PDO $db, string $courseId, string $status = '
         return ['type' => 'danger', 'message' => 'This course already has a repository URL.'];
     }
     if (trim((string)($course['repo_template'] ?? '')) === '') {
-        return ['type' => 'warning', 'message' => 'The selected course model does not create a repository.'];
+        return ['type' => 'warning', 'message' => 'The selected completion model does not create a repository.'];
     }
 
     $existing = $db->prepare(

@@ -57,4 +57,4 @@ Move the record into the [Partners](partners.md) workflow instead of keeping it 
 ## Related
 
 - [Partners](partners.md)
-- [Courses and Classes](courses-and-classes.md)
+- [Courses](courses.md)

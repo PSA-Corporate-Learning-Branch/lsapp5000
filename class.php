@@ -602,7 +602,7 @@ include 'includes/header.php';
                     </ol>
                 </nav>
                 <div class="d-flex justify-content-between align-items-start mb-3">
-                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/classes.md', 'About classes') ?></h1>
                     <?php if (isAdmin()) : ?>
                         <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
 Edit Class

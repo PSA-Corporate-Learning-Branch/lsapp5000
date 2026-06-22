@@ -217,7 +217,10 @@ $csvAliases = [
         'PathStaging' => 'path_staging',
         'PathLive' => 'path_live',
         'PathNIK' => 'path_nik',
-        'isMoodle' => 'is_moodle',
+        // courses.hosting_platform was removed; a truthy isMoodle now links the
+        // course to the 'moodle' hosting platform via the courses_hosting_platforms
+        // junction (post-insert, in the courses-specific block below). The generic
+        // loop never sees an isMoodle alias.
         'ELMCourseID' => 'elm_course_id',
         'Modified' => 'modified_at',
         'Platform' => 'platform',
@@ -548,6 +551,7 @@ try {
         // each row's text values via the prebuilt lookup maps before the
         // generic loop runs. Unresolved names are tracked for a summary.
         // Also resolve RequestedBy + modifiedby IDIRs to *_person_id FKs.
+        $moodleHostingCourseIds = [];
         if ($tableName === 'courses') {
             $idirLookup = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
             $resolveIdir = function ($idir) use ($idirLookup) {
@@ -585,6 +589,24 @@ try {
                     } elseif ($state !== '' && $state !== 'active' && $state !== 'inactive') {
                         $row['HubIncludePersistState'] = '';
                     }
+                }
+                // courses.hosting_platform was removed in favour of the
+                // hosting_platforms taxonomy + courses_hosting_platforms junction
+                // (MULTI-select): "is it a Moodle course?" is now a junction link
+                // to the 'moodle' platform. A truthy legacy isMoodle value flags
+                // the course_id for post-insert linking (mirrors the classes
+                // Facilitating → classes_people pattern); anything else links
+                // nothing. Drop the CSV key either way so the generic loop ignores
+                // it (there is no scalar column to write).
+                $isMoodleRaw = $row['isMoodle'] ?? $row['ismoodle'] ?? null;
+                if ($isMoodleRaw !== null) {
+                    $boolMap = ['yes' => 1, 'no' => 0, 'true' => 1, 'false' => 0, 'on' => 1, 'off' => 0, 'y' => 1, 'n' => 0, '1' => 1, '0' => 0];
+                    $lc = strtolower(trim((string)$isMoodleRaw));
+                    $courseId = (string)($row['CourseID'] ?? $row['course_id'] ?? '');
+                    if (($boolMap[$lc] ?? 0) === 1 && $courseId !== '') {
+                        $moodleHostingCourseIds[$courseId] = true;
+                    }
+                    unset($row['isMoodle'], $row['ismoodle']);
                 }
                 foreach ($taxMap as $csvCol => $info) {
                     if (!array_key_exists($csvCol, $row)) {
@@ -706,7 +728,7 @@ try {
 
         // Get table columns from database (type + NOT NULL + has-DEFAULT).
         // We need notnull/dflt_value because legacy CSVs ship empty strings
-        // for boolean-ish columns (Featured, isMoodle, Active, …) declared
+        // for boolean-ish columns (Featured, Active, …) declared
         // as `INTEGER NOT NULL DEFAULT 0`. Inserting an explicit NULL would
         // violate the constraint — when the CSV value is empty we instead
         // omit the column from the row's INSERT so the table DEFAULT applies.
@@ -778,7 +800,7 @@ try {
                                 $paramValue = intval($value);
                             } else {
                                 // Legacy CSVs ship boolean-shaped INTEGER
-                                // columns (Featured, isMoodle, Active, …) as
+                                // columns (Featured, Active, …) as
                                 // Yes/No/TRUE/FALSE/on. Coerce when target
                                 // is `INTEGER NOT NULL DEFAULT n`; anything
                                 // unrecognized falls back to the DEFAULT.
@@ -886,6 +908,29 @@ try {
                 echo " ($facUnresolved IDIRs unresolved)";
             }
             echo "\n";
+        }
+
+        // After the courses generic insert, link each course flagged isMoodle to
+        // the 'moodle' hosting platform via the courses_hosting_platforms junction
+        // (courses.hosting_platform scalar is gone — hosting is MULTI-select now).
+        // Mirrors the classes Facilitating → classes_people translation above.
+        if ($tableName === 'courses' && !empty($moodleHostingCourseIds)) {
+            $moodleHostingId = $db->query("SELECT id FROM hosting_platforms WHERE slug = 'moodle'")->fetchColumn();
+            if ($moodleHostingId === false) {
+                echo "  → hosting platform 'moodle' not found; skipped Moodle hosting links\n";
+            } else {
+                $hpInsert = $db->prepare(
+                    "INSERT OR IGNORE INTO courses_hosting_platforms (course_id, hosting_platform_id) VALUES (?, ?)"
+                );
+                $hpInserted = 0;
+                foreach (array_keys($moodleHostingCourseIds) as $courseId) {
+                    $hpInsert->execute([$courseId, (int)$moodleHostingId]);
+                    if ($hpInsert->rowCount() > 0) {
+                        $hpInserted++;
+                    }
+                }
+                echo "  → courses_hosting_platforms: $hpInserted Moodle hosting links inserted\n";
+            }
         }
 
         echo "\n";

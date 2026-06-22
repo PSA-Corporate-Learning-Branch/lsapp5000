@@ -1,12 +1,18 @@
 <?php
 
 /**
- * Course Model Service
+ * Completion Model Service
  *
- * CRUD and validation for the data-driven `course_models` lookup. The model
- * `slug` is the soft foreign key joined to `courses.course_model`; there is no
- * DB CHECK constraint, so slug validity is enforced here (see the migration
- * tools/migrate_course_models.php, which drops the old CHECK).
+ * CRUD and validation for the data-driven `completion_models` lookup (formerly
+ * `course_models` / "delivery model"). The model `slug` is the soft foreign key
+ * joined to `courses.completion_model`; there is no DB CHECK constraint, so slug
+ * validity is enforced here.
+ *
+ * A "completion model" classifies HOW a course's completion is determined
+ * (undefined -> self-paced -> requirements -> cohort -> resource). NB: this is a
+ * DIFFERENT axis from `cohorts.completion_mode` (content/attendance/hybrid, the
+ * evidence basis for a cohort completion). The names look alike; do not conflate
+ * them.
  *
  * Business rules:
  *  - A slug is locked once any course references it (rename would orphan those
@@ -18,7 +24,7 @@
  */
 
 /** Columns persisted by save, in a stable order. */
-const COURSE_MODEL_FLAG_FIELDS = [
+const COMPLETION_MODEL_FLAG_FIELDS = [
     'is_active', 'is_public', 'enables_enrollment', 'enables_completion_tracking', 'enables_cohorts',
 ];
 
@@ -27,11 +33,11 @@ const COURSE_MODEL_FLAG_FIELDS = [
  *
  * @return array<int, array<string, mixed>>
  */
-function listCourseModels(PDO $db, bool $activeOnly = false): array
+function listCompletionModels(PDO $db, bool $activeOnly = false): array
 {
     $sql = $activeOnly
-        ? "SELECT * FROM course_models WHERE is_active = 1 ORDER BY display_order, name"
-        : "SELECT * FROM course_models ORDER BY display_order, name";
+        ? "SELECT * FROM completion_models WHERE is_active = 1 ORDER BY display_order, name"
+        : "SELECT * FROM completion_models ORDER BY display_order, name";
     return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -40,9 +46,9 @@ function listCourseModels(PDO $db, bool $activeOnly = false): array
  *
  * @return array<string, mixed>|null
  */
-function getCourseModel(PDO $db, int $id): ?array
+function getCompletionModel(PDO $db, int $id): ?array
 {
-    $stmt = $db->prepare("SELECT * FROM course_models WHERE id = ?");
+    $stmt = $db->prepare("SELECT * FROM completion_models WHERE id = ?");
     $stmt->execute([$id]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     return $row ?: null;
@@ -53,43 +59,43 @@ function getCourseModel(PDO $db, int $id): ?array
  *
  * @return array<string, mixed>|null
  */
-function getCourseModelBySlug(PDO $db, string $slug): ?array
+function getCompletionModelBySlug(PDO $db, string $slug): ?array
 {
-    $stmt = $db->prepare("SELECT * FROM course_models WHERE slug = ?");
+    $stmt = $db->prepare("SELECT * FROM completion_models WHERE slug = ?");
     $stmt->execute([$slug]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     return $row ?: null;
 }
 
 /**
- * Valid model slugs for app-layer validation of courses.course_model.
+ * Valid model slugs for app-layer validation of courses.completion_model.
  *
  * @return string[]
  */
-function validCourseModelSlugs(PDO $db, bool $activeOnly = true): array
+function validCompletionModelSlugs(PDO $db, bool $activeOnly = true): array
 {
     $sql = $activeOnly
-        ? "SELECT slug FROM course_models WHERE is_active = 1"
-        : "SELECT slug FROM course_models";
+        ? "SELECT slug FROM completion_models WHERE is_active = 1"
+        : "SELECT slug FROM completion_models";
     return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN);
 }
 
 /** True if $slug names an (optionally active) model. */
-function courseModelSlugIsValid(PDO $db, string $slug, bool $activeOnly = true): bool
+function completionModelSlugIsValid(PDO $db, string $slug, bool $activeOnly = true): bool
 {
-    return in_array($slug, validCourseModelSlugs($db, $activeOnly), true);
+    return in_array($slug, validCompletionModelSlugs($db, $activeOnly), true);
 }
 
-/** Count of courses currently referencing $slug via courses.course_model. */
-function courseModelSlugUsageCount(PDO $db, string $slug): int
+/** Count of courses currently referencing $slug via courses.completion_model. */
+function completionModelSlugUsageCount(PDO $db, string $slug): int
 {
-    $stmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE course_model = ?");
+    $stmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE completion_model = ?");
     $stmt->execute([$slug]);
     return (int)$stmt->fetchColumn();
 }
 
 /** Normalize a free-text name into a slug (lowercase, hyphenated). */
-function courseModelSlugify(string $value): string
+function completionModelSlugify(string $value): string
 {
     $slug = strtolower(trim($value));
     $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
@@ -97,17 +103,17 @@ function courseModelSlugify(string $value): string
 }
 
 /**
- * Validate a course-model create/update payload.
+ * Validate a completion-model create/update payload.
  *
  * @param array<string, mixed> $data
  * @param int|null $id      Existing model id on update, null on create
  * @return string[] Error messages (empty = valid)
  */
-function validateCourseModelForm(PDO $db, array $data, ?int $id): array
+function validateCompletionModelForm(PDO $db, array $data, ?int $id): array
 {
     $errors = requireFields($data, ['name' => 'Name']);
 
-    $slug = courseModelSlugify((string)($data['slug'] ?? '') ?: (string)($data['name'] ?? ''));
+    $slug = completionModelSlugify((string)($data['slug'] ?? '') ?: (string)($data['name'] ?? ''));
     if ($slug === '') {
         $errors[] = 'A valid slug is required (letters, numbers, and hyphens).';
         return $errors;
@@ -117,17 +123,17 @@ function validateCourseModelForm(PDO $db, array $data, ?int $id): array
     }
 
     // Uniqueness (excluding self on update).
-    $dupStmt = $db->prepare("SELECT COUNT(*) FROM course_models WHERE slug = ? AND id IS NOT ?");
+    $dupStmt = $db->prepare("SELECT COUNT(*) FROM completion_models WHERE slug = ? AND id IS NOT ?");
     $dupStmt->execute([$slug, $id]);
     if ((int)$dupStmt->fetchColumn() > 0) {
-        $errors[] = "A course model with the slug \"{$slug}\" already exists.";
+        $errors[] = "A completion model with the slug \"{$slug}\" already exists.";
     }
 
     // Slug is locked once referenced by any course.
     if ($id !== null) {
-        $current = getCourseModel($db, $id);
-        if ($current && $current['slug'] !== $slug && courseModelSlugUsageCount($db, (string)$current['slug']) > 0) {
-            $count = courseModelSlugUsageCount($db, (string)$current['slug']);
+        $current = getCompletionModel($db, $id);
+        if ($current && $current['slug'] !== $slug && completionModelSlugUsageCount($db, (string)$current['slug']) > 0) {
+            $count = completionModelSlugUsageCount($db, (string)$current['slug']);
             $errors[] = "The slug is locked: {$count} course(s) use \"{$current['slug']}\". Renaming would orphan them.";
         }
     }
@@ -143,19 +149,18 @@ function validateCourseModelForm(PDO $db, array $data, ?int $id): array
 }
 
 /**
- * Create or update a course model. Assumes validateCourseModelForm() passed.
+ * Create or update a completion model. Assumes validateCompletionModelForm() passed.
  *
  * @param array<string, mixed> $data
  * @param int|null $id  Existing model id on update, null on create
  * @return array{message: string, type: string, id?: int}
  */
-function saveCourseModel(PDO $db, array $data, ?int $id): array
+function saveCompletionModel(PDO $db, array $data, ?int $id): array
 {
     $params = [
-        ':slug' => courseModelSlugify((string)($data['slug'] ?? '') ?: (string)($data['name'] ?? '')),
+        ':slug' => completionModelSlugify((string)($data['slug'] ?? '') ?: (string)($data['name'] ?? '')),
         ':name' => sanitizeText((string)($data['name'] ?? '')),
         ':description' => sanitizeText((string)($data['description'] ?? '')) ?: null,
-        ':badge_class' => trim((string)($data['badge_class'] ?? '')) ?: null,
         ':display_order' => (int)($data['display_order'] ?? 0),
         ':is_active' => !empty($data['is_active']) ? 1 : 0,
         ':is_public' => !empty($data['is_public']) ? 1 : 0,
@@ -170,14 +175,14 @@ function saveCourseModel(PDO $db, array $data, ?int $id): array
     try {
         if ($id !== null) {
             // Preserve the locked slug when the model is already referenced.
-            $current = getCourseModel($db, $id);
-            if ($current && $current['slug'] !== $params[':slug'] && courseModelSlugUsageCount($db, (string)$current['slug']) > 0) {
+            $current = getCompletionModel($db, $id);
+            if ($current && $current['slug'] !== $params[':slug'] && completionModelSlugUsageCount($db, (string)$current['slug']) > 0) {
                 $params[':slug'] = $current['slug'];
             }
             $params[':id'] = $id;
             $stmt = $db->prepare("
-                UPDATE course_models SET
-                    slug = :slug, name = :name, description = :description, badge_class = :badge_class,
+                UPDATE completion_models SET
+                    slug = :slug, name = :name, description = :description,
                     display_order = :display_order, is_active = :is_active, is_public = :is_public,
                     enables_enrollment = :enables_enrollment, enables_completion_tracking = :enables_completion_tracking,
                     enables_cohorts = :enables_cohorts, default_completion_mode = :default_completion_mode,
@@ -186,26 +191,26 @@ function saveCourseModel(PDO $db, array $data, ?int $id): array
                 WHERE id = :id
             ");
             $stmt->execute($params);
-            return ['message' => 'Course model updated.', 'type' => 'success', 'id' => $id];
+            return ['message' => 'Completion model updated.', 'type' => 'success', 'id' => $id];
         }
 
         $stmt = $db->prepare("
-            INSERT INTO course_models
-                (slug, name, description, badge_class, display_order, is_active, is_public,
+            INSERT INTO completion_models
+                (slug, name, description, display_order, is_active, is_public,
                  enables_enrollment, enables_completion_tracking, enables_cohorts,
                  default_completion_mode, default_publish_target, repo_template)
             VALUES
-                (:slug, :name, :description, :badge_class, :display_order, :is_active, :is_public,
+                (:slug, :name, :description, :display_order, :is_active, :is_public,
                  :enables_enrollment, :enables_completion_tracking, :enables_cohorts,
                  :default_completion_mode, :default_publish_target, :repo_template)
         ");
         $stmt->execute($params);
-        return ['message' => 'Course model created.', 'type' => 'success', 'id' => (int)$db->lastInsertId()];
+        return ['message' => 'Completion model created.', 'type' => 'success', 'id' => (int)$db->lastInsertId()];
     } catch (PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
-            return ['message' => 'A course model with that slug already exists.', 'type' => 'danger'];
+            return ['message' => 'A completion model with that slug already exists.', 'type' => 'danger'];
         }
-        return ['message' => 'Error saving course model: ' . $e->getMessage(), 'type' => 'danger'];
+        return ['message' => 'Error saving completion model: ' . $e->getMessage(), 'type' => 'danger'];
     }
 }
 
@@ -215,20 +220,20 @@ function saveCourseModel(PDO $db, array $data, ?int $id): array
  *
  * @return array{message: string, type: string}
  */
-function deleteCourseModel(PDO $db, int $id): array
+function deleteCompletionModel(PDO $db, int $id): array
 {
-    $model = getCourseModel($db, $id);
+    $model = getCompletionModel($db, $id);
     if (!$model) {
-        return ['message' => 'Course model not found.', 'type' => 'danger'];
+        return ['message' => 'Completion model not found.', 'type' => 'danger'];
     }
-    $usage = courseModelSlugUsageCount($db, (string)$model['slug']);
+    $usage = completionModelSlugUsageCount($db, (string)$model['slug']);
     if ($usage > 0) {
         return [
             'message' => "Cannot delete \"{$model['name']}\": {$usage} course(s) use it. Deactivate it instead.",
             'type' => 'danger',
         ];
     }
-    $stmt = $db->prepare("DELETE FROM course_models WHERE id = ?");
+    $stmt = $db->prepare("DELETE FROM completion_models WHERE id = ?");
     $stmt->execute([$id]);
-    return ['message' => 'Course model deleted.', 'type' => 'success'];
+    return ['message' => 'Completion model deleted.', 'type' => 'success'];
 }

@@ -1,54 +1,41 @@
 # LSApp - Course Management System
 
-LSApp is the central operating application for the Corporate Learning Branch (CLB), bringing course administration, class scheduling, people and team management, change workflows, communications, and reporting into one system. It connects to major branch dependencies and shared services including ELM/PeopleSoft, CHES, the demographic API, GitHub, and LearningHUB while reusing common platform components such as audit logging, scheduling, token-based API access, and shared admin tooling.
+LSApp is the Corporate Learning Branch's operating system for courses, classes, people, communications, content, and reporting. It integrates with ELM/PeopleSoft, CHES, the demographic API, GitHub, CHEFS, and LearningHUB.
 
 ## Documentation
 
-Full documentation index: **[docs/README.md](docs/README.md)** · Recent changes: **[CHANGELOG.md](CHANGELOG.md)**
+Start with the [full documentation index](docs/README.md) or [recent changes](CHANGELOG.md).
 
 | Guide | Description |
 |-------|-------------|
-| [Codebase Guide](docs/development/codebase-guide.md) | Junior-friendly walkthrough of LSApp’s page structure, auth flow, includes, services, and testing patterns |
-| [Administrator Guide](docs/guides/administrator-guide.md) | Overview, getting started, best practices, troubleshooting |
-| [Courses and Classes](docs/guides/courses-and-classes.md) | Course catalog, filtering, editing, class scheduling, bulk insert, venues |
-| [People and Teams](docs/guides/people-and-teams.md) | People directory, profiles, photos, teams, branch mapping, functions |
-| [Change Requests](docs/guides/change-requests.md) | Course modification workflow, comments, files, timeline |
-| [Data Sync](docs/guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
-| [Auto Email System](docs/guides/auto-email-system.md) | Automatic email notifications, templates, function-based routing |
-| [Newsletter Emailer](docs/guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
-| [Resource Reviews](docs/guides/resource-reviews.md) | BCPS learning principle alignment reviews |
-| [Admin and Settings Overview](docs/guides/admin-and-settings.md) | High-level map of admin-only tools and settings areas |
-| [Admin Dashboard](docs/guides/admin/dashboard.md) | Admin dashboard, requested classes, pending changes |
-| [Application Settings](docs/guides/admin/settings.md) | Demographic API, CHES email, and scheduled task configuration |
-| [Taxonomy Management](docs/guides/admin/taxonomy.md) | Topics, audiences, delivery methods, platforms |
-| [Audit Log](docs/guides/admin/audit-log.md) | Automatic change tracking and audit trail |
-| [Saved Queries](docs/guides/admin/saved-queries.md) | SQL query editor, CSV export, newsletter attachments |
-| [Global Search](docs/guides/admin/search.md) | Full-text search across courses, people, and classes |
-| [Onboarding](docs/guides/admin/onboarding.md) | New user onboarding and access requests |
-| [Permission Levels](docs/guides/permission-levels.md) | User, Admin, and Super access tiers |
-| [Analytics and Reports](docs/guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
-| [Kepler / LMS Notes](docs/guides/kepler.md) | Legacy/Kepler-specific operational notes and context |
-| [Snowplow Guide](docs/guides/snowplow.md) | Snowplow event tracking and analytics notes |
-| [Survey Migration Guide](docs/guides/survey-migration-guide.md) | Survey migration process and considerations |
-| [Video Embedding Guide](docs/guides/video-embedding.md) | Video embed patterns and implementation notes |
+| [Administrator Guide](docs/guides/administrator-guide.md) | Feature map, access levels, and common tasks |
+| [Courses](docs/guides/courses.md) | Catalog, course editing, requests, repositories, and publishing |
+| [Classes](docs/guides/classes.md) | Class lists, details, enrolment, and date requests |
+| [Venues](docs/guides/venues.md) | Training locations and class assignment |
+| [Calendar](docs/guides/calendar.md) | Calendar views and live iCalendar subscriptions |
+| [Curriculum Manager](docs/guides/curriculum-manager.md) | Catalog gaps, requests, reviews, change activity, and partner changes |
+| [People and Teams](docs/guides/people-and-teams.md) | Directory, profiles, teams, functions, and access |
+| [Admin and Settings](docs/guides/admin-and-settings.md) | Admin tools, integrations, scheduler, and backups |
+| [Codebase Guide](docs/development/codebase-guide.md) | Application structure, request flow, services, and tests |
+| [Development](docs/development/development.md) | Local setup and development workflow |
+| [Deployment](docs/development/deployment.md) | Container and web-server deployment |
 
 Strategic assessments and migration plans are in [docs/assessments/](docs/assessments/).
 
 ## Key Features
 
-- **Course Catalog and Editor**: Browse, search, filter, and edit courses with FTS5 search, course team assignments, LearningHUB fields, GitHub links, open access flags, and ELM-aware locking
-- **Class Scheduling and Operations**: Manage scheduled offerings with venues, enrolment limits, bulk insert, exports, and class lifecycle tracking
-- **People, Teams, and Functions**: Maintain staff profiles, photos, branch/team mapping, function assignments, and demographic API audit workflows
-- **Course Change Workflow**: Structured request intake, comments, attachments, assignment, progress tracking, and guidance for governed course changes
-- **Newsletter and Email Platform**: CHES-backed notification templates, queued email delivery, scheduled newsletter campaigns, subscriber reconfirmation, and send/audit logs
-- **LearningHUB and Open Access Publishing**: Partner-linked course publishing, feed generation, open access course lookup, and related integration fields
-- **Saved Queries and Reporting**: Parameterized read-only SQL queries, CSV export, newsletter attachments, dashboard metrics, and presentation-style analytics
-- **Content Inventory and Cleanup**: Production content-folder scanning, browser/search, deletion queue, trash staging, and purge pipeline
-- **Taxonomy, Venues, Partners, and Admin CRUD**: Manage controlled vocabularies, venues, corporate partners, development partners, and supporting admin records
-- **Documentation and Resource Review Tools**: GitHub-backed documentation hub plus BCPS learning principle resource reviews
-- **Audit, Security, and Access Control**: Trigger-based audit logging, CSRF protection, RBAC, onboarding/access requests, bearer-token API auth, and rate limiting
-- **Unified Scheduler and Background Tasks**: Admin-managed scheduled tasks for audits, sync, email queue processing, content inventory jobs, and reminder automation
-- **REST API**: Session and bearer-token access for courses, classes, teams, partners, venues, settings, tokens, resource reviews, access requests, and more
+- **Courses and publishing**: Catalog search and editing, delivery models, course-team roles, GitHub repo scaffolding or legacy-folder conversion, private/public course sites, and code-gated open access
+- **Curriculum governance**: Curriculum health dashboard, new-course requests, change requests, resource reviews, taxonomy coverage, and steward tracking
+- **Classes and calendars**: Class records, venues, bulk date creation, term scheduling, facilitator responses, exports, and revocable iCalendar feeds
+- **People and organizations**: Staff profiles, teams, functions, leave, corporate and development partners, onboarding, and demographic audits
+- **ELM and LearningHUB**: Course and enrolment sync, feed publishing, ELM-managed field protection, and partner-managed catalog content
+- **Email and newsletters**: CHES notifications, templates, queues, daily digests, scheduled campaigns, subscriber management, and delivery logs
+- **Surveys**: CHEFS configuration, response sync, reporting, and CSV export
+- **Content inventory**: Multi-source scanning, recursive folder browsing, duplicate detection, course-folder assignment, deletion review, trash staging, and purge
+- **Documentation and feedback**: GitHub-synced documentation authoring plus pinned page feedback with attachments and two-way GitHub Issues sync
+- **Search and reporting**: Global search, dashboards, analytics, and read-only saved queries across the main, surveys, and content-inventory databases with CSV/XLSX export
+- **Administration and platform services**: Taxonomy, links, settings, audit logs, RBAC, CSRF protection, scheduled tasks, verified backups, and health monitoring
+- **REST API**: Session or bearer-token access with rate limiting for core operational data and admin services
 
 ## Project Structure
 
@@ -56,11 +43,15 @@ Strategic assessments and migration plans are in [docs/assessments/](docs/assess
 lsapp5000/
 ├── *.php                   # App views (index, courses, people, teams, etc.)
 ├── course-changes/         # Course change request workflow
+├── scheduling/             # Term and facilitator scheduling
 ├── resource-review/        # Resource review tool (BCPS principle alignment)
 ├── sync/                   # Data sync dashboard, ELM import, feed publishing
 ├── learninghub/            # Partner portal (LearningHUB)
-├── emails/                 # Email template management and send log
 ├── newsletters/            # Newsletter/campaign management
+├── surveys/                # CHEFS survey sync and reporting
+├── timeoff/                # Leave calendar and personal leave
+├── documentation/          # GitHub-synced documentation UI
+├── feedback/               # Page feedback and GitHub issue sync
 ├── settings/               # App settings hub (API credentials, CHES config)
 ├── partners-development/   # Development partners management
 ├── audit/                  # Audit log viewer
@@ -153,6 +144,6 @@ See [Deployment Guide](docs/development/deployment.md) for environment-specific 
 
 Internal use only.
 
-## Statement on the use of Large Language Models (LLMs a.k.a AI)
+## Use of AI
 
-The code in this repository is almost 100% generated by a combination of Claude Code, OpenAI Codex, and MS Co-Pilot. That said, this is not a "vibe-coded" app in that 1) output has been carefully reviewed, and 2) we've created siginficant guardrails through significant and thorough unit testing, numerous CI scanning processes, as well as regular, targetted penetration tests using non-AI tooling (e.g. Zap). We take security and a11y seriously and agentic LLMs have enabled us to add broad support for these technologies that would have been previously impossible wihtin our resource contraints.
+Most code was produced with Claude Code, OpenAI Codex, or Microsoft Copilot. Changes are reviewed and checked through automated tests, static analysis, accessibility and security scans, and periodic penetration testing with non-AI tools such as OWASP ZAP.

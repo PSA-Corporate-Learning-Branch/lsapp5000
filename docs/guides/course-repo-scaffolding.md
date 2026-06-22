@@ -17,29 +17,34 @@ both end with a repo linked to the course that you can then publish as a
 ## What it does
 
 When a course has a model with a starter template (`simple`, `advanced`,
-`cohort`, or `resource` — `catalog` has none), LSApp can:
+`cohort`, or `resource` — `undefined` has none), LSApp can:
 
 1. Create a new **private** repo in the configured org.
 2. Commit the model's starter template — a `README.md` composed from the course's
-   own data, a starter `index.php` landing page, and a shared **Lighthouse
-   accessibility** workflow (`.github/workflows/lighthouse.yml`, ~90% a11y gate).
+   own data, a styled, accessible `index.php` landing page, a shared base
+   `styles.css`, and a shared **Lighthouse accessibility** workflow
+   (`.github/workflows/lighthouse.yml`, ~90% a11y gate).
 3. Write the repo URL back to the course and pre-fill its publish target from the
    model default, so it's ready to publish as a course site.
 4. Email the requester when it finishes (or fails).
 
 ## Two entry points
 
-Repo creation is **always asynchronous and admin-completed** — the web tier only
-ever queues a job; the background worker holds the GitHub token and does the work.
-No repo is created for a request that's never approved.
+Repo creation is **always asynchronous** — the web tier only ever queues a job;
+the background worker holds the GitHub token and does the work.
 
-- **Course request wizard** (`course_request.php`, Model step): a requester ticks
-  *"Also create a GitHub repository for this course."* This records **intent
-  only** — a job parked at `awaiting_approval`. Nothing is created yet.
+- **Course request wizard** (`course_request.php`, Classification step → submit):
+  the requester picks a completion model and, on the Details step, may paste an
+  existing **GitHub Repository URL**. If they leave that field blank, submitting
+  the request **auto-queues a scaffold job** (status `pending`) — the repo is
+  created automatically, with no admin-approval gate. If they supplied a repo URL,
+  nothing is scaffolded (the course already has one). A model with no
+  `repo_template` (i.e. `undefined`) queues nothing.
 - **Course editor** (`course_edit.php`, Course Settings sidebar — admin only):
-  - If a requester opted in, the admin sees *"The requester asked for a GitHub
-    repository"* and a **Create repository now** button (promotes the parked job).
-  - Otherwise, **Create course repository** queues a fresh job directly.
+  - **Create course repository** queues a fresh job directly.
+  - If a parked `awaiting_approval` job exists (created by an admin workflow, not
+    the wizard), the admin sees *"The requester asked for a GitHub repository"* and
+    a **Create repository now** button that promotes it to `pending`.
   - After a failure, **Retry repository** re-queues it.
 
 ## How it works (technical)
@@ -49,11 +54,12 @@ second one. The `course_repo_conversion_jobs` table carries a `job_type`
 discriminator (`convert` | `scaffold`) and an extra `awaiting_approval` status:
 
 ```
-requester opt-in   ──▶ scaffold job @ 'awaiting_approval' ──┐
-                                                            ├─▶ admin promotes ─▶ 'pending'
-admin "create now" ──▶ scaffold job @ 'pending' ────────────┘                       │
-                                                                                    ▼
-                              scheduler (≤60s) ─▶ worker claims 'pending' ─▶ orchestrator
+wizard submit (no repo URL) ──▶ scaffold job @ 'pending' ──┐
+admin "create now"          ──▶ scaffold job @ 'pending' ──┤
+parked 'awaiting_approval'  ──▶ admin promotes ─▶ 'pending'┘
+                                                           │
+                                                           ▼
+              scheduler (≤60s) ─▶ worker claims 'pending' ─▶ orchestrator
 ```
 
 The single `course_repo_conversion` scheduler task / worker
@@ -70,20 +76,23 @@ Each template set lives under `includes/course_templates/<name>/`. The model's
 
 | Model | `repo_template` | Files committed |
 |-------|-----------------|-----------------|
-| `simple`, `advanced` | `simple` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
-| `cohort` | `cohort` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
-| `resource` | `resource` | `README.md`, `index.php`, `.github/workflows/lighthouse.yml` |
-| `catalog` | *(none)* | no repo offered |
+| `simple` | `simple` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `advanced` | `advanced` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `cohort` | `cohort` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `resource` | `resource` | `README.md`, `index.php`, `styles.css`, `.github/workflows/lighthouse.yml` |
+| `undefined` | *(none)* | no repo offered |
 
-The Lighthouse workflow is identical across models, so it lives once in
-`includes/course_templates/_shared/lighthouse.yml` and is injected into every set.
+The base `styles.css` and the Lighthouse workflow are identical across models, so
+they live once under `includes/course_templates/_shared/` and are injected into
+every set. The landing page links `styles.css`; the stylesheet is theme-aware
+(light/dark) and meets the same accessibility bar the workflow enforces.
 The `README.md` is placeholder-substituted at scaffold time:
 
 | Placeholder | Source |
 |-------------|--------|
 | `{{COURSE_NAME}}`, `{{COURSE_ID}}`, `{{COURSE_DESCRIPTION}}` | the `courses` row |
 | `{{DELIVERY_METHOD}}` | `delivery_methods.name` |
-| `{{COURSE_MODEL}}` | `course_models.name` |
+| `{{COMPLETION_MODEL}}` | `completion_models.name` |
 | `{{COURSE_TEAM}}` | `courses_people` ⨝ `people` (role + name, no emails) |
 | `{{DATE}}` | scaffold date |
 
@@ -108,7 +117,7 @@ retry once the scopes are widened.
   place and the course is *not* linked; open the URL, fix/delete as needed, and
   retry.
 - **"The selected course model does not create a repository"** — the course's
-  model has no `repo_template` (e.g. `catalog`). Pick a model like Simple or
+  model has no `repo_template` (e.g. `undefined`). Pick a model like Simple or
   Cohort first.
 - **Nothing happens after queuing** — the worker runs on the
   `course_repo_conversion` scheduler task (every minute). Check

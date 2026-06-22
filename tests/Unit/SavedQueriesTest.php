@@ -322,4 +322,65 @@ class SavedQueriesTest extends TestCase
         $this->assertEquals('select', $stored[0]['type']);
         $this->assertEquals("Active\nInactive", $stored[0]['options']);
     }
+
+    // ----- Attached Schema Tests -----
+
+    public function testGetAttachedSchemasListsTablesAndColumns(): void
+    {
+        $this->db->exec("ATTACH DATABASE ':memory:' AS surveys");
+        $this->db->exec("CREATE TABLE surveys.responses (id INTEGER PRIMARY KEY, class_code TEXT)");
+        $this->db->exec("CREATE TABLE surveys.docs_fts_data (id INTEGER)");
+
+        $schemas = getAttachedSchemas($this->db);
+
+        $this->assertArrayHasKey('surveys', $schemas);
+        $this->assertArrayHasKey('responses', $schemas['surveys']);
+        $this->assertArrayNotHasKey('docs_fts_data', $schemas['surveys'], 'FTS internals should be excluded');
+        $this->assertEquals(['id', 'class_code'], array_column($schemas['surveys']['responses'], 'name'));
+        $this->assertEquals(1, (int)$schemas['surveys']['responses'][0]['pk']);
+    }
+
+    public function testGetAttachedSchemasExcludesMainAndTemp(): void
+    {
+        $schemas = getAttachedSchemas($this->db);
+
+        $this->assertArrayNotHasKey('main', $schemas);
+        $this->assertArrayNotHasKey('temp', $schemas);
+        $this->assertSame([], $schemas);
+    }
+
+    // ----- Editor Schema Tests -----
+
+    public function testBuildEditorSchemaFlattensMainAndAttached(): void
+    {
+        $main = [
+            'people' => [
+                ['name' => 'idir', 'type' => 'TEXT', 'pk' => 1],
+                ['name' => 'email', 'type' => 'TEXT', 'pk' => 0],
+            ],
+        ];
+        $attached = [
+            'surveys' => [
+                'responses' => [
+                    ['name' => 'id', 'type' => 'INTEGER', 'pk' => 1],
+                    ['name' => 'class_code', 'type' => 'TEXT', 'pk' => 0],
+                ],
+            ],
+        ];
+
+        $editorSchema = buildEditorSchema($main, $attached);
+
+        $this->assertEquals(['idir', 'email'], $editorSchema['people']);
+        $this->assertEquals(['id', 'class_code'], $editorSchema['surveys.responses']);
+        $this->assertArrayNotHasKey('responses', $editorSchema);
+    }
+
+    public function testBuildEditorSchemaEmptyAttached(): void
+    {
+        $main = ['venues' => [['name' => 'id', 'type' => 'INTEGER', 'pk' => 1]]];
+
+        $editorSchema = buildEditorSchema($main, []);
+
+        $this->assertEquals(['venues' => ['id']], $editorSchema);
+    }
 }

@@ -395,7 +395,7 @@ include __DIR__ . '/../includes/header.php';
 
                         <dt>Stage 2: Sync to Database</dt>
                         <dd class="text-body-secondary mb-2">
-                            Each course in the intermediate file is matched against the database by its ELM Course ID.
+                            Each course in the intermediate file is matched against the database by its Item Code (ELM's Course Code), falling back to the ELM Course ID when the Item Code doesn't match.
                             Existing courses are updated if any fields have changed (name, description, method, keywords, topic, audience, partner).
                             New courses are inserted. Courses that were in the database but are no longer in the feed are removed
                             from the LearningHUB listing (unless flagged as persistent). Reactivated, new, updated, and removed

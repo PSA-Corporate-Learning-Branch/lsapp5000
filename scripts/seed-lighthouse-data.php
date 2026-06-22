@@ -297,7 +297,7 @@ $db->exec("INSERT INTO courses_development_partners (course_id, development_part
 // audit a populated links list instead of the empty state).
 $db->exec("
     INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)
-    SELECT 'FCON', 'https://learning.gov.bc.ca/register/fcon', 2, 'Self-register in ELM', p.id, 0 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
+    SELECT 'FCON', 'https://learning.gov.bc.ca/register/fcon', 1, 'Self-register in ELM', p.id, 0 FROM people p WHERE p.IDIR = 'mhoskins' COLLATE NOCASE
 ");
 $db->exec("
     INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id, sort_order)

@@ -29,3 +29,13 @@ Admins can:
 - **Delete** terms (only if no courses are using them)
 
 Taxonomy changes take effect immediately across the application -- all course filter dropdowns, the course edit form, and the catalog sidebar reflect the current taxonomy terms.
+
+## Additional tabs
+
+The taxonomy page also hosts the course-classification axes as separate tabs:
+
+- **Completion Models** (`taxonomy.php?tab=completion_models`) -- how a course is completed (Undefined, Self-paced, Requirements, Cohort, Resource). This is where the data-driven completion-model catalogue is managed; it replaces the former standalone Delivery Models admin page.
+- **Hosting Platforms** (`taxonomy.php?tab=hosting_platforms`) -- where the course content runs (Moodle, website, GitHub Pages). Single-select per course; replaces the old "is Moodle" flag.
+- **Course Technologies** (`taxonomy.php?tab=course_technologies`) -- what the course is built with (H5P, Articulate Storyline, Articulate Rise, SCORM, custom JavaScript). Multi-select per course.
+
+The **Platforms** taxonomy is now labelled **Registration Platforms** in the UI -- it is the system of record for where a course is registered (e.g. PSA Learning System / ELM), a separate axis from Hosting Platform.

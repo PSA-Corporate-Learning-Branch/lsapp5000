@@ -44,6 +44,23 @@ class PageRenderingTest extends TestCase
         $this->assertStringNotContainsString('Test Course 3', $html);
     }
 
+    public function testCoursesPageModelFilterShowsOnlyMatchingModel(): void
+    {
+        // Give two active courses distinct completion models.
+        $this->db->exec("UPDATE courses SET completion_model = 'cohort' WHERE course_id = 'COURSE001'");
+        $this->db->exec("UPDATE courses SET completion_model = 'resource' WHERE course_id = 'COURSE002'");
+
+        // The Completion Model filter UI renders on an unfiltered page.
+        $unfiltered = $this->renderPage('courses.php');
+        $this->assertStringContainsString('Completion Model', $unfiltered);
+        $this->assertStringContainsString('name="models[]"', $unfiltered);
+
+        // Filtering by a model slug returns only courses on that model.
+        $filtered = $this->renderPage('courses.php', ['models' => ['cohort']]);
+        $this->assertStringContainsString('Test Course 1', $filtered);
+        $this->assertStringNotContainsString('Test Course 2', $filtered);
+    }
+
     public function testSearchPageRendersPeopleAndCourseMatches(): void
     {
         $this->db->exec("
@@ -89,6 +106,41 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('Course Team', $html);
         $this->assertStringContainsString('Classes', $html);
         $this->assertStringContainsString('Test User 1', $html);
+    }
+
+    public function testCoursePageReflectsCourseModel(): void
+    {
+        // COURSE001 defaults to the 'undefined' model; switch it to a distinctive
+        // seeded model so the assertions are unambiguous.
+        $this->db->exec("UPDATE courses SET completion_model = 'cohort' WHERE course_id = 'COURSE001'");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+
+        // The sidebar "Completion Model" panel renders the data-driven model name
+        // and its full description (proving the join to completion_models, not a
+        // label), and links out to the concept documentation.
+        $this->assertStringContainsString('Completion Model', $html);
+        $this->assertStringContainsString('Cohort / Facilitated', $html);
+        $this->assertStringContainsString('Facilitated group learning; attendance-based completion.', $html);
+        $this->assertStringContainsString('completion-models.md', $html);
+    }
+
+    public function testCoursePageFlagsNoRegistrationOnEnrolmentModel(): void
+    {
+        // "No registration" is valid only for the Resource/Public model. On a model
+        // that expects enrolment it's a contradiction and must be flagged as danger.
+        $this->db->exec("
+            UPDATE courses
+            SET platform = 'No registration', registration_link = NULL, completion_model = 'simple'
+            WHERE course_id = 'COURSE001'
+        ");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+        $this->assertStringContainsString('expects learners to enrol', $html);
+
+        // The very same platform is fine for Resource/Public — no contradiction.
+        $this->db->exec("UPDATE courses SET completion_model = 'resource' WHERE course_id = 'COURSE001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+        $this->assertStringNotContainsString('expects learners to enrol', $html);
     }
 
     public function testCoursePageShowsSchedulingTabForLiveCourseRegardlessOfPartner(): void

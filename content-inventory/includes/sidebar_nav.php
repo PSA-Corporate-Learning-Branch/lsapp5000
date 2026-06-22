@@ -57,6 +57,9 @@ $sources = CONTENT_INVENTORY_SOURCES;
     <a href="<?= $base ?>/content-inventory/files.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'files' ? 'active' : '' ?>">
         <i class="bi bi-file-earmark me-1" aria-hidden="true"></i> Browse Files
     </a>
+    <a href="<?= $base ?>/content-inventory/duplicates.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'duplicates' ? 'active' : '' ?>">
+        <i class="bi bi-files me-1" aria-hidden="true"></i> Duplicates
+    </a>
     <?php if (isSuperUser()) : ?>
     <a href="<?= $base ?>/content-inventory/queue.php<?= $sourceQs ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $activePage === 'queue' ? 'active' : '' ?>">
         <span><i class="bi bi-inbox me-1" aria-hidden="true"></i> Deletion Queue</span>
