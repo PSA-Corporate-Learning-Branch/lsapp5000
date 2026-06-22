@@ -1575,7 +1575,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                     <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
                                     <?php if ($isPsalsCourse) : ?>
                                         <span class="small text-body-secondary d-inline-flex flex-wrap align-items-baseline gap-1">
-                                            <span>Item Code</span>
                                             <?php if (!empty($course['item_code'])) : ?>
                                                 <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
                                                 <button type="button" class="btn btn-sm btn-link p-0 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
