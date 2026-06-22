@@ -1607,7 +1607,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $registrationMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-hdd-network" aria-hidden="true"></i>Registration
                                 </span>
-                                <?php if ($registrationMissing) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                                <?php if ($registrationMissing) :
+                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
+                                endif; ?>
                             </div>
                             <?php if (!$registrationMissing) : ?>
                                 <div class="fw-semibold mb-1">
@@ -1632,7 +1634,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $deliveryMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-easel" aria-hidden="true"></i>Delivery
                                 </span>
-                                <?php if ($deliveryMissing) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                                <?php if ($deliveryMissing) :
+                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
+                                endif; ?>
                             </div>
                             <?php if (!$deliveryMissing) : ?>
                                 <div class="fw-semibold mb-1">
@@ -1657,7 +1661,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-mortarboard" aria-hidden="true"></i>Completion<?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
                                 </span>
-                                <?php if ($completionUndefined) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                                <?php if ($completionUndefined) :
+                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
+                                endif; ?>
                             </div>
                             <?php if ($courseModel) : ?>
                                 <div class="fw-semibold mb-1 <?= $completionUndefined ? 'text-warning-emphasis' : '' ?>"><?= htmlspecialchars($courseModel['name']) ?></div>
@@ -1680,7 +1686,9 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $technologiesMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
                                     <i class="bi bi-tools" aria-hidden="true"></i>Technologies
                                 </span>
-                                <?php if ($technologiesMissing) : ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php endif; ?>
+                                <?php if ($technologiesMissing) :
+                                    ?><i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i><?php
+                                endif; ?>
                             </div>
                             <?php if (!$technologiesEmpty) : ?>
                                 <?php $lastTechKey = array_key_last($courseTechnologies); ?>
