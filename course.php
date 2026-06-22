@@ -1488,13 +1488,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php if ($course['course_short'] && $course['course_short'] !== $course['course_name']) : ?>
                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['course_short']) ?></p>
             <?php endif; ?>
-            <?php if (!empty($course['item_code'])) : ?>
-                <p class="text-body-secondary mb-2 small">
-                    <span class="text-uppercase">Item Code:</span>
-                    <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
-                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
-                </p>
-            <?php endif; ?>
 
 
             <!-- Main tabs -->
@@ -1578,7 +1571,27 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?php endif; ?>
                             </div>
                             <?php if (!$registrationMissing) : ?>
-                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a></div>
+                                <div class="mb-1 d-flex flex-wrap align-items-baseline gap-2">
+                                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
+                                    <?php if ($isPsalsCourse) : ?>
+                                        <span class="small text-body-secondary d-inline-flex flex-wrap align-items-baseline gap-1">
+                                            <span>Item Code</span>
+                                            <?php if (!empty($course['item_code'])) : ?>
+                                                <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
+                                                <button type="button" class="btn btn-sm btn-link p-0 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                            <?php else : ?>
+                                                <span class="text-warning-emphasis">not set</span>
+                                            <?php endif; ?>
+                                            <span class="ms-2">Course ID</span>
+                                            <?php if (!empty($course['elm_course_id'])) : ?>
+                                                <code class="text-body-emphasis"><?= htmlspecialchars($course['elm_course_id']) ?></code>
+                                                <button type="button" class="btn btn-sm btn-link p-0 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['elm_course_id']) ?>" aria-label="Copy course ID"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                            <?php else : ?>
+                                                <span class="text-warning-emphasis">not set</span>
+                                            <?php endif; ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
                                 <?php if (!empty($course['platform_description'])) : ?>
                                     <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['platform_description']) ?></div>
                                 <?php endif; ?>
