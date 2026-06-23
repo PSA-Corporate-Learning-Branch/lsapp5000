@@ -134,7 +134,7 @@ $courseChanges = $courseChangesStmt->fetchAll();
 
 // New Class Service Requests — classes with status = 'Requested'
 $requestedClassesQuery = "
-    SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date, cl.venue_city,
+    SELECT cl.class_id, cl.course_name, cl.course_id, cl.start_date,
            ap.idir, ap.name, ap.preferred_name, ap.last_name
     FROM classes cl
     LEFT JOIN people ap ON ap.id = cl.assigned_person_id
