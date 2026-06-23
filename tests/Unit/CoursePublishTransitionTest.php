@@ -269,4 +269,41 @@ class CoursePublishTransitionTest extends TestCase
         $this->assertTrue(moveCoursePublishDir($this->publishDir, 'private', 'public', 'safe-slug'));
         $this->assertFileExists($this->publishDir . 'public/safe-slug/index.html');
     }
+
+    /** The inline "Course site" switch on course.php reconciles like the editor does. */
+    public function testSetCoursePublishTargetMovesContentOnSideSwitch(): void
+    {
+        require_once __DIR__ . '/../../includes/course_publish_service.php';
+        $id = $this->makePublishedCourse('private');
+
+        $result = setCoursePublishTarget($this->db, $id, 'public', $this->publishDir);
+
+        $this->assertSame('success', $result['type']);
+        $this->assertSame('public', $this->fetchPublishState($id)['repo_publish_target']);
+        $this->assertFileExists($this->publishDir . 'public/finance-foundations/index.html');
+        $this->assertDirectoryDoesNotExist($this->publishDir . 'private/finance-foundations');
+    }
+
+    public function testSetCoursePublishTargetNotPublishedRemovesContent(): void
+    {
+        require_once __DIR__ . '/../../includes/course_publish_service.php';
+        $id = $this->makePublishedCourse('public');
+
+        $result = setCoursePublishTarget($this->db, $id, '', $this->publishDir);
+
+        $this->assertSame('success', $result['type']);
+        $this->assertNull($this->fetchPublishState($id)['repo_publish_target']);
+        $this->assertDirectoryDoesNotExist($this->publishDir . 'public/finance-foundations');
+    }
+
+    public function testSetCoursePublishTargetGuardsUnchangedAndNoRepo(): void
+    {
+        require_once __DIR__ . '/../../includes/course_publish_service.php';
+        $id = $this->makePublishedCourse('private');
+
+        $this->assertSame('info', setCoursePublishTarget($this->db, $id, 'private', $this->publishDir)['type']);
+
+        $noRepoId = saveCourse($this->db, $this->baseData(['repository_url' => '', 'repo_publish_target' => '']), null, 'cli', $this->publishDir);
+        $this->assertSame('danger', setCoursePublishTarget($this->db, $noRepoId, 'private', $this->publishDir)['type']);
+    }
 }
