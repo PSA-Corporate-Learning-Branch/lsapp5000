@@ -293,7 +293,7 @@ require_once 'includes/header.php';
                                 </div>
                             </div>
                         </div>
-                        <?php if (count($requestedCourses) < 1) : ?>
+                        <?php if (empty($requestedCourses)) : ?>
                             <div class="card-body">
                                 <p class="text-body-secondary mb-0">No new course requests.</p>
                             </div>
@@ -348,13 +348,12 @@ require_once 'includes/header.php';
                                 </div>
                             </div>
                         </div>
-                        <?php if (false) : ?>
+                        <?php if (empty($courseChanges)) : ?>
                             <div class="card-body">
                                 <p class="text-body-secondary mb-0">No pending course changes.</p>
                             </div>
                         <?php else : ?>
                             <div class="list-group list-group-flush">
-                                <?php //print_r($courseChanges); ?>
                                 <?php foreach ($courseChanges as $change) : ?>
                                     <?php $changeRequestedDate = new DateTime(); ?>
                                     <?php $changeRequestedDate->setTimestamp($change['date_created']); ?>
@@ -372,6 +371,10 @@ require_once 'includes/header.php';
                                             <h5 class="text-primary-emphasis m-0 py-1"><?= $change['course_name'] ?></h5>
                                         </div>
                                         <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <!--<small class="text-secondary">Requested
+                                                <?= $changeRequestedDate->format('M j') ?>
+                                               By <?= $courseChangeRequesters[$change['changeid']] ?? 'Unknown' ?>
+                                            </small> -->
                                             <small class="text-secondary">Assigned to <?= shortName($change) ?></small>
                                         </div>
                                     </a>
