@@ -622,6 +622,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
     #filterSidebar { position: fixed; top: 0; left: 0; height: 100vh; z-index: 1050; width: 300px !important; }
     #mainContent { margin-left: 0 !important; width: 100% !important; }
 }
+/* Key Details taxonomy cards: subtle hover feedback + underline links on hover. */
+[data-pf-anchor="course-key-details"] .card { transition: background-color .12s ease; }
+[data-pf-anchor="course-key-details"] .card:hover { background-color: var(--bs-secondary-bg); }
+[data-pf-anchor="course-key-details"] .card.bg-warning-subtle:hover { background-color: var(--bs-warning-border-subtle); }
+[data-pf-anchor="course-key-details"] a:hover { text-decoration: underline !important; }
 </style>
 
 <div class="container-fluid">
