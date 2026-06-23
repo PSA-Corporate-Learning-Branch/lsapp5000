@@ -299,16 +299,16 @@ require_once 'includes/header.php';
                             <?php foreach ($requestedCourses as $course) : ?>
                                 <?php $requestedDate = new DateTime($course['requested'] ?? ''); ?>
                                 <?php $effectiveDate = $course['effective_date'] ? new DateTime($course['effective_date']) : ''; ?>
-                                <a class="list-group-item list-group-item-action" href="course.php?id=<?= $course['course_id'] ?>">
+                                <a class="list-group-item list-group-item-action" href="course.php?id=<?= urlencode($course['course_id']) ?>">
                                     <div class="d-flex justify-content-between align-items-start mb-1 px-1">
                                         <small class="text-secondary"><?= $today->diff($requestedDate)->days ?> days ago</small>
-                                        <div class="badge text-secondary-emphasis float-end bg-secondary-subtle mb-1"><?= $course['platform'] ?></div>
+                                        <div class="badge text-secondary-emphasis float-end bg-secondary-subtle mb-1"><?= htmlspecialchars($course['platform']) ?></div>
                                     </div>
                                     <div class="d-flex mb-1 ps-3">
-                                        <h5 class="text-primary-emphasis"><?= $course['course_name'] ?></h5>
+                                        <h5 class="text-primary-emphasis"><?= htmlspecialchars($course['course_name']) ?></h5>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-start mb-1">
-                                        <small class="text-secondary">Requested <?= $requestedDate->format('M j') ?> by <?= shortName($course) ?></small>
+                                        <small class="text-secondary">Requested <?= $requestedDate->format('M j') ?> by <?= htmlspecialchars(shortName($course)) ?></small>
                                         <?php if ($effectiveDate) : ?>
                                             <small class="text-secondary">Effective date: <?= $effectiveDate->format('M j') ?></small>
                                         <?php endif; ?>
@@ -354,25 +354,25 @@ require_once 'includes/header.php';
                                 <?php foreach ($courseChanges as $change) : ?>
                                     <?php $changeRequestedDate = new DateTime(); ?>
                                     <?php $changeRequestedDate->setTimestamp($change['date_created']); ?>
-                                    <a class="list-group-item list-group-item-action" href="./course-changes/view.php?id=<?= $change['changeid'] ?>">
+                                    <a class="list-group-item list-group-item-action" href="./course-changes/view.php?id=<?= urlencode($change['changeid']) ?>">
                                         <div class="d-flex mb-1 px-1">
                                             <small class="text-secondary"><?= $today->diff($changeRequestedDate)->days ?> days ago</small>
-                                            <span class="badge text-secondary-emphasis bg-secondary-subtle ms-auto mx-1 mb-1"><?= $change['progress'] ?></span>
-                                            <span class="badge text-secondary-emphasis bg-secondary-subtle mx-1 mb-1"><?= $change['scope'] ?></span>
+                                            <span class="badge text-secondary-emphasis bg-secondary-subtle ms-auto mx-1 mb-1"><?= htmlspecialchars($change['progress']) ?></span>
+                                            <span class="badge text-secondary-emphasis bg-secondary-subtle mx-1 mb-1"><?= htmlspecialchars($change['scope']) ?></span>
                                             <?php if ($change['urgent']) : ?>
                                                 <span class="badge text-danger-emphasis bg-danger-subtle mx-1 mb-1">Urgent</span>
                                             <?php endif; ?>
                                         </div>
                                         <div class="mb-1 ps-3">
-                                            <h6 class="m-0 p-0"> <?= $change['category'] ?></h6>
-                                            <h5 class="text-primary-emphasis m-0 py-1"><?= $change['course_name'] ?></h5>
+                                            <h6 class="m-0 p-0"> <?= htmlspecialchars($change['category']) ?></h6>
+                                            <h5 class="text-primary-emphasis m-0 py-1"><?= htmlspecialchars($change['course_name']) ?></h5>
                                         </div>
                                         <div class="d-flex justify-content-between align-items-start mb-1">
                                             <!--<small class="text-secondary">Requested
                                                 <?= $changeRequestedDate->format('M j') ?>
                                                By <?= $courseChangeRequesters[$change['changeid']] ?? 'Unknown' ?>
                                             </small> -->
-                                            <small class="text-secondary">Assigned to <?= shortName($change) ?></small>
+                                            <small class="text-secondary">Assigned to <?= htmlspecialchars(shortName($change)) ?></small>
                                         </div>
                                     </a>
                                 <?php endforeach; ?>
@@ -432,7 +432,7 @@ require_once 'includes/header.php';
                                                             <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
                                                         </form>
                                                     <?php else : ?>
-                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($class['idir']) ?>"><?= shortName($class) ?></a>
+                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($class['idir']) ?>"><?= htmlspecialchars(shortName($class)) ?></a>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td class="text-nowrap">
@@ -520,7 +520,7 @@ require_once 'includes/header.php';
                                         </div>
                                         <small class="text-body-secondary">
                                             Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= shortName($change) ?></a>
+                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= htmlspecialchars(shortName($change)) ?></a>
                                         </small>
                                     </div>
                                 <?php endforeach; ?>
@@ -560,7 +560,7 @@ require_once 'includes/header.php';
                                     </div>
                                     <small class="text-body-secondary">
                                         Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                        by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= shortName($change) ?></a>
+                                        by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= htmlspecialchars(shortName($change)) ?></a>
                                     </small>
                                 </div>
                             <?php endforeach; ?>
