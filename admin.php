@@ -248,11 +248,8 @@ require_once 'includes/header.php';
                         <div class="d-flex flex-column align-items-end gap-1">
                             <?php if ((int)$a['role_level'] >= 2) : ?>
                                 <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
-                            <?php else : ?>
+                            <?php elseif ((int)$a['role_level'] >= 1) : ?>
                                 <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
-                            <?php endif; ?>
-                            <?php if (!empty($a['contractor_org'])) : ?>
-                                <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($a['contractor_org']) ?></span>
                             <?php endif; ?>
                         </div>
                     </a>
