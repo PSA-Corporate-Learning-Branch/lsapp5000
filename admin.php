@@ -150,7 +150,7 @@ $upcomingDays = 7;
 $classChangesQuery = "
     SELECT cc.id, cc.class_id, cc.course_name, cc.start_date, cc.city,
            cc.date_requested, cc.request, cc.request_type, cc.scheduled,
-           rb.idir, rb.name, rb.preferred_name, rb.name
+           rb.idir, rb.name, rb.preferred_name, rb.last_name
     FROM classes_changes cc
     LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
     WHERE cc.status = 'Pending'
