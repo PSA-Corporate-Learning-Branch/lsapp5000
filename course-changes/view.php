@@ -281,7 +281,7 @@ include __DIR__ . '/../includes/header.php';
                     </div>
 
                     <div class="mb-3 p-3 bg-body-tertiary-subtle rounded">
-                        <?= $parsedown->text(htmlspecialchars($request['description'])) ?>
+                        <?= $parsedown->text((string)$request['description']) ?>
                     </div>
 
                     <?php if ($request['crm_ticket_reference']) : ?>
@@ -445,7 +445,7 @@ include __DIR__ . '/../includes/header.php';
                             <strong class="small"><?= htmlspecialchars($comment['changed_by']) ?></strong>
                             <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['changed_at']) ?></small>
                         </div>
-                        <div class="small"><?= $parsedown->text(htmlspecialchars($comment['new_value'])) ?></div>
+                        <div class="small"><?= $parsedown->text((string)$comment['new_value']) ?></div>
                     </div>
                 </div>
             <?php endforeach; ?>

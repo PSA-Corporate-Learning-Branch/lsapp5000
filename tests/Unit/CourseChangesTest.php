@@ -202,4 +202,44 @@ class CourseChangesTest extends TestCase
         $this->assertContains('comment', $fields);
         $this->assertSame('https://example.com/review', $link['url'] ?? null);
     }
+
+    /**
+     * Regression for issue #86: a pasted URL whose query string contains
+     * ampersands (e.g. a Moodle book-chapter link) must render with a single
+     * &amp; entity, never a double-encoded &amp;amp;. A browser HTML-decodes an
+     * href exactly once, so &amp; reaches the server as a literal & (correct),
+     * while &amp;amp; reaches it as a literal &amp; — which fuses the separator
+     * into the previous value and silently drops the next query parameter.
+     * The bug was pre-escaping the body with htmlspecialchars() *before*
+     * handing it to Parsedown, which escapes a second time. Covers both the
+     * description (view.php) and comment-timeline render paths.
+     */
+    public function testViewDoesNotDoubleEncodeAmpersandsInPastedUrls(): void
+    {
+        $url = 'https://moodle-950003-test.apps.silver.devops.gov.bc.ca/mod/book/view.php?id=1803&chapterid=1343';
+
+        $this->db->exec("
+            INSERT INTO courses_changes (
+                changeid, courseid, category, description, scope, progress, created_by, modified_by
+            ) VALUES (
+                'CHG-AMP-001', 'COURSE001', 'Content Update',
+                'Content ready for review: $url', 'Minor', 'In Progress', 'Test User 1', 'Test User 1'
+            )
+        ");
+
+        $this->db->exec("
+            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
+            VALUES ('CHG-AMP-001', 'comment', NULL, 'Chapter link: $url', 'Test User 1', 1700000000)
+        ");
+
+        $html = $this->renderPage('course-changes/view.php', ['id' => 'CHG-AMP-001']);
+
+        // Correct, valid HTML: the browser decodes &amp; -> & before requesting,
+        // so the chapterid parameter survives intact.
+        $this->assertStringContainsString('id=1803&amp;chapterid=1343', $html);
+
+        // The double-encoded form is the bug — it survives the browser's single
+        // decode as a literal &amp; in the query string, breaking the link.
+        $this->assertStringNotContainsString('id=1803&amp;amp;chapterid=1343', $html);
+    }
 }
