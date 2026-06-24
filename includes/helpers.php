@@ -255,3 +255,21 @@ function parseClassTime(?string $raw): ?string
 
     return sprintf('%02d:%02d', $hour, $min);
 }
+
+/**
+ * Update the specified url query parameter.
+ *
+ * Updates the specified variable, then re-build and return the query
+ * string to maintain any existing values
+ *
+ * @param string $var the variable being updated
+ * @param string $newValue the updated value to set
+ *
+ * @return string the URL-encoded query string from http_build_query()
+ */
+function updateQueryString($var, $newValue)
+{
+    $queryParams = $_GET;
+    $queryParams[$var] = $newValue;
+    return http_build_query($queryParams);
+}
