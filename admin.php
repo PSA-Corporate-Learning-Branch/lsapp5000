@@ -28,6 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     exit;
 }
 
+$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']);
+$htmxTarget = $_SERVER['HTTP_HX_TARGET'] ?? '';
+if ($isHtmxRequest) {
+    ob_start();
+}
+
 $today = new DateTime();
 
 // Get our sort options if provided
@@ -261,17 +267,22 @@ require_once 'includes/header.php';
 
         <!-- Main Content -->
         <div class="col p-4">
-            <h1 class="h3 mb-4">LST Dashboard<?= docInfoIcon('docs/guides/admin/dashboard.md', 'About the admin dashboard') ?></h1>
+            <h1 class="h3 mb-4">LST Dashboard <?= docInfoIcon('docs/guides/admin/dashboard.md', 'About the admin dashboard') ?></h1>
 
             <div class="row g-4">
 
                 <!-- New Course Service Requests -->
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'course-requests') {
+                    ob_end_clean();
+                }
+                ?>
                 <div id="course-requests" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
                                 <h2 class="h6 mb-0">
-                                    New Course Service Requests
+                                    New Course Service Requests <?= $htmxTarget ?>
                                     <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedCourses) ?></span>
                                     <div class="text-body-secondary small">by <?= $courseOptions[$courseSort]['label'] ?></div>
                                 </h2>
@@ -321,8 +332,19 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'course-requests') {
+                    exit;
+                }
+                ?>
+
 
                 <!-- Pending Course Changes -->
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'course-changes') {
+                    ob_end_clean();
+                }
+                ?>
                 <div id="course-changes" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
@@ -384,8 +406,18 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'course-changes') {
+                    exit;
+                }
+                ?>
 
                 <!-- New Class Service Requests -->
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'class-requests') {
+                    ob_end_clean();
+                }
+                ?>
                 <div id="class-requests" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
@@ -459,8 +491,18 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'class-requests') {
+                    exit;
+                }
+                ?>
 
                 <!-- Pending Class Changes -->
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'class-changes') {
+                    ob_end_clean();
+                }
+                ?>
                 <div id="class-changes" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
@@ -577,6 +619,12 @@ require_once 'includes/header.php';
                     <?php endif; ?>
                     </div>
                 </div>
+                <?php  
+                if ($isHtmxRequest && $htmxTarget === 'class-changes') {
+                    exit;
+                }
+                ?>
+
             </div>
         </div>
     </div>
