@@ -95,6 +95,8 @@
         // controller re-validates server-side.
         textarea.removeAttribute('required');
 
+        var label = document.querySelector('label[for="' + textarea.id + '"]');
+
         var cm = CodeMirror.fromTextArea(textarea, {
             mode: 'text/x-sqlite',
             theme: currentTheme(),
@@ -104,6 +106,14 @@
             extraKeys: { 'Ctrl-Space': 'autocomplete' },
             hintOptions: { tables: tables, completeSingle: false },
         });
+
+        // CodeMirror captures keystrokes in its own generated <textarea>, which
+        // inherits no label from #sql_text — name it for assistive tech (axe
+        // 'label'), reusing the visible field label so the two stay in sync.
+        cm.getInputField().setAttribute(
+            'aria-label',
+            (label && label.textContent.trim()) || 'SQL query editor'
+        );
 
         // Highlight {param} placeholders — they're this tool's own syntax,
         // not SQL, so the mode won't mark them.
@@ -164,7 +174,7 @@
             if (!btn) {
                 return;
             }
-            // Buttons inside <summary> must not toggle the <details>.
+            // Suppress the button's default action (it only inserts via JS).
             e.preventDefault();
 
             var before = cm.getRange({ line: 0, ch: 0 }, cm.getCursor('from'));

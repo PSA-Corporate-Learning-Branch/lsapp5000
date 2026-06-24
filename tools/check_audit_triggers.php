@@ -10,9 +10,10 @@ enforceCliOnly();
  * Table-rebuild migrations and CSV re-imports drop audit triggers and do not
  * always reinstall the full set, which silently disables audit logging for the
  * affected tables. This check fails the build when the installed triggers drift
- * from the schema so the gap can't go unnoticed again. Fix drift with:
- *
- *     php tools/reinstall_audit_triggers.php
+ * from the schema so the gap can't go unnoticed again. Missing triggers are
+ * restored with `php tools/reinstall_audit_triggers.php`; unexpected triggers
+ * (in the DB but not schema.sql) are NOT removed by that tool — they must be
+ * added to schema.sql or dropped (see the per-case guidance printed below).
  *
  * When no database file exists (e.g. a clean CI runner with no dev DB), the
  * check skips with a notice and exits 0 — there is nothing to drift from.
@@ -75,5 +76,18 @@ if ($unexpected !== []) {
     }
 }
 
-fwrite(STDERR, "\n  Fix:  php tools/reinstall_audit_triggers.php\n");
+if ($missing !== []) {
+    fwrite(STDERR, "\n  Fix (restore missing): php tools/reinstall_audit_triggers.php\n");
+}
+
+if ($unexpected !== []) {
+    fwrite(STDERR, "\n  The unexpected triggers exist in the DB but not in schema.sql.\n");
+    fwrite(STDERR, "  reinstall_audit_triggers.php will NOT remove them — it only (re)creates\n");
+    fwrite(STDERR, "  schema-declared triggers. Either add them to database/schema.sql +\n");
+    fwrite(STDERR, "  tests/setup.sql (with a migration) if the table should be audited, or drop them:\n");
+    foreach ($unexpected as $name) {
+        fwrite(STDERR, "    DROP TRIGGER IF EXISTS $name;\n");
+    }
+}
+
 exit(1);

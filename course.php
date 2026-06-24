@@ -293,7 +293,7 @@ $classes = $allCourseClasses; // backward compat
 // Get active change requests
 $activeChangesStmt = $db->prepare("
     SELECT changeid, category, description, scope, urgent, progress,
-           date_created, created_by, assign_to
+           date_created, assign_to
     FROM courses_changes
     WHERE courseid = :courseId AND progress != 'Closed'
     ORDER BY urgent DESC, date_created DESC
@@ -304,7 +304,7 @@ $activeChanges = $activeChangesStmt->fetchAll();
 // Get completed change requests
 $completedChangesStmt = $db->prepare("
     SELECT changeid, category, description, scope, urgent, progress,
-           date_created, date_modified, created_by, assign_to
+           date_created, date_modified, assign_to
     FROM courses_changes
     WHERE courseid = :courseId AND progress = 'Closed'
     ORDER BY date_modified DESC
@@ -315,10 +315,11 @@ $completedChanges = $completedChangesStmt->fetchAll();
 
 // Course activity timeline — aggregates change request comments, class notes, and audit entries
 $activityStmt = $db->prepare("
-    SELECT 'comment' AS type, ct.changed_at AS timestamp, ct.changed_by AS actor,
+    SELECT 'comment' AS type, ct.changed_at AS timestamp, ctp.name AS actor,
            ct.new_value AS detail, cc.changeid AS ref_id, cc.category AS ref_label
     FROM courses_changes_timeline ct
     JOIN courses_changes cc ON ct.changeid = cc.changeid
+    LEFT JOIN people ctp ON ctp.id = ct.changed_by_id
     WHERE cc.courseid = :cid1 AND ct.field = 'comment'
     UNION ALL
     SELECT 'class_note' AS type, cn.id AS timestamp, '' AS actor,

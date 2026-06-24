@@ -282,7 +282,7 @@ require_once 'includes/header.php';
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
                                 <h2 class="h6 mb-0">
-                                    New Course Service Requests <?= $htmxTarget ?>
+                                    New Course Service Requests
                                     <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedCourses) ?></span>
                                     <div class="text-body-secondary small">by <?= $courseOptions[$courseSort]['label'] ?></div>
                                 </h2>

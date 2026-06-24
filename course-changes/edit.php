@@ -16,9 +16,11 @@ $stmt = $db->prepare("
     SELECT
         cc.*,
         c.course_name,
-        c.course_id
+        c.course_id,
+        creator.name AS created_by_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
+    LEFT JOIN people creator ON creator.id = cc.created_by_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);
@@ -40,9 +42,11 @@ $existingLinks = $linksStmt->fetchAll();
 
 // Get existing files
 $filesStmt = $db->prepare("
-    SELECT * FROM courses_changes_files
-    WHERE changeid = ?
-    ORDER BY uploaded_at
+    SELECT f.*, u.name AS uploaded_by_name
+    FROM courses_changes_files f
+    LEFT JOIN people u ON u.id = f.uploaded_by_id
+    WHERE f.changeid = ?
+    ORDER BY f.uploaded_at
 ");
 $filesStmt->execute([$id]);
 $existingFiles = $filesStmt->fetchAll();
@@ -235,8 +239,8 @@ include __DIR__ . '/../includes/header.php';
                                                 <br>
                                                 <small class="text-body-secondary">
                                                     Uploaded <?= date('M j, Y', $file['uploaded_at']) ?>
-                                                    <?php if ($file['uploaded_by']) : ?>
-                                                        by <?= htmlspecialchars($file['uploaded_by']) ?>
+                                                    <?php if ($file['uploaded_by_name']) : ?>
+                                                        by <?= htmlspecialchars($file['uploaded_by_name']) ?>
                                                     <?php endif; ?>
                                                 </small>
                                             </div>
@@ -266,7 +270,7 @@ include __DIR__ . '/../includes/header.php';
                                 <div class="mb-3">
                                     <label class="form-label">Created By</label>
                                     <div class="form-control-plaintext">
-                                        <?= htmlspecialchars($request['created_by'] ?: 'Unknown') ?>
+                                        <?= htmlspecialchars($request['created_by_name'] ?: 'Unknown') ?>
                                     </div>
                                 </div>
                             </div>

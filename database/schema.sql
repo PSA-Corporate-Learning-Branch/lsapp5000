@@ -708,8 +708,10 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     crm_ticket_reference TEXT,
     date_created INTEGER DEFAULT (strftime('%s', 'now')),
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
-    created_by TEXT,
-    modified_by TEXT,
+    created_by_id INTEGER REFERENCES people(id),
+    modified_by_id INTEGER REFERENCES people(id),
+    github_issue_number INTEGER,
+    github_issue_url TEXT,
     FOREIGN KEY (courseid) REFERENCES courses(course_id)
 );
 
@@ -730,7 +732,7 @@ CREATE TABLE IF NOT EXISTS courses_changes_comments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     changeid TEXT NOT NULL,
     comment TEXT NOT NULL,
-    created_by TEXT,
+    created_by_id INTEGER REFERENCES people(id),
     created_at INTEGER DEFAULT (strftime('%s', 'now')),
     FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
 );
@@ -742,7 +744,7 @@ CREATE TABLE IF NOT EXISTS courses_changes_timeline (
     field TEXT NOT NULL,
     previous_value TEXT,
     new_value TEXT,
-    changed_by TEXT,
+    changed_by_id INTEGER REFERENCES people(id),
     changed_at INTEGER DEFAULT (strftime('%s', 'now')),
     FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
 );
@@ -764,7 +766,7 @@ CREATE TABLE IF NOT EXISTS courses_changes_files (
     filename TEXT NOT NULL,
     original_filename TEXT,
     uploaded_at INTEGER DEFAULT (strftime('%s', 'now')),
-    uploaded_by TEXT,
+    uploaded_by_id INTEGER REFERENCES people(id),
     FOREIGN KEY (changeid) REFERENCES courses_changes(changeid) ON DELETE CASCADE
 );
 
@@ -776,6 +778,11 @@ CREATE INDEX IF NOT EXISTS idx_comments_changeid ON courses_changes_comments(cha
 CREATE INDEX IF NOT EXISTS idx_timeline_changeid ON courses_changes_timeline(changeid);
 CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid);
 CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);
+CREATE INDEX IF NOT EXISTS idx_courses_changes_created_by_id ON courses_changes(created_by_id);
+CREATE INDEX IF NOT EXISTS idx_courses_changes_modified_by_id ON courses_changes(modified_by_id);
+CREATE INDEX IF NOT EXISTS idx_changes_comments_created_by_id ON courses_changes_comments(created_by_id);
+CREATE INDEX IF NOT EXISTS idx_changes_timeline_changed_by_id ON courses_changes_timeline(changed_by_id);
+CREATE INDEX IF NOT EXISTS idx_changes_files_uploaded_by_id ON courses_changes_files(uploaded_by_id);
 
 -- Audit triggers for course change categories
 CREATE TRIGGER audit_changes_categories_ins AFTER INSERT ON courses_changes_categories BEGIN
@@ -2519,7 +2526,8 @@ CREATE TRIGGER audit_courses_changes_ins AFTER INSERT ON courses_changes BEGIN
             'progress', NEW.progress, 'approval_status', NEW.approval_status,
             'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
             'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
-            'created_by', NEW.created_by, 'modified_by', NEW.modified_by));
+            'created_by_id', NEW.created_by_id, 'modified_by_id', NEW.modified_by_id,
+            'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url));
 END;
 CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2531,13 +2539,15 @@ CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
                 'progress', OLD.progress, 'approval_status', OLD.approval_status,
                 'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
                 'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
-                'created_by', OLD.created_by, 'modified_by', OLD.modified_by),
+                'created_by_id', OLD.created_by_id, 'modified_by_id', OLD.modified_by_id,
+                'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url),
             json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
                 'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
                 'progress', NEW.progress, 'approval_status', NEW.approval_status,
                 'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
                 'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
-                'created_by', NEW.created_by, 'modified_by', NEW.modified_by)));
+                'created_by_id', NEW.created_by_id, 'modified_by_id', NEW.modified_by_id,
+                'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url)));
 END;
 CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2548,7 +2558,8 @@ CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
             'progress', OLD.progress, 'approval_status', OLD.approval_status,
             'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
             'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
-            'created_by', OLD.created_by, 'modified_by', OLD.modified_by));
+            'created_by_id', OLD.created_by_id, 'modified_by_id', OLD.modified_by_id,
+            'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url));
 END;
 
 -- courses_changes_comments
@@ -2557,14 +2568,14 @@ CREATE TRIGGER audit_changes_comments_ins AFTER INSERT ON courses_changes_commen
     VALUES ('courses_changes_comments.inserted', 'courses_changes_comments',
         CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'changeid', NEW.changeid, 'comment', NEW.comment,
-            'created_by', NEW.created_by, 'created_at', NEW.created_at));
+            'created_by_id', NEW.created_by_id, 'created_at', NEW.created_at));
 END;
 CREATE TRIGGER audit_changes_comments_del AFTER DELETE ON courses_changes_comments BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_changes_comments.deleted', 'courses_changes_comments',
         CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'changeid', OLD.changeid, 'comment', OLD.comment,
-            'created_by', OLD.created_by, 'created_at', OLD.created_at));
+            'created_by_id', OLD.created_by_id, 'created_at', OLD.created_at));
 END;
 
 -- courses_changes_links
@@ -2590,7 +2601,7 @@ CREATE TRIGGER audit_changes_files_ins AFTER INSERT ON courses_changes_files BEG
         CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'changeid', NEW.changeid, 'filename', NEW.filename,
             'original_filename', NEW.original_filename, 'uploaded_at', NEW.uploaded_at,
-            'uploaded_by', NEW.uploaded_by));
+            'uploaded_by_id', NEW.uploaded_by_id));
 END;
 CREATE TRIGGER audit_changes_files_del AFTER DELETE ON courses_changes_files BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2598,7 +2609,7 @@ CREATE TRIGGER audit_changes_files_del AFTER DELETE ON courses_changes_files BEG
         CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'changeid', OLD.changeid, 'filename', OLD.filename,
             'original_filename', OLD.original_filename, 'uploaded_at', OLD.uploaded_at,
-            'uploaded_by', OLD.uploaded_by));
+            'uploaded_by_id', OLD.uploaded_by_id));
 END;
 
 -- courses_changes_categories triggers are defined earlier in the schema (near the table definition)
@@ -2610,7 +2621,7 @@ CREATE TRIGGER audit_changes_timeline_ins AFTER INSERT ON courses_changes_timeli
         CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'changeid', NEW.changeid, 'field', NEW.field,
             'previous_value', NEW.previous_value, 'new_value', NEW.new_value,
-            'changed_by', NEW.changed_by, 'changed_at', NEW.changed_at));
+            'changed_by_id', NEW.changed_by_id, 'changed_at', NEW.changed_at));
 END;
 CREATE TRIGGER audit_changes_timeline_del AFTER DELETE ON courses_changes_timeline BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2618,7 +2629,7 @@ CREATE TRIGGER audit_changes_timeline_del AFTER DELETE ON courses_changes_timeli
         CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'changeid', OLD.changeid, 'field', OLD.field,
             'previous_value', OLD.previous_value, 'new_value', OLD.new_value,
-            'changed_by', OLD.changed_by, 'changed_at', OLD.changed_at));
+            'changed_by_id', OLD.changed_by_id, 'changed_at', OLD.changed_at));
 END;
 
 -- email_templates
@@ -2674,6 +2685,40 @@ CREATE TRIGGER audit_app_settings_del AFTER DELETE ON app_settings BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('app_settings.deleted', 'app_settings', OLD.key, 'delete', audit_actor(), audit_ip(),
         json_object('key', OLD.key, 'value', OLD.value));
+END;
+
+-- scheduled_tasks
+CREATE TRIGGER audit_scheduled_tasks_ins AFTER INSERT ON scheduled_tasks BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduled_tasks.inserted', 'scheduled_tasks', NEW.key, 'insert', audit_actor(), audit_ip(),
+        json_object('key', NEW.key, 'label', NEW.label, 'command', NEW.command,
+            'schedule', NEW.schedule, 'platform', NEW.platform, 'enabled', NEW.enabled,
+            'sort_order', NEW.sort_order));
+END;
+CREATE TRIGGER audit_scheduled_tasks_upd AFTER UPDATE ON scheduled_tasks BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    SELECT 'scheduled_tasks.updated', 'scheduled_tasks', NEW.key, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('key', OLD.key, 'label', OLD.label, 'command', OLD.command,
+                'schedule', OLD.schedule, 'platform', OLD.platform, 'enabled', OLD.enabled,
+                'sort_order', OLD.sort_order),
+            json_object('key', NEW.key, 'label', NEW.label, 'command', NEW.command,
+                'schedule', NEW.schedule, 'platform', NEW.platform, 'enabled', NEW.enabled,
+                'sort_order', NEW.sort_order))
+    WHERE audit_diff(
+        json_object('key', OLD.key, 'label', OLD.label, 'command', OLD.command,
+            'schedule', OLD.schedule, 'platform', OLD.platform, 'enabled', OLD.enabled,
+            'sort_order', OLD.sort_order),
+        json_object('key', NEW.key, 'label', NEW.label, 'command', NEW.command,
+            'schedule', NEW.schedule, 'platform', NEW.platform, 'enabled', NEW.enabled,
+            'sort_order', NEW.sort_order)) IS NOT NULL;
+END;
+CREATE TRIGGER audit_scheduled_tasks_del AFTER DELETE ON scheduled_tasks BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduled_tasks.deleted', 'scheduled_tasks', OLD.key, 'delete', audit_actor(), audit_ip(),
+        json_object('key', OLD.key, 'label', OLD.label, 'command', OLD.command,
+            'schedule', OLD.schedule, 'platform', OLD.platform, 'enabled', OLD.enabled,
+            'sort_order', OLD.sort_order));
 END;
 
 -- access_requests
