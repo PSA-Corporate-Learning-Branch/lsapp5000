@@ -64,8 +64,8 @@ class PageRenderingTest extends TestCase
     public function testSearchPageRendersPeopleAndCourseMatches(): void
     {
         $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, modified_by)
-            VALUES ('CHG-SEARCH-001', 'COURSE001', 'Content', 'Test search change request', 'Minor', 'In Progress', 'TEST001', 'TEST001')
+            INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, modified_by_id)
+            VALUES ('CHG-SEARCH-001', 'COURSE001', 'Content', 'Test search change request', 'Minor', 'In Progress', 1, 1)
         ");
         $this->db->exec("
             INSERT INTO courses_changes_categories (category, summary, guidance, sort_order, active)

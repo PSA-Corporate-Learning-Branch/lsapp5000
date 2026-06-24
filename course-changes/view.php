@@ -17,9 +17,13 @@ $stmt = $db->prepare("
     SELECT
         cc.*,
         c.course_name,
-        c.course_id
+        c.course_id,
+        creator.name AS created_by_name,
+        modifier.name AS modified_by_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
+    LEFT JOIN people creator ON creator.id = cc.created_by_id
+    LEFT JOIN people modifier ON modifier.id = cc.modified_by_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);
@@ -41,18 +45,22 @@ $links = $linksStmt->fetchAll();
 
 // Get associated files
 $filesStmt = $db->prepare("
-    SELECT * FROM courses_changes_files
-    WHERE changeid = ?
-    ORDER BY uploaded_at
+    SELECT f.*, u.name AS uploaded_by_name
+    FROM courses_changes_files f
+    LEFT JOIN people u ON u.id = f.uploaded_by_id
+    WHERE f.changeid = ?
+    ORDER BY f.uploaded_at
 ");
 $filesStmt->execute([$id]);
 $files = $filesStmt->fetchAll();
 
 // Get timeline entries
 $timelineStmt = $db->prepare("
-    SELECT * FROM courses_changes_timeline
-    WHERE changeid = ?
-    ORDER BY changed_at ASC
+    SELECT t.*, ch.name AS changed_by_name
+    FROM courses_changes_timeline t
+    LEFT JOIN people ch ON ch.id = t.changed_by_id
+    WHERE t.changeid = ?
+    ORDER BY t.changed_at ASC
 ");
 $timelineStmt->execute([$id]);
 $timeline = $timelineStmt->fetchAll();
@@ -299,8 +307,8 @@ include __DIR__ . '/../includes/header.php';
                                 <div class="mb-2">
                                     <strong class="text-body-secondary">Created:</strong><br>
                                     <?= date('F j, Y g:i A', $request['date_created']) ?>
-                                    <?php if ($request['created_by']) : ?>
-                                        by <?= htmlspecialchars($request['created_by']) ?>
+                                    <?php if ($request['created_by_name']) : ?>
+                                        by <?= htmlspecialchars($request['created_by_name']) ?>
                                     <?php endif; ?>
                                 </div>
                             <?php endif; ?>
@@ -365,8 +373,8 @@ include __DIR__ . '/../includes/header.php';
                                         <br>
                                         <small class="text-body-secondary">
                                             Uploaded <?= date('M j, Y g:i A', $file['uploaded_at']) ?>
-                                            <?php if ($file['uploaded_by']) : ?>
-                                                by <?= htmlspecialchars($file['uploaded_by']) ?>
+                                            <?php if ($file['uploaded_by_name']) : ?>
+                                                by <?= htmlspecialchars($file['uploaded_by_name']) ?>
                                             <?php endif; ?>
                                         </small>
                                     </div>
@@ -398,8 +406,8 @@ include __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                     <div class="text-body-secondary small">
                                         <?= date('M j, Y g:i A', $entry['changed_at']) ?>
-                                        <?php if ($entry['changed_by']) : ?>
-                                            by <?= htmlspecialchars($entry['changed_by']) ?>
+                                        <?php if ($entry['changed_by_name']) : ?>
+                                            by <?= htmlspecialchars($entry['changed_by_name']) ?>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -442,7 +450,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card mb-2">
                     <div class="card-body py-2 px-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong class="small"><?= htmlspecialchars($comment['changed_by']) ?></strong>
+                            <strong class="small"><?= htmlspecialchars($comment['changed_by_name'] ?? 'Unknown') ?></strong>
                             <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['changed_at']) ?></small>
                         </div>
                         <div class="small"><?= $parsedown->text((string)$comment['new_value']) ?></div>

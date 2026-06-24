@@ -146,14 +146,14 @@ class ExportsAndAuditTest extends TestCase
         $this->cleanupPaths[] = $fullPath;
 
         $this->db->exec("
-            INSERT INTO courses_changes (changeid, courseid, category, description, created_by)
-            VALUES ('CHGTEST001', 'COURSE001', 'Content Update', 'Attachment test', 'TEST001')
+            INSERT INTO courses_changes (changeid, courseid, category, description, created_by_id)
+            VALUES ('CHGTEST001', 'COURSE001', 'Content Update', 'Attachment test', 1)
         ");
         $stmt = $this->db->prepare("
-            INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_by)
+            INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_by_id)
             VALUES (?, ?, ?, ?)
         ");
-        $stmt->execute(['CHGTEST001', $storedName, 'briefing-note.txt', 'TEST001']);
+        $stmt->execute(['CHGTEST001', $storedName, 'briefing-note.txt', 1]);
 
         $response = $this->requestPage(
             'course-changes/download-file.php',
@@ -219,9 +219,9 @@ class ExportsAndAuditTest extends TestCase
     {
         $this->db->exec("
             INSERT INTO courses_changes
-                (changeid, courseid, category, description, created_by, github_issue_number, github_issue_url)
+                (changeid, courseid, category, description, created_by_id, github_issue_number, github_issue_url)
             VALUES
-                ('CHGGH001', 'COURSE001', 'Content Update', 'Github audit test', 'TEST001',
+                ('CHGGH001', 'COURSE001', 'Content Update', 'Github audit test', 1,
                  42, 'https://github.com/org/repo/issues/42')
         ");
 

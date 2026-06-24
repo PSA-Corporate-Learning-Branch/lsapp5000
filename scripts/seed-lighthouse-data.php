@@ -355,16 +355,16 @@ $db->exec("INSERT INTO courses_changes_categories (category, summary, guidance, 
     ('Course Delivery Method Update', 'Change how a course is delivered.', 'Provide the current and proposed delivery methods and the rationale for the change.', 1, 6)");
 
 // Sample change requests
-$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
-    VALUES ('CHG-TEST-001', 'FCON', 'Content Update', 'Update module 3 slides to reflect new policy changes from April 2025. The current content references outdated guidelines.', 'Minor', 'In Progress', 'mredmond', $now)");
-$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created)
-    VALUES ('CHG-TEST-002', 'DEI-FOUND', 'Content Update', 'Add new case studies reflecting recent legislative changes to the Human Rights Code.', 'Moderate', 'Not Started', 'bfischer', $now)");
-$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by, date_created, assign_to)
-    VALUES ('CHG-TEST-003', 'LEAN-TEAM', 'Name Change', 'Rename from Lean Daily Management to Lean Leadership Fundamentals to better reflect the broadened scope.', 'Minor', 'In Review', 'ewinters', " . ($now - 86400 * 7) . ", 'hmarshall')");
+$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created)
+    VALUES ('CHG-TEST-001', 'FCON', 'Content Update', 'Update module 3 slides to reflect new policy changes from April 2025. The current content references outdated guidelines.', 'Minor', 'In Progress', (SELECT id FROM people WHERE idir = 'mredmond'), $now)");
+$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created)
+    VALUES ('CHG-TEST-002', 'DEI-FOUND', 'Content Update', 'Add new case studies reflecting recent legislative changes to the Human Rights Code.', 'Moderate', 'Not Started', (SELECT id FROM people WHERE idir = 'bfischer'), $now)");
+$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created, assign_to)
+    VALUES ('CHG-TEST-003', 'LEAN-TEAM', 'Name Change', 'Rename from Lean Daily Management to Lean Leadership Fundamentals to better reflect the broadened scope.', 'Minor', 'In Review', (SELECT id FROM people WHERE idir = 'ewinters'), " . ($now - 86400 * 7) . ", 'hmarshall')");
 
 // Comments and timeline
-$db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by, created_at) VALUES ('CHG-TEST-001', 'Initial review completed. Waiting for SME feedback on the updated guidelines.', 'agraham', $now)");
-$db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at) VALUES ('CHG-TEST-001', 'progress', 'Not Started', 'In Progress', 'mredmond', $now)");
+$db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at) VALUES ('CHG-TEST-001', 'Initial review completed. Waiting for SME feedback on the updated guidelines.', (SELECT id FROM people WHERE idir = 'agraham'), $now)");
+$db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at) VALUES ('CHG-TEST-001', 'progress', 'Not Started', 'In Progress', (SELECT id FROM people WHERE idir = 'mredmond'), $now)");
 echo "  Created change request categories and 3 sample requests\n";
 
 // -------------------------------------------------------------------------

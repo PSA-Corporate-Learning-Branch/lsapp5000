@@ -179,6 +179,17 @@ history and closed PRs.
   rows no longer abort the import. (#175)
 
 ### Fixed
+- **Course change requests now record people, not free-text names.** The change-request
+  system was stamping the author/editor's display name (e.g. "Allan Haggett") into
+  plain-text columns, so the same person could appear inconsistently and a directory
+  IDIR rename would orphan their history. Every actor column on the change-request
+  tables (`created_by`, `modified_by`, the timeline's `changed_by`, file `uploaded_by`)
+  is now a proper foreign key to the `people` record, resolved from the signed-in user
+  at write time — matching the convention already used elsewhere (issue #78). Existing
+  rows were migrated by matching the stored value back to a person (100% resolved).
+  Creator/editor/commenter names now render via that link, the change list's search
+  matches a creator by name **or** IDIR, and an update now records who made it. (The
+  assignee field remains free text for now — a separate follow-up.)
 - **ELM course sync now matches on Item Code.** The course sync matched feed rows to
   courses by ELM Course ID only. A PSA Learning System course that originates in LSApp —
   where an admin pastes in the Item Code but the ELM Course ID is awkward to obtain —

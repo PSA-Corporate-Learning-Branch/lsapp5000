@@ -60,17 +60,17 @@ function splitNotificationRecipients(array $allRecipients, ?string $assigneeEmai
     return [$assigneeRecipients, $stakeholderRecipients];
 }
 
-function addTimelineEntry($changeid, $field, $previousValue, $newValue, $changedBy)
+function addTimelineEntry($changeid, $field, $previousValue, $newValue, $actorId)
 {
     global $db;
     $stmt = $db->prepare("
-        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
+        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
         VALUES (?, ?, ?, ?, ?, ?)
     ");
-    $stmt->execute([$changeid, $field, $previousValue, $newValue, $changedBy, time()]);
+    $stmt->execute([$changeid, $field, $previousValue, $newValue, $actorId, time()]);
 }
 
-function logFieldChanges($changeid, $newData, $existingData, $changedBy)
+function logFieldChanges($changeid, $newData, $existingData, $actorId)
 {
     $trackedFields = ['assign_to', 'crm_ticket_reference', 'category', 'description', 'scope', 'approval_status', 'progress', 'urgent'];
 
@@ -85,12 +85,12 @@ function logFieldChanges($changeid, $newData, $existingData, $changedBy)
         }
 
         if ($oldValue !== $newValue) {
-            addTimelineEntry($changeid, $field, $oldValue, $newValue, $changedBy);
+            addTimelineEntry($changeid, $field, $oldValue, $newValue, $actorId);
         }
     }
 }
 
-function processLinks($changeid, $postData, $existingLinks, $changedBy)
+function processLinks($changeid, $postData, $existingLinks, $actorId)
 {
     global $db;
 
@@ -116,13 +116,13 @@ function processLinks($changeid, $postData, $existingLinks, $changedBy)
                 $stmt->execute([$changeid, $link, $description, time()]);
 
                 // Log the addition
-                addTimelineEntry($changeid, 'link_added', null, json_encode(['url' => $link, 'description' => $description]), $changedBy);
+                addTimelineEntry($changeid, 'link_added', null, json_encode(['url' => $link, 'description' => $description]), $actorId);
             }
         }
     }
 }
 
-function processFiles($changeid, $files, $changedBy, $fromTempDir = false)
+function processFiles($changeid, $files, $actorId, $fromTempDir = false)
 {
     global $db;
     $uploadedFiles = [];
@@ -173,13 +173,13 @@ function processFiles($changeid, $files, $changedBy, $fromTempDir = false)
                 $moved = $fromTempDir ? rename($tempFile, $targetPath) : move_uploaded_file($tempFile, $targetPath);
                 if ($moved) {
                     $stmt = $db->prepare("
-                        INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_at, uploaded_by)
+                        INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_at, uploaded_by_id)
                         VALUES (?, ?, ?, ?, ?)
                     ");
-                    $stmt->execute([$changeid, $safeFilename, $safeOriginalName, time(), $changedBy]);
+                    $stmt->execute([$changeid, $safeFilename, $safeOriginalName, time(), $actorId]);
 
                     // Log the file upload
-                    addTimelineEntry($changeid, 'file_uploaded', null, $safeOriginalName, $changedBy);
+                    addTimelineEntry($changeid, 'file_uploaded', null, $safeOriginalName, $actorId);
                     $uploadedFiles[] = $safeFilename;
                 }
             }
@@ -199,9 +199,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = $_POST['action'] ?? '';
 
-    // Get the authenticated user
+    // Get the authenticated user. $actorId is the people.id FK we persist;
+    // $changedBy is the display name used only in email/GitHub text.
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
+    $actorId = $userData['id'] ?? null;
     $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     switch ($action) {
@@ -235,21 +237,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     INSERT INTO courses_changes (
                         changeid, courseid, assign_to, crm_ticket_reference, category,
                         description, scope, approval_status, urgent, progress,
-                        date_created, date_modified, created_by
+                        date_created, date_modified, created_by_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
 
                 $stmt->execute([
                     $changeId, $courseid, $assignTo, $crmTicket, $category,
                     $description, $scope, $approvalStatus, $urgent, 'Not Started',
-                    $currentTime, $currentTime, $changedBy
+                    $currentTime, $currentTime, $actorId
                 ]);
 
                 // Add creation timeline entry
-                addTimelineEntry($changeId, 'creation', null, "Change request created", $changedBy);
+                addTimelineEntry($changeId, 'creation', null, "Change request created", $actorId);
 
                 // Process links
-                processLinks($changeId, $_POST, [], $changedBy);
+                processLinks($changeId, $_POST, [], $actorId);
 
                 // Process file uploads (from wizard session, review page session, or direct)
                 $sessionFiles = [];
@@ -270,15 +272,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $reconstructed['uploaded_files']['type'][] = $sf['type'];
                         }
                     }
-                    processFiles($changeId, $reconstructed, $changedBy, true);
+                    processFiles($changeId, $reconstructed, $actorId, true);
                 } else {
-                    processFiles($changeId, $_FILES, $changedBy);
+                    processFiles($changeId, $_FILES, $actorId);
                 }
 
                 // Add initial comment if provided
                 if (!empty($_POST['initial_comment'])) {
                     $commentId = uniqid();
-                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['initial_comment']), $changedBy);
+                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['initial_comment']), $actorId);
                 }
 
                 $db->commit();
@@ -294,8 +296,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $creatorEmail = $userData['email'] ?? '';
                     $assigneeEmail = '';
                     if ($assignTo) {
-                        $assigneeStmt = $db->prepare("SELECT email, name FROM people WHERE idir = ??");
-                        $assigneeStmt->execute([$assignTo]);
+                        $assigneeStmt = $db->prepare("SELECT email, name FROM people WHERE idir = ? COLLATE NOCASE OR name = ? COLLATE NOCASE");
+                        $assigneeStmt->execute([$assignTo, $assignTo]);
                         $assigneeData = $assigneeStmt->fetch();
                         $assigneeEmail = $assigneeData['email'] ?? '';
                     }
@@ -377,7 +379,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             if ($issue) {
                                 $ghStmt = $db->prepare("UPDATE courses_changes SET github_issue_number = ?, github_issue_url = ? WHERE changeid = ?");
                                 $ghStmt->execute([$issue['number'], $issue['html_url'], $changeId]);
-                                addTimelineEntry($changeId, 'github_issue', null, 'Issue #' . $issue['number'] . ' created', $changedBy);
+                                addTimelineEntry($changeId, 'github_issue', null, 'Issue #' . $issue['number'] . ' created', $actorId);
                             }
                         }
                     }
@@ -443,20 +445,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $db->beginTransaction();
 
                 // Log field changes
-                logFieldChanges($changeId, $newData, $existingData, $changedBy);
+                logFieldChanges($changeId, $newData, $existingData, $actorId);
 
-                // Update main record
+                // Update main record (stamp who modified it)
                 $stmt = $db->prepare("
                     UPDATE courses_changes
                     SET assign_to = ?, crm_ticket_reference = ?, category = ?, description = ?,
-                        scope = ?, approval_status = ?, urgent = ?, progress = ?, date_modified = ?
+                        scope = ?, approval_status = ?, urgent = ?, progress = ?, date_modified = ?,
+                        modified_by_id = ?
                     WHERE changeid = ?
                 ");
 
                 $stmt->execute([
                     $newData['assign_to'], $newData['crm_ticket_reference'], $newData['category'],
                     $newData['description'], $newData['scope'], $newData['approval_status'],
-                    $newData['urgent'], $newData['progress'], time(), $changeId
+                    $newData['urgent'], $newData['progress'], time(), $actorId, $changeId
                 ]);
 
                 // Process links (get existing ones first)
@@ -464,14 +467,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $linkStmt->execute([$changeId]);
                 $existingLinks = $linkStmt->fetchAll();
 
-                processLinks($changeId, $_POST, $existingLinks, $changedBy);
+                processLinks($changeId, $_POST, $existingLinks, $actorId);
 
                 // Process new file uploads
-                processFiles($changeId, $_FILES, $changedBy);
+                processFiles($changeId, $_FILES, $actorId);
 
                 // Add comment if provided
                 if (!empty($_POST['new_comment'])) {
-                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['new_comment']), $changedBy);
+                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['new_comment']), $actorId);
                 }
 
                 $db->commit();
