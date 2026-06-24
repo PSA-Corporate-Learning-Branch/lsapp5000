@@ -283,7 +283,7 @@ require_once 'includes/header.php';
                                         <?php foreach ($courseOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $courseSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= updateQueryString('course', $key) ?>"><?= $option['label'] ?></a>
+                                            href="?<?= htmlspecialchars(updateQueryString('course', $key)) ?>"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -338,7 +338,7 @@ require_once 'includes/header.php';
                                         <?php foreach ($courseChangeOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $courseChangeSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= updateQueryString('course_change', $key) ?>"><?= $option['label'] ?></a>
+                                            href="?<?= htmlspecialchars(updateQueryString('course_change', $key)) ?>"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -399,7 +399,7 @@ require_once 'includes/header.php';
                                         <?php foreach ($classOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $classSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= updateQueryString('class', $key) ?>"><?= $option['label'] ?></a>
+                                            href="?<?= htmlspecialchars(updateQueryString('class', $key)) ?>"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -472,7 +472,7 @@ require_once 'includes/header.php';
                                         <?php foreach ($classChangeOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $classChangeSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= updateQueryString('class_change', $key) ?>"><?= $option['label'] ?></a>
+                                            href="?<?= htmlspecialchars(updateQueryString('class_change', $key)) ?>"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
