@@ -2676,6 +2676,40 @@ CREATE TRIGGER audit_app_settings_del AFTER DELETE ON app_settings BEGIN
         json_object('key', OLD.key, 'value', OLD.value));
 END;
 
+-- scheduled_tasks
+CREATE TRIGGER audit_scheduled_tasks_ins AFTER INSERT ON scheduled_tasks BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduled_tasks.inserted', 'scheduled_tasks', NEW.key, 'insert', audit_actor(), audit_ip(),
+        json_object('key', NEW.key, 'label', NEW.label, 'command', NEW.command,
+            'schedule', NEW.schedule, 'platform', NEW.platform, 'enabled', NEW.enabled,
+            'sort_order', NEW.sort_order));
+END;
+CREATE TRIGGER audit_scheduled_tasks_upd AFTER UPDATE ON scheduled_tasks BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    SELECT 'scheduled_tasks.updated', 'scheduled_tasks', NEW.key, 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('key', OLD.key, 'label', OLD.label, 'command', OLD.command,
+                'schedule', OLD.schedule, 'platform', OLD.platform, 'enabled', OLD.enabled,
+                'sort_order', OLD.sort_order),
+            json_object('key', NEW.key, 'label', NEW.label, 'command', NEW.command,
+                'schedule', NEW.schedule, 'platform', NEW.platform, 'enabled', NEW.enabled,
+                'sort_order', NEW.sort_order))
+    WHERE audit_diff(
+        json_object('key', OLD.key, 'label', OLD.label, 'command', OLD.command,
+            'schedule', OLD.schedule, 'platform', OLD.platform, 'enabled', OLD.enabled,
+            'sort_order', OLD.sort_order),
+        json_object('key', NEW.key, 'label', NEW.label, 'command', NEW.command,
+            'schedule', NEW.schedule, 'platform', NEW.platform, 'enabled', NEW.enabled,
+            'sort_order', NEW.sort_order)) IS NOT NULL;
+END;
+CREATE TRIGGER audit_scheduled_tasks_del AFTER DELETE ON scheduled_tasks BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('scheduled_tasks.deleted', 'scheduled_tasks', OLD.key, 'delete', audit_actor(), audit_ip(),
+        json_object('key', OLD.key, 'label', OLD.label, 'command', OLD.command,
+            'schedule', OLD.schedule, 'platform', OLD.platform, 'enabled', OLD.enabled,
+            'sort_order', OLD.sort_order));
+END;
+
 -- access_requests
 CREATE TRIGGER audit_access_requests_ins AFTER INSERT ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
