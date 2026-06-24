@@ -284,8 +284,8 @@ require_once 'includes/header.php';
                                         <li>
                                             <a class="dropdown-item <?= $courseSort == $key ? 'active' : '' ?>" 
                                             href="?<?= htmlspecialchars(updateQueryString('course', $key)) ?>"
-                                            hx-get=?<?= htmlspecialchars(updateQueryString('course', $key)) ?>
-                                            hx-target="#course-requests" hx-select="#course-requests" hx-swap="outerHTML" hx-preserve-scroll="true"><?= $option['label'] ?></a>
+                                            hx-get="?<?= htmlspecialchars(updateQueryString('course', $key)) ?>"
+                                            hx-target="#course-requests" hx-select="#course-requests" hx-swap="outerHTML" hx-push-url="true" hx-preserve-scroll="true"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -342,7 +342,7 @@ require_once 'includes/header.php';
                                             <a class="dropdown-item <?= $courseChangeSort == $key ? 'active' : '' ?>" 
                                             href="?<?= htmlspecialchars(updateQueryString('course_change', $key)) ?>"
                                             hx-get="?<?= htmlspecialchars(updateQueryString('course_change', $key)) ?>"
-                                            hx-target="#course-changes" hx-select="#course-changes" hx-swap="outerHTML" hx-preserve-scroll="true"><?= $option['label'] ?></a>
+                                            hx-target="#course-changes" hx-select="#course-changes" hx-swap="outerHTML" hx-push-url="true" hx-preserve-scroll="true"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -405,7 +405,7 @@ require_once 'includes/header.php';
                                             <a class="dropdown-item <?= $classSort == $key ? 'active' : '' ?>" 
                                             href="?<?= htmlspecialchars(updateQueryString('class', $key)) ?>"
                                             hx-get="?<?= htmlspecialchars(updateQueryString('class', $key)) ?>"
-                                            hx-target="#class-requests" hx-select="#class-requests" hx-swap="outerHTML" hx-preserve-scroll="true"><?= $option['label'] ?></a>
+                                            hx-target="#class-requests" hx-select="#class-requests" hx-swap="outerHTML" hx-push-url="true" hx-preserve-scroll="true"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -480,7 +480,7 @@ require_once 'includes/header.php';
                                             <a class="dropdown-item <?= $classChangeSort == $key ? 'active' : '' ?>"
                                             href="?<?= htmlspecialchars(updateQueryString('class_change', $key)) ?>"
                                             hx-get="?<?= htmlspecialchars(updateQueryString('class_change', $key)) ?>"
-                                            hx-target="#class-changes" hx-select="#class-changes" hx-swap="outerHTML" hx-preserve-scroll="true"><?= $option['label'] ?></a>
+                                            hx-target="#class-changes" hx-select="#class-changes" hx-swap="outerHTML" hx-push-url="true" hx-preserve-scroll="true"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
