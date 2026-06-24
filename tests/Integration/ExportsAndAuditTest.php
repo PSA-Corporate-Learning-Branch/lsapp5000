@@ -207,4 +207,53 @@ class ExportsAndAuditTest extends TestCase
         $this->assertSame('TESTSUPER', $audit['actor'] ?? null);
         $this->assertStringContainsString('"folder":"Policies"', $audit['context_json'] ?? '');
     }
+
+    /**
+     * Regression for #199: the github_issue_* columns on courses_changes must
+     * exist in the canonical schema AND be captured by the audit triggers. The
+     * original migration (migrate_change_request_github.php) added the columns
+     * to live DBs but never updated schema.sql/setup.sql or the trigger
+     * json_object() lists, so changes to those fields went unaudited.
+     */
+    public function testCoursesChangesGithubIssueColumnsAreAudited(): void
+    {
+        $this->db->exec("
+            INSERT INTO courses_changes
+                (changeid, courseid, category, description, created_by, github_issue_number, github_issue_url)
+            VALUES
+                ('CHGGH001', 'COURSE001', 'Content Update', 'Github audit test', 'TEST001',
+                 42, 'https://github.com/org/repo/issues/42')
+        ");
+
+        $insert = $this->db->query("
+            SELECT context_json
+            FROM audit_log
+            WHERE event_type = 'courses_changes.inserted' AND entity_id = 'CHGGH001'
+            ORDER BY id DESC LIMIT 1
+        ")->fetch();
+        $insertCtx = json_decode($insert['context_json'] ?? '{}', true);
+
+        $this->assertSame(42, $insertCtx['github_issue_number'] ?? null);
+        $this->assertSame('https://github.com/org/repo/issues/42', $insertCtx['github_issue_url'] ?? null);
+
+        // Updating the issue link must appear in the update diff.
+        $this->db->exec("
+            UPDATE courses_changes
+            SET github_issue_number = 99, github_issue_url = 'https://github.com/org/repo/issues/99'
+            WHERE changeid = 'CHGGH001'
+        ");
+
+        $update = $this->db->query("
+            SELECT changes_json
+            FROM audit_log
+            WHERE event_type = 'courses_changes.updated' AND entity_id = 'CHGGH001'
+            ORDER BY id DESC LIMIT 1
+        ")->fetch();
+        $changes = json_decode($update['changes_json'] ?? '{}', true);
+
+        $this->assertArrayHasKey('github_issue_url', $changes);
+        $this->assertSame('https://github.com/org/repo/issues/99', $changes['github_issue_url']['new'] ?? null);
+        $this->assertArrayHasKey('github_issue_number', $changes);
+        $this->assertSame(99, $changes['github_issue_number']['new'] ?? null);
+    }
 }

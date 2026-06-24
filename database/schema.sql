@@ -710,6 +710,8 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
     created_by TEXT,
     modified_by TEXT,
+    github_issue_number INTEGER,
+    github_issue_url TEXT,
     FOREIGN KEY (courseid) REFERENCES courses(course_id)
 );
 
@@ -2519,7 +2521,8 @@ CREATE TRIGGER audit_courses_changes_ins AFTER INSERT ON courses_changes BEGIN
             'progress', NEW.progress, 'approval_status', NEW.approval_status,
             'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
             'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
-            'created_by', NEW.created_by, 'modified_by', NEW.modified_by));
+            'created_by', NEW.created_by, 'modified_by', NEW.modified_by,
+            'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url));
 END;
 CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2531,13 +2534,15 @@ CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
                 'progress', OLD.progress, 'approval_status', OLD.approval_status,
                 'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
                 'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
-                'created_by', OLD.created_by, 'modified_by', OLD.modified_by),
+                'created_by', OLD.created_by, 'modified_by', OLD.modified_by,
+                'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url),
             json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
                 'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
                 'progress', NEW.progress, 'approval_status', NEW.approval_status,
                 'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
                 'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
-                'created_by', NEW.created_by, 'modified_by', NEW.modified_by)));
+                'created_by', NEW.created_by, 'modified_by', NEW.modified_by,
+                'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url)));
 END;
 CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2548,7 +2553,8 @@ CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
             'progress', OLD.progress, 'approval_status', OLD.approval_status,
             'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
             'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
-            'created_by', OLD.created_by, 'modified_by', OLD.modified_by));
+            'created_by', OLD.created_by, 'modified_by', OLD.modified_by,
+            'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url));
 END;
 
 -- courses_changes_comments
