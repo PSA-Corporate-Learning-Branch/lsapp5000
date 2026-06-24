@@ -272,7 +272,7 @@ require_once 'includes/header.php';
             <div class="row g-4">
 
                 <!-- New Course Service Requests -->
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'course-requests') {
                     ob_end_clean();
                 }
@@ -332,7 +332,7 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'course-requests') {
                     exit;
                 }
@@ -340,7 +340,7 @@ require_once 'includes/header.php';
 
 
                 <!-- Pending Course Changes -->
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'course-changes') {
                     ob_end_clean();
                 }
@@ -406,14 +406,14 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'course-changes') {
                     exit;
                 }
                 ?>
 
                 <!-- New Class Service Requests -->
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'class-requests') {
                     ob_end_clean();
                 }
@@ -491,14 +491,14 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'class-requests') {
                     exit;
                 }
                 ?>
 
                 <!-- Pending Class Changes -->
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'class-changes') {
                     ob_end_clean();
                 }
@@ -619,7 +619,7 @@ require_once 'includes/header.php';
                     <?php endif; ?>
                     </div>
                 </div>
-                <?php  
+                <?php
                 if ($isHtmxRequest && $htmxTarget === 'class-changes') {
                     exit;
                 }
