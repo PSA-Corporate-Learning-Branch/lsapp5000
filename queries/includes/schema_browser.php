@@ -5,10 +5,16 @@
  *
  * Each database renders as a collapsible section (main open by default,
  * attached databases collapsed) containing tables with expandable column
- * lists. Table and column names are insert buttons: with JS, clicking one
- * inserts the identifier at the editor cursor (assets/js/query-editor.js);
- * without JS the buttons are inert and the browser is a read-only schema
- * reference.
+ * lists. The table name labels the disclosure; expanding it reveals insert
+ * buttons (the bare table name and a SELECT * starter) plus the column list.
+ * With JS, clicking a table or column button inserts that identifier at the
+ * editor cursor (assets/js/query-editor.js); without JS the insert buttons are
+ * hidden and the browser is a read-only schema reference.
+ *
+ * Insert controls live in the disclosure *body*, never inside <summary>: a
+ * <summary> is itself an interactive toggle, so nesting a <button> in it is a
+ * nested-interactive accessibility violation (and shrinks the summary's own
+ * click target).
  *
  * Expects: $schema (from getDatabaseSchema).
  * Optional: $attachedSchemas (from getAttachedSchemas).
@@ -43,11 +49,14 @@ $renderTable = function (string $tableName, string $qualifiedName, array $column
     ?>
     <details class="px-2">
         <summary>
-            <button type="button" class="table-insert" data-insert="<?= htmlspecialchars($qualifiedName) ?>"
-                    title="Insert <?= htmlspecialchars($qualifiedName) ?> at the cursor"><?= htmlspecialchars($tableName) ?></button>
+            <span class="table-name"><?= htmlspecialchars($tableName) ?></span>
             <span class="text-body-secondary small">(<?= count($columns) ?>)</span>
         </summary>
-        <div class="mb-1 px-1">
+        <div class="insert-actions mb-1 px-1">
+            <button type="button" class="table-insert" data-insert="<?= htmlspecialchars($qualifiedName) ?>"
+                    title="Insert <?= htmlspecialchars($qualifiedName) ?> at the cursor">
+                <i class="bi bi-box-arrow-in-down-left me-1" aria-hidden="true"></i><?= htmlspecialchars($tableName) ?>
+            </button>
             <button type="button" class="statement-insert"
                     data-insert-statement="SELECT * FROM <?= htmlspecialchars($qualifiedName) ?>"
                     title="Insert a starter query for <?= htmlspecialchars($qualifiedName) ?>">

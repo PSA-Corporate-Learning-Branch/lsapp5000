@@ -193,8 +193,13 @@ class PsalsElmIdentifierAlertTest extends TestCase
         )->execute([$courseId]);
         $this->db->prepare("UPDATE courses SET status = 'Active' WHERE course_id = ?")->execute([$courseId]);
 
-        // A completed course sync now (after the trigger-recorded activation).
-        $this->recordSyncRun(date('Y-m-d H:i:s', strtotime('+1 hour')));
+        // A completed course sync an hour after the trigger-recorded activation.
+        // Anchor the sync time to SQLite's own clock (the same datetime('now','localtime')
+        // the audit trigger stamps the activation with) rather than PHP's. PHP is pinned to
+        // America/Vancouver while SQLite's localtime follows the OS zone, so on a UTC CI
+        // runner the two clocks diverge by hours — a PHP-derived "+1 hour" can land before
+        // the trigger's activation and read as never-synced.
+        $this->recordSyncRun($this->db->query("SELECT datetime('now', 'localtime', '+1 hour')")->fetchColumn());
 
         $course = $this->psalsCourse(['course_id' => $courseId, 'elm_course_id' => '']);
         $alert = psalsElmIdentifierAlert($this->db, $course);

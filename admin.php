@@ -305,7 +305,7 @@ require_once 'includes/header.php';
                                         <div class="badge text-secondary-emphasis float-end bg-secondary-subtle mb-1"><?= htmlspecialchars($course['platform']) ?></div>
                                     </div>
                                     <div class="d-flex mb-1 ps-3">
-                                        <h5 class="text-primary-emphasis"><?= htmlspecialchars($course['course_name']) ?></h5>
+                                        <h3 class="h5 text-primary-emphasis"><?= htmlspecialchars($course['course_name']) ?></h3>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-start mb-1">
                                         <small class="text-secondary">Requested <?= $requestedDate->format('M j') ?> by <?= htmlspecialchars(shortName($course)) ?></small>
@@ -364,8 +364,8 @@ require_once 'includes/header.php';
                                             <?php endif; ?>
                                         </div>
                                         <div class="mb-1 ps-3">
-                                            <h6 class="m-0 p-0"> <?= htmlspecialchars($change['category']) ?></h6>
-                                            <h5 class="text-primary-emphasis m-0 py-1"><?= htmlspecialchars($change['course_name']) ?></h5>
+                                            <div class="h6 m-0 p-0"> <?= htmlspecialchars($change['category']) ?></div>
+                                            <h3 class="h5 text-primary-emphasis m-0 py-1"><?= htmlspecialchars($change['course_name']) ?></h3>
                                         </div>
                                         <div class="d-flex justify-content-between align-items-start mb-1">
                                             <!--<small class="text-secondary">Requested
