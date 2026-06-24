@@ -50,20 +50,20 @@ try {
 
     // Add timeline entry
     $timelineStmt = $db->prepare("
-        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
+        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
         VALUES (?, ?, ?, ?, ?, ?)
     ");
-    // Get the authenticated user
+    // Get the authenticated user (persist the people.id FK).
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
-    $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
+    $actorId = $userData['id'] ?? null;
 
     $timelineStmt->execute([
         $changeid,
         'progress',
         $current['progress'],
         $progress,
-        $changedBy,
+        $actorId,
         time()
     ]);
 
@@ -102,18 +102,19 @@ try {
             'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
         ];
 
-        // Gather stakeholder emails (creator + assignee)
+        // Gather stakeholder emails (creator + assignee). Creator is a people.id
+        // FK; assign_to is still free text (idir or name).
         $stakeholders = [];
-        if ($changeData['created_by']) {
-            $creatorStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
-            $creatorStmt->execute([$changeData['created_by'], $changeData['created_by']]);
+        if (!empty($changeData['created_by_id'])) {
+            $creatorStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
+            $creatorStmt->execute([$changeData['created_by_id']]);
             $creatorEmail = $creatorStmt->fetchColumn();
             if ($creatorEmail) {
                 $stakeholders[] = $creatorEmail;
             }
         }
         if ($changeData['assign_to']) {
-            $assignStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
+            $assignStmt = $db->prepare("SELECT email FROM people WHERE idir = ? COLLATE NOCASE OR name = ? COLLATE NOCASE");
             $assignStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
             $assignEmail = $assignStmt->fetchColumn();
             if ($assignEmail) {

@@ -36,9 +36,12 @@ class CourseChangesTest extends TestCase
         );
 
         $created = $this->db->query("
-            SELECT changeid, courseid, category, description, scope, assign_to, crm_ticket_reference, created_by
-            FROM courses_changes
-            ORDER BY rowid DESC
+            SELECT cc.changeid, cc.courseid, cc.category, cc.description, cc.scope, cc.assign_to,
+                   cc.crm_ticket_reference, cc.created_by_id,
+                   creator.idir AS created_by_idir, creator.name AS created_by_name
+            FROM courses_changes cc
+            LEFT JOIN people creator ON creator.id = cc.created_by_id
+            ORDER BY cc.rowid DESC
             LIMIT 1
         ")->fetch();
 
@@ -63,7 +66,11 @@ class CourseChangesTest extends TestCase
         $this->assertSame('Content Update', $created['category'] ?? null);
         $this->assertSame('Update facilitator guide', $created['description'] ?? null);
         $this->assertSame('TEST002', $created['assign_to'] ?? null);
-        $this->assertSame('Test User 1', $created['created_by'] ?? null);
+        // created_by_id resolves to the logged-in user (TEST001, people.id 1) —
+        // NOT a stored display name. This is the bug fix.
+        $this->assertSame(1, (int) ($created['created_by_id'] ?? 0));
+        $this->assertSame('TEST001', $created['created_by_idir'] ?? null);
+        $this->assertSame('Test User 1', $created['created_by_name'] ?? null);
         $this->assertSame('https://example.com/guide', $links->fetch()['url'] ?? null);
         $this->assertSame('creation', $timelineRows[0]['field'] ?? null);
         $this->assertSame('link_added', $timelineRows[1]['field'] ?? null);
@@ -130,10 +137,10 @@ class CourseChangesTest extends TestCase
         $this->db->exec("
             INSERT INTO courses_changes (
                 changeid, courseid, category, description, scope, approval_status,
-                urgent, progress, created_by, assign_to, crm_ticket_reference
+                urgent, progress, created_by_id, assign_to, crm_ticket_reference
             ) VALUES (
                 'CHG-UNIT-001', 'COURSE001', 'Content Update', 'Original description', 'Minor', '',
-                0, 'Not Started', 'Test User 1', '', ''
+                0, 'Not Started', 1, '', ''
             )
         ");
 
@@ -161,7 +168,7 @@ class CourseChangesTest extends TestCase
         );
 
         $change = $this->db->query("
-            SELECT assign_to, crm_ticket_reference, category, description, scope, approval_status, urgent, progress
+            SELECT assign_to, crm_ticket_reference, category, description, scope, approval_status, urgent, progress, modified_by_id
             FROM courses_changes
             WHERE changeid = 'CHG-UNIT-001'
         ")->fetch();
@@ -190,6 +197,8 @@ class CourseChangesTest extends TestCase
         $this->assertSame('Approved', $change['approval_status'] ?? null);
         $this->assertSame(1, (int) ($change['urgent'] ?? 0));
         $this->assertSame('In Progress', $change['progress'] ?? null);
+        // The update stamps who modified it (TEST001, people.id 1).
+        $this->assertSame(1, (int) ($change['modified_by_id'] ?? 0));
         $this->assertContains('assign_to', $fields);
         $this->assertContains('crm_ticket_reference', $fields);
         $this->assertContains('category', $fields);
@@ -220,16 +229,16 @@ class CourseChangesTest extends TestCase
 
         $this->db->exec("
             INSERT INTO courses_changes (
-                changeid, courseid, category, description, scope, progress, created_by, modified_by
+                changeid, courseid, category, description, scope, progress, created_by_id, modified_by_id
             ) VALUES (
                 'CHG-AMP-001', 'COURSE001', 'Content Update',
-                'Content ready for review: $url', 'Minor', 'In Progress', 'Test User 1', 'Test User 1'
+                'Content ready for review: $url', 'Minor', 'In Progress', 1, 1
             )
         ");
 
         $this->db->exec("
-            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
-            VALUES ('CHG-AMP-001', 'comment', NULL, 'Chapter link: $url', 'Test User 1', 1700000000)
+            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
+            VALUES ('CHG-AMP-001', 'comment', NULL, 'Chapter link: $url', 1, 1700000000)
         ");
 
         $html = $this->renderPage('course-changes/view.php', ['id' => 'CHG-AMP-001']);
@@ -241,5 +250,27 @@ class CourseChangesTest extends TestCase
         // The double-encoded form is the bug — it survives the browser's single
         // decode as a literal &amp; in the query string, breaking the link.
         $this->assertStringNotContainsString('id=1803&amp;amp;chapterid=1343', $html);
+    }
+
+    /**
+     * The actor columns are people.id FKs; view.php joins people to render the
+     * display name. This is the end-to-end proof that a stored id resolves to a
+     * name on the page (the original bug stored — and showed — a raw value).
+     */
+    public function testViewRendersCreatorDisplayNameFromPersonId(): void
+    {
+        // Created by TEST001 (people.id 1, "Test User 1").
+        $this->db->exec("
+            INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id)
+            VALUES ('CHG-NAME-001', 'COURSE001', 'Content Update', 'Some change', 'Minor', 'Not Started', 1)
+        ");
+        $this->db->exec("
+            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
+            VALUES ('CHG-NAME-001', 'comment', NULL, 'A comment', 1, 1700000000)
+        ");
+
+        $html = $this->renderPage('course-changes/view.php', ['id' => 'CHG-NAME-001']);
+
+        $this->assertStringContainsString('Test User 1', $html);
     }
 }

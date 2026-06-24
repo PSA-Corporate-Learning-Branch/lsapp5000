@@ -31,10 +31,12 @@ if ($dryRun) {
 
 // Find open, unassigned change requests
 $stmt = $db->query("
-    SELECT cc.changeid, cc.courseid, cc.category, cc.scope, cc.urgent, cc.date_created, cc.created_by,
+    SELECT cc.changeid, cc.courseid, cc.category, cc.scope, cc.urgent, cc.date_created,
+           creator.name AS created_by_name,
            c.course_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
+    LEFT JOIN people creator ON creator.id = cc.created_by_id
     WHERE cc.progress NOT IN ('Closed', 'Ready to Publish')
       AND (cc.assign_to IS NULL OR cc.assign_to = '')
     ORDER BY cc.urgent DESC, cc.date_created ASC
@@ -61,7 +63,7 @@ foreach ($unassigned as $req) {
         $req['scope'] ?? 'Unknown',
         $age,
         $urgentTag,
-        $req['created_by'] ?? 'Unknown'
+        $req['created_by_name'] ?? 'Unknown'
     );
 }
 
@@ -85,7 +87,7 @@ foreach ($unassigned as $req) {
         htmlspecialchars($req['scope'] ?? 'Unknown'),
         $age,
         $urgentTag,
-        htmlspecialchars($req['created_by'] ?? 'Unknown')
+        htmlspecialchars($req['created_by_name'] ?? 'Unknown')
     );
 }
 $bodyHtml .= "</ul><p>Please review and assign these requests in LSApp.</p>";

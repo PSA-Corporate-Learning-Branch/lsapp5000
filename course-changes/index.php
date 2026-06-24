@@ -46,7 +46,7 @@ $conditions = [];
 $params = [];
 
 if ($search) {
-    $conditions[] = "(c.course_name LIKE :search OR cc.changeid LIKE :search OR cc.description LIKE :search OR cc.created_by LIKE :search)";
+    $conditions[] = "(c.course_name LIKE :search OR cc.changeid LIKE :search OR cc.description LIKE :search OR creator.name LIKE :search OR creator.idir LIKE :search)";
     $params[':search'] = '%' . $search . '%';
 }
 
@@ -111,9 +111,11 @@ $orderBy = match ($sortOrder) {
 $query = "
     SELECT
         cc.*,
-        c.course_name
+        c.course_name,
+        creator.name AS created_by_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
+    LEFT JOIN people creator ON creator.id = cc.created_by_id
     $whereClause
     ORDER BY $orderBy
 ";

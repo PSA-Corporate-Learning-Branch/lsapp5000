@@ -41,6 +41,24 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
 
     echo "Found {$results['total_files']} change request files to import...\n";
 
+    // Legacy JSON stores actor fields as IDIR strings; resolve them to the
+    // people.id FK the courses_changes tables now use (cached; NULL if unknown).
+    $personIdCache = [];
+    $resolvePersonId = function (?string $idir) use ($db, &$personIdCache): ?int {
+        $idir = trim((string)$idir);
+        if ($idir === '') {
+            return null;
+        }
+        $key = strtolower($idir);
+        if (!array_key_exists($key, $personIdCache)) {
+            $stmt = $db->prepare("SELECT id FROM people WHERE LOWER(idir) = LOWER(?) LIMIT 1");
+            $stmt->execute([$idir]);
+            $id = $stmt->fetchColumn();
+            $personIdCache[$key] = $id !== false ? (int)$id : null;
+        }
+        return $personIdCache[$key];
+    };
+
     // Use a savepoint so this works both standalone and inside an outer transaction
     $db->exec("SAVEPOINT change_requests");
 
@@ -80,8 +98,8 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                         crm_ticket_reference = ?,
                         date_created = ?,
                         date_modified = ?,
-                        created_by = ?,
-                        modified_by = ?
+                        created_by_id = ?,
+                        modified_by_id = ?
                     WHERE changeid = ?
                 ");
 
@@ -97,8 +115,8 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                     $data['crm_ticket_reference'] ?? null,
                     $data['date_created'] ?? time(),
                     $data['date_modified'] ?? $data['date_created'] ?? time(),
-                    $data['created_by'] ?? null,
-                    $data['assign_to'] ?? null, // Use assign_to as modified_by if not specified
+                    $resolvePersonId($data['created_by'] ?? null),
+                    $resolvePersonId($data['modified_by'] ?? null),
                     $changeId
                 ]);
             } else {
@@ -108,7 +126,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                         changeid, courseid, category, description, scope,
                         urgent, progress, approval_status, assign_to,
                         crm_ticket_reference, date_created, date_modified,
-                        created_by, modified_by
+                        created_by_id, modified_by_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
 
@@ -125,8 +143,8 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                     $data['crm_ticket_reference'] ?? null,
                     $data['date_created'] ?? time(),
                     $data['date_modified'] ?? $data['date_created'] ?? time(),
-                    $data['created_by'] ?? null,
-                    $data['assign_to'] ?? null // Use assign_to as modified_by if not specified
+                    $resolvePersonId($data['created_by'] ?? null),
+                    $resolvePersonId($data['modified_by'] ?? null)
                 ]);
             }
 
@@ -138,7 +156,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
 
                 $timelineStmt = $db->prepare("
                     INSERT INTO courses_changes_timeline (
-                        changeid, field, previous_value, new_value, changed_by, changed_at
+                        changeid, field, previous_value, new_value, changed_by_id, changed_at
                     ) VALUES (?, ?, ?, ?, ?, ?)
                 ");
 
@@ -159,7 +177,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                         $entry['field'] ?? 'unknown',
                         $previousValue,
                         $newValue,
-                        $entry['changed_by'] ?? null,
+                        $resolvePersonId($entry['changed_by'] ?? null),
                         $entry['changed_at'] ?? time()
                     ]);
                     $results['timeline_entries']++;
@@ -207,7 +225,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
 
                 $filesStmt = $db->prepare("
                     INSERT INTO courses_changes_files (
-                        changeid, filename, original_filename, uploaded_at, uploaded_by
+                        changeid, filename, original_filename, uploaded_at, uploaded_by_id
                     ) VALUES (?, ?, ?, ?, ?)
                 ");
 
@@ -219,7 +237,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                             $file,
                             $file,
                             $data['date_created'] ?? time(),
-                            $data['created_by'] ?? null
+                            $resolvePersonId($data['created_by'] ?? null)
                         ]);
                         $results['files_recorded']++;
                     } elseif (is_array($file)) {
@@ -229,7 +247,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                             $file['filename'] ?? $file['name'] ?? 'unknown',
                             $file['original_filename'] ?? $file['filename'] ?? $file['name'] ?? 'unknown',
                             $file['uploaded_at'] ?? $data['date_created'] ?? time(),
-                            $file['uploaded_by'] ?? $data['created_by'] ?? null
+                            $resolvePersonId($file['uploaded_by'] ?? $data['created_by'] ?? null)
                         ]);
                         $results['files_recorded']++;
                     }
