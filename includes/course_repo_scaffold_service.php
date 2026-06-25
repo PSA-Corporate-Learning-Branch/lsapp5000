@@ -170,9 +170,15 @@ function scaffoldFileSet(PDO $db, array $course, array $model): array
  * Runs in the worker (holds the GitHub token). Idempotency + partial-failure
  * handling mirror the folder→repo conversion path.
  *
+ * Reads use $db. The final course-link UPDATE uses $writeDb when supplied — the
+ * worker passes its fresh finalize connection so the most important write (the
+ * repo already exists by then) runs on a connection that has done no prior reads
+ * and so can't carry a stale WAL read snapshot. Defaults to $db for direct
+ * callers/tests. See processCourseRepoConversions() and the 2026-06-24 incident.
+ *
  * @return array{type:string,message:string,repo_url?:string}
  */
-function createCourseRepoWithScaffold(PDO $db, string $courseId): array
+function createCourseRepoWithScaffold(PDO $db, string $courseId, ?PDO $writeDb = null): array
 {
     $stmt = $db->prepare(
         "SELECT c.*, m.name AS model_name, m.repo_template AS repo_template, m.default_publish_target AS model_publish_target
@@ -282,12 +288,16 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId): array
 
     // Link the course + pre-fill the publish target from the model default. The
     // audited UPDATE can contend with the scheduler's WAL writer — retry on lock.
+    // Issue it on $writeDb (the worker's fresh connection) rather than the shared
+    // read connection so a stale read snapshot can't turn a retryable SQLITE_BUSY
+    // into an un-retryable SQLITE_BUSY_SNAPSHOT.
+    $linkDb = $writeDb ?? $db;
     $publishTarget = in_array($course['model_publish_target'] ?? '', ['private', 'public'], true)
         ? (string)$course['model_publish_target']
         : null;
     try {
-        courseConvertWriteWithRetry(function () use ($db, $courseId, $repoUrl, $publishTarget) {
-            $upd = $db->prepare(
+        courseConvertWriteWithRetry(function () use ($linkDb, $courseId, $repoUrl, $publishTarget) {
+            $upd = $linkDb->prepare(
                 "UPDATE courses
                     SET repository_url = :url,
                         repo_publish_target = COALESCE(repo_publish_target, :pt)

@@ -242,10 +242,15 @@ function courseConvertFormatBytes(int $bytes): string
 /**
  * Convert a course's legacy content folder into a new GitHub repo.
  *
+ * Reads use $db. The final course-link UPDATE uses $writeDb when supplied — the
+ * worker passes its fresh finalize connection so that write runs on a connection
+ * that has done no prior reads and so can't carry a stale WAL read snapshot (the
+ * push already succeeded by then). Defaults to $db for direct callers/tests.
+ *
  * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string} $opts
  * @return array{message: string, type: string, repo_url?: string}
  */
-function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, ?string $description, array $opts = []): array
+function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, ?string $description, array $opts = [], ?PDO $writeDb = null): array
 {
     $repoName = trim($repoName);
     if (!courseConvertValidRepoName($repoName)) {
@@ -342,9 +347,13 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
         return courseConvertPartialFailure($repoUrl, 'the git push failed: ' . $push['message']);
     }
 
-    // The push already succeeded — don't lose the link to a transient lock.
-    courseConvertWriteWithRetry(function () use ($db, $repoUrl, $courseId) {
-        $upd = $db->prepare("UPDATE courses SET repository_url = ? WHERE course_id = ?");
+    // The push already succeeded — don't lose the link to a transient lock. Run on
+    // $writeDb (the worker's fresh connection) so a stale read snapshot on the
+    // shared connection can't make this fail with an un-retryable
+    // SQLITE_BUSY_SNAPSHOT.
+    $linkDb = $writeDb ?? $db;
+    courseConvertWriteWithRetry(function () use ($linkDb, $repoUrl, $courseId) {
+        $upd = $linkDb->prepare("UPDATE courses SET repository_url = ? WHERE course_id = ?");
         $upd->execute([$repoUrl, $courseId]);
     });
 
@@ -632,9 +641,15 @@ function claimNextCourseRepoConversion(PDO $db): ?array
 {
     try {
         $db->beginTransaction();
-        $row = $db->query(
+        // closeCursor() each SELECT before commit: a stepped-but-unreset cursor can
+        // pin this connection's WAL read snapshot, and on the prod Windows build that
+        // stale snapshot survives past commit and makes a later write on $db fail
+        // with an un-retryable SQLITE_BUSY_SNAPSHOT.
+        $sel = $db->query(
             "SELECT * FROM course_repo_conversion_jobs WHERE status = 'pending' ORDER BY id LIMIT 1"
-        )->fetch(PDO::FETCH_ASSOC);
+        );
+        $row = $sel->fetch(PDO::FETCH_ASSOC);
+        $sel->closeCursor();
         if ($row === false) {
             $db->commit();
             return null;
@@ -650,6 +665,7 @@ function claimNextCourseRepoConversion(PDO $db): ?array
         $reload = $db->prepare("SELECT * FROM course_repo_conversion_jobs WHERE id = ?");
         $reload->execute([$row['id']]);
         $fresh = $reload->fetch(PDO::FETCH_ASSOC);
+        $reload->closeCursor();
         $db->commit();
         return $fresh === false ? null : $fresh;
     } catch (\Throwable $e) {
@@ -735,14 +751,18 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
                 // The orchestrator has no folder concept, so convert-only $opts
                 // (scan_root/remote_url/…) are ignored here.
                 require_once __DIR__ . '/course_repo_scaffold_service.php';
-                $result = createCourseRepoWithScaffold($db, (string)$job['course_id']);
+                // Pass $finalizeDb as the course-link write connection: it has done
+                // no reads, so the link UPDATE can't inherit a stale WAL snapshot
+                // from the slow GitHub calls or the claim path on $db.
+                $result = createCourseRepoWithScaffold($db, (string)$job['course_id'], $finalizeDb);
             } else {
                 $result = convertLegacyFolderToRepo(
                     $db,
                     (string)$job['course_id'],
                     (string)$job['repo_name'],
                     $job['description'] !== null ? (string)$job['description'] : null,
-                    $opts
+                    $opts,
+                    $finalizeDb
                 );
             }
         } catch (\Throwable $e) {
