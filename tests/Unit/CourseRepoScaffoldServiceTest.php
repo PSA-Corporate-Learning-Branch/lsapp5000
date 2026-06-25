@@ -462,6 +462,91 @@ class CourseRepoScaffoldServiceTest extends TestCase
     }
 
     /**
+     * Regression (prod 2026-06-24, first external course request): the course-link
+     * UPDATE is the single most important write — by the time it runs the GitHub
+     * repo already exists — yet the worker issued it on the SHARED orchestrator
+     * connection ($db): the one the claim path ran on and that was held across the
+     * slow GitHub calls. In WAL mode that connection can carry a read snapshot that
+     * goes stale when another connection commits mid-flight; the link UPDATE then
+     * fails with an un-retryable SQLITE_BUSY_SNAPSHOT ("database is locked") and the
+     * course is left unlinked despite the repo existing — exactly the reported
+     * "repository was created but the course could not be linked" failure.
+     *
+     * The fix routes that write through the fresh finalize connection (it has done
+     * no prior reads, so it can never carry a stale snapshot — only a plain,
+     * retryable SQLITE_BUSY). Prove it where the existing snapshot test can't: the
+     * existing one calls the engine directly and so never exercises the claim path
+     * on $db. Here we drive the FULL worker, fire a concurrent write during the
+     * GitHub calls, and assert the link UPDATE was prepared on the INJECTED
+     * connection (revert the fix → it routes back through $db and this marker is
+     * absent — mutation-resistant) and that the course is actually linked.
+     */
+    public function testWorkerLinksCourseViaInjectedConnectionUnderConcurrentWrite(): void
+    {
+        $this->db->exec('PRAGMA journal_mode = WAL'); // match prod; the second writer doesn't block readers
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'pending', null);
+
+        // A second connection writes mid-flight (during the create POST) to advance
+        // the WAL past any snapshot the orchestrator connection is holding.
+        $other = new \PDO('sqlite:' . $this->dbPath);
+        $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $other->exec('PRAGMA busy_timeout = 3000');
+
+        $bumped = false;
+        $GLOBALS['__github_http_hook'] = function (string $m, string $u, array $h, ?string $b) use ($other, &$bumped): array {
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0]; // repo absent
+            }
+            if ($m === 'POST' && strpos($u, '/repos') !== false) {
+                // Advance the WAL from another connection (trigger-free table → no
+                // audit UDFs needed here).
+                $other->exec("INSERT INTO course_repo_conversion_jobs (course_id, repo_name, job_type, status) VALUES ('ZZ', 'zz', 'convert', 'done')");
+                $bumped = true;
+                return ['status' => 201, 'body' => json_encode(['html_url' => 'https://github.com/org/test-course']), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT' && strpos($u, '/contents/') !== false) {
+                return ['status' => 201, 'body' => json_encode(['content' => ['sha' => 's'], 'commit' => ['sha' => 'c']]), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+
+        // Injected finalize connection that records the SQL it prepares.
+        $spy = new class ('sqlite:' . $this->dbPath) extends \PDO {
+            /** @var string[] */
+            public array $prepared = [];
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->prepared[] = $query;
+                return parent::prepare($query, $options);
+            }
+        };
+        $spy->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $spy->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+        $spy->exec('PRAGMA journal_mode = WAL');
+        $spy->exec('PRAGMA busy_timeout = 5000');
+        $spy->sqliteCreateFunction('audit_actor', fn (): string => 'cli', 0);
+        $spy->sqliteCreateFunction('audit_ip', fn (): string => 'cli', 0);
+        $spy->sqliteCreateFunction('audit_diff', fn (?string $o, ?string $n): ?string => null, 2);
+
+        $stats = processCourseRepoConversions($this->db, 5, ['finalize_db_factory' => fn (): \PDO => $spy]);
+
+        $this->assertTrue($bumped, 'the concurrent write should have fired during the GitHub calls');
+        $this->assertSame(1, $stats['done'], implode('; ', $stats['errors']));
+
+        // The course-link UPDATE went through the INJECTED connection, not the shared
+        // orchestrator $db. "UPDATE courses" is prepared only by the link write — the
+        // audit-trigger writes run inside SQLite, not via PDO::prepare.
+        $this->assertStringContainsString('UPDATE courses', implode("\n", $spy->prepared));
+
+        // … and the course is actually linked.
+        $this->assertSame(
+            'https://github.com/org/test-course',
+            $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn()
+        );
+    }
+
+    /**
      * Regression: the orchestrator must not hold a read snapshot open across the
      * (slow) GitHub calls. In WAL mode, if another connection writes during those
      * calls, a pinned read cursor makes the later course-link UPDATE fail with an
