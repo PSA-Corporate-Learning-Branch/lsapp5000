@@ -150,10 +150,15 @@ include __DIR__ . '/../includes/header.php';
                         <!-- Assignment and CRM Ticket -->
                         <div class="row mb-3">
                             <div class="col-md-6">
-                                <label for="assign_to" class="form-label">Assign To</label>
-                                <input type="text" class="form-control" id="assign_to" name="assign_to"
-                                       value="<?= htmlspecialchars($request['assign_to'] ?? '') ?>"
-                                       placeholder="Person responsible for this request">
+                                <?= peoplePickerField($db, [
+                                    'name' => 'assign_to',
+                                    'scope' => 'active',
+                                    'label' => 'Assign To',
+                                    'placeholder' => 'Type a name or IDIR…',
+                                    'selected' => $request['assign_to_id'] ?? '',
+                                    'auto_submit' => false,
+                                    'show_submit' => false,
+                                ]) ?>
                             </div>
                             <div class="col-md-6">
                                 <label for="crm_ticket_reference" class="form-label">CRM Ticket / Resource Review Reference</label>

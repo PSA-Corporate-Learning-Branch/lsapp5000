@@ -346,12 +346,14 @@ if ($step === 8) {
     $creatorEmail = $creatorData['email'] ?? '';
     $creatorName = $creatorData ? displayName($creatorData) : ($authenticatedUser ?: 'System');
 
-    // Assignee email
+    // Assignee email. The draft carries a people.id from the picker
+    // (resolvePersonId also accepts a legacy idir). (#108)
     $assigneeEmail = '';
-    $assigneeName = $draft['assign_to'] ?? '';
-    if ($assigneeName) {
-        $aStmt = $db->prepare("SELECT name, email FROM people WHERE idir = ? OR name = ?");
-        $aStmt->execute([$assigneeName, $assigneeName]);
+    $assigneeName = '';
+    $assigneeId = resolvePersonId($db, (string)($draft['assign_to'] ?? ''));
+    if ($assigneeId) {
+        $aStmt = $db->prepare("SELECT name, email FROM people WHERE id = ?");
+        $aStmt->execute([$assigneeId]);
         $assigneeRow = $aStmt->fetch();
         if ($assigneeRow) {
             $assigneeName = $assigneeRow['name'];
@@ -867,11 +869,16 @@ include __DIR__ . '/../includes/header.php';
                             <?= csrfField() ?>
 
                             <div class="mb-4">
-                                <label for="assign_to" class="form-label fw-semibold">Assign To <span class="text-body-secondary fw-normal">(optional)</span></label>
-                                <input type="text" class="form-control" id="assign_to" name="assign_to"
-                                       value="<?= htmlspecialchars($draft['assign_to'] ?? '') ?>"
-                                       placeholder="IDIR of person to assign">
-                                <div class="form-text">Enter the IDIR of a specific person if you know who should handle this request. Otherwise, leave blank.</div>
+                                <?= peoplePickerField($db, [
+                                    'name' => 'assign_to',
+                                    'scope' => 'active',
+                                    'label' => 'Assign To (optional)',
+                                    'placeholder' => 'Type a name or IDIR…',
+                                    'selected' => resolvePersonId($db, (string)($draft['assign_to'] ?? '')) ?? '',
+                                    'auto_submit' => false,
+                                    'show_submit' => false,
+                                ]) ?>
+                                <div class="form-text">Suggest a specific person if you know who should handle this request. Otherwise, leave blank and the team will decide.</div>
                             </div>
 
                             <div class="d-flex gap-2">
@@ -1060,7 +1067,7 @@ include __DIR__ . '/../includes/header.php';
 
                             <dt class="col-sm-3">Assigned To</dt>
                             <dd class="col-sm-9">
-                                <?= !empty($draft['assign_to']) ? htmlspecialchars($draft['assign_to']) : '<span class="text-body-secondary">Unassigned</span>' ?>
+                                <?= !empty($assigneeName) ? htmlspecialchars($assigneeName) : '<span class="text-body-secondary">Unassigned</span>' ?>
                                 <a href="create.php?courseid=<?= urlencode($courseid) ?>&step=5" class="small ms-2">Change</a>
                             </dd>
 

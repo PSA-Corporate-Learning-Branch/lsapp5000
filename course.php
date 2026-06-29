@@ -295,7 +295,7 @@ $classes = $allCourseClasses; // backward compat
 // Get active change requests
 $activeChangesStmt = $db->prepare("
     SELECT changeid, category, description, scope, urgent, progress,
-           date_created, assign_to
+           date_created
     FROM courses_changes
     WHERE courseid = :courseId AND progress != 'Closed'
     ORDER BY urgent DESC, date_created DESC
@@ -306,7 +306,7 @@ $activeChanges = $activeChangesStmt->fetchAll();
 // Get completed change requests
 $completedChangesStmt = $db->prepare("
     SELECT changeid, category, description, scope, urgent, progress,
-           date_created, date_modified, assign_to
+           date_created, date_modified
     FROM courses_changes
     WHERE courseid = :courseId AND progress = 'Closed'
     ORDER BY date_modified DESC

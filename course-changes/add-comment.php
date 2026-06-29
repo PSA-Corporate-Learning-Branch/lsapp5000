@@ -64,7 +64,7 @@ try {
     $changeData = $changeStmt->fetch();
     if ($changeData) {
         $stakeholders = [];
-        // Creator is a people.id FK; assign_to is still free text (idir or name).
+        // Creator and assignee are both people.id FKs. (#108)
         if (!empty($changeData['created_by_id'])) {
             $emailStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
             $emailStmt->execute([$changeData['created_by_id']]);
@@ -73,9 +73,9 @@ try {
                 $stakeholders[] = $email;
             }
         }
-        if (!empty($changeData['assign_to'])) {
-            $emailStmt = $db->prepare("SELECT email FROM people WHERE idir = ? COLLATE NOCASE OR name = ? COLLATE NOCASE");
-            $emailStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
+        if (!empty($changeData['assign_to_id'])) {
+            $emailStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
+            $emailStmt->execute([$changeData['assign_to_id']]);
             $email = $emailStmt->fetchColumn();
             if ($email) {
                 $stakeholders[] = $email;

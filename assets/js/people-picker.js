@@ -103,6 +103,13 @@
                     const text = o.textContent.trim();
                     return { value: o.value, label: text, lower: text.toLowerCase(), id: ns + '-opt-' + i };
                 });
+
+            // Reflect a server-side pre-selected option (e.g. the current assignee
+            // on an edit form) into the combobox input so it shows on load.
+            const preselected = this.select.options[this.select.selectedIndex];
+            if (preselected && preselected.value !== '') {
+                this.input.value = preselected.textContent.trim();
+            }
             this.activeIndex = -1;
         }
 
@@ -236,6 +243,11 @@
             this.select.value = value;
             this.input.value = label;
             this.close();
+            // Embedded pickers (data-autosubmit="off") just set the value and let
+            // the surrounding form's own button submit (wizard step / edit form).
+            if (this.dataset.autosubmit === 'off') {
+                return;
+            }
             this.autoSubmit();
         }
 

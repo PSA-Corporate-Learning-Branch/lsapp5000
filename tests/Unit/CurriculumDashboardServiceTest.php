@@ -131,10 +131,10 @@ class CurriculumDashboardServiceTest extends TestCase
         // Change requests across the lifecycle.
         $this->db->exec("
             INSERT INTO courses_changes
-                (changeid, courseid, category, scope, urgent, progress, approval_status, assign_to, date_created, date_modified)
+                (changeid, courseid, category, scope, urgent, progress, approval_status, assign_to_id, date_created, date_modified)
             VALUES
-                ('CR1', 'GOOD1', 'Content', 'Minor', 1, 'In Progress', 'Pending', 'jdoe', 1717000000, 1717500000),
-                ('CR2', 'GAP1',  'Content', 'Major', 0, 'Not Started', '', 'jdoe', 1717000000, 1717100000),
+                ('CR1', 'GOOD1', 'Content', 'Minor', 1, 'In Progress', 'Pending', 1, 1717000000, 1717500000),
+                ('CR2', 'GAP1',  'Content', 'Major', 0, 'Not Started', '', 1, 1717000000, 1717100000),
                 ('CR3', 'GAP2',  'Metadata', 'Minor', 0, 'Closed', 'Approved', NULL, 1716000000, 1716100000),
                 ('CR4', 'GOOD1', 'Content', 'Moderate', 0, 'In Review', 'Approved', NULL, 1717200000, 1717300000);
         ");
@@ -344,7 +344,7 @@ class CurriculumDashboardServiceTest extends TestCase
             $byAssignee[$r['assignee']] = $r['n'];
         }
 
-        $this->assertSame(2, $byAssignee['jdoe']); // CR1, CR2
+        $this->assertSame(2, $byAssignee['Jane Doe']); // CR1, CR2 (assign_to_id -> people.name)
         $this->assertSame(1, $byAssignee['(unassigned)']); // CR4
     }
 

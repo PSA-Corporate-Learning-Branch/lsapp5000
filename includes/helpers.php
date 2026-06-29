@@ -196,7 +196,11 @@ function htmxAnnounce(string $message): void
  * scope — 'active' | 'all' | 'branch:<x>' (default 'active'); allow_external —
  * show the external-person disclosure (default false); label/placeholder — combobox
  * text; required — visible/native required (default false); submit_label — Add
- * button text (default 'Add').
+ * button text (default 'Add'); selected — a people.id to pre-select (current
+ * assignee on an edit form); auto_submit — submit the form on selection (default
+ * true; set false to embed in a wizard step / edit form); show_submit — render the
+ * picker's own Add button (default true; set false when the parent form has its
+ * own submit).
  *
  * @param PDO $db
  * @param array{
@@ -206,7 +210,10 @@ function htmxAnnounce(string $message): void
  *     label?: string,
  *     placeholder?: string,
  *     required?: bool,
- *     submit_label?: string
+ *     submit_label?: string,
+ *     selected?: int|string,
+ *     auto_submit?: bool,
+ *     show_submit?: bool
  * } $opts
  * @return string HTML to drop inside an existing <form>.
  */
@@ -222,6 +229,13 @@ function peoplePickerField(PDO $db, array $opts): string
     $placeholder = (string)($opts['placeholder'] ?? 'Type a name…');
     $required = (bool)($opts['required'] ?? false);
     $submitLabel = (string)($opts['submit_label'] ?? 'Add');
+    // Embedded mode: when the picker lives inside a larger form (a wizard step or
+    // an edit form) the surrounding form owns the submit. auto_submit=false stops
+    // the combobox from submitting on selection; show_submit=false drops the
+    // picker's own Add button so only the parent's Continue/Save button remains.
+    $autoSubmit = (bool)($opts['auto_submit'] ?? true);
+    $showSubmit = (bool)($opts['show_submit'] ?? true);
+    $selectedId = (string)($opts['selected'] ?? '');
 
     $slug = preg_replace('/[^A-Za-z0-9_-]/', '-', $name);
     $selectId = "pp-{$slug}-select";
@@ -232,22 +246,54 @@ function peoplePickerField(PDO $db, array $opts): string
     // and the data the JS combobox filters client-side (no search endpoint).
     $options = searchAssignablePeople($db, '', $scope, $allowExternal, 1000);
 
+    // A pre-selected person (e.g. the current assignee on an edit form) may fall
+    // outside the scope (inactive, etc.); make sure they still appear and select.
+    if ($selectedId !== '' && ctype_digit($selectedId)) {
+        $inList = false;
+        foreach ($options as $p) {
+            if ((string)$p['id'] === $selectedId) {
+                $inList = true;
+                break;
+            }
+        }
+        if (!$inList) {
+            $sel = $db->prepare('SELECT id, idir, name, preferred_name, last_name, title, is_external '
+                . 'FROM people WHERE id = ?');
+            $sel->execute([(int)$selectedId]);
+            $row = $sel->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                array_unshift($options, [
+                    'id' => (int)$row['id'],
+                    'idir' => (string)$row['idir'],
+                    'name' => displayName($row),
+                    'title' => $row['title'] !== null ? (string)$row['title'] : null,
+                    'is_external' => (int)$row['is_external'],
+                ]);
+            }
+        }
+    }
+
     $star = $required ? ' <span class="text-danger" aria-hidden="true">*</span>' : '';
     // Native required is safe to enforce only when there's no external alternative.
     $selRequired = ($required && !$allowExternal) ? ' required' : '';
+    $autoAttr = $autoSubmit ? '' : ' data-autosubmit="off"';
 
-    $html = '<people-picker class="people-picker d-block mb-1" data-placeholder="' . $e($placeholder) . '">';
+    $html = '<people-picker class="people-picker d-block mb-1" data-placeholder="' . $e($placeholder) . '"'
+        . $autoAttr . '>';
     $html .= '<label class="form-label" for="' . $selectId . '">' . $e($label) . $star . '</label>';
     $html .= '<div class="input-group input-group-sm">';
     $html .= '<select name="' . $e($name) . '" id="' . $selectId . '" class="form-select"' . $selRequired
         . ' aria-label="' . $e($label) . '">';
     $html .= '<option value="">Choose a person…</option>';
     foreach ($options as $p) {
-        $html .= '<option value="' . $e((string)$p['id']) . '">' . $e($p['name'])
+        $isSel = ($selectedId !== '' && (string)$p['id'] === $selectedId) ? ' selected' : '';
+        $html .= '<option value="' . $e((string)$p['id']) . '"' . $isSel . '>' . $e($p['name'])
             . ($p['title'] ? ' — ' . $e($p['title']) : '') . '</option>';
     }
     $html .= '</select>';
-    $html .= '<button type="submit" class="btn btn-outline-success" data-pp-add>' . $e($submitLabel) . '</button>';
+    if ($showSubmit) {
+        $html .= '<button type="submit" class="btn btn-outline-success" data-pp-add>' . $e($submitLabel) . '</button>';
+    }
     $html .= '</div>';
 
     if ($allowExternal) {

@@ -237,12 +237,12 @@ $requestedCoursesStmt = $db->prepare("
 $requestedCoursesStmt->execute([$person['id']]);
 $requestedCourses = $requestedCoursesStmt->fetchAll();
 
-// Get open course change requests assigned to this person
+// Get open course change requests assigned to this person (assign_to_id FK, #108)
 $openChangesStmt = $db->prepare("
     SELECT cc.*, c.course_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
-    WHERE cc.assign_to = ?
+    WHERE cc.assign_to_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
     AND cc.progress != 'Closed'
     ORDER BY cc.urgent DESC, cc.date_created DESC
 ");

@@ -86,12 +86,14 @@ $courseStmt = $db->prepare("SELECT course_name FROM courses WHERE course_id = ?"
 $courseStmt->execute([$formData['courseid']]);
 $courseName = $courseStmt->fetchColumn() ?: $formData['courseid'];
 
-// Look up assignee name
-$assigneeName = $formData['assign_to'];
+// Look up assignee name. assign_to carries a people.id from the picker
+// (resolvePersonId also accepts a legacy idir). (#108)
+$assigneeId = resolvePersonId($db, (string)$formData['assign_to']);
+$assigneeName = '';
 $assigneeEmail = '';
-if ($formData['assign_to']) {
-    $aStmt = $db->prepare("SELECT name, email FROM people WHERE idir = ? OR name = ?");
-    $aStmt->execute([$formData['assign_to'], $formData['assign_to']]);
+if ($assigneeId) {
+    $aStmt = $db->prepare("SELECT name, email FROM people WHERE id = ?");
+    $aStmt->execute([$assigneeId]);
     $assigneeRow = $aStmt->fetch();
     if ($assigneeRow) {
         $assigneeName = $assigneeRow['name'];
@@ -217,7 +219,7 @@ include __DIR__ . '/../includes/header.php';
                             <?= mb_strlen($formData['description']) > 500 ? '...' : '' ?>
                         </dd>
 
-                        <?php if ($formData['assign_to']) : ?>
+                        <?php if ($assigneeName) : ?>
                             <dt class="col-sm-3">Assigned To</dt>
                             <dd class="col-sm-9"><?= htmlspecialchars($assigneeName) ?></dd>
                         <?php endif; ?>

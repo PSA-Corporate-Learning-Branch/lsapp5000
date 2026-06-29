@@ -36,9 +36,14 @@ while ($row = $stmt->fetch()) {
 }
 
 $assigneeOptions = [];
-$stmt = $db->query("SELECT DISTINCT assign_to FROM courses_changes WHERE assign_to IS NOT NULL AND assign_to != '' ORDER BY assign_to");
+$stmt = $db->query("
+    SELECT DISTINCT p.id, p.name
+    FROM courses_changes cc
+    JOIN people p ON p.id = cc.assign_to_id
+    ORDER BY p.name COLLATE NOCASE
+");
 while ($row = $stmt->fetch()) {
-    $assigneeOptions[] = $row['assign_to'];
+    $assigneeOptions[] = ['id' => (int)$row['id'], 'name' => $row['name']];
 }
 
 // Build query conditions
@@ -85,9 +90,9 @@ if ($urgentOnly) {
 }
 
 if ($assignedTo === '__unassigned__') {
-    $conditions[] = "(cc.assign_to IS NULL OR cc.assign_to = '')";
+    $conditions[] = "cc.assign_to_id IS NULL";
 } elseif ($assignedTo) {
-    $conditions[] = "cc.assign_to = :assigned_to";
+    $conditions[] = "cc.assign_to_id = :assigned_to";
     $params[':assigned_to'] = $assignedTo;
 }
 
@@ -104,7 +109,7 @@ $orderBy = match ($sortOrder) {
     'category' => "cc.category $sqlDir, cc.date_created DESC",
     'scope' => "CASE cc.scope WHEN 'Major' THEN 1 WHEN 'Moderate' THEN 2 WHEN 'Minor' THEN 3 ELSE 4 END " . ($sortDir === 'desc' ? 'DESC' : 'ASC') . ", cc.date_created DESC",
     'progress' => "CASE cc.progress WHEN 'Not Started' THEN 1 WHEN 'In Progress' THEN 2 WHEN 'In Review' THEN 3 WHEN 'Ready to Publish' THEN 4 WHEN 'Closed' THEN 5 ELSE 6 END " . ($sortDir === 'desc' ? 'DESC' : 'ASC') . ", cc.date_created DESC",
-    'assigned' => "CASE WHEN cc.assign_to IS NOT NULL AND cc.assign_to != '' THEN cc.assign_to ELSE 'ZZZ' END $sqlDir, cc.date_created DESC",
+    'assigned' => "CASE WHEN assignee.name IS NOT NULL THEN assignee.name ELSE 'ZZZ' END COLLATE NOCASE $sqlDir, cc.date_created DESC",
     default => "cc.urgent DESC, cc.date_created $sqlDir",
 };
 
@@ -112,10 +117,12 @@ $query = "
     SELECT
         cc.*,
         c.course_name,
-        creator.name AS created_by_name
+        creator.name AS created_by_name,
+        assignee.name AS assigned_to_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people creator ON creator.id = cc.created_by_id
+    LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
     $whereClause
     ORDER BY $orderBy
 ";
@@ -253,9 +260,9 @@ include __DIR__ . '/../includes/header.php';
                         <option value="">All</option>
                         <option value="__unassigned__" <?= $assignedTo === '__unassigned__' ? 'selected' : '' ?>>Unassigned</option>
                         <?php foreach ($assigneeOptions as $assignee) : ?>
-                        <option value="<?= htmlspecialchars($assignee) ?>"
-                                <?= $assignedTo === $assignee ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($assignee) ?>
+                        <option value="<?= (int)$assignee['id'] ?>"
+                                <?= (string)$assignedTo === (string)$assignee['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($assignee['name']) ?>
                         </option>
                         <?php endforeach; ?>
                     </select>
@@ -362,7 +369,7 @@ include __DIR__ . '/../includes/header.php';
                                             </span>
                                         </td>
                                         <td>
-                                            <?= htmlspecialchars($request['assign_to'] ?: "\xE2\x80\x94") ?>
+                                            <?= htmlspecialchars($request['assigned_to_name'] ?: "\xE2\x80\x94") ?>
                                         </td>
                                         <td>
                                             <?php if ($request['date_created']) : ?>

@@ -38,7 +38,7 @@ $stmt = $db->query("
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people creator ON creator.id = cc.created_by_id
     WHERE cc.progress NOT IN ('Closed', 'Ready to Publish')
-      AND (cc.assign_to IS NULL OR cc.assign_to = '')
+      AND cc.assign_to_id IS NULL
     ORDER BY cc.urgent DESC, cc.date_created ASC
 ");
 $unassigned = $stmt->fetchAll();

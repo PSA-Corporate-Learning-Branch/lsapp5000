@@ -13,6 +13,16 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **Course change requests: assign with the people-picker instead of typing an
+  IDIR.** The "Assign To" field on the change-request wizard and edit form is now
+  the searchable people-picker (type a name, pick from the list), matching how
+  course teams and class facilitators are assigned. Behind the scenes the assignee
+  is stored as a real link to the person record (`assign_to_id`) rather than a
+  free-text name, so the change list, filters, person page, dashboards and emails
+  show a consistent display name and survive an IDIR rename. Claiming a request
+  assigns it to you the same way. Existing assignments were migrated automatically.
+
 ### Added
 - **Courses can't be made Active with an incomplete registration setup.** Setting a
   course to Active now requires a working way for learners to enrol: PSA Learning

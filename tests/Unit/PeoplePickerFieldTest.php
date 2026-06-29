@@ -87,4 +87,42 @@ class PeoplePickerFieldTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         peoplePickerField($this->db, []);
     }
+
+    /**
+     * Embedded mode (wizard step / edit form): the picker must NOT auto-submit on
+     * selection and must NOT render its own Add button — the surrounding form owns
+     * the submit. (#108)
+     */
+    public function testEmbeddedModeDisablesAutoSubmitAndOwnButton(): void
+    {
+        $html = peoplePickerField($this->db, [
+            'name' => 'assign_to',
+            'scope' => 'active',
+            'auto_submit' => false,
+            'show_submit' => false,
+        ]);
+        $this->assertStringContainsString('data-autosubmit="off"', $html);
+        $this->assertStringNotContainsString('data-pp-add', $html);
+    }
+
+    public function testSelectedPreSelectsThatPersonsOption(): void
+    {
+        // Pre-selecting people.id 2 marks that option selected (current assignee
+        // on an edit form), without affecting the others.
+        $html = peoplePickerField($this->db, [
+            'name' => 'assign_to',
+            'scope' => 'active',
+            'selected' => 2,
+        ]);
+        $this->assertMatchesRegularExpression('/<option value="2"[^>]*\sselected/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<option value="1"[^>]*\sselected/', $html);
+    }
+
+    public function testDefaultModeKeepsAutoSubmitAndButton(): void
+    {
+        // The course.php/class.php add-and-swap pattern is unchanged by the new opts.
+        $html = peoplePickerField($this->db, ['name' => 'member_person']);
+        $this->assertStringNotContainsString('data-autosubmit="off"', $html);
+        $this->assertStringContainsString('data-pp-add', $html);
+    }
 }

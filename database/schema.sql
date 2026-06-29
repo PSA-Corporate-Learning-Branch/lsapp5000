@@ -708,7 +708,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     urgent INTEGER DEFAULT 0,
     progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed')),
     approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', '')),
-    assign_to TEXT,
+    assign_to_id INTEGER REFERENCES people(id),
     crm_ticket_reference TEXT,
     date_created INTEGER DEFAULT (strftime('%s', 'now')),
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
@@ -784,6 +784,7 @@ CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid)
 CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);
 CREATE INDEX IF NOT EXISTS idx_courses_changes_created_by_id ON courses_changes(created_by_id);
 CREATE INDEX IF NOT EXISTS idx_courses_changes_modified_by_id ON courses_changes(modified_by_id);
+CREATE INDEX IF NOT EXISTS idx_courses_changes_assign_to_id ON courses_changes(assign_to_id);
 CREATE INDEX IF NOT EXISTS idx_changes_comments_created_by_id ON courses_changes_comments(created_by_id);
 CREATE INDEX IF NOT EXISTS idx_changes_timeline_changed_by_id ON courses_changes_timeline(changed_by_id);
 CREATE INDEX IF NOT EXISTS idx_changes_files_uploaded_by_id ON courses_changes_files(uploaded_by_id);
@@ -2528,7 +2529,7 @@ CREATE TRIGGER audit_courses_changes_ins AFTER INSERT ON courses_changes BEGIN
         json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
             'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
             'progress', NEW.progress, 'approval_status', NEW.approval_status,
-            'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
+            'assign_to_id', NEW.assign_to_id, 'crm_ticket_reference', NEW.crm_ticket_reference,
             'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
             'created_by_id', NEW.created_by_id, 'modified_by_id', NEW.modified_by_id,
             'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url));
@@ -2541,14 +2542,14 @@ CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
             json_object('changeid', OLD.changeid, 'courseid', OLD.courseid, 'category', OLD.category,
                 'description', OLD.description, 'scope', OLD.scope, 'urgent', OLD.urgent,
                 'progress', OLD.progress, 'approval_status', OLD.approval_status,
-                'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
+                'assign_to_id', OLD.assign_to_id, 'crm_ticket_reference', OLD.crm_ticket_reference,
                 'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
                 'created_by_id', OLD.created_by_id, 'modified_by_id', OLD.modified_by_id,
                 'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url),
             json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
                 'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
                 'progress', NEW.progress, 'approval_status', NEW.approval_status,
-                'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
+                'assign_to_id', NEW.assign_to_id, 'crm_ticket_reference', NEW.crm_ticket_reference,
                 'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
                 'created_by_id', NEW.created_by_id, 'modified_by_id', NEW.modified_by_id,
                 'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url)));
@@ -2560,7 +2561,7 @@ CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
         json_object('changeid', OLD.changeid, 'courseid', OLD.courseid, 'category', OLD.category,
             'description', OLD.description, 'scope', OLD.scope, 'urgent', OLD.urgent,
             'progress', OLD.progress, 'approval_status', OLD.approval_status,
-            'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
+            'assign_to_id', OLD.assign_to_id, 'crm_ticket_reference', OLD.crm_ticket_reference,
             'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
             'created_by_id', OLD.created_by_id, 'modified_by_id', OLD.modified_by_id,
             'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url));

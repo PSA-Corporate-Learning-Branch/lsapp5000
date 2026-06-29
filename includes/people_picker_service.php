@@ -44,6 +44,25 @@ function resolvePersonId(PDO $db, string $value): ?int
 }
 
 /**
+ * Resolve a people.id to a display name (the inverse of the picker).
+ *
+ * Used where an assignment FK needs to render or be logged as a human name —
+ * e.g. the change-request assignee timeline and email context. Returns null for
+ * a null/zero id or an id that matches no person, so callers can fall back to
+ * "Unassigned".
+ */
+function personDisplayName(PDO $db, ?int $id): ?string
+{
+    if (!$id) {
+        return null;
+    }
+    $stmt = $db->prepare('SELECT name, preferred_name, last_name FROM people WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ? displayName($row) : null;
+}
+
+/**
  * Search assignable people for the picker typeahead.
  *
  * @param string $q     Free-text fragment matched against name, preferred_name,
