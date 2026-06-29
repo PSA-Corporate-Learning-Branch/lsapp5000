@@ -372,10 +372,16 @@ include __DIR__ . '/../includes/header.php';
                             <label class="form-label">Tech Support</label>
                             <div class="d-flex gap-2 flex-wrap">
                                 <div style="min-width: 200px;" class="flex-grow-1">
-                                    <input class="form-control form-control-sm" list="people-list"
-                                           name="tech_idir" value="<?= htmlspecialchars($isSaveError ? ($_POST['tech_idir'] ?? '') : '') ?>"
-                                           aria-label="Tech person IDIR or name"
-                                           placeholder="Tech person IDIR or name">
+                                    <?= peoplePickerField($db, [
+                                        'name' => 'tech_idir',
+                                        'scope' => 'active',
+                                        'label' => 'Tech person',
+                                        'label_sr_only' => true,
+                                        'placeholder' => 'Tech person name…',
+                                        'selected' => $isSaveError ? (resolvePersonId($db, (string)($_POST['tech_idir'] ?? '')) ?? '') : '',
+                                        'auto_submit' => false,
+                                        'show_submit' => false,
+                                    ]) ?>
                                 </div>
                                 <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
                                     <option value="">Full or start?</option>

@@ -67,6 +67,21 @@ class SchedulingAssignmentsPersonIdTest extends TestCase
         $this->assertSame('danger', $result['type']);
     }
 
+    public function testAssignFacilitatorAcceptsPeopleIdToken(): void
+    {
+        // The people-picker submits a people.id (not an idir); assignFacilitator
+        // resolves it via resolvePersonId() the same as a legacy idir. (#108)
+        $result = assignFacilitator($this->db, 2, '3', 'facilitator', 'TEST002');
+        $this->assertSame('success', $result['type']);
+
+        $row = $this->db->query("
+            SELECT person_id FROM scheduling_assignments
+            WHERE scheduling_class_id = 2 AND person_id = 3 AND role = 'facilitator'
+        ")->fetch();
+        $this->assertNotFalse($row);
+        $this->assertSame(3, (int)$row['person_id']);
+    }
+
     public function testAuditInsertCapturesPersonId(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'scheduling_assignments'");

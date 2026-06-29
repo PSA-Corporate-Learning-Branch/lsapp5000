@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             start_time = :start_time,
             end_time = :end_time,
             delivery_method = :delivery_method,
-            assigned_person_id = (SELECT id FROM people WHERE idir = :assigned_idir COLLATE NOCASE),
+            assigned_person_id = :assigned_person_id,
             min_enroll = :min_enroll,
             max_enroll = :max_enroll,
             enrolled = :enrolled,
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':start_time' => $_POST['StartTime'] ?? '',
         ':end_time' => $_POST['EndTime'] ?? '',
         ':delivery_method' => $_POST['DeliveryMethod'] ?? '',
-        ':assigned_idir' => $_POST['Assigned'] ?? '',
+        ':assigned_person_id' => resolvePersonId($db, (string)($_POST['Assigned'] ?? '')),
         ':min_enroll' => (int)($_POST['MinEnroll'] ?? 0),
         ':max_enroll' => (int)($_POST['MaxEnroll'] ?? 0),
         ':enrolled' => (int)($_POST['Enrolled'] ?? 0),
@@ -147,9 +147,6 @@ if (!$class) {
 // Load venues for dropdown
 $venues = $db->query("SELECT venue_id, venue_name, city FROM venues WHERE active = 1 ORDER BY venue_name")->fetchAll(PDO::FETCH_ASSOC);
 
-// Load people for assignment dropdowns
-$people = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-
 // Delivery methods
 $deliveryMethods = $db->query("SELECT name FROM delivery_methods ORDER BY display_order")->fetchAll(PDO::FETCH_COLUMN);
 
@@ -215,16 +212,15 @@ include 'includes/header.php';
                        value="<?= htmlspecialchars($class['facilitating'] ?? '') ?>">
             </div>
             <div class="col-md-2">
-                <label for="Assigned" class="form-label">Assigned</label>
-                <select class="form-select" id="Assigned" name="Assigned">
-                    <option value="">Unassigned</option>
-                    <?php foreach ($people as $p) : ?>
-                        <option value="<?= htmlspecialchars($p['idir']) ?>"
-                                <?= ($class['assigned_idir'] ?? '') === $p['idir'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($p['name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <?= peoplePickerField($db, [
+                    'name' => 'Assigned',
+                    'scope' => 'active',
+                    'label' => 'Assigned',
+                    'placeholder' => 'Unassigned — type a name…',
+                    'selected' => $class['assigned_person_id'] ?? '',
+                    'auto_submit' => false,
+                    'show_submit' => false,
+                ]) ?>
             </div>
             <div class="col-md-1">
                 <label for="MinEnroll" class="form-label">Min</label>

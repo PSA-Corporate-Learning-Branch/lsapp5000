@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **People-picker rollout: more places to assign staff now use the searchable
+  picker.** Assigning a facilitator, tech-support person, or onboarding helper on a
+  tentative scheduled class — or a whole series — now uses the type-a-name picker
+  instead of an IDIR autocomplete; same for the class editor's "Assigned" admin
+  field and the org-function "Add person" control. These match how course teams and
+  class facilitators already work, and each accepts a name pick (and still tolerates
+  a legacy IDIR).
 - **Course change requests: assign with the people-picker instead of typing an
   IDIR.** The "Assign To" field on the change-request wizard and edit form is now
   the searchable people-picker (type a name, pick from the list), matching how

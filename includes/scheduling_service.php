@@ -927,10 +927,9 @@ function assignFacilitator(
         $techHours = null;
     }
 
-    $personPk = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
-    $personPk->execute([':idir' => $idir]);
-    $personPkValue = $personPk->fetchColumn();
-    if ($personPkValue === false) {
+    // Accept the people-picker's people.id or a legacy idir. (#108)
+    $personPkValue = resolvePersonId($db, $idir);
+    if ($personPkValue === null) {
         return ['message' => 'Person not found.', 'type' => 'danger'];
     }
 
@@ -940,7 +939,7 @@ function assignFacilitator(
             . " (scheduling_class_id, person_id, role, tech_type, tech_hours, assigned_by)"
             . " VALUES (?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$classId, (int)$personPkValue, $role, $techType, $techHours, $assignedBy]);
+        $stmt->execute([$classId, $personPkValue, $role, $techType, $techHours, $assignedBy]);
         return ['message' => 'Facilitator assigned.', 'type' => 'success'];
     } catch (\PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
