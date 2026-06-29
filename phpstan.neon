@@ -30,6 +30,9 @@ parameters:
             message: '#Variable \$(liDb|activePage|base) might not be defined#'
             path: content-inventory/includes/sidebar_nav.php
         -
+            message: '#Variable \$(liDb|base|assignFolder|source|assignReturnUrl) might not be defined#'
+            path: content-inventory/includes/course_assign_card.php
+        -
             message: '#Variable \$(schema|snippetUrlFn) (might not be defined|in isset)#'
             path: queries/includes/schema_browser.php
         -
@@ -38,6 +41,9 @@ parameters:
         -
             message: '#Variable \$(base|path|upstream|attempted) might not be defined#'
             path: documentation/conflict.php
+        -
+            message: '#Variable \$(activeTab|config|base|tableConfig) might not be defined#'
+            path: includes/taxonomy_service_tab.php
 
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'
@@ -73,9 +79,6 @@ parameters:
         - '#always exists and is not nullable#'
         - '#always exists and is always falsy#'
         - '#Empty array passed to foreach#'
-
-        # checkdate expects int but string is auto-cast
-        - '#Parameter \#\d+ \$.* of function checkdate expects int, string given#'
 
         # Duplicate function name in different files - PHPStan picks wrong signature
         -

@@ -22,27 +22,6 @@ $name = $form['name'] ?? '';
 $description = $form['description'] ?? '';
 $sqlText = $form['sql_text'] ?? '';
 
-// Handle snippet insertion (no-JS query builder)
-$insertAction = $_GET['insert'] ?? '';
-if ($insertAction && isset($_GET['sql_text'])) {
-    $sqlText = $_GET['sql_text'];
-    $name = $_GET['name'] ?? '';
-    $description = $_GET['description'] ?? '';
-
-    $snipTable = preg_replace('/[^a-zA-Z0-9_]/', '', $_GET['table'] ?? '');
-    $snipCol = preg_replace('/[^a-zA-Z0-9_]/', '', $_GET['col'] ?? '');
-
-    $snippet = match ($insertAction) {
-        'select_all' => "SELECT * FROM $snipTable\n",
-        'column' => $snipCol,
-        default => '',
-    };
-
-    if ($snippet) {
-        $sqlText = rtrim($sqlText) . ($sqlText ? "\n" : '') . $snippet;
-    }
-}
-
 // Detect parameters if SQL is present
 $paramNames = $sqlText ? extractParameters($sqlText) : [];
 $paramDefs = buildParameterDefinitions($paramNames);
@@ -59,33 +38,18 @@ foreach ($paramDefs as &$def) {
 }
 unset($def);
 
-// Load schema for the browser
+// Load schemas for the browser (attached DBs only exist on the read-only connection)
 $schema = getDatabaseSchema($db);
-
-// Build snippet URL preserving current form state
-$snippetUrlFn = function (string $action, array $extra = []) use ($base, $sqlText, $name, $description): string {
-    $params = array_merge([
-        'insert' => $action,
-        'sql_text' => $sqlText,
-        'name' => $name,
-        'description' => $description,
-    ], $extra);
-    return $base . '/queries/create.php?' . http_build_query($params);
-};
+$attachedSchemas = getAttachedSchemas(getReadOnlyDb());
 
 $page_title = 'New Query';
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<style>
-.schema-browser { max-height: calc(100vh - 200px); overflow-y: auto; }
-.schema-browser details summary { cursor: pointer; padding: 0.25rem 0; }
-.schema-browser .col-list { font-size: 0.8rem; }
-.schema-browser .col-list td { padding: 0.15rem 0.5rem; }
-.schema-browser .col-type { color: var(--bs-secondary-color); font-style: italic; }
-.schema-browser .col-pk { font-weight: bold; }
-.snippet-link { font-size: 0.75rem; text-decoration: none; }
-</style>
+<link rel="stylesheet" href="<?= $base ?>/assets/vendor/codemirror/lib/codemirror.min.css">
+<link rel="stylesheet" href="<?= $base ?>/assets/vendor/codemirror/addon/hint/show-hint.min.css">
+<link rel="stylesheet" href="<?= $base ?>/assets/vendor/codemirror/theme/material-darker.min.css">
+<link rel="stylesheet" href="<?= $base ?>/assets/css/query-editor.css">
 
 <div class="container-fluid">
     <div class="row">
@@ -133,7 +97,8 @@ include __DIR__ . '/../includes/header.php';
                     <label for="sql_text" class="form-label fw-semibold">SQL Query</label>
                     <p class="form-text mb-2">
                         SELECT queries only. Use <code>{param_name}</code> for parameters.
-                        Click table and column names in the schema browser to insert snippets.
+                        Click a table or column in the schema browser to insert it at the
+                        cursor, or press <kbd>Ctrl</kbd>-<kbd>Space</kbd> for autocomplete.
                     </p>
                     <textarea class="form-control font-monospace" id="sql_text" name="sql_text" rows="15" required
                               placeholder="SELECT name, email, role&#10;FROM people&#10;WHERE status = {status}"><?= htmlspecialchars($sqlText) ?></textarea>
@@ -197,5 +162,14 @@ include __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+
+<script type="application/json" id="query-editor-schema"><?= json_encode(buildEditorSchema($schema, $attachedSchemas), JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+<script src="<?= $base ?>/assets/vendor/codemirror/lib/codemirror.min.js"></script>
+<script src="<?= $base ?>/assets/vendor/codemirror/mode/sql/sql.min.js"></script>
+<script src="<?= $base ?>/assets/vendor/codemirror/addon/hint/show-hint.min.js"></script>
+<script src="<?= $base ?>/assets/vendor/codemirror/addon/hint/sql-hint.min.js"></script>
+<script src="<?= $base ?>/assets/vendor/codemirror/addon/display/placeholder.min.js"></script>
+<script src="<?= $base ?>/assets/vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
+<script src="<?= $base ?>/assets/js/query-editor.js"></script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

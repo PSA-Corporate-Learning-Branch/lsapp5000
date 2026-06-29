@@ -7,7 +7,9 @@
 function getLegacyCourseLinkFieldMap(): array
 {
     return [
-        'registration_link' => 'Registration Link',
+        // NB: registration_link is intentionally NOT mapped — registration is a
+        // first-class column (courses.registration_link), not a course link. The
+        // 'Registration Link' type has been retired.
         'evaluations_link' => 'Evaluations Link',
         'elm' => 'ELM Direct Link',
         'path_lan' => 'LAN Path',

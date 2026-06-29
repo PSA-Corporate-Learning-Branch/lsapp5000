@@ -395,7 +395,7 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <div class="btn-group" role="group" aria-label="Actions for <?= htmlspecialchars($category['category']) ?>">
                                                 <a href="guidance.php?edit=<?= $category['id'] ?>" class="btn btn-primary btn-sm">Edit</a>
-                                                <?php if ($category['usage_count'] === 0) : ?>
+                                                <?php if ((int)$category['usage_count'] === 0) : ?>
                                                 <form method="post" class="d-inline">
                                                     <input type="hidden" name="action" value="delete">
                                                     <input type="hidden" name="id" value="<?= $category['id'] ?>">

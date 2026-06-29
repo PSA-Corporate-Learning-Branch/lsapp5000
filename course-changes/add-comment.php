@@ -28,14 +28,16 @@ if (empty($changeid) || empty($comment)) {
 }
 
 try {
-    // Get the authenticated user
+    // Get the authenticated user. $actorId is the people.id FK persisted to the
+    // timeline; $changedBy is the display name used only in the email below.
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
+    $actorId = $userData['id'] ?? null;
     $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     // Add comment to timeline
     $stmt = $db->prepare("
-        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
+        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
         VALUES (?, ?, ?, ?, ?, ?)
     ");
 
@@ -44,7 +46,7 @@ try {
         'comment',
         null,
         sanitizeText($comment),
-        $changedBy,
+        $actorId,
         time()
     ]);
 
@@ -62,14 +64,21 @@ try {
     $changeData = $changeStmt->fetch();
     if ($changeData) {
         $stakeholders = [];
-        foreach (['created_by', 'assign_to'] as $field) {
-            if ($changeData[$field]) {
-                $emailStmt = $db->prepare("SELECT email FROM people WHERE name = ? OR idir = ?");
-                $emailStmt->execute([$changeData[$field], $changeData[$field]]);
-                $email = $emailStmt->fetchColumn();
-                if ($email) {
-                    $stakeholders[] = $email;
-                }
+        // Creator is a people.id FK; assign_to is still free text (idir or name).
+        if (!empty($changeData['created_by_id'])) {
+            $emailStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
+            $emailStmt->execute([$changeData['created_by_id']]);
+            $email = $emailStmt->fetchColumn();
+            if ($email) {
+                $stakeholders[] = $email;
+            }
+        }
+        if (!empty($changeData['assign_to'])) {
+            $emailStmt = $db->prepare("SELECT email FROM people WHERE idir = ? COLLATE NOCASE OR name = ? COLLATE NOCASE");
+            $emailStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
+            $email = $emailStmt->fetchColumn();
+            if ($email) {
+                $stakeholders[] = $email;
             }
         }
         // Include current course team members (steward, dev, etc.)

@@ -23,13 +23,29 @@ if ($source !== '' && getContentInventorySource($source) === null) {
 
 // SQL helpers for source scoping
 $sourceWhere = $source !== '' ? "WHERE source = :source" : "";
-$sourceAnd   = $source !== '' ? "AND source = :source" : "";
 $sourceParams = $source !== '' ? [':source' => $source] : [];
 
-// Check if data exists
-$checkStmt = $liDb->prepare("SELECT COUNT(*) FROM files " . $sourceWhere);
-$checkStmt->execute($sourceParams);
-$totalFiles = (int)$checkStmt->fetchColumn();
+// Single-pass summary — counts + conditional sums computed in ONE table scan. This
+// previously ran six separate full-table scans (existence check, total, junk, dead-tech,
+// stale-modified, stale-accessed); on the full ~318k-row dataset under load that could
+// exceed the 30s execution limit. One scan costs a fraction of that.
+$summaryStmt = $liDb->prepare(
+    "SELECT
+        COUNT(*) AS total_files,
+        COALESCE(SUM(size_bytes), 0) AS total_bytes,
+        COALESCE(SUM(is_junk), 0) AS junk_files,
+        COALESCE(SUM(CASE WHEN is_junk = 1 THEN size_bytes ELSE 0 END), 0) AS junk_bytes,
+        COALESCE(SUM(is_dead_tech), 0) AS dead_files,
+        COALESCE(SUM(CASE WHEN is_dead_tech = 1 THEN size_bytes ELSE 0 END), 0) AS dead_bytes,
+        COALESCE(SUM(CASE WHEN modified_at < '2020-01-01' THEN 1 ELSE 0 END), 0) AS stale_mod_files,
+        COALESCE(SUM(CASE WHEN modified_at < '2020-01-01' THEN size_bytes ELSE 0 END), 0) AS stale_mod_bytes,
+        COALESCE(SUM(CASE WHEN accessed_at < '2020-01-01' THEN 1 ELSE 0 END), 0) AS stale_acc_files,
+        COALESCE(SUM(CASE WHEN accessed_at < '2020-01-01' THEN size_bytes ELSE 0 END), 0) AS stale_acc_bytes
+     FROM files " . $sourceWhere
+);
+$summaryStmt->execute($sourceParams);
+$summary = $summaryStmt->fetch();
+$totalFiles = (int)$summary['total_files'];
 
 if ($totalFiles === 0) {
     $page_title = 'Content Inventory';
@@ -46,26 +62,12 @@ php tools/import_learning_inventory_csv.php</pre>
     exit;
 }
 
-// Summary stats
-$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files $sourceWhere");
-$stmt->execute($sourceParams);
-$totals = $stmt->fetch();
-
-$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE is_junk = 1 $sourceAnd");
-$stmt->execute($sourceParams);
-$junkTotals = $stmt->fetch();
-
-$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE is_dead_tech = 1 $sourceAnd");
-$stmt->execute($sourceParams);
-$deadTechTotals = $stmt->fetch();
-
-$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE modified_at < '2020-01-01' $sourceAnd");
-$stmt->execute($sourceParams);
-$staleTotals = $stmt->fetch();
-
-$stmt = $liDb->prepare("SELECT COUNT(*) as files, COALESCE(SUM(size_bytes), 0) as bytes FROM files WHERE accessed_at < '2020-01-01' $sourceAnd");
-$stmt->execute($sourceParams);
-$staleAccessTotals = $stmt->fetch();
+// Summary stat cards — assembled from the single-pass query above (no extra scans).
+$totals            = ['files' => $summary['total_files'],     'bytes' => $summary['total_bytes']];
+$junkTotals        = ['files' => $summary['junk_files'],      'bytes' => $summary['junk_bytes']];
+$deadTechTotals    = ['files' => $summary['dead_files'],      'bytes' => $summary['dead_bytes']];
+$staleTotals       = ['files' => $summary['stale_mod_files'], 'bytes' => $summary['stale_mod_bytes']];
+$staleAccessTotals = ['files' => $summary['stale_acc_files'], 'bytes' => $summary['stale_acc_bytes']];
 
 // Last scan
 $stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE source = :source " : "") . "ORDER BY started_at DESC LIMIT 1");

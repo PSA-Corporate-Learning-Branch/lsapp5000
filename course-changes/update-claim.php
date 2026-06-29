@@ -37,9 +37,11 @@ try {
         exit;
     }
 
-    // Get the authenticated user
+    // Get the authenticated user. $actorId is the people.id FK for the timeline;
+    // $currentUser is the display name still written to the free-text assign_to.
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
+    $actorId = $userData['id'] ?? null;
     $currentUser = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
     $db->beginTransaction();
@@ -54,7 +56,7 @@ try {
 
     // Add timeline entry
     $timelineStmt = $db->prepare("
-        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by, changed_at)
+        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
         VALUES (?, ?, ?, ?, ?, ?)
     ");
     $timelineStmt->execute([
@@ -62,7 +64,7 @@ try {
         'assign_to',
         $current['assign_to'],
         $currentUser,
-        $currentUser,
+        $actorId,
         time()
     ]);
 

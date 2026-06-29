@@ -1,92 +1,49 @@
 # Content Inventory
 
-This guide covers the **Content Inventory** subsystem at `/content-inventory/`.
-
-## What It Is For
-
-Content Inventory is the operational tool for reviewing and cleaning up the production learning-content filesystem. It is separate from the main course catalog because it deals with raw files and folders, not course metadata alone.
-
-Use it to:
-
-- inspect the size and age of production content
-- browse files by folder, extension, and age
-- identify junk and dead technology
-- flag items for deletion
-- review and approve deletion batches
+Content Inventory tracks configured production content sources separately from the course catalog. Open **More > Content Inventory**.
 
 ## Access
 
-Super-only.
+- **Users** can browse, export, inspect duplicates, and flag files or folders for deletion.
+- **Admins** can also assign or unassign a content folder to a course.
+- **Superusers** can review, approve, or reject deletion batches.
 
-## Main Screens
+## Main Views
 
 ### Dashboard
 
-The dashboard gives summary views of:
+Shows file counts, storage size, junk and legacy-technology indicators, file age, folder sizes, extensions, and recent scans. Use the source selector to view one configured filesystem or all sources.
 
-- total files and total size
-- junk files
-- dead technology
-- stale files by modified/accessed dates
-- folder and extension breakdowns
+### Browse Files
 
-### File Browser
+Filter by source, folder, directory, name, extension, size, age, category, or duplicate status. Results include queue state and duplicate-copy counts.
 
-Use the file browser when you need record-level investigation. It supports filters for:
+### Folder View
 
-- size
-- extension
-- root folder
-- category such as junk/dead tech
-- directory prefix
-- file-name search
+Folder pages provide recursive navigation at any depth. Each page shows immediate subfolders, direct files, subtree totals, breadcrumbs, and links back to filtered file results.
 
-### Folder Detail
+Admins can associate the current folder with a course. That assignment becomes the course's legacy content folder and enables related repository-conversion workflows.
 
-Use this page to drill into a specific folder and understand:
+### Duplicates
 
-- subdirectories
-- file counts
-- total size
-- direct file contents
+The duplicate report groups live files with the same source, filename, and size. Treat it as an investigation list, not proof that file contents are identical.
 
 ### Deletion Queue
 
-This is the review stage of the cleanup workflow. Pending batches can be:
+Users flag individual files or an entire folder subtree and provide a reason. Superusers review the resulting batch before any filesystem action occurs.
 
-- approved
-- rejected
-- inspected before action
+## Deletion Workflow
 
-## Workflow
+1. A scheduled scan records files in `content_inventory.db`.
+2. A user flags files or a folder subtree.
+3. A superuser approves or rejects the batch.
+4. The trash task moves approved files to dated staging.
+5. The purge task permanently removes staged files after the retention period.
 
-1. Files are scanned into `content_inventory.db`
-2. Staff flag candidate files or folders
-3. Pending items land in the deletion queue
-4. Approved items are moved to trash by a scheduled task
-5. Old trash items are purged later by another scheduled task
-
-Nothing is permanently deleted at the initial flagging step.
-
-## Troubleshooting
-
-### The dashboard says no data loaded
-
-The content inventory database may not be seeded yet, or the scanner may not have run.
-
-### Approved items did not move
-
-Check the scheduled task status for:
-
-- `content_inventory_trash`
-- `content_inventory_purge`
-
-### File metadata looks stale
-
-Check `content_folder_scan` in the scheduler.
+Flagging does not delete files. Check `content_folder_scan`, `content_inventory_trash`, and `content_inventory_purge` under **Settings > Scheduled Tasks** when inventory data or queue processing is stale.
 
 ## Related
 
 - [Content Inventory Reference](../reference/content-inventory.md)
+- [Course Repo Publishing](course-repo-publishing.md)
 - [Scheduled Tasks](../reference/scheduled-tasks.md)
-- [Application Settings](admin/settings.md)

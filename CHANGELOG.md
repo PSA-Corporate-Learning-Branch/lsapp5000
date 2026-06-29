@@ -1,0 +1,309 @@
+# Changelog
+
+All notable user-facing and operational changes to lsapp5000 are recorded here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+This project deploys continuously rather than cutting tagged semver releases, so
+entries are grouped by date and reference the merged PR (`#NNN`). Internal-only
+churn (refactors, test-only changes, doc edits) is generally omitted — the full
+history lives in git and the pull requests.
+
+This changelog begins **2026-06-07**; for changes before that point, see the git
+history and closed PRs.
+
+## [Unreleased]
+
+### Added
+- **Courses can't be made Active with an incomplete registration setup.** Setting a
+  course to Active now requires a working way for learners to enrol: PSA Learning
+  System courses must have an ELM Item Code, and any other course must have a
+  registration link — unless its completion model is **Resource / Public**, which
+  needs no enrolment. The course editor blocks the save and explains what's
+  missing. The course page also flags misconfigured Active courses with a danger
+  alert: a non-PSALS course missing its registration link shows a banner at the top
+  of the page, while an Active PSALS course missing its **ELM Item Code** or **ELM
+  Course ID** (needed to build the registration link) is flagged right beside the
+  registration actions.
+- **Saved queries: join across the surveys and content inventory databases.** The
+  read-only query runner now attaches `surveys.db` and `content_inventory.db`
+  (when present) as the `surveys` and `ci` schemas, so saved queries can join
+  survey responses or inventory files against live course and class data — e.g.
+  `JOIN classes cl ON cl.item_code = r.class_code` for per-class survey response
+  rates. Both attaches are engine-enforced read-only; user-supplied `ATTACH`
+  remains blocked by the validator. The schema browser sidebar shows each
+  database as its own collapsible section (main open by default, attached
+  databases collapsed) so the attached tables are browsable without making
+  the sidebar scroll any longer.
+- **Saved queries: a real SQL editor.** The query box on the new/edit pages is now
+  a CodeMirror editor (vendored, scoped to these two pages): SQLite syntax
+  highlighting, line numbers, bracket matching, highlighted `{param}` placeholders,
+  and schema-aware autocomplete — type `cl.` after aliasing a table and get its
+  columns, type `surveys.` and get the attached tables, or press Ctrl-Space
+  anywhere. Light/dark follows the site's color-mode toggle live. Clicking a table
+  or column in the schema browser inserts it at the cursor (clicking right after
+  another identifier comma-separates it, so click-click-click builds a SELECT
+  list; after a keyword like `FROM` it just inserts the name), and each table
+  offers a one-click `SELECT * FROM …` starter. Undo (Ctrl-Z) covers inserts.
+  Without JavaScript the page degrades to the plain textarea and the sidebar
+  becomes a read-only schema reference.
+- **Content inventory: recursive folder navigation.** Drilling into a subfolder now keeps the
+  folder view all the way down — at every depth you see that folder's immediate subfolders
+  (each sized over its whole subtree) and only the files that live directly in it, instead of
+  every descendant file flattened into one list. Breadcrumbs span the full path, and a folder
+  at any depth can be assigned to a course (e.g. `fin_mgmt/courses/fm111_website`). `files.php`
+  becomes the explicit "all files under here" flat view, with breadcrumbs and per-file folder
+  links back into the folder tree. Path matching is case-insensitive (the filesystem is), and
+  the "flag folder" action now flags the folder's whole subtree. Where a folder holds more than
+  200 files directly, the view shows "showing 200 largest of N" with a link to the full,
+  direct-files-only list.
+- **Curriculum Manager dashboard.** A new admin-only page (`/curriculum-manager.php`,
+  linked from the **Courses** menu) gives curriculum managers one pane on catalog health.
+  A KPI strip plus grouped widgets surface where work and gaps are: active courses missing
+  taxonomy terms (with a per-dimension coverage breakdown), courses with no Course Steward,
+  courses without a GitHub repo, courses missing a description, courses overdue for review
+  (not edited in 12+ months), new courses awaiting approval, open resource reviews, draft
+  courses, the change-request workload (counts by progress / urgency / approval and by
+  assignee), recent *committed* course writes from the audit log (distinct from change
+  requests), the most recently changed courses, and partner churn — most recent partners,
+  new partner administrators, and recently retired administrators. Read-only; all queries
+  live in `includes/curriculum_dashboard_service.php` and are unit-tested.
+- **Content inventory: assign a folder to a course.** From any root-folder view
+  (`/content-inventory/folder-detail.php` and the folder-scoped file browser), an admin
+  can link the folder to a course — a **Course content folder** card lists active courses
+  that don't yet have a content folder and writes the chosen one's
+  `legacy_content_folder` / `legacy_content_source` (the inverse of the existing
+  course→folder panel on `course.php`). It also surfaces any course already claiming the
+  folder name (across both sources, each tagged) so assignments can't hide or silently
+  duplicate. The card is a shared component; assign/unassign post through the existing
+  content-inventory controller (admin-gated, CSRF-protected, audited).
+- **Content inventory: duplicate-file detection + folder-aware browsing.** The file
+  browser (`/content-inventory/files.php`) now continues the folder drill-down it was
+  reached from — matching breadcrumb, folder title, and a *Folder overview* link —
+  instead of dropping into a context-free list. Every file shows a **Copies** badge
+  when byte-identical siblings exist (same name + exact size), and a new **Duplicates**
+  report (`/content-inventory/duplicates.php`, in the sidebar) ranks duplicate groups by
+  reclaimable space — the boilerplate copied into every published course (`captivate.css`,
+  `img_trans.gif`, `slides.min.js`, …) — with a per-group locations view that flags
+  redundant copies into the existing deletion queue. Detection keys on
+  `(source, name, size_bytes)` (there is no content hash); already-trashed copies are
+  excluded so reclaimable totals stay honest. Backed by a new `idx_files_dup` index
+  (migration `tools/migrate_content_inventory_duplicate_index.php`).
+- **Completion models.** Courses now carry a completion *model* — `undefined`,
+  `simple`, `advanced`, `cohort`, or `resource` — from a new data-driven
+  `completion_models` lookup, managed by admins at
+  `/taxonomy.php?tab=completion_models` (add / edit / deactivate, with per-model
+  capability flags and a repo-template pointer for the upcoming repo scaffolding).
+  The course **detail page** shows a *Completion Model* panel — the model, its
+  full description, and a link to a new
+  [completion models guide](docs/guides/completion-models.md); the request
+  wizard's **Taxonomies** step gains a completion-model picker; and the course
+  editor exposes a **Completion Model** selector. An unclassified course defaults
+  to `undefined`. The legacy `CHECK` constraint on `courses.completion_model` is
+  dropped (migration `tools/migrate_completion_model_taxonomies.php`, a rowid- and
+  FTS-preserving table rebuild) so models are fully data-driven; a model's slug
+  locks once a course uses it.
+- **Course repository scaffolding.** A course's model can now seed a brand-new
+  private GitHub repository from a starter template. Requesters opt in on the
+  course request wizard's **Taxonomies** step (records intent only); an admin
+  completes it from the course editor — **Create repository now** to honour a
+  request, or **Create course repository** directly. A background worker creates
+  the repo, commits the model's template — a `README` composed from the course's
+  data, a styled and accessible `index.php` landing page, a shared base
+  `styles.css`, and a Lighthouse accessibility workflow — links it to the course,
+  and emails the requester. Each model has its own template set (the **Advanced**
+  model ships a distinct quiz/SCORM/H5P starter rather than reusing **Simple**;
+  its template is seeded by `tools/migrate_completion_model_taxonomies.php`).
+  Reuses the existing async repo queue via a `job_type` discriminator (migration
+  `tools/migrate_course_repo_scaffold_jobs.php`). See the
+  [Course Repo Scaffolding guide](docs/guides/course-repo-scaffolding.md).
+
+### Changed
+- **Curriculum Manager is now the Catalog Manager, with a reworked Catalog gaps view.**
+  The dashboard moved to `catalog-manager.php`. Its single "Courses missing taxonomy
+  terms" card — which only covered topic/audience/delivery/registration — is replaced
+  by two sub-tabs: **Taxonomy coverage** (a left-hand list of all seven taxonomies —
+  adding completion model, hosting platform, course technology — each driving a
+  right-hand drill-down of the courses missing just that term, swapped in place via
+  htmx) and **Other Gaps** (the course-level gaps — no steward, no repo, no
+  description, overdue for review — as a left-nav of widgets, one course list at a
+  time). So the page shows one focused list at a time instead of every gap across
+  hundreds of courses. Hosting platform and course technology are counted only where
+  they're expected — both apply to any non-classroom course (a classroom course has no
+  digital content to host or build).
+- **Completion model, hosting platform, and course technology now display as plain
+  text, not badges.** These three taxonomies render as plain text wherever they appear
+  (the course page's Key Details, the sidebar Hosting line, and the course-request
+  wizard), matching how the registration-platform and delivery-method taxonomies read.
+  The **Badge style** option has been removed from the taxonomy editor for all three.
+- **"Include in HUB" is now read-only for every PSA Learning System course.** In the
+  course editor's LearningHUB panel, the **Include in HUB** checkbox is shown but
+  disabled for any PSALS course — previously only once it had an ELM Course ID — with
+  a note that the flag is managed by the ELM sync (which includes the course while
+  it's in the ELM feed and drops it when it leaves, unless **Persist on HUB** is set).
+  Non-PSALS courses are unaffected, and the stored value is preserved on save.
+- **Course page "Key Details" is now a card grid with descriptions.** The horizontal
+  chain of taxonomy terms at the top of a course's Course Info tab (Registration ›
+  Delivery › Completion › Technologies) is now a set of cards, each showing the term's
+  name **and** its taxonomy description. Blank terms — and the "Undefined" completion
+  model — are highlighted with a warning background so the gaps stand out; an empty
+  Course Technologies card stays neutral for classroom-delivery courses, where having
+  none is expected.
+- **A missing ELM Course ID now reads as "pending" vs "broken".** An Active PSA Learning
+  System course missing its **ELM Course ID** used to always show a danger alert. Because
+  the sync backfills that ID from the Item Code, the course page and editor now
+  distinguish two cases: if no course sync has run since the course was made Active it's a
+  gentler **warning** ("run a sync and it should populate"); only once a sync has run and
+  the ID is still empty does it escalate to **danger** ("didn't sync — check the Item Code
+  matches ELM"). A missing Item Code remains a danger throughout.
+- **Course request wizard: the step-2 "Taxonomies" step is now "Classification",**
+  reorganised so a course's shape is settled up front. The step opens with the
+  completion-model picker, then groups **Registration Platform** beside **Hosting
+  Platform** (moved up from the Details step), followed by topic, audience, delivery
+  method, learning partner, and the registration link. The **Registration Link**
+  field now hides itself for PSA Learning System courses (which enrol through ELM)
+  via htmx, and the value is cleared server-side for that platform even without
+  JavaScript.
+- **Course request wizard: a course repository is now scaffolded automatically on
+  submit.** The old "Also create a GitHub repository" opt-in checkbox is gone;
+  instead, submitting a request with the GitHub Repository URL left blank
+  auto-queues a scaffold job that runs without an admin-approval gate (for
+  completion models that define a starter template). Supplying an existing repo URL
+  skips scaffolding. Admins can still create/retry a repo from the course editor.
+- Type-safety hardening (Phase 3): typed and added `declare(strict_types=1)` to
+  the ELM/PeopleSoft CSV ingestion path (`sync/process.php`,
+  `sync/elm-course-sync.php`, `tools/import_csv_data.php`), with the pure
+  transformation logic extracted into unit-tested helpers
+  (`sync/includes/sync_helpers.php`, `includes/import_helpers.php`). Also fixes
+  latent ingestion bugs: out-of-range datetime components no longer produce an
+  invalid timestamp (falls back to date-only), and ragged partner-contact CSV
+  rows no longer abort the import. (#175)
+
+### Fixed
+- **Course change requests now record people, not free-text names.** The change-request
+  system was stamping the author/editor's display name (e.g. "Allan Haggett") into
+  plain-text columns, so the same person could appear inconsistently and a directory
+  IDIR rename would orphan their history. Every actor column on the change-request
+  tables (`created_by`, `modified_by`, the timeline's `changed_by`, file `uploaded_by`)
+  is now a proper foreign key to the `people` record, resolved from the signed-in user
+  at write time — matching the convention already used elsewhere (issue #78). Existing
+  rows were migrated by matching the stored value back to a person (100% resolved).
+  Creator/editor/commenter names now render via that link, the change list's search
+  matches a creator by name **or** IDIR, and an update now records who made it. (The
+  assignee field remains free text for now — a separate follow-up.)
+- **ELM course sync now matches on Item Code.** The course sync matched feed rows to
+  courses by ELM Course ID only. A PSA Learning System course that originates in LSApp —
+  where an admin pastes in the Item Code but the ELM Course ID is awkward to obtain —
+  therefore wouldn't match its feed row: the sync re-created it as an `ELM_…` duplicate
+  and never stored the Item Code at all. Matching is now
+  keyed on the admin-entered Item Code (case/whitespace-insensitive), falling back to
+  ELM Course ID. On a match the sync backfills whichever identity column is blank from
+  the feed; when a populated value disagrees, the feed wins for ELM Course ID and the
+  admin value is kept for Item Code (both logged). A restored name-collision guard skips
+  inserting a course that matches an existing one by name and emails super-admins with
+  the pairs to resolve, and the "no longer in feed" sweep is now keyed by the unique
+  course ID so blank Item Codes can never collide and drop a course (the cause of a 2025
+  data-loss incident). New courses are inserted with both identity columns populated. As
+  blank Item Codes get backfilled, the public course-feed `id` for those rows changes
+  from the internal course ID to the Item Code; the LearningHUB consumer keys on a
+  separate stable field, so this is transparent. (Stale-course deactivation remains a
+  separate, deferred cleanup.)
+- **Saved queries: clicking a schema-browser field no longer erases your query.** The
+  sidebar's table/column links carried the SQL as it was when the page was rendered, so
+  clicking one after typing in the editor reloaded the page with just the inserted
+  snippet — wiping everything typed since load. The link-based insertion mechanism is
+  gone entirely, replaced by the client-side editor insertion described under Added.
+- **Course-site publish target changes no longer strand orphan copies.** Changing the
+  **Publish course site** dropdown in course edit only updated the database — the deployed
+  folder stayed where it was until the next manual **Sync repo**, and switching to
+  *Not published* never removed it at all (the Unpublish button disappears once the target
+  is cleared, so the copy was stranded with no UI to remove it). Saving the form now
+  reconciles the deployed folders itself: a private ↔ public switch **moves** the content
+  to the other side (same-volume rename, no re-download, sync state kept), *Not published*
+  removes it from both sides and clears the publish state exactly like **Unpublish**, and
+  changing or clearing the repository URL removes the old repo's folder from both sides
+  (the new repo needs a fresh Sync). A publish target without a repository URL is no
+  longer stored.
+- **Content inventory dashboard no longer times out on large datasets.** The dashboard
+  built its summary cards with six separate full-table scans, which could exceed the
+  30-second execution limit on the full ~318k-row inventory under load. They are now a
+  single conditional-aggregation pass over one scan (identical numbers).
+- **Course repo scaffolding is recoverable after a lock-induced partial.** When a
+  scaffold created the GitHub repo but the final course-link write lost a database
+  lock race (leaving an orphan repo), retrying used to fail with "a repository …
+  already exists." The worker now **resumes** instead: if the repo exists, no
+  other course is linked to it, and it looks like one of ours (its README carries
+  the scaffold marker), it re-commits the starter files (in place) and links the
+  course — so **Retry repository** finishes the job. A genuine name collision (the
+  repo is linked to a different course) still bails, and an unrelated pre-existing
+  repo that merely shares the derived name is left untouched. The worker
+  also runs the job-status and notification writes on a **separate connection**, so
+  a connection degraded by the lock storm can't cascade into a `SQLITE_MISUSE` that
+  drops the failure email.
+
+## 2026-06-17
+
+### Changed
+- **"Delivery Model" renamed to "Completion Model" throughout.** The classifier
+  that records how a course is completed is now called the **Completion Model**
+  everywhere — the course detail panel, the request wizard, the course edit form,
+  and the help text ("What are completion models?"). The underlying database table
+  `course_models` was renamed to `completion_models` and the `courses.course_model`
+  column to `courses.completion_model`. An unclassified course now defaults to the
+  new **Undefined** model (slug `undefined`, formerly "Catalog only" / `catalog`),
+  whose description states the completion model has not yet been defined. The
+  completion-model admin moved from the standalone `course_models_admin.php` page
+  into the taxonomy hub at `taxonomy.php?tab=completion_models`; the standalone page
+  was retired.
+- **Platforms relabelled "Registration Platform."** The existing platforms
+  taxonomy (system of record for registration — e.g. PSA Learning System / ELM) is
+  now labelled **Registration Platform** in the UI to distinguish it from the new
+  Hosting Platform axis. The table and `courses.platform` column are unchanged.
+
+### Added
+- **Hosting Platform taxonomy.** A new multi-select course attribute (the `courses_hosting_platforms` junction) records
+  *where the course content runs* — Moodle, a website, or GitHub Pages — managed at
+  `taxonomy.php?tab=hosting_platforms`. This replaces the retired `courses.is_moodle`
+  flag: "is it a Moodle course?" is now `hosting_platform = 'moodle'`.
+- **Course Technologies taxonomy.** A new multi-select course attribute records
+  *what the course is built with* — H5P, Articulate Storyline, Articulate Rise,
+  SCORM, or custom JavaScript — managed at `taxonomy.php?tab=course_technologies`
+  and stored via the `courses_course_technologies` junction.
+
+## 2026-06-07
+
+### Added
+- **iCal calendar subscriptions.** Classes can be subscribed to as live internet
+  calendars (iCal/ICS) that auto-update in Outlook, Apple Calendar, Google
+  Calendar, etc. Each user creates and manages their own subscription links from
+  the in-app manager at `/documentation/ical-subscribe.php` (linked from the
+  Classes calendar tab and each course page). Feeds come in three scopes — all
+  upcoming classes (firehose), per course, and per team — with the scope baked
+  into the token so the URL carries only an opaque value. A publisher
+  (`ical_publish` scheduled task, every 5 minutes and on token create/revoke)
+  rebuilds a self-contained `feed-data.json` artifact that the public
+  `ical/feed.php` endpoint on the NonSSO host reads with no database access.
+  (#171)
+- **Timed calendar events.** Classes with a start and end time now appear as
+  timed events (converted from Vancouver local time to UTC); multi-day classes
+  expand to one timed event per day, and classes with no usable time fall back to
+  all-day events. Legacy free-text `start_time`/`end_time` values were normalized
+  to 24-hour `HH:MM` (`tools/migrate_normalize_class_times.php`), and the feed
+  normalizes defensively at read time via `parseClassTime()`. (#174)
+
+### Changed
+- Progress bar styling and class enrollment tweaks. (#168)
+- Type-safety hardening: PHPStan level-6 island (Phase 0/1) and `array{}` return
+  shapes plus native-type guards (Phase 2). (#172, #173)
+
+### Security
+- **Removed IDIR/network passwords from calendar subscription URLs**
+  (audit finding LSA-01). The previous design told users to embed
+  `IDIR:password@host` in the subscription URL behind IIS Windows auth, disclosing
+  a reusable network credential. Subscriptions are now gated by per-user,
+  revocable, sha256-hashed feed tokens (`calendar_tokens`) with a rolling 12-month
+  expiry; the credential-bearing `classes-ical.php` endpoint was removed. (#171)
+
+## 2026-06-04
+
+### Changed
+- `people.id` promoted to a formal `PRIMARY KEY` (issue #78, Phase 6). (#169)

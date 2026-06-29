@@ -20,7 +20,7 @@ It includes:
 | `documentation/index.php` | Root browser, search, directory browsing, rendered docs README |
 | `documentation/github-doc.php` | Render a single mirrored markdown file |
 | `documentation/github-image.php` | Serve mirrored image assets referenced from docs |
-| `documentation/ical-subscribe.php` | Static in-app how-to page for authenticated ICS subscriptions |
+| `documentation/ical-subscribe.php` | Per-user calendar subscription manager — create/revoke tokens for the public ICS feed, plus calendar-app setup instructions |
 
 ## Data Model
 

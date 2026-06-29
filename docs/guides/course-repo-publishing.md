@@ -64,7 +64,16 @@ that don't parse to a clean owner/repo are rejected.
    URL. The "Publish course site" dropdown is disabled until a repo URL exists.
 2. **Choose a target** in the **Publish course site** dropdown:
    *Not published* / *IDIR-protected (private)* / *Public*. Saving the course
-   stores the choice (`repo_publish_target`) but does **not** deploy anything yet.
+   stores the choice (`repo_publish_target`); the **first** deploy still needs a
+   **Sync** (step 3). Once content is deployed, changing the dropdown keeps the
+   folders tidy on its own (`reconcileCoursePublishTransition()` in
+   `course_publish_service.php`):
+   - switching **private ↔ public** *moves* the deployed folder to the other
+     side (a same-volume rename, no re-download) and keeps the synced state;
+   - switching to **Not published** removes the deployed folder from **both**
+     sides and clears the publish state — same as the **Unpublish** button;
+   - changing or clearing the **Repository URL** removes the old repo's
+     deployed folder from both sides; the new repo needs a fresh **Sync**.
 3. **Sync** from the course detail page (`course.php`): the **Course site** panel
    shows a **Sync repo** button. Clicking it downloads and deploys the repo to the
    chosen side, then shows the last-synced time, ref, and a **View course site**

@@ -65,9 +65,9 @@ The system runs three stages automatically:
 - Normalizes delivery method values
 
 **Stage 2 -- Sync to Database:**
-- Matches courses by ELM Course ID
+- Matches each feed course to a database course by **Item Code**, falling back to the **ELM Course ID** when the Item Code doesn't match (see [How courses are matched](#how-courses-are-matched) below)
 - Updates changed fields on existing courses (each field change is logged)
-- Inserts new courses that do not yet exist
+- Inserts new courses that do not yet exist (skipping any whose name would collide with an existing course)
 - Removes courses no longer in the feed from the LearningHUB listing (unless flagged as persistent)
 - Reactivates previously deactivated courses if they reappear in the feed
 
@@ -78,6 +78,30 @@ The system runs three stages automatically:
   - **Development partners** -- development partner data alongside course information
 
 All changes are logged to a sync log file and recorded in the audit trail. The log shows every field that changed, what it changed from and to, and whether each course was new, updated, reactivated, or unchanged.
+
+### How courses are matched
+
+Stage 2 reconciles each row in the processed feed against the `courses` table using a two-key strategy. This was **re-keyed in June 2026**: the sync previously matched on the ELM Course ID alone, which broke whenever the Course ID was blank. The matching/reconcile/sweep logic now lives in the tested, side-effect-free services `sync/includes/course_matcher.php` and `sync/includes/course_sync_service.php`.
+
+- **Primary key — Item Code.** The course's ELM **Item Code** (`courses.item_code`, ELM's *Course Code*) is normalized (`UPPER(TRIM())`) and matched against the feed's Item Code. It is the stable, admin-entered identifier, so it is tried first. Blank Item Codes never match.
+- **Fallback key — ELM Course ID.** When the Item Code doesn't match, the sync falls back to the **ELM Course ID** (`courses.elm_course_id`, the PeopleSoft `LM_CI_ID`). Blank Course IDs never match.
+
+**Identity backfill (bidirectional).** When a course matches on one key but is missing the other, the sync fills the gap: matching on Item Code backfills a blank `elm_course_id` (which is what builds the registration link), and matching on the Course ID backfills a blank `item_code`. This is why an active PSA Learning System course that's missing its Course ID usually just needs a sync run — the sync populates it from the Item Code. (See [Course identifier readiness](#course-identifier-readiness-course-pages) below.)
+
+**Conflict policy.** If both sides carry a value but they disagree, the **feed wins for the ELM Course ID** (ELM is the system of record for `LM_CI_ID`, so the DB value is overwritten and the change is logged), and the **database wins for the Item Code** (the admin-entered Course Code is authoritative, so the feed value is ignored and the discrepancy is flagged).
+
+**Name-collision guard.** An *insert* that would create a second course with a name that already matches an existing course is skipped rather than duplicating the course, and a notification email (template `course-sync-duplicate-detected`) is sent to super-admins to reconcile by hand.
+
+**Removal sweep.** Courses no longer present in the feed are matched for removal by the unique `course_id` — never by either ELM identifier — so a blank or shared ELM key can't cause the wrong course to be dropped from the HUB listing.
+
+### Course identifier readiness (course pages)
+
+An **Active** PSA Learning System course needs both identifiers: the **Item Code** (the sync's match key) and the **ELM Course ID** (which builds the registration link). `course.php` and `course_edit.php` flag a missing identifier, and — because the Course ID is normally backfilled by the sync from the Item Code — they distinguish two cases for a missing **Course ID** (logic shared in `psalsElmIdentifierAlert()`, `includes/course_edit_service.php`):
+
+- **Pending (warning).** The Item Code is present but **no course sync has completed since the course was made Active**. The sync hasn't had its chance yet — running a course sync should backfill the Course ID from the Item Code.
+- **Broken (danger).** A course sync **has** completed since the course was made Active, yet the Course ID is still empty. The Item Code isn't matching anything in the ELM feed (or the feed carries no `LM_CI_ID`) — verify the Item Code against ELM.
+
+"Made Active" is read from the audit log — the most recent `status → Active` transition — so a course that is deactivated and reactivated is judged against its *current* active spell. A missing **Item Code** is always a danger: without it the sync has no key to match on, so the Course ID can never arrive on its own.
 
 ## How feed publishing decides what to include
 
@@ -217,8 +241,8 @@ Logs are stored in `storage/sync/logs/` and are also viewable through the sync h
 
 ## Cross-References
 
-- Course data imported by sync is displayed in the [Course Catalog](courses-and-classes.md)
-- Class enrolment numbers appear on the [Class Detail](courses-and-classes.md) page
+- Course data imported by sync is displayed in the [Course Catalog](courses.md)
+- Class enrolment numbers appear on the [Class Detail](classes.md) page
 - Sync changes are recorded in the [Audit Log](admin/audit-log.md)
 - Published JSON feeds are consumed by the LearningHUB partner portal
 - Dashboard metrics reflect the latest sync data -- see [Analytics and Reports](analytics-and-reports.md)

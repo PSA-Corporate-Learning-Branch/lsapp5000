@@ -160,6 +160,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 20,
         ],
+        'ical_publish' => [
+            'label' => 'Calendar Feed Publisher',
+            'command' => [PHP_CLI, $projectRoot . 'tools/publish_ical_feeds.php'],
+            'schedule' => '*/5 * * * *',
+            'platform' => 'any',
+            'sort_order' => 21,
+        ],
     ];
 }
 

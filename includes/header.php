@@ -156,6 +156,9 @@ $base = APP_BASE_PATH;
                         </a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Catalog</a></li>
+                            <?php if (isAdmin()) : ?>
+                            <li><a class="dropdown-item" href="<?= $base ?>/catalog-manager.php">Catalog Manager</a></li>
+                            <?php endif; ?>
                             <li><a class="dropdown-item" href="<?= $base ?>/surveys/">Surveys</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Course Team Roles</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Change Requests</a></li>
@@ -206,6 +209,7 @@ $base = APP_BASE_PATH;
                             <?php endif; ?>
                             <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php">Taxonomy</a></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php?tab=completion_models">Completion Models</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
                         </ul>
                     </li>

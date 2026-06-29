@@ -207,6 +207,152 @@ function unpublishCourseRepo(PDO $db, string $courseId, ?string $baseDirOverride
 }
 
 /**
+ * Move one side's published folder for a slug to the other side. The two side
+ * directories are siblings under the publish base, so this is a same-volume
+ * rename — no re-download. Any stale copy already at the destination is
+ * replaced. Guarded like removeCoursePublishDir() so it can never touch
+ * anything outside the publish base directory.
+ *
+ * @return bool True when the folder was moved to the destination; false when
+ *              the move was refused, there was nothing to move, or it failed.
+ */
+function moveCoursePublishDir(string $baseDir, string $fromTarget, string $toTarget, string $slug): bool
+{
+    if (!in_array($fromTarget, COURSE_PUBLISH_TARGETS, true)
+        || !in_array($toTarget, COURSE_PUBLISH_TARGETS, true)
+        || $fromTarget === $toTarget) {
+        return false;
+    }
+    if ($slug === '' || $slug === '.' || $slug === '..' || !preg_match('/^[A-Za-z0-9._-]+$/', $slug)) {
+        return false;
+    }
+    $baseDir = rtrim($baseDir, '/\\') . DIRECTORY_SEPARATOR;
+    $srcDir = $baseDir . $fromTarget . DIRECTORY_SEPARATOR . $slug;
+    if (!is_dir($srcDir)) {
+        return false;
+    }
+    $real = realpath($srcDir);
+    $realBase = realpath($baseDir);
+    if ($real === false || $realBase === false || strncmp($real, $realBase, strlen($realBase)) !== 0) {
+        return false;
+    }
+
+    $destRoot = $baseDir . $toTarget . DIRECTORY_SEPARATOR;
+    if (!is_dir($destRoot) && !@mkdir($destRoot, 0755, true) && !is_dir($destRoot)) {
+        return false;
+    }
+    $destDir = $destRoot . $slug;
+    if (is_dir($destDir)) {
+        courseRrmdir($destDir);
+    }
+    return @rename($srcDir, $destDir);
+}
+
+/**
+ * Reconcile the deployed course-site folders after a save changed a course's
+ * repository URL and/or publish target (the "Publish course site" dropdown on
+ * the course edit form). Keeps the content in step with the recorded state so
+ * a transition never strands an orphan copy:
+ *
+ *  - side switch (private ↔ public): the deployed folder is moved across —
+ *    same content, no re-download — and the sync state is kept;
+ *  - target cleared ("Not published"): the folder is removed from both sides
+ *    and the sync state cleared, same as the Unpublish button;
+ *  - repository URL changed or cleared: the old slug's folders are removed
+ *    from both sides and the sync state cleared (the new repo needs a fresh
+ *    Sync).
+ *
+ * Filesystem work is best-effort and guarded; the courses row is only updated
+ * when the recorded sync state no longer matches what is on disk.
+ */
+function reconcileCoursePublishTransition(PDO $db, string $courseId, ?string $oldRepoUrl, ?string $oldTarget, ?string $newRepoUrl, ?string $newTarget, ?string $baseDirOverride = null): void
+{
+    $oldTarget = in_array($oldTarget, COURSE_PUBLISH_TARGETS, true) ? $oldTarget : null;
+    $newTarget = in_array($newTarget, COURSE_PUBLISH_TARGETS, true) ? $newTarget : null;
+    $oldSlug = coursePublishSlug((string)$oldRepoUrl);
+    $newSlug = coursePublishSlug((string)$newRepoUrl);
+    $baseDir = coursePublishBaseDir($baseDirOverride);
+
+    $clearSyncState = false;
+
+    if ($oldSlug !== null && $oldSlug !== $newSlug) {
+        // Repo changed or cleared — whatever is deployed belongs to the old repo.
+        foreach (COURSE_PUBLISH_TARGETS as $side) {
+            removeCoursePublishDir($baseDir, $side, $oldSlug);
+        }
+        $clearSyncState = true;
+    } elseif ($newSlug !== null && $oldTarget !== $newTarget) {
+        if ($newTarget === null) {
+            // "Not published" — same cleanup as the Unpublish button.
+            foreach (COURSE_PUBLISH_TARGETS as $side) {
+                removeCoursePublishDir($baseDir, $side, $newSlug);
+            }
+            $clearSyncState = true;
+        } elseif ($oldTarget !== null) {
+            moveCoursePublishDir($baseDir, $oldTarget, $newTarget, $newSlug);
+            if (!is_dir($baseDir . $newTarget . DIRECTORY_SEPARATOR . $newSlug)) {
+                // Move failed or nothing was deployed — make sure no copy
+                // lingers on the old side, and require a fresh Sync.
+                removeCoursePublishDir($baseDir, $oldTarget, $newSlug);
+                $clearSyncState = true;
+            }
+        }
+        // Target newly set (was "Not published"): nothing deployed yet; the
+        // admin syncs from the course page as before.
+    }
+
+    if ($clearSyncState) {
+        coursePublishRetryWrite(function () use ($db, $courseId) {
+            $upd = $db->prepare("UPDATE courses SET repo_published_at = NULL, repo_published_ref = NULL WHERE course_id = ?");
+            $upd->execute([$courseId]);
+        });
+    }
+}
+
+/**
+ * Set a course's repo_publish_target inline (the "Course site" switch on course.php)
+ * and reconcile the deployed folders exactly as the course editor does: a side switch
+ * (private ↔ public) moves the folder, "Not published" removes it. Does NOT download —
+ * the admin deploys/refreshes with the Sync repo button. $target is '' (Not published),
+ * 'private' or 'public'.
+ *
+ * @return array{message: string, type: string}
+ */
+function setCoursePublishTarget(PDO $db, string $courseId, string $target, ?string $baseDirOverride = null): array
+{
+    $newTarget = in_array($target, COURSE_PUBLISH_TARGETS, true) ? $target : null;
+
+    $stmt = $db->prepare("SELECT repository_url, repo_publish_target FROM courses WHERE course_id = ?");
+    $stmt->execute([$courseId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return ['message' => 'Course not found.', 'type' => 'danger'];
+    }
+    $repoUrl = trim((string)($row['repository_url'] ?? ''));
+    if ($repoUrl === '') {
+        return ['message' => 'This course has no repository URL to publish.', 'type' => 'danger'];
+    }
+    $oldTarget = in_array($row['repo_publish_target'] ?? null, COURSE_PUBLISH_TARGETS, true)
+        ? (string)$row['repo_publish_target']
+        : null;
+    if ($oldTarget === $newTarget) {
+        return ['message' => 'Course site setting unchanged.', 'type' => 'info'];
+    }
+
+    coursePublishRetryWrite(function () use ($db, $courseId, $newTarget): void {
+        $upd = $db->prepare("UPDATE courses SET repo_publish_target = :t WHERE course_id = :id");
+        $upd->execute([':t' => $newTarget, ':id' => $courseId]);
+    });
+    reconcileCoursePublishTransition($db, $courseId, $repoUrl, $oldTarget, $repoUrl, $newTarget, $baseDirOverride);
+
+    if ($newTarget === null) {
+        return ['message' => 'Course site unpublished.', 'type' => 'success'];
+    }
+    $label = $newTarget === 'private' ? 'Private (IDIR-protected)' : 'Public';
+    return ['message' => "Course site set to {$label}. Use Sync repo to deploy the latest.", 'type' => 'success'];
+}
+
+/**
  * Remove one side's published folder for a slug. Guarded so it can never delete
  * anything outside the publish base directory.
  */

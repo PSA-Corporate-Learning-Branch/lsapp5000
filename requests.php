@@ -56,7 +56,7 @@ include 'includes/header.php';
         <div class="row justify-content-md-center mb-3">
             <div class="col-md-8">
 
-                <h1>Service Requests<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                <h1>Service Requests<?= docInfoIcon('docs/guides/courses.md', 'About course requests') ?></h1>
 
                 <p>In the PSA Learning System there are courses, and courses have classes.
                     If your course doesn't exist in <a href="<?= $base ?>/courses.php">the course list</a>,
@@ -64,7 +64,12 @@ include 'includes/header.php';
 
                 <div class="my-3 p-3 bg-body-tertiary border border-secondary-subtle rounded shadow-sm">
                     <h2 class="h4">New Courses</h2>
-                    <p>Add a new course into the PSA Learning System. Class dates cannot be scheduled until the course has first been requested and processed.</p>
+                    <p>Add a new course into the system.</p>
+                    <p>For ELM courses:</p>
+                    <ul>
+                        <li>Once a course has been entered into the system, please submit a course change request to have it added to the ELM catalog when it's ready.</li>
+                        <li>Class dates cannot be scheduled until the course has first been processed into ELM. Once that's done, you can schedule new class dates.</li>
+                    </ul>
                     <a href="<?= $base ?>/course_request.php" class="btn btn-primary btn-lg">Request a New Course</a>
                 </div>
 

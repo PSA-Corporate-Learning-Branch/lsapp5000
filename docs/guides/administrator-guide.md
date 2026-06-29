@@ -1,210 +1,104 @@
 # Administrator Guide
 
-This is the starting point for operating LSApp as an internal admin or superuser. It is intentionally broad: use it to understand what areas exist, who can access them, and which guide to open next for a specific task.
+Use this guide to find LSApp features, understand access levels, and open the right task guide.
 
 ## What LSApp Covers
 
-LSApp is not just a course catalog. It includes:
-
-- course and class management
-- people, teams, and function assignments
-- course request and change-request workflows
-- partner and development partner management
-- event-driven email notifications and newsletter campaigns
-- data sync from ELM/PeopleSoft
-- content inventory and cleanup tooling
-- surveys, saved queries, and documentation search
-- operational settings, scheduler control, and backup monitoring
+- courses, completion models, repositories, and publishing
+- curriculum health, course requests, changes, and resource reviews
+- classes, venues, scheduling, and calendar feeds
+- people, teams, functions, partners, and leave
+- ELM/PeopleSoft and LearningHUB synchronization
+- email notifications, daily digests, and newsletters
+- surveys, saved queries, search, and analytics
+- content inventory, documentation, and page feedback
+- settings, scheduled tasks, backups, audit logs, and API access
 
 ## Access Levels
 
-See [Permission Levels](permission-levels.md) for the full breakdown. At a high level:
+- **User**: uses most day-to-day tools
+- **Admin**: manages operational records and workflows
+- **Super**: manages integrations, saved queries, scheduler settings, backups, and other elevated tools
 
-- **User** — browse and use most day-to-day tools
-- **Admin** — manage operational content and workflows
-- **Super** — manage settings, sync, content inventory, saved queries, and elevated system tools
+See [Permission Levels](permission-levels.md) for the detailed permission matrix.
 
-## Main Navigation Map
+## Navigation
 
-The application is organized around the main navigation.
+### Dashboard
 
-### Learn
+The branch dashboard combines upcoming classes, leave, people and team summaries, course categorization, partner information, and operational links.
 
-- **Course Catalog** — browse and edit courses
-- **Course Changes** — create and track change requests
-- **Course Team Roles** — review role assignments by course
-- **Classes** — upcoming and historical class records
+### Classes
 
-Start with:
+Browse upcoming or past classes and use the calendar view. Class records include course, venue, dates, facilitators, enrolment, status, and completion details.
 
-- [Courses and Classes](courses-and-classes.md)
-- [Change Requests](change-requests.md)
-- [Class Scheduling](class-scheduling.md)
+See [Classes](classes.md), [Calendar and iCalendar Subscriptions](calendar.md), and [Class Scheduling](class-scheduling.md).
+
+### Courses
+
+- **Catalog**: browse, filter, export, view, and edit courses
+- **Curriculum Manager**: review catalog gaps and operational workload; admin-only
+- **Surveys**: configure CHEFS forms, sync responses, and view reports
+- **Course Team Roles**: review role assignments and coverage
+- **Change Requests**: create and process governed course changes
+- **Change Request Guidance**: review current workflow instructions
+
+See [Courses](courses.md), [Curriculum Manager](curriculum-manager.md), [Surveys](surveys.md), [Course Team Roles](course-team-roles.md), and [Change Requests](change-requests.md).
 
 ### Colleagues
 
-- **All People** — directory, profiles, access levels, audits
-- **CLB Teams** — team cards and team membership
-- **Corporate Partners** — partner approvals and partner records
-- **Development Partners** — organizations involved in building course content
-- **Leave Calendar** — team leave visibility and flex schedules
+- **All People**: directory, profiles, access, and demographic audits
+- **CLB Teams**: team membership and branch mapping
+- **Corporate Partners**: partner requests, records, contacts, and courses
+- **Development Partners**: organizations involved in course development
 
-Start with:
-
-- [People and Teams](people-and-teams.md)
-- [Partners](partners.md)
-- [Development Partners](development-partners.md)
-- [Leave Calendar](leave-calendar.md)
+See [People and Teams](people-and-teams.md), [Partners](partners.md), and [Development Partners](development-partners.md).
 
 ### More
 
-- **Functions** — functional assignments used for routing and operational responsibilities
-- **Emailer** — newsletter and one-off campaign system
-- **Resource Reviews** — learning resource review workflow
-- **Taxonomy** — topics, audiences, delivery methods, platforms
-- **Venues** — class venue records
-- **Documentation** — searchable GitHub-synced docs browser
+- **Documentation**: search, read, create, and edit GitHub-backed documentation
+- **Content Inventory**: inspect production content, duplicates, folders, and cleanup queues
+- **Functions**: maintain operational responsibility assignments
+- **Emailer**: manage newsletters and campaigns
+- **Page Feedback**: triage pinned feedback and GitHub-synced issues
+- **Resource Reviews**: assess learning resources against BCPS principles
+- **Taxonomy**: manage topics, audiences, delivery methods, and platforms
+- **Completion Models**: manage how courses are completed and repository templates
+- **Venues**: maintain class locations
 
-Start with:
+See [Documentation Hub](documentation-hub.md), [Content Inventory](content-inventory.md), [Newsletter Emailer](newsletter-emailer.md), [Page Feedback](page-feedback.md), [Resource Reviews](resource-reviews.md), and [Completion Models](completion-models.md).
 
-- [People and Teams](people-and-teams.md)
-- [Newsletter Emailer](newsletter-emailer.md)
-- [Resource Reviews](resource-reviews.md)
-- [Documentation Hub](documentation-hub.md)
+### Admin
 
-### Admin Menu
+Admins can access the LST dashboard, team administration, course-team role definitions, synchronization, open-access codes, the audit log, and the link manager. Superusers also see Saved Queries and Settings.
 
-Admins and supers see a separate Admin menu with operational tools:
+See [Admin and Settings](admin-and-settings.md), [Data Sync](data-sync.md), [Open Access](open-access.md), [Audit Log](admin/audit-log.md), [Saved Queries](admin/saved-queries.md), and [Application Settings](admin/settings.md).
 
-- **LST Dashboard**
-- **Manage Teams**
-- **Course Team Roles**
-- **Synchronize**
-- **Open Access Code Manager**
-- **Email Templates**
-- **Audit Log**
-- **Content Inventory**
-- **Saved Queries**
-- **Link Manager**
-- **Settings**
+### Search
 
-Start with:
+Global search covers courses, people, and classes. See [Global Search](admin/search.md).
 
-- [Admin and Settings](admin-and-settings.md)
-- [Data Sync](data-sync.md)
-- [Open Access](open-access.md)
-- [Content Inventory](content-inventory.md)
-- [Surveys](surveys.md)
-- [Link Manager](link-manager.md)
+## Common Tasks
 
-## Common Admin Tasks
-
-### People and access
-
-- Approve or deny access requests
-- Refresh people from the directory
-- Assign Admin or Super access
-- Maintain team and function assignments
-
-Docs:
-
-- [People and Teams](people-and-teams.md)
-- [Onboarding](admin/onboarding.md)
-- [Permission Levels](permission-levels.md)
-
-### Course operations
-
-- Edit course metadata
-- Manage classes and venues
-- Handle new course requests
-- Process course change requests
-
-Docs:
-
-- [Courses and Classes](courses-and-classes.md)
-- [Change Requests](change-requests.md)
-- [Class Scheduling](class-scheduling.md)
-
-### Partner and publication management
-
-- Approve learning partners
-- Maintain development partner records
-- Manage public open-access links
-
-Docs:
-
-- [Partners](partners.md)
-- [Development Partners](development-partners.md)
-- [Open Access](open-access.md)
-
-### Communications
-
-- Manage event-triggered email templates
-- Send newsletter or one-off campaigns
-- Review notification logs
-
-Docs:
-
-- [Auto Email System](auto-email-system.md)
-- [Newsletter Emailer](newsletter-emailer.md)
-
-### Operations and reporting
-
-- Run or monitor scheduler tasks
-- Review backup status
-- Run sync jobs
-- Use saved queries
-- Review content inventory cleanup queues
-
-Docs:
-
-- [Admin and Settings](admin-and-settings.md)
-- [Data Sync](data-sync.md)
-- [Saved Queries](admin/saved-queries.md)
-- [Content Inventory](content-inventory.md)
-- [Analytics and Reports](analytics-and-reports.md)
-
-## Recommended Reading Path
-
-For a new admin:
-
-1. Read [Permission Levels](permission-levels.md)
-2. Read [People and Teams](people-and-teams.md)
-3. Read [Courses and Classes](courses-and-classes.md)
-4. Read [Change Requests](change-requests.md)
-5. Read [Admin and Settings](admin-and-settings.md)
-
-For a new superuser:
-
-1. Read [Administrator Guide](administrator-guide.md)
-2. Read [Admin and Settings](admin-and-settings.md)
-3. Read [Data Sync](data-sync.md)
-4. Read [Content Inventory](content-inventory.md)
-5. Read [Application Settings](admin/settings.md)
+| Task | Guide |
+|------|-------|
+| Approve access or change a permission level | [Onboarding](admin/onboarding.md), [Permission Levels](permission-levels.md) |
+| Refresh people or maintain teams and functions | [People and Teams](people-and-teams.md) |
+| Review curriculum gaps and workload | [Curriculum Manager](curriculum-manager.md) |
+| Edit, publish, or scaffold a course | [Courses](courses.md), [Course Repo Publishing](course-repo-publishing.md), [Course Repo Scaffolding](course-repo-scaffolding.md) |
+| Process course requests or changes | [Courses](courses.md), [Change Requests](change-requests.md) |
+| Manage partners or public access | [Partners](partners.md), [Development Partners](development-partners.md), [Open Access](open-access.md) |
+| Configure notifications or send a campaign | [Auto Email System](auto-email-system.md), [Newsletter Emailer](newsletter-emailer.md) |
+| Run sync, reports, or cleanup operations | [Data Sync](data-sync.md), [Saved Queries](admin/saved-queries.md), [Content Inventory](content-inventory.md) |
+| Review scheduler or backup health | [Application Settings](admin/settings.md), [Scheduled Tasks](../reference/scheduled-tasks.md) |
 
 ## Troubleshooting
 
-### I cannot find a page someone mentioned
+**A page is missing:** Check your access level. Page Feedback also depends on its feature setting, and some operational tools are admin- or super-only.
 
-Check:
+**You need a task walkthrough:** Use a guide under `docs/guides/`.
 
-- your access level
-- whether the page is in the main nav or Admin menu
-- whether the feature lives in a sub-app such as `newsletters/`, `resource-review/`, `surveys/`, or `content-inventory/`
-
-### I am not sure whether a doc is a guide or reference
-
-- use a **guide** when you want to do a task in the UI
-- use a **reference** when you need implementation or schema detail
-
-### I need the system map, not a how-to
-
-Open:
-
-- [Subsystem Inventory](../reference/subsystem-inventory.md)
-- [Scheduled Tasks](../reference/scheduled-tasks.md)
-- [API Reference](../reference/api.md)
-- [Database Schema](../reference/schema.md)
+**You need schema or implementation detail:** Use the [Subsystem Inventory](../reference/subsystem-inventory.md), [API Reference](../reference/api.md), or [Database Schema](../reference/schema.md).
 
 ## Related
 

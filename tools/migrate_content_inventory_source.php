@@ -71,6 +71,16 @@ if (!in_array('source', $columnNames, true)) {
     echo "'source' column already exists on files table.\n";
 }
 
+// Duplicate-detection index — groups files by (source, name, size_bytes).
+$fileIndexes = array_column($db->query("PRAGMA index_list(files)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+if (!in_array('idx_files_dup', $fileIndexes, true)) {
+    echo "Adding duplicate-detection index idx_files_dup...\n";
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_files_dup ON files(source, name, size_bytes)");
+    echo "Done.\n";
+} else {
+    echo "Duplicate-detection index idx_files_dup already exists.\n";
+}
+
 // Step 3: Add source column to scan_runs
 $columns = $db->query("PRAGMA table_info(scan_runs)")->fetchAll(PDO::FETCH_ASSOC);
 $columnNames = array_column($columns, 'name');

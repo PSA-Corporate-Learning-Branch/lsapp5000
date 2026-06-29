@@ -1,55 +1,49 @@
 # Saved Queries
 
-Navigate to **Admin > Saved Queries** to create, save, and run SQL queries against the database. This is restricted to super users (level 2).
-
-![Saved queries list with search](../../screenshots/saved-queries/saved-queries.png)
-
-## Security
-
-Saved queries execute against a **read-only** database connection. Three layers of protection prevent data modification:
-
-1. SQLite opens the database with `?mode=ro`, rejecting writes at the engine level
-2. A server-side validator rejects non-SELECT statements
-3. Queries are test-run before saving, catching syntax errors early
+Open **Admin > Saved Queries** to create and run reusable read-only SQL reports. This feature is superuser-only.
 
 ## Creating a Query
 
-Navigate to **New Query** to create a saved query.
+1. Select **New Query**.
+2. Enter a name and optional description.
+3. Write a `SELECT` or `WITH` query in the SQL editor.
+4. Add parameters with `{parameter_name}` syntax.
+5. Save the query. LSApp validates and test-runs it before saving.
 
-![Create saved query with SQL editor and parameter configuration](../../screenshots/saved-queries/saved-query-create.png)
+The CodeMirror editor provides SQL highlighting, bracket matching, and `Ctrl`+`Space` autocomplete. Select a table or column in the schema browser to insert it at the cursor.
 
-1. Enter a **name** and optional **description**
-2. Write the **SQL** using `{param_name}` syntax for configurable values:
+## Available Databases
 
-   ```sql
-   SELECT Name, Email, Title, Role
-   FROM people
-   WHERE Status = {status}
-     AND Role = {team}
-   ORDER BY Name
-   ```
+The schema browser includes:
 
-3. On save, the system auto-detects parameters and shows configuration for each:
-   - **Label** -- human-readable name shown on the run form
-   - **Type** -- text (free input), select (dropdown), or date (date picker)
-   - **Default** -- pre-filled value
-   - **Options** -- for dropdowns, one option per line
+- the main LSApp database, using unqualified table names such as `courses`
+- the surveys database, using names such as `surveys.responses`
+- the content-inventory database, using names such as `ci.files`
 
-4. The query is validated and test-run before saving. SQL errors are shown immediately.
+The secondary databases appear only when their files are available. Cross-database joins are supported.
 
-## Running a Query
+## Parameters
 
-1. Click **Run** on any saved query
-2. If the query has parameters, fill in the form and click **Run Query**
-3. Results display in a table (capped at 1,000 rows for display)
-4. Click **Export CSV** to download the full result set without the display cap
+Each detected parameter can be configured as text, a dropdown, or a date. You can set its label, default value, and dropdown options.
 
-The **View SQL** toggle shows the underlying query for reference.
+```sql
+SELECT course_id, course_name, status
+FROM courses
+WHERE status = {status}
+ORDER BY course_name
+```
 
-## CSV Export
+## Running and Exporting
 
-Click **Export CSV** on the run page. The CSV includes a UTF-8 BOM for Excel compatibility, column headers from the query's SELECT columns, and all matching rows (no display cap). Filename format: `{query_name}_{date}.csv`.
+Open a saved query, enter any parameters, and select **Run Query**. The page shows up to 1,000 rows and reports when the display is truncated.
 
-## Newsletter Integration
+Use **CSV** or **Excel** to export the full result set. Saved-query CSV output can also be attached to newsletter sends; the query runs at send time so the attachment uses current data.
 
-Saved query CSV output can be attached to newsletter emails. When composing a newsletter send, select a saved query from the attachment dropdown. The query runs at send time for fresh data. See [Newsletter Emailer](../newsletter-emailer.md) for details.
+## Security
+
+Saved queries are restricted to one `SELECT` or `WITH` statement. Write keywords and multiple statements are rejected, parameters are bound rather than interpolated, and execution uses a read-only SQLite connection or `PRAGMA query_only` fallback.
+
+## Related
+
+- [Newsletter Emailer](../newsletter-emailer.md)
+- [Database Schema](../../reference/schema.md)

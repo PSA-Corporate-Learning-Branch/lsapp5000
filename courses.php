@@ -17,6 +17,7 @@ $persistent = $_GET['persistent'] ?? '';
 $github = $_GET['github'] ?? '';
 $partners = $_GET['partners'] ?? [];
 $platforms = $_GET['platforms'] ?? [];
+$models = $_GET['models'] ?? [];
 // Default to most recently added so new courses surface first; users can
 // click the "Course" header to sort alphabetically.
 $sortColumn = $_GET['sort'] ?? 'Requested';
@@ -40,6 +41,9 @@ if (!is_array($partners)) {
 }
 if (!is_array($platforms)) {
     $platforms = [];
+}
+if (!is_array($models)) {
+    $models = [];
 }
 
 // Whitelist sortable columns. URL keys stay PascalCase to preserve any
@@ -83,6 +87,17 @@ while ($row = $stmt->fetch()) {
     $deliveryOptions[] = $row['name'];
 }
 
+// Completion models — the active set, plus a slug→name lookup for chips.
+$modelOptions = [];
+$stmt = $db->query("SELECT slug, name FROM completion_models WHERE is_active = 1 ORDER BY display_order, name");
+while ($row = $stmt->fetch()) {
+    $modelOptions[] = $row;
+}
+$modelNameLookup = [];
+foreach ($modelOptions as $mo) {
+    $modelNameLookup[$mo['slug']] = $mo['name'];
+}
+
 $partnerOptions = [];
 $stmt = $db->query("SELECT p.id, p.name FROM partners p INNER JOIN courses c ON c.learninghub_partner_id = p.id GROUP BY p.id ORDER BY p.name");
 while ($row = $stmt->fetch()) {
@@ -121,7 +136,7 @@ if ($search) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, p.name as partner_name, bm25(courses_fts) as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, bm25(courses_fts) as rank
                         FROM courses_fts fts
                         JOIN courses c ON c.course_id = fts.course_id
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
@@ -133,7 +148,7 @@ if ($search) {
                         SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, p.name as partner_name, -100 as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -155,7 +170,7 @@ if ($search) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, p.name as partner_name, 0 as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, 0 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -173,7 +188,7 @@ if ($search) {
     $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                            c.platform, c.learninghub_partner_id, c.status,
                            c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                           c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, p.name as partner_name, 0 as rank
+                           c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -224,6 +239,16 @@ if (!empty($delivery)) {
         $params[":delivery$index"] = $method;
     }
     $query .= " AND (" . implode(' OR ', $deliveryConditions) . ")";
+}
+
+// Add completion model filters
+if (!empty($models)) {
+    $modelConditions = [];
+    foreach ($models as $index => $modelSlug) {
+        $modelConditions[] = "completion_model = :model$index";
+        $params[":model$index"] = $modelSlug;
+    }
+    $query .= " AND (" . implode(' OR ', $modelConditions) . ")";
 }
 
 // Add partner filters
@@ -382,6 +407,7 @@ $hasActiveFilters = !empty($search)
     || !empty($topics)
     || !empty($audiences)
     || !empty($delivery)
+    || !empty($models)
     || !empty($partners)
     || !empty($platforms)
     || $hubInclude === 'yes'
@@ -486,6 +512,22 @@ include 'includes/header.php';
                         <?php endforeach; ?>
                     </details>
 
+                    <!-- Completion Model -->
+                    <details class="mb-4" <?= !empty($models) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Completion Model</summary>
+                        <?php foreach ($modelOptions as $m) : ?>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="models[]"
+                                   value="<?= htmlspecialchars($m['slug']) ?>"
+                                   id="model_<?= md5($m['slug']) ?>"
+                                   <?= in_array($m['slug'], $models) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="model_<?= md5($m['slug']) ?>">
+                                <?= htmlspecialchars($m['name']) ?>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
+
                     <!-- Audience -->
                     <details class="mb-4" <?= !empty($audiences) ? 'open' : '' ?>>
                         <summary class="form-label fw-semibold mb-2">Audience</summary>
@@ -518,9 +560,9 @@ include 'includes/header.php';
                         <?php endforeach; ?>
                     </details>
 
-                    <!-- Platform -->
+                    <!-- Registration Platform -->
                     <details class="mb-4" <?= !empty($platforms) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Platform</summary>
+                        <summary class="form-label fw-semibold mb-2">Registration Platform</summary>
                         <?php foreach ($platformOptions as $plat) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="platforms[]"
@@ -547,7 +589,7 @@ include 'includes/header.php';
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h1 class="mb-2">Courses<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                            <h1 class="mb-2">Courses<?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
                             <p class="text-body-secondary mb-0">Browse and manage course catalog</p>
                         </div>
                         <div class="text-body-emphasis">
@@ -599,6 +641,11 @@ include 'includes/header.php';
                             Method: <?= htmlspecialchars($d) ?> &times;
                         </a>
                     <?php endforeach; ?>
+                    <?php foreach ($models as $m) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('models', $m)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Model: <?= htmlspecialchars($modelNameLookup[$m] ?? $m) ?> &times;
+                        </a>
+                    <?php endforeach; ?>
                     <?php foreach ($audiences as $a) : ?>
                         <a href="<?= htmlspecialchars(removeFilterUrl('audiences', $a)) ?>" class="btn btn-sm btn-outline-secondary">
                             Audience: <?= htmlspecialchars($a) ?> &times;
@@ -611,7 +658,7 @@ include 'includes/header.php';
                     <?php endforeach; ?>
                     <?php foreach ($platforms as $plat) : ?>
                         <a href="<?= htmlspecialchars(removeFilterUrl('platforms', $plat)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Platform: <?= htmlspecialchars($plat) ?> &times;
+                            Registration Platform: <?= htmlspecialchars($plat) ?> &times;
                         </a>
                     <?php endforeach; ?>
                     <a href="courses.php" class="btn btn-sm btn-outline-danger">Clear All</a>

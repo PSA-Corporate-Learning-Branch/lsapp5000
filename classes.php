@@ -166,6 +166,8 @@ $query = "
         v.city,
         cl.enrolled,
         cl.waitlisted,
+        cl.reserved_seats,
+        cl.min_enroll,
         cl.max_enroll,
         cl.status,
         cl.delivery_method,
@@ -227,6 +229,7 @@ if (!empty($classes)) {
 
 $page_title = 'Classes';
 $isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
+$currentDate = new DateTime(date('Y-m-d'));
 if ($isHtmxRequest) {
     ob_start();
 } else {
@@ -372,7 +375,10 @@ if ($isHtmxRequest) {
                                 aria-label="Toggle sidebar">
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
-                        <h1 class="mb-0">Classes<?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                        <h1 class="mb-0">Classes<?= docInfoIcon(
+                            $tab === 'calendar' ? 'docs/guides/calendar.md' : 'docs/guides/classes.md',
+                            $tab === 'calendar' ? 'About the class calendar' : 'About classes'
+                        ) ?></h1>
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <span class="text-body-emphasis"><strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?></span>
@@ -450,7 +456,6 @@ if ($isHtmxRequest) {
                     $firstDayOfWeek = (int)date('w', mktime(0, 0, 0, $calMonth, 1, $calYear));
                     $daysInMonth = (int)date('t', mktime(0, 0, 0, $calMonth, 1, $calYear));
                     $monthLabel = date('F Y', mktime(0, 0, 0, $calMonth, 1, $calYear));
-                    $today = date('Y-m-d');
                     $todayDay = (date('n') == $calMonth && date('Y') == $calYear) ? (int)date('j') : 0;
                     ?>
 
@@ -656,14 +661,27 @@ if ($isHtmxRequest) {
                                         <td>
                                             <div class="">
                                                 <div class="me-2">
-                                                    <strong><?= $class['enrolled'] ?? 0 ?></strong> / <?= $class['max_enroll'] ?? 'N/A' ?>
+                                                    <?php $enrollment = ($class['enrolled'] ?? 0) + ($class['reserved_seats'] ?? 0); ?>
+                                                    <strong><?= $enrollment ?></strong> / <?= $class['max_enroll'] ?? 'N/A' ?>
                                                 </div>
-                                                <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
+                                                <?php if ($class['max_enroll'] && ($enrollment > 0)) : ?>
                                                     <?php
-                                                    $percentage = ($class['enrolled'] / $class['max_enroll']) * 100;
-                                                    $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
+                                                    $percentage = ($enrollment / $class['max_enroll']) * 100;
+
+                                                    $dateDiff = 31;
+                                                    if ($class['start_date']) {
+                                                        $startDate = new DateTime($class['start_date']);
+                                                        $dateDiff = $currentDate->diff($startDate)->format('%a');
+                                                    }
+                                                    $isUpcoming = !($tab === 'past' || $dateDiff > 30);
+                                                    $progressClass = enrollmentProgressClass(
+                                                        $enrollment,
+                                                        ($class['min_enroll'] ?? 0),
+                                                        ($class['max_enroll'] ?? 0),
+                                                        $isUpcoming
+                                                    );
                                                     ?>
-                                                    <div class="progress" style="width: 60px; height: 8px;" role="progressbar" aria-label="Enrollment" aria-valuenow="<?= (int)$class['enrolled'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$class['max_enroll'] ?>">
+                                                    <div class="progress" style="width: 60px; height: 8px;" role="progressbar" aria-label="Enrollment" aria-valuenow="<?= $enrollment ?>" aria-valuemin="0" aria-valuemax="<?= $class['max_enroll'] ?>">
                                                         <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
                                                     </div>
                                                 <?php endif; ?>
@@ -696,7 +714,7 @@ if ($isHtmxRequest) {
                                     </tr>
                                 <?php endforeach; ?>
                                     </tbody>
-                                                </table>
+                                </table>
                             </div>
                         </div>
                     </div>

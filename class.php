@@ -283,12 +283,36 @@ if (!empty($class['chefs_form_id'])) {
         . '&classCode=' . urlencode($class['item_code'] ?? $classId);
 }
 
+// Progress styling based on enrollment
+$progressClass = 'bg-primary';
+$enrollment = ($class['enrolled'] ?? 0) + ($class['reserved_seats'] ?? 0);
+$progressClass = enrollmentProgressClass(
+    $enrollment,
+    ($class['min_enroll'] ?? 0),
+    ($class['max_enroll'] ?? 0),
+    !$isPast
+);
+
 // Enrollment percentage
 $percentage = 0;
-$progressClass = 'bg-success';
-if ($class['max_enroll'] && $class['enrolled']) {
-    $percentage = ($class['enrolled'] / $class['max_enroll']) * 100;
-    $progressClass = $percentage >= 90 ? 'bg-danger' : ($percentage >= 75 ? 'bg-warning' : 'bg-success');
+$percentageReserved = 0;
+if ($class['max_enroll']) {
+    if ($class['enrolled']) {
+        $percentage = ($class['enrolled'] / $class['max_enroll']) * 100;
+    }
+    if ($class['reserved_seats']) {
+        $percentageReserved = ($class['reserved_seats'] / $class['max_enroll']) * 100;
+    }
+    // Scale our values if we're totaling over 100%
+    if ($percentage + $percentageReserved > 100) {
+        $scaleFactor = ($percentage + $percentageReserved) / 100;
+        if ($percentage > 0) {
+            $percentage = $percentage / $scaleFactor;
+        }
+        if ($percentageReserved > 0) {
+                $percentageReserved = $percentageReserved / $scaleFactor;
+        }
+    }
 }
 
 // Check for survey responses for this class
@@ -331,24 +355,66 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <!-- Enrollment -->
-                <div class="p-3 bg-body-secondary rounded mb-3" data-pf-anchor="class-enrollment">
-                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span>Enrolled</span>
-                        <strong><?= $class['enrolled'] ?? 0 ?> / <?= $class['max_enroll'] ?? 'N/A' ?></strong>
+                <div class="p-3 bg-body-secondary border border-dark-subtle rounded mb-3" data-pf-anchor="class-enrollment">
+                    <div class="d-flex justify-content-center align-items-center flex-wrap mb-1">
+                        <h2 class="h6 text-body-secondary text-uppercase mb-2">Enrollment</h2>
+                        <span class="ms-auto"><?= $enrollment ?> / <?= $class['max_enroll'] ?? 'N/A' ?></span>
                     </div>
-                    <?php if ($class['max_enroll'] && $class['enrolled']) : ?>
-                    <div class="progress mb-2" style="height: 6px;" role="progressbar"
-                         aria-label="Enrollment" aria-valuenow="<?= (int)$class['enrolled'] ?>"
-                         aria-valuemin="0" aria-valuemax="<?= (int)$class['max_enroll'] ?>">
-                        <div class="progress-bar <?= $progressClass ?>" style="width: <?= min(100, $percentage) ?>%"></div>
-                    </div>
+
+                    <?php if ($class['max_enroll'] && ($enrollment > 0)) : ?>
+                        <div class="progress-stacked bg-body-tertiary" style="height: 12px;">
+                            <div class="progress" role="progressbar"
+                            aria-label="Enrollment" aria-valuenow="<?= $percentage ?>"
+                            aria-valuemin="0" aria-valuemax="100" style="width: <?= $percentage ?>%">
+                                <div class="progress-bar <?= $progressClass ?>"></div>
+                            </div>
+                            <div class="progress" role="progressbar" aria-label="Reserved" 
+                                aria-valuenow="<?= $percentageReserved ?>" aria-valuemin="0" aria-valuemax="100" 
+                                style="width: <?= $percentageReserved ?>%">
+                                <div class="progress-bar bg-info"></div>
+                            </div>
+                        </div>
                     <?php endif; ?>
-                    <div class="row text-center g-2">
-                        <div class="col-3"><small class="text-body-secondary">Min</small><br><strong><?= $class['min_enroll'] ?? 'N/A' ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Wait</small><br><strong class="<?= ($class['waitlisted'] ?? 0) > 0 ? 'text-warning' : '' ?>"><?= $class['waitlisted'] ?? 0 ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Rsrvd</small><br><strong><?= $class['reserved_seats'] ?? 0 ?></strong></div>
-                        <div class="col-3"><small class="text-body-secondary">Pndg</small><br><strong><?= $class['pending_approval'] ?? 0 ?></strong></div>
+                    
+                    <div class="pt-2">
+                        <div class="row text-center justify-content-around px-2">
+                            <div class="col-lg-12 col-xl-6 p-0">
+                                <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
+                                    <small class="text-body-secondary">Minimum</small>
+                                    <span class="badge text-bg-dark"><?= $class['min_enroll'] ?? 'N/A' ?></span>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 col-xl-6 p-0">
+                                <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
+                                    <small class="text-body-secondary">Maximum</small>
+                                    <span class="badge text-bg-dark"><?= $class['max_enroll'] ?? 'N/A' ?></span>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 col-xl-6 p-0">
+                                <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
+                                    <small class="text-body-secondary">Enrolled</small>
+                                    <span class="badge text-bg-secondary"><?= $class['enrolled'] ?? 0 ?></span>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 col-xl-6 p-0">
+                                <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
+                                    <small class="text-body-secondary">Reserved</small>
+                                    <span class="badge text-bg-<?= ($class['reserved_seats'] ?? 0) > 0 ? 'info' : 'secondary' ?>"><?= $class['reserved_seats'] ?? 0 ?></span>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 col-xl-6 p-0">
+                                <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
+                                    <small class="text-body-secondary">Pending</small>
+                                    <span class="badge text-bg-secondary"><?= $class['pending_approval'] ?? 0 ?></span>
+                                </div>
+                            </div>
+                            <div class="col-lg-12 col-xl-6 p-0">
+                                <div class="d-flex justify-content-between bg-body-tertiary rounded m-1 p-1 px-2">
+                                    <small class="text-body-secondary">Waitlisted</small>
+                                    <span class="badge text-bg-<?= ($class['waitlisted'] ?? 0) > 0 ? 'warning' : 'secondary' ?>"><?= $class['waitlisted'] ?? 0 ?></span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -575,7 +641,7 @@ include 'includes/header.php';
                     </ol>
                 </nav>
                 <div class="d-flex justify-content-between align-items-start mb-3">
-                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/courses-and-classes.md', 'About Courses and Classes') ?></h1>
+                    <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/classes.md', 'About classes') ?></h1>
                     <?php if (isAdmin()) : ?>
                         <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
 Edit Class

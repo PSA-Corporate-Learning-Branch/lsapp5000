@@ -4,138 +4,150 @@ This document outlines the security posture, practices, and known considerations
 
 ## Security Scanning
 
-This project uses automated security scanning via:
-
-- **GitHub Actions** - Runs on every push/PR and weekly
-- **Local scanning** - `composer security` command
+This project runs **all CI checks locally before push** via `composer ci` (lint + PHPStan + custom security scan + audit-trigger check + PHPUnit). The `.githooks/pre-push` hook runs this automatically. GitHub Actions runs the same checks on pushes to `main` as a backstop.
 
 ### Running Security Scans
 
 ```bash
-# Run all local security checks
+# Local security scan (custom rules)
 composer security
 
-# Include full Semgrep OWASP scan
-composer security -- --semgrep
+# Full Semgrep OWASP / PHP / security-audit ruleset
+composer security:semgrep
 
-# Dependency audit only
+# Dependency advisory audit
 composer security:audit
 ```
 
+Beyond automated scanning, the codebase undergoes periodic manual security audits. The most recent is a deep multi-agent review on **2026-06-05** — see [`docs/assessments/security/security-audit-2026-06-05.md`](docs/assessments/security/security-audit-2026-06-05.md). The tables and notes below reflect that audit.
+
 ## OWASP Top 10 Coverage
+
+Reflects the 2026-06-05 audit: **0 critical, 0 high**; residual items are tracked in the audit report.
 
 | OWASP Category | Status | Notes |
 |----------------|--------|-------|
-| A01:2021 Broken Access Control | Mitigated | Role-based auth (super user vs regular), CSRF protection |
-| A02:2021 Cryptographic Failures | Mitigated | No sensitive data storage, HTTPS in production |
-| A03:2021 Injection | Mitigated | Prepared statements, input validation, output encoding |
-| A04:2021 Insecure Design | Reviewed | Admin functions require super user authentication |
-| A05:2021 Security Misconfiguration | Mitigated | Storage outside web root in production |
-| A06:2021 Vulnerable Components | Monitored | Automated `composer audit` in CI/CD |
-| A07:2021 Auth Failures | Mitigated | IIS Windows Authentication in production |
-| A08:2021 Data Integrity Failures | Mitigated | CSRF tokens on all state-changing operations |
-| A09:2021 Security Logging | Partial | Sync operations logged, auth via IIS logs |
-| A10:2021 SSRF | Mitigated | No external URL fetching functionality |
+| A01:2021 Broken Access Control | Reviewed | 3-tier RBAC (`role_level` 0/1/2), CSRF on writes. Several internal mutations are **intentionally open** to any authenticated user (self-service stewardship); accountability comes from audit-log triggers (actor + IP) and reversibility, and destructive operations stay admin-gated. Residual: a few endpoints with cross-boundary side effects (stakeholder email / GitHub-issue closure) — Low. |
+| A02:2021 Cryptographic Failures | Mitigated | Secrets encrypted at rest with libsodium `secretbox` (XSalsa20-Poly1305 AEAD, per-value nonce, fail-closed); CSPRNG tokens (`random_bytes`/`random_int`); `hash_equals` for CSRF and access codes. Residual: session `Secure`/HSTS derive from `$_SERVER['HTTPS']` — verify behind any TLS-terminating proxy. |
+| A03:2021 Injection | Mitigated | No SQL injection found — uniform PDO prepared statements, whitelisted ORDER BY / table identifiers, parameterized IN()/LIKE/FTS5. Residual: one stored-XSS sink (raw FTS5 search snippet) — Medium, fix pending. |
+| A04:2021 Insecure Design | Reviewed | Graduate-by-destructiveness authorization (reversible actions open, irreversible/destructive admin-gated); request/approval workflow for course creation. |
+| A05:2021 Security Misconfiguration | Action needed | No web-server config is tracked in-repo; the documented IIS/Apache/Nginx configs do not all deny `.git/`, source, `database/schema.sql`, or `composer.lock`. Ship hardened configs that mirror `dev_router.php`'s block list (see below). |
+| A06:2021 Vulnerable Components | Monitored | `composer audit` in CI; bundled libraries reviewed (Parsedown safe mode on; Mermaid `securityLevel:strict`; SRI on the one CDN asset). |
+| A07:2021 Auth Failures | Mitigated | IIS Windows Authentication (`REMOTE_USER`); DB-backed sessions; `session_regenerate_id(true)` on first auth; session destroyed and restarted on identity change. |
+| A08:2021 Data Integrity Failures | Mitigated | CSRF tokens (`hash_equals`) on all state-changing POSTs. Residual: LearningHUB contact/partner forms trust client-supplied identity and email and inject unescaped values into internal notifications — bind to session + validate (Medium/Low). |
+| A09:2021 Security Logging | Mitigated | Comprehensive `audit_log` triggers capture actor + IP with old→new diffs on insert/update/delete across audited tables; file logging via `app_log`. Recommendation: also log demographic-API-backed person lookups. |
+| A10:2021 SSRF | Reviewed | External HTTP clients exist (GitHub, PSA demographic, CHES) with fixed/derived hosts. The one user-influenced fetch — the newsletter API connection test (admin-gated) — has a DNS-rebinding gap in its private-range guard (Low); resolve-then-check recommended. |
 
 ## Security Controls
 
 ### Authentication
-- **Production (IIS)**: Windows Authentication via `REMOTE_USER`
-- **Development**: Simulated via `DEV_USER` environment variable
-- **Super User**: Additional role check for admin operations
+- **Production (IIS)**: Windows Authentication via `REMOTE_USER` (`IDIR\username`); Anonymous Authentication disabled.
+- **Development**: simulated via `DEV_USER` environment variable (SAPI-gated to `cli-server`).
+- Database-backed sessions; `session_regenerate_id(true)` on first authenticated request; session destroyed and restarted if `REMOTE_USER` changes.
 
-### Authorization
-- Regular users: View courses, classes, partners
-- Super users: Edit courses, run sync operations, manage change requests
+### Authorization (3-tier RBAC)
+- **User (`role_level` 0)**: browse, search, view, create resource reviews; self-service stewardship of selected reversible, audited data.
+- **Admin (`role_level` 1)**: edit courses, classes, people, taxonomy, teams, partners, newsletters, links, audit logs.
+- **Super (`role_level` 2)**: settings, saved queries, sync, content inventory, `role_level` management, destructive operations.
+- Mass-assignment of `role_level` is doubly guarded (super-only field nulling **and** an `isSuperUser()` re-check on write).
 
 ### Input Validation
-- All user input validated before use
-- Course IDs cast to integers
-- File uploads restricted by type and validated
-- Path traversal prevented via `realpath()` checks
+- User input validated/cast before use via shared helpers in `includes/validation.php`.
+- Human-readable text normalized via `sanitizeText()` (Word/Outlook paste artifacts).
+- File uploads restricted by `finfo` MIME allowlist + size caps, stored under random/safe filenames with `realpath()` containment; the course-repo zip extractor has a zip-slip guard.
 
 ### Output Encoding
-- All HTML output uses `htmlspecialchars()`
-- JSON APIs use `json_encode()` for proper escaping
-- Markdown rendered via Parsedown with `setSafeMode(true)`
+- HTML output uses `htmlspecialchars()`; no PHP file echoes superglobals directly into HTML.
+- JSON APIs use `json_encode()`.
+- Markdown rendered via Parsedown with `setSafeMode(true)`; Mermaid pinned with `securityLevel:strict`.
+- Known exception under remediation: the documentation FTS5 search snippet is echoed raw (stored-XSS sink) — see the 2026-06-05 audit (F-002).
 
 ### CSRF Protection
-- All forms include CSRF tokens
-- Token verified on all POST requests
-- Tokens regenerated per session
+- 256-bit per-session token (`bin2hex(random_bytes(32))`), verified with `hash_equals`, empty token rejected.
+- Enforced on state-changing POSTs; SameSite=Lax cookies; POST-only mutation convention.
 
 ### SQL Injection Prevention
-- All database queries use PDO prepared statements
-- No string concatenation in SQL with user input
+- All queries use PDO prepared statements; dynamic identifiers (ORDER BY, table names) are whitelisted; IN()/LIKE/FTS5 inputs are parameterized.
+
+### Audit Logging
+- SQLite triggers write to `audit_log` on insert/update/delete of audited tables, recording the acting user (`audit_actor()`) and IP (`audit_ip()`) with old→new diffs. Every state change by an authenticated user is attributable, and soft-deletes are reversible.
 
 ## Known Considerations
 
-### Accepted Risks
+### Accepted Risks / By-Design
 
-The following have been reviewed and accepted:
+The following have been reviewed and accepted as intended behavior:
 
-1. **exec() in sync scripts** (`sync/index.php`, `sync/elm-course-sync.php`)
-   - Calls hardcoded PHP scripts, not user input
-   - Requires super user authentication
-   - Risk: Low
+1. **Self-service mutation of selected internal data by any authenticated user** — e.g. course team membership (`course.php`), the course-change workflow (`course-changes/`), and org function-map membership (`function-map.php`).
+   - All such mutations are **reversible** and **fully audit-logged** (actor + IP); destructive/irreversible variants (e.g. hard-delete of team history) are admin-gated.
+   - Threat model: an intranet of named, accountable BC Gov employees — not anonymous actors. Self-service stewardship is a product goal.
+   - Risk: Low / by-design. See the 2026-06-05 audit §3.0 for the full design-intent re-triage.
 
-2. **Dynamic SQL in admin scripts** (`clean_and_import.php`, `wipe_database.php`)
-   - Table names from hardcoded arrays
-   - CLI/admin only, not web-accessible
-   - Risk: Low
+2. **`exec()` / `proc_open()` in import & sync paths** (`settings/data-import.php`, `sync/index.php`).
+   - Hardcoded PHP scripts/flags; `escapeshellarg` / array-arg `proc_open` (no shell); super-gated + CSRF-protected.
+   - Risk: Low.
 
-3. **Development router file serving** (`dev_router.php`)
-   - Only runs via PHP built-in server
-   - Not used in production
-   - Risk: None in production
+3. **Dynamic SQL in CLI migration/admin scripts** (`tools/migrate_*.php`).
+   - Table/column names come from hardcoded arrays; CLI-only (`runtime_guard.php`), not web-accessible.
+   - Risk: Low.
+
+4. **Development router file serving** (`dev_router.php`).
+   - Runs only via the PHP built-in server; not used in production.
+   - Risk: None in production.
+
+### Open Items (from the 2026-06-05 audit)
+
+No critical or high-severity application issues. Tracked medium/low items, in priority order:
+
+1. **Web-server hardening (A05)** — ship configs denying `.git/`, source, `database/schema.sql`, and `composer.lock` (Medium; deployment-side).
+2. **LearningHUB `lookup-person.php` PII enumeration** — authenticated lookup of arbitrary employee IDIRs with no authorization scoping or rate limit (Medium).
+3. **Stored XSS via the raw FTS5 search snippet** (`search.php`, `documentation/index.php`) (Medium).
+4. **Authenticated mail-relay / forged contact requests** on the LearningHUB forms (Medium/Low).
+
+Full detail, source-to-sink traces, and remediation steps are in [`docs/assessments/security/security-audit-2026-06-05.md`](docs/assessments/security/security-audit-2026-06-05.md).
+
+**Recently remediated:** LSA-01 (High) from the [independent audit](docs/assessments/security/independent-security-audit-2026-06-05.md) — the calendar subscription page instructed users to embed their IDIR/network password in the iCal URL. Replaced with per-user, revocable, sha256-hashed feed tokens (`calendar_tokens`) served from a public endpoint (`ical/feed.php`) that reads a pre-published file and never touches the database; the credential-bearing `classes-ical.php` was removed. See [Calendar and iCalendar Subscriptions](docs/guides/calendar.md#icalendar-subscriptions).
 
 ### False Positives in Scans
 
 The following Semgrep findings are false positives:
 
-1. **"tainted-sql-string" in controller.php**
-   - These are `header('Location:')` redirects with `urlencode()`
-   - Not SQL queries
-
-2. **"echoed-request" in JSON API endpoints**
-   - `json_encode()` properly escapes for JSON context
-   - Content-Type is application/json
-
-3. **"echoed-request" in preview-guidance.php**
-   - Parsedown `setSafeMode(true)` sanitizes HTML output
+1. **"tainted-sql-string" in `controller.php`** — these are `header('Location:')` redirects with `urlencode()`, not SQL queries.
+2. **"echoed-request" in JSON API endpoints** — `json_encode()` properly escapes for the JSON context (Content-Type `application/json`).
+3. **"echoed-request" in Parsedown-rendered pages** — `setSafeMode(true)` sanitizes the HTML output.
 
 ## Reporting Security Issues
 
 If you discover a security vulnerability, please report it via:
 
-1. **Internal**: Contact the development team directly
-2. **Do not** create public GitHub issues for security vulnerabilities
+1. **Internal**: Contact the development team directly.
+2. **Do not** create public GitHub issues for security vulnerabilities.
 
 ## Security Updates
 
-- Dependencies checked weekly via automated CI/CD
-- Security scan results reviewed on each PR
-- Critical vulnerabilities addressed within 48 hours
+- Dependencies checked via `composer audit` in the local-first CI bundle and the `main` backstop.
+- Security scan results reviewed before each push.
+- Critical vulnerabilities addressed promptly.
 
 ## Production Deployment Security
 
 ### IIS Configuration
-- Windows Authentication enabled
-- Anonymous Authentication disabled
-- HTTPS enforced
-- Storage directory (`D:\inetpub\data\lsapp\`) outside web root
+- Windows Authentication enabled; Anonymous Authentication disabled.
+- HTTPS enforced.
+- Storage directory (`D:\inetpub\data\lsapp\`) outside the web root.
+- **To do (A05):** add `requestFiltering`/`hiddenSegments` (and the Apache/Nginx equivalents) to deny `.git/`, `includes/`, `tools/`, `database/`, `tests/`, `vendor/`, and `*.sql`/`*.lock`/`*.md`/`*.db`.
 
 ### File Permissions
-- Web root: Read/Execute for IIS app pool
-- Storage directory: Read/Write for IIS app pool
-- No write access to PHP files
+- Web root: Read/Execute for the IIS app pool.
+- Storage directory: Read/Write for the IIS app pool.
+- No write access to PHP files.
 
 ### Environment
-- PHP 8.4 with security patches
-- SQLite database in non-web-accessible location
-- Error display disabled in production
+- PHP 8.4 with security patches.
+- SQLite database in a non-web-accessible location.
+- Error display disabled in production.
 
 ---
 
-*Last updated: 2026-04-08*
-*Current posture: no known high-severity application issue from the latest follow-up review; 3 medium findings remain open (saved-query CSV formula injection, non-cryptographic open access code generation, and public iCal metadata exposure)*
+*Last updated: 2026-06-05*
+*Current posture: deep multi-agent security audit (2026-06-05) — 0 critical, 0 high. Open (all medium/low): web-server config hardening (`.git`/source exposure), LearningHUB employee-PII enumeration, one stored-XSS sink (FTS search snippet), and authenticated mail-relay on the LearningHUB forms. Traces and fixes in `docs/assessments/security/security-audit-2026-06-05.md`.*

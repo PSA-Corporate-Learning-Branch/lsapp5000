@@ -192,16 +192,22 @@ function htmxAnnounce(string $message): void
  * `{name}_ext_name` / `{name}_ext_email` with its own submit; the handler should
  * call findOrCreateExternalPerson() when no existing person was picked.
  *
- * @param PDO   $db
- * @param array $opts {
- *   name: string (required) — POST field carrying the chosen people.id,
- *   scope?: 'active'|'all'|'branch:<x>' (default 'active'),
- *   allow_external?: bool (default false),
- *   label?: string,
- *   placeholder?: string,
- *   required?: bool (default false),
- *   submit_label?: string (default 'Add'),
- * }
+ * Option meanings: name (required) — POST field carrying the chosen people.id;
+ * scope — 'active' | 'all' | 'branch:<x>' (default 'active'); allow_external —
+ * show the external-person disclosure (default false); label/placeholder — combobox
+ * text; required — visible/native required (default false); submit_label — Add
+ * button text (default 'Add').
+ *
+ * @param PDO $db
+ * @param array{
+ *     name?: string,
+ *     scope?: string,
+ *     allow_external?: bool,
+ *     label?: string,
+ *     placeholder?: string,
+ *     required?: bool,
+ *     submit_label?: string
+ * } $opts
  * @return string HTML to drop inside an existing <form>.
  */
 function peoplePickerField(PDO $db, array $opts): string
@@ -258,4 +264,107 @@ function peoplePickerField(PDO $db, array $opts): string
 
     $html .= '</people-picker>';
     return $html;
+}
+
+/**
+ * Pick the Bootstrap background class for an enrollment progress bar.
+ *
+ * Past or far-out classes can be shown neutral via $isUpcoming; otherwise the color
+ * reflects health: below min = danger, within 10% of max above min = warning,
+ * else success.
+ *
+ * @param int  $enrollment Enrolled + reserved seats
+ * @param int  $min        Minimum enrollment (0 if unset)
+ * @param int  $max        Maximum enrollment (0 if unset)
+ * @param bool $isUpcoming Whether the class is within the upcoming window
+ * @return string Bootstrap bg-* class
+ */
+function enrollmentProgressClass(int $enrollment, int $min, int $max, bool $isUpcoming): string
+{
+    if (!$isUpcoming) {
+        return 'bg-primary';
+    }
+    if ($min && $enrollment < $min) {
+        return 'bg-danger';
+    }
+    if ($min && $max && $enrollment < $min + (int)ceil($max * 0.1)) {
+        return 'bg-warning';
+    }
+    return 'bg-success';
+}
+
+/**
+ * Normalize a free-text class/course time into canonical 24-hour "HH:MM",
+ * or null when the value carries no usable time.
+ *
+ * Legacy data is messy: zero-padded and unpadded 24h ("09:00", "9:00"),
+ * 12-hour with AM/PM in any case/spacing ("10:00AM", "8:30 am", "1:00 p.m."),
+ * bare hour-only ("11"), embedded seconds ("09:00:00"), and junk ("N/A", "").
+ *
+ * Disambiguating a bare value with no AM/PM marker: hours 1–6 are read as
+ * afternoon (+12). This is grounded in the real data — every bare low-hour
+ * value that exists is an afternoon (e.g. "04:30" end-times meaning 16:30,
+ * "1:00" starts meaning 13:00); a class at 1–6 AM does not occur. Hour 0 and
+ * 7–23 are taken as-is (a 7am start is more plausible than 7pm), and an
+ * explicit AM/PM marker always wins over the heuristic.
+ *
+ * @param ?string $raw Stored time value (e.g. classes.start_time).
+ * @return ?string Canonical "HH:MM" (24h), or null if unparseable/empty.
+ */
+function parseClassTime(?string $raw): ?string
+{
+    $s = trim((string)$raw);
+    if ($s === '') {
+        return null;
+    }
+
+    // hour[:min][:sec] with an optional am/pm marker (any case, dots, spacing).
+    if (preg_match('/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?m\.?)?$/i', $s, $m) !== 1) {
+        return null;
+    }
+
+    $hour = (int)$m[1];
+    $min = ($m[2] ?? '') !== '' ? (int)$m[2] : 0;
+    $marker = ($m[3] ?? '') !== '' ? strtolower($m[3]) : null;
+
+    if ($marker !== null) {
+        // Explicit 12-hour clock: hour must be 1–12.
+        if ($hour < 1 || $hour > 12) {
+            return null;
+        }
+        if ($marker === 'a') {
+            if ($hour === 12) {
+                $hour = 0; // 12am = midnight
+            }
+        } elseif ($hour !== 12) {
+            $hour += 12; // 1–11pm; 12pm stays noon
+        }
+    } elseif ($hour >= 1 && $hour <= 6) {
+        // Bare value: low hours are afternoons in this domain.
+        $hour += 12;
+    }
+
+    if ($hour < 0 || $hour > 23 || $min < 0 || $min > 59) {
+        return null;
+    }
+
+    return sprintf('%02d:%02d', $hour, $min);
+}
+
+/**
+ * Update the specified url query parameter.
+ *
+ * Updates the specified variable, then re-build and return the query
+ * string to maintain any existing values
+ *
+ * @param string $var the variable being updated
+ * @param string $newValue the updated value to set
+ *
+ * @return string the URL-encoded query string from http_build_query()
+ */
+function updateQueryString($var, $newValue)
+{
+    $queryParams = $_GET;
+    $queryParams[$var] = $newValue;
+    return http_build_query($queryParams);
 }

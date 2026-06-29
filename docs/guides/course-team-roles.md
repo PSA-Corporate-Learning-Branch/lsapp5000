@@ -155,6 +155,6 @@ The composite primary key includes `Date`, so the same person can be re-added to
 ## Related
 
 - [People and Teams](people-and-teams.md) — branch-wide directory and team membership
-- [Courses and Classes](courses-and-classes.md) — the catalog these roles attach to
+- [Courses](courses.md) — the catalog these roles attach to
 - [Class Scheduling](class-scheduling.md) — consumes the Scheduler role
 - [Audit Log](admin/audit-log.md) — change history for both tables

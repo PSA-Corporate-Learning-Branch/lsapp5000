@@ -1,0 +1,1045 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method XlsxSheet\:\:cellXml\(\) has parameter \$cell with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/XlsxSheet.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: includes/app_settings.php
+
+		-
+			message: '#^Function appAuditEvent\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/audit_service.php
+
+		-
+			message: '#^Function displayName\(\) has parameter \$person with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/auth.php
+
+		-
+			message: '#^Function getAuthStatus\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/auth.php
+
+		-
+			message: '#^Function getCurrentUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/auth.php
+
+		-
+			message: '#^Function getUserData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/auth.php
+
+		-
+			message: '#^Function testCHESConnection\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/ches_client.php
+
+		-
+			message: '#^Method CHESClient\:\:sendEmail\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/ches_client.php
+
+		-
+			message: '#^Method CHESClient\:\:sendEmail\(\) has parameter \$to with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/ches_client.php
+
+		-
+			message: '#^Method CHESClient\:\:sendEmail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/ches_client.php
+
+		-
+			message: '#^Function getContentInventorySource\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/config.php
+
+		-
+			message: '#^Function initializeStorageDirectories\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/config.php
+
+		-
+			message: '#^Function saveCourse\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/course_edit_service.php
+
+		-
+			message: '#^Function validateCourseForm\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/course_edit_service.php
+
+		-
+			message: '#^Offset ''message'' on array\{message\: string, type\: string, repo_url\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: includes/course_repo_convert_service.php
+
+		-
+			message: '#^Offset ''type'' on array\{message\: string, type\: string, repo_url\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: includes/course_repo_convert_service.php
+
+		-
+			message: '#^Function extractDisplayName\(\) has parameter \$record with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function extractEmail\(\) has parameter \$record with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function extractFirstName\(\) has parameter \$record with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function extractLastName\(\) has parameter \$record with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function queryDemographicAPI\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function queryDemographicAPIByEmail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function queryDemographicAPIByEmailWithFallback\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function testDemographicAPI\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/demographic_client.php
+
+		-
+			message: '#^Function findActivePersonByEmail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/digest_service.php
+
+		-
+			message: '#^Function resolveDeliveryMode\(\) has parameter \$template with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/digest_service.php
+
+		-
+			message: '#^Function stageDigestItem\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/digest_service.php
+
+		-
+			message: '#^Function stageDigestItem\(\) has parameter \$person with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/digest_service.php
+
+		-
+			message: '#^Function stageDigestItem\(\) has parameter \$template with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/digest_service.php
+
+		-
+			message: '#^Function checkDocumentationRateLimit\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function composeDocumentationCommitMessage\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function createDocumentationPage\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function createDocumentationPage\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function deleteDocumentationPage\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function deleteDocumentationPage\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function getDocumentationRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function loadDocumentationFromGithubAndCache\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function preflightDocumentationWrite\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function preflightDocumentationWrite\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function renameDocumentationPage\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function renameDocumentationPage\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function saveDocumentationPage\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function saveDocumentationPage\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function validateDocumentationPath\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: includes/documentation_service.php
+
+		-
+			message: '#^Function getEmailRedirectList\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function isLegacyPartnerTeamTemplate\(\) has parameter \$template with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function logEmailSend\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function logEmailSend\(\) has parameter \$recipients with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function logEmailSend\(\) has parameter \$template with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function renderTemplate\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function resolveRecipients\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function resolveRecipients\(\) has parameter \$dynamicRecipients with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function resolveRecipients\(\) has parameter \$template with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function resolveRecipients\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function summarizeEmailTriggerResults\(\) has parameter \$results with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function triggerEmailEvent\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function triggerEmailEvent\(\) has parameter \$dynamicRecipients with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Function triggerEmailEvent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/email_service.php
+
+		-
+			message: '#^Call to function is_array\(\) with non\-empty\-array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function createGitHubIssue\(\) has parameter \$labels with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function createGitHubIssue\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function createGitHubIssueComment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function getCachedRepoContents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function getCachedRepoStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function getGitHubConfig\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function getGitHubIssue\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function getGitHubRepoStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubApiRequest\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubApiRequestRaw\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubApiRequestRaw\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubApiWrite\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubApiWrite\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubCreateBlob\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubCreateCommit\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubCreateOrgRepo\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubCreateRef\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubCreateTree\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubDeleteFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubFailureEnvelope\(\) has parameter \$raw with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubFailureEnvelope\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubGetFileFresh\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubGraphQLRequest\(\) has parameter \$variables with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubGraphQLRequest\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubRenameFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubUpdateRef\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function githubWriteFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function listGitHubIssueComments\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function parseGitHubRepoUrl\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function reopenGitHubIssue\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function syncGitHubUserStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function testGitHubConnection\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function updateGitHubIssue\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function updateGitHubIssue\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: includes/github_client.php
+
+		-
+			message: '#^Function classLocation\(\) has parameter \$class with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Function csvSafeRow\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Function csvSafeRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Function shortName\(\) has parameter \$person with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/helpers.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-falsy\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: includes/ical_service.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function buildColumnMap\(\) has parameter \$aliases with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function computeSummary\(\) has parameter \$results with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function computeSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function deduplicateRows\(\) has parameter \$aliases with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function deduplicateRows\(\) has parameter \$columnMap with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function deduplicateRows\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function deduplicateRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 2
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function getDatetimeColumns\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function getEmptyToNullColumns\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function getImportMappings\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function readCsvFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function runAllVerifications\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function runCrossSystemComparison\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function runForeignKeyChecks\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function verifyCsvImport\(\) has parameter \$mapping with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function verifyCsvImport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function verifyJsonImport\(\) has parameter \$mapping with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function verifyJsonImport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Offset ''expected'' on array\{pk\: non\-falsy\-string, column\: mixed, csv\: mixed, db\: mixed, note\: ''''\|''PK not found in…'', expected\: false\} in empty\(\) always exists and is always falsy\.$#'
+			identifier: empty.offset
+			count: 1
+			path: includes/import_verifier.php
+
+		-
+			message: '#^Function app_log\(\) has parameter \$context with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/logger.php
+
+		-
+			message: '#^Function buildOnboardingProfile\(\) has parameter \$apiRecord with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/onboarding_helpers.php
+
+		-
+			message: '#^Function buildOnboardingProfile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/onboarding_helpers.php
+
+		-
+			message: '#^Function onboardingProfileHasRequiredFields\(\) has parameter \$profile with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/onboarding_helpers.php
+
+		-
+			message: '#^Function shouldAutoApproveOnboarding\(\) has parameter \$profile with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/onboarding_helpers.php
+
+		-
+			message: '#^Function attachPageFeedbackFile\(\) has parameter \$file with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_attachment_service.php
+
+		-
+			message: '#^Function attachPageFeedbackFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_attachment_service.php
+
+		-
+			message: '#^Function getPageFeedbackAttachment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_attachment_service.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between lowercase\-string&non\-falsy\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: includes/page_feedback_attachment_service.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: includes/page_feedback_attachment_service.php
+
+		-
+			message: '#^Function addPageFeedbackRelationship\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_relationship_service.php
+
+		-
+			message: '#^Function listPageFeedbackRelationships\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_relationship_service.php
+
+		-
+			message: '#^Function addPageFeedbackComment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function createPageFeedbackThread\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function createPageFeedbackThread\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function extractPageFeedbackMentions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function getPageFeedbackThread\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function listPageFeedbackThreads\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function listPageFeedbackThreads\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function notifyPageFeedbackClosed\(\) has parameter \$thread with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function notifyPageFeedbackMentions\(\) has parameter \$comment with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function notifyPageFeedbackMentions\(\) has parameter \$thread with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function pageFeedbackMentionContextBase\(\) has parameter \$comment with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function pageFeedbackMentionContextBase\(\) has parameter \$thread with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function pageFeedbackMentionContextBase\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function pageFeedbackProcessAutoClose\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function setPageFeedbackStatus\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function updatePageFeedbackThread\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function updatePageFeedbackThread\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/page_feedback_service.php
+
+		-
+			message: '#^Function filterPersonForResponse\(\) has parameter \$person with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/people_api_helpers.php
+
+		-
+			message: '#^Function filterPersonForResponse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/people_api_helpers.php
+
+		-
+			message: '#^Function resolveEditablePersonFields\(\) has parameter \$currentPerson with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/person_edit_helpers.php
+
+		-
+			message: '#^Function resolveEditablePersonFields\(\) has parameter \$postData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/person_edit_helpers.php
+
+		-
+			message: '#^Function resolveEditablePersonFields\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/person_edit_helpers.php
+
+		-
+			message: '#^Function validateProfilePhotoDimensions\(\) has parameter \$imageInfo with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/person_edit_helpers.php
+
+		-
+			message: '#^Function processProfilePhotoUpload\(\) has parameter \$cropCoords with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/profile_image_service.php
+
+		-
+			message: '#^Function processProfilePhotoUpload\(\) has parameter \$file with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/profile_image_service.php
+
+		-
+			message: '#^Match arm comparison between ''image/webp'' and ''image/webp'' is always true\.$#'
+			identifier: match.alwaysTrue
+			count: 1
+			path: includes/profile_image_service.php
+
+		-
+			message: '#^Function scheduledTaskCommandDisplay\(\) has parameter \$taskDefinition with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduler.php
+
+		-
+			message: '#^Function createSchedulingFrequency\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function getCourseSchedulers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function getCourseSchedulingConfig\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function getSchedulingFrequency\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function listCourseSchedulingNotes\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function listSchedulingFrequencies\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function saveCourseSchedulingConfig\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function updateSchedulingFrequency\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: includes/scheduling_config_service.php
+
+		-
+			message: '#^Function sqliteBackupEvaluateHealth\(\) has parameter \$status with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/sqlite_backup.php
+
+		-
+			message: '#^Function sqliteBackupWriteJson\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/sqlite_backup.php
+
+		-
+			message: '#^Function requireFields\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/validation.php
+
+		-
+			message: '#^Function requireFields\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: includes/validation.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: includes/validation.php

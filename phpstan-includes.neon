@@ -1,0 +1,43 @@
+# PHPStan level-6 "island" for includes/ (the service layer).
+#
+# The repo-wide gate in phpstan.neon stays at level 5. This config analyses ONLY
+# includes/ at level 6, which adds the "no value type specified in iterable type
+# array" checks (typed array shapes via @param/@return array<...> docblocks).
+#
+# The 244 pre-existing level-6 violations are frozen in phpstan-baseline-includes.neon
+# so the gate is green today; this config FAILS on any NEW level-6 violation in a
+# service file, ratcheting the layer upward without a big-bang docblock pass.
+# Burn the baseline down over time, then raise this island toward level 7/8.
+#
+# Run via: vendor/bin/phpstan analyse -c phpstan-includes.neon --memory-limit=512M
+# (composer phpstan runs this alongside the repo-wide level-5 pass.)
+includes:
+    - phpstan-baseline-includes.neon
+
+parameters:
+    level: 6
+    phpVersion: 80400
+    paths:
+        - includes
+    excludePaths:
+        # Third-party markdown library — not our code to maintain.
+        - includes/Parsedown.php
+    reportUnmatchedIgnoredErrors: false
+    parallel:
+        maximumNumberOfProcesses: 1
+
+    ignoreErrors:
+        # $db is the global PDO handle defined in db_connection.php, pulled in via include.
+        - '#Variable \$db might not be defined#'
+
+        # Variables injected by taxonomy.php into this included partial.
+        -
+            message: '#Variable \$(activeTab|config|base|tableConfig) might not be defined#'
+            path: includes/taxonomy_service_tab.php
+
+        # Constants defined in config.php / config.local.php (not visible to static analysis).
+        - '#Constant (APP_ENCRYPTION_KEY|NEWSLETTER_DB_PATH|DATABASE_PATH|STORAGE_DIR|SYNC_DIR|SYNC_LOGS_DIR|SYNC_ARCHIVE_DIR|UPLOADS_DIR|COURSES_PUBLISH_DIR|DATA_DIR|LEARNING_INVENTORY_DB_PATH|LEARNING_INVENTORY_SCAN_ROOT|LEARNING_INVENTORY_BASE_URL|LEARNING_INVENTORY_TRASH_ROOT|CONTENT_INVENTORY_DB_PATH|CONTENT_INVENTORY_SOURCES|SURVEYS_DB_PATH) not found#'
+
+        # Parsedown is excluded from analysis but still referenced by documentation_service.php.
+        - '#class Parsedown#'
+        - '#invalid type Parsedown#'
