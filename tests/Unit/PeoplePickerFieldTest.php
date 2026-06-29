@@ -125,4 +125,31 @@ class PeoplePickerFieldTest extends TestCase
         $this->assertStringNotContainsString('data-autosubmit="off"', $html);
         $this->assertStringContainsString('data-pp-add', $html);
     }
+
+    public function testMultiPickerRendersRowsTemplateAndControls(): void
+    {
+        $html = peopleMultiPickerField($this->db, [
+            'name' => 'facilitating',
+            'scope' => 'active',
+            'selected_ids' => [2],
+            'blank_rows' => 1,
+        ]);
+        $this->assertStringContainsString('<people-multi', $html);
+        $this->assertStringContainsString('name="facilitating[]"', $html);
+        // The pre-filled row marks person 2 selected.
+        $this->assertMatchesRegularExpression('/<option value="2"[^>]*\sselected/', $html);
+        // Add control + a pristine row template + per-row remove buttons.
+        $this->assertStringContainsString('data-pm-add', $html);
+        $this->assertStringContainsString('pm-template', $html);
+        $this->assertStringContainsString('data-pm-remove', $html);
+        // Embedded rows: no auto-submit, no per-row Add button.
+        $this->assertStringContainsString('data-autosubmit="off"', $html);
+        $this->assertStringNotContainsString('data-pp-add', $html);
+    }
+
+    public function testMultiPickerThrowsWithoutName(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        peopleMultiPickerField($this->db, []);
+    }
 }

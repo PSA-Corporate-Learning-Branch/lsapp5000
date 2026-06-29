@@ -38,14 +38,6 @@ $isClassroom = $deliveryMethod === 'Classroom' || str_starts_with($deliveryMetho
 $isOnline = $deliveryMethod !== 'Classroom';
 $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated Pathway';
 
-// Get active people for facilitator datalist
-$peopleStmt = $db->query("
-    SELECT idir, name FROM people
-    WHERE role IS NOT NULL AND role != ''
-    ORDER BY name
-");
-$allPeople = $peopleStmt->fetchAll();
-$idirs = array_column($allPeople, 'idir');
 
 // Handle form submission — loop over array fields for bulk insert
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
@@ -55,6 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     if (is_array($dates)) {
         $idPrefix = date('YmdHis');
         $timestamp = date('Y-m-d H:i:s');
+        // One facilitators picker applies to every class date in the batch. The
+        // multi-picker submits Facilitating[] = people.ids. (#108)
+        $batchFacilitators = (array)($_POST['Facilitating'] ?? []);
 
         foreach ($dates as $i => $startDate) {
             $startDate = trim($startDate);
@@ -70,17 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             $webinarLink = trim($_POST['WebinarLink'][$i] ?? '');
             $venueCity = sanitizeText($_POST['VenueCity'][$i] ?? '');
             $requestNotes = sanitizeText($_POST['RequestNotes'][$i] ?? '');
-
-            // Facilitators: combine hidden Facilitating[] and visible AddFacilitating[]
-            $facilitatorsClean = '';
-            $facilitatorsAdded = trim($_POST['Facilitating'][$i] ?? '');
-            $facilitatorsInput = trim($_POST['AddFacilitating'][$i] ?? '');
-            if ($facilitatorsAdded) {
-                $facilitatorsClean .= str_replace(',', ' ', strip_tags($facilitatorsAdded));
-            }
-            if ($facilitatorsInput) {
-                $facilitatorsClean = trim($facilitatorsClean . ' ' . str_replace(',', ' ', strip_tags($facilitatorsInput)));
-            }
 
             $classIdNew = $idPrefix . '-' . $i;
             $combinedTimes = $startTime . ' - ' . $endTime;
@@ -113,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 $requestNotes, $timestamp, $userIdir, $deliveryMethod,
                 $shippingStatus, $startTime, $endTime,
             ]);
-            setClassFacilitators($db, $classIdNew, $facilitatorsClean);
+            setClassFacilitators($db, $classIdNew, $batchFacilitators);
             $insertedCount++;
         }
     }
@@ -206,6 +190,18 @@ include 'includes/header.php';
 
                 <form method="post" action="<?= $base ?>/class-bulk-insert.php?courseid=<?= htmlspecialchars(urlencode($courseId)) ?>">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+
+                    <!-- Facilitators apply to every class date created below. (#108) -->
+                    <div class="p-3 bg-body-tertiary border rounded-3 shadow-sm mb-3">
+                        <?= peopleMultiPickerField($db, [
+                            'name' => 'Facilitating',
+                            'scope' => 'active',
+                            'label' => 'Facilitators (applied to all dates below)',
+                            'row_label' => 'Facilitator',
+                            'add_label' => 'Add facilitator',
+                            'blank_rows' => 1,
+                        ]) ?>
+                    </div>
 
                     <div id="datecontainer">
                         <div class="row my-3 p-3 bg-body-tertiary border rounded-3 shadow-sm" id="classdate-1">
@@ -310,26 +306,6 @@ include 'includes/header.php';
                             </div>
 
                             <div class="row mx-0 mb-1">
-                                <div class="col px-0">
-                                    <label for="AddFacilitating-1" class="form-label mb-0">Facilitating</label>
-                                    <span class="link-secondary" tabindex="0" role="img" aria-label="Facilitator help"
-                                          data-bs-toggle="tooltip" data-bs-html="true"
-                                          data-bs-title="<small>Enter or search facilitator from the dropdown, then select Add.<br>Add facilitators one at a time.</small>">
-                                        <i class="bi bi-info-circle"></i>
-                                    </span>
-                                    <div class="input-group mb-1">
-                                        <input class="form-control" list="people-list" id="AddFacilitating-1"
-                                               name="AddFacilitating[]" value="">
-                                        <button id="AddButton-1" type="button" class="btn btn-secondary">Add</button>
-                                    </div>
-                                    <datalist id="people-list">
-                                        <?php foreach ($allPeople as $p) : ?>
-                                        <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </datalist>
-                                    <input type="hidden" id="Facilitating-1" name="Facilitating[]" value="">
-                                    <div id="BadgeContainer-1"></div>
-                                </div>
                                 <div class="col">
                                     <label for="RequestNotes-1" class="form-label mb-0">Notes</label>
                                     <textarea class="form-control RequestNotes" id="RequestNotes-1"
@@ -360,9 +336,6 @@ include 'includes/header.php';
     // Add Class — clone button
     const button = document.getElementById('clone');
 
-    // Create an array of active user IDIRs for auto-add on input match
-    const userIDIRs = JSON.parse('<?= json_encode($idirs) ?>');
-
     button.addEventListener('click', (event) => {
         let count = button.getAttribute('data-count');
         let newcount = parseInt(count);
@@ -385,14 +358,7 @@ include 'includes/header.php';
             }
         });
 
-        // Clear any copied badges
-        divClone.querySelector('#BadgeContainer-' + newcount).innerHTML = '';
-
-        // Clear the hidden Facilitating value
-        let facHidden = divClone.querySelector('#Facilitating-' + newcount);
-        if (facHidden) facHidden.value = '';
-
-        // Clear text inputs (AddFacilitating, RequestNotes, WebinarLink)
+        // Clear text inputs (RequestNotes, WebinarLink)
         divClone.querySelectorAll('input[type="text"], input[type="url"], textarea').forEach(el => {
             el.value = '';
         });
@@ -412,59 +378,10 @@ include 'includes/header.php';
         button.setAttribute('data-count', newcount);
 
         // Add functionality to the cloned node
-        AddFacilitation(newcount);
         toggleDedicated(newcount);
         enableTooltips();
         addCloseButton(newcount);
     });
-
-    // Add Facilitator — badge system with hidden field
-    function AddFacilitation(count) {
-        const addFacilitatorButton = document.getElementById('AddButton-' + count);
-        const addFacilitatorInput = document.getElementById('AddFacilitating-' + count);
-        const facilitating = document.getElementById('Facilitating-' + count);
-        const facilitatingBadges = document.getElementById('BadgeContainer-' + count);
-
-        let selectedValues = [];
-
-        function addValue(value) {
-            if (value && !selectedValues.includes(value)) {
-                selectedValues.push(value);
-                facilitating.value = selectedValues.join(',');
-
-                const badge = document.createElement('span');
-                badge.className = 'badge text-bg-secondary m-1';
-                badge.textContent = value;
-
-                const removeBtn = document.createElement('button');
-                removeBtn.type = 'button';
-                removeBtn.className = 'btn-close btn-close-white ms-2';
-                removeBtn.style.fontSize = '0.6rem';
-
-                removeBtn.addEventListener('click', () => {
-                    selectedValues = selectedValues.filter(item => item !== value);
-                    facilitating.value = selectedValues.join(',');
-                    badge.remove();
-                });
-
-                badge.appendChild(removeBtn);
-                facilitatingBadges.appendChild(badge);
-                addFacilitatorInput.value = '';
-            }
-        }
-
-        addFacilitatorButton.addEventListener('click', () => {
-            addValue(addFacilitatorInput.value.trim());
-        });
-
-        // Auto-add when a valid IDIR is typed/selected from datalist
-        addFacilitatorInput.addEventListener('input', () => {
-            const value = addFacilitatorInput.value.trim();
-            if (value && !selectedValues.includes(value) && userIDIRs.includes(value)) {
-                addValue(value);
-            }
-        });
-    }
 
     // Add close button (only for cloned rows, not the first)
     function addCloseButton(count) {
@@ -505,7 +422,6 @@ include 'includes/header.php';
 
     // Initialize for the first row
     toggleDedicated(1);
-    AddFacilitation(1);
     enableTooltips();
     </script>
 <?php include 'includes/footer.php'; ?>

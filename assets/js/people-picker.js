@@ -302,5 +302,41 @@
         return String(s).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
     }
 
+    /**
+     * <people-multi> — manage a set of <people-picker> rows for assigning several
+     * people to one thing (e.g. class facilitators). Wires "Add" (clone the pristine
+     * row template; each cloned <people-picker> enhances itself on insert) and
+     * "Remove" (drop a row). With JS off, the server-rendered rows are working
+     * native selects and Add/Remove are simply inert.
+     */
+    class PeopleMulti extends HTMLElement {
+        connectedCallback() {
+            if (this.dataset.enhanced === '1') { return; }
+            const rows = this.querySelector('.pm-rows');
+            const tpl = this.querySelector('template.pm-template');
+            const addBtn = this.querySelector('[data-pm-add]');
+            if (!rows || !tpl || !addBtn) { return; }
+            this.dataset.enhanced = '1';
+
+            let counter = rows.querySelectorAll('.pm-row').length;
+            addBtn.addEventListener('click', function () {
+                counter += 1;
+                const frag = tpl.content.cloneNode(true);
+                // Make this row's element ids unique so labels bind correctly.
+                frag.querySelectorAll('[id]').forEach(function (el) { el.id = el.id + '-add' + counter; });
+                frag.querySelectorAll('label[for]').forEach(function (l) { l.htmlFor = l.htmlFor + '-add' + counter; });
+                rows.appendChild(frag);
+            });
+            rows.addEventListener('click', function (e) {
+                const rm = e.target.closest('[data-pm-remove]');
+                if (rm) {
+                    const row = rm.closest('.pm-row');
+                    if (row) { row.remove(); }
+                }
+            });
+        }
+    }
+
     customElements.define('people-picker', PeoplePicker);
+    customElements.define('people-multi', PeopleMulti);
 }());

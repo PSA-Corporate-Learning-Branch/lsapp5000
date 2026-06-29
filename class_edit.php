@@ -116,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ]);
 
     require_once __DIR__ . '/includes/class_service.php';
-    setClassFacilitators($db, $classId, sanitizeText($_POST['Facilitating'] ?? ''));
+    setClassFacilitators($db, $classId, $_POST['Facilitating'] ?? []);
 
     redirectWithFlash($base . '/class.php?id=' . urlencode($classId), 'Class updated.', 'success');
 }
@@ -124,9 +124,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Load class
 $classStmt = $db->prepare("
     SELECT cl.*, c.course_name, c.course_short,
-           (SELECT GROUP_CONCAT(p.idir, ',')
+           (SELECT GROUP_CONCAT(p.id, ',')
               FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
+              WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating_ids,
            assigned_p.idir AS assigned_idir,
            rb_p.idir AS requested_by_idir,
            rb_p.name AS requested_by_name
@@ -206,10 +206,22 @@ include 'includes/header.php';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-2">
-                <label for="Facilitating" class="form-label">Facilitating</label>
-                <input type="text" class="form-control" id="Facilitating" name="Facilitating"
-                       value="<?= htmlspecialchars($class['facilitating'] ?? '') ?>">
+            <div class="col-md-4">
+                <?php
+                $facilitatorIds = array_values(array_filter(array_map(
+                    'intval',
+                    explode(',', (string)($class['facilitating_ids'] ?? ''))
+                )));
+                ?>
+                <?= peopleMultiPickerField($db, [
+                    'name' => 'Facilitating',
+                    'scope' => 'active',
+                    'label' => 'Facilitating',
+                    'row_label' => 'Facilitator',
+                    'add_label' => 'Add facilitator',
+                    'selected_ids' => $facilitatorIds,
+                    'blank_rows' => 1,
+                ]) ?>
             </div>
             <div class="col-md-2">
                 <?= peoplePickerField($db, [
