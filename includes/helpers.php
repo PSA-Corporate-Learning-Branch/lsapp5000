@@ -200,7 +200,8 @@ function htmxAnnounce(string $message): void
  * assignee on an edit form); auto_submit — submit the form on selection (default
  * true; set false to embed in a wizard step / edit form); show_submit — render the
  * picker's own Add button (default true; set false when the parent form has its
- * own submit).
+ * own submit); id_suffix — disambiguate ids for repeated-name pickers (one per
+ * row); label_sr_only — render the label visually hidden (compact repeated rows).
  *
  * @param PDO $db
  * @param array{
@@ -213,7 +214,9 @@ function htmxAnnounce(string $message): void
  *     submit_label?: string,
  *     selected?: int|string,
  *     auto_submit?: bool,
- *     show_submit?: bool
+ *     show_submit?: bool,
+ *     id_suffix?: int|string,
+ *     label_sr_only?: bool
  * } $opts
  * @return string HTML to drop inside an existing <form>.
  */
@@ -236,8 +239,13 @@ function peoplePickerField(PDO $db, array $opts): string
     $autoSubmit = (bool)($opts['auto_submit'] ?? true);
     $showSubmit = (bool)($opts['show_submit'] ?? true);
     $selectedId = (string)($opts['selected'] ?? '');
+    // id_suffix disambiguates the element ids when several pickers share one name
+    // (repeated rows, e.g. team_members[]). label_sr_only keeps the label for
+    // assistive tech but visually hidden, for compact repeated rows.
+    $idSuffix = (string)($opts['id_suffix'] ?? '');
+    $labelSrOnly = (bool)($opts['label_sr_only'] ?? false);
 
-    $slug = preg_replace('/[^A-Za-z0-9_-]/', '-', $name);
+    $slug = preg_replace('/[^A-Za-z0-9_-]/', '-', $name . ($idSuffix !== '' ? "-{$idSuffix}" : ''));
     $selectId = "pp-{$slug}-select";
 
     $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
@@ -278,9 +286,10 @@ function peoplePickerField(PDO $db, array $opts): string
     $selRequired = ($required && !$allowExternal) ? ' required' : '';
     $autoAttr = $autoSubmit ? '' : ' data-autosubmit="off"';
 
+    $labelClass = $labelSrOnly ? 'form-label visually-hidden' : 'form-label';
     $html = '<people-picker class="people-picker d-block mb-1" data-placeholder="' . $e($placeholder) . '"'
         . $autoAttr . '>';
-    $html .= '<label class="form-label" for="' . $selectId . '">' . $e($label) . $star . '</label>';
+    $html .= '<label class="' . $labelClass . '" for="' . $selectId . '">' . $e($label) . $star . '</label>';
     $html .= '<div class="input-group input-group-sm">';
     $html .= '<select name="' . $e($name) . '" id="' . $selectId . '" class="form-select"' . $selRequired
         . ' aria-label="' . $e($label) . '">';

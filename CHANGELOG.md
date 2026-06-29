@@ -22,6 +22,11 @@ history and closed PRs.
   free-text name, so the change list, filters, person page, dashboards and emails
   show a consistent display name and survive an IDIR rename. Claiming a request
   assigns it to you the same way. Existing assignments were migrated automatically.
+- **New-course request wizard: pick team members with the searchable picker.** Step 5
+  (Team) now uses the same people-picker for each team-member row — type a name and
+  pick from the list instead of scrolling a long dropdown — keeping the Course
+  Steward / Developer rows and "Add another" as before. Members are stored against
+  the person record.
 
 ### Added
 - **Courses can't be made Active with an incomplete registration setup.** Setting a
