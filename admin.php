@@ -28,6 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     exit;
 }
 
+$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']);
+$htmxTarget = $_SERVER['HTTP_HX_TARGET'] ?? '';
+if ($isHtmxRequest) {
+    ob_start();
+}
+
 $today = new DateTime();
 
 // Get our sort options if provided
@@ -55,7 +61,7 @@ $classOptions = [
     'requested' => ['column' => 'cl.requested', 'label' => 'Date Requested'],
     'course' => ['column' => 'cl.course_name', 'label' => 'Course Name'],
     'start' => ['column' => 'cl.start_date', 'label' => 'Start Date'],
-    'assigned' => ['column' => 'assigned_name', 'label' => 'Assigned To']
+    'assigned' => ['column' => 'ap.name', 'label' => 'Assigned To']
 ];
 
 $classChangeOptions = [
@@ -77,6 +83,15 @@ if (!array_key_exists($classSort, $classOptions)) {
 }
 if (!array_key_exists($classChangeSort, $classChangeOptions)) {
     $classChangeSort = 'requested';
+}
+
+if ($isHtmxRequest) {
+    header('HX-Push-Url: ?' . http_build_query([
+        'course'        => $courseSort,
+        'course_change' => $courseChangeSort,
+        'class'         => $classSort,
+        'class_change'  => $classChangeSort,
+    ]));
 }
 
 // New Course Service Requests — Courses with status = 'Requested'
@@ -175,10 +190,10 @@ foreach ($classChanges as $change) {
 }
 
 $page_title = 'LST Dashboard';
-require_once 'includes/header.php';
+if (!$isHtmxRequest) { require_once 'includes/header.php'; }
 ?>
 
-<div class="container-fluid">
+<div id="dashboard-content" class="container-fluid">
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
@@ -261,12 +276,17 @@ require_once 'includes/header.php';
 
         <!-- Main Content -->
         <div class="col p-4">
-            <h1 class="h3 mb-4">LST Dashboard<?= docInfoIcon('docs/guides/admin/dashboard.md', 'About the admin dashboard') ?></h1>
+            <h1 class="h3 mb-4">LST Dashboard <?= docInfoIcon('docs/guides/admin/dashboard.md', 'About the admin dashboard') ?></h1>
 
             <div class="row g-4">
 
                 <!-- New Course Service Requests -->
-                <div class="col-lg-6 col-md-12">
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'course-requests') {
+                    ob_end_clean();
+                }
+                ?>
+                <div id="course-requests" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
@@ -283,7 +303,10 @@ require_once 'includes/header.php';
                                         <?php foreach ($courseOptions as $key => $option) : ?>
                                         <li>
                                             <a class="dropdown-item <?= $courseSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= htmlspecialchars(updateQueryString('course', $key)) ?>"><?= $option['label'] ?></a>
+                                            <?= $courseSort == $key ? 'aria-current="page"' : '' ?>
+                                            href="?<?= htmlspecialchars(updateQueryString('course', $key)) ?>"
+                                            hx-get="?<?= htmlspecialchars(updateQueryString('course', $key)) ?>"
+                                            hx-target="#course-requests" hx-swap="outerHTML"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -319,9 +342,19 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'course-requests') {
+                    exit;
+                }
+                ?>
 
                 <!-- Pending Course Changes -->
-                <div class="col-lg-6 col-md-12">
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'course-changes') {
+                    ob_end_clean();
+                }
+                ?>
+                <div id="course-changes" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
@@ -337,8 +370,11 @@ require_once 'includes/header.php';
                                     <ul class="dropdown-menu">
                                         <?php foreach ($courseChangeOptions as $key => $option) : ?>
                                         <li>
-                                            <a class="dropdown-item <?= $courseChangeSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= htmlspecialchars(updateQueryString('course_change', $key)) ?>"><?= $option['label'] ?></a>
+                                            <a class="dropdown-item <?= $courseChangeSort == $key ? 'active' : '' ?>"
+                                            <?= $courseChangeSort == $key ? 'aria-current="page"' : '' ?>
+                                            href="?<?= htmlspecialchars(updateQueryString('course_change', $key)) ?>"
+                                            hx-get="?<?= htmlspecialchars(updateQueryString('course_change', $key)) ?>"
+                                            hx-target="#course-changes" hx-swap="outerHTML"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -380,9 +416,19 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'course-changes') {
+                    exit;
+                }
+                ?>
 
                 <!-- New Class Service Requests -->
-                <div class="col-lg-6 col-md-12">
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'class-requests') {
+                    ob_end_clean();
+                }
+                ?>
+                <div id="class-requests" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
@@ -398,8 +444,11 @@ require_once 'includes/header.php';
                                     <ul class="dropdown-menu">
                                         <?php foreach ($classOptions as $key => $option) : ?>
                                         <li>
-                                            <a class="dropdown-item <?= $classSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= htmlspecialchars(updateQueryString('class', $key)) ?>"><?= $option['label'] ?></a>
+                                            <a class="dropdown-item <?= $classSort == $key ? 'active' : '' ?>"
+                                            <?= $classSort == $key ? 'aria-current="page"' : '' ?>
+                                            href="?<?= htmlspecialchars(updateQueryString('class', $key)) ?>"
+                                            hx-get="?<?= htmlspecialchars(updateQueryString('class', $key)) ?>"
+                                            hx-target="#class-requests" hx-swap="outerHTML"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -453,9 +502,19 @@ require_once 'includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'class-requests') {
+                    exit;
+                }
+                ?>
 
                 <!-- Pending Class Changes -->
-                <div class="col-lg-6 col-md-12">
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'class-changes') {
+                    ob_end_clean();
+                }
+                ?>
+                <div id="class-changes" class="col-lg-6 col-md-12">
                     <div class="card h-100">
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
@@ -471,8 +530,11 @@ require_once 'includes/header.php';
                                     <ul class="dropdown-menu">
                                         <?php foreach ($classChangeOptions as $key => $option) : ?>
                                         <li>
-                                            <a class="dropdown-item <?= $classChangeSort == $key ? 'active' : '' ?>" 
-                                            href="?<?= htmlspecialchars(updateQueryString('class_change', $key)) ?>"><?= $option['label'] ?></a>
+                                            <a class="dropdown-item <?= $classChangeSort == $key ? 'active' : '' ?>"
+                                            <?= $classChangeSort == $key ? 'aria-current="page"' : '' ?>
+                                            href="?<?= htmlspecialchars(updateQueryString('class_change', $key)) ?>"
+                                            hx-get="?<?= htmlspecialchars(updateQueryString('class_change', $key)) ?>"
+                                            hx-target="#class-changes" hx-swap="outerHTML"><?= $option['label'] ?></a>
                                         </li>
                                         <?php endforeach; ?>
                                     </ul>
@@ -569,6 +631,12 @@ require_once 'includes/header.php';
                     <?php endif; ?>
                     </div>
                 </div>
+                <?php
+                if ($isHtmxRequest && $htmxTarget === 'class-changes') {
+                    exit;
+                }
+                ?>
+
             </div>
         </div>
     </div>
