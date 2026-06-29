@@ -116,36 +116,65 @@ $requestedCoursesStmt = $db->prepare($requestedCoursesQuery);
 $requestedCoursesStmt->execute();
 $requestedCourses = $requestedCoursesStmt->fetchAll();
 
-// Pending Course Changes
-$courseChangesQuery = "
-    SELECT cc.changeid, 
-        courses.course_name, 
-        cc.date_created, 
-        cc.category, 
-        cc.scope, 
-        cc.progress,
-        cc.urgent,
-        people.name,
-        people.preferred_name,
-        people.last_name,
-        people.idir
-    FROM courses_changes AS cc
-    JOIN courses ON cc.courseid = courses.course_id
-    JOIN people ON cc.assign_to = people.idir
-    WHERE cc.approval_status = 'Approved'
-    AND cc.progress != 'Closed'
-    AND people.id IN (
+// Admin Ids from Function
+$adminTeamIds = $db->query("
+    SELECT id
+    FROM people 
+    WHERE status = 'Active'
+    AND id IN (
         SELECT person_id FROM functions_people
         WHERE function_id IN (
             SELECT id FROM functions
             WHERE description LIKE 'Learner Support Team%'
         )
     )
-    ORDER BY {$courseChangeOptions[$courseChangeSort]['column']}
-";
-$courseChangesStmt = $db->prepare($courseChangesQuery);
-$courseChangesStmt->execute();
-$courseChanges = $courseChangesStmt->fetchAll();
+    ORDER BY name
+")->fetchAll(PDO::FETCH_COLUMN);
+
+if (!empty($adminTeamIds)) {
+    $adminTeamPlaceholders = implode(',', array_fill(0, count($adminTeamIds), '?'));
+
+    // Admin Team details for sidebar
+    $adminsQuery = "
+        SELECT idir, name, preferred_name, last_name, title, role_level, profile_image
+        FROM people 
+        WHERE status = 'Active'
+        AND id IN ($adminTeamPlaceholders)
+        ORDER BY name
+    ";
+    $adminsStmt = $db->prepare($adminsQuery);
+    $adminsStmt->execute($adminTeamIds);
+    $admins = $adminsStmt->fetchAll();
+
+    // Pending Course Changes
+    $courseChangesQuery = "
+        SELECT cc.changeid, 
+            courses.course_name, 
+            cc.date_created, 
+            cc.category, 
+            cc.scope, 
+            cc.progress,
+            cc.urgent,
+            people.name,
+            people.preferred_name,
+            people.last_name,
+            people.idir
+        FROM courses_changes AS cc
+        JOIN courses ON cc.courseid = courses.course_id
+        JOIN people ON cc.assign_to = people.idir
+        WHERE cc.approval_status = 'Approved'
+        AND cc.progress != 'Closed'
+        AND people.id IN ($adminTeamPlaceholders)
+        ORDER BY {$courseChangeOptions[$courseChangeSort]['column']}
+    ";
+    $courseChangesStmt = $db->prepare($courseChangesQuery);
+    $courseChangesStmt->execute($adminTeamIds);
+    $courseChanges = $courseChangesStmt->fetchAll();
+}
+else {
+    $courseChanges = [];
+    $admins = [];
+}
 
 // New Class Service Requests — classes with status = 'Requested'
 $requestedClassesQuery = "
@@ -226,21 +255,6 @@ if (!$isHtmxRequest) { require_once 'includes/header.php'; }
                 </ul>
             </div>
 
-            <?php
-            $admins = $db->query("
-                SELECT idir, name, preferred_name, last_name, title, role_level, profile_image
-                FROM people 
-                WHERE status = 'Active'
-                AND id IN (
-                    SELECT person_id FROM functions_people
-                    WHERE function_id IN (
-                        SELECT id FROM functions
-                        WHERE description LIKE 'Learner Support Team%'
-                    )
-                )
-                ORDER BY name
-            ")->fetchAll();
-            ?>
             <?php if (!empty($admins)) : ?>
             <details class="bg-light-subtle text-light-emphasis rounded border border-dark-subtle my-1 p-2">
                 <summary>
@@ -269,6 +283,20 @@ if (!$isHtmxRequest) { require_once 'includes/header.php'; }
                         </div>
                     </a>
                     <?php endforeach; ?>
+                </div>
+            </details>
+            <?php else: ?>
+            <details class="bg-light-subtle text-light-emphasis rounded border border-dark-subtle my-1 p-2">
+                <summary>
+                    <h3 class="h6 d-inline mb-2">Admin Team <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill">!</span></h3>
+                </summary>
+                <div class="list-group small mt-2">
+                    <div class="list-group-item rounded px-2 py-2 d-flex align-items-center gap-2">
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Warning</div>
+                            <div class="text-body-secondary small text-truncate">No admin users found. Please verify configuration</div>
+                        </div>
+                    </div>
                 </div>
             </details>
             <?php endif; ?>
@@ -383,7 +411,11 @@ if (!$isHtmxRequest) { require_once 'includes/header.php'; }
                         </div>
                         <?php if (empty($courseChanges)) : ?>
                             <div class="card-body">
-                                <p class="text-body-secondary mb-0">No pending course changes.</p>
+                                <?php if (!empty($admins)) : ?>
+                                    <p class="text-body-secondary mb-0">No pending course changes.</p>
+                                <?php else : ?>
+                                    <p class="alert text-warning-emphasis bg-warning-subtle mb-0">No admin users found. Please verify configuration.</p>
+                                <?php endif; ?>
                             </div>
                         <?php else : ?>
                             <div class="list-group list-group-flush">
