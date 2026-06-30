@@ -170,8 +170,7 @@ if (!empty($adminTeamIds)) {
     $courseChangesStmt = $db->prepare($courseChangesQuery);
     $courseChangesStmt->execute($adminTeamIds);
     $courseChanges = $courseChangesStmt->fetchAll();
-}
-else {
+} else {
     $courseChanges = [];
     $admins = [];
 }
@@ -219,7 +218,9 @@ foreach ($classChanges as $change) {
 }
 
 $page_title = 'LST Dashboard';
-if (!$isHtmxRequest) { require_once 'includes/header.php'; }
+if (!$isHtmxRequest) {
+    require_once 'includes/header.php';
+}
 ?>
 
 <div id="dashboard-content" class="container-fluid">
@@ -285,7 +286,7 @@ if (!$isHtmxRequest) { require_once 'includes/header.php'; }
                     <?php endforeach; ?>
                 </div>
             </details>
-            <?php else: ?>
+            <?php else : ?>
             <details class="bg-light-subtle text-light-emphasis rounded border border-dark-subtle my-1 p-2">
                 <summary>
                     <h3 class="h6 d-inline mb-2">Admin Team <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill">!</span></h3>
