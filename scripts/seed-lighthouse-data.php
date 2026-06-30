@@ -359,8 +359,8 @@ $db->exec("INSERT INTO courses_changes (changeid, courseid, category, descriptio
     VALUES ('CHG-TEST-001', 'FCON', 'Content Update', 'Update module 3 slides to reflect new policy changes from April 2025. The current content references outdated guidelines.', 'Minor', 'In Progress', (SELECT id FROM people WHERE idir = 'mredmond'), $now)");
 $db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created)
     VALUES ('CHG-TEST-002', 'DEI-FOUND', 'Content Update', 'Add new case studies reflecting recent legislative changes to the Human Rights Code.', 'Moderate', 'Not Started', (SELECT id FROM people WHERE idir = 'bfischer'), $now)");
-$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created, assign_to)
-    VALUES ('CHG-TEST-003', 'LEAN-TEAM', 'Name Change', 'Rename from Lean Daily Management to Lean Leadership Fundamentals to better reflect the broadened scope.', 'Minor', 'In Review', (SELECT id FROM people WHERE idir = 'ewinters'), " . ($now - 86400 * 7) . ", 'hmarshall')");
+$db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created, assign_to_id)
+    VALUES ('CHG-TEST-003', 'LEAN-TEAM', 'Name Change', 'Rename from Lean Daily Management to Lean Leadership Fundamentals to better reflect the broadened scope.', 'Minor', 'In Review', (SELECT id FROM people WHERE idir = 'ewinters'), " . ($now - 86400 * 7) . ", (SELECT id FROM people WHERE idir = 'hmarshall'))");
 
 // Comments and timeline
 $db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at) VALUES ('CHG-TEST-001', 'Initial review completed. Waiting for SME feedback on the updated guidelines.', (SELECT id FROM people WHERE idir = 'agraham'), $now)");

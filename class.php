@@ -18,9 +18,16 @@ $authUser = getCurrentUser();
 $userIdir = $authUser['idir'] ?? '';
 $flashMessage = '';
 $flashType = '';
+$isHtmxPost = !empty($_SERVER['HTTP_HX_REQUEST']);
+// People add/remove actions re-render only #class-people-section as an htmx
+// fragment (no full reload). See the section boundary further down. (#108)
+$isPeopleFragment = false;
 
 // Handle POST actions
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // 403 (not a silent fall-through) on a bad/expired token, so an htmx request
+    // never swaps a full error page into #class-people-section. (#108)
+    requireCSRFToken();
     $action = $_POST['action'] ?? '';
     $result = ['message' => '', 'type' => ''];
 
@@ -43,7 +50,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             break;
         case 'add_facilitator':
             if (isAdmin()) {
-                $result = updateClassIdirList($db, $classId, 'Facilitating', $_POST['facilitator_idir'] ?? '', 'add');
+                // The people picker submits facilitator_person = a people.id (or a
+                // legacy idir). Facilitators may be external — create a shell person
+                // from the disclosure fields when nothing existing was picked. (#108)
+                $token = (string)($_POST['facilitator_person'] ?? '');
+                if (resolvePersonId($db, $token) === null
+                    && trim($_POST['facilitator_person_ext_email'] ?? '') !== '') {
+                    try {
+                        $token = (string)findOrCreateExternalPerson(
+                            $db,
+                            $_POST['facilitator_person_ext_name'] ?? '',
+                            $_POST['facilitator_person_ext_email'] ?? '',
+                            $userIdir
+                        );
+                    } catch (InvalidArgumentException $e) {
+                        $token = '';
+                        $result = ['message' => $e->getMessage(), 'type' => 'danger'];
+                    }
+                }
+                if (($result['type'] ?? '') !== 'danger') {
+                    $result = updateClassIdirList($db, $classId, 'Facilitating', $token, 'add');
+                }
             }
             break;
         case 'remove_facilitator':
@@ -53,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             break;
         case 'add_assigned':
             if (isAdmin()) {
-                $result = updateClassIdirList($db, $classId, 'Assigned', $_POST['assigned_idir'] ?? '', 'add');
+                $result = updateClassIdirList($db, $classId, 'Assigned', $_POST['assigned_person'] ?? '', 'add');
             }
             break;
         case 'remove_assigned':
@@ -71,12 +98,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
     $flashMessage = $result['message'];
     $flashType = $result['type'];
 
-    // Redirect to prevent form resubmission
-    if ($flashMessage) {
-        redirectWithFlash('class.php?id=' . urlencode($classId), $flashMessage, $flashType);
+    $isPeopleFragment = $isHtmxPost && in_array(
+        $action,
+        ['add_facilitator', 'remove_facilitator', 'add_assigned', 'remove_assigned'],
+        true
+    );
+
+    if ($isPeopleFragment) {
+        // Buffer the full-page render; the #class-people-section boundary below
+        // discards it and emits just that section for the htmx swap.
+        ob_start();
+    } else {
+        // PRG for the no-JS / non-people path.
+        if ($flashMessage) {
+            redirectWithFlash('class.php?id=' . urlencode($classId), $flashMessage, $flashType);
+        }
+        header('Location: class.php?id=' . urlencode($classId));
+        exit;
     }
-    header('Location: class.php?id=' . urlencode($classId));
-    exit;
 }
 
 // Pick up flash message from redirect
@@ -695,13 +734,15 @@ Edit Class
                 </div>
                 <?php endif; ?>
 
-                <?php
-                // Load people list for add dropdowns (only if admin)
-                $peopleList = [];
-                if (isAdmin()) {
-                    $peopleList = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
-                }
-                ?>
+                <?php if ($isPeopleFragment) {
+                    ob_end_clean();
+                    // Announce the change to assistive tech (the swap doesn't move focus).
+                    htmxAnnounce($flashMessage ?: 'People list updated.');
+                } ?>
+                <div id="class-people-section">
+                <?php if ($isPeopleFragment && $flashMessage) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
+                <?php endif; ?>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <div class="p-3 bg-body-tertiary rounded h-100">
@@ -720,7 +761,8 @@ Edit Class
                                     <?php endif; ?>
                                 </div>
                                 <?php if (isAdmin()) : ?>
-                                <form method="post" class="d-inline">
+                                <form method="post" class="d-inline"
+                                      hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="remove_facilitator">
                                     <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($fp['idir']) ?>">
@@ -733,16 +775,17 @@ Edit Class
                                 <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
                             <?php endif; ?>
                             <?php if (isAdmin()) : ?>
-                            <form method="post" class="d-flex gap-1 mt-2">
+                            <form method="post" class="mt-2"
+                                  hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="add_facilitator">
-                                <select name="facilitator_idir" class="form-select form-select-sm" required aria-label="Select facilitator">
-                                    <option value="">Add facilitator...</option>
-                                    <?php foreach ($peopleList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add facilitator"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                                <?= peoplePickerField($db, [
+                                    'name' => 'facilitator_person',
+                                    'scope' => 'active',
+                                    'allow_external' => true,
+                                    'label' => 'Add facilitator',
+                                    'placeholder' => 'Type a name or IDIR…',
+                                ]) ?>
                             </form>
                             <?php endif; ?>
                         </div>
@@ -764,7 +807,8 @@ Edit Class
                                     <?php endif; ?>
                                 </div>
                                 <?php if (isAdmin()) : ?>
-                                <form method="post" class="d-inline">
+                                <form method="post" class="d-inline"
+                                      hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="remove_assigned">
                                     <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['idir']) ?>">
@@ -777,21 +821,25 @@ Edit Class
                                 <p class="text-body-secondary small mb-2">No admin assigned.</p>
                             <?php endif; ?>
                             <?php if (isAdmin()) : ?>
-                            <form method="post" class="d-flex gap-1 mt-2">
+                            <form method="post" class="mt-2"
+                                  hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="add_assigned">
-                                <select name="assigned_idir" class="form-select form-select-sm" required aria-label="Select administrator">
-                                    <option value="">Add admin...</option>
-                                    <?php foreach ($peopleList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars(displayName($p)) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Add administrator"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                                <?= peoplePickerField($db, [
+                                    'name' => 'assigned_person',
+                                    'scope' => 'active',
+                                    'label' => 'Add admin',
+                                    'placeholder' => 'Type a name or IDIR…',
+                                ]) ?>
                             </form>
                             <?php endif; ?>
                         </div>
                     </div>
                 </div>
+                </div><!-- /#class-people-section -->
+                <?php if ($isPeopleFragment) {
+                    exit;
+                } ?>
 
                 <?php if ($requestedByPerson || $modifiedByPerson) : ?>
                 <div class="row g-3 mb-4">

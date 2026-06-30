@@ -127,10 +127,6 @@ if ($seriesId) {
     $seriesFacilitators = $facStmt->fetchAll();
 }
 
-$people = $db->query(
-    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
-)->fetchAll();
-
 $flash = getFlash();
 $message = $flash['message'] ?? '';
 $messageType = $flash['type'] ?? 'info';
@@ -246,16 +242,15 @@ include __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="series" value="<?= htmlspecialchars($seriesId) ?>">
                         <input type="hidden" name="action" value="add_facilitator">
                         <div class="flex-grow-1">
-                            <input class="form-control form-control-sm" list="people-list"
-                                   name="facilitator_idir" placeholder="Type IDIR or name..."
-                                   aria-label="Person to assign">
-                            <datalist id="people-list">
-                                <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['idir']) ?>">
-                                    <?= htmlspecialchars($p['name']) ?>
-                                </option>
-                                <?php endforeach; ?>
-                            </datalist>
+                            <?= peoplePickerField($db, [
+                                'name' => 'facilitator_idir',
+                                'scope' => 'active',
+                                'label' => 'Person to assign',
+                                'label_sr_only' => true,
+                                'placeholder' => 'Type a name…',
+                                'auto_submit' => false,
+                                'show_submit' => false,
+                            ]) ?>
                         </div>
                         <select name="facilitator_role" class="form-select form-select-sm" style="width: auto;" aria-label="Role">
                             <option value="facilitator">Facilitator</option>

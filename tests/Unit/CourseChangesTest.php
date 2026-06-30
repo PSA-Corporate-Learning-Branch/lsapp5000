@@ -36,11 +36,13 @@ class CourseChangesTest extends TestCase
         );
 
         $created = $this->db->query("
-            SELECT cc.changeid, cc.courseid, cc.category, cc.description, cc.scope, cc.assign_to,
+            SELECT cc.changeid, cc.courseid, cc.category, cc.description, cc.scope, cc.assign_to_id,
                    cc.crm_ticket_reference, cc.created_by_id,
-                   creator.idir AS created_by_idir, creator.name AS created_by_name
+                   creator.idir AS created_by_idir, creator.name AS created_by_name,
+                   assignee.idir AS assigned_idir, assignee.name AS assigned_name
             FROM courses_changes cc
             LEFT JOIN people creator ON creator.id = cc.created_by_id
+            LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
             ORDER BY cc.rowid DESC
             LIMIT 1
         ")->fetch();
@@ -65,7 +67,11 @@ class CourseChangesTest extends TestCase
         $this->assertSame('COURSE001', $created['courseid'] ?? null);
         $this->assertSame('Content Update', $created['category'] ?? null);
         $this->assertSame('Update facilitator guide', $created['description'] ?? null);
-        $this->assertSame('TEST002', $created['assign_to'] ?? null);
+        // assign_to (POSTed as the idir TEST002) resolves to that person's people.id (2),
+        // and joins back to their name — not a stored free-text value. (#108)
+        $this->assertSame(2, (int) ($created['assign_to_id'] ?? 0));
+        $this->assertSame('TEST002', $created['assigned_idir'] ?? null);
+        $this->assertSame('Test User 2', $created['assigned_name'] ?? null);
         // created_by_id resolves to the logged-in user (TEST001, people.id 1) —
         // NOT a stored display name. This is the bug fix.
         $this->assertSame(1, (int) ($created['created_by_id'] ?? 0));
@@ -137,10 +143,10 @@ class CourseChangesTest extends TestCase
         $this->db->exec("
             INSERT INTO courses_changes (
                 changeid, courseid, category, description, scope, approval_status,
-                urgent, progress, created_by_id, assign_to, crm_ticket_reference
+                urgent, progress, created_by_id, assign_to_id, crm_ticket_reference
             ) VALUES (
                 'CHG-UNIT-001', 'COURSE001', 'Content Update', 'Original description', 'Minor', '',
-                0, 'Not Started', 1, '', ''
+                0, 'Not Started', 1, NULL, ''
             )
         ");
 
@@ -168,17 +174,27 @@ class CourseChangesTest extends TestCase
         );
 
         $change = $this->db->query("
-            SELECT assign_to, crm_ticket_reference, category, description, scope, approval_status, urgent, progress, modified_by_id
-            FROM courses_changes
-            WHERE changeid = 'CHG-UNIT-001'
+            SELECT cc.assign_to_id, cc.crm_ticket_reference, cc.category, cc.description, cc.scope,
+                   cc.approval_status, cc.urgent, cc.progress, cc.modified_by_id,
+                   assignee.name AS assigned_name
+            FROM courses_changes cc
+            LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
+            WHERE cc.changeid = 'CHG-UNIT-001'
         ")->fetch();
 
         $timeline = $this->db->query("
-            SELECT field, new_value
+            SELECT field, previous_value, new_value
             FROM courses_changes_timeline
             WHERE changeid = 'CHG-UNIT-001'
             ORDER BY rowid
         ")->fetchAll();
+        $assignEntry = null;
+        foreach ($timeline as $t) {
+            if ($t['field'] === 'assign_to') {
+                $assignEntry = $t;
+                break;
+            }
+        }
 
         $link = $this->db->query("
             SELECT url, description
@@ -189,7 +205,13 @@ class CourseChangesTest extends TestCase
         $fields = array_column($timeline, 'field');
 
         $this->assertSame(302, $response['status']);
-        $this->assertSame('TEST002', $change['assign_to'] ?? null);
+        // The picker token (idir TEST002) resolves to people.id 2; the timeline logs
+        // the change as before/after NAMES (unassigned -> Test User 2). (#108)
+        $this->assertSame(2, (int) ($change['assign_to_id'] ?? 0));
+        $this->assertSame('Test User 2', $change['assigned_name'] ?? null);
+        $this->assertNotNull($assignEntry, 'an assign_to timeline entry should be logged');
+        $this->assertNull($assignEntry['previous_value']); // was unassigned
+        $this->assertSame('Test User 2', $assignEntry['new_value']);
         $this->assertSame('CRM-999', $change['crm_ticket_reference'] ?? null);
         $this->assertSame('Schedule Change', $change['category'] ?? null);
         $this->assertSame('Updated description', $change['description'] ?? null);
@@ -272,5 +294,65 @@ class CourseChangesTest extends TestCase
         $html = $this->renderPage('course-changes/view.php', ['id' => 'CHG-NAME-001']);
 
         $this->assertStringContainsString('Test User 1', $html);
+    }
+
+    /**
+     * The people-picker submits a people.id (not an idir); resolvePersonId()
+     * accepts it directly and the controller stores it as assign_to_id. (#108)
+     */
+    public function testCreateResolvesAssigneeFromPeopleIdToken(): void
+    {
+        $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'csrf_token' => 'change-pid-csrf',
+                'action' => 'create',
+                'courseid' => 'COURSE001',
+                'category' => 'Content Update',
+                'description' => 'Picker submits a people.id',
+                'scope' => 'Minor',
+                'assign_to' => '2',
+                'skip_notifications' => '1',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-pid-csrf']
+        );
+
+        $assignId = $this->db->query(
+            "SELECT assign_to_id FROM courses_changes ORDER BY rowid DESC LIMIT 1"
+        )->fetchColumn();
+
+        $this->assertSame(2, (int) $assignId);
+    }
+
+    /**
+     * A blank assignee (the common "let the team decide" case) stores NULL —
+     * the request is unassigned, never a stray empty string. (#108)
+     */
+    public function testCreateLeavesAssigneeNullWhenBlank(): void
+    {
+        $this->requestPage(
+            'course-changes/controller.php',
+            [],
+            [
+                'csrf_token' => 'change-blank-csrf',
+                'action' => 'create',
+                'courseid' => 'COURSE001',
+                'category' => 'Content Update',
+                'description' => 'No assignee suggested',
+                'scope' => 'Minor',
+                'assign_to' => '',
+                'skip_notifications' => '1',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'change-blank-csrf']
+        );
+
+        $assignId = $this->db->query(
+            "SELECT assign_to_id FROM courses_changes ORDER BY rowid DESC LIMIT 1"
+        )->fetchColumn();
+
+        $this->assertNull($assignId);
     }
 }

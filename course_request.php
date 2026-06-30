@@ -66,7 +66,7 @@ $partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll(PDO::FE
 $completionModels = listCompletionModels($db, true);
 $hostingPlatforms = listHostingPlatforms($db, true);
 $courseTechnologies = listCourseTechnologies($db, true);
-$people = $db->query("SELECT idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$people = $db->query("SELECT id, idir, name, preferred_name, last_name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $predefinedRoles = [];
 try {
     $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
@@ -346,12 +346,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     setCourseTechnologiesForCourse($db, $courseId, $draft['course_technologies']);
                 }
 
-                // Team members
-                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (course_id, role, person_id, date) SELECT ?, ?, id, date('now') FROM people WHERE idir = ? COLLATE NOCASE");
-                foreach ($draft['team_members'] ?? [] as $i => $idir) {
+                // Team members. The picker submits a people.id; resolvePersonId()
+                // also accepts a legacy idir from an older draft. (#108)
+                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (course_id, role, person_id, date) VALUES (?, ?, ?, date('now'))");
+                foreach ($draft['team_members'] ?? [] as $i => $token) {
                     $role = $draft['team_roles'][$i] ?? '';
-                    if ($idir && $role) {
-                        $teamStmt->execute([$courseId, $role, $idir]);
+                    $personId = resolvePersonId($db, (string)$token);
+                    if ($personId && $role) {
+                        $teamStmt->execute([$courseId, $role, $personId]);
                     }
                 }
 
@@ -392,12 +394,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $submitterEmail = $db->prepare("SELECT email FROM people WHERE idir = ?");
                     $submitterEmail->execute([$currentUserIdir]);
 
-                    // Collect team member emails
+                    // Collect team member emails (team_members carries people.id). (#108)
                     $teamEmails = [];
-                    foreach ($draft['team_members'] ?? [] as $i => $idir) {
-                        if ($idir && ($draft['team_roles'][$i] ?? '')) {
-                            $teStmt = $db->prepare("SELECT email FROM people WHERE idir = ? AND email IS NOT NULL AND email != ''");
-                            $teStmt->execute([$idir]);
+                    foreach ($draft['team_members'] ?? [] as $i => $token) {
+                        $personId = resolvePersonId($db, (string)$token);
+                        if ($personId && ($draft['team_roles'][$i] ?? '')) {
+                            $teStmt = $db->prepare("SELECT email FROM people WHERE id = ? AND email IS NOT NULL AND email != ''");
+                            $teStmt->execute([$personId]);
                             $te = $teStmt->fetchColumn();
                             if ($te) {
                                 $teamEmails[] = $te;
@@ -754,38 +757,60 @@ include 'includes/header.php';
                         <?= csrfField() ?>
                         <input type="hidden" name="current_step" value="5">
                         <p class="text-body-secondary mb-3">Assign team members to this course. A Course Steward and Developer are recommended.</p>
-                        <div id="team-members">
-                            <?php
-                            $savedMembers = $draft['team_members'] ?? ['', ''];
-                            $savedRoles = $draft['team_roles'] ?? ['Course Steward', 'Developer'];
-                            foreach ($savedMembers as $i => $savedIdir) :
-                                $savedRole = $savedRoles[$i] ?? '';
-                                ?>
+                        <?php
+                        // Render one team-member row: a people-picker (person) + a role
+                        // select. $suffix makes the element ids unique per row; $selId is
+                        // the pre-selected people.id (resolved from a saved token). (#108)
+                        $renderTeamRow = function (string $suffix, $selId, string $selRole) use ($db, $predefinedRoles) {
+                            ob_start(); ?>
                             <div class="row g-2 mb-2 team-member-row">
                                 <div class="col-md-7">
-                                    <select class="form-select form-select-sm" name="team_members[]">
-                                        <option value="">Select person...</option>
-                                        <?php foreach ($people as $person) : ?>
-                                        <option value="<?= htmlspecialchars($person['idir']) ?>" <?= $savedIdir === $person['idir'] ? 'selected' : '' ?>><?= htmlspecialchars(displayName($person)) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
+                                    <?= peoplePickerField($db, [
+                                        'name' => 'team_members[]',
+                                        'scope' => 'active',
+                                        'label' => 'Team member',
+                                        'placeholder' => 'Type a name…',
+                                        'selected' => $selId,
+                                        'auto_submit' => false,
+                                        'show_submit' => false,
+                                        'label_sr_only' => true,
+                                        'id_suffix' => $suffix,
+                                    ]) ?>
                                 </div>
                                 <div class="col-md-5">
-                                    <select class="form-select form-select-sm" name="team_roles[]">
+                                    <label class="form-label visually-hidden" for="team-role-<?= htmlspecialchars($suffix) ?>">Role</label>
+                                    <select class="form-select form-select-sm" name="team_roles[]" id="team-role-<?= htmlspecialchars($suffix) ?>" aria-label="Team member role">
                                         <option value="">Select role...</option>
                                         <?php foreach ($predefinedRoles as $r) : ?>
-                                        <option value="<?= htmlspecialchars($r['name']) ?>" <?= $savedRole === $r['name'] ? 'selected' : '' ?>><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
+                                        <option value="<?= htmlspecialchars($r['name']) ?>" <?= $selRole === $r['name'] ? 'selected' : '' ?>><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
                             </div>
-                            <?php endforeach; ?>
+                            <?php return ob_get_clean();
+                        };
+                        $savedMembers = $draft['team_members'] ?? ['', ''];
+                        $savedRoles = $draft['team_roles'] ?? ['Course Steward', 'Developer'];
+    ?>
+                        <div id="team-members">
+                            <?php foreach ($savedMembers as $i => $savedToken) :
+                                $selId = $savedToken !== '' ? (resolvePersonId($db, (string)$savedToken) ?? '') : '';
+                                echo $renderTeamRow('row' . $i, $selId, $savedRoles[$i] ?? '');
+                            endforeach; ?>
                         </div>
+                        <!-- Pristine row template for "Add another". A custom element inside
+                             a <template> is inert (not enhanced) until cloned into the live
+                             DOM, so each added row's <people-picker> enhances fresh — unlike
+                             cloning an already-enhanced row. JS-only progressive enhancement;
+                             no-JS users get the two pre-seeded rows above. -->
+                        <template id="team-member-row-template"><?= $renderTeamRow('tpl', '', '') ?></template>
                         <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="
-                            var container = document.getElementById('team-members');
-                            var row = container.querySelector('.team-member-row').cloneNode(true);
-                            row.querySelectorAll('select').forEach(function(s) { s.selectedIndex = 0; });
-                            container.appendChild(row);
+                            var c = document.getElementById('team-members');
+                            var n = c.querySelectorAll('.team-member-row').length + 1;
+                            var frag = document.getElementById('team-member-row-template').content.cloneNode(true);
+                            frag.querySelectorAll('[id]').forEach(function(el){ el.id = el.id + '-add' + n; });
+                            frag.querySelectorAll('label[for]').forEach(function(l){ l.htmlFor = l.htmlFor + '-add' + n; });
+                            c.appendChild(frag);
                         "><i class="bi bi-plus" aria-hidden="true"></i> Add another</button>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=4" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
@@ -922,12 +947,13 @@ include 'includes/header.php';
 
                     <?php
                     $teamPairs = [];
-                    foreach ($draft['team_members'] ?? [] as $i => $idir) {
+                    foreach ($draft['team_members'] ?? [] as $i => $token) {
                         $role = $draft['team_roles'][$i] ?? '';
-                        if ($idir && $role) {
-                            $name = $idir;
+                        if ($token !== '' && $role) {
+                            // team_members carries a people.id; map it to a display name. (#108)
+                            $name = (string)$token;
                             foreach ($people as $p) {
-                                if ($p['idir'] === $idir) {
+                                if ((string)$p['id'] === (string)$token) {
                                     $name = displayName($p);
                                     break;
                                 }

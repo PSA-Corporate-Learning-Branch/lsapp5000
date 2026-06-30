@@ -64,6 +64,45 @@ class FunctionsPeoplePersonIdTest extends TestCase
         $this->assertSame(3, (int)$row['person_id']);
     }
 
+    public function testAddPersonAcceptsPeopleIdToken(): void
+    {
+        // The people-picker submits a people.id; the add_person handler resolves it
+        // via resolvePersonId() the same as a legacy idir. (#108)
+        $response = $this->requestPage(
+            'function-map.php',
+            [],
+            [
+                'action' => 'add_person',
+                'function_id' => '3',
+                'person_id' => '3',   // people.id from the picker
+                'csrf_token' => 'fp-csrf',
+            ],
+            [
+                'REMOTE_USER' => 'IDIR\\TEST002',
+                'HTTP_X_CSRF_TOKEN' => 'fp-csrf',
+            ],
+            ['csrf_token' => 'fp-csrf']
+        );
+        $this->assertContains($response['status'], [200, 302, 303]);
+
+        $row = $this->db->query("
+            SELECT person_id FROM functions_people WHERE function_id = 3 AND person_id = 3
+        ")->fetch();
+        $this->assertNotFalse($row, 'New row not inserted from people.id token');
+        $this->assertSame(3, (int)$row['person_id']);
+    }
+
+    public function testAddPersonFormRendersPicker(): void
+    {
+        // The datalist input was replaced by the <people-picker> combobox.
+        $response = $this->requestPage('function-map.php', ['id' => '3'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertContains($response['status'], [200, 302, 303]);
+        if ($response['status'] === 200) {
+            $this->assertStringContainsString('<people-picker', $response['body']);
+            $this->assertStringContainsString('name="person_id"', $response['body']);
+        }
+    }
+
     public function testAuditCapturesPersonId(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'functions_people'");

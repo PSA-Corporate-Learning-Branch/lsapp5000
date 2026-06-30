@@ -72,7 +72,24 @@ function addTimelineEntry($changeid, $field, $previousValue, $newValue, $actorId
 
 function logFieldChanges($changeid, $newData, $existingData, $actorId)
 {
-    $trackedFields = ['assign_to', 'crm_ticket_reference', 'category', 'description', 'scope', 'approval_status', 'progress', 'urgent'];
+    global $db;
+
+    // Assignee is a people.id FK; log the change as before/after NAMES under the
+    // 'assign_to' label so the timeline stays human-readable (and survives an
+    // IDIR rename, unlike the old free-text value). (#108)
+    $oldAssignee = (int)($existingData['assign_to_id'] ?? 0);
+    $newAssignee = (int)($newData['assign_to_id'] ?? 0);
+    if ($oldAssignee !== $newAssignee) {
+        addTimelineEntry(
+            $changeid,
+            'assign_to',
+            personDisplayName($db, $oldAssignee ?: null),
+            personDisplayName($db, $newAssignee ?: null),
+            $actorId
+        );
+    }
+
+    $trackedFields = ['crm_ticket_reference', 'category', 'description', 'scope', 'approval_status', 'progress', 'urgent'];
 
     foreach ($trackedFields as $field) {
         $oldValue = $existingData[$field] ?? null;
@@ -213,7 +230,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $description = sanitizeText($_POST['description'] ?? '');
             $scope = $_POST['scope'] ?? '';
             $urgent = isset($_POST['urgent']) ? 1 : 0;
-            $assignTo = $_POST['assign_to'] ?? '';
+            // The people-picker submits a people.id; resolvePersonId() also accepts
+            // a legacy idir. Empty/unresolved => null (unassigned). Resolve the name
+            // once here so both the email context and the GitHub issue body can use
+            // it (the issue body runs even when notifications are skipped). (#108)
+            $assignToId = resolvePersonId($db, (string)($_POST['assign_to'] ?? ''));
+            $assigneeName = personDisplayName($db, $assignToId) ?? '';
             $crmTicket = sanitizeText($_POST['crm_ticket_reference'] ?? '');
             $approvalStatus = $_POST['approval_status'] ?? '';
 
@@ -235,14 +257,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Insert main change request
                 $stmt = $db->prepare("
                     INSERT INTO courses_changes (
-                        changeid, courseid, assign_to, crm_ticket_reference, category,
+                        changeid, courseid, assign_to_id, crm_ticket_reference, category,
                         description, scope, approval_status, urgent, progress,
                         date_created, date_modified, created_by_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
 
                 $stmt->execute([
-                    $changeId, $courseid, $assignTo, $crmTicket, $category,
+                    $changeId, $courseid, $assignToId, $crmTicket, $category,
                     $description, $scope, $approvalStatus, $urgent, 'Not Started',
                     $currentTime, $currentTime, $actorId
                 ]);
@@ -295,11 +317,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $creatorEmail = $userData['email'] ?? '';
                     $assigneeEmail = '';
-                    if ($assignTo) {
-                        $assigneeStmt = $db->prepare("SELECT email, name FROM people WHERE idir = ? COLLATE NOCASE OR name = ? COLLATE NOCASE");
-                        $assigneeStmt->execute([$assignTo, $assignTo]);
-                        $assigneeData = $assigneeStmt->fetch();
-                        $assigneeEmail = $assigneeData['email'] ?? '';
+                    if ($assignToId) {
+                        $assigneeStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
+                        $assigneeStmt->execute([$assignToId]);
+                        $assigneeEmail = (string)($assigneeStmt->fetchColumn() ?: '');
                     }
 
                     $emailContext = [
@@ -309,8 +330,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'description_preview' => mb_substr(strip_tags($description), 0, 200),
                         'scope' => $scope,
                         'creator_name' => $changedBy,
-                        'assignee_name' => $assignTo ?: 'Unassigned',
-                        'assignment_status' => $assignTo ? ('assigned to ' . $assignTo) : 'currently unassigned',
+                        'assignee_name' => $assigneeName ?: 'Unassigned',
+                        'assignment_status' => $assigneeName ? ('assigned to ' . $assigneeName) : 'currently unassigned',
                         'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
                         'submitter_email' => $creatorEmail,
                     ];
@@ -367,7 +388,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 . "**Category:** $category\n"
                                 . "**Scope:** $scope\n"
                                 . "**Created by:** $changedBy\n"
-                                . ($assignTo ? "**Assigned to:** $assignTo\n" : '')
+                                . ($assigneeName ? "**Assigned to:** $assigneeName\n" : '')
                                 . ($urgent ? "**Priority:** Urgent\n" : '')
                                 . "\n---\n\n"
                                 . "### Description\n\n" . $description . "\n\n"
@@ -429,9 +450,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            // Prepare new data
+            // Prepare new data. The people-picker submits a people.id; resolve it
+            // (also accepts a legacy idir) to the assign_to_id FK. (#108)
             $newData = [
-                'assign_to' => $_POST['assign_to'] ?? '',
+                'assign_to_id' => resolvePersonId($db, (string)($_POST['assign_to'] ?? '')),
                 'crm_ticket_reference' => sanitizeText($_POST['crm_ticket_reference'] ?? ''),
                 'category' => $_POST['category'] ?? '',
                 'description' => sanitizeText($_POST['description'] ?? ''),
@@ -450,14 +472,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Update main record (stamp who modified it)
                 $stmt = $db->prepare("
                     UPDATE courses_changes
-                    SET assign_to = ?, crm_ticket_reference = ?, category = ?, description = ?,
+                    SET assign_to_id = ?, crm_ticket_reference = ?, category = ?, description = ?,
                         scope = ?, approval_status = ?, urgent = ?, progress = ?, date_modified = ?,
                         modified_by_id = ?
                     WHERE changeid = ?
                 ");
 
                 $stmt->execute([
-                    $newData['assign_to'], $newData['crm_ticket_reference'], $newData['category'],
+                    $newData['assign_to_id'], $newData['crm_ticket_reference'], $newData['category'],
                     $newData['description'], $newData['scope'], $newData['approval_status'],
                     $newData['urgent'], $newData['progress'], time(), $actorId, $changeId
                 ]);

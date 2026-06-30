@@ -121,6 +121,40 @@ class CourseServiceTest extends TestCase
         $this->assertSame('danger', $result['type']);
     }
 
+    public function testAddCourseTeamMemberAcceptsPersonId(): void
+    {
+        // #108: the picker submits a people.id rather than an idir.
+        $result = addCourseTeamMember($this->db, 'COURSE001', '3', 'Reviewer');
+        $this->assertSame('Reviewer added.', $result['message']);
+
+        $row = $this->db->query("SELECT person_id FROM courses_people WHERE course_id = 'COURSE001' AND role = 'Reviewer'")->fetch();
+        $this->assertSame(3, (int)$row['person_id']);
+    }
+
+    public function testAddCourseTeamMemberEmptyTokenIsNoOp(): void
+    {
+        $result = addCourseTeamMember($this->db, 'COURSE001', '', 'Reviewer');
+        $this->assertSame('', $result['message']);
+    }
+
+    public function testAddCourseTeamMemberValidPersonEmptyRoleWarns(): void
+    {
+        // A person picked without a role must surface a message, not silently no-op.
+        $result = addCourseTeamMember($this->db, 'COURSE001', '3', '');
+        $this->assertSame('warning', $result['type']);
+        $this->assertStringContainsString('role', strtolower($result['message']));
+
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 3")->fetchColumn();
+        $this->assertSame(0, $count, 'nothing should be added without a role');
+    }
+
+    public function testRetireCourseTeamMemberAcceptsPersonId(): void
+    {
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
+        $result = retireCourseTeamMember($this->db, 'COURSE001', '1', 'Course Steward', '2025-06-01');
+        $this->assertSame('Team member retired.', $result['message']);
+    }
+
     public function testDeleteCourseTeamHistory(): void
     {
         $result = deleteCourseTeamHistory($this->db, 'COURSE001', 'TEST001', 'Instructor', '2025-01-01');

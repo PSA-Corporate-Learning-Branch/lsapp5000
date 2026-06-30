@@ -102,8 +102,7 @@ try {
             'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
         ];
 
-        // Gather stakeholder emails (creator + assignee). Creator is a people.id
-        // FK; assign_to is still free text (idir or name).
+        // Gather stakeholder emails (creator + assignee), both people.id FKs. (#108)
         $stakeholders = [];
         if (!empty($changeData['created_by_id'])) {
             $creatorStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
@@ -113,9 +112,9 @@ try {
                 $stakeholders[] = $creatorEmail;
             }
         }
-        if ($changeData['assign_to']) {
-            $assignStmt = $db->prepare("SELECT email FROM people WHERE idir = ? COLLATE NOCASE OR name = ? COLLATE NOCASE");
-            $assignStmt->execute([$changeData['assign_to'], $changeData['assign_to']]);
+        if (!empty($changeData['assign_to_id'])) {
+            $assignStmt = $db->prepare("SELECT email FROM people WHERE id = ?");
+            $assignStmt->execute([$changeData['assign_to_id']]);
             $assignEmail = $assignStmt->fetchColumn();
             if ($assignEmail) {
                 $stakeholders[] = $assignEmail;

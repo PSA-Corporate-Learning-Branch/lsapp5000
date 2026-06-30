@@ -19,11 +19,13 @@ $stmt = $db->prepare("
         c.course_name,
         c.course_id,
         creator.name AS created_by_name,
-        modifier.name AS modified_by_name
+        modifier.name AS modified_by_name,
+        assignee.name AS assigned_to_name
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people creator ON creator.id = cc.created_by_id
     LEFT JOIN people modifier ON modifier.id = cc.modified_by_id
+    LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
     WHERE cc.changeid = ?
 ");
 $stmt->execute([$id]);
@@ -273,8 +275,8 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
-                                <?php if ($request['assign_to']) : ?>
-                                    <span class="badge bg-primary"><?= htmlspecialchars($request['assign_to']) ?></span>
+                                <?php if ($request['assigned_to_name']) : ?>
+                                    <span class="badge bg-primary"><?= htmlspecialchars($request['assigned_to_name']) ?></span>
                                     <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
                                     </button>

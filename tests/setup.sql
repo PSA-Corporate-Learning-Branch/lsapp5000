@@ -41,7 +41,8 @@ CREATE TABLE people (
     role_level INTEGER NOT NULL DEFAULT 0,
     flex_schedule TEXT,
     email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest')),
-    annual_vacation_days INTEGER NOT NULL DEFAULT 20
+    annual_vacation_days INTEGER NOT NULL DEFAULT 20,
+    is_external INTEGER NOT NULL DEFAULT 0 CHECK(is_external IN (0, 1))
 );
 CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
@@ -1116,7 +1117,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     urgent INTEGER DEFAULT 0,
     progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed')),
     approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', '')),
-    assign_to TEXT,
+    assign_to_id INTEGER REFERENCES people(id),
     crm_ticket_reference TEXT,
     date_created INTEGER DEFAULT (strftime('%s', 'now')),
     date_modified INTEGER DEFAULT (strftime('%s', 'now')),
@@ -1202,6 +1203,7 @@ CREATE INDEX IF NOT EXISTS idx_links_changeid ON courses_changes_links(changeid)
 CREATE INDEX IF NOT EXISTS idx_files_changeid ON courses_changes_files(changeid);
 CREATE INDEX IF NOT EXISTS idx_courses_changes_created_by_id ON courses_changes(created_by_id);
 CREATE INDEX IF NOT EXISTS idx_courses_changes_modified_by_id ON courses_changes(modified_by_id);
+CREATE INDEX IF NOT EXISTS idx_courses_changes_assign_to_id ON courses_changes(assign_to_id);
 CREATE INDEX IF NOT EXISTS idx_changes_comments_created_by_id ON courses_changes_comments(created_by_id);
 CREATE INDEX IF NOT EXISTS idx_changes_timeline_changed_by_id ON courses_changes_timeline(changed_by_id);
 CREATE INDEX IF NOT EXISTS idx_changes_files_uploaded_by_id ON courses_changes_files(uploaded_by_id);
@@ -1473,7 +1475,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
             'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
-            'annual_vacation_days', NEW.annual_vacation_days));
+            'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -1488,7 +1490,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
                 'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
-                'annual_vacation_days', OLD.annual_vacation_days),
+                'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external),
             json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
                 'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
                 'director', NEW.director, 'pronouns', NEW.pronouns, 'colors', NEW.colors,
@@ -1498,7 +1500,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
                 'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
-                'annual_vacation_days', NEW.annual_vacation_days)));
+                'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -1512,7 +1514,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
             'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
-            'annual_vacation_days', OLD.annual_vacation_days));
+            'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external));
 END;
 
 -- venues
@@ -2147,7 +2149,7 @@ CREATE TRIGGER audit_courses_changes_ins AFTER INSERT ON courses_changes BEGIN
         json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
             'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
             'progress', NEW.progress, 'approval_status', NEW.approval_status,
-            'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
+            'assign_to_id', NEW.assign_to_id, 'crm_ticket_reference', NEW.crm_ticket_reference,
             'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
             'created_by_id', NEW.created_by_id, 'modified_by_id', NEW.modified_by_id,
             'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url));
@@ -2160,14 +2162,14 @@ CREATE TRIGGER audit_courses_changes_upd AFTER UPDATE ON courses_changes BEGIN
             json_object('changeid', OLD.changeid, 'courseid', OLD.courseid, 'category', OLD.category,
                 'description', OLD.description, 'scope', OLD.scope, 'urgent', OLD.urgent,
                 'progress', OLD.progress, 'approval_status', OLD.approval_status,
-                'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
+                'assign_to_id', OLD.assign_to_id, 'crm_ticket_reference', OLD.crm_ticket_reference,
                 'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
                 'created_by_id', OLD.created_by_id, 'modified_by_id', OLD.modified_by_id,
                 'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url),
             json_object('changeid', NEW.changeid, 'courseid', NEW.courseid, 'category', NEW.category,
                 'description', NEW.description, 'scope', NEW.scope, 'urgent', NEW.urgent,
                 'progress', NEW.progress, 'approval_status', NEW.approval_status,
-                'assign_to', NEW.assign_to, 'crm_ticket_reference', NEW.crm_ticket_reference,
+                'assign_to_id', NEW.assign_to_id, 'crm_ticket_reference', NEW.crm_ticket_reference,
                 'date_created', NEW.date_created, 'date_modified', NEW.date_modified,
                 'created_by_id', NEW.created_by_id, 'modified_by_id', NEW.modified_by_id,
                 'github_issue_number', NEW.github_issue_number, 'github_issue_url', NEW.github_issue_url)));
@@ -2179,7 +2181,7 @@ CREATE TRIGGER audit_courses_changes_del AFTER DELETE ON courses_changes BEGIN
         json_object('changeid', OLD.changeid, 'courseid', OLD.courseid, 'category', OLD.category,
             'description', OLD.description, 'scope', OLD.scope, 'urgent', OLD.urgent,
             'progress', OLD.progress, 'approval_status', OLD.approval_status,
-            'assign_to', OLD.assign_to, 'crm_ticket_reference', OLD.crm_ticket_reference,
+            'assign_to_id', OLD.assign_to_id, 'crm_ticket_reference', OLD.crm_ticket_reference,
             'date_created', OLD.date_created, 'date_modified', OLD.date_modified,
             'created_by_id', OLD.created_by_id, 'modified_by_id', OLD.modified_by_id,
             'github_issue_number', OLD.github_issue_number, 'github_issue_url', OLD.github_issue_url));

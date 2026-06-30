@@ -162,4 +162,76 @@ class ClassServiceTest extends TestCase
         $result = updateClassIdirList($this->db, 'CLASS001', 'BadField', 'TEST001', 'add');
         $this->assertSame('', $result['message']);
     }
+
+    public function testAddFacilitatorAcceptsPersonId(): void
+    {
+        // #108: the picker submits a people.id rather than an idir.
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', '1', 'add');
+        $this->assertSame('Facilitator added.', $result['message']);
+        $this->assertContains('TEST001', $this->classFacilitatorIdirs('CLASS001'));
+    }
+
+    public function testAddFacilitatorUnknownTokenReturnsNotFound(): void
+    {
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'NOBODY', 'add');
+        $this->assertSame('Person not found.', $result['message']);
+        $this->assertSame('danger', $result['type']);
+    }
+
+    public function testAddExternalFacilitatorViaShellPerson(): void
+    {
+        // #108: external facilitators are created as shell people rows and then
+        // assigned by their new people.id.
+        $extId = findOrCreateExternalPerson($this->db, 'Outside Expert', 'expert@vendor.com', 'TEST002');
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', (string)$extId, 'add');
+        $this->assertSame('Facilitator added.', $result['message']);
+
+        $row = $this->db->query(
+            "SELECT p.is_external FROM classes_people cp JOIN people p ON p.id = cp.person_id
+             WHERE cp.class_id = 'CLASS001' AND cp.person_id = $extId"
+        )->fetch();
+        $this->assertNotFalse($row, 'external facilitator should be assigned');
+        $this->assertSame(1, (int)$row['is_external']);
+    }
+
+    // ── setClassFacilitators (multi-picker) ──────────────────────────────────
+
+    public function testSetClassFacilitatorsAcceptsPeopleIdArray(): void
+    {
+        // The multi-picker submits Facilitating[] = people.ids. (#108)
+        setClassFacilitators($this->db, 'CLASS001', ['2', '3']);
+        $ids = $this->db->query(
+            "SELECT person_id FROM classes_people WHERE class_id = 'CLASS001' AND role = 'Facilitator' ORDER BY person_id"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertSame([2, 3], array_map('intval', $ids));
+    }
+
+    public function testSetClassFacilitatorsStillAcceptsLegacyIdirString(): void
+    {
+        // The claim path / seed still pass a space-separated idir string.
+        setClassFacilitators($this->db, 'CLASS001', 'TEST002 TEST003');
+        $count = (int) $this->db->query(
+            "SELECT COUNT(*) FROM classes_people WHERE class_id = 'CLASS001' AND role = 'Facilitator'"
+        )->fetchColumn();
+        $this->assertSame(2, $count);
+    }
+
+    public function testSetClassFacilitatorsDedupesAndSkipsBlanks(): void
+    {
+        setClassFacilitators($this->db, 'CLASS001', ['2', '', '2', '3']);
+        $ids = $this->db->query(
+            "SELECT person_id FROM classes_people WHERE class_id = 'CLASS001' AND role = 'Facilitator' ORDER BY person_id"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertSame([2, 3], array_map('intval', $ids));
+    }
+
+    public function testSetClassFacilitatorsEmptyArrayClears(): void
+    {
+        setClassFacilitators($this->db, 'CLASS001', ['2']);
+        setClassFacilitators($this->db, 'CLASS001', []);
+        $count = (int) $this->db->query(
+            "SELECT COUNT(*) FROM classes_people WHERE class_id = 'CLASS001' AND role = 'Facilitator'"
+        )->fetchColumn();
+        $this->assertSame(0, $count);
+    }
 }

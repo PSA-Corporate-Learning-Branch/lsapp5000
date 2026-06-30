@@ -256,4 +256,49 @@ class ExportsAndAuditTest extends TestCase
         $this->assertArrayHasKey('github_issue_number', $changes);
         $this->assertSame(99, $changes['github_issue_number']['new'] ?? null);
     }
+
+    /**
+     * Regression for #108: courses_changes.assign_to_id (the people(id) assignee
+     * FK that replaced the legacy free-text assign_to) must be captured by the
+     * audit triggers — both the insert snapshot and the update diff. CLAUDE.md's
+     * audit-trigger rule warns that a renamed column silently vanishes from the
+     * json_object() lists otherwise, and there was no test guarding the rename.
+     */
+    public function testCoursesChangesAssignToIdIsAudited(): void
+    {
+        $this->db->exec("
+            INSERT INTO courses_changes
+                (changeid, courseid, category, description, created_by_id, assign_to_id)
+            VALUES
+                ('CHGASG001', 'COURSE001', 'Content Update', 'Assignee audit test', 1, 1)
+        ");
+
+        $insert = $this->db->query("
+            SELECT context_json
+            FROM audit_log
+            WHERE event_type = 'courses_changes.inserted' AND entity_id = 'CHGASG001'
+            ORDER BY id DESC LIMIT 1
+        ")->fetch();
+        $insertCtx = json_decode($insert['context_json'] ?? '{}', true);
+
+        $this->assertArrayHasKey('assign_to_id', $insertCtx, 'insert snapshot must capture the assignee FK');
+        $this->assertSame(1, $insertCtx['assign_to_id'] ?? null);
+
+        // Reassigning to a different person must appear in the update diff.
+        $this->db->exec("
+            UPDATE courses_changes SET assign_to_id = 2 WHERE changeid = 'CHGASG001'
+        ");
+
+        $update = $this->db->query("
+            SELECT changes_json
+            FROM audit_log
+            WHERE event_type = 'courses_changes.updated' AND entity_id = 'CHGASG001'
+            ORDER BY id DESC LIMIT 1
+        ")->fetch();
+        $changes = json_decode($update['changes_json'] ?? '{}', true);
+
+        $this->assertArrayHasKey('assign_to_id', $changes, 'reassignment must be audited in the update diff');
+        $this->assertSame(1, $changes['assign_to_id']['old'] ?? null);
+        $this->assertSame(2, $changes['assign_to_id']['new'] ?? null);
+    }
 }

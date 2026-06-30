@@ -13,6 +13,35 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **People-picker rollout: assign multiple facilitators with the searchable picker.**
+  The class editor's "Facilitating" list, the "Add class" facilitators (which still
+  default to the course team and refresh when you change the course), and the
+  bulk class-date creator now use repeating type-a-name picker rows instead of the
+  old IDIR autocomplete with badges. The bulk creator keeps per-date facilitators —
+  each class date you add has its own facilitators list. Each picker accepts a name
+  pick and still tolerates a legacy IDIR.
+- **People-picker rollout: more places to assign staff now use the searchable
+  picker.** Assigning a facilitator, tech-support person, or onboarding helper on a
+  tentative scheduled class — or a whole series — now uses the type-a-name picker
+  instead of an IDIR autocomplete; same for the class editor's "Assigned" admin
+  field and the org-function "Add person" control. These match how course teams and
+  class facilitators already work, and each accepts a name pick (and still tolerates
+  a legacy IDIR).
+- **Course change requests: assign with the people-picker instead of typing an
+  IDIR.** The "Assign To" field on the change-request wizard and edit form is now
+  the searchable people-picker (type a name, pick from the list), matching how
+  course teams and class facilitators are assigned. Behind the scenes the assignee
+  is stored as a real link to the person record (`assign_to_id`) rather than a
+  free-text name, so the change list, filters, person page, dashboards and emails
+  show a consistent display name and survive an IDIR rename. Claiming a request
+  assigns it to you the same way. Existing assignments were migrated automatically.
+- **New-course request wizard: pick team members with the searchable picker.** Step 5
+  (Team) now uses the same people-picker for each team-member row — type a name and
+  pick from the list instead of scrolling a long dropdown — keeping the Course
+  Steward / Developer rows and "Add another" as before. Members are stored against
+  the person record.
+
 ### Added
 - **Courses can't be made Active with an incomplete registration setup.** Setting a
   course to Active now requires a working way for learners to enrol: PSA Learning

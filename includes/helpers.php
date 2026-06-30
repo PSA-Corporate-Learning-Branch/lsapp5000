@@ -172,6 +172,243 @@ function htmxAnnounce(string $message): void
 }
 
 /**
+ * Render the shared people-assignment picker (issue #108).
+ *
+ * Server output is a native `<select>` of scoped people (option value =
+ * people.id) + an "Add" submit button, wrapped in a `<people-picker>` custom
+ * element. With JS, assets/js/people-picker.js upgrades it into a searchable
+ * combobox that adds the chosen person in ONE click by submitting the
+ * surrounding form (htmx does the partial swap when the form is hx-post).
+ * With JS off, the native `<select>` + Add button is a fully working picker —
+ * the form submits the same `people.id` either way.
+ *
+ * The consuming `<form>` supplies the action + CSRF (and any extra required
+ * fields, e.g. a role select). For a no-reload add, give the form hx-post +
+ * hx-target to a section the page re-renders as an htmx fragment (see course.php
+ * / class.php). The handler reads `{name}` (a people.id) — pass it through
+ * resolvePersonId(), which also accepts a legacy idir.
+ *
+ * When `allow_external` is true an "Add someone external" disclosure exposes
+ * `{name}_ext_name` / `{name}_ext_email` with its own submit; the handler should
+ * call findOrCreateExternalPerson() when no existing person was picked.
+ *
+ * Option meanings: name (required) — POST field carrying the chosen people.id;
+ * scope — 'active' | 'all' | 'branch:<x>' (default 'active'); allow_external —
+ * show the external-person disclosure (default false); label/placeholder — combobox
+ * text; required — visible/native required (default false); submit_label — Add
+ * button text (default 'Add'); selected — a people.id to pre-select (current
+ * assignee on an edit form); auto_submit — submit the form on selection (default
+ * true; set false to embed in a wizard step / edit form); show_submit — render the
+ * picker's own Add button (default true; set false when the parent form has its
+ * own submit); id_suffix — disambiguate ids for repeated-name pickers (one per
+ * row); label_sr_only — render the label visually hidden (compact repeated rows).
+ *
+ * @param PDO $db
+ * @param array{
+ *     name?: string,
+ *     scope?: string,
+ *     allow_external?: bool,
+ *     label?: string,
+ *     placeholder?: string,
+ *     required?: bool,
+ *     submit_label?: string,
+ *     selected?: int|string,
+ *     auto_submit?: bool,
+ *     show_submit?: bool,
+ *     id_suffix?: int|string,
+ *     label_sr_only?: bool
+ * } $opts
+ * @return string HTML to drop inside an existing <form>.
+ */
+function peoplePickerField(PDO $db, array $opts): string
+{
+    $name = (string)($opts['name'] ?? '');
+    if ($name === '') {
+        throw new InvalidArgumentException('peoplePickerField requires a "name".');
+    }
+    $scope = (string)($opts['scope'] ?? 'active');
+    $allowExternal = (bool)($opts['allow_external'] ?? false);
+    $label = (string)($opts['label'] ?? 'Person');
+    $placeholder = (string)($opts['placeholder'] ?? 'Type a name…');
+    $required = (bool)($opts['required'] ?? false);
+    $submitLabel = (string)($opts['submit_label'] ?? 'Add');
+    // Embedded mode: when the picker lives inside a larger form (a wizard step or
+    // an edit form) the surrounding form owns the submit. auto_submit=false stops
+    // the combobox from submitting on selection; show_submit=false drops the
+    // picker's own Add button so only the parent's Continue/Save button remains.
+    $autoSubmit = (bool)($opts['auto_submit'] ?? true);
+    $showSubmit = (bool)($opts['show_submit'] ?? true);
+    $selectedId = (string)($opts['selected'] ?? '');
+    // id_suffix disambiguates the element ids when several pickers share one name
+    // (repeated rows, e.g. team_members[]). label_sr_only keeps the label for
+    // assistive tech but visually hidden, for compact repeated rows.
+    $idSuffix = (string)($opts['id_suffix'] ?? '');
+    $labelSrOnly = (bool)($opts['label_sr_only'] ?? false);
+
+    $slug = preg_replace('/[^A-Za-z0-9_-]/', '-', $name . ($idSuffix !== '' ? "-{$idSuffix}" : ''));
+    $selectId = "pp-{$slug}-select";
+
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+
+    // Scoped candidates rendered as <option>s — these are both the no-JS control
+    // and the data the JS combobox filters client-side (no search endpoint).
+    $options = searchAssignablePeople($db, '', $scope, $allowExternal, 1000);
+
+    // A pre-selected person (e.g. the current assignee on an edit form) may fall
+    // outside the scope (inactive, etc.); make sure they still appear and select.
+    if ($selectedId !== '' && ctype_digit($selectedId)) {
+        $inList = false;
+        foreach ($options as $p) {
+            if ((string)$p['id'] === $selectedId) {
+                $inList = true;
+                break;
+            }
+        }
+        if (!$inList) {
+            $sel = $db->prepare('SELECT id, idir, name, preferred_name, last_name, title, is_external '
+                . 'FROM people WHERE id = ?');
+            $sel->execute([(int)$selectedId]);
+            $row = $sel->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                array_unshift($options, [
+                    'id' => (int)$row['id'],
+                    'idir' => (string)$row['idir'],
+                    'name' => displayName($row),
+                    'title' => $row['title'] !== null ? (string)$row['title'] : null,
+                    'is_external' => (int)$row['is_external'],
+                ]);
+            }
+        }
+    }
+
+    $star = $required ? ' <span class="text-danger" aria-hidden="true">*</span>' : '';
+    // Native required is safe to enforce only when there's no external alternative.
+    $selRequired = ($required && !$allowExternal) ? ' required' : '';
+    $autoAttr = $autoSubmit ? '' : ' data-autosubmit="off"';
+
+    $labelClass = $labelSrOnly ? 'form-label visually-hidden' : 'form-label';
+    $html = '<people-picker class="people-picker d-block mb-1" data-placeholder="' . $e($placeholder) . '"'
+        . $autoAttr . '>';
+    $html .= '<label class="' . $labelClass . '" for="' . $selectId . '">' . $e($label) . $star . '</label>';
+    $html .= '<div class="input-group input-group-sm">';
+    $html .= '<select name="' . $e($name) . '" id="' . $selectId . '" class="form-select"' . $selRequired
+        . ' aria-label="' . $e($label) . '">';
+    $html .= '<option value="">Choose a person…</option>';
+    foreach ($options as $p) {
+        $isSel = ($selectedId !== '' && (string)$p['id'] === $selectedId) ? ' selected' : '';
+        $html .= '<option value="' . $e((string)$p['id']) . '"' . $isSel . '>' . $e($p['name'])
+            . ($p['title'] ? ' — ' . $e($p['title']) : '') . '</option>';
+    }
+    $html .= '</select>';
+    if ($showSubmit) {
+        $html .= '<button type="submit" class="btn btn-outline-success" data-pp-add>' . $e($submitLabel) . '</button>';
+    }
+    $html .= '</div>';
+
+    if ($allowExternal) {
+        $html .= '<details class="mt-2"><summary class="small text-body-secondary">Add someone external</summary>';
+        $html .= '<div class="row g-2 mt-1">';
+        $html .= '<div class="col"><input type="text" class="form-control form-control-sm" name="'
+            . $e($name) . '_ext_name" aria-label="External person full name" placeholder="Full name" autocomplete="off"></div>';
+        $html .= '<div class="col"><input type="email" class="form-control form-control-sm" name="'
+            . $e($name) . '_ext_email" aria-label="External person email" placeholder="Email" autocomplete="off"></div>';
+        $html .= '</div><div class="form-text mb-1">Use this only for people who are not in the directory.</div>';
+        $html .= '<button type="submit" class="btn btn-sm btn-outline-success">Add external person</button>';
+        $html .= '</details>';
+    }
+
+    $html .= '</people-picker>';
+    return $html;
+}
+
+/**
+ * Render a multi-person picker: a set of embedded people-picker rows plus an
+ * "add another" control, for assigning several staff to one thing (e.g. a class's
+ * facilitators). Each row submits `{name}[]` carrying a people.id; resolve the
+ * array with resolvePersonId() per token (setClassFacilitators() already does).
+ *
+ * The `<people-multi>` custom element (assets/js/people-picker.js) wires Add
+ * (clone the pristine row template) and Remove (drop a row). With JS off, the
+ * pre-rendered rows (one per current assignee + `blank_rows` empties) are working
+ * native selects; Add/Remove are inert and empty rows are simply ignored on save.
+ *
+ * Option meanings: name (required) — base POST field, rows post `{name}[]`; scope —
+ * picker scope (default 'active'); selected_ids — people.ids to pre-fill, one row
+ * each; label — group label above the rows; row_label — per-row sr-only label
+ * (default 'Person'); add_label — Add button text (default 'Add person');
+ * blank_rows — empty rows appended after the pre-filled ones (default 1).
+ *
+ * @param PDO $db
+ * @param array{
+ *     name?: string,
+ *     scope?: string,
+ *     selected_ids?: list<int|string>,
+ *     label?: string,
+ *     row_label?: string,
+ *     add_label?: string,
+ *     blank_rows?: int
+ * } $opts
+ * @return string HTML to drop inside an existing <form>.
+ */
+function peopleMultiPickerField(PDO $db, array $opts): string
+{
+    $name = (string)($opts['name'] ?? '');
+    if ($name === '') {
+        throw new InvalidArgumentException('peopleMultiPickerField requires a "name".');
+    }
+    $scope = (string)($opts['scope'] ?? 'active');
+    $label = (string)($opts['label'] ?? '');
+    $rowLabel = (string)($opts['row_label'] ?? 'Person');
+    $addLabel = (string)($opts['add_label'] ?? 'Add person');
+    $blankRows = max(0, (int)($opts['blank_rows'] ?? 1));
+    $selectedIds = $opts['selected_ids'] ?? [];
+
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+
+    // One row = an embedded picker (no auto-submit, no own button) + a remove button.
+    $row = function (string $suffix, $selected) use ($db, $name, $scope, $rowLabel, $e): string {
+        $picker = peoplePickerField($db, [
+            'name' => $name . '[]',
+            'scope' => $scope,
+            'label' => $rowLabel,
+            'label_sr_only' => true,
+            'id_suffix' => $suffix,
+            'selected' => $selected,
+            'auto_submit' => false,
+            'show_submit' => false,
+        ]);
+        return '<div class="pm-row d-flex gap-2 align-items-start mb-1">'
+            . '<div class="flex-grow-1">' . $picker . '</div>'
+            . '<button type="button" class="btn btn-sm btn-outline-danger pm-remove" data-pm-remove'
+            . ' aria-label="Remove ' . $e($rowLabel) . '">&times;</button>'
+            . '</div>';
+    };
+
+    $html = '<people-multi class="people-multi d-block mb-2" data-name="' . $e($name) . '">';
+    if ($label !== '') {
+        $html .= '<label class="form-label">' . $e($label) . '</label>';
+    }
+    $html .= '<div class="pm-rows">';
+    $i = 0;
+    foreach ($selectedIds as $sid) {
+        $html .= $row('row' . $i, $sid);
+        $i++;
+    }
+    for ($b = 0; $b < $blankRows; $b++) {
+        $html .= $row('row' . $i, '');
+        $i++;
+    }
+    $html .= '</div>';
+    // Pristine row template — a custom element inside <template> is inert until
+    // cloned into the live DOM, so each added row's picker enhances fresh.
+    $html .= '<template class="pm-template">' . $row('tpl', '') . '</template>';
+    $html .= '<button type="button" class="btn btn-sm btn-outline-secondary" data-pm-add>'
+        . '<i class="bi bi-plus" aria-hidden="true"></i> ' . $e($addLabel) . '</button>';
+    $html .= '</people-multi>';
+    return $html;
+}
+
+/**
  * Pick the Bootstrap background class for an enrollment progress bar.
  *
  * Past or far-out classes can be shown neutral via $isUpcoming; otherwise the color
