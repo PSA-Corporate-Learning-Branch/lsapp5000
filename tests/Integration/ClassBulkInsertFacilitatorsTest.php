@@ -81,6 +81,40 @@ class ClassBulkInsertFacilitatorsTest extends TestCase
         $this->assertSame([2, 3], array_map('intval', $ids));
     }
 
+    public function testDedicatedFlagIsKeyedByRowNotPosition(): void
+    {
+        // Only the MIDDLE row is Dedicated. RowKeys deliberately differ from the
+        // positional indices (0,1,2) so a positional read can't pass by luck.
+        // (#108 review: Dedicated[] was a bare checkbox array — unchecked rows are
+        // omitted from the POST, so a positional read mis-flagged the wrong class.)
+        $this->requestPage(
+            'class-bulk-insert.php',
+            ['courseid' => 'COURSE001'],
+            [
+                'csrf_token' => 'bi-csrf',
+                'StartDate' => ['2025-11-01', '2025-11-08', '2025-11-15'],
+                'RowKey' => ['10', '20', '30'],
+                'Dedicated' => ['20' => 'Dedicated'], // only the middle row, keyed
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'bi-csrf']
+        );
+
+        $byDate = [];
+        $rows = $this->db->query("
+            SELECT start_date, dedicated
+            FROM classes
+            WHERE course_id = 'COURSE001' AND status = 'Requested'
+        ")->fetchAll(\PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            $byDate[$r['start_date']] = $r['dedicated'];
+        }
+
+        $this->assertSame('Dedicated', $byDate['2025-11-08'] ?? null, 'the checked middle row is Dedicated');
+        $this->assertSame('ELM', $byDate['2025-11-01'] ?? null, 'unchecked first row is ELM');
+        $this->assertSame('ELM', $byDate['2025-11-15'] ?? null, 'unchecked last row is ELM');
+    }
+
     public function testPageRendersPerRowPickersNotDatalist(): void
     {
         $response = $this->requestPage(

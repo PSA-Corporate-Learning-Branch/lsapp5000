@@ -53,6 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
         // wrong class. (#108)
         $rowKeys = (array)($_POST['RowKey'] ?? []);
         $facilitatorsByKey = (array)($_POST['Facilitating'] ?? []);
+        // Dedicated is a checkbox, so unchecked rows are omitted from the POST.
+        // Key it by RowKey (like Facilitating) so a positional read can't flag the
+        // wrong class when an earlier row is unchecked. (#108 review)
+        $dedicatedByKey = (array)($_POST['Dedicated'] ?? []);
 
         foreach ($dates as $i => $startDate) {
             $startDate = trim($startDate);
@@ -60,11 +64,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
                 continue;
             }
 
+            // This row's stable key tags its keyed fields (Dedicated, Facilitating),
+            // so a removed/unchecked earlier row never shifts them onto another class.
+            $rowKey = $rowKeys[$i] ?? null;
+
             $startTime = $_POST['StartTime'][$i] ?? ($course['start_time'] ?: '08:30');
             $endTime = $_POST['EndTime'][$i] ?? ($course['end_time'] ?: '16:30');
             $minEnroll = (int)($_POST['MinEnroll'][$i] ?? ($course['min_enroll'] ?: 1));
             $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['max_enroll'] ?: 1000));
-            $dedicated = ($_POST['Dedicated'][$i] ?? '') === 'Dedicated' ? 'Dedicated' : 'ELM';
+            $dedicated = ($rowKey !== null && ($dedicatedByKey[$rowKey] ?? '') === 'Dedicated')
+                ? 'Dedicated' : 'ELM';
             $webinarLink = trim($_POST['WebinarLink'][$i] ?? '');
             $venueCity = sanitizeText($_POST['VenueCity'][$i] ?? '');
             $requestNotes = sanitizeText($_POST['RequestNotes'][$i] ?? '');
@@ -102,7 +111,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'
             ]);
 
             // Map this ordered row to its own facilitators via its RowKey tag.
-            $rowKey = $rowKeys[$i] ?? null;
             $facilitators = ($rowKey !== null && isset($facilitatorsByKey[$rowKey]))
                 ? (array)$facilitatorsByKey[$rowKey]
                 : [];
@@ -226,7 +234,7 @@ include 'includes/header.php';
                                     <div class="form-check">
                                         <label for="Dedicated-<?= $e($key) ?>" class="form-check-label">Dedicated</label>
                                         <input class="form-check-input" id="Dedicated-<?= $e($key) ?>" type="checkbox"
-                                               name="Dedicated[]" value="Dedicated">
+                                               name="Dedicated[<?= $e($key) ?>]" value="Dedicated">
                                     </div>
                                 </div>
                             </div>
@@ -380,7 +388,9 @@ include 'includes/header.php';
     let rowCounter = 1; // the first server-rendered row is key "1"
 
     // Plain per-row fields (each posts name="X[]"); copied by name from last row.
-    const ROW_FIELDS = ['Dedicated[]', 'StartDate[]', 'StartTime[]', 'EndTime[]',
+    // Dedicated is excluded: it's now keyed (name="Dedicated[<key>]") and copied
+    // separately by id-prefix below.
+    const ROW_FIELDS = ['StartDate[]', 'StartTime[]', 'EndTime[]',
         'MinEnroll[]', 'MaxEnroll[]', 'WebinarLink[]', 'VenueCity[]', 'RequestNotes[]'];
 
     button.addEventListener('click', () => {
@@ -399,6 +409,10 @@ include 'includes/header.php';
                 if (!src || !dst) { return; }
                 if (src.type === 'checkbox') { dst.checked = src.checked; } else { dst.value = src.value; }
             });
+            // Dedicated has a per-row keyed name now, so match it by id-prefix.
+            const srcDedicated = lastRow.querySelector('[id^="Dedicated-"]');
+            const dstDedicated = row.querySelector('[id^="Dedicated-"]');
+            if (srcDedicated && dstDedicated) { dstDedicated.checked = srcDedicated.checked; }
             copyFacilitators(lastRow, row);
         }
 
