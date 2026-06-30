@@ -832,11 +832,19 @@ function removeFacilitatorFromSeries(
     string $idir,
     string $role
 ): array {
+    // Resolve the token (a people.id or a legacy idir) to a person_id. The IDIR
+    // column was dropped in #78 — assignments key on person_id, like the sibling
+    // assignFacilitator()/removeFacilitator(). (#108)
+    $personId = resolvePersonId($db, $idir);
+    if ($personId === null) {
+        return ['message' => 'Person not found.', 'type' => 'danger', 'count' => 0];
+    }
+
     $db->prepare(
         "DELETE FROM scheduling_assignments"
-        . " WHERE IDIR = ? AND role = ? AND scheduling_class_id IN"
+        . " WHERE person_id = ? AND role = ? AND scheduling_class_id IN"
         . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
-    )->execute([$idir, $role, $seriesId]);
+    )->execute([$personId, $role, $seriesId]);
 
     return ['message' => 'Removed from series.', 'type' => 'success', 'count' => 0];
 }
