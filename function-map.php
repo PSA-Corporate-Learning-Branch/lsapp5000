@@ -13,6 +13,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
 
+    // Permission model (intentional): managing function *membership* — adding or
+    // removing people/teams (add_person/remove_person/add_team/remove_team) — is
+    // open to any authenticated user so staff can self-organize the function map.
+    // Editing the function *definitions* (create/update/delete_function) is
+    // admin-only, gated with isAdmin() below. This asymmetry is deliberate — do
+    // not gate the membership actions. (Confirmed during the #108 review.)
     if ($action === 'add_person') {
         $functionId = (int)($_POST['function_id'] ?? 0);
         $personToken = trim($_POST['person_id'] ?? '');
