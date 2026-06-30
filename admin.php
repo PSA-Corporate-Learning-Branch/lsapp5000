@@ -161,7 +161,7 @@ if (!empty($adminTeamIds)) {
             people.idir
         FROM courses_changes AS cc
         JOIN courses ON cc.courseid = courses.course_id
-        JOIN people ON cc.assign_to = people.idir
+        JOIN people ON cc.assign_to_id = people.id
         WHERE cc.approval_status = 'Approved'
         AND cc.progress != 'Closed'
         AND people.id IN ($adminTeamPlaceholders)
