@@ -28,7 +28,7 @@ if (empty($changeid)) {
 
 try {
     // Get current assignment for timeline tracking
-    $stmt = $db->prepare("SELECT assign_to FROM courses_changes WHERE changeid = ?");
+    $stmt = $db->prepare("SELECT assign_to_id FROM courses_changes WHERE changeid = ?");
     $stmt->execute([$changeid]);
     $current = $stmt->fetch();
 
@@ -37,8 +37,9 @@ try {
         exit;
     }
 
-    // Get the authenticated user. $actorId is the people.id FK for the timeline;
-    // $currentUser is the display name still written to the free-text assign_to.
+    // Get the authenticated user. $actorId is the people.id FK — both the claim
+    // target (assign_to_id) and the timeline actor; $currentUser is the name shown
+    // in the timeline's new_value and the response. (#108)
     $authenticatedUser = getAuthenticatedUser();
     $userData = getUserData($authenticatedUser);
     $actorId = $userData['id'] ?? null;
@@ -46,15 +47,15 @@ try {
 
     $db->beginTransaction();
 
-    // Update assignment
+    // Claiming assigns the change to the current user (people.id FK).
     $updateStmt = $db->prepare("
         UPDATE courses_changes
-        SET assign_to = ?, date_modified = ?
+        SET assign_to_id = ?, date_modified = ?
         WHERE changeid = ?
     ");
-    $updateStmt->execute([$currentUser, time(), $changeid]);
+    $updateStmt->execute([$actorId, time(), $changeid]);
 
-    // Add timeline entry
+    // Add timeline entry (before = previous assignee's name, after = claimer).
     $timelineStmt = $db->prepare("
         INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -62,7 +63,7 @@ try {
     $timelineStmt->execute([
         $changeid,
         'assign_to',
-        $current['assign_to'],
+        personDisplayName($db, (int)($current['assign_to_id'] ?? 0) ?: null),
         $currentUser,
         $actorId,
         time()

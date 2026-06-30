@@ -67,11 +67,6 @@ foreach ($courses as $c) {
 $selectedCourseId = $_GET['course'] ?? $_POST['course'] ?? '';
 $selectedCourse = $courseMap[$selectedCourseId] ?? null;
 
-// Load people for datalist
-$people = $db->query(
-    "SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name"
-)->fetchAll();
-
 $errors = [];
 
 // Handle save POST
@@ -105,15 +100,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     );
 
     if ($result['type'] === 'success' && !empty($result['ids'])) {
-        // Assign facilitators
-        $facilitators = trim($_POST['facilitators'] ?? '');
-        if ($facilitators) {
-            foreach (preg_split('/[\s,]+/', $facilitators) as $idir) {
-                $idir = trim($idir);
-                if ($idir) {
-                    foreach ($result['ids'] as $newClassId) {
-                        assignFacilitator($db, $newClassId, $idir, 'facilitator', getAuthenticatedUser());
-                    }
+        // Assign facilitators. The multi-picker submits facilitators[] = people.ids;
+        // assignFacilitator() resolves each (and tolerates a legacy idir). (#108)
+        foreach ((array)($_POST['facilitators'] ?? []) as $token) {
+            $token = trim((string)$token);
+            if ($token !== '') {
+                foreach ($result['ids'] as $newClassId) {
+                    assignFacilitator($db, $newClassId, $token, 'facilitator', getAuthenticatedUser());
                 }
             }
         }
@@ -166,25 +159,28 @@ if ($selectedCourseId) {
     }
 }
 
-// Auto-populate facilitators from course team
-$autoFacilitators = '';
+// Auto-populate facilitators from course team (people.ids for the picker). (#108)
+$autoFacilitatorIds = [];
 if ($selectedCourse) {
     $facStmt = $db->prepare(
-        "SELECT DISTINCT p.idir FROM courses_people cp"
+        "SELECT DISTINCT p.id FROM courses_people cp"
         . " JOIN people p ON p.id = cp.person_id"
         . " WHERE cp.course_id = ? AND cp.role = 'Facilitator' AND cp.ended_at IS NULL"
     );
     $facStmt->execute([$selectedCourseId]);
-    $autoFacilitators = implode(' ', array_column($facStmt->fetchAll(), 'idir'));
+    $autoFacilitatorIds = array_map('intval', array_column($facStmt->fetchAll(), 'id'));
 }
 
-// On save error, use POST values; otherwise use defaults
+// On save error keep the user's picks; otherwise default to the course team.
 $isSaveError = !empty($errors);
-$facilitatorsValue = $isSaveError ? ($_POST['facilitators'] ?? '') : $autoFacilitators;
+$facilitatorIds = $isSaveError
+    ? array_values(array_filter(array_map('intval', (array)($_POST['facilitators'] ?? []))))
+    : $autoFacilitatorIds;
 
-// Htmx fragment: return just #course-defaults when course changes
+// Htmx fragment: return just #course-defaults when course changes (a fresh course
+// pick, so use that course's team for the facilitators).
 if (!empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['course'])) {
-    renderCourseDefaults($courseDefaults, $selectedCourse, $isClassroom, $autoFacilitators);
+    renderCourseDefaults($db, $courseDefaults, $selectedCourse, $isClassroom, $autoFacilitatorIds);
     exit;
 }
 
@@ -318,8 +314,8 @@ include __DIR__ . '/../includes/header.php';
                             </noscript>
                         </div>
 
-                        <!-- === HTMX SWAP TARGET: course-derived defaults only === -->
-                        <?php renderCourseDefaults($courseDefaults, $selectedCourse, $isClassroom, $autoFacilitators); ?>
+                        <!-- === HTMX SWAP TARGET: course-derived defaults + facilitators === -->
+                        <?php renderCourseDefaults($db, $courseDefaults, $selectedCourse, $isClassroom, $facilitatorIds); ?>
 
                         <!-- === STATIC: user-editable fields that htmx never touches === -->
 
@@ -347,35 +343,21 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
 
-                        <!-- Facilitators -->
-                        <div class="mb-3">
-                            <label for="add-facilitator" class="form-label">Facilitators</label>
-                            <div class="input-group mb-1">
-                                <input class="form-control" list="people-list" id="add-facilitator"
-                                       placeholder="Type IDIR or name...">
-                                <button id="add-fac-btn" type="button" class="btn btn-secondary">Add Facilitator</button>
-                            </div>
-                            <datalist id="people-list">
-                                <?php foreach ($people as $p) : ?>
-                                <option value="<?= htmlspecialchars($p['idir']) ?>">
-                                    <?= htmlspecialchars($p['name']) ?>
-                                </option>
-                                <?php endforeach; ?>
-                            </datalist>
-                            <input type="hidden" id="facilitators-hidden" name="facilitators"
-                                   value="<?= htmlspecialchars($facilitatorsValue) ?>">
-                            <div id="facilitator-badges" class="d-flex flex-wrap gap-1 mt-1"></div>
-                        </div>
-
                         <!-- Tech support -->
                         <div class="mb-3">
                             <label class="form-label">Tech Support</label>
                             <div class="d-flex gap-2 flex-wrap">
                                 <div style="min-width: 200px;" class="flex-grow-1">
-                                    <input class="form-control form-control-sm" list="people-list"
-                                           name="tech_idir" value="<?= htmlspecialchars($isSaveError ? ($_POST['tech_idir'] ?? '') : '') ?>"
-                                           aria-label="Tech person IDIR or name"
-                                           placeholder="Tech person IDIR or name">
+                                    <?= peoplePickerField($db, [
+                                        'name' => 'tech_idir',
+                                        'scope' => 'active',
+                                        'label' => 'Tech person',
+                                        'label_sr_only' => true,
+                                        'placeholder' => 'Tech person name…',
+                                        'selected' => $isSaveError ? (resolvePersonId($db, (string)($_POST['tech_idir'] ?? '')) ?? '') : '',
+                                        'auto_submit' => false,
+                                        'show_submit' => false,
+                                    ]) ?>
                                 </div>
                                 <select name="tech_type" class="form-select form-select-sm" style="width: auto;" aria-label="Tech type">
                                     <option value="">Full or start?</option>
@@ -408,80 +390,22 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<script>
-// Facilitator badge picker
-function initFacilitatorPicker() {
-    var input = document.getElementById('add-facilitator');
-    if (!input) return;
-    var btn = document.getElementById('add-fac-btn');
-    var hidden = document.getElementById('facilitators-hidden');
-    var badges = document.getElementById('facilitator-badges');
-    var selected = hidden.value ? hidden.value.trim().split(/\s+/) : [];
-
-    function sync() { hidden.value = selected.join(' '); }
-
-    function render() {
-        badges.innerHTML = '';
-        selected.forEach(function(v) {
-            var badge = document.createElement('span');
-            badge.className = 'badge bg-secondary-subtle text-secondary-emphasis';
-            badge.textContent = v + ' ';
-            var x = document.createElement('button');
-            x.type = 'button';
-            x.textContent = '\u00d7';
-            x.className = 'btn btn-sm btn-link text-decoration-none p-0 ms-1 lh-1 text-secondary-emphasis';
-            x.setAttribute('aria-label', 'Remove ' + v);
-            x.onclick = function() {
-                selected.splice(selected.indexOf(v), 1);
-                sync(); render();
-            };
-            badge.appendChild(x);
-            badges.appendChild(badge);
-        });
-    }
-
-    function addFac(val) {
-        val = val.trim();
-        if (!val || selected.includes(val)) return;
-        selected.push(val);
-        sync(); render();
-        input.value = '';
-        input.focus();
-    }
-
-    btn.onclick = function() { addFac(input.value); };
-    input.onkeydown = function(e) {
-        if (e.key === 'Enter') { e.preventDefault(); addFac(input.value); }
-    };
-
-    render();
-}
-initFacilitatorPicker();
-
-// When htmx swaps course defaults, update the facilitators from the auto-populated value
-document.body.addEventListener('htmx:afterSwap', function(e) {
-    if (e.detail.target.id === 'course-defaults') {
-        var autoFac = document.getElementById('auto-facilitators');
-        if (autoFac && autoFac.value) {
-            document.getElementById('facilitators-hidden').value = autoFac.value;
-        }
-        initFacilitatorPicker();
-    }
-});
-</script>
-
 <?php include __DIR__ . '/../includes/footer.php'; ?>
 
 <?php
 /**
- * Render #course-defaults — the htmx swap target.
- * Contains ONLY course-derived values, no user-editable state.
+ * Render #course-defaults — the htmx swap target. Holds the course-derived
+ * defaults plus the facilitators multi-picker (pre-filled from the course team),
+ * so changing the course re-renders the suggested facilitators server-side. (#108)
+ *
+ * @param list<int> $autoFacilitatorIds
  */
 function renderCourseDefaults(
+    PDO $db,
     array $d,
     ?array $selectedCourse,
     bool $isClassroom,
-    string $autoFacilitators
+    array $autoFacilitatorIds
 ): void {
     ?>
 <div id="course-defaults">
@@ -503,8 +427,18 @@ function renderCourseDefaults(
     <input type="hidden" name="course_id" value="<?= htmlspecialchars($selectedCourse['course_id'] ?? '') ?>">
     <input type="hidden" name="delivery_method" value="<?= htmlspecialchars($d['delivery_method']) ?>">
     <input type="hidden" name="platform" value="<?= htmlspecialchars($d['platform']) ?>">
-    <!-- Auto-populated facilitators from course team (read by JS after swap) -->
-    <input type="hidden" id="auto-facilitators" value="<?= htmlspecialchars($autoFacilitators) ?>">
+    <!-- Facilitators — defaulted from the course team; re-rendered on course change. -->
+    <div class="mb-3">
+        <?= peopleMultiPickerField($db, [
+            'name' => 'facilitators',
+            'scope' => 'active',
+            'label' => 'Facilitators',
+            'row_label' => 'Facilitator',
+            'add_label' => 'Add facilitator',
+            'selected_ids' => $autoFacilitatorIds,
+            'blank_rows' => 1,
+        ]) ?>
+    </div>
 
     <div class="row mb-3">
         <div class="col-md-3">

@@ -13,21 +13,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
 
+    // Permission model (intentional): managing function *membership* — adding or
+    // removing people/teams (add_person/remove_person/add_team/remove_team) — is
+    // open to any authenticated user so staff can self-organize the function map.
+    // Editing the function *definitions* (create/update/delete_function) is
+    // admin-only, gated with isAdmin() below. This asymmetry is deliberate — do
+    // not gate the membership actions. (Confirmed during the #108 review.)
     if ($action === 'add_person') {
         $functionId = (int)($_POST['function_id'] ?? 0);
-        $personIdir = trim($_POST['person_id'] ?? '');
+        $personToken = trim($_POST['person_id'] ?? '');
 
-        if ($functionId && $personIdir) {
+        if ($functionId && $personToken) {
             try {
-                $personPk = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
-                $personPk->execute([':idir' => $personIdir]);
-                $personPkValue = $personPk->fetchColumn();
-                if ($personPkValue === false) {
+                // Accept the people-picker's people.id or a legacy idir. (#108)
+                $personPkValue = resolvePersonId($db, $personToken);
+                if ($personPkValue === null) {
                     $message = 'Person not found.';
                     $messageType = 'danger';
                 } else {
                     $stmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) VALUES (?, ?)");
-                    $stmt->execute([$functionId, (int)$personPkValue]);
+                    $stmt->execute([$functionId, $personPkValue]);
                     if ($stmt->rowCount() > 0) {
                         $message = 'Person added to function.';
                         $messageType = 'success';
@@ -197,9 +202,6 @@ if ($editId && isAdmin()) {
     $editStmt->execute([$editId]);
     $editFunction = $editStmt->fetch(PDO::FETCH_ASSOC);
 }
-
-// Get all active people for the add-person datalist
-$activePeople = $db->query("SELECT idir, name, title FROM people WHERE status = 'Active' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Get existing category names for autocomplete
 $existingCategories = array_keys($categories);
@@ -440,14 +442,15 @@ include 'includes/header.php';
                                 <input type="hidden" name="action" value="add_person">
                                 <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
                                 <div class="flex-grow-1">
-                                    <label for="person_id" class="form-label small">Add Person</label>
-                                    <input type="text" class="form-control" id="person_id" name="person_id"
-                                           list="people-list" placeholder="Start typing a name..." required>
-                                    <datalist id="people-list">
-                                        <?php foreach ($activePeople as $p) : ?>
-                                            <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?> — <?= htmlspecialchars($p['title'] ?? '') ?></option>
-                                        <?php endforeach; ?>
-                                    </datalist>
+                                    <?= peoplePickerField($db, [
+                                        'name' => 'person_id',
+                                        'scope' => 'active',
+                                        'label' => 'Add Person',
+                                        'placeholder' => 'Start typing a name…',
+                                        'required' => true,
+                                        'auto_submit' => false,
+                                        'show_submit' => false,
+                                    ]) ?>
                                 </div>
                                 <button type="submit" class="btn btn-primary">Add</button>
                             </form>

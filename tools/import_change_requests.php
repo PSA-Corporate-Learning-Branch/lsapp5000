@@ -94,7 +94,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                         urgent = ?,
                         progress = ?,
                         approval_status = ?,
-                        assign_to = ?,
+                        assign_to_id = ?,
                         crm_ticket_reference = ?,
                         date_created = ?,
                         date_modified = ?,
@@ -111,7 +111,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                     isset($data['urgent']) ? ($data['urgent'] ? 1 : 0) : 0,
                     $data['progress'] ?? 'Not Started',
                     $data['approval_status'] ?? null,
-                    $data['assign_to'] ?? null,
+                    $resolvePersonId($data['assign_to'] ?? null),
                     $data['crm_ticket_reference'] ?? null,
                     $data['date_created'] ?? time(),
                     $data['date_modified'] ?? $data['date_created'] ?? time(),
@@ -124,7 +124,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                 $insertStmt = $db->prepare("
                     INSERT INTO courses_changes (
                         changeid, courseid, category, description, scope,
-                        urgent, progress, approval_status, assign_to,
+                        urgent, progress, approval_status, assign_to_id,
                         crm_ticket_reference, date_created, date_modified,
                         created_by_id, modified_by_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -139,7 +139,7 @@ function importChangeRequests($db, ?string $jsonDirOverride = null)
                     isset($data['urgent']) ? ($data['urgent'] ? 1 : 0) : 0,
                     $data['progress'] ?? 'Not Started',
                     $data['approval_status'] ?? null,
-                    $data['assign_to'] ?? null,
+                    $resolvePersonId($data['assign_to'] ?? null),
                     $data['crm_ticket_reference'] ?? null,
                     $data['date_created'] ?? time(),
                     $data['date_modified'] ?? $data['date_created'] ?? time(),

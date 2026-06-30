@@ -28,6 +28,7 @@ $base = APP_BASE_PATH;
     <link href="<?= $base ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link href="<?= $base ?>/assets/css/basic.css?v=<?= @filemtime(__DIR__ . '/../assets/css/basic.css') ?: '0' ?>" rel="stylesheet">
+    <link href="<?= $base ?>/assets/css/people-picker.css?v=<?= @filemtime(__DIR__ . '/../assets/css/people-picker.css') ?: '0' ?>" rel="stylesheet">
     <script src="<?= $base ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="<?= $base ?>/assets/vendor/htmx/htmx.min.js"></script>
     <?php if (!empty($extraHeadScripts)) :

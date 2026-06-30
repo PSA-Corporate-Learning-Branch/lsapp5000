@@ -196,6 +196,62 @@ class PageRenderingTest extends TestCase
         $this->assertEmpty($response['body']);
     }
 
+    public function testAdminClassPageRendersFacilitatorPicker(): void
+    {
+        // #108: the people picker renders inside the admin-only assignment forms.
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
+        $html = $this->renderPage('class.php', ['id' => 'CLASS001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringContainsString('<people-picker', $html);
+        $this->assertStringContainsString('<select name="facilitator_person"', $html);
+        $this->assertStringContainsString('<select name="assigned_person"', $html);
+        // facilitator picker exposes the external disclosure
+        $this->assertStringContainsString('facilitator_person_ext_email', $html);
+        // no native datalist (the old double-dropdown bug)
+        $this->assertStringNotContainsString('<datalist', $html);
+        // people section is htmx-swappable
+        $this->assertStringContainsString('id="class-people-section"', $html);
+    }
+
+    public function testAdminCoursePageRendersTeamPicker(): void
+    {
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringContainsString('<people-picker', $html);
+        $this->assertStringContainsString('<select name="member_person"', $html);
+    }
+
+    public function testAdminClassAddFacilitatorHtmxReturnsSectionFragment(): void
+    {
+        // #108: an htmx add returns ONLY the #class-people-section fragment (no
+        // full page), with the newly-added person and a fresh picker.
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE IDIR = 'TEST001'");
+        $response = $this->requestPage(
+            'class.php',
+            ['id' => 'CLASS001'],
+            [
+                'csrf_token' => 'valid-csrf',
+                'action' => 'add_facilitator',
+                'facilitator_person' => '2',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertNull($response['error']);
+        $html = $response['body'];
+        // fragment only — no <html>/header chrome
+        $this->assertStringContainsString('id="class-people-section"', $html);
+        $this->assertStringNotContainsString('<!DOCTYPE', $html);
+        // the added facilitator and a fresh picker are present
+        $this->assertStringContainsString('Test User 2', $html);
+        $this->assertStringContainsString('<select name="facilitator_person"', $html);
+
+        // and it actually persisted
+        $row = $this->db->query("SELECT person_id FROM classes_people WHERE class_id = 'CLASS001' AND role = 'Facilitator'")->fetch();
+        $this->assertSame(2, (int)$row['person_id']);
+    }
+
     public function testClassesViewsRenderMultiDayClassAcrossAllDays(): void
     {
         $monday = new \DateTimeImmutable('monday this week');

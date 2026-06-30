@@ -193,24 +193,28 @@ function deleteCourseLink(PDO $db, int $linkId, string $userId): array
 /**
  * @return array{message: string, type: string}
  */
-function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string $role): array
+function addCourseTeamMember(PDO $db, int|string $courseId, string $person, string $role): array
 {
-    $idir = trim($idir);
+    // $person is a people.id (from the picker) or a legacy idir (no-JS fallback);
+    // resolvePersonId() (includes/people_picker_service.php) accepts either. (#108)
     $role = sanitizeText($role);
-    if (!$idir || !$role) {
-        return ['message' => '', 'type' => ''];
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null) {
+        // Non-empty but unresolved = bad token; empty = nothing submitted (no-op).
+        return trim($person) !== ''
+            ? ['message' => 'Person not found.', 'type' => 'danger']
+            : ['message' => '', 'type' => ''];
     }
-    $personCheck = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-    $personCheck->execute([$idir]);
-    $personPkValue = $personCheck->fetchColumn();
-    if ($personPkValue !== false) {
-        $stmt = $db->prepare(
-            "INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))"
-        );
-        $stmt->execute([$courseId, (int)$personPkValue, $role]);
-        return ['message' => $role . ' added.', 'type' => 'success'];
+    if (!$role) {
+        // A person was chosen without a role — surface it rather than no-op silently
+        // (e.g. a crafted POST that bypassed the form's required role select). (#108)
+        return ['message' => 'Select a role for the team member.', 'type' => 'warning'];
     }
-    return ['message' => 'Person not found.', 'type' => 'danger'];
+    $stmt = $db->prepare(
+        "INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))"
+    );
+    $stmt->execute([$courseId, $personId, $role]);
+    return ['message' => $role . ' added.', 'type' => 'success'];
 }
 
 /**
@@ -219,22 +223,22 @@ function addCourseTeamMember(PDO $db, int|string $courseId, string $idir, string
  *
  * @return array{message: string, type: string}
  */
-function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, string $role, string $date): array
+function retireCourseTeamMember(PDO $db, int|string $courseId, string $person, string $role, string $date): array
 {
-    $idir = trim($idir);
     $role = trim($role);
     $date = trim($date);
-    if (!$idir || !$role) {
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null || !$role) {
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = datetime('now', 'localtime')
         WHERE course_id = ?
-          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+          AND person_id = ?
           AND role = ? AND date = ? AND ended_at IS NULL
     ");
-    $stmt->execute([$courseId, $idir, $role, $date]);
+    $stmt->execute([$courseId, $personId, $role, $date]);
     if ($stmt->rowCount() > 0) {
         return ['message' => 'Team member retired.', 'type' => 'success'];
     }
@@ -246,22 +250,22 @@ function retireCourseTeamMember(PDO $db, int|string $courseId, string $idir, str
  *
  * @return array{message: string, type: string}
  */
-function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, string $role, string $date): array
+function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $person, string $role, string $date): array
 {
-    $idir = trim($idir);
     $role = trim($role);
     $date = trim($date);
-    if (!$idir || !$role) {
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null || !$role) {
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = NULL
         WHERE course_id = ?
-          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+          AND person_id = ?
           AND role = ? AND date = ?
     ");
-    $stmt->execute([$courseId, $idir, $role, $date]);
+    $stmt->execute([$courseId, $personId, $role, $date]);
     if ($stmt->rowCount() > 0) {
         return ['message' => 'Team member reinstated.', 'type' => 'success'];
     }
@@ -276,21 +280,21 @@ function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $idir, 
  *
  * @return array{message: string, type: string}
  */
-function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $idir, string $role, string $date): array
+function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $person, string $role, string $date): array
 {
-    $idir = trim($idir);
     $role = trim($role);
     $date = trim($date);
-    if (!$idir || !$role) {
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null || !$role) {
         return ['message' => '', 'type' => ''];
     }
     $stmt = $db->prepare("
         DELETE FROM courses_people
         WHERE course_id = ?
-          AND person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+          AND person_id = ?
           AND role = ? AND date = ?
     ");
-    $stmt->execute([$courseId, $idir, $role, $date]);
+    $stmt->execute([$courseId, $personId, $role, $date]);
     return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];
 }
 

@@ -11,35 +11,41 @@
 /**
  * Replace the set of facilitators on a class.
  *
- * Accepts whitespace/comma-separated IDIRs (matching the legacy text-column
- * format). Looks each up case-insensitively against people.IDIR, hard-deletes
- * the existing 'Facilitator' rows for the class, and inserts new ones. Unknown
- * IDIRs are silently skipped — the prior text column accepted free-text so we
- * preserve that tolerance.
+ * Accepts either an array of tokens (the people-picker submits a people.id per
+ * facilitating[] row) or a whitespace/comma-separated string (legacy free-text /
+ * the claim path). Each token is resolved via resolvePersonId() — a people.id or
+ * a legacy idir — then the existing 'Facilitator' rows are hard-deleted and the
+ * resolved people re-inserted (deduped). Unknown/blank tokens are silently
+ * skipped — the prior text column accepted free-text so we preserve that. (#108)
+ *
+ * @param string|list<string|int> $facilitators
  */
-function setClassFacilitators(PDO $db, string $classId, string $facilitatorsText): void
+function setClassFacilitators(PDO $db, string $classId, string|array $facilitators): void
 {
-    $idirs = array_values(array_filter(array_map(
-        'trim',
-        preg_split('/[\s,]+/', trim($facilitatorsText)) ?: []
-    ), fn($s) => $s !== ''));
+    $tokens = is_array($facilitators)
+        ? $facilitators
+        : (preg_split('/[\s,]+/', trim($facilitators)) ?: []);
+    $tokens = array_values(array_filter(
+        array_map('trim', array_map('strval', $tokens)),
+        fn($s) => $s !== ''
+    ));
 
     $db->prepare("DELETE FROM classes_people WHERE class_id = ? AND role = 'Facilitator'")
        ->execute([$classId]);
 
-    if (empty($idirs)) {
+    if (empty($tokens)) {
         return;
     }
 
-    $lookup = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
     $insert = $db->prepare(
         "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
     );
-    foreach ($idirs as $idir) {
-        $lookup->execute([$idir]);
-        $personId = $lookup->fetchColumn();
-        if ($personId !== false) {
-            $insert->execute([$classId, (int)$personId]);
+    $seen = [];
+    foreach ($tokens as $token) {
+        $personId = resolvePersonId($db, $token);
+        if ($personId !== null && !isset($seen[$personId])) {
+            $seen[$personId] = true;
+            $insert->execute([$classId, $personId]);
         }
     }
 }
@@ -173,20 +179,19 @@ function deleteClassNote(PDO $db, string $classId, string $noteId): array
  *
  * @return array{message: string, type: string}
  */
-function updateClassIdirList(PDO $db, string $classId, string $field, string $idir, string $mode): array
+function updateClassIdirList(PDO $db, string $classId, string $field, string $person, string $mode): array
 {
-    $idir = trim($idir);
-    if (!$idir || !in_array($field, ['Facilitating', 'Assigned'], true)) {
+    // $person is a people.id (from the picker) or a legacy idir (no-JS fallback);
+    // resolvePersonId() (includes/people_picker_service.php) accepts either. (#108)
+    $person = trim($person);
+    if (!$person || !in_array($field, ['Facilitating', 'Assigned'], true)) {
         return ['message' => '', 'type' => ''];
     }
 
-    $personStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-    $personStmt->execute([$idir]);
-    $personId = $personStmt->fetchColumn();
-    if ($personId === false) {
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null) {
         return ['message' => 'Person not found.', 'type' => 'danger'];
     }
-    $personId = (int)$personId;
 
     if ($field === 'Facilitating') {
         if ($mode === 'add') {

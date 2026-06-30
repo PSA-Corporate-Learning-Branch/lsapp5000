@@ -393,10 +393,11 @@ function cmRecentChangeRequests(PDO $db, int $limit = 10): array
 {
     $stmt = $db->prepare(
         "SELECT cc.changeid, cc.courseid, cc.category, cc.scope, cc.progress,
-                cc.approval_status, cc.urgent, cc.assign_to, cc.date_created, cc.date_modified,
+                cc.approval_status, cc.urgent, assignee.name AS assign_to, cc.date_created, cc.date_modified,
                 c.course_name
          FROM courses_changes cc
          LEFT JOIN courses c ON c.course_id = cc.courseid
+         LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
          WHERE cc.progress <> 'Closed'
          ORDER BY cc.urgent DESC, cc.date_modified DESC
          LIMIT :limit"
@@ -415,9 +416,10 @@ function cmRecentChangeRequests(PDO $db, int $limit = 10): array
 function cmChangeRequestsByAssignee(PDO $db): array
 {
     $rows = $db->query(
-        "SELECT COALESCE(NULLIF(TRIM(assign_to), ''), '(unassigned)') AS assignee, COUNT(*) AS n
-         FROM courses_changes
-         WHERE progress <> 'Closed'
+        "SELECT COALESCE(p.name, '(unassigned)') AS assignee, COUNT(*) AS n
+         FROM courses_changes cc
+         LEFT JOIN people p ON p.id = cc.assign_to_id
+         WHERE cc.progress <> 'Closed'
          GROUP BY assignee
          ORDER BY n DESC, assignee COLLATE NOCASE"
     )->fetchAll(PDO::FETCH_ASSOC);

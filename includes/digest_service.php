@@ -42,6 +42,7 @@ function findActivePersonByEmail(PDO $db, string $email): ?array
         FROM people
         WHERE email = ?
           AND status = 'Active'
+          AND is_external = 0
         LIMIT 2
     ");
     $stmt->execute([$email]);

@@ -221,6 +221,9 @@ $page_title = 'LST Dashboard';
 if (!$isHtmxRequest) {
     require_once 'includes/header.php';
 }
+if (!$isHtmxRequest) {
+    require_once 'includes/header.php';
+}
 ?>
 
 <div id="dashboard-content" class="container-fluid">

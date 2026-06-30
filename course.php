@@ -69,7 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
             break;
         case 'add_team_member':
-            $result = addCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '');
+            // The people picker submits member_person = a people.id (or a legacy
+            // idir); addCourseTeamMember() resolves either via resolvePersonId(). (#108)
+            $result = addCourseTeamMember($db, $courseId, $_POST['member_person'] ?? '', $_POST['member_role'] ?? '');
             break;
         case 'retire_team_member':
             $result = retireCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
@@ -293,7 +295,7 @@ $classes = $allCourseClasses; // backward compat
 // Get active change requests
 $activeChangesStmt = $db->prepare("
     SELECT changeid, category, description, scope, urgent, progress,
-           date_created, assign_to
+           date_created
     FROM courses_changes
     WHERE courseid = :courseId AND progress != 'Closed'
     ORDER BY urgent DESC, date_created DESC
@@ -304,7 +306,7 @@ $activeChanges = $activeChangesStmt->fetchAll();
 // Get completed change requests
 $completedChangesStmt = $db->prepare("
     SELECT changeid, category, description, scope, urgent, progress,
-           date_created, date_modified, assign_to
+           date_created, date_modified
     FROM courses_changes
     WHERE courseid = :courseId AND progress = 'Closed'
     ORDER BY date_modified DESC
@@ -753,6 +755,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Course Team -->
             <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
                 ob_end_clean();
+                // Announce the change to assistive tech (the swap doesn't move focus).
+                htmxAnnounce($noteMessage ?: 'Course team updated.');
             } ?>
             <?php
             $isExternalPartner = $course['partner_name'] && $course['partner_name'] !== 'PSA Corporate Learning Branch';
@@ -1005,30 +1009,29 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <details class="mb-3">
                 <summary class="btn btn-sm btn-outline-success w-100">Add team member</summary>
                 <div class="p-2 mt-2 border rounded">
+                    <!-- The <people-picker> auto-submits this form on selection;
+                         hx-post makes that a partial swap of #course-team-section.
+                         Falls back to a normal submit + reload with no JS. -->
                     <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
                           hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_team_member">
                         <div class="mb-2">
-                            <input type="text" name="member_idir" class="form-control form-control-sm" placeholder="IDIR" required
-                                   aria-label="New team member IDIR" list="people-list">
-                            <datalist id="people-list">
-                                <?php
-                                $pplList = $db->query("SELECT idir, name FROM people WHERE status = 'Active' ORDER BY name")->fetchAll();
-                                foreach ($pplList as $p) : ?>
-                                    <option value="<?= htmlspecialchars($p['idir']) ?>"><?= htmlspecialchars($p['name']) ?></option>
-                                <?php endforeach; ?>
-                            </datalist>
-                        </div>
-                        <div class="mb-2">
-                            <select name="member_role" class="form-select form-select-sm" required aria-label="New team member role">
+                            <label class="form-label" for="member_role">Role <span class="text-danger" aria-hidden="true">*</span></label>
+                            <select name="member_role" id="member_role" class="form-select form-select-sm" required aria-label="New team member role">
                                 <option value="">Select role...</option>
                                 <?php foreach ($predefinedRoles as $r) : ?>
                                     <option value="<?= htmlspecialchars($r['name']) ?>"><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-sm btn-success w-100">Add</button>
+                        <?= peoplePickerField($db, [
+                            'name' => 'member_person',
+                            'scope' => 'active',
+                            'label' => 'Pick a person to add',
+                            'placeholder' => 'Type a name or IDIR…',
+                            'required' => true,
+                        ]) ?>
                     </form>
                 </div>
             </details>

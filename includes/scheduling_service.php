@@ -832,11 +832,19 @@ function removeFacilitatorFromSeries(
     string $idir,
     string $role
 ): array {
+    // Resolve the token (a people.id or a legacy idir) to a person_id. The IDIR
+    // column was dropped in #78 — assignments key on person_id, like the sibling
+    // assignFacilitator()/removeFacilitator(). (#108)
+    $personId = resolvePersonId($db, $idir);
+    if ($personId === null) {
+        return ['message' => 'Person not found.', 'type' => 'danger', 'count' => 0];
+    }
+
     $db->prepare(
         "DELETE FROM scheduling_assignments"
-        . " WHERE IDIR = ? AND role = ? AND scheduling_class_id IN"
+        . " WHERE person_id = ? AND role = ? AND scheduling_class_id IN"
         . " (SELECT id FROM scheduling_classes WHERE series_id = ?)"
-    )->execute([$idir, $role, $seriesId]);
+    )->execute([$personId, $role, $seriesId]);
 
     return ['message' => 'Removed from series.', 'type' => 'success', 'count' => 0];
 }
@@ -927,10 +935,9 @@ function assignFacilitator(
         $techHours = null;
     }
 
-    $personPk = $db->prepare("SELECT id FROM people WHERE idir = :idir COLLATE NOCASE");
-    $personPk->execute([':idir' => $idir]);
-    $personPkValue = $personPk->fetchColumn();
-    if ($personPkValue === false) {
+    // Accept the people-picker's people.id or a legacy idir. (#108)
+    $personPkValue = resolvePersonId($db, $idir);
+    if ($personPkValue === null) {
         return ['message' => 'Person not found.', 'type' => 'danger'];
     }
 
@@ -940,7 +947,7 @@ function assignFacilitator(
             . " (scheduling_class_id, person_id, role, tech_type, tech_hours, assigned_by)"
             . " VALUES (?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$classId, (int)$personPkValue, $role, $techType, $techHours, $assignedBy]);
+        $stmt->execute([$classId, $personPkValue, $role, $techType, $techHours, $assignedBy]);
         return ['message' => 'Facilitator assigned.', 'type' => 'success'];
     } catch (\PDOException $e) {
         if (str_contains($e->getMessage(), 'UNIQUE constraint')) {
