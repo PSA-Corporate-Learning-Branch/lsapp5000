@@ -131,16 +131,21 @@ function searchAssignablePeople(
 }
 
 /**
- * Find (by email) or create a shell people row for an external assignee.
+ * Find (by email) an existing person — internal or external — or create a shell
+ * people row for an external assignee.
  *
  * External people get a real people.id so they reuse every person_id junction
- * and display path. They are keyed by email so repeated assignments of the same
- * person reuse one row. The synthetic idir is deterministic
- * (`ext-<sha1(email)[0:10]>`), with a numeric suffix on the rare collision.
+ * and display path. The lookup is by email (case-insensitive) across ALL people:
+ * the external box is meant for people not in the directory, but if the entered
+ * email already belongs to someone (e.g. an inactive staffer who is not offered
+ * in the picker) we must reuse their people.id rather than mint a duplicate shell
+ * — people.email has no UNIQUE constraint to catch it. Only when no person has
+ * the email is a new shell created, with a deterministic synthetic idir
+ * (`ext-<sha1(email)[0:10]>`), and a numeric suffix on the rare idir collision.
  *
  * @param string $assignedBy idir of the actor, for context (audit attribution is
  *                           handled by the people insert trigger via audit_actor()).
- * @return int people.id of the existing or newly-created shell row.
+ * @return int people.id of the existing person or newly-created shell row.
  * @throws InvalidArgumentException when name is empty or email is invalid.
  */
 function findOrCreateExternalPerson(PDO $db, string $name, string $email, string $assignedBy): int
@@ -154,7 +159,12 @@ function findOrCreateExternalPerson(PDO $db, string $name, string $email, string
         throw new InvalidArgumentException('A valid external person email is required.');
     }
 
-    $existing = $db->prepare("SELECT id FROM people WHERE email = ? COLLATE NOCASE AND is_external = 1");
+    // Reuse any existing person with this email (internal or external). Prefer an
+    // internal row (is_external = 0 sorts first) over a shell on the rare chance
+    // both share an email, so we never fragment a real directory identity.
+    $existing = $db->prepare(
+        "SELECT id FROM people WHERE email = ? COLLATE NOCASE ORDER BY is_external, id LIMIT 1"
+    );
     $existing->execute([$email]);
     $found = $existing->fetchColumn();
     if ($found !== false) {

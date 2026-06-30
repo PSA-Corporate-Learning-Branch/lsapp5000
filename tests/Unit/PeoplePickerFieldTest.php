@@ -118,6 +118,27 @@ class PeoplePickerFieldTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<option value="1"[^>]*\sselected/', $html);
     }
 
+    public function testSelectedKeepsOutOfScopePersonInList(): void
+    {
+        // The current assignee on an edit form may fall OUTSIDE the picker scope —
+        // e.g. they went Inactive after being assigned. The out-of-scope branch
+        // must fetch and prepend them so the <select> still shows and pre-selects
+        // them; otherwise opening the edit form silently drops the assignee on save.
+        // (#108 review gap — the array_unshift branch was previously untested.)
+        $this->db->exec("INSERT INTO people (idir, name, status) VALUES ('gonequiet', 'Gone Quiet', 'Inactive')");
+        $inactiveId = (int)$this->db->query("SELECT id FROM people WHERE idir = 'gonequiet'")->fetchColumn();
+
+        // Sanity: with no selection, an Inactive person is not in the active scope.
+        $plain = peoplePickerField($this->db, ['name' => 'assign_to', 'scope' => 'active']);
+        $this->assertStringNotContainsString('Gone Quiet', $plain);
+
+        // With selected=<their id>, they must appear AND be the selected option —
+        // 'Gone Quiet' can only be present via the out-of-scope fetch+prepend.
+        $html = peoplePickerField($this->db, ['name' => 'assign_to', 'scope' => 'active', 'selected' => $inactiveId]);
+        $this->assertStringContainsString('Gone Quiet', $html);
+        $this->assertMatchesRegularExpression('/<option value="' . $inactiveId . '"[^>]*\sselected/', $html);
+    }
+
     public function testDefaultModeKeepsAutoSubmitAndButton(): void
     {
         // The course.php/class.php add-and-swap pattern is unchanged by the new opts.

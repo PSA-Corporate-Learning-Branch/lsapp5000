@@ -156,6 +156,31 @@ class PeoplePickerServiceTest extends TestCase
         $this->assertSame(1, $count);
     }
 
+    public function testReusesExistingInternalPersonByEmailInsteadOfDuplicating(): void
+    {
+        // An existing directory person (is_external = 0) — here Inactive, so they
+        // are NOT offered in the active-scope picker. Typing their email into the
+        // external box must reuse their row, not mint a duplicate shell: people.email
+        // has no UNIQUE backstop, so a second row would silently fragment their
+        // identity across every person_id assignment. (#108 review finding.)
+        $this->db->exec("INSERT INTO people (idir, name, email, status) VALUES ('quietstaff', 'Quiet Staff', 'quiet.staff@gov.bc.ca', 'Inactive')");
+        $internalId = (int)$this->db->query("SELECT id FROM people WHERE idir = 'quietstaff'")->fetchColumn();
+
+        // Mixed case on the typed email also locks the COLLATE NOCASE match.
+        $resultId = findOrCreateExternalPerson($this->db, 'Quiet Staff Typed', 'Quiet.Staff@GOV.bc.ca', 'TEST002');
+
+        $this->assertSame($internalId, $resultId, 'must reuse the existing internal person, not duplicate');
+        $emailCount = (int)$this->db->query("SELECT COUNT(*) FROM people WHERE email = 'quiet.staff@gov.bc.ca' COLLATE NOCASE")->fetchColumn();
+        $this->assertSame(1, $emailCount, 'no duplicate row for the same email');
+        $extCount = (int)$this->db->query("SELECT COUNT(*) FROM people WHERE is_external = 1")->fetchColumn();
+        $this->assertSame(0, $extCount, 'must not mint an external shell for an existing directory person');
+
+        // The reused row must be left untouched (not renamed, not flipped external).
+        $reused = $this->db->query("SELECT name, is_external FROM people WHERE id = $internalId")->fetch();
+        $this->assertSame('Quiet Staff', $reused['name'], 'existing person name preserved');
+        $this->assertSame(0, (int)$reused['is_external']);
+    }
+
     public function testCreateExternalDisambiguatesIdirCollision(): void
     {
         // Pre-occupy the deterministic idir that would be generated for this email.
