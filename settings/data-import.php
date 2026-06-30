@@ -19,9 +19,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $script = dirname(__DIR__) . '/tools/import_csv_data.php';
     $skipPeople = !empty($_POST['skip_people']);
+    $skipFunctions = !empty($_POST['skip_functions']);
     $cmd = escapeshellarg(PHP_CLI) . ' ' . escapeshellarg($script) . ' --live-legacy';
     if ($skipPeople) {
         $cmd .= ' --skip-people';
+    }
+    if ($skipFunctions) {
+        $cmd .= ' --skip-functions';
     }
     $cmd .= ' 2>&1';
     exec($cmd, $lines, $exitCode);
@@ -110,16 +114,23 @@ $base = APP_BASE_PATH;
                     <div class="card-body">
                         <h2 class="h5 card-title text-warning-emphasis">Run Import</h2>
                         <p class="text-body-secondary">
-                            This will <strong>delete and re-import</strong> all legacy-sourced tables (people, venues, courses, classes, partners, etc.)
+                            This will <strong>delete and re-import</strong> legacy-sourced tables (venues, courses, classes, partners, etc.)
                             from the live production legacy app. Preserved tables (settings, emails, schedules, leave, etc.) are not touched.
+                            Use the options below to also preserve tables that are now maintained on this side.
                         </p>
                         <?php if ($legacyAvailable) : ?>
                             <form method="post">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                <div class="form-check mb-3">
-                                    <input class="form-check-input" type="checkbox" name="skip_people" value="1" id="skip_people">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="skip_people" value="1" id="skip_people" checked>
                                     <label class="form-check-label" for="skip_people">
                                         <strong>Skip the people table</strong> &mdash; preserve existing people records (keeps daily demographic-audit profile updates and role levels). Everything else is still re-imported.
+                                    </label>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="skip_functions" value="1" id="skip_functions" checked>
+                                    <label class="form-check-label" for="skip_functions">
+                                        <strong>Skip the functional map</strong> &mdash; preserve <code>functions</code>, <code>functions_people</code>, and <code>functions_teams</code>. This data no longer changes in legacy production and is curated here, so re-importing would wipe local additions.
                                     </label>
                                 </div>
                                 <button type="submit" class="btn btn-warning">
