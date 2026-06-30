@@ -16,23 +16,27 @@
  * @param array $class Class record with DeliveryMethod, WebinarLink, and either snake_case venues fields (venue_name, city) from a JOIN or the classes snapshot columns (VenueName, VenueCity)
  * @return string Display-ready location string
  */
-/**
- * Short display name: first name + last initial.
- * e.g., "Allan Haggett" → "Allan H.", "Barb Quelch" → "Barb Q."
+
+ /**
+ * Build a standardized person array from an associative array created by
+ * database query where the fields are aliased/prefixed (eg assignee_name,
+ * assignee_idir). This then allows the result to be passed to functions
+ * that expect the people table columns as the keys.
  *
- * @param array $person Person record (uses displayName() then truncates)
- * @return string
+ * @param array<string>     $person    A fetched row containing prefixed person columns
+ * @param string            $prefix The alias prefix used in the SELECT (e.g. 'assignee_')
+ * @return array<string>            Person array with the expected keys/column names
  */
-function shortName(array $person): string
+function personFromPrefix(array $person, string $prefix): array
 {
-    $full = displayName($person);
-    $parts = explode(' ', $full);
-    if (count($parts) < 2) {
-        return $full;
-    }
-    $last = array_pop($parts);
-    return implode(' ', $parts) . ' ' . mb_substr($last, 0, 1) . '.';
+    return [
+        'name'           => $person[$prefix . 'name'] ?? '',
+        'preferred_name' => $person[$prefix . 'preferred_name'] ?? '',
+        'last_name'      => $person[$prefix . 'last_name'] ?? '',
+        'idir'           => $person[$prefix . 'idir'] ?? ''
+    ];
 }
+
 
 function classLocation(array $class): string
 {

@@ -416,14 +416,19 @@ function getAuthStatus()
  * If preferred_name is set, uses it as the first name combined with last_name.
  * Otherwise falls back to Name.
  *
- * @param array $person A person record
- * @return string The name to display
+ * Takes optional additional parameter for shortened name.
+ *
+ * @param array<string> $person A person record
+ * @param string        $format default 'full' name or 'short' if provided (Eg. Jane D)
+ * @return string       The name to display
  */
-function displayName(array $person): string
+function displayName(array $person, string $format = 'full'): string
 {
     $preferred = $person['preferred_name'] ?? '';
     $lastName = $person['last_name'] ?? '';
     $fullName = $person['name'] ?? '';
+
+    $name = $fullName;
 
     // If last_name isn't populated, extract it from the full name
     if (!$lastName && $fullName && str_contains($fullName, ' ')) {
@@ -432,10 +437,19 @@ function displayName(array $person): string
     }
 
     if ($preferred && $lastName) {
-        return $preferred . ' ' . $lastName;
+        $name = $preferred . ' ' . $lastName;
     }
 
-    return $fullName ?: $person['idir'] ?? '';
+    if ($format === 'short') {
+        $parts = explode(' ', $name);
+        if (count($parts) < 2) {
+            return $name;
+        }
+        $last = array_pop($parts);
+        return implode(' ', $parts) . ' ' . mb_substr($last, 0, 1);
+    }
+
+    return $name ?: $person['idir'] ?? '';
 }
 
 
