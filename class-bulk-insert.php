@@ -368,27 +368,71 @@ include 'includes/header.php';
         Without JS the form submits one class; user is redirected back to add more.
     -->
     <script>
-    // Add Class — clone the pristine template row with a fresh unique key, so each
-    // date's facilitators (Facilitating[key][]) stay grouped and a removed middle
-    // row never shifts facilitators onto the wrong class. The cloned <people-multi>
-    // / <people-picker> custom elements enhance themselves when inserted.
+    // Add Class — duplicate the LAST date row (its values + facilitators) into a
+    // fresh, correctly-keyed row. We build from the pristine template (so the new
+    // row's ids and Facilitating[key][] are uniquely keyed and the custom elements
+    // enhance cleanly on insert), then copy the last row's values across — rather
+    // than cloning the enhanced row, which would copy dead (listener-less) picker
+    // DOM and the wrong key.
     const button = document.getElementById('clone');
     const datecontainer = document.getElementById('datecontainer');
     const rowTemplate = document.getElementById('classdate-template');
     let rowCounter = 1; // the first server-rendered row is key "1"
 
+    // Plain per-row fields (each posts name="X[]"); copied by name from last row.
+    const ROW_FIELDS = ['Dedicated[]', 'StartDate[]', 'StartTime[]', 'EndTime[]',
+        'MinEnroll[]', 'MaxEnroll[]', 'WebinarLink[]', 'VenueCity[]', 'RequestNotes[]'];
+
     button.addEventListener('click', () => {
         rowCounter += 1;
         const key = String(rowCounter);
+        const lastRow = datecontainer.lastElementChild;
+
         const wrapper = document.createElement('div');
         wrapper.innerHTML = rowTemplate.innerHTML.replace(/__ROW__/g, key).trim();
         const row = wrapper.firstElementChild;
-        datecontainer.appendChild(row);
 
+        if (lastRow) {
+            ROW_FIELDS.forEach(name => {
+                const src = lastRow.querySelector('[name="' + name + '"]');
+                const dst = row.querySelector('[name="' + name + '"]');
+                if (!src || !dst) { return; }
+                if (src.type === 'checkbox') { dst.checked = src.checked; } else { dst.value = src.value; }
+            });
+            copyFacilitators(lastRow, row);
+        }
+
+        datecontainer.appendChild(row);
         toggleDedicated(key);
         enableTooltips();
         addCloseButton(key);
     });
+
+    // Carry the last row's chosen facilitators into the fresh row: one pre-selected
+    // picker row per facilitator (the native <select> holds the people.id, which the
+    // <people-picker> reflects into its combobox when it enhances on insert).
+    function copyFacilitators(lastRow, row) {
+        const pm = row.querySelector('people-multi');
+        if (!pm) { return; }
+        const pmRows = pm.querySelector('.pm-rows');
+        const pmTemplate = pm.querySelector('template.pm-template');
+        if (!pmRows || !pmTemplate) { return; }
+
+        const ids = [...lastRow.querySelectorAll('people-multi .pm-row select')]
+            .map(sel => sel.value).filter(Boolean);
+        const seed = ids.length ? ids : ['']; // always keep at least one (blank) row
+
+        pmRows.innerHTML = '';
+        seed.forEach((id, i) => {
+            const frag = pmTemplate.content.cloneNode(true);
+            const sel = frag.querySelector('select');
+            if (sel) { sel.value = id; }
+            // keep element ids unique within the new row
+            frag.querySelectorAll('[id]').forEach(el => { el.id = el.id + '-c' + i; });
+            frag.querySelectorAll('label[for]').forEach(l => { l.htmlFor = l.htmlFor + '-c' + i; });
+            pmRows.appendChild(frag);
+        });
+    }
 
     // Add close button (only for cloned rows, not the first)
     function addCloseButton(count) {
