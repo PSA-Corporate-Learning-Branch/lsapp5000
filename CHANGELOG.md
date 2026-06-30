@@ -18,9 +18,9 @@ history and closed PRs.
   The class editor's "Facilitating" list, the "Add class" facilitators (which still
   default to the course team and refresh when you change the course), and the
   bulk class-date creator now use repeating type-a-name picker rows instead of the
-  old IDIR autocomplete with badges. For the bulk creator, one facilitators list now
-  applies to every date in the batch (set per-date differences afterward in the class
-  editor). Each picker accepts a name pick and still tolerates a legacy IDIR.
+  old IDIR autocomplete with badges. The bulk creator keeps per-date facilitators —
+  each class date you add has its own facilitators list. Each picker accepts a name
+  pick and still tolerates a legacy IDIR.
 - **People-picker rollout: more places to assign staff now use the searchable
   picker.** Assigning a facilitator, tech-support person, or onboarding helper on a
   tentative scheduled class — or a whole series — now uses the type-a-name picker
