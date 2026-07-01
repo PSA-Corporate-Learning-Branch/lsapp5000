@@ -173,29 +173,50 @@ include __DIR__ . '/../includes/header.php';
                 </a>
             </div>
 
-            <?php if ($lastScan) : ?>
+            <?php if ($lastScan) :
+                // The scan runs resumably across many invocations: totals
+                // (total_files/size) are only written at finalize, so for an
+                // in-progress run show live progress (files_scanned + the
+                // add/update/remove tallies) instead of the misleading 0s.
+                $lsCompleted = $lastScan['status'] === 'completed';
+                $lsScanned   = (int)($lastScan['files_scanned'] ?? 0);
+                $lsPhase     = $lastScan['phase'] ?? null;
+            ?>
             <h2 class="h6 mb-3">Last Scan</h2>
             <ul class="list-unstyled small text-body-secondary mb-4">
                 <li class="mb-1">
-                    <span class="badge bg-<?= $lastScan['status'] === 'completed' ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($lastScan['status']) ?></span>
+                    <span class="badge bg-<?= $lsCompleted ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($lastScan['status']) ?></span>
+                    <?php if (!$lsCompleted && $lsPhase) : ?><span class="text-body-secondary">(<?= htmlspecialchars($lsPhase) ?>)</span><?php endif; ?>
                     <?= date('M j, Y g:i A', strtotime($lastScan['started_at'])) ?>
                 </li>
                 <li class="mb-1">Type: <?= htmlspecialchars($lastScan['scan_type']) ?></li>
+                <?php if ($lsCompleted) : ?>
                 <li class="mb-1">Files: <?= number_format($lastScan['total_files']) ?></li>
                 <li>Size: <?= formatSizeHuman($lastScan['total_size_bytes']) ?></li>
+                <?php else : ?>
+                <li class="mb-1">Scanned so far: <?= number_format($lsScanned) ?></li>
+                <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
+                <li>+<?= (int)$lastScan['files_added'] ?> / ~<?= (int)$lastScan['files_updated'] ?> / -<?= (int)$lastScan['files_removed'] ?></li>
+                <?php endif; ?>
+                <?php endif; ?>
             </ul>
             <?php endif; ?>
 
             <?php if (!empty($scanHistory) && count($scanHistory) > 1) : ?>
             <h2 class="h6 mb-3">Scan History</h2>
             <ul class="list-unstyled small">
-                <?php foreach ($scanHistory as $run) : ?>
+                <?php foreach ($scanHistory as $run) :
+                    $runCompleted = $run['status'] === 'completed';
+                    // For an in-progress run, total_files is still 0 — show the
+                    // number scanned so far instead.
+                    $runCount = $runCompleted ? (int)$run['total_files'] : (int)($run['files_scanned'] ?? 0);
+                ?>
                 <li class="mb-2 text-body-secondary">
-                    <span class="badge bg-<?= $run['status'] === 'completed' ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($run['status']) ?></span>
+                    <span class="badge bg-<?= $runCompleted ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($run['status']) ?></span>
                     <?= date('M j g:i A', strtotime($run['started_at'])) ?>
-                    <br><span class="ms-4"><?= number_format($run['total_files']) ?> files, <?= formatSizeHuman($run['total_size_bytes']) ?></span>
+                    <br><span class="ms-4"><?= number_format($runCount) ?> <?= $runCompleted ? 'files, ' . formatSizeHuman($run['total_size_bytes']) : 'scanned' ?></span>
                     <?php if ($run['files_added'] || $run['files_updated'] || $run['files_removed']) : ?>
-                    <br><span class="ms-4">+<?= $run['files_added'] ?> / ~<?= $run['files_updated'] ?> / -<?= $run['files_removed'] ?></span>
+                    <br><span class="ms-4">+<?= (int)$run['files_added'] ?> / ~<?= (int)$run['files_updated'] ?> / -<?= (int)$run['files_removed'] ?></span>
                     <?php endif; ?>
                 </li>
                 <?php endforeach; ?>
