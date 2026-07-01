@@ -14,10 +14,10 @@ enforceCliOnly();
  *     - idx_files_source_scan supporting index for orphan removal
  *
  *   Main DB (scheduled_tasks):
- *     - content_folder_scan cadence flipped from the once-daily default
- *       (0 2 star star star) to hourly (0 star star star star) so the scan is
- *       re-invoked and resumes across invocations. A customized schedule is
- *       left untouched.
+ *     - content_folder_scan cadence set to a five-minute cadence (from the
+ *       once-daily default or an interim hourly value) so the scan is re-invoked
+ *       frequently and the daily pass finishes promptly. A customized schedule
+ *       is left untouched.
  *
  * Safe to run multiple times.
  *
@@ -58,18 +58,20 @@ echo "  - idx_files_source_scan ........................ ensured\n";
 
 // ----- Scheduler cadence (main DB) -----
 echo "\nMain DB (scheduled_tasks):\n";
+$target = '*/5 * * * *';
+$known  = ['0 2 * * *', '0 * * * *']; // the original once-daily default and the interim hourly value
 $row = $db->query("SELECT schedule FROM scheduled_tasks WHERE key = 'content_folder_scan'")->fetch(PDO::FETCH_ASSOC);
 if ($row === false) {
     echo "  - content_folder_scan task not found — skipping cadence update.\n";
-} elseif ($row['schedule'] === '0 * * * *') {
-    echo "  - cadence already hourly ('0 * * * *').\n";
-} elseif ($row['schedule'] !== '0 2 * * *') {
+} elseif ($row['schedule'] === $target) {
+    echo "  - cadence already '{$target}'.\n";
+} elseif (!in_array($row['schedule'], $known, true)) {
     echo "  - cadence is a custom value ('{$row['schedule']}') — left untouched.\n";
-    echo "    To enable resumption, set it to a recurring cadence (e.g. '0 * * * *') in /settings/scheduler.php.\n";
+    echo "    To enable prompt resumption, set it to a frequent cadence (e.g. '{$target}') in /settings/scheduler.php.\n";
 } else {
-    $db->prepare("UPDATE scheduled_tasks SET schedule = '0 * * * *' WHERE key = 'content_folder_scan' AND schedule = '0 2 * * *'")
-       ->execute();
-    echo "  - cadence flipped '0 2 * * *' -> hourly '0 * * * *'.\n";
+    $stmt = $db->prepare("UPDATE scheduled_tasks SET schedule = ? WHERE key = 'content_folder_scan' AND schedule IN ('0 2 * * *', '0 * * * *')");
+    $stmt->execute([$target]);
+    echo "  - cadence set to '{$target}' (was '{$row['schedule']}').\n";
 }
 
 echo "\nDone.\n";

@@ -150,7 +150,7 @@ define('CONTENT_INVENTORY_TRASH_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/
 
 ### 5. Set up the scanner (unified task scheduler)
 
-The scanner is registered as the `content_folder_scan` task and runs hourly (`0 * * * *`). It does **not** need a dedicated cron/Task Scheduler entry when the unified scheduler is running. If you must run it directly:
+The scanner is registered as the `content_folder_scan` task and runs every 5 minutes (`*/5 * * * *`). It does **not** need a dedicated cron/Task Scheduler entry when the unified scheduler is running. If you must run it directly:
 
 ```
 php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1
