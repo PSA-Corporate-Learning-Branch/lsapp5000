@@ -499,6 +499,27 @@ class ContentScanServiceTest extends TestCase
         $this->assertStringContainsString('orphan removal skipped', (string)$this->db->query("SELECT error_message FROM scan_runs WHERE id = $runId")->fetchColumn());
     }
 
+    public function testCompletedRunTotalsAreScopedToItsSource(): void
+    {
+        // Two files on disk, scanned as 'learning'.
+        $this->makeFile('a.txt');
+        $this->makeFile('b.txt');
+        // Pre-existing rows for ANOTHER source that must NOT inflate this run's totals.
+        $this->db->exec("INSERT INTO files (full_path, directory, name, size_bytes, source, last_scanned_at, first_seen_at) VALUES
+            ('/pub/x.txt', '/pub', 'x.txt', 999, 'public', '2026-06-01 00:00:00', '2026-06-01 00:00:00'),
+            ('/pub/y.txt', '/pub', 'y.txt', 999, 'public', '2026-06-01 00:00:00', '2026-06-01 00:00:00'),
+            ('/pub/z.txt', '/pub', 'z.txt', 999, 'public', '2026-06-01 00:00:00', '2026-06-01 00:00:00')");
+
+        $res = contentScanRunOnce($this->db, $this->config()); // source=learning
+
+        $this->assertSame('completed', $res['action']);
+        // total_files counts only this run's source (2 learning), not all 5 rows.
+        $this->assertSame(2, (int)$this->db->query("SELECT total_files FROM scan_runs WHERE status='completed'")->fetchColumn());
+        $this->assertSame(2, $res['run_totals']['total_files']);
+        // Size excludes the 999-byte public rows.
+        $this->assertLessThan(999, (int)$this->db->query("SELECT total_size_bytes FROM scan_runs WHERE status='completed'")->fetchColumn());
+    }
+
     public function testFinalizeRemovesOrphansWhenNoDirectoryErrored(): void
     {
         // a.txt was seen this run (stamped run_ts); b.txt is a real orphan (older).
