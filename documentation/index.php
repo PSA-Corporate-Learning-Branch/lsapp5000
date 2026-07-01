@@ -227,7 +227,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php foreach ($searchResults as $result) :
                     $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
                     ?>
-            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($result['path']) ?>"
+            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($result['path']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>

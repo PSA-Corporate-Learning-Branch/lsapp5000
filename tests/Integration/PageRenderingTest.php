@@ -77,11 +77,12 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('<title>Search: Test', $html);
         $this->assertStringContainsString('People', $html);
         $this->assertStringContainsString('Courses', $html);
-        $this->assertStringContainsString('Test User 1', $html);
-        $this->assertStringContainsString('Test Course 1', $html);
+        // The query term is wrapped in <mark> everywhere it appears in a result row.
+        $this->assertStringContainsString('<mark>Test</mark> User 1', $html);
+        $this->assertStringContainsString('<mark>Test</mark> Course 1', $html);
         $this->assertStringContainsString('/course-changes/view.php?id=CHG-SEARCH-001', $html);
         $this->assertStringContainsString('Course Guidance', $html);
-        $this->assertStringContainsString('Guidance summary for test updates', $html);
+        $this->assertStringContainsString('Guidance summary for <mark>test</mark> updates', $html);
         $this->assertStringContainsString('/course-changes/index.php?categories%5B%5D=Content', $html);
     }
 
