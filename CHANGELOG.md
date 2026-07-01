@@ -13,6 +13,25 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Content inventory scanner no longer times out on the production folder.** The
+  `/Learning` scan (~70GB, 300k+ files) was dying partway through (exit 255, no
+  trace) — one process couldn't finish before the host's process timeout, and the
+  post-scan orphan-cleanup/summary step ran outside error handling, so a failure
+  there killed the run silently and left it stuck "running". The scanner is now
+  **resumable**: it walks a directory worklist, processes for a short time budget
+  (default 40s) per invocation, and resumes where it left off, driven by an
+  hourly scheduler cadence (a fresh full pass is still gated to once a day around
+  02:00). Memory stays flat, the write-ahead log is kept in check, orphan removal
+  and summary rebuilds run in one wrapped, idempotent finalize transaction, and a
+  run that stops making progress is auto-abandoned after a few hours. The rewrite
+  also closes several data-loss edges: a crash mid-startup can no longer leave an
+  empty worklist that wipes the inventory; a transient directory-read error
+  (common on the Windows share) skips orphan removal for that run instead of
+  deleting the unreadable subtree; and summary tables are rebuilt atomically so
+  the dashboard never reads them half-empty. Requires
+  `php tools/migrate_content_inventory_resumable.php`.
+
 ### Changed
 - **People-picker rollout: assign multiple facilitators with the searchable picker.**
   The class editor's "Facilitating" list, the "Add class" facilitators (which still

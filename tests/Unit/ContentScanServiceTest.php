@@ -1,0 +1,606 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+use PDO;
+use DateTimeImmutable;
+
+require_once __DIR__ . '/../../includes/content_scan_service.php';
+
+/**
+ * Tests for the resumable content inventory scan engine
+ * (includes/content_scan_service.php).
+ *
+ * Each test builds a throwaway SQLite database and a temporary directory tree,
+ * then drives contentScanRunOnce() the way the CLI does. Determinism for
+ * multi-invocation resume is achieved with the max_dirs budget (one directory
+ * per call) and a fixed clock.
+ */
+class ContentScanServiceTest extends TestCase
+{
+    private PDO $db;
+    private string $dbPath;
+    private string $root;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->dbPath = sys_get_temp_dir() . '/content_scan_test_' . uniqid() . '.db';
+        $this->db = new PDO('sqlite:' . $this->dbPath);
+        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $this->db->exec('PRAGMA journal_mode = WAL');
+
+        $this->createBaseSchema();
+        // Bring the schema up to the engine's expectations (scan_dirs,
+        // scan_runs.phase, orphan index) so test-body seed INSERTs can set phase.
+        contentScanEnsureSchema($this->db);
+
+        $this->root = sys_get_temp_dir() . '/content_scan_root_' . uniqid();
+        mkdir($this->root, 0777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($this->db);
+        foreach ([$this->dbPath, $this->dbPath . '-wal', $this->dbPath . '-shm'] as $f) {
+            if (file_exists($f)) {
+                @unlink($f);
+            }
+        }
+        $this->rmrf($this->root);
+        parent::tearDown();
+    }
+
+    // ----- Helpers -------------------------------------------------------
+
+    private function createBaseSchema(): void
+    {
+        // Mirrors the "existing" content inventory schema; contentScanEnsureSchema()
+        // adds scan_dirs, scan_runs.phase and the orphan index on top.
+        $this->db->exec("CREATE TABLE files (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_path TEXT NOT NULL UNIQUE,
+            directory TEXT NOT NULL,
+            name TEXT NOT NULL,
+            extension TEXT,
+            size_bytes INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT,
+            modified_at TEXT,
+            accessed_at TEXT,
+            root_folder TEXT,
+            depth INTEGER NOT NULL DEFAULT 0,
+            is_junk INTEGER NOT NULL DEFAULT 0,
+            is_dead_tech INTEGER NOT NULL DEFAULT 0,
+            first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+            last_scanned_at TEXT NOT NULL DEFAULT (datetime('now')),
+            source TEXT NOT NULL DEFAULT 'learning',
+            queue_status TEXT
+        )");
+        $this->db->exec("CREATE INDEX idx_files_directory ON files(directory)");
+
+        $this->db->exec("CREATE TABLE scan_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            started_at TEXT NOT NULL,
+            completed_at TEXT,
+            scan_type TEXT NOT NULL DEFAULT 'incremental',
+            files_scanned INTEGER DEFAULT 0,
+            files_added INTEGER DEFAULT 0,
+            files_updated INTEGER DEFAULT 0,
+            files_removed INTEGER DEFAULT 0,
+            total_files INTEGER DEFAULT 0,
+            total_size_bytes INTEGER DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'running',
+            error_message TEXT,
+            scan_root TEXT,
+            source TEXT
+        )");
+
+        foreach (['summary_by_extension' => 'extension', 'summary_by_folder' => 'root_folder',
+                  'summary_by_modified_year' => 'modified_year', 'summary_by_accessed_year' => 'accessed_year'] as $table => $col) {
+            $this->db->exec("CREATE TABLE {$table} (
+                source TEXT NOT NULL,
+                {$col} TEXT NOT NULL,
+                file_count INTEGER NOT NULL,
+                total_size_bytes INTEGER NOT NULL,
+                PRIMARY KEY (source, {$col})
+            )");
+        }
+
+        $this->db->exec("CREATE TABLE deletion_queue (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            original_path TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            source TEXT
+        )");
+    }
+
+    private function makeFile(string $relPath, string $contents = 'x', ?int $mtime = null): string
+    {
+        $full = $this->root . '/' . $relPath;
+        $dir = dirname($full);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0777, true);
+        }
+        file_put_contents($full, $contents);
+        if ($mtime !== null) {
+            touch($full, $mtime);
+        }
+        return $full;
+    }
+
+    private function rmrf(string $path): void
+    {
+        if (!file_exists($path)) {
+            return;
+        }
+        if (is_dir($path)) {
+            foreach (scandir($path) as $entry) {
+                if ($entry !== '.' && $entry !== '..') {
+                    $this->rmrf($path . '/' . $entry);
+                }
+            }
+            @rmdir($path);
+        } else {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $overrides
+     * @return array<string,mixed>
+     */
+    private function config(array $overrides = []): array
+    {
+        return array_merge([
+            'source'    => 'learning',
+            'scan_root' => $this->root,
+            'force'     => true,
+            'max_seconds' => 60,
+            'now'       => new DateTimeImmutable('2026-06-30 02:00:00'),
+        ], $overrides);
+    }
+
+    private function fileCount(): int
+    {
+        return (int)$this->db->query("SELECT COUNT(*) FROM files")->fetchColumn();
+    }
+
+    /**
+     * Drive runOnce until the run completes, mirroring the frequent-cadence
+     * driver. Returns the number of invocations.
+     *
+     * @param array<string,mixed> $config
+     */
+    private function runToCompletion(array $config, int $maxCalls = 200): int
+    {
+        $calls = 0;
+        while ($calls < $maxCalls) {
+            $calls++;
+            $res = contentScanRunOnce($this->db, $config);
+            // Mirror the CLI --loop driver: force/full only on the first call,
+            // then resume the in-progress run instead of abandoning it.
+            $config['force'] = false;
+            $config['scan_type'] = 'incremental';
+            if (($res['action'] ?? '') === 'completed') {
+                return $calls;
+            }
+            if (in_array($res['action'] ?? '', ['noop', 'dry_run'], true)) {
+                return $calls;
+            }
+        }
+        $this->fail("Run did not complete within {$maxCalls} invocations");
+    }
+
+    // ----- Tests ---------------------------------------------------------
+
+    public function testSinglePassScanInsertsAllFilesAndCompletes(): void
+    {
+        $this->makeFile('a.txt');
+        $this->makeFile('sub/b.pdf');
+        $this->makeFile('sub/deep/c.docx');
+
+        $res = contentScanRunOnce($this->db, $this->config());
+
+        $this->assertSame('completed', $res['action']);
+        $this->assertSame(3, $this->fileCount());
+        $this->assertSame('completed', $this->db->query("SELECT status FROM scan_runs")->fetchColumn());
+
+        // Summary tables built.
+        $this->assertGreaterThan(0, (int)$this->db->query("SELECT COUNT(*) FROM summary_by_extension")->fetchColumn());
+    }
+
+    public function testResumeAcrossManyInvocations(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $this->makeFile("dir{$i}/file{$i}.txt");
+        }
+
+        // One directory per invocation forces multi-pass resume.
+        $calls = $this->runToCompletion($this->config(['max_dirs' => 1]));
+
+        $this->assertGreaterThan(1, $calls, 'Expected multiple invocations');
+        $this->assertSame(6, $this->fileCount());
+        $this->assertSame('completed', $this->db->query("SELECT status FROM scan_runs ORDER BY id DESC LIMIT 1")->fetchColumn());
+        // Worklist cleaned up on completion.
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM scan_dirs")->fetchColumn());
+    }
+
+    public function testNoDuplicateRowsWhenResumedDirectoryReprocessed(): void
+    {
+        $this->makeFile('a.txt');
+        $this->makeFile('b.txt');
+
+        // First run completes.
+        $this->runToCompletion($this->config(['max_dirs' => 1]));
+        $this->assertSame(2, $this->fileCount());
+
+        // A second full run (next day) must not create duplicates.
+        $this->runToCompletion($this->config(['max_dirs' => 1, 'now' => new DateTimeImmutable('2026-07-01 02:00:00')]));
+        $this->assertSame(2, $this->fileCount());
+    }
+
+    public function testUnchangedFilePreservesFirstSeenAndCountsUnchanged(): void
+    {
+        $this->makeFile('a.txt', 'x', 1_700_000_000);
+
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-06-30 02:00:00')]));
+        $firstSeen = $this->db->query("SELECT first_seen_at FROM files WHERE name='a.txt'")->fetchColumn();
+
+        // Re-scan a day later, file untouched.
+        $res = contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-07-01 02:00:00')]));
+
+        $this->assertSame(0, $res['run_totals']['files_added']);
+        $this->assertSame($firstSeen, $this->db->query("SELECT first_seen_at FROM files WHERE name='a.txt'")->fetchColumn());
+    }
+
+    public function testChangedFileIsUpdated(): void
+    {
+        $path = $this->makeFile('a.txt', 'small', 1_700_000_000);
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-06-30 02:00:00')]));
+
+        // Grow the file and bump mtime.
+        file_put_contents($path, 'a much larger body of content');
+        touch($path, 1_700_100_000);
+
+        $res = contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-07-01 02:00:00')]));
+
+        $this->assertSame(1, $res['run_totals']['files_updated']);
+        $this->assertSame(29, (int)$this->db->query("SELECT size_bytes FROM files WHERE name='a.txt'")->fetchColumn());
+    }
+
+    public function testOrphanRemovedWhenFileDeletedFromDisk(): void
+    {
+        $keep = $this->makeFile('keep.txt');
+        $gone = $this->makeFile('gone.txt');
+
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-06-30 02:00:00')]));
+        $this->assertSame(2, $this->fileCount());
+
+        unlink($gone);
+        $res = contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-07-01 02:00:00')]));
+
+        $this->assertSame(1, $this->fileCount());
+        $this->assertSame('keep.txt', $this->db->query("SELECT name FROM files")->fetchColumn());
+        $this->assertSame(1, $res['run_totals']['files_removed']);
+    }
+
+    public function testWholeDirectoryRemovalRemovesItsFiles(): void
+    {
+        $this->makeFile('keep/a.txt');
+        $this->makeFile('drop/b.txt');
+        $this->makeFile('drop/c.txt');
+
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-06-30 02:00:00')]));
+        $this->assertSame(3, $this->fileCount());
+
+        $this->rmrf($this->root . '/drop');
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-07-01 02:00:00')]));
+
+        $this->assertSame(1, $this->fileCount());
+        $this->assertSame('keep', $this->db->query("SELECT root_folder FROM files")->fetchColumn());
+    }
+
+    public function testQueuedFileNotRemovedEvenWhenGone(): void
+    {
+        $keep = $this->makeFile('keep.txt');
+        $queued = $this->makeFile('queued.txt');
+
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-06-30 02:00:00')]));
+        // Mark queued.txt as being in the deletion pipeline.
+        $this->db->prepare("UPDATE files SET queue_status = 'flagged' WHERE name = 'queued.txt'")->execute();
+
+        unlink($queued);
+        contentScanRunOnce($this->db, $this->config(['now' => new DateTimeImmutable('2026-07-01 02:00:00')]));
+
+        // queued.txt is protected from orphan removal.
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE name='queued.txt'")->fetchColumn());
+    }
+
+    public function testTrashedPathsAreSkipped(): void
+    {
+        $this->makeFile('a.txt');
+        $trashPath = $this->makeFile('trash-me.txt');
+        $this->db->prepare("INSERT INTO deletion_queue (original_path, status, source) VALUES (?, 'approved', 'learning')")
+                 ->execute([$trashPath]);
+
+        contentScanRunOnce($this->db, $this->config());
+
+        $this->assertSame(1, $this->fileCount());
+        $this->assertSame('a.txt', $this->db->query("SELECT name FROM files")->fetchColumn());
+    }
+
+    public function testJunkAndDeadTechClassification(): void
+    {
+        $this->makeFile('Thumbs.db');
+        $this->makeFile('movie.swf');
+        $this->makeFile('normal.txt');
+
+        contentScanRunOnce($this->db, $this->config());
+
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE is_junk = 1")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE is_dead_tech = 1")->fetchColumn());
+    }
+
+    public function testDailyGateNoopWhenAlreadyRanToday(): void
+    {
+        $this->makeFile('a.txt');
+        // A completed run earlier today.
+        $this->db->exec("INSERT INTO scan_runs (started_at, completed_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', '2026-06-30 02:05:00', 'completed', 'completed', 'learning', 'incremental')");
+
+        $res = contentScanRunOnce($this->db, $this->config(['force' => false, 'now' => new DateTimeImmutable('2026-06-30 14:00:00')]));
+
+        $this->assertSame('noop', $res['action']);
+        $this->assertSame(0, $this->fileCount());
+    }
+
+    public function testDailyGateStartsFreshTheNextDay(): void
+    {
+        $this->makeFile('a.txt');
+        $this->db->exec("INSERT INTO scan_runs (started_at, completed_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', '2026-06-30 02:05:00', 'completed', 'completed', 'learning', 'incremental')");
+
+        $res = contentScanRunOnce($this->db, $this->config(['force' => false, 'now' => new DateTimeImmutable('2026-07-01 02:01:00')]));
+
+        $this->assertContains($res['action'], ['started', 'completed']);
+        $this->assertSame(1, $this->fileCount());
+    }
+
+    public function testDailyGateNoopBeforeTriggerHour(): void
+    {
+        $this->makeFile('a.txt');
+        $res = contentScanRunOnce($this->db, $this->config(['force' => false, 'now' => new DateTimeImmutable('2026-06-30 01:30:00')]));
+        $this->assertSame('noop', $res['action']);
+    }
+
+    public function testStaleRunIsAbandonedAndFreshStarts(): void
+    {
+        $this->makeFile('a.txt');
+        // A run stuck 'running' for 5 hours.
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', 'running', 'scanning', 'learning', 'incremental')");
+
+        $res = contentScanRunOnce($this->db, $this->config(['force' => false, 'stale_hours' => 3, 'now' => new DateTimeImmutable('2026-06-30 07:30:00')]));
+
+        // The wedged run is abandoned and a fresh pass runs to completion.
+        $this->assertSame('abandoned', $this->db->query("SELECT status FROM scan_runs WHERE id = 1")->fetchColumn());
+        $this->assertContains($res['action'], ['started', 'completed']);
+        $this->assertSame(1, $this->fileCount());
+    }
+
+    public function testInProgressRunResumesRegardlessOfTime(): void
+    {
+        $this->makeFile('dir0/a.txt');
+        $this->makeFile('dir1/b.txt');
+
+        // Start a run (max_dirs=1 leaves it in-progress), then resume at a time
+        // that would NOT trigger a fresh pass (mid-afternoon, not the gate).
+        $first = contentScanRunOnce($this->db, $this->config(['force' => true, 'max_dirs' => 1, 'now' => new DateTimeImmutable('2026-06-30 02:00:00')]));
+        $this->assertSame('running', $this->db->query("SELECT status FROM scan_runs WHERE id = {$first['run_id']}")->fetchColumn());
+
+        // force=false so only an in-progress run would be picked up. 30 minutes
+        // later: past the fresh-pass gate (a run already started today) but well
+        // within the stale window, so the engine must resume the same run.
+        $res = contentScanRunOnce($this->db, $this->config(['force' => false, 'max_dirs' => 1, 'now' => new DateTimeImmutable('2026-06-30 02:30:00')]));
+        $this->assertContains($res['action'], ['resumed', 'completed']);
+        $this->assertSame($first['run_id'], $res['run_id']);
+    }
+
+    public function testFinalizeIsIdempotent(): void
+    {
+        $this->makeFile('a.txt');
+        $this->makeFile('b.txt');
+        contentScanRunOnce($this->db, $this->config());
+
+        $run = $this->db->query("SELECT * FROM scan_runs ORDER BY id DESC LIMIT 1")->fetch();
+        $config = contentScanNormalizeConfig($this->config());
+
+        // Re-running finalize must not error or change the file set.
+        $res = contentScanFinalize($this->db, $run, $config);
+        $this->assertNull($res['error']);
+        $this->assertSame(2, $this->fileCount());
+    }
+
+    public function testDryRunWritesNothing(): void
+    {
+        $this->makeFile('a.txt');
+        $this->makeFile('sub/b.txt');
+
+        $res = contentScanRunOnce($this->db, $this->config(['dry_run' => true]));
+
+        $this->assertSame('dry_run', $res['action']);
+        $this->assertSame(2, $res['scanned']);
+        $this->assertSame(0, $this->fileCount());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM scan_runs")->fetchColumn());
+    }
+
+    public function testEmptyRootCompletesCleanly(): void
+    {
+        $res = contentScanRunOnce($this->db, $this->config());
+        $this->assertSame('completed', $res['action']);
+        $this->assertSame(0, $this->fileCount());
+    }
+
+    public function testRootFilesGetRootFilesBucket(): void
+    {
+        $this->makeFile('top.txt');
+        contentScanRunOnce($this->db, $this->config());
+        $this->assertSame('(root files)', $this->db->query("SELECT root_folder FROM files WHERE name='top.txt'")->fetchColumn());
+    }
+
+    // ----- Crash-safety / data-loss regression tests -----
+
+    public function testEmptyWorklistIsReseededNotTreatedAsCompleteWipe(): void
+    {
+        // A file that exists on disk and MUST end up in the inventory.
+        $this->makeFile('a.txt');
+
+        // Simulate a crash between the scan_runs insert and the worklist seed:
+        // a running, scanning-phase run with ZERO scan_dirs rows.
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type, last_progress_at)
+            VALUES ('2026-06-30 02:00:00', 'running', 'scanning', 'learning', 'incremental', '2026-06-30 02:00:00')");
+        $runId = (int)$this->db->lastInsertId();
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM scan_dirs WHERE run_id = $runId")->fetchColumn());
+
+        $res = contentScanRunOnce($this->db, $this->config([
+            'force' => false, 'now' => new DateTimeImmutable('2026-06-30 02:30:00'),
+        ]));
+
+        // The empty worklist must be re-seeded and the real file scanned — NOT
+        // treated as "nothing on disk" and finalized into a wipe.
+        $this->assertSame($runId, $res['run_id']);
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE name = 'a.txt'")->fetchColumn());
+        $this->assertSame('completed', $res['action']);
+    }
+
+    public function testFinalizeSkipsOrphanRemovalWhenADirectoryErrored(): void
+    {
+        // Two rows stamped BEFORE the run — they would be orphans if not seen.
+        $this->db->exec("INSERT INTO files (full_path, directory, name, size_bytes, source, last_scanned_at, first_seen_at) VALUES
+            ('/r/a.txt', '/r', 'a.txt', 1, 'learning', '2026-06-30 01:00:00', '2026-06-30 01:00:00'),
+            ('/r/sub/b.txt', '/r/sub', 'b.txt', 1, 'learning', '2026-06-30 01:00:00', '2026-06-30 01:00:00')");
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', 'running', 'finalizing', 'learning', 'incremental')");
+        $runId = (int)$this->db->lastInsertId();
+        // One directory was marked done WITH an error (e.g. transient unreadable).
+        $this->db->prepare("INSERT INTO scan_dirs (run_id, source, directory, done, error) VALUES (?, 'learning', '/r', 1, 'unreadable: EACCES')")
+                 ->execute([$runId]);
+
+        $run = $this->db->query("SELECT * FROM scan_runs WHERE id = $runId")->fetch();
+        $res = contentScanFinalize($this->db, $run, contentScanNormalizeConfig($this->config()));
+
+        // Orphan removal skipped — both still-present rows survive.
+        $this->assertSame(1, $res['dir_errors']);
+        $this->assertSame(0, $res['removed']);
+        $this->assertSame(2, $this->fileCount());
+        $this->assertStringContainsString('orphan removal skipped', (string)$this->db->query("SELECT error_message FROM scan_runs WHERE id = $runId")->fetchColumn());
+    }
+
+    public function testFinalizeRemovesOrphansWhenNoDirectoryErrored(): void
+    {
+        // a.txt was seen this run (stamped run_ts); b.txt is a real orphan (older).
+        $this->db->exec("INSERT INTO files (full_path, directory, name, size_bytes, source, last_scanned_at, first_seen_at) VALUES
+            ('/r/a.txt', '/r', 'a.txt', 1, 'learning', '2026-06-30 02:00:00', '2026-06-30 01:00:00'),
+            ('/r/b.txt', '/r', 'b.txt', 1, 'learning', '2026-06-30 01:00:00', '2026-06-30 01:00:00')");
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', 'running', 'finalizing', 'learning', 'incremental')");
+        $runId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO scan_dirs (run_id, source, directory, done, error) VALUES (?, 'learning', '/r', 1, NULL)")
+                 ->execute([$runId]);
+
+        $run = $this->db->query("SELECT * FROM scan_runs WHERE id = $runId")->fetch();
+        $res = contentScanFinalize($this->db, $run, contentScanNormalizeConfig($this->config()));
+
+        $this->assertSame(0, $res['dir_errors']);
+        $this->assertSame(1, $res['removed']);
+        $this->assertSame('a.txt', $this->db->query("SELECT name FROM files")->fetchColumn());
+    }
+
+    public function testProgressingRunNotAbandonedDespiteOldStartedAt(): void
+    {
+        $this->makeFile('a.txt');
+        // Started 4h ago, but made progress 20 minutes ago (heartbeat).
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type, last_progress_at)
+            VALUES ('2026-06-30 02:00:00', 'running', 'scanning', 'learning', 'incremental', '2026-06-30 05:40:00')");
+        $runId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO scan_dirs (run_id, source, directory, done) VALUES (?, 'learning', ?, 0)")
+                 ->execute([$runId, $this->root]);
+
+        // age = 4h (> stale 3h) but idle = 20min (< 3h) → must resume, not abandon.
+        $res = contentScanRunOnce($this->db, $this->config([
+            'force' => false, 'stale_hours' => 3, 'now' => new DateTimeImmutable('2026-06-30 06:00:00'),
+        ]));
+
+        $this->assertSame($runId, $res['run_id']);
+        $this->assertNotSame('abandoned', $this->db->query("SELECT status FROM scan_runs WHERE id = $runId")->fetchColumn());
+        $this->assertContains($res['action'], ['resumed', 'completed']);
+    }
+
+    public function testForceAbandonsInProgressRunAndStartsFresh(): void
+    {
+        $this->makeFile('dir0/a.txt');
+        $this->makeFile('dir1/b.txt');
+
+        $first = contentScanRunOnce($this->db, $this->config([
+            'force' => true, 'max_dirs' => 1, 'now' => new DateTimeImmutable('2026-06-30 02:00:00'),
+        ]));
+        $this->assertSame('running', $this->db->query("SELECT status FROM scan_runs WHERE id = {$first['run_id']}")->fetchColumn());
+
+        // A new forced pass supersedes the in-progress run.
+        $second = contentScanRunOnce($this->db, $this->config([
+            'force' => true, 'now' => new DateTimeImmutable('2026-06-30 02:05:00'),
+        ]));
+
+        $this->assertNotSame($first['run_id'], $second['run_id']);
+        $this->assertSame('abandoned', $this->db->query("SELECT status FROM scan_runs WHERE id = {$first['run_id']}")->fetchColumn());
+        $this->assertSame(2, $this->fileCount());
+    }
+
+    public function testBatchSubCommitProcessesDirectoryWithoutDoubleCounting(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->makeFile("f{$i}.txt");
+        }
+        // batch=2 forces mid-directory sub-commits (commit at 2, 4, then final).
+        $res = contentScanRunOnce($this->db, $this->config(['batch' => 2]));
+
+        $this->assertSame('completed', $res['action']);
+        $this->assertSame(5, $this->fileCount());
+        $this->assertSame(5, $res['run_totals']['files_added']);
+    }
+
+    public function testOrphanRemovedEvenWhenTwoRunsShareTheSameSecond(): void
+    {
+        $this->makeFile('keep.txt');
+        $gone = $this->makeFile('gone.txt');
+        $now = new DateTimeImmutable('2026-06-30 02:00:00');
+
+        contentScanRunOnce($this->db, $this->config(['now' => $now]));
+        unlink($gone);
+
+        // A forced re-scan in the SAME wall-clock second must still remove the
+        // now-deleted file (the run boundary is bumped past existing stamps).
+        contentScanRunOnce($this->db, $this->config(['now' => $now, 'force' => true]));
+
+        $this->assertSame(1, $this->fileCount());
+        $this->assertSame('keep.txt', $this->db->query("SELECT name FROM files")->fetchColumn());
+    }
+
+    public function testSymlinkedDirectoryIsNotFollowed(): void
+    {
+        $this->makeFile('real/a.txt');
+        $this->makeFile('target/b.txt');
+        if (!@symlink($this->root . '/target', $this->root . '/real/link')) {
+            $this->markTestSkipped('symlinks not supported on this filesystem');
+        }
+
+        contentScanRunOnce($this->db, $this->config());
+
+        // b.txt is inventoried once (via target/), not again through the symlink.
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE name = 'b.txt'")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE directory LIKE '%/link%'")->fetchColumn());
+    }
+}
