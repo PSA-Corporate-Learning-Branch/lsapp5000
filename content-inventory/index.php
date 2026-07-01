@@ -121,6 +121,17 @@ $stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE sou
 $stmt->execute($sourceParams);
 $scanHistory = $stmt->fetchAll();
 
+// Friendly label for a scan run's source (the dashboard scans both the intranet
+// Learning folder and the public NonSSO folder into one DB, so runs need to say
+// which side they belong to).
+$scanSourceLabel = static function (?string $src): string {
+    if ($src === null || $src === '') {
+        return 'Unknown source';
+    }
+    $cfg = getContentInventorySource($src);
+    return $cfg['label'] ?? ucfirst($src);
+};
+
 /**
  * Format bytes to human-readable size.
  */
@@ -189,6 +200,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!$lsCompleted && $lsPhase) : ?><span class="text-body-secondary">(<?= htmlspecialchars($lsPhase) ?>)</span><?php endif; ?>
                     <?= date('M j, Y g:i A', strtotime($lastScan['started_at'])) ?>
                 </li>
+                <li class="mb-1">Folder: <strong><?= htmlspecialchars($scanSourceLabel($lastScan['source'] ?? null)) ?></strong></li>
                 <li class="mb-1">Type: <?= htmlspecialchars($lastScan['scan_type']) ?></li>
                 <?php if ($lsCompleted) : ?>
                 <li class="mb-1">Files: <?= number_format($lastScan['total_files']) ?></li>
@@ -214,6 +226,7 @@ include __DIR__ . '/../includes/header.php';
                 <li class="mb-2 text-body-secondary">
                     <span class="badge bg-<?= $runCompleted ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($run['status']) ?></span>
                     <?= date('M j g:i A', strtotime($run['started_at'])) ?>
+                    <span class="ms-1">&middot; <?= htmlspecialchars($scanSourceLabel($run['source'] ?? null)) ?></span>
                     <br><span class="ms-4"><?= number_format($runCount) ?> <?= $runCompleted ? 'files, ' . formatSizeHuman($run['total_size_bytes']) : 'scanned' ?></span>
                     <?php if ($run['files_added'] || $run['files_updated'] || $run['files_removed']) : ?>
                     <br><span class="ms-4">+<?= (int)$run['files_added'] ?> / ~<?= (int)$run['files_updated'] ?> / -<?= (int)$run['files_removed'] ?></span>
