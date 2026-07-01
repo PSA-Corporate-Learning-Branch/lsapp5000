@@ -759,8 +759,13 @@ function contentScanFinalize(PDO $db, array $run, array $config): array
             SELECT source, COALESCE(substr(accessed_at, 1, 4), 'Unknown'), COUNT(*), COALESCE(SUM(size_bytes), 0)
             FROM files GROUP BY source, substr(accessed_at, 1, 4)");
 
-        $totalFiles = (int)$db->query("SELECT COUNT(*) FROM files")->fetchColumn();
-        $totalSize  = (int)$db->query("SELECT COALESCE(SUM(size_bytes), 0) FROM files")->fetchColumn();
+        // Per-SOURCE totals — a run scans one source, so its recorded totals
+        // must count only that source's files, not the whole (multi-source) table.
+        $totalStmt = $db->prepare("SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM files WHERE source = ?");
+        $totalStmt->execute([$source]);
+        $totalRow  = $totalStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
+        $totalFiles = (int)$totalRow[0];
+        $totalSize  = (int)$totalRow[1];
 
         $note = $dirErrors > 0 ? ($dirErrors . ' directories unreadable; orphan removal skipped this run') : null;
         $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed', phase = 'completed',
