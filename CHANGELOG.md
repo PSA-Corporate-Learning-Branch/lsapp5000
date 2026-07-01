@@ -13,6 +13,17 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Class scheduling is now hidden behind an admin switch.** The tentative class
+  scheduling sub-app (`/scheduling/`) ships turned **off** so the rest of the app
+  can go live first, and it is switched on later — once the affected teams are
+  ready — from **Settings → Class Scheduling** (super only). While it is off, the
+  navbar link, the course-page Scheduling tab, and every `/scheduling/` page stay
+  hidden; direct links return a "Scheduling Unavailable" page. Super users keep
+  full access the whole time so they can preview and validate the feature before
+  launch. Flipping the switch on opens it to admins (dashboard + course tab) and
+  facilitators (their *My Schedule* page) with no code change.
+
 ### Fixed
 - **Content inventory scanner no longer times out on the production folder.** The
   `/Learning` scan (~70GB, 300k+ files) was dying partway through (exit 255, no

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/app_settings.php';
 requireAuth(true);
 
 require_once __DIR__ . '/../includes/page_feedback_service.php';
+require_once __DIR__ . '/../includes/scheduling_gate.php';
 
 // Check configuration status for each integration
 $demographicUrl = getAppSetting('demographic_api_url') ?? '';
@@ -15,6 +16,8 @@ $demographicConfigured = $demographicUrl && $demographicHasToken;
 
 $feedbackAccepting = pageFeedbackIsAcceptingNew();
 $feedbackCloseAt = pageFeedbackCloseAt();
+
+$schedulingEnabled = schedulingIsEnabled();
 
 $chesClientId = getAppSetting('ches_client_id') ?? '';
 $chesHasSecret = getAppSetting('ches_client_secret_encrypted') !== null;
@@ -45,6 +48,9 @@ $base = APP_BASE_PATH;
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/page-feedback.php">Page Feedback</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/scheduling.php">Class Scheduling</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
@@ -175,6 +181,29 @@ $base = APP_BASE_PATH;
                             </div>
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/page-feedback.php" class="btn btn-sm btn-outline-primary">
+                                    Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Class Scheduling Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-calendar-week"></i> Class Scheduling</h2>
+                                <p class="card-text text-body-secondary">
+                                    Show or hide the tentative class scheduling sub-app, navbar link, and course tab.
+                                </p>
+                                <div class="mb-3">
+                                    <?php if ($schedulingEnabled) : ?>
+                                        <span class="badge bg-success">Live</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-secondary">Hidden</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/scheduling.php" class="btn btn-sm btn-outline-primary">
                                     Configure
                                 </a>
                             </div>
