@@ -7,6 +7,7 @@ require_once __DIR__ . '/includes/surveys_db.php';
 require_once __DIR__ . '/includes/course_service.php';
 require_once __DIR__ . '/includes/course_edit_service.php';
 require_once __DIR__ . '/includes/scheduling_config_service.php';
+require_once __DIR__ . '/includes/scheduling_gate.php';
 require_once __DIR__ . '/includes/completion_model_service.php';
 require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
@@ -535,12 +536,13 @@ if (!empty($course['repository_url'])) {
 $page_title = $course['course_name'];
 
 // Scheduling tab is relevant for live-session delivery methods regardless of
-// which learning partner owns the course.
+// which learning partner owns the course. It stays hidden until the scheduling
+// feature is switched on; super users can preview it beforehand.
 $showSchedulingTab = in_array(
     $course['delivery_method_slug'] ?? '',
     ['classroom', 'webinar', 'blended'],
     true
-);
+) && schedulingVisibleToCurrentUser();
 
 // Main page tabs: info (default), survey, reviews, changes
 $validTabs = ['info', 'survey', 'reviews', 'changes'];

@@ -3,6 +3,7 @@
 if (!function_exists('isAuthenticated')) {
     require_once __DIR__ . '/auth.php';
 }
+require_once __DIR__ . '/scheduling_gate.php';
 $authUser = getCurrentUser();
 $base = APP_BASE_PATH;
 ?>
@@ -145,8 +146,10 @@ $base = APP_BASE_PATH;
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=past">Past</a></li>
                             <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a></li>
-                            <!-- <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li> -->
+                            <?php if (schedulingVisibleToCurrentUser()) : ?>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li>
+                            <?php endif; ?>
                         </ul>
                     </li>
                     <li class="nav-item dropdown">

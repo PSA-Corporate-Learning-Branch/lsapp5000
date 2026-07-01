@@ -2,8 +2,10 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/scheduling_service.php';
+require_once __DIR__ . '/../includes/scheduling_gate.php';
 
 requireAuth(1);
+requireSchedulingEnabled();
 
 $base = APP_BASE_PATH;
 $classId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);

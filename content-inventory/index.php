@@ -192,12 +192,14 @@ include __DIR__ . '/../includes/header.php';
                 $lsCompleted = $lastScan['status'] === 'completed';
                 $lsScanned   = (int)($lastScan['files_scanned'] ?? 0);
                 $lsPhase     = $lastScan['phase'] ?? null;
-            ?>
+                ?>
             <h2 class="h6 mb-3">Last Scan</h2>
             <ul class="list-unstyled small text-body-secondary mb-4">
                 <li class="mb-1">
                     <span class="badge bg-<?= $lsCompleted ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($lastScan['status']) ?></span>
-                    <?php if (!$lsCompleted && $lsPhase) : ?><span class="text-body-secondary">(<?= htmlspecialchars($lsPhase) ?>)</span><?php endif; ?>
+                    <?php if (!$lsCompleted && $lsPhase) :
+                        ?><span class="text-body-secondary">(<?= htmlspecialchars($lsPhase) ?>)</span><?php
+                    endif; ?>
                     <?= date('M j, Y g:i A', strtotime($lastScan['started_at'])) ?>
                 </li>
                 <li class="mb-1">Folder: <strong><?= htmlspecialchars($scanSourceLabel($lastScan['source'] ?? null)) ?></strong></li>
@@ -207,9 +209,9 @@ include __DIR__ . '/../includes/header.php';
                 <li>Size: <?= formatSizeHuman($lastScan['total_size_bytes']) ?></li>
                 <?php else : ?>
                 <li class="mb-1">Scanned so far: <?= number_format($lsScanned) ?></li>
-                <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
+                    <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
                 <li>+<?= (int)$lastScan['files_added'] ?> / ~<?= (int)$lastScan['files_updated'] ?> / -<?= (int)$lastScan['files_removed'] ?></li>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </ul>
             <?php endif; ?>
@@ -222,7 +224,7 @@ include __DIR__ . '/../includes/header.php';
                     // For an in-progress run, total_files is still 0 — show the
                     // number scanned so far instead.
                     $runCount = $runCompleted ? (int)$run['total_files'] : (int)($run['files_scanned'] ?? 0);
-                ?>
+                    ?>
                 <li class="mb-2 text-body-secondary">
                     <span class="badge bg-<?= $runCompleted ? 'success-subtle text-success-emphasis' : 'warning-subtle text-warning-emphasis' ?>"><?= ucfirst($run['status']) ?></span>
                     <?= date('M j g:i A', strtotime($run['started_at'])) ?>

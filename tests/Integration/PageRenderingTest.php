@@ -145,6 +145,9 @@ class PageRenderingTest extends TestCase
 
     public function testCoursePageShowsSchedulingTabForLiveCourseRegardlessOfPartner(): void
     {
+        // Scheduling is gated behind a feature flag (default off); turn it on so
+        // the partner-agnostic tab visibility is what's under test here.
+        $this->db->exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('scheduling_enabled', '1')");
         $this->db->exec("
             INSERT INTO partners (id, name, slug, status)
             VALUES (999, 'External Learning Partner', 'external-learning-partner', 'active')
@@ -159,6 +162,31 @@ class PageRenderingTest extends TestCase
 
         $this->assertStringContainsString('tab=scheduling', $html);
         $this->assertStringContainsString('Scheduling', $html);
+    }
+
+    public function testCoursePageHidesSchedulingTabWhenSchedulingDisabled(): void
+    {
+        // Default: flag off. A live-session course must NOT show the scheduling
+        // tab to a regular user while the feature is hidden.
+        $this->db->exec("
+            UPDATE courses SET delivery_method_id = 5 WHERE course_id = 'COURSE001'
+        ");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringNotContainsString('tab=scheduling', $html);
+    }
+
+    public function testCoursePageShowsSchedulingTabToSuperPreviewWhenDisabled(): void
+    {
+        // Flag off, but super users may preview: the tab is still rendered.
+        $this->db->exec("
+            UPDATE courses SET delivery_method_id = 5 WHERE course_id = 'COURSE001'
+        ");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertStringContainsString('tab=scheduling', $html);
     }
 
     public function testCoursePageRedirectsForMissingCourse(): void
