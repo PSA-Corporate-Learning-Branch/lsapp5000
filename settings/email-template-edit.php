@@ -239,10 +239,21 @@ include __DIR__ . '/../includes/header.php';
                     </ul>
 
                     <h3 class="h6 mb-2"><code>partner.approved</code></h3>
-                    <ul class="small mb-0">
+                    <ul class="small mb-3">
                         <li><code>{{partner_name}}</code></li>
                         <li><code>{{approved_by}}</code></li>
                         <li><code>{{dashboard_url}}</code></li>
+                    </ul>
+
+                    <h3 class="h6 mb-2"><code>class.bulk_requested</code></h3>
+                    <ul class="small mb-0">
+                        <li><code>{{requestor_name}}</code></li>
+                        <li><code>{{course_name}}</code></li>
+                        <li><code>{{request_count}}</code></li>
+                        <li><code>{{request_summary}}</code> — HTML table</li>
+                        <li><code>{{request_list}}</code> — plain-text list</li>
+                        <li><code>{{course_url}}</code></li>
+                        <li><code>{{submitted_at}}</code></li>
                     </ul>
                 </div>
             </div>

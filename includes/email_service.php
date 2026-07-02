@@ -148,6 +148,19 @@ function getDefaultEmailTemplates(): array
             'body_text' => "ELM Course Sync — Potential Duplicates\n\n{{count}} course(s) in the ELM feed matched an existing LSApp course by name but not by Item Code, so they were NOT created as duplicates.\n\n{{collision_list}}\nTo resolve: paste the ELM Item Code into the matching LSApp course; the next sync will update it in place.\n\nSync completed: {{sync_time}}",
             'recipient_type' => 'superusers',
         ],
+        // The requestor confirmation self-heals into existing databases; the dormant
+        // Learning Support Team notification (class-bulk-requested-lst) is intentionally
+        // NOT a default — it is seeded inactive via schema.sql / migration so it is not
+        // auto-created active everywhere. Enable it by choosing a function group.
+        'class-bulk-requested-confirmation' => [
+            'event_trigger' => 'class.bulk_requested',
+            'name' => 'Class Dates Requested — Requestor Confirmation',
+            'description' => 'Confirms to the requestor that their new class date request(s) were received and will be processed by the Learning Support Team.',
+            'subject' => 'Class date request received: {{course_name}}',
+            'body_html' => '<h2>Class date request received</h2><p>Hi {{requestor_name}},</p><p>Thank you — your request for <strong>{{request_count}} class date(s)</strong> for <strong>{{course_name}}</strong> has been received.</p>{{request_summary}}<p>The Learning Support Team (LST) will review and process your request. No further action is needed from you right now. You can view the course at any time:</p><p><a href="{{course_url}}">View the course</a></p><p>Submitted: {{submitted_at}}</p>',
+            'body_text' => "Class date request received\n\nHi {{requestor_name}},\n\nThank you — your request for {{request_count}} class date(s) for \"{{course_name}}\" has been received.\n\n{{request_list}}\nThe Learning Support Team (LST) will review and process your request. No further action is needed from you right now.\n\nView the course: {{course_url}}\n\nSubmitted: {{submitted_at}}",
+            'recipient_type' => 'submitter',
+        ],
     ];
 }
 

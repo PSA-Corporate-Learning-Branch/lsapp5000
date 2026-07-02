@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/class_service.php';
+require_once __DIR__ . '/includes/email_service.php';
 
 requireAuth();
 
@@ -30,122 +31,257 @@ if (!$course) {
 
 $authUser = getCurrentUser();
 $userIdir = $authUser['idir'] ?? '';
-$flashMessage = '';
-$flashType = '';
 
 $deliveryMethod = $course['method'] ?? '';
 $isClassroom = $deliveryMethod === 'Classroom' || str_starts_with($deliveryMethod, 'Blended');
 $isOnline = $deliveryMethod !== 'Classroom';
 $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated Pathway';
 
+// Normalize the course's stored default times to canonical HH:MM so a legacy
+// value (e.g. "8:30" or "9:00 AM") can't pre-fill an unsubmittable time input or
+// trip the strict time validation. Falls back to the standard business day.
+$courseStartTime = parseClassTime($course['start_time'] ?? '') ?? '08:30';
+$courseEndTime = parseClassTime($course['end_time'] ?? '') ?? '16:30';
 
-// Handle form submission — loop over array fields for bulk insert
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
-    $dates = $_POST['StartDate'] ?? [];
-    $insertedCount = 0;
+// Field/label for the online link, and the conditional-required rules the service
+// validates against. The webinar link is required only for a facilitated online
+// method (webinar/blended) — NOT self-paced eLearning/Curated Pathway, and not when
+// the delivery method is blank/unknown; the venue city is required for in-person.
+$webinarLabel = str_starts_with($deliveryMethod, 'Blended') ? 'Webinar' : ($deliveryMethod ?: 'Webinar');
+$rules = [
+    'require_times' => !$isElearning,
+    'require_webinar_link' => $isOnline && !$isElearning && $deliveryMethod !== '',
+    'require_venue_city' => $isClassroom,
+    'webinar_label' => $webinarLabel,
+];
+$courseDefaults = [
+    'start_time' => $courseStartTime,
+    'end_time' => $courseEndTime,
+    'min_enroll' => $course['min_enroll'] ?? 0,
+    'max_enroll' => $course['max_enroll'] ?? 0,
+];
 
-    if (is_array($dates)) {
-        $idPrefix = date('YmdHis');
-        $timestamp = date('Y-m-d H:i:s');
-        // Each date row carries a flat RowKey[] tag (in submission order, like the
-        // other fields) and its own facilitators under Facilitating[rowKey][] =
-        // people.ids — so a removed middle row never shifts facilitators onto the
-        // wrong class. (#108)
-        $rowKeys = (array)($_POST['RowKey'] ?? []);
-        $facilitatorsByKey = (array)($_POST['Facilitating'] ?? []);
-        // Dedicated is a checkbox, so unchecked rows are omitted from the POST.
-        // Key it by RowKey (like Facilitating) so a positional read can't flag the
-        // wrong class when an earlier row is unchecked. (#108 review)
-        $dedicatedByKey = (array)($_POST['Dedicated'] ?? []);
+$selfUrl = $base . '/class-bulk-insert.php?courseid=' . urlencode($courseId);
+$stage = $_GET['stage'] ?? '';
+$errors = [];
+$draftRows = null;
 
-        foreach ($dates as $i => $startDate) {
-            $startDate = trim($startDate);
-            if (!$startDate) {
-                continue;
-            }
+// ── POST: two-phase submit ────────────────────────────────────────────────
+// action=review → validate + stash a draft, then show the read-only summary.
+// action=commit → re-validate the stashed draft, insert, email, then show summary.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
 
-            // This row's stable key tags its keyed fields (Dedicated, Facilitating),
-            // so a removed/unchecked earlier row never shifts them onto another class.
-            $rowKey = $rowKeys[$i] ?? null;
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? '')) {
+        // Don't silently drop the submission — bounce back to the editable form
+        // with the entered values preserved and a clear message.
+        $_SESSION['bulk_insert_draft'] = [
+            'course_id' => $courseId,
+            'rows' => parseBulkClassRequestRows($_POST, $courseDefaults),
+            'errors' => ['Your session token was missing or expired. Please review the dates and submit again.'],
+        ];
+        header('Location: ' . $selfUrl . '&stage=edit');
+        exit;
+    }
 
-            $startTime = $_POST['StartTime'][$i] ?? ($course['start_time'] ?: '08:30');
-            $endTime = $_POST['EndTime'][$i] ?? ($course['end_time'] ?: '16:30');
-            $minEnroll = (int)($_POST['MinEnroll'][$i] ?? ($course['min_enroll'] ?: 1));
-            $maxEnroll = (int)($_POST['MaxEnroll'][$i] ?? ($course['max_enroll'] ?: 1000));
-            $dedicated = ($rowKey !== null && ($dedicatedByKey[$rowKey] ?? '') === 'Dedicated')
-                ? 'Dedicated' : 'ELM';
-            $webinarLink = trim($_POST['WebinarLink'][$i] ?? '');
-            $venueCity = sanitizeText($_POST['VenueCity'][$i] ?? '');
-            $requestNotes = sanitizeText($_POST['RequestNotes'][$i] ?? '');
+    if ($action === 'review') {
+        $rows = parseBulkClassRequestRows($_POST, $courseDefaults);
+        $validation = validateBulkClassRequests($rows, $rules);
 
-            $classIdNew = $idPrefix . '-' . $i;
-            $combinedTimes = $startTime . ' - ' . $endTime;
-
-            $shipDate = '';
-            $shippingStatus = 'No Ship';
-
-            $stmt = $db->prepare("
-                INSERT INTO classes
-                    (class_id, status, requested, requested_by_person_id, dedicated, course_id, course_name,
-                     item_code, start_date, end_date, times, min_enroll, max_enroll, ship_date,
-                     webinar_link, webinar_date, course_days, enrolled, reserved_seats,
-                     pending_approval, waitlisted, dropped, venue_id, venue_name, venue_city,
-                     venue_address, venue_postal_code, venue_contact_name, venue_phone, venue_email,
-                     venue_attention, request_notes, modified, modified_by_person_id, delivery_method,
-                     shipping_status, start_time, end_time)
-                VALUES (?, 'Requested', ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?, ?, ?,
-                        '', ?, ?, ?, ?, ?, ?,
-                        ?, ?, ?, 0, 0,
-                        0, 0, 0, NULL, '', ?,
-                        '', '', '', '', '',
-                        '', ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?,
-                        ?, ?, ?)
-            ");
-            $stmt->execute([
-                $classIdNew, $timestamp, $userIdir, $dedicated, $courseId, $course['course_name'],
-                $startDate, $startDate, $combinedTimes, $minEnroll, $maxEnroll, $shipDate,
-                $webinarLink, $startDate, $course['class_days'] ?: '1',
-                $venueCity,
-                $requestNotes, $timestamp, $userIdir, $deliveryMethod,
-                $shippingStatus, $startTime, $endTime,
-            ]);
-
-            // Map this ordered row to its own facilitators via its RowKey tag.
-            $facilitators = ($rowKey !== null && isset($facilitatorsByKey[$rowKey]))
-                ? (array)$facilitatorsByKey[$rowKey]
-                : [];
-            setClassFacilitators($db, $classIdNew, $facilitators);
-            $insertedCount++;
+        if (!empty($validation['errors'])) {
+            $_SESSION['bulk_insert_draft'] = [
+                'course_id' => $courseId,
+                'rows' => $rows,
+                'errors' => $validation['errors'],
+            ];
+            header('Location: ' . $selfUrl . '&stage=edit');
+            exit;
         }
+
+        $_SESSION['bulk_insert_draft'] = [
+            'course_id' => $courseId,
+            'rows' => $rows,
+            'errors' => [],
+            // Binds this exact draft to the review page's confirm button, so a
+            // newer draft (e.g. a second tab re-submitting for the same course)
+            // can't be committed in place of what the user actually reviewed.
+            'nonce' => bin2hex(random_bytes(16)),
+        ];
+        header('Location: ' . $selfUrl . '&stage=review');
+        exit;
     }
 
-    if ($insertedCount > 0) {
-        $noun = $insertedCount === 1 ? 'class date' : 'class dates';
-        $flashMessage = "$insertedCount $noun requested successfully.";
-        $flashType = 'success';
+    if ($action === 'commit') {
+        $draft = $_SESSION['bulk_insert_draft'] ?? null;
+        if (!$draft || ($draft['course_id'] ?? '') !== $courseId) {
+            redirectWithFlash($selfUrl, 'Your request draft was not found. Please re-enter the class dates.', 'warning');
+        }
+
+        // Fail closed if the draft was replaced since it was reviewed — the user
+        // must confirm exactly what the review page showed them.
+        if (!hash_equals((string)($draft['nonce'] ?? ''), (string)($_POST['draft_nonce'] ?? ''))) {
+            redirectWithFlash(
+                $selfUrl . '&stage=review',
+                'This request changed since you last reviewed it. Please review and confirm again.',
+                'warning'
+            );
+        }
+
+        // Re-validate defensively — the draft could be stale or tampered with.
+        $validation = validateBulkClassRequests($draft['rows'] ?? [], $rules);
+        if (!empty($validation['errors'])) {
+            $_SESSION['bulk_insert_draft']['errors'] = $validation['errors'];
+            header('Location: ' . $selfUrl . '&stage=edit');
+            exit;
+        }
+
+        $result = createBulkClassRequests($db, $courseId, $course, $validation['valid'], $userIdir, $deliveryMethod);
+
+        // Requestor confirmation email — best-effort; never blocks the request.
+        $emailedTo = '';
+        if ($result['count'] > 0) {
+            try {
+                $requestorEmail = trim((string)($authUser['email'] ?? ''));
+                $context = [
+                    'requestor_name' => (string)($authUser['name'] ?? $userIdir),
+                    'course_name' => (string)$course['course_name'],
+                    'course_id' => $courseId,
+                    'course_url' => $base . '/course.php?id=' . urlencode($courseId),
+                    'request_count' => (string)$result['count'],
+                    'request_summary' => buildBulkRequestEmailHtmlTable($result['created']),
+                    'request_list' => buildBulkRequestEmailTextList($result['created']),
+                    'submitted_at' => date('M j, Y g:i A'),
+                    'submitter_email' => $requestorEmail,
+                ];
+                triggerEmailEvent('class.bulk_requested', $context, [], $db);
+                $emailedTo = $requestorEmail;
+            } catch (\Throwable $e) {
+                // The request itself succeeded; a failed notification must not block it.
+            }
+        }
+
+        $_SESSION['bulk_insert_result'] = [
+            'course_id' => $courseId,
+            'result' => $result,
+            'emailed_to' => $emailedTo,
+        ];
+        unset($_SESSION['bulk_insert_draft']);
+        header('Location: ' . $selfUrl . '&stage=done');
+        exit;
     }
 
-    header('Location: ' . $base . '/class-bulk-insert.php?courseid=' . urlencode($courseId)
-        . '&msg=' . urlencode($flashMessage) . '&msgtype=' . urlencode($flashType));
-    exit;
+    // Unknown action — fall through to render the editable form.
 }
 
-// Pick up flash message from redirect
-if (isset($_GET['msg'])) {
-    $flashMessage = $_GET['msg'];
-    $flashType = $_GET['msgtype'] ?? 'info';
+// ── Stage: done (completion summary) ──────────────────────────────────────
+$doneData = null;
+if ($stage === 'done') {
+    $doneData = $_SESSION['bulk_insert_result'] ?? null;
+    if (!$doneData || ($doneData['course_id'] ?? '') !== $courseId) {
+        header('Location: ' . $selfUrl);
+        exit;
+    }
+    unset($_SESSION['bulk_insert_result']); // one-shot — only after ownership matches
 }
 
-// Get upcoming classes for this course
-$classesStmt = $db->prepare("
-    SELECT class_id, status, start_date, end_date, times, venue_city, dedicated
-    FROM classes
-    WHERE course_id = ?
-      AND (end_date >= date('now') OR status = 'Requested')
-    ORDER BY start_date
-");
-$classesStmt->execute([$courseId]);
-$upcomingClasses = $classesStmt->fetchAll();
+// ── Stage: review (double-confirmation) ───────────────────────────────────
+$reviewRows = null;
+$reviewNonce = '';
+if ($stage === 'review') {
+    $draft = $_SESSION['bulk_insert_draft'] ?? null;
+    if (!$draft || ($draft['course_id'] ?? '') !== $courseId) {
+        header('Location: ' . $selfUrl);
+        exit;
+    }
+    $reviewValidation = validateBulkClassRequests($draft['rows'] ?? [], $rules);
+    if (!empty($reviewValidation['errors'])) {
+        $_SESSION['bulk_insert_draft']['errors'] = $reviewValidation['errors'];
+        header('Location: ' . $selfUrl . '&stage=edit');
+        exit;
+    }
+    $reviewRows = $reviewValidation['valid'];
+    $reviewNonce = (string)($draft['nonce'] ?? '');
+}
+
+// ── Stage: edit (default) — repopulate only when explicitly returning ──────
+if ($stage !== 'done' && $stage !== 'review') {
+    if ($stage === 'edit') {
+        $draft = $_SESSION['bulk_insert_draft'] ?? null;
+        if ($draft && ($draft['course_id'] ?? '') === $courseId) {
+            $draftRows = $draft['rows'] ?? null;
+            $errors = $draft['errors'] ?? [];
+        }
+    } else {
+        // Bare visit — a fresh request; discard any leftover draft.
+        unset($_SESSION['bulk_insert_draft']);
+    }
+}
+
+$flash = getFlash();
+
+// A display helper shared by the review and done summary tables. $rows are either
+// validated draft rows or created-class records; $withLinks adds a link per class.
+$renderSummaryTable = function (array $rows, bool $withLinks) use ($db, $isElearning, $base): string {
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+    ob_start(); ?>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Enrollment</th>
+                    <th scope="col">Facilitators</th>
+                    <th scope="col">Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($rows as $n => $r) :
+                $startDate = (string)($r['start_date'] ?? '');
+                $dow = $startDate ? date('D M j, Y', strtotime($startDate)) : 'TBD';
+                $times = $isElearning ? 'Self-paced'
+                    : (string)($r['times'] ?? (($r['start_time'] ?? '') . ' - ' . ($r['end_time'] ?? '')));
+                $city = trim((string)($r['venue_city'] ?? ''));
+                $link = trim((string)($r['webinar_link'] ?? ''));
+                $loc = $city !== '' ? $city : ($link !== '' ? 'Online' : '—');
+                $type = ($r['dedicated'] ?? '') === 'Dedicated' ? 'Dedicated' : 'ELM';
+                $enroll = $isElearning ? '—' : ((int)($r['min_enroll'] ?? 0) . '–' . (int)($r['max_enroll'] ?? 0));
+                $facNames = array_key_exists('facilitator_names', $r)
+                    ? (array)$r['facilitator_names']
+                    : resolveFacilitatorDisplayNames($db, (array)($r['facilitators'] ?? []));
+                $facs = $facNames ? implode(', ', array_map('strval', $facNames)) : '—';
+                ?>
+                <tr>
+                    <td class="text-body-secondary"><?= (int)$n + 1 ?></td>
+                    <td>
+                        <?php if ($withLinks && !empty($r['class_id'])) : ?>
+                            <a href="<?= $base ?>/class.php?id=<?= urlencode((string)$r['class_id']) ?>"><?= $e($dow) ?></a>
+                        <?php else : ?>
+                            <?= $e($dow) ?>
+                        <?php endif; ?>
+                    </td>
+                    <td><?= $e($times) ?></td>
+                    <td><?= $e($loc) ?></td>
+                    <td>
+                        <?php if ($type === 'Dedicated') : ?>
+                            <span class="badge bg-info-subtle text-info-emphasis">Dedicated</span>
+                        <?php else : ?>
+                            <span class="text-body-secondary">ELM</span>
+                        <?php endif; ?>
+                    </td>
+                    <td><?= $e($enroll) ?></td>
+                    <td><?= $e($facs) ?></td>
+                    <td class="small text-body-secondary"><?= $e((string)($r['notes'] ?? '')) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php return ob_get_clean();
+};
 
 $page_title = 'Request New Class Dates';
 include 'includes/header.php';
@@ -154,6 +290,17 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar — Upcoming Classes -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+                <?php
+                $classesStmt = $db->prepare("
+                    SELECT class_id, status, start_date, end_date, times, venue_city, dedicated
+                    FROM classes
+                    WHERE course_id = ?
+                      AND (end_date >= date('now') OR status = 'Requested')
+                    ORDER BY start_date
+                ");
+                $classesStmt->execute([$courseId]);
+                $upcomingClasses = $classesStmt->fetchAll();
+                ?>
                 <h2 class="h5 mb-3"><?= count($upcomingClasses) ?> Upcoming Classes</h2>
                 <p class="text-body-secondary small mb-3">Existing and requested classes for this course.</p>
                 <?php if (count($upcomingClasses) === 0) : ?>
@@ -185,9 +332,9 @@ include 'includes/header.php';
 
             <!-- Main Content -->
             <div class="col p-4">
-                <?php if ($flashMessage) : ?>
-                <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
-                    <?= htmlspecialchars($flashMessage) ?>
+                <?php if ($flash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['type']) ?> mb-3" role="alert">
+                    <?= htmlspecialchars($flash['message']) ?>
                 </div>
                 <?php endif; ?>
 
@@ -205,28 +352,143 @@ include 'includes/header.php';
                     Delivery method: <?= htmlspecialchars($deliveryMethod ?: 'N/A') ?>
                 </p>
 
-                <form method="post" action="<?= $base ?>/class-bulk-insert.php?courseid=<?= htmlspecialchars(urlencode($courseId)) ?>">
+                <?php if ($stage === 'done' && $doneData) :
+                    $result = $doneData['result'];
+                    $created = $result['created'] ?? [];
+                    $emailedTo = trim((string)($doneData['emailed_to'] ?? ''));
+                    ?>
+                    <!-- ══ Completion summary ══ -->
+                    <div class="alert alert-success" role="alert">
+                        <h2 class="h5 alert-heading mb-1"><i class="bi bi-check-circle-fill"></i>
+                            <?= (int)$result['count'] ?> class <?= $result['count'] === 1 ? 'date' : 'dates' ?> requested
+                        </h2>
+                        <p class="mb-0">
+                            The Learning Support Team (LST) will process
+                            <?= $result['count'] === 1 ? 'this request' : 'these requests' ?>.
+                            <?php if ($emailedTo !== '') : ?>
+                                A confirmation was emailed to <strong><?= htmlspecialchars($emailedTo) ?></strong>.
+                            <?php endif; ?>
+                        </p>
+                    </div>
+
+                    <?= $renderSummaryTable($created, true) ?>
+
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a href="<?= $selfUrl ?>" class="btn btn-primary">
+                            <i class="bi bi-plus-circle"></i> Request more dates
+                        </a>
+                        <a href="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-secondary">
+                            Back to course
+                        </a>
+                        <a href="<?= $base ?>/requests.php" class="btn btn-outline-secondary">
+                            Service Requests
+                        </a>
+                    </div>
+
+                <?php elseif ($stage === 'review' && $reviewRows !== null) : ?>
+                    <!-- ══ Review before submit (double-confirmation) ══ -->
+                    <div class="alert alert-warning" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        Please review the
+                        <strong><?= count($reviewRows) ?> class <?= count($reviewRows) === 1 ? 'date' : 'dates' ?></strong>
+                        below. Nothing is submitted until you confirm.
+                    </div>
+
+                    <?= $renderSummaryTable($reviewRows, false) ?>
+
+                    <form method="post" action="<?= $selfUrl ?>" class="mt-3">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                        <input type="hidden" name="action" value="commit">
+                        <input type="hidden" name="draft_nonce" value="<?= htmlspecialchars($reviewNonce) ?>">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <button type="submit" class="btn btn-lg btn-success text-uppercase">
+                                <i class="bi bi-check2-circle"></i>
+                                Confirm &amp; submit <?= count($reviewRows) ?> <?= count($reviewRows) === 1 ? 'request' : 'requests' ?>
+                            </button>
+                            <a href="<?= $selfUrl ?>&amp;stage=edit" class="btn btn-outline-secondary btn-lg">
+                                <i class="bi bi-arrow-left"></i> Back to edit
+                            </a>
+                        </div>
+                        <p class="text-body-secondary small mt-2 mb-0">
+                            Submitting sends the request to the Learning Support Team and emails you a confirmation.
+                        </p>
+                    </form>
+
+                <?php else : ?>
+                    <!-- ══ Editable form ══ -->
+                    <?php if (!empty($errors)) : ?>
+                    <div class="alert alert-danger" role="alert">
+                        <strong>Please fix the following before submitting:</strong>
+                        <ul class="mb-0 mt-1">
+                            <?php foreach ($errors as $err) : ?>
+                            <li><?= htmlspecialchars($err) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                    <?php endif; ?>
+
+                    <p class="text-body-secondary mb-3">
+                        Add one or more class dates, then <strong>Review &amp; submit</strong> to see a summary and confirm.
+                    </p>
+
+                <form method="post" action="<?= $selfUrl ?>">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                    <input type="hidden" name="action" value="review">
 
                     <?php
-                    // Render one class-date row, keyed by $key so the row's per-row
-                    // facilitators picker (Facilitating[$key][]) stays grouped with its
-                    // date. A flat RowKey[] tags each row in submission order, so the
-                    // server maps each ordered row to its own facilitators even after a
-                    // middle row is removed. The first row uses a real key;
-                    // #classdate-template uses the __ROW__ placeholder the clone JS
-                    // swaps for a fresh key. (#108)
-                    $renderDateRow = function (string $key) use (
+                    // City options for in-person deliveries — a shared list so the row
+                    // renderer can mark the previously chosen city as selected on a
+                    // validation bounce.
+                    $cityOptions = [
+                        'TBD - Other (see notes)', 'TBD - Abbotsford', 'TBD - Burnaby', 'TBD - Burns Lake',
+                        'TBD - Campbell River', 'TBD - Castlegar', 'TBD - Chilliwack', 'TBD - Coquitlam',
+                        'TBD - Cranbrook', 'TBD - Dawson Creek', 'TBD - Fort St. John', 'TBD - Kamloops',
+                        'TBD - Kelowna', 'TBD - Langley', 'TBD - Mackenzie', 'TBD - Merritt', 'TBD - Nanaimo',
+                        'TBD - Nelson', 'TBD - New Westminster', 'TBD - Penticton', 'TBD - Powell River',
+                        'TBD - Prince George', 'TBD - Quesnel', 'TBD - Smithers', 'TBD - Squamish',
+                        'TBD - Surrey', 'TBD - Terrace', 'TBD - Vancouver', 'TBD - Vernon', 'TBD - Victoria',
+                        'TBD - Williams Lake', 'TBD - Haida Gwaii',
+                    ];
+
+                    // Render one class-date row, keyed by $key (Facilitating[$key][] stays
+                    // grouped with its date). $data pre-fills the row after a validation
+                    // bounce; the pristine #classdate-template renders blank (__ROW__). (#108)
+                    $renderDateRow = function (
+                        string $key,
+                        ?array $data = null
+                    ) use (
                         $db,
                         $course,
+                        $courseStartTime,
+                        $courseEndTime,
                         $isElearning,
                         $isOnline,
                         $isClassroom,
-                        $deliveryMethod
+                        $webinarLabel,
+                        $rules,
+                        $cityOptions
                     ): string {
                         $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+                        $has = $data !== null;
+
+                        $dedicatedChecked = $has && ($data['dedicated'] ?? '') === 'Dedicated';
+                        $startDateVal = $has ? (string)($data['start_date'] ?? '') : date('Y-m-d');
+                        $startTimeVal = $has ? (string)($data['start_time'] ?? '') : $courseStartTime;
+                        $endTimeVal = $has ? (string)($data['end_time'] ?? '') : $courseEndTime;
+                        $minVal = $has ? (int)($data['min_enroll'] ?? 0) : (int)($course['min_enroll'] ?: 1);
+                        $maxVal = $has ? (int)($data['max_enroll'] ?? 0) : (int)($course['max_enroll'] ?: 30);
+                        $webinarVal = $has ? (string)($data['webinar_link'] ?? '') : '';
+                        $cityVal = $has ? (string)($data['venue_city'] ?? '') : '';
+                        $notesVal = $has ? (string)($data['notes'] ?? '') : '';
+                        $facIds = $has
+                            ? array_values(array_filter(array_map('strval', (array)($data['facilitators'] ?? [])), fn($s) => $s !== ''))
+                            : [];
+
+                        $reqLink = !empty($rules['require_webinar_link']);
+                        $reqCity = !empty($rules['require_venue_city']);
+
                         ob_start(); ?>
-                        <div class="row my-3 p-3 bg-body-tertiary border rounded-3 shadow-sm" id="classdate-<?= $e($key) ?>">
+                        <div class="row my-3 p-3 bg-body-tertiary border rounded-3 shadow-sm <?= $dedicatedChecked ? 'border-2 border-warning' : '' ?>" id="classdate-<?= $e($key) ?>">
                             <input type="hidden" name="RowKey[]" value="<?= $e($key) ?>">
                             <div class="row mb-1 position-relative">
                                 <div id="removeClass-<?= $e($key) ?>" class="d-inline"></div>
@@ -234,7 +496,7 @@ include 'includes/header.php';
                                     <div class="form-check">
                                         <label for="Dedicated-<?= $e($key) ?>" class="form-check-label">Dedicated</label>
                                         <input class="form-check-input" id="Dedicated-<?= $e($key) ?>" type="checkbox"
-                                               name="Dedicated[<?= $e($key) ?>]" value="Dedicated">
+                                               name="Dedicated[<?= $e($key) ?>]" value="Dedicated" <?= $dedicatedChecked ? 'checked' : '' ?>>
                                     </div>
                                 </div>
                             </div>
@@ -243,18 +505,18 @@ include 'includes/header.php';
                                 <div class="col-lg-3">
                                     <label for="sd-<?= $e($key) ?>" class="form-label sessionlabel mb-0">Start Date</label>
                                     <input class="form-control" id="sd-<?= $e($key) ?>" type="date"
-                                           name="StartDate[]" value="<?= date('Y-m-d') ?>">
+                                           name="StartDate[]" value="<?= $e($startDateVal) ?>" required>
                                 </div>
                                 <?php if (!$isElearning) : ?>
                                 <div class="col-lg-3">
                                     <label for="st-<?= $e($key) ?>" class="form-label mb-0">Start time</label>
                                     <input class="form-control" id="st-<?= $e($key) ?>" type="time"
-                                           name="StartTime[]" value="<?= $e($course['start_time'] ?: '08:30') ?>" step="900">
+                                           name="StartTime[]" value="<?= $e($startTimeVal) ?>" step="900">
                                 </div>
                                 <div class="col-lg-3">
                                     <label for="et-<?= $e($key) ?>" class="form-label mb-0">End time</label>
                                     <input class="form-control" id="et-<?= $e($key) ?>" type="time"
-                                           name="EndTime[]" value="<?= $e($course['end_time'] ?: '16:30') ?>" step="900">
+                                           name="EndTime[]" value="<?= $e($endTimeVal) ?>" step="900">
                                 </div>
                                 <?php endif; ?>
                             </div>
@@ -263,66 +525,37 @@ include 'includes/header.php';
                                 <?php if (!$isElearning) : ?>
                                 <div class="col-lg-2">
                                     <label for="MinEnroll-<?= $e($key) ?>" class="form-label mb-0">Min</label>
-                                    <input class="form-control" id="MinEnroll-<?= $e($key) ?>" type="number"
-                                           name="MinEnroll[]" value="<?= (int)($course['min_enroll'] ?: 1) ?>">
+                                    <input class="form-control" id="MinEnroll-<?= $e($key) ?>" type="number" min="0"
+                                           name="MinEnroll[]" value="<?= $minVal ?>">
                                 </div>
                                 <div class="col-lg-2">
                                     <label for="MaxEnroll-<?= $e($key) ?>" class="form-label mb-0">Max</label>
-                                    <input class="form-control" id="MaxEnroll-<?= $e($key) ?>" type="number"
-                                           name="MaxEnroll[]" value="<?= (int)($course['max_enroll'] ?: 30) ?>">
+                                    <input class="form-control" id="MaxEnroll-<?= $e($key) ?>" type="number" min="0"
+                                           name="MaxEnroll[]" value="<?= $maxVal ?>">
                                 </div>
                                 <?php endif; ?>
                                 <?php if ($isOnline) : ?>
                                 <div class="col-md-6">
                                     <label for="WebinarLink-<?= $e($key) ?>" class="form-label mb-0">
-                                        <?= str_starts_with($deliveryMethod, 'Blended') ? 'Webinar' : $e($deliveryMethod) ?> Link
+                                        <?= $e($webinarLabel) ?> Link<?= $reqLink ? ' <span class="text-danger">*</span>' : '' ?>
                                     </label>
                                     <span class="link-secondary" tabindex="0" role="img" aria-label="Link format help"
                                           data-bs-toggle="tooltip" data-bs-html="true"
-                                          data-bs-title="<small>Please enter a valid url.<br>Alternatively, you can leave the field blank.</small>">
+                                          data-bs-title="<small>Please enter a valid URL<?= $reqLink ? ' (required for this delivery method)' : ' — or leave blank' ?>.</small>">
                                         <i class="bi bi-info-circle"></i>
                                     </span>
                                     <input class="form-control WebinarLink" id="WebinarLink-<?= $e($key) ?>" type="url"
-                                           name="WebinarLink[]" value="">
+                                           name="WebinarLink[]" value="<?= $e($webinarVal) ?>" <?= $reqLink ? 'required' : '' ?>>
                                 </div>
                                 <?php endif; ?>
                                 <?php if ($isClassroom) : ?>
                                 <div class="col-md-6">
-                                    <label for="VenueCity-<?= $e($key) ?>" class="form-label">City</label>
-                                    <select name="VenueCity[]" id="VenueCity-<?= $e($key) ?>" class="form-select mb-0">
+                                    <label for="VenueCity-<?= $e($key) ?>" class="form-label">City<?= $reqCity ? ' <span class="text-danger">*</span>' : '' ?></label>
+                                    <select name="VenueCity[]" id="VenueCity-<?= $e($key) ?>" class="form-select mb-0" <?= $reqCity ? 'required' : '' ?>>
                                         <option value="">Choose a City</option>
-                                        <option>TBD - Other (see notes)</option>
-                                        <option>TBD - Abbotsford</option>
-                                        <option>TBD - Burnaby</option>
-                                        <option>TBD - Burns Lake</option>
-                                        <option>TBD - Campbell River</option>
-                                        <option>TBD - Castlegar</option>
-                                        <option>TBD - Chilliwack</option>
-                                        <option>TBD - Coquitlam</option>
-                                        <option>TBD - Cranbrook</option>
-                                        <option>TBD - Dawson Creek</option>
-                                        <option>TBD - Fort St. John</option>
-                                        <option>TBD - Kamloops</option>
-                                        <option>TBD - Kelowna</option>
-                                        <option>TBD - Langley</option>
-                                        <option>TBD - Mackenzie</option>
-                                        <option>TBD - Merritt</option>
-                                        <option>TBD - Nanaimo</option>
-                                        <option>TBD - Nelson</option>
-                                        <option>TBD - New Westminster</option>
-                                        <option>TBD - Penticton</option>
-                                        <option>TBD - Powell River</option>
-                                        <option>TBD - Prince George</option>
-                                        <option>TBD - Quesnel</option>
-                                        <option>TBD - Smithers</option>
-                                        <option>TBD - Squamish</option>
-                                        <option>TBD - Surrey</option>
-                                        <option>TBD - Terrace</option>
-                                        <option>TBD - Vancouver</option>
-                                        <option>TBD - Vernon</option>
-                                        <option>TBD - Victoria</option>
-                                        <option>TBD - Williams Lake</option>
-                                        <option>TBD - Haida Gwaii</option>
+                                        <?php foreach ($cityOptions as $cityOpt) : ?>
+                                        <option<?= $cityVal === $cityOpt ? ' selected' : '' ?>><?= $e($cityOpt) ?></option>
+                                        <?php endforeach; ?>
                                     </select>
                                 </div>
                                 <?php endif; ?>
@@ -337,20 +570,31 @@ include 'includes/header.php';
                                         'row_label' => 'Facilitator',
                                         'add_label' => 'Add facilitator',
                                         'blank_rows' => 1,
+                                        'selected_ids' => $facIds,
                                     ]) ?>
                                 </div>
                                 <div class="col">
                                     <label for="RequestNotes-<?= $e($key) ?>" class="form-label mb-0">Notes</label>
                                     <textarea class="form-control RequestNotes" id="RequestNotes-<?= $e($key) ?>"
-                                              name="RequestNotes[]"></textarea>
+                                              name="RequestNotes[]"><?= $e($notesVal) ?></textarea>
                                 </div>
                             </div>
                         </div>
                         <?php return ob_get_clean();
                     };
-                    ?>
+    ?>
 
-                    <div id="datecontainer"><?= $renderDateRow('1') ?></div>
+                    <div id="datecontainer"><?php
+                    if (!empty($draftRows)) {
+                        $rk = 1;
+                        foreach ($draftRows as $dr) {
+                            echo $renderDateRow((string)($dr['row_key'] ?? $rk), $dr);
+                            $rk++;
+                        }
+                    } else {
+                        echo $renderDateRow('1');
+                    }
+                    ?></div>
 
                     <!-- Pristine row for the clone JS: a custom element inside <template>
                          is inert until cloned into the live DOM, so each added row's
@@ -365,15 +609,18 @@ include 'includes/header.php';
                     </div>
                     <hr class="border">
                     <div class="my-3 d-flex justify-content-center">
-                        <button type="submit" class="btn btn-lg btn-success text-uppercase">Submit Service Requests</button>
+                        <button type="submit" class="btn btn-lg btn-success text-uppercase">Review &amp; submit</button>
                     </div>
                 </form>
+                <?php endif; ?>
             </div>
         </div>
     </div>
+    <?php if ($stage !== 'done' && $stage !== 'review') : ?>
     <!--
         Progressive enhancement: cloning class-date rows for bulk submission.
-        Without JS the form submits one class; user is redirected back to add more.
+        Without JS the form submits the rows present; the server then shows a
+        read-only review page to confirm before anything is created.
     -->
     <script>
     // Add Class — duplicate the LAST date row (its values + facilitators) into a
@@ -385,7 +632,17 @@ include 'includes/header.php';
     const button = document.getElementById('clone');
     const datecontainer = document.getElementById('datecontainer');
     const rowTemplate = document.getElementById('classdate-template');
-    let rowCounter = 1; // the first server-rendered row is key "1"
+    // Seed the counter past the HIGHEST server-rendered key so every clone gets a
+    // unique key — even when the form was repopulated with several (possibly
+    // non-sequential) rows after a validation bounce. A colliding key would merge
+    // two rows' Dedicated[key]/Facilitating[key][] onto one class. (#108)
+    let rowCounter = 1;
+    if (datecontainer) {
+        datecontainer.querySelectorAll('[name="RowKey[]"]').forEach(i => {
+            const n = parseInt(i.value, 10);
+            if (!isNaN(n) && n > rowCounter) { rowCounter = n; }
+        });
+    }
 
     // Plain per-row fields (each posts name="X[]"); copied by name from last row.
     // Dedicated is excluded: it's now keyed (name="Dedicated[<key>]") and copied
@@ -486,8 +743,16 @@ include 'includes/header.php';
         });
     }
 
-    // Initialize for the first row
-    toggleDedicated('1');
+    // Initialize any server-rendered rows (the first row, plus any repopulated after
+    // a validation bounce): wire the Dedicated toggle for each, and give every row
+    // after the first a remove button — just like JS-added rows.
+    if (datecontainer) {
+        [...datecontainer.querySelectorAll('[name="RowKey[]"]')].forEach((input, idx) => {
+            toggleDedicated(input.value);
+            if (idx > 0) { addCloseButton(input.value); }
+        });
+    }
     enableTooltips();
     </script>
+    <?php endif; ?>
 <?php include 'includes/footer.php'; ?>

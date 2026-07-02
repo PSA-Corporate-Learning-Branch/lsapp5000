@@ -14,6 +14,19 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Requesting class dates now has a review step, a summary, and a confirmation
+  email.** On the "Request New Class Dates" page, **Submit** is now **Review &
+  submit**: it shows a read-only summary of every date you entered — with times,
+  location, facilitators and notes — and asks you to **Confirm & submit** before
+  anything is created, so a series can't be sent by accident. After confirming you
+  see a completion summary linking to each new class, and the requestor receives an
+  email confirming the request and noting that the Learning Support Team (LST) will
+  process it. The confirmation email is a standard editable template
+  (Settings → Email Templates); a second, dormant LST-notification template is
+  seeded ready to switch on once a function group is chosen. Submissions are now
+  validated up front (no past dates, end after start, min ≤ max, and a required
+  webinar link / venue city for the relevant delivery methods), with your entries
+  preserved if anything needs fixing.
 - **Courses can now be linked to each other.** A course page has a new **Related
   Courses** panel where admins can mark another course as a **Prerequisite** or
   add it to a **Series** (and remove those links). Prerequisites read both ways —

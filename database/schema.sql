@@ -1670,6 +1670,25 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'ELM Course Sync — Potential Duplicates\n\n{{count}} course(s) in the ELM feed matched an existing LSApp course by name but not by Item Code, so they were NOT created as duplicates.\n\n{{collision_list}}\nTo resolve: paste the ELM Item Code into the matching LSApp course; the next sync will update it in place.\n\nSync completed: {{sync_time}}',
  'superusers', 'Corporate.Learning.NoReply@gov.bc.ca');
 
+-- Class bulk date requests (class-bulk-insert.php): confirm to the requestor, plus a
+-- dormant Learning Support Team notification the team can enable later by choosing a
+-- function group and setting it Active on the email templates settings page.
+INSERT OR IGNORE INTO email_templates
+    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active) VALUES
+('class-bulk-requested-confirmation', 'class.bulk_requested', 'Class Dates Requested — Requestor Confirmation',
+ 'Confirms to the requestor that their new class date request(s) were received and will be processed by the Learning Support Team.',
+ 'Class date request received: {{course_name}}',
+ '<h2>Class date request received</h2><p>Hi {{requestor_name}},</p><p>Thank you — your request for <strong>{{request_count}} class date(s)</strong> for <strong>{{course_name}}</strong> has been received.</p>{{request_summary}}<p>The Learning Support Team (LST) will review and process your request. No further action is needed from you right now. You can view the course at any time:</p><p><a href="{{course_url}}">View the course</a></p><p>Submitted: {{submitted_at}}</p>',
+ 'Class date request received\n\nHi {{requestor_name}},\n\nThank you — your request for {{request_count}} class date(s) for "{{course_name}}" has been received.\n\n{{request_list}}\nThe Learning Support Team (LST) will review and process your request. No further action is needed from you right now.\n\nView the course: {{course_url}}\n\nSubmitted: {{submitted_at}}',
+ 'submitter', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 1),
+
+('class-bulk-requested-lst', 'class.bulk_requested', 'Class Dates Requested — Learning Support Team',
+ 'Dormant notification to the Learning Support Team when class dates are requested. Inactive until a function group is selected and the template is set Active on the email templates settings page.',
+ 'New class date request: {{course_name}} ({{request_count}})',
+ '<h2>New class date request</h2><p><strong>{{requestor_name}}</strong> has requested <strong>{{request_count}} class date(s)</strong> for <strong>{{course_name}}</strong>.</p>{{request_summary}}<p><a href="{{course_url}}">Open the course</a></p><p>Submitted: {{submitted_at}}</p>',
+ 'New class date request\n\n{{requestor_name}} has requested {{request_count}} class date(s) for "{{course_name}}".\n\n{{request_list}}\nOpen the course: {{course_url}}\n\nSubmitted: {{submitted_at}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
+
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
