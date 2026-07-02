@@ -151,6 +151,23 @@ INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
 (8, 'eLearning / Webinar Link', 'elearning-webinar-link', 'url', 70),
 (9, 'Repository', 'repository', 'url', 80);
 
+-- Course-to-course relationship types (CRUD-managed taxonomy). `name` is the
+-- outgoing label, `inverse_name` the far-side label (null for symmetric types).
+CREATE TABLE relationship_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    inverse_name TEXT,
+    description TEXT,
+    slug TEXT,
+    directionality TEXT NOT NULL DEFAULT 'directional' CHECK(directionality IN ('directional', 'symmetric')),
+    display_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+);
+
+INSERT INTO relationship_types (name, inverse_name, description, slug, directionality, display_order) VALUES
+('Prerequisite', 'Prerequisite for', 'A course that should be completed before this one.', 'prerequisite', 'directional', 10),
+('Series', NULL, 'Courses that belong to the same series.', 'series', 'symmetric', 20);
+
 -- Courses storage table.
 --
 -- Final post-Phase-E.1 shape: snake_case columns on a plain `courses` table.
@@ -1094,6 +1111,21 @@ CREATE TABLE courses_course_technologies (
 );
 CREATE INDEX idx_courses_course_technologies_tech ON courses_course_technologies(course_technology_id);
 
+-- Junction: courses <-> courses (typed, directed pairwise relationships).
+CREATE TABLE courses_related_courses (
+    course_id TEXT NOT NULL,
+    related_course_id TEXT NOT NULL,
+    relationship_type_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (course_id, related_course_id, relationship_type_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (related_course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (relationship_type_id) REFERENCES relationship_types(id) ON DELETE CASCADE,
+    CHECK (course_id <> related_course_id)
+);
+CREATE INDEX idx_courses_related_courses_related ON courses_related_courses(related_course_id);
+CREATE INDEX idx_courses_related_courses_type ON courses_related_courses(relationship_type_id);
+
 CREATE TABLE courses_hosting_platforms (
     course_id TEXT NOT NULL,
     hosting_platform_id INTEGER NOT NULL,
@@ -1432,6 +1464,18 @@ CREATE TRIGGER audit_courses_course_technologies_del AFTER DELETE ON courses_cou
         json_object('course_id', OLD.course_id, 'course_technology_id', OLD.course_technology_id));
 END;
 
+-- courses_related_courses (junction; insert/delete only — rows are immutable)
+CREATE TRIGGER audit_courses_related_courses_ins AFTER INSERT ON courses_related_courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_related_courses.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
+        json_object('course_id', NEW.course_id, 'related_course_id', NEW.related_course_id, 'relationship_type_id', NEW.relationship_type_id));
+END;
+CREATE TRIGGER audit_courses_related_courses_del AFTER DELETE ON courses_related_courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_related_courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
+        json_object('course_id', OLD.course_id, 'related_course_id', OLD.related_course_id, 'relationship_type_id', OLD.relationship_type_id));
+END;
+
 CREATE TRIGGER audit_courses_hosting_platforms_ins AFTER INSERT ON courses_hosting_platforms BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_hosting_platforms.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
@@ -1459,6 +1503,25 @@ END;
 CREATE TRIGGER audit_link_types_del AFTER DELETE ON link_types BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('link_types.deleted', 'link_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- relationship_types
+CREATE TRIGGER audit_relationship_types_ins AFTER INSERT ON relationship_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('relationship_types.inserted', 'relationship_types', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'inverse_name', NEW.inverse_name, 'description', NEW.description, 'slug', NEW.slug, 'directionality', NEW.directionality, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_relationship_types_upd AFTER UPDATE ON relationship_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('relationship_types.updated', 'relationship_types', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'inverse_name', OLD.inverse_name, 'description', OLD.description, 'slug', OLD.slug, 'directionality', OLD.directionality, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'inverse_name', NEW.inverse_name, 'description', NEW.description, 'slug', NEW.slug, 'directionality', NEW.directionality, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_relationship_types_del AFTER DELETE ON relationship_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('relationship_types.deleted', 'relationship_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'name', OLD.name));
 END;
 
