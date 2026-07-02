@@ -79,6 +79,8 @@ These operate on their own SQLite databases, not the main one.
 | `migrate_scheduled_campaigns.php` | Adds scheduling columns to email_campaigns (scheduled_for, frequency, day, time) | `newsletters.db` |
 | `migrate_learning_inventory.php` | Creates content inventory database (files, scan_runs, summaries) | `content_inventory.db` |
 | `migrate_learning_inventory_deletion_queue.php` | Adds `deletion_queue` table and `queue_status` column | `content_inventory.db` |
+| `migrate_content_inventory_source.php` | Adds `source` column to files/scan_runs/deletion_queue; rebuilds summaries with a source dimension | `content_inventory.db` |
+| `migrate_content_inventory_resumable.php` | Adds `scan_dirs` worklist, `scan_runs.phase`, and `idx_files_source_scan` for the resumable scanner; sets the `content_folder_scan` cadence to every 5 min (guarded) | `content_inventory.db` + main DB |
 
 ### Full-Text Search
 

@@ -71,8 +71,12 @@ function scheduledTaskRegistry(): array
         ],
         'content_folder_scan' => [
             'label' => 'Content Folder Scan',
+            // Fires every 5 min and resumes across invocations so the daily
+            // pass finishes promptly; a fresh full pass is gated to once per day
+            // (default 02:00) inside the scanner, and the between-pass firings
+            // are cheap no-ops.
             'command' => [PHP_CLI, $projectRoot . 'tools/content-folder-scan.php'],
-            'schedule' => '0 2 * * *',
+            'schedule' => '*/5 * * * *',
             'platform' => 'windows',
             'sort_order' => 8,
         ],

@@ -13,6 +13,67 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Requesting class dates now has a review step, a summary, and a confirmation
+  email.** On the "Request New Class Dates" page, **Submit** is now **Review &
+  submit**: it shows a read-only summary of every date you entered — with times,
+  location, facilitators and notes — and asks you to **Confirm & submit** before
+  anything is created, so a series can't be sent by accident. After confirming you
+  see a completion summary linking to each new class, and the requestor receives an
+  email confirming the request and noting that the Learning Support Team (LST) will
+  process it. The confirmation email is a standard editable template
+  (Settings → Email Templates); a second, dormant LST-notification template is
+  seeded ready to switch on once a function group is chosen. Submissions are now
+  validated up front (no past dates, end after start, min ≤ max, and a required
+  webinar link / venue city for the relevant delivery methods), with your entries
+  preserved if anything needs fixing.
+- **Courses can now be linked to each other.** A course page has a new **Related
+  Courses** panel where admins can mark another course as a **Prerequisite** or
+  add it to a **Series** (and remove those links). Prerequisites read both ways —
+  a course lists its prerequisites, and each prerequisite shows the courses it is
+  "Prerequisite for" — while a Series reads the same on every member. The set of
+  relationship kinds is fully manageable under **Taxonomy → Relationship Types**
+  (admin), where each type is marked directional (with its own inverse label,
+  e.g. "Prerequisite for") or symmetric, so new kinds of relationship can be
+  added without a code change.
+- **The class Calendar is now searchable.** The sidebar search, status, and
+  enrolment filters apply to the Calendar tab as well as the lists, so you can narrow
+  the month view to just the classes you care about. The header shows how many
+  classes match in the visible month.
+- **Class scheduling is now hidden behind an admin switch.** The tentative class
+  scheduling sub-app (`/scheduling/`) ships turned **off** so the rest of the app
+  can go live first, and it is switched on later — once the affected teams are
+  ready — from **Settings → Class Scheduling** (super only). While it is off, the
+  navbar link, the course-page Scheduling tab, and every `/scheduling/` page stay
+  hidden; direct links return a "Scheduling Unavailable" page. Super users keep
+  full access the whole time so they can preview and validate the feature before
+  launch. Flipping the switch on opens it to admins (dashboard + course tab) and
+  facilitators (their *My Schedule* page) with no code change.
+
+### Fixed
+- **The Classes page filters, sort, and count now always match the tab you're on.**
+  Switching between Upcoming / Past / Calendar previously left the sidebar filters,
+  the result count, and the sort control stuck on the prior tab, so searching or
+  sorting could silently bounce you back to Upcoming. Tab, sort, and filter changes
+  now re-render the whole page consistently (the same way Courses and People work).
+- **Content inventory scanner no longer times out on the production folder.** The
+  `/Learning` scan (~70GB, 300k+ files) was dying partway through (exit 255, no
+  trace) — one process couldn't finish before the host's process timeout, and the
+  post-scan orphan-cleanup/summary step ran outside error handling, so a failure
+  there killed the run silently and left it stuck "running". The scanner is now
+  **resumable**: it walks a directory worklist, processes for a short time budget
+  (default 40s) per invocation, and resumes where it left off, driven by an
+  hourly scheduler cadence (a fresh full pass is still gated to once a day around
+  02:00). Memory stays flat, the write-ahead log is kept in check, orphan removal
+  and summary rebuilds run in one wrapped, idempotent finalize transaction, and a
+  run that stops making progress is auto-abandoned after a few hours. The rewrite
+  also closes several data-loss edges: a crash mid-startup can no longer leave an
+  empty worklist that wipes the inventory; a transient directory-read error
+  (common on the Windows share) skips orphan removal for that run instead of
+  deleting the unreadable subtree; and summary tables are rebuilt atomically so
+  the dashboard never reads them half-empty. Requires
+  `php tools/migrate_content_inventory_resumable.php`.
+
 ### Changed
 - **People-picker rollout: assign multiple facilitators with the searchable picker.**
   The class editor's "Facilitating" list, the "Add class" facilitators (which still

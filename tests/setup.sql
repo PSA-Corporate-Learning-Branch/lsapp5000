@@ -151,6 +151,23 @@ INSERT INTO link_types (id, name, slug, url_type, display_order) VALUES
 (8, 'eLearning / Webinar Link', 'elearning-webinar-link', 'url', 70),
 (9, 'Repository', 'repository', 'url', 80);
 
+-- Course-to-course relationship types (CRUD-managed taxonomy). `name` is the
+-- outgoing label, `inverse_name` the far-side label (null for symmetric types).
+CREATE TABLE relationship_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    inverse_name TEXT,
+    description TEXT,
+    slug TEXT,
+    directionality TEXT NOT NULL DEFAULT 'directional' CHECK(directionality IN ('directional', 'symmetric')),
+    display_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+);
+
+INSERT INTO relationship_types (name, inverse_name, description, slug, directionality, display_order) VALUES
+('Prerequisite', 'Prerequisite for', 'A course that should be completed before this one.', 'prerequisite', 'directional', 10),
+('Series', NULL, 'Courses that belong to the same series.', 'series', 'symmetric', 20);
+
 -- Courses storage table.
 --
 -- Final post-Phase-E.1 shape: snake_case columns on a plain `courses` table.
@@ -822,7 +839,7 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('people_audit',             'People Audit',                  'tools/people-audit.php',                      '0 6 * * *',    'any',     5),
     ('github_docs_sync',         'GitHub Docs Sync',              'tools/github-docs-sync.php',                  '0 */6 * * *',  'any',     6),
     ('unassigned_reminder',      'Unassigned Changes Reminder',   'tools/unassigned-changes-reminder.php',       '0 9 * * 1',   'any',     7),
-    ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '0 2 * * *',   'windows', 8),
+    ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '*/5 * * * *', 'windows', 8),
     ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
     ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
     ('sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11),
@@ -898,6 +915,11 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-repo-scaffolded', 'course.repo.scaffolded', 'Course Repo Scaffold — Complete', 'Notifies the requestor that the new repository is ready.', 'Your course repository “{{repo_name}}” is ready', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-repo-scaffold-failed', 'course.repo.scaffold_failed', 'Course Repo Scaffold — Failed', 'Notifies the requestor that repository creation failed.', 'Course repository creation failed: {{repo_name}}', '', '', 'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-sync-duplicate-detected', 'course.sync.duplicate_detected', 'ELM Course Sync — Duplicate Detected', 'Alerts superusers when the ELM course sync finds a feed course matching an existing LSApp course by name but not Item Code.', 'ELM Course Sync — {{count}} potential duplicate(s) detected', '', '', 'superusers', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+-- Class bulk date requests: active requestor confirmation + dormant (inactive) LST notification
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active) VALUES
+('class-bulk-requested-confirmation', 'class.bulk_requested', 'Class Dates Requested — Requestor Confirmation', 'Confirms to the requestor that their class date request(s) were received.', 'Class date request received: {{course_name}}', '<h2>Class date request received</h2><p>Hi {{requestor_name}},</p><p>Your request for {{request_count}} class date(s) for {{course_name}} has been received.</p>{{request_summary}}<p>The Learning Support Team (LST) will process it.</p><p><a href="{{course_url}}">View the course</a></p>', 'Class date request received\n\nHi {{requestor_name}},\n\nYour request for {{request_count}} class date(s) for {{course_name}} has been received.\n\n{{request_list}}\nThe Learning Support Team (LST) will process it.\n\nView the course: {{course_url}}', 'submitter', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 1),
+('class-bulk-requested-lst', 'class.bulk_requested', 'Class Dates Requested — Learning Support Team', 'Dormant LST notification; inactive until a function group is chosen and it is set Active.', 'New class date request: {{course_name}} ({{request_count}})', '<h2>New class date request</h2><p>{{requestor_name}} requested {{request_count}} class date(s) for {{course_name}}.</p>{{request_summary}}<p><a href="{{course_url}}">Open the course</a></p>', 'New class date request\n\n{{requestor_name}} requested {{request_count}} class date(s) for {{course_name}}.\n\n{{request_list}}\nOpen the course: {{course_url}}', 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
 
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
@@ -1093,6 +1115,21 @@ CREATE TABLE courses_course_technologies (
     FOREIGN KEY (course_technology_id) REFERENCES course_technologies(id) ON DELETE CASCADE
 );
 CREATE INDEX idx_courses_course_technologies_tech ON courses_course_technologies(course_technology_id);
+
+-- Junction: courses <-> courses (typed, directed pairwise relationships).
+CREATE TABLE courses_related_courses (
+    course_id TEXT NOT NULL,
+    related_course_id TEXT NOT NULL,
+    relationship_type_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (course_id, related_course_id, relationship_type_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (related_course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (relationship_type_id) REFERENCES relationship_types(id) ON DELETE CASCADE,
+    CHECK (course_id <> related_course_id)
+);
+CREATE INDEX idx_courses_related_courses_related ON courses_related_courses(related_course_id);
+CREATE INDEX idx_courses_related_courses_type ON courses_related_courses(relationship_type_id);
 
 CREATE TABLE courses_hosting_platforms (
     course_id TEXT NOT NULL,
@@ -1432,6 +1469,18 @@ CREATE TRIGGER audit_courses_course_technologies_del AFTER DELETE ON courses_cou
         json_object('course_id', OLD.course_id, 'course_technology_id', OLD.course_technology_id));
 END;
 
+-- courses_related_courses (junction; insert/delete only — rows are immutable)
+CREATE TRIGGER audit_courses_related_courses_ins AFTER INSERT ON courses_related_courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_related_courses.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
+        json_object('course_id', NEW.course_id, 'related_course_id', NEW.related_course_id, 'relationship_type_id', NEW.relationship_type_id));
+END;
+CREATE TRIGGER audit_courses_related_courses_del AFTER DELETE ON courses_related_courses BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_related_courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
+        json_object('course_id', OLD.course_id, 'related_course_id', OLD.related_course_id, 'relationship_type_id', OLD.relationship_type_id));
+END;
+
 CREATE TRIGGER audit_courses_hosting_platforms_ins AFTER INSERT ON courses_hosting_platforms BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_hosting_platforms.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
@@ -1459,6 +1508,25 @@ END;
 CREATE TRIGGER audit_link_types_del AFTER DELETE ON link_types BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('link_types.deleted', 'link_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- relationship_types
+CREATE TRIGGER audit_relationship_types_ins AFTER INSERT ON relationship_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('relationship_types.inserted', 'relationship_types', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'inverse_name', NEW.inverse_name, 'description', NEW.description, 'slug', NEW.slug, 'directionality', NEW.directionality, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_relationship_types_upd AFTER UPDATE ON relationship_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('relationship_types.updated', 'relationship_types', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'inverse_name', OLD.inverse_name, 'description', OLD.description, 'slug', OLD.slug, 'directionality', OLD.directionality, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'inverse_name', NEW.inverse_name, 'description', NEW.description, 'slug', NEW.slug, 'directionality', NEW.directionality, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_relationship_types_del AFTER DELETE ON relationship_types BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('relationship_types.deleted', 'relationship_types', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'name', OLD.name));
 END;
 

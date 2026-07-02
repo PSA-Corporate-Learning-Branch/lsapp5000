@@ -63,6 +63,12 @@ function getSecondaryDb(string $name): PDO
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $db->exec('PRAGMA journal_mode = WAL');
     $db->exec('PRAGMA foreign_keys = ON');
+    // Wait briefly rather than failing instantly with SQLITE_BUSY "database is
+    // locked" when another connection holds the write lock — e.g. the content
+    // scanner's per-directory transaction while a dashboard action writes. WAL
+    // still allows only one writer at a time; without this, concurrent writers
+    // error out immediately. Matches the main connection (db_connection.php).
+    $db->exec('PRAGMA busy_timeout = 5000');
 
     $connections[$name] = $db;
     return $db;

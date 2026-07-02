@@ -65,9 +65,26 @@ $db->exec("CREATE TABLE IF NOT EXISTS scan_runs (
     total_size_bytes INTEGER DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'running',
     error_message TEXT,
-    scan_root TEXT
+    scan_root TEXT,
+    phase TEXT,
+    last_progress_at TEXT
 )");
 echo "  Created table: scan_runs\n";
+
+// Directory worklist for the resumable, crash-safe scanner. Seeded with the
+// scan root per run; processing a directory enqueues its subdirectories.
+$db->exec("CREATE TABLE IF NOT EXISTS scan_dirs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    directory TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    files_seen INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    UNIQUE (run_id, directory)
+)");
+$db->exec("CREATE INDEX IF NOT EXISTS idx_scan_dirs_pending ON scan_dirs(run_id, done)");
+echo "  Created table: scan_dirs\n";
 
 // Pre-computed summary tables (rebuilt after each scan)
 $db->exec("CREATE TABLE IF NOT EXISTS summary_by_extension (

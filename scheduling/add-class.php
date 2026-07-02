@@ -3,8 +3,10 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/scheduling_service.php';
 require_once __DIR__ . '/../includes/scheduling_config_service.php';
+require_once __DIR__ . '/../includes/scheduling_gate.php';
 
 requireAuth(1);
+requireSchedulingEnabled();
 
 $base = APP_BASE_PATH;
 $termId = (int)($_GET['term_id'] ?? $_POST['term_id'] ?? 0);

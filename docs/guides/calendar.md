@@ -4,12 +4,14 @@ LSApp provides an in-app class calendar and live iCalendar feeds for Outlook, Ap
 
 ## Calendar View
 
-Open **Classes > Calendar** for a month view of scheduled classes.
+Open **Classes** and choose the **Calendar** tab for a month view of scheduled classes.
 
-- Green events are active, yellow events are pending, and red events are cancelled.
+- Green events are active, yellow events are pending, red events are inactive, and grey events are closed.
 - Today is highlighted.
-- A day shows up to three classes before an overflow link appears.
+- A day shows up to three classes before an overflow link appears; the overflow link opens that day in the list.
 - Select an event to open the class record.
+- Use the month arrows to move between months.
+- The sidebar **search**, **status**, and **enrolment** filters apply to the calendar too, so you can narrow it to just the classes you care about.
 
 The dashboard also provides a week-at-a-glance view, and eligible course pages provide a calendar tab scoped to that course.
 

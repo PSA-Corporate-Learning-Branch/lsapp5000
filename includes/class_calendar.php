@@ -60,6 +60,11 @@ function classDatesWithinRange(?string $startDate, ?string $endDate, string $ran
 
 /**
  * Format a compact class date label for list/table views.
+ *
+ * Dates in the current year are shown without a year (e.g. "Mon Apr 28"). Dates
+ * in any other year get a two-digit year suffix (e.g. "Mon Apr 28 '27") so
+ * out-of-year classes are unambiguous at a glance. A same-year span shows the
+ * year once (at the end); a span crossing a year boundary shows each end's year.
  */
 function formatClassDateRange(?string $startDate, ?string $endDate): string
 {
@@ -70,9 +75,22 @@ function formatClassDateRange(?string $startDate, ?string $endDate): string
         return 'TBD';
     }
 
+    $currentYear = (int)date('Y');
+    $startTs = (int)strtotime($startDate);
+    $endTs = (int)strtotime($effectiveEndDate);
+
+    // Append " 'YY" only when the given date is outside the current year.
+    $yearSuffix = static fn (int $ts): string =>
+        (int)date('Y', $ts) === $currentYear ? '' : " '" . date('y', $ts);
+
     if ($effectiveEndDate === $startDate) {
-        return date('D M j', strtotime($startDate));
+        return date('D M j', $startTs) . $yearSuffix($startTs);
     }
 
-    return date('D M j', strtotime($startDate)) . ' - ' . date('D M j', strtotime($effectiveEndDate));
+    if (date('Y', $startTs) === date('Y', $endTs)) {
+        return date('D M j', $startTs) . ' - ' . date('D M j', $endTs) . $yearSuffix($endTs);
+    }
+
+    return date('D M j', $startTs) . $yearSuffix($startTs)
+        . ' - ' . date('D M j', $endTs) . $yearSuffix($endTs);
 }

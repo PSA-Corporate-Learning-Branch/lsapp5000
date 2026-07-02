@@ -37,6 +37,14 @@ enforceCliOnly();
  * from legacy each time: add it to this script AND to the imported list
  * above.
  *
+ * Opt-out flags (preserve specific tables on a given run):
+ *   --skip-people    — keep the existing people table (profiles kept current
+ *                      by the daily demographic audit; role_level backfill also
+ *                      skipped).
+ *   --skip-functions — keep the functional map (functions, functions_people,
+ *                      functions_teams). Legacy production no longer changes
+ *                      this; the 5000 side curates it directly.
+ *
  * See docs/development/legacy-cutover.md for the full cutover plan.
  */
 
@@ -92,6 +100,15 @@ $skipPeople = in_array('--skip-people', $argv ?? [], true);
 if ($skipPeople) {
     unset($csvFiles['people.csv']);
     echo "--skip-people: preserving existing people table (not deleting/re-importing).\n";
+}
+
+// --skip-functions flag: preserve the functional map (functions, functions_people,
+// functions_teams). Legacy production no longer changes this data, but the 5000
+// side has been curating it heavily, so a nightly re-import shouldn't wipe it.
+// When set, the entire "Importing Functional Map" section below is bypassed.
+$skipFunctions = in_array('--skip-functions', $argv ?? [], true);
+if ($skipFunctions) {
+    echo "--skip-functions: preserving existing functional map (functions, functions_people, functions_teams).\n";
 }
 
 // CSV-header => DB-column overrides. Used when the CSV column name does
@@ -1003,97 +1020,103 @@ try {
         echo "  Course team roles already populated ($roleCount roles)\n\n";
     }
 
-    // Import functional map
-    echo "=== Importing Functional Map ===\n\n";
-
-    $functionsFile = $dataDir . 'funmap-functions.csv';
-    $functionsPeopleFile = $dataDir . 'functional-map-people.csv';
-
-    if (file_exists($functionsFile)) {
-        $functionsData = readImportCsvFile($functionsFile);
-        $db->exec("DELETE FROM functions");
-
-        $funcStmt = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
-        $funcCount = 0;
-        $maxId = 0;
-
-        foreach ($functionsData as $row) {
-            $id = (int)($row['id'] ?? 0);
-            $category = $row['category'] ?? '';
-            $name = $row['function'] ?? '';
-            $desc = $row['description'] ?? null;
-            if (!$id || !$name) {
-                continue;
-            }
-
-            // Fix duplicate id=25: assign next available id
-            if ($id <= $maxId) {
-                $id = $maxId + 1;
-            }
-            $maxId = max($maxId, $id);
-
-            $funcStmt->execute([$id, $category, $name, $desc ?: null]);
-            $funcCount++;
-        }
-        echo "✓ Imported $funcCount functions\n";
+    // Import functional map (skipped wholesale when --skip-functions is set —
+    // functions, functions_people, and functions_teams are then left untouched).
+    if ($skipFunctions) {
+        echo "=== Importing Functional Map ===\n\n";
+        echo "↷ Skipped functional map import (functions, functions_people, functions_teams preserved).\n\n";
     } else {
-        echo "Warning: $functionsFile not found, skipping...\n";
-    }
+        echo "=== Importing Functional Map ===\n\n";
 
-    if (file_exists($functionsPeopleFile)) {
-        $fpData = readImportCsvFile($functionsPeopleFile);
-        $db->exec("DELETE FROM functions_people");
+        $functionsFile = $dataDir . 'funmap-functions.csv';
+        $functionsPeopleFile = $dataDir . 'functional-map-people.csv';
 
-        $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE idir = ? COLLATE NOCASE");
-        $fpCount = 0;
+        if (file_exists($functionsFile)) {
+            $functionsData = readImportCsvFile($functionsFile);
+            $db->exec("DELETE FROM functions");
 
-        foreach ($fpData as $row) {
-            $personIdir = $row['personid'] ?? '';
-            $functionId = (int)($row['functionid'] ?? 0);
-            if (!$personIdir || !$functionId) {
-                continue;
+            $funcStmt = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
+            $funcCount = 0;
+            $maxId = 0;
+
+            foreach ($functionsData as $row) {
+                $id = (int)($row['id'] ?? 0);
+                $category = $row['category'] ?? '';
+                $name = $row['function'] ?? '';
+                $desc = $row['description'] ?? null;
+                if (!$id || !$name) {
+                    continue;
+                }
+
+                // Fix duplicate id=25: assign next available id
+                if ($id <= $maxId) {
+                    $id = $maxId + 1;
+                }
+                $maxId = max($maxId, $id);
+
+                $funcStmt->execute([$id, $category, $name, $desc ?: null]);
+                $funcCount++;
             }
-
-            $fpStmt->execute([$functionId, $personIdir]);
-            $fpCount += $fpStmt->rowCount();
+            echo "✓ Imported $funcCount functions\n";
+        } else {
+            echo "Warning: $functionsFile not found, skipping...\n";
         }
-        echo "✓ Imported $fpCount function-people mappings\n";
-    } else {
-        echo "Warning: $functionsPeopleFile not found, skipping...\n";
-    }
-    echo "\n";
 
-    // Import function descriptions and team associations from JSON (in import-data/)
-    $functionsJsonFile = $importDataDir . 'functions.json';
-    $functionsTeamsFile = $importDataDir . 'functions_teams.json';
+        if (file_exists($functionsPeopleFile)) {
+            $fpData = readImportCsvFile($functionsPeopleFile);
+            $db->exec("DELETE FROM functions_people");
 
-    if (file_exists($functionsJsonFile)) {
-        $jsonFunctions = json_decode(file_get_contents($functionsJsonFile), true) ?: [];
-        $updateFn = $db->prepare("UPDATE functions SET category = ?, name = ?, description = ? WHERE id = ?");
-        $insertFn = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
-        $fnUpdated = 0;
-        foreach ($jsonFunctions as $fn) {
-            $updateFn->execute([$fn['category'], $fn['name'], $fn['description'] ?? '', $fn['id']]);
-            if ($updateFn->rowCount() === 0) {
-                $insertFn->execute([$fn['id'], $fn['category'], $fn['name'], $fn['description'] ?? '']);
+            $fpStmt = $db->prepare("INSERT OR IGNORE INTO functions_people (function_id, person_id) SELECT ?, id FROM people WHERE idir = ? COLLATE NOCASE");
+            $fpCount = 0;
+
+            foreach ($fpData as $row) {
+                $personIdir = $row['personid'] ?? '';
+                $functionId = (int)($row['functionid'] ?? 0);
+                if (!$personIdir || !$functionId) {
+                    continue;
+                }
+
+                $fpStmt->execute([$functionId, $personIdir]);
+                $fpCount += $fpStmt->rowCount();
             }
-            $fnUpdated++;
+            echo "✓ Imported $fpCount function-people mappings\n";
+        } else {
+            echo "Warning: $functionsPeopleFile not found, skipping...\n";
         }
-        echo "✓ Updated $fnUpdated functions from functions.json (descriptions + categories)\n";
-    }
+        echo "\n";
 
-    if (file_exists($functionsTeamsFile)) {
-        $jsonTeams = json_decode(file_get_contents($functionsTeamsFile), true) ?: [];
-        $db->exec("DELETE FROM functions_teams");
-        $ftStmt = $db->prepare("INSERT OR IGNORE INTO functions_teams (function_id, team_id) VALUES (?, ?)");
-        $ftCount = 0;
-        foreach ($jsonTeams as $ft) {
-            $ftStmt->execute([$ft['function_id'], $ft['team_id']]);
-            $ftCount++;
+        // Import function descriptions and team associations from JSON (in import-data/)
+        $functionsJsonFile = $importDataDir . 'functions.json';
+        $functionsTeamsFile = $importDataDir . 'functions_teams.json';
+
+        if (file_exists($functionsJsonFile)) {
+            $jsonFunctions = json_decode(file_get_contents($functionsJsonFile), true) ?: [];
+            $updateFn = $db->prepare("UPDATE functions SET category = ?, name = ?, description = ? WHERE id = ?");
+            $insertFn = $db->prepare("INSERT OR IGNORE INTO functions (id, category, name, description) VALUES (?, ?, ?, ?)");
+            $fnUpdated = 0;
+            foreach ($jsonFunctions as $fn) {
+                $updateFn->execute([$fn['category'], $fn['name'], $fn['description'] ?? '', $fn['id']]);
+                if ($updateFn->rowCount() === 0) {
+                    $insertFn->execute([$fn['id'], $fn['category'], $fn['name'], $fn['description'] ?? '']);
+                }
+                $fnUpdated++;
+            }
+            echo "✓ Updated $fnUpdated functions from functions.json (descriptions + categories)\n";
         }
-        echo "✓ Imported $ftCount function-team associations from functions_teams.json\n";
+
+        if (file_exists($functionsTeamsFile)) {
+            $jsonTeams = json_decode(file_get_contents($functionsTeamsFile), true) ?: [];
+            $db->exec("DELETE FROM functions_teams");
+            $ftStmt = $db->prepare("INSERT OR IGNORE INTO functions_teams (function_id, team_id) VALUES (?, ?)");
+            $ftCount = 0;
+            foreach ($jsonTeams as $ft) {
+                $ftStmt->execute([$ft['function_id'], $ft['team_id']]);
+                $ftCount++;
+            }
+            echo "✓ Imported $ftCount function-team associations from functions_teams.json\n";
+        }
+        echo "\n";
     }
-    echo "\n";
 
     // Import course change requests from JSON files
     echo "\n=== Importing Course Change Requests ===\n";

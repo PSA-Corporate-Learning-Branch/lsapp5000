@@ -1,0 +1,949 @@
+<?php
+
+/**
+ * Content Inventory Scan Service
+ *
+ * Resumable, crash-safe filesystem scanner engine for the content inventory
+ * (see content-inventory/). Extracted from tools/content-folder-scan.php so the
+ * logic is testable and the CLI stays a thin dispatcher.
+ *
+ * The production /Learning tree is ~300k files / ~70 GB. A single pass cannot
+ * reliably finish before the host kills the process (~57s observed), so the
+ * scan is broken into short, budgeted invocations that resume where the last
+ * one left off:
+ *
+ *   - Work is tracked as a directory worklist (scan_dirs). A run seeds the
+ *     worklist with the scan root; processing a directory enqueues its
+ *     immediate subdirectories (breadth-first) and upserts its files. The
+ *     resume unit is one directory, so a killed invocation just re-processes
+ *     the directory it was in (upserts are idempotent).
+ *   - Each invocation processes directories until a soft time/dir budget is
+ *     reached, committing in batches within a directory, then exits cleanly. A
+ *     periodically-scheduled task re-invokes until the run finishes.
+ *   - Orphan removal + summary rebuild run in a wrapped, idempotent, single
+ *     transaction "finalize" phase once the worklist drains — never as uncaught
+ *     work after the scan. If any directory could not be read this run, orphan
+ *     removal is skipped (its live files must not be mistaken for orphans).
+ *
+ * Path handling deliberately mirrors the original scanner: the configured
+ * scan_root (forward-slash paths in config) is fed to FilesystemIterator, and
+ * `directory`/`full_path` are stored exactly as returned, so values stay
+ * consistent with existing rows. UPSERT on the unique `full_path` makes the
+ * writer robust even if a path is derived slightly differently across runs.
+ *
+ * All functions are prefixed `contentScan*`. They never echo or exit; callers
+ * (the CLI dispatchers) own I/O and progress output. The standalone scanner
+ * tools/content-inventory-scanner-standalone.php mirrors this logic inline
+ * because it is deployed outside the repo (no access to includes/); keep the two
+ * in sync (tests/Unit/ContentScannerParityTest.php guards against drift).
+ */
+
+/**
+ * Junk / dead-tech classification tables. Kept as constants so both the engine
+ * and the standalone scanner classify identically.
+ */
+const CONTENT_SCAN_JUNK_NAMES = ['Thumbs.db', 'thumbs.db', '.DS_Store', 'desktop.ini', '.thumbs'];
+const CONTENT_SCAN_JUNK_PATTERNS = ['~$'];
+const CONTENT_SCAN_JUNK_EXTENSIONS = ['.tmp', '.bak', '.old'];
+const CONTENT_SCAN_DEAD_TECH_EXTENSIONS = ['.swf', '.flv', '.fla', '.dcr', '.dir'];
+
+function contentScanClassifyJunk(string $name, string $extension): bool
+{
+    if (in_array($name, CONTENT_SCAN_JUNK_NAMES, true)) {
+        return true;
+    }
+    foreach (CONTENT_SCAN_JUNK_PATTERNS as $pattern) {
+        if (str_starts_with($name, $pattern)) {
+            return true;
+        }
+    }
+    return in_array($extension, CONTENT_SCAN_JUNK_EXTENSIONS, true);
+}
+
+function contentScanClassifyDeadTech(string $extension): bool
+{
+    return in_array($extension, CONTENT_SCAN_DEAD_TECH_EXTENSIONS, true);
+}
+
+/**
+ * First path segment below the scan root (the "root folder" bucket). Returns
+ * '(root files)' for files directly in the root and '(root)' for paths that do
+ * not sit under the prefix at all.
+ */
+function contentScanExtractRootFolder(string $fullPath, string $prefix): string
+{
+    $normalized = str_replace('\\', '/', $fullPath);
+    $normalizedPrefix = rtrim(str_replace('\\', '/', $prefix), '/') . '/';
+
+    if (stripos($normalized, $normalizedPrefix) !== 0) {
+        return '(root)';
+    }
+
+    $relative = substr($normalized, strlen($normalizedPrefix));
+    $firstSlash = strpos($relative, '/');
+    return $firstSlash === false ? '(root files)' : substr($relative, 0, $firstSlash);
+}
+
+/**
+ * Depth of a directory relative to the scan root (root itself is 0).
+ */
+function contentScanComputeDepth(string $directory, string $prefix): int
+{
+    $normalized = str_replace('\\', '/', $directory);
+    $normalizedPrefix = rtrim(str_replace('\\', '/', $prefix), '/');
+
+    if (strcasecmp($normalized, $normalizedPrefix) === 0) {
+        return 0;
+    }
+
+    $relative = substr($normalized, strlen($normalizedPrefix) + 1);
+    return $relative === '' ? 0 : substr_count($relative, '/') + 1;
+}
+
+function contentScanFormatSizeHuman(int $bytes): string
+{
+    if ($bytes >= 1073741824) {
+        return number_format($bytes / 1073741824, 1) . ' GB';
+    }
+    if ($bytes >= 1048576) {
+        return number_format($bytes / 1048576, 1) . ' MB';
+    }
+    return number_format($bytes / 1024, 1) . ' KB';
+}
+
+/**
+ * Ensure the engine-owned schema exists. Idempotent and cheap; lets the scanner
+ * self-heal if the migration has not been run yet. Also sets a generous
+ * busy_timeout so transient locks wait rather than throwing.
+ */
+function contentScanEnsureSchema(PDO $db): void
+{
+    $db->exec('PRAGMA busy_timeout = 30000');
+
+    $db->exec("CREATE TABLE IF NOT EXISTS scan_dirs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id INTEGER NOT NULL,
+        source TEXT NOT NULL,
+        directory TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0,
+        files_seen INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        UNIQUE (run_id, directory)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_scan_dirs_pending ON scan_dirs(run_id, done)");
+
+    // scan_runs columns added for the resumable engine.
+    $runCols = array_column($db->query("PRAGMA table_info(scan_runs)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if ($runCols && !in_array('phase', $runCols, true)) {
+        // phase: scanning | finalizing | completed
+        $db->exec("ALTER TABLE scan_runs ADD COLUMN phase TEXT");
+    }
+    if ($runCols && !in_array('last_progress_at', $runCols, true)) {
+        // heartbeat: last invocation that completed a directory (drives the
+        // idle-based stale check, so a slow-but-progressing run is not abandoned)
+        $db->exec("ALTER TABLE scan_runs ADD COLUMN last_progress_at TEXT");
+    }
+
+    // Supporting index for the orphan-removal delete and per-source queries.
+    // Guarded: the source/queue_status columns are added by later base
+    // migrations, so only build the index once they exist.
+    $fileCols = array_column($db->query("PRAGMA table_info(files)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (in_array('source', $fileCols, true) && in_array('queue_status', $fileCols, true)) {
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_files_source_scan ON files(source, queue_status, last_scanned_at)");
+    }
+}
+
+/**
+ * Fill config defaults and validate required keys.
+ *
+ * @param array<string,mixed> $config
+ * @return array<string,mixed>
+ */
+function contentScanNormalizeConfig(array $config): array
+{
+    if (empty($config['source'])) {
+        throw new InvalidArgumentException('content scan: source is required');
+    }
+    if (!array_key_exists('scan_root', $config) || $config['scan_root'] === '') {
+        throw new InvalidArgumentException('content scan: scan_root is required');
+    }
+
+    $now = $config['now'] ?? new DateTimeImmutable('now');
+    if (!$now instanceof DateTimeImmutable) {
+        $now = new DateTimeImmutable((string)$now);
+    }
+
+    return [
+        'source'           => (string)$config['source'],
+        // Store the scan root without a trailing separator so it matches the
+        // getPath() values FilesystemIterator returns for files inside it.
+        'scan_root'        => rtrim((string)$config['scan_root'], "/\\"),
+        'scan_type'        => ($config['scan_type'] ?? 'incremental') === 'full' ? 'full' : 'incremental',
+        'max_seconds'      => isset($config['max_seconds']) ? max(1, (int)$config['max_seconds']) : 40,
+        'max_dirs'         => isset($config['max_dirs']) ? max(1, (int)$config['max_dirs']) : null,
+        'max_depth'        => isset($config['max_depth']) ? max(1, (int)$config['max_depth']) : 60,
+        'daily_hour'       => isset($config['daily_hour']) ? max(0, min(23, (int)$config['daily_hour'])) : 2,
+        'stale_hours'      => isset($config['stale_hours']) ? max(1, (int)$config['stale_hours']) : 3,
+        'batch'            => isset($config['batch']) ? max(100, (int)$config['batch']) : 1000,
+        'checkpoint_every' => isset($config['checkpoint_every']) ? max(1000, (int)$config['checkpoint_every']) : 20000,
+        'big_dir_warn'     => isset($config['big_dir_warn']) ? max(1000, (int)$config['big_dir_warn']) : 50000,
+        'delay_ms'         => isset($config['delay_ms']) ? max(0, (int)$config['delay_ms']) : 0,
+        'dry_run'          => !empty($config['dry_run']),
+        'force'            => !empty($config['force']),
+        'now'              => $now,
+        'logger'           => is_callable($config['logger'] ?? null) ? $config['logger'] : null,
+    ];
+}
+
+/**
+ * The most recent still-running run for a source, or null.
+ *
+ * @return array<string,mixed>|null
+ */
+function contentScanFindActiveRun(PDO $db, string $source): ?array
+{
+    $stmt = $db->prepare("SELECT * FROM scan_runs WHERE source = ? AND status = 'running' ORDER BY id DESC LIMIT 1");
+    $stmt->execute([$source]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row === false ? null : $row;
+}
+
+/**
+ * Whether a fresh daily pass should start: now is at/after today's trigger hour
+ * and no pass has *completed* since that trigger.
+ *
+ * Only completed runs count as "already ran today" — an abandoned or failed run
+ * did not refresh the inventory, so a same-day retry is allowed. Callers consult
+ * this only when there is no in-progress run to resume.
+ */
+function contentScanFreshRunDue(PDO $db, string $source, DateTimeImmutable $now, int $hour): bool
+{
+    $trigger = $now->setTime($hour, 0, 0);
+    if ($now < $trigger) {
+        return false;
+    }
+    $stmt = $db->prepare("SELECT started_at FROM scan_runs WHERE source = ? AND status = 'completed' ORDER BY id DESC LIMIT 1");
+    $stmt->execute([$source]);
+    $startedAt = $stmt->fetchColumn();
+    if ($startedAt === false) {
+        return true;
+    }
+    try {
+        $lastStart = new DateTimeImmutable((string)$startedAt);
+    } catch (Exception $e) {
+        return true;
+    }
+    return $lastStart < $trigger;
+}
+
+/**
+ * Idle time of a run in seconds: now minus the last progress heartbeat
+ * (last_progress_at), falling back to started_at. Used for stale detection so a
+ * run that is steadily completing directories is never abandoned.
+ *
+ * @param array<string,mixed> $run
+ */
+function contentScanRunIdleSeconds(array $run, DateTimeImmutable $now): int
+{
+    $marker = $run['last_progress_at'] ?? null;
+    if ($marker === null || $marker === '') {
+        $marker = $run['started_at'] ?? null;
+    }
+    if ($marker === null) {
+        return PHP_INT_MAX;
+    }
+    try {
+        $at = new DateTimeImmutable((string)$marker);
+    } catch (Exception $e) {
+        return PHP_INT_MAX;
+    }
+    return $now->getTimestamp() - $at->getTimestamp();
+}
+
+/**
+ * Abandon a wedged/superseded run so a fresh pass can start next invocation.
+ */
+function contentScanAbandonRun(PDO $db, int $runId, string $reason): void
+{
+    $db->prepare("UPDATE scan_runs SET status = 'abandoned', error_message = ?, completed_at = datetime('now', 'localtime') WHERE id = ?")
+       ->execute([$reason, $runId]);
+    $db->prepare("DELETE FROM scan_dirs WHERE run_id = ?")->execute([$runId]);
+}
+
+/**
+ * Start a new run: insert the scan_runs row and seed the directory worklist with
+ * the scan root, atomically (so a crash cannot leave a running run with an empty
+ * worklist, which finalize would mistake for "nothing on disk" and wipe the
+ * source). Returns the fresh run row.
+ *
+ * @param array<string,mixed> $config normalized config
+ * @return array<string,mixed>
+ */
+function contentScanStartRun(PDO $db, array $config): array
+{
+    $startedAt = $config['now']->format('Y-m-d H:i:s');
+
+    // Guarantee the orphan boundary (this run's timestamp) is strictly newer than
+    // every existing stamp for the source. Otherwise, if a prior run stamped files
+    // in the same wall-clock second, a file deleted between the two runs would tie
+    // the strict `<` orphan check and survive one extra run.
+    $maxStmt = $db->prepare("SELECT MAX(last_scanned_at) FROM files WHERE source = ?");
+    $maxStmt->execute([$config['source']]);
+    $maxSeen = $maxStmt->fetchColumn();
+    if ($maxSeen !== false && $maxSeen !== null && (string)$maxSeen >= $startedAt) {
+        try {
+            $startedAt = (new DateTimeImmutable((string)$maxSeen))->modify('+1 second')->format('Y-m-d H:i:s');
+        } catch (Exception $e) {
+            // Fall back to the wall-clock timestamp.
+        }
+    }
+
+    $db->beginTransaction();
+    try {
+        $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status, phase, source, last_progress_at) VALUES (?, ?, ?, 'running', 'scanning', ?, ?)")
+           ->execute([$startedAt, $config['scan_type'], $config['scan_root'], $config['source'], $startedAt]);
+        $runId = (int)$db->lastInsertId();
+        $db->prepare("INSERT OR IGNORE INTO scan_dirs (run_id, source, directory, done) VALUES (?, ?, ?, 0)")
+           ->execute([$runId, $config['source'], $config['scan_root']]);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $e;
+    }
+
+    $stmt = $db->prepare("SELECT * FROM scan_runs WHERE id = ?");
+    $stmt->execute([$runId]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Defence in depth: if a scanning-phase run somehow has an empty worklist
+ * (e.g. a crash between the scan_runs insert and the seed on an older code
+ * path, or a manually cleared table), re-seed it with the scan root instead of
+ * letting finalize treat the empty worklist as "nothing on disk".
+ *
+ * @param array<string,mixed> $run
+ * @param array<string,mixed> $config normalized config
+ */
+function contentScanEnsureSeeded(PDO $db, array $run, array $config): void
+{
+    $runId = (int)$run['id'];
+    $stmt = $db->prepare("SELECT COUNT(*) FROM scan_dirs WHERE run_id = ?");
+    $stmt->execute([$runId]);
+    if ((int)$stmt->fetchColumn() === 0) {
+        $db->prepare("INSERT OR IGNORE INTO scan_dirs (run_id, source, directory, done) VALUES (?, ?, ?, 0)")
+           ->execute([$runId, $config['source'], $config['scan_root']]);
+    }
+}
+
+/**
+ * Paths currently in the deletion pipeline — excluded from scanning.
+ *
+ * @return array<string,true>
+ */
+function contentScanLoadTrashedPaths(PDO $db, string $source): array
+{
+    $trashed = [];
+    $hasTable = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();
+    if (!$hasTable) {
+        return $trashed;
+    }
+    $stmt = $db->prepare("SELECT original_path FROM deletion_queue WHERE status IN ('approved', 'completed') AND (source = ? OR source IS NULL)");
+    $stmt->execute([$source]);
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $trashed[$row['original_path']] = true;
+    }
+    return $trashed;
+}
+
+/**
+ * Process one directory non-recursively: upsert its files (committing in
+ * batches of `batch` so no single directory holds an unbounded transaction),
+ * enqueue its subdirectories, and mark it done. If the per-directory time budget
+ * (deadline) is reached mid-directory, commit what is done and return
+ * interrupted WITHOUT marking the directory done, so the next invocation
+ * re-processes it (upserts are idempotent).
+ *
+ * Never throws for per-directory filesystem issues. A directory that cannot be
+ * read (or errors) is marked done WITH an error recorded in scan_dirs.error;
+ * finalize sees that and skips orphan removal for the whole run, so an
+ * unreadable directory's still-present subtree is never wrongly deleted.
+ *
+ * @param array<string,mixed> $run    run row (needs id, started_at)
+ * @param array<string,mixed> $config normalized config
+ * @param array<string,true>  $trashed deletion-pipeline paths to skip
+ * @param float               $deadline microtime(true) budget for this invocation
+ * @return array{added:int,updated:int,unchanged:int,files:int,subdirs:int,completed:bool,interrupted:bool,error:?string}
+ */
+function contentScanProcessDirectory(PDO $db, array $run, string $dir, array $config, array $trashed, float $deadline): array
+{
+    $runId    = (int)$run['id'];
+    $runTs    = (string)$run['started_at'];
+    $source   = $config['source'];
+    $scanRoot = $config['scan_root'];
+    $batch    = $config['batch'];
+
+    $result = ['added' => 0, 'updated' => 0, 'unchanged' => 0, 'files' => 0, 'subdirs' => 0,
+               'completed' => false, 'interrupted' => false, 'error' => null];
+
+    $upsertStmt = $db->prepare(
+        "INSERT INTO files
+            (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at,
+             root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source)
+         VALUES (:full_path, :directory, :name, :extension, :size_bytes, :created_at, :modified_at, :accessed_at,
+             :root_folder, :depth, :is_junk, :is_dead_tech, :run_ts, :run_ts, :source)
+         ON CONFLICT(full_path) DO UPDATE SET
+             directory = excluded.directory,
+             name = excluded.name,
+             extension = excluded.extension,
+             size_bytes = excluded.size_bytes,
+             created_at = excluded.created_at,
+             modified_at = excluded.modified_at,
+             accessed_at = excluded.accessed_at,
+             root_folder = excluded.root_folder,
+             depth = excluded.depth,
+             is_junk = excluded.is_junk,
+             is_dead_tech = excluded.is_dead_tech,
+             last_scanned_at = excluded.last_scanned_at,
+             source = excluded.source"
+    );
+    $touchStmt   = $db->prepare("UPDATE files SET last_scanned_at = ? WHERE full_path = ?");
+    $enqueueStmt = $db->prepare("INSERT OR IGNORE INTO scan_dirs (run_id, source, directory, done) VALUES (?, ?, ?, 0)");
+
+    $db->beginTransaction();
+    try {
+        // Preload this directory's known files (bounded memory — one dir at a time).
+        $existing = [];
+        $pre = $db->prepare("SELECT full_path, modified_at, size_bytes FROM files WHERE directory = ? AND source = ?");
+        $pre->execute([$dir, $source]);
+        while ($row = $pre->fetch(PDO::FETCH_ASSOC)) {
+            $existing[$row['full_path']] = [
+                'modified_at' => $row['modified_at'],
+                'size_bytes'  => (int)$row['size_bytes'],
+            ];
+        }
+
+        try {
+            $iterator = new FilesystemIterator($dir, FilesystemIterator::SKIP_DOTS | FilesystemIterator::CURRENT_AS_FILEINFO);
+        } catch (Throwable $e) {
+            // Unreadable directory: mark done WITH an error so finalize skips
+            // orphan removal this run (protecting the whole subtree). Do not
+            // enqueue its subdirs — they will be re-discovered next run.
+            contentScanMarkDirDone($db, $runId, $dir, 0, 'unreadable: ' . $e->getMessage());
+            $db->commit();
+            $result['completed'] = true;
+            $result['error'] = $e->getMessage();
+            return $result;
+        }
+
+        $sinceCommit = 0;
+        $interrupted = false;
+
+        foreach ($iterator as $entry) {
+            /** @var SplFileInfo $entry */
+            try {
+                if ($entry->isDir()) {
+                    // Skip symlinked directories to avoid cycles / double-counting.
+                    // (NTFS junctions are not always reported as links; the depth
+                    // cap is the backstop for those.)
+                    if ($entry->isLink()) {
+                        continue;
+                    }
+                    $childPath = $entry->getPathname();
+                    if (contentScanComputeDepth($childPath, $scanRoot) <= $config['max_depth']) {
+                        $enqueueStmt->execute([$runId, $source, $childPath]);
+                        $result['subdirs']++;
+                    }
+                    continue;
+                }
+                if (!$entry->isFile()) {
+                    continue;
+                }
+
+                $fullPath = $entry->getPathname();
+                if (isset($trashed[$fullPath])) {
+                    continue;
+                }
+
+                $name = $entry->getFilename();
+                $extension = strtolower('.' . $entry->getExtension());
+                if ($extension === '.') {
+                    $extension = '';
+                }
+                $sizeBytes  = (int)$entry->getSize();
+                $modifiedAt = date('Y-m-d H:i:s', $entry->getMTime());
+
+                $result['files']++;
+
+                if (!isset($existing[$fullPath])) {
+                    $result['added']++;
+                } elseif ($existing[$fullPath]['modified_at'] !== $modifiedAt
+                       || $existing[$fullPath]['size_bytes'] !== $sizeBytes) {
+                    $result['updated']++;
+                } else {
+                    // Unchanged — only refresh the scan timestamp so orphan
+                    // removal keeps the row.
+                    $touchStmt->execute([$runTs, $fullPath]);
+                    $result['unchanged']++;
+                    $sinceCommit++;
+                    if ($sinceCommit >= $batch) {
+                        $db->commit();
+                        $sinceCommit = 0;
+                        if (microtime(true) >= $deadline) {
+                            $interrupted = true;
+                            break;
+                        }
+                        $db->beginTransaction();
+                    }
+                    continue;
+                }
+
+                // New or changed — write full metadata via upsert.
+                $upsertStmt->execute([
+                    ':full_path'   => $fullPath,
+                    ':directory'   => $dir,
+                    ':name'        => $name,
+                    ':extension'   => $extension,
+                    ':size_bytes'  => $sizeBytes,
+                    ':created_at'  => date('Y-m-d H:i:s', $entry->getCTime()),
+                    ':modified_at' => $modifiedAt,
+                    ':accessed_at' => date('Y-m-d H:i:s', $entry->getATime()),
+                    ':root_folder' => contentScanExtractRootFolder($fullPath, $scanRoot),
+                    ':depth'       => contentScanComputeDepth($dir, $scanRoot),
+                    ':is_junk'     => contentScanClassifyJunk($name, $extension) ? 1 : 0,
+                    ':is_dead_tech' => contentScanClassifyDeadTech($extension) ? 1 : 0,
+                    ':run_ts'      => $runTs,
+                    ':source'      => $source,
+                ]);
+
+                $sinceCommit++;
+                if ($sinceCommit >= $batch) {
+                    $db->commit();
+                    $sinceCommit = 0;
+                    if (microtime(true) >= $deadline) {
+                        $interrupted = true;
+                        break;
+                    }
+                    $db->beginTransaction();
+                }
+            } catch (Throwable $entryError) {
+                // Skip an individual unreadable/vanished entry without aborting
+                // the directory.
+                continue;
+            }
+        }
+
+        if ($interrupted) {
+            // Partial progress is already committed (files stamped with run_ts,
+            // subdirs enqueued). Leave the directory NOT done so the next
+            // invocation re-processes it. We are outside a transaction here
+            // (committed just before breaking).
+            $result['interrupted'] = true;
+            return $result;
+        }
+
+        // Whole directory processed — mark done and roll up stats atomically.
+        contentScanMarkDirDone($db, $runId, $dir, $result['files'], null);
+        $db->prepare("UPDATE scan_runs SET files_scanned = files_scanned + ?, files_added = files_added + ?, files_updated = files_updated + ? WHERE id = ?")
+           ->execute([$result['files'], $result['added'], $result['updated'], $runId]);
+        $db->commit();
+        $result['completed'] = true;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        // Mark the directory done WITH an error so the worklist drains and
+        // finalize skips orphan removal this run (protecting data). Stats for
+        // this directory are dropped (rolled back).
+        try {
+            $db->beginTransaction();
+            contentScanMarkDirDone($db, $runId, $dir, 0, 'error: ' . $e->getMessage());
+            $db->commit();
+        } catch (Throwable $inner) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+        }
+        $result['completed'] = true;
+        $result['error'] = $e->getMessage();
+    }
+
+    return $result;
+}
+
+/**
+ * Mark a worklist directory as done. Assumes an active transaction (caller
+ * commits).
+ */
+function contentScanMarkDirDone(PDO $db, int $runId, string $dir, int $filesSeen, ?string $error): void
+{
+    $db->prepare("UPDATE scan_dirs SET done = 1, files_seen = ?, error = ? WHERE run_id = ? AND directory = ?")
+       ->execute([$filesSeen, $error, $runId, $dir]);
+}
+
+/**
+ * Count directories still pending for a run.
+ */
+function contentScanPendingDirs(PDO $db, int $runId): int
+{
+    $stmt = $db->prepare("SELECT COUNT(*) FROM scan_dirs WHERE run_id = ? AND done = 0");
+    $stmt->execute([$runId]);
+    return (int)$stmt->fetchColumn();
+}
+
+/**
+ * Process directories for one invocation until the time/dir budget is reached
+ * or the worklist drains. Bumps the run's progress heartbeat if any directory
+ * completed, so a steadily-progressing run is never flagged stale.
+ *
+ * @param array<string,mixed> $run
+ * @param array<string,mixed> $config normalized config
+ * @return array{dirs_processed:int,added:int,updated:int,unchanged:int,files:int,errors:int,dirs_pending:int,scanning_complete:bool}
+ */
+function contentScanProcessBudget(PDO $db, array $run, array $config): array
+{
+    $runId    = (int)$run['id'];
+    $trashed  = contentScanLoadTrashedPaths($db, $config['source']);
+    $deadline = microtime(true) + $config['max_seconds'];
+
+    $totals = ['dirs_processed' => 0, 'added' => 0, 'updated' => 0, 'unchanged' => 0, 'files' => 0, 'errors' => 0];
+    $sinceCheckpoint = 0;
+    $completedAny = false;
+
+    $nextDir = $db->prepare("SELECT directory FROM scan_dirs WHERE run_id = ? AND done = 0 ORDER BY id LIMIT 1");
+
+    while (true) {
+        if (microtime(true) >= $deadline) {
+            break;
+        }
+        if ($config['max_dirs'] !== null && $totals['dirs_processed'] >= $config['max_dirs']) {
+            break;
+        }
+
+        $nextDir->execute([$runId]);
+        $dir = $nextDir->fetchColumn();
+        if ($dir === false) {
+            break; // worklist drained
+        }
+
+        $r = contentScanProcessDirectory($db, $run, (string)$dir, $config, $trashed, $deadline);
+        if ($r['completed']) {
+            $totals['dirs_processed']++;
+            $completedAny = true;
+        }
+        $totals['added']     += $r['added'];
+        $totals['updated']   += $r['updated'];
+        $totals['unchanged'] += $r['unchanged'];
+        $totals['files']     += $r['files'];
+        if ($r['error'] !== null) {
+            $totals['errors']++;
+        }
+
+        if ($config['logger'] !== null && $r['files'] >= $config['big_dir_warn']) {
+            ($config['logger'])(sprintf(
+                "  WARNING: directory holds %s files — may exceed one budget window: %s\n",
+                number_format($r['files']),
+                (string)$dir
+            ));
+        }
+        if ($config['logger'] !== null && $totals['dirs_processed'] % 25 === 0 && $totals['dirs_processed'] > 0) {
+            ($config['logger'])(sprintf(
+                "  %s dirs processed, %s files (+%d ~%d)\r",
+                number_format($totals['dirs_processed']),
+                number_format($totals['files']),
+                $totals['added'],
+                $totals['updated']
+            ));
+        }
+
+        // Keep the WAL from growing without bound across a long pass.
+        $sinceCheckpoint += $r['files'];
+        if ($sinceCheckpoint >= $config['checkpoint_every']) {
+            $db->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+            $sinceCheckpoint = 0;
+        }
+
+        if ($r['interrupted']) {
+            break; // time budget reached mid-directory
+        }
+        if ($config['delay_ms'] > 0) {
+            usleep($config['delay_ms'] * 1000);
+        }
+    }
+
+    // Progress heartbeat: a run that completed at least one directory this
+    // invocation is making progress and must not be treated as stale.
+    if ($completedAny) {
+        $db->prepare("UPDATE scan_runs SET last_progress_at = ? WHERE id = ?")
+           ->execute([$config['now']->format('Y-m-d H:i:s'), $runId]);
+    }
+
+    $pending = contentScanPendingDirs($db, $runId);
+    $totals['dirs_pending'] = $pending;
+    $totals['scanning_complete'] = ($pending === 0);
+    return $totals;
+}
+
+/**
+ * Finalize a run: remove orphaned rows, rebuild summary tables, mark completed —
+ * all in ONE transaction so readers never see empty/partial summaries and a
+ * concurrent scanner serialises rather than clobbering. Idempotent: safe to
+ * re-run if a prior finalize was interrupted.
+ *
+ * Orphan removal is SKIPPED if any directory errored this run (an unreadable
+ * directory's live files would otherwise look like orphans). On failure, leaves
+ * the run in the finalizing phase for the next invocation to retry.
+ *
+ * @param array<string,mixed> $run
+ * @param array<string,mixed> $config normalized config
+ * @return array{removed:int,total_files:int,total_size_bytes:int,dir_errors:int,error:?string}
+ */
+function contentScanFinalize(PDO $db, array $run, array $config): array
+{
+    $runId  = (int)$run['id'];
+    $runTs  = (string)$run['started_at'];
+    $source = $config['source'];
+
+    // If any directory could not be read this run, orphan removal is unsafe.
+    $errStmt = $db->prepare("SELECT COUNT(*) FROM scan_dirs WHERE run_id = ? AND error IS NOT NULL");
+    $errStmt->execute([$runId]);
+    $dirErrors = (int)$errStmt->fetchColumn();
+
+    try {
+        $db->beginTransaction();
+
+        $removed = 0;
+        if ($dirErrors === 0) {
+            $orphanStmt = $db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL");
+            $orphanStmt->execute([$source, $runTs]);
+            $removed = $orphanStmt->rowCount();
+        }
+
+        // Rebuild the pre-computed summary tables (all sources — they are
+        // global). Done inside the transaction so readers see an atomic swap.
+        $db->exec("DELETE FROM summary_by_extension");
+        $db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
+            SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), COALESCE(SUM(size_bytes), 0)
+            FROM files GROUP BY source, extension");
+
+        $db->exec("DELETE FROM summary_by_folder");
+        $db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
+            SELECT source, COALESCE(root_folder, '(root)'), COUNT(*), COALESCE(SUM(size_bytes), 0)
+            FROM files GROUP BY source, root_folder");
+
+        $db->exec("DELETE FROM summary_by_modified_year");
+        $db->exec("INSERT INTO summary_by_modified_year (source, modified_year, file_count, total_size_bytes)
+            SELECT source, COALESCE(substr(modified_at, 1, 4), 'Unknown'), COUNT(*), COALESCE(SUM(size_bytes), 0)
+            FROM files GROUP BY source, substr(modified_at, 1, 4)");
+
+        $db->exec("DELETE FROM summary_by_accessed_year");
+        $db->exec("INSERT INTO summary_by_accessed_year (source, accessed_year, file_count, total_size_bytes)
+            SELECT source, COALESCE(substr(accessed_at, 1, 4), 'Unknown'), COUNT(*), COALESCE(SUM(size_bytes), 0)
+            FROM files GROUP BY source, substr(accessed_at, 1, 4)");
+
+        // Per-SOURCE totals — a run scans one source, so its recorded totals
+        // must count only that source's files, not the whole (multi-source) table.
+        $totalStmt = $db->prepare("SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM files WHERE source = ?");
+        $totalStmt->execute([$source]);
+        $totalRow  = $totalStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
+        $totalFiles = (int)$totalRow[0];
+        $totalSize  = (int)$totalRow[1];
+
+        $note = $dirErrors > 0 ? ($dirErrors . ' directories unreadable; orphan removal skipped this run') : null;
+        $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed', phase = 'completed',
+            files_removed = ?, total_files = ?, total_size_bytes = ?, error_message = ? WHERE id = ?")
+           ->execute([$removed, $totalFiles, $totalSize, $note, $runId]);
+
+        // Worklist no longer needed once the run is complete.
+        $db->prepare("DELETE FROM scan_dirs WHERE run_id = ?")->execute([$runId]);
+
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        // Leave the run in the finalizing phase (status stays 'running') so the
+        // next invocation retries; the stale guard abandons it if it keeps
+        // failing.
+        $db->prepare("UPDATE scan_runs SET error_message = ? WHERE id = ?")
+           ->execute(['finalize: ' . $e->getMessage(), $runId]);
+        return ['removed' => 0, 'total_files' => 0, 'total_size_bytes' => 0, 'dir_errors' => $dirErrors, 'error' => $e->getMessage()];
+    }
+
+    // Checkpoint AFTER the transaction commits (it cannot run inside one).
+    try {
+        $db->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (Throwable $e) {
+        // Non-fatal — the WAL will checkpoint on a later opportunity.
+    }
+
+    return ['removed' => $removed, 'total_files' => $totalFiles, 'total_size_bytes' => $totalSize, 'dir_errors' => $dirErrors, 'error' => null];
+}
+
+/**
+ * Dry run: walk the tree read-only and report what a scan would see. No DB
+ * writes, no worklist — a simple preview.
+ *
+ * @param array<string,mixed> $config normalized config
+ * @return array<string,mixed>
+ */
+function contentScanDryRun(array $config): array
+{
+    $scanned = 0;
+    $totalSize = 0;
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($config['scan_root'], FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $scanned++;
+                $totalSize += (int)$file->getSize();
+            }
+        }
+    } catch (Throwable $e) {
+        return ['action' => 'dry_run', 'error' => $e->getMessage(), 'scanned' => $scanned, 'total_size_bytes' => $totalSize];
+    }
+    return ['action' => 'dry_run', 'error' => null, 'scanned' => $scanned, 'total_size_bytes' => $totalSize];
+}
+
+/**
+ * Run one budgeted invocation. Applies gating (resume an in-progress run,
+ * abandon a stale or force-superseded one, or start a fresh daily pass),
+ * processes a budget of directories, and finalizes when the worklist drains and
+ * time remains.
+ *
+ * This is the single entry point the CLI dispatchers call once per invocation;
+ * a frequently-scheduled task re-invokes until the run completes.
+ *
+ * @param array<string,mixed> $config raw config (see contentScanNormalizeConfig)
+ * @return array<string,mixed> structured result describing what happened
+ */
+function contentScanRunOnce(PDO $db, array $config): array
+{
+    $config = contentScanNormalizeConfig($config);
+    contentScanEnsureSchema($db);
+
+    $source = $config['source'];
+    $now    = $config['now'];
+
+    if ($config['dry_run']) {
+        return contentScanDryRun($config);
+    }
+
+    // 1. Resolve the run to work on.
+    $run = contentScanFindActiveRun($db, $source);
+    $abandoned = null;
+
+    // A run idle (no completed directory) longer than stale_hours is wedged.
+    if ($run !== null && contentScanRunIdleSeconds($run, $now) > $config['stale_hours'] * 3600) {
+        $abandoned = (int)$run['id'];
+        contentScanAbandonRun($db, $abandoned, 'stale: no progress for over ' . $config['stale_hours'] . 'h');
+        $run = null;
+    }
+
+    // An explicit --force/--full supersedes any in-progress run with a fresh pass.
+    if ($run !== null && ($config['force'] || $config['scan_type'] === 'full')) {
+        $abandoned = (int)$run['id'];
+        contentScanAbandonRun($db, $abandoned, 'superseded by a forced pass');
+        $run = null;
+    }
+
+    $action = 'resumed';
+    if ($run === null) {
+        $due = $config['force'] || $config['scan_type'] === 'full'
+            || contentScanFreshRunDue($db, $source, $now, $config['daily_hour']);
+        if (!$due) {
+            return [
+                'action'   => 'noop',
+                'run_id'   => null,
+                'phase'    => null,
+                'message'  => 'No scan due and none in progress.',
+                'abandoned' => $abandoned,
+                'stats'    => ['files' => 0, 'added' => 0, 'updated' => 0, 'unchanged' => 0, 'removed' => 0],
+            ];
+        }
+        $run = contentScanStartRun($db, $config);
+        $action = 'started';
+    }
+
+    // 2. Finalizing phase (transitioned last invocation, or a prior finalize
+    //    was interrupted): run finalize and return.
+    if (($run['phase'] ?? 'scanning') === 'finalizing') {
+        $fin = contentScanFinalize($db, $run, $config);
+        return contentScanBuildResult($db, $run, $config, $fin['error'] === null ? 'completed' : 'error', [
+            'stats' => ['files' => 0, 'added' => 0, 'updated' => 0, 'unchanged' => 0, 'removed' => $fin['removed']],
+            'finalize' => $fin,
+            'abandoned' => $abandoned,
+        ]);
+    }
+
+    // 3. Scanning phase: make sure the worklist is seeded, then process a budget.
+    contentScanEnsureSeeded($db, $run, $config);
+    $work = contentScanProcessBudget($db, $run, $config);
+    $stats = [
+        'files' => $work['files'], 'added' => $work['added'], 'updated' => $work['updated'],
+        'unchanged' => $work['unchanged'], 'removed' => 0,
+    ];
+
+    if (!$work['scanning_complete']) {
+        return contentScanBuildResult($db, $run, $config, $action, [
+            'stats' => $stats,
+            'dirs_processed' => $work['dirs_processed'],
+            'dirs_pending' => $work['dirs_pending'],
+            'abandoned' => $abandoned,
+            'message' => sprintf('Budget reached; %d directories remaining.', $work['dirs_pending']),
+        ]);
+    }
+
+    // Worklist drained — transition to finalizing and finalize now if there is
+    // time; otherwise defer finalize to the next invocation.
+    $db->prepare("UPDATE scan_runs SET phase = 'finalizing' WHERE id = ?")->execute([(int)$run['id']]);
+    $run['phase'] = 'finalizing';
+    $fin = contentScanFinalize($db, $run, $config);
+    $stats['removed'] = $fin['removed'];
+
+    return contentScanBuildResult($db, $run, $config, $fin['error'] === null ? 'completed' : 'error', [
+        'stats' => $stats,
+        'dirs_processed' => $work['dirs_processed'],
+        'dirs_pending' => 0,
+        'finalize' => $fin,
+        'abandoned' => $abandoned,
+    ]);
+}
+
+/**
+ * Assemble the structured result returned by contentScanRunOnce, re-reading the
+ * run's accumulated tallies.
+ *
+ * @param array<string,mixed> $run
+ * @param array<string,mixed> $config
+ * @param array<string,mixed> $extra
+ * @return array<string,mixed>
+ */
+function contentScanBuildResult(PDO $db, array $run, array $config, string $action, array $extra): array
+{
+    $stmt = $db->prepare("SELECT status, phase, files_scanned, files_added, files_updated, files_removed, total_files, total_size_bytes FROM scan_runs WHERE id = ?");
+    $stmt->execute([(int)$run['id']]);
+    $current = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    return array_merge([
+        'action'   => $action,
+        'run_id'   => (int)$run['id'],
+        'source'   => $config['source'],
+        'phase'    => $current['phase'] ?? ($run['phase'] ?? null),
+        'status'   => $current['status'] ?? null,
+        'run_totals' => [
+            'files_scanned' => (int)($current['files_scanned'] ?? 0),
+            'files_added'   => (int)($current['files_added'] ?? 0),
+            'files_updated' => (int)($current['files_updated'] ?? 0),
+            'files_removed' => (int)($current['files_removed'] ?? 0),
+            'total_files'   => (int)($current['total_files'] ?? 0),
+            'total_size_bytes' => (int)($current['total_size_bytes'] ?? 0),
+        ],
+        'message'  => $extra['message'] ?? null,
+    ], $extra);
+}

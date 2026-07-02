@@ -148,15 +148,15 @@ define('CONTENT_INVENTORY_SCAN_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/L
 define('CONTENT_INVENTORY_TRASH_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/_trash');
 ```
 
-### 5. Set up nightly scanner (Windows Task Scheduler)
+### 5. Set up the scanner (unified task scheduler)
 
-Create a scheduled task that runs nightly:
+The scanner is registered as the `content_folder_scan` task and runs every 5 minutes (`*/5 * * * *`). It does **not** need a dedicated cron/Task Scheduler entry when the unified scheduler is running. If you must run it directly:
 
 ```
 php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1
 ```
 
-The scanner runs incrementally by default — it only updates files whose modification time or size has changed since the last scan.
+The scanner is **resumable**: each invocation processes directories for up to `--max-seconds` (default 40) and then exits, so a single process never has to finish the whole ~300k-file tree before the host's process timeout. The frequent cadence re-invokes it until the pass completes; a fresh full pass is started only once per day (default 02:00), and invocations in between no-op. It runs incrementally — only files whose modification time or size changed are rewritten. For a one-shot manual run to completion, add `--loop`.
 
 ## Dashboard
 
@@ -254,29 +254,44 @@ This deletes the physical files from the trash folder, removes the `deletion_que
 
 ## Scanner
 
-The filesystem scanner (`tools/content-folder-scan.php`) populates and maintains the database.
+The filesystem scanner (`tools/content-folder-scan.php`) populates and maintains the database. Its engine lives in `includes/content_scan_service.php`; the standalone deployable copy is `tools/content-inventory-scanner-standalone.php` (dependency-free, mirrors the same engine).
 
-### Incremental mode (default)
+### Resumable, budgeted scanning
 
-Compares each file's modification time and size against the database. Only inserts new files and updates changed files. Files that exist in the database but are missing from the filesystem are removed (orphan cleanup) — unless they have a `queue_status` set, which means they're in the deletion pipeline.
+The production tree (~70GB, 300k+ files) is too large to scan in one process before the host kills it, so the scan is broken into short, resumable invocations:
 
-### Full re-scan mode
+- A run seeds a **directory worklist** (`scan_dirs`) with the scan root; processing a directory upserts its files and enqueues its subdirectories (breadth-first). The resume unit is one directory, so a killed invocation just re-processes the directory it was in (upserts are idempotent).
+- Each invocation processes directories until the `--max-seconds` budget (default 40) is reached, commits, and exits cleanly. Memory stays flat (one directory's files are loaded at a time, not the whole tree), and the WAL is checkpointed periodically.
+- When the worklist drains, the run enters the **finalize** phase (tracked in `scan_runs.phase`): orphan removal + summary rebuild run inside a wrapped, idempotent step — never as uncaught work that can crash the process with no trace.
+- A fresh full pass is gated to **once per day** (default trigger hour 02:00, `--hour`). Invocations in between resume an in-progress run or no-op. A run wedged past `--stale-hours` (default 3) is abandoned so a fresh pass can start.
+
+### Incremental behaviour (default)
+
+Compares each file's modification time and size against the database. Only new/changed files are rewritten; unchanged files just have their scan timestamp refreshed. Files in the database but missing from the filesystem are removed at finalize (orphan cleanup) — unless they have a `queue_status` set (in the deletion pipeline), which protects them.
+
+### Full pass
 
 ```bash
 php tools/content-folder-scan.php --full
 ```
 
-Clears all file records (preserving queued files) and re-inserts everything. Use this if the database becomes out of sync.
+Forces a fresh pass immediately (bypassing the daily gate) and re-stats every file; removals are handled at finalize. Unlike the old behaviour, it does **not** wipe the table up front, so an interrupted `--full` never leaves the dashboard empty.
 
 ### Options
 
 | Flag | Description |
 |------|-------------|
-| `--full` | Force full re-scan instead of incremental |
+| `--full` | Force a fresh pass now (bypasses the daily gate) |
+| `--force` | Start or resume now, ignoring the daily gate |
+| `--loop` | Keep resuming until the run completes (manual one-shot) |
+| `--max-seconds=N` | Per-invocation soft time budget (default 40) |
+| `--hour=H` | Daily fresh-pass trigger hour (default 2) |
+| `--stale-hours=N` | Abandon a run wedged longer than N hours (default 3) |
+| `--source=learning\|public` | Which configured source to scan |
 | `--scan-root=PATH` | Override the scan root directory |
-| `--batch=N` | Commit to database every N files (default 1000) |
-| `--delay=MS` | Milliseconds to sleep between batches (default 0) |
-| `--dry-run` | Preview without writing to the database |
+| `--batch=N` | Commit every N files (default 1000) |
+| `--delay=MS` | Milliseconds to sleep between directories (default 0) |
+| `--dry-run` | Preview file count/size without writing |
 
 ### Trash awareness
 

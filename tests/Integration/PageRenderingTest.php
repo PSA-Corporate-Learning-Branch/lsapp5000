@@ -77,11 +77,12 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('<title>Search: Test', $html);
         $this->assertStringContainsString('People', $html);
         $this->assertStringContainsString('Courses', $html);
-        $this->assertStringContainsString('Test User 1', $html);
-        $this->assertStringContainsString('Test Course 1', $html);
+        // The query term is wrapped in <mark> everywhere it appears in a result row.
+        $this->assertStringContainsString('<mark>Test</mark> User 1', $html);
+        $this->assertStringContainsString('<mark>Test</mark> Course 1', $html);
         $this->assertStringContainsString('/course-changes/view.php?id=CHG-SEARCH-001', $html);
         $this->assertStringContainsString('Course Guidance', $html);
-        $this->assertStringContainsString('Guidance summary for test updates', $html);
+        $this->assertStringContainsString('Guidance summary for <mark>test</mark> updates', $html);
         $this->assertStringContainsString('/course-changes/index.php?categories%5B%5D=Content', $html);
     }
 
@@ -145,6 +146,9 @@ class PageRenderingTest extends TestCase
 
     public function testCoursePageShowsSchedulingTabForLiveCourseRegardlessOfPartner(): void
     {
+        // Scheduling is gated behind a feature flag (default off); turn it on so
+        // the partner-agnostic tab visibility is what's under test here.
+        $this->db->exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('scheduling_enabled', '1')");
         $this->db->exec("
             INSERT INTO partners (id, name, slug, status)
             VALUES (999, 'External Learning Partner', 'external-learning-partner', 'active')
@@ -159,6 +163,31 @@ class PageRenderingTest extends TestCase
 
         $this->assertStringContainsString('tab=scheduling', $html);
         $this->assertStringContainsString('Scheduling', $html);
+    }
+
+    public function testCoursePageHidesSchedulingTabWhenSchedulingDisabled(): void
+    {
+        // Default: flag off. A live-session course must NOT show the scheduling
+        // tab to a regular user while the feature is hidden.
+        $this->db->exec("
+            UPDATE courses SET delivery_method_id = 5 WHERE course_id = 'COURSE001'
+        ");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringNotContainsString('tab=scheduling', $html);
+    }
+
+    public function testCoursePageShowsSchedulingTabToSuperPreviewWhenDisabled(): void
+    {
+        // Flag off, but super users may preview: the tab is still rendered.
+        $this->db->exec("
+            UPDATE courses SET delivery_method_id = 5 WHERE course_id = 'COURSE001'
+        ");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertStringContainsString('tab=scheduling', $html);
     }
 
     public function testCoursePageRedirectsForMissingCourse(): void
@@ -300,5 +329,38 @@ class PageRenderingTest extends TestCase
 
         $dashboardHtml = $this->renderPage('index.php', ['week' => '0']);
         $this->assertSame(2, substr_count($dashboardHtml, '/class.php?id=CLASSSPAN'));
+    }
+
+    public function testCalendarTabRespectsSidebarSearchAndStatusFilters(): void
+    {
+        // Two classes in the same month; the calendar should honour the shared
+        // search/status filters (a "searchable calendar"), not just the month.
+        $day = (new \DateTimeImmutable('first day of this month'))->modify('+9 days');
+
+        $stmt = $this->db->prepare("
+            INSERT INTO classes (
+                class_id, course_id, course_name, item_code, start_date, end_date,
+                venue_id, venue_name, venue_city, delivery_method, status, enrolled, max_enroll
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute(['CALZEBRA', 'COURSE001', 'Test Course 1', 'ZEBRAITEM', $day->format('Y-m-d'), $day->format('Y-m-d'), 1, 'Test Venue 1', 'Victoria', 'Webinar', 'Active', 5, 20]);
+        $stmt->execute(['CALYAK', 'COURSE001', 'Test Course 1', 'YAKITEM', $day->format('Y-m-d'), $day->format('Y-m-d'), 1, 'Test Venue 1', 'Victoria', 'Webinar', 'Inactive', 5, 20]);
+
+        $monthArgs = ['tab' => 'calendar', 'cal_year' => $day->format('Y'), 'cal_month' => $day->format('n')];
+
+        // Unfiltered calendar shows both classes.
+        $all = $this->renderPage('classes.php', $monthArgs);
+        $this->assertStringContainsString('/class.php?id=CALZEBRA', $all);
+        $this->assertStringContainsString('/class.php?id=CALYAK', $all);
+
+        // Search narrows the calendar (matches item code) to the one class.
+        $searched = $this->renderPage('classes.php', $monthArgs + ['search' => 'ZEBRA']);
+        $this->assertStringContainsString('/class.php?id=CALZEBRA', $searched);
+        $this->assertStringNotContainsString('/class.php?id=CALYAK', $searched);
+
+        // Status filter also applies to the calendar.
+        $activeOnly = $this->renderPage('classes.php', $monthArgs + ['statuses' => ['Active']]);
+        $this->assertStringContainsString('/class.php?id=CALZEBRA', $activeOnly);
+        $this->assertStringNotContainsString('/class.php?id=CALYAK', $activeOnly);
     }
 }

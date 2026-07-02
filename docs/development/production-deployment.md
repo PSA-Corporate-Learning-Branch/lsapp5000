@@ -398,13 +398,16 @@ Get-ChildItem -Path "E:\WebSites\NonSSOLearning" -Recurse -File |
 
 ---
 
-## 11. Standalone Scanner Deployment (NonSSO Server)
+## 11. Standalone Content Scanner (NonSSO Server)
 
-For the public/NonSSO folder, deploy the standalone scanner alongside the content:
+The intranet task scheduler runs under an identity that cannot read the public
+NonSSO content tree, so the public folder is scanned by a **standalone copy** of
+the scanner deployed on the NonSSO host. It writes to the same content inventory
+database by absolute path (same server — see the calendar-feed notes for the
+shared-host model).
 
-1. Copy `tools/content-inventory-scanner-standalone.php` to the NonSSO server (e.g., `E:\WebSites\NonSSOLearning\`)
-2. Copy `tools/scanner-config.example.php` alongside it, rename to `scanner-config.php`
-3. Edit `scanner-config.php`:
+1. Copy `tools/content-inventory-scanner-standalone.php` to the NonSSO server (e.g. `E:\WebSites\NonSSOLearning\`). It has no dependency on the app's `includes/` — it connects directly to the shared SQLite DB. **Recopy it whenever the scanner engine changes**; it is a hand-maintained inline copy of `includes/content_scan_service.php`, kept in sync by `tests/Unit/ContentScannerParityTest.php`.
+2. Copy `tools/scanner-config.example.php` alongside it, rename to `scanner-config.php`, and set the values:
 
 ```php
 <?php
@@ -415,79 +418,58 @@ return [
 ];
 ```
 
-4. Set up a Task Scheduler entry (see below)
+3. Set up its Task Scheduler entry (see §12).
 
-The standalone scanner has no dependency on the app's includes — it connects directly to the shared SQLite database.
+The scanner is **resumable**: each run processes a bounded chunk (up to `--max-seconds`, default 40s) and exits, resuming across runs — a single process cannot walk the whole tree before the host's process timeout. It is therefore triggered **frequently** (every 5 minutes), not as a nightly one-shot, and it gates a fresh full pass to once per day internally (`--hour`).
 
 ---
 
 ## 12. Scheduled Tasks (Windows Task Scheduler)
 
-Create these scheduled tasks. All output to log files in `D:\inetpub\data\lsapp\sync\logs\`.
+Background jobs run through the **unified task scheduler**, not individual
+Task Scheduler entries. A single entry runs the gateway every minute, and it
+dispatches every registered task on its own cron schedule from the
+`scheduled_tasks` table — people audit, newsletter subscriber audit, the
+intranet content scan, trash/purge, reminders, email queue, backups, and so on.
+Schedules are edited, enabled/disabled, and monitored in the admin UI at
+**Settings > Scheduled Tasks** (`/settings/scheduler.php`); the full task list
+and cadences live in [scheduled-tasks.md](../reference/scheduled-tasks.md).
 
-### People Audit (daily)
-Reconciles people records against the PSA demographic API.
+> **Upgrading from an older deployment?** Delete any per-task Windows Task
+> Scheduler entries (people audit, content scan, trash, purge, reminders, …) —
+> they are superseded by the single gateway below and would otherwise double-run.
 
-| Setting | Value |
-|---------|-------|
-| **Schedule** | Daily, 6:00 AM |
-| **Program** | `php` |
-| **Arguments** | `C:\path\to\lsapp5000\tools\people-audit.php >> D:\inetpub\data\lsapp\sync\logs\people-audit.log 2>&1` |
-| **Run as** | App pool identity (needs network access for API calls) |
-
-### Newsletter Subscriber Audit (hourly)
-Verifies subscriber emails against the demographic API; auto-unsubscribes inactive employees.
-
-| Setting | Value |
-|---------|-------|
-| **Schedule** | Hourly |
-| **Program** | `php` |
-| **Arguments** | `C:\path\to\lsapp5000\tools\newsletter-subscriber-audit.php >> D:\inetpub\data\lsapp\sync\logs\subscriber-audit.log 2>&1` |
-
-### Content Folder Scan — Learning (nightly)
-Scans the intranet `/Learning` folder and updates the content inventory database.
+### Unified scheduler gateway (every minute)
 
 | Setting | Value |
 |---------|-------|
-| **Schedule** | Daily, 11:00 PM |
+| **Schedule** | Every 1 minute (repeat indefinitely) |
 | **Program** | `php` |
-| **Arguments** | `C:\path\to\lsapp5000\tools\content-folder-scan.php --source=learning >> D:\inetpub\data\lsapp\sync\logs\content-scan.log 2>&1` |
+| **Arguments** | `C:\path\to\lsapp5000\tools\run_scheduler.php >> D:\inetpub\data\lsapp\sync\logs\scheduler.log 2>&1` |
+| **Start in** | `C:\path\to\lsapp5000` (working directory must be the project root) |
+| **Run as** | App pool identity (some tasks need network/API access) |
 
-### Content Folder Scan — Public (nightly)
-Scans the public NonSSO folder using the standalone scanner.
+That single entry handles all trusted tasks — no per-task cron lines are needed.
+The intranet `/Learning` content scan (`content_folder_scan`) runs this way,
+every 5 minutes, gating a fresh full pass to ~02:00 daily and resuming across
+runs until it completes.
+
+### Public content scan (NonSSO host — separate entry)
+
+The **one** job that needs its own Task Scheduler entry: the public folder scan
+runs on the NonSSO host (§11), which the intranet gateway's identity cannot
+reach. Deploy the standalone scanner there and schedule it:
 
 | Setting | Value |
 |---------|-------|
-| **Schedule** | Daily, 11:30 PM |
+| **Schedule** | Every 5 minutes (repeat every 5 min for a duration of 1 day) |
 | **Program** | `php` |
-| **Arguments** | `E:\WebSites\NonSSOLearning\content-inventory-scanner-standalone.php >> D:\inetpub\data\lsapp\sync\logs\content-scan-public.log 2>&1` |
+| **Arguments** | `E:\WebSites\NonSSOLearning\content-inventory-scanner-standalone.php --hour=3 >> D:\inetpub\data\lsapp\sync\logs\content-scan-public.log 2>&1` |
+| **Run as** | Identity that can read the NonSSO tree and the shared DB |
 
-### Content Inventory Trash (daily)
-Moves approved deletion queue items to trash staging folders.
-
-| Setting | Value |
-|---------|-------|
-| **Schedule** | Daily, 2:00 AM |
-| **Program** | `php` |
-| **Arguments** | `C:\path\to\lsapp5000\tools\content-inventory-trash.php >> D:\inetpub\data\lsapp\sync\logs\content-trash.log 2>&1` |
-
-### Content Inventory Purge (weekly)
-Permanently deletes files that have been in trash for 30+ days.
-
-| Setting | Value |
-|---------|-------|
-| **Schedule** | Weekly, Sunday 3:00 AM |
-| **Program** | `php` |
-| **Arguments** | `C:\path\to\lsapp5000\tools\content-inventory-purge.php --days=30 >> D:\inetpub\data\lsapp\sync\logs\content-purge.log 2>&1` |
-
-### Unassigned Change Request Reminder (weekly)
-Emails superusers about open change requests with no assignee.
-
-| Setting | Value |
-|---------|-------|
-| **Schedule** | Weekly, Monday 9:00 AM |
-| **Program** | `php` |
-| **Arguments** | `C:\path\to\lsapp5000\tools\unassigned-changes-reminder.php >> D:\inetpub\data\lsapp\sync\logs\unassigned-reminder.log 2>&1` |
+`--hour=3` gates its daily fresh pass to 03:00 — staggered from the intranet
+scan's 02:00 so they don't start fresh passes at the same minute on the shared
+DB. Between passes the 5-minute firings are cheap no-ops.
 
 ---
 

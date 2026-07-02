@@ -97,7 +97,7 @@ Standalone directories with own auth/header/footer:
 - `documentation/`: Documentation hub — GitHub docs mirror with FTS search, Parsedown rendering, image proxy. Admins (`role_level >= 1`) can edit pages in-app via EasyMDE when `documentation_write_mode = direct-to-main`; saves commit straight to `main` with `[skip ci]` and an audit row. See [Documentation Hub guide](docs/guides/documentation-hub.md).
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications
-- `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md).
+- `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md). **Hidden behind a feature flag**: the whole sub-app, its navbar link, and the course-page Scheduling tab are gated by `scheduling_enabled` (`app_settings`, default off) via `includes/scheduling_gate.php`; super users can preview while it is off. Toggle at `/settings/scheduling.php` (super only).
 - `feedback/`: Page feedback system — pinned-note UI on documentation pages, kanban/table dashboard, thread detail with comments, GitHub Issues two-way sync, file attachments, thread relationships. See [Page Feedback guide](docs/guides/page-feedback.md).
 - `surveys/`: CHEFS survey integration — survey config, API sync, response reports, CSV export (separate SQLite: `surveys.db`). See [Surveys guide](docs/guides/surveys.md).
 - `timeoff/`: Leave calendar — team absence visibility, personal time-off entry, flex schedule (EDO) auto-rendering, stat holiday overlay, spreadsheet import. See [Leave Calendar Guide](docs/guides/leave-calendar.md).
@@ -141,6 +141,7 @@ Standalone directories with own auth/header/footer:
 - `validation.php`: Input validation — `requireFields()`, `validateInt()`, `validateEmail()`, `validateUrl()`, `validateIntRange()`
 - `scheduler.php`: Cron expression matching for the unified task scheduler
 - `scheduling_service.php`: Tentative scheduling business logic — terms, classes, series, assignments, recurrence, submit bridge
+- `scheduling_gate.php`: Scheduling feature flag — `schedulingIsEnabled()`, `schedulingSetEnabled()`, `schedulingVisibleToCurrentUser()` (enabled OR super), and `requireSchedulingEnabled()` page guard. Backed by the `scheduling_enabled` app setting (default off)
 - `scheduling_config_service.php`: Course scheduling configuration — frequency, tech support rules, platform preferences
 - `vacation_service.php`: Leave calendar business logic — leave entries, team calendar queries, flex schedule, holidays, BC holiday calculator
 

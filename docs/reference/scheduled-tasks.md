@@ -100,7 +100,7 @@ scheduled_tasks (
 | `github_docs_sync` | `0 */6 * * *` | Any | Mirror docs/ from GitHub into database |
 | `ical_publish` | `*/5 * * * *` | Any | Rebuild the public iCal feed artifact from live tokens + class data |
 | `unassigned_reminder` | `0 9 * * 1` | Any | Email leadership about unassigned change requests |
-| `content_folder_scan` | `0 2 * * *` | Windows | Scan production content folders into inventory DB |
+| `content_folder_scan` | `*/5 * * * *` | Windows | Resume the content inventory scan; a fresh daily pass is gated to ~02:00 |
 | `content_inventory_trash` | `0 3 * * *` | Windows | Move approved deletions to trash staging folder |
 | `content_inventory_purge` | `0 4 * * 0` | Windows | Permanently delete files in trash 30+ days |
 | `sqlite_backup` | `15 1 * * *` | Any | Create verified SQLite backups with retention pruning |
@@ -230,12 +230,12 @@ Sends an email to leadership (superusers) listing all open course change request
 
 **Key:** `content_folder_scan`
 **Script:** `tools/content-folder-scan.php`
-**Default schedule:** Nightly at 2am (`0 2 * * *`)
+**Default schedule:** Every 5 minutes (`*/5 * * * *`)
 **Platform:** Windows only
 
-Scans the production `/Learning` folder (48GB, 260,000+ files) on the KEPLER Windows server and stores file metadata in the content inventory database. Supports incremental (default) and full re-scan modes. Skips files already in the deletion pipeline. Rebuilds summary tables after each run.
+Scans the production `/Learning` folder (~70GB, 300,000+ files) on the KEPLER Windows server and stores file metadata in the content inventory database. The tree is far too large to scan in a single process before the host's process timeout, so the scan is **resumable**: each invocation processes directories for up to `--max-seconds` (default 40) and exits, and the five-minute cadence re-invokes it until the pass finishes. The cadence only governs how quickly a pass completes and the overhead of idle wake-ups — not how much work the scan does. Five minutes finishes a daily pass in ~10–15 minutes (rather than dribbling one chunk per hour and possibly staying "Running" into the workday); the between-pass wake-ups are cheap no-ops. Lengthen the cadence to reduce churn, or raise `--max-seconds` so fewer chunks are needed, if you prefer. A **fresh full pass is gated to once per day** (default trigger hour 02:00) — between passes the frequent invocations no-op cheaply. Progress is tracked in the `scan_dirs` worklist and the run's `phase` (`scanning` → `finalizing` → `completed`); orphan removal and summary rebuilds happen in the wrapped, idempotent finalize phase. A run wedged for more than `--stale-hours` (default 3) is abandoned so a fresh pass can start. Files in the deletion pipeline (`queue_status` set) are skipped and never orphan-removed.
 
-**Options:** `--source=learning|public`, `--full`, `--scan-root=PATH`, `--batch=N` (default 1000), `--delay=N` (ms, default 50), `--dry-run`
+**Options:** `--source=learning|public`, `--full` (force a fresh pass now), `--force` (start/resume ignoring the daily gate), `--loop` (keep resuming until complete — for manual runs), `--max-seconds=N` (default 40), `--hour=H` (daily trigger, default 2), `--stale-hours=N` (default 3), `--scan-root=PATH`, `--batch=N` (default 1000), `--delay=N` (ms), `--dry-run`
 **Database:** `content_inventory.db`
 
 ---

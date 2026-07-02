@@ -9,7 +9,7 @@ $base = APP_BASE_PATH;
 
 // Which taxonomy are we managing? Default to topics
 $activeTab = $_GET['tab'] ?? 'topics';
-if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'completion_models', 'hosting_platforms', 'course_technologies', 'platforms', 'link_types'], true)) {
+if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'completion_models', 'hosting_platforms', 'course_technologies', 'platforms', 'link_types', 'relationship_types'], true)) {
     $activeTab = 'topics';
 }
 
@@ -22,6 +22,7 @@ $tableConfig = [
     'course_technologies' => ['label' => 'Course Technologies', 'singular' => 'Course Technology'],
     'platforms' => ['label' => 'Registration Platforms', 'singular' => 'Registration Platform'],
     'link_types' => ['label' => 'Course Link Types', 'singular' => 'Course Link Type'],
+    'relationship_types' => ['label' => 'Relationship Types', 'singular' => 'Relationship Type'],
 ];
 
 $config = $tableConfig[$activeTab];
@@ -63,6 +64,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $urlType = in_array($_POST['url_type'] ?? '', ['url', 'path'], true) ? $_POST['url_type'] : 'url';
                     $stmt = $db->prepare("INSERT INTO link_types (name, description, slug, url_type, display_order) VALUES (?, ?, ?, ?, ?)");
                     $stmt->execute([$name, $description, $slug, $urlType, $displayOrder]);
+                } elseif ($activeTab === 'relationship_types') {
+                    $directionality = in_array($_POST['directionality'] ?? '', ['directional', 'symmetric'], true) ? $_POST['directionality'] : 'directional';
+                    // Symmetric types read the same both ways, so they carry no inverse label.
+                    $inverseName = $directionality === 'directional' ? (sanitizeText($_POST['inverse_name'] ?? '') ?: null) : null;
+                    $stmt = $db->prepare("INSERT INTO relationship_types (name, inverse_name, description, slug, directionality, display_order) VALUES (?, ?, ?, ?, ?, ?)");
+                    $stmt->execute([$name, $inverseName, $description, $slug, $directionality, $displayOrder]);
                 } else {
                     $stmt = $db->prepare("INSERT INTO {$activeTab} (name, description, slug, display_order) VALUES (?, ?, ?, ?)");
                     $stmt->execute([$name, $description, $slug, $displayOrder]);
@@ -98,6 +105,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $urlType = in_array($_POST['url_type'] ?? '', ['url', 'path'], true) ? $_POST['url_type'] : 'url';
                     $stmt = $db->prepare("UPDATE link_types SET name = ?, description = ?, slug = ?, url_type = ?, display_order = ? WHERE id = ?");
                     $stmt->execute([$name, $description, $slug, $urlType, $displayOrder, $id]);
+                } elseif ($activeTab === 'relationship_types') {
+                    $directionality = in_array($_POST['directionality'] ?? '', ['directional', 'symmetric'], true) ? $_POST['directionality'] : 'directional';
+                    $inverseName = $directionality === 'directional' ? (sanitizeText($_POST['inverse_name'] ?? '') ?: null) : null;
+                    $stmt = $db->prepare("UPDATE relationship_types SET name = ?, inverse_name = ?, description = ?, slug = ?, directionality = ?, display_order = ? WHERE id = ?");
+                    $stmt->execute([$name, $inverseName, $description, $slug, $directionality, $displayOrder, $id]);
                 } else {
                     $stmt = $db->prepare("UPDATE {$activeTab} SET name = ?, description = ?, slug = ?, display_order = ? WHERE id = ?");
                     $stmt->execute([$name, $description, $slug, $displayOrder, $id]);
@@ -126,6 +138,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $usageStmt->execute([$platName ?: '']);
         } elseif ($activeTab === 'link_types') {
             $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses_links WHERE link_type_id = ?");
+            $usageStmt->execute([$id]);
+        } elseif ($activeTab === 'relationship_types') {
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses_related_courses WHERE relationship_type_id = ?");
             $usageStmt->execute([$id]);
         } else {
             $fkColumn = match ($activeTab) {
@@ -177,6 +192,7 @@ $fkColumn = match ($activeTab) {
     'delivery_methods' => 'delivery_method_id',
     'platforms' => 'platform',
     'link_types' => 'link_type_id',
+    'relationship_types' => 'relationship_type_id',
 };
 
 $orderBy = match ($sortOrder) {
@@ -185,9 +201,12 @@ $orderBy = match ($sortOrder) {
     default => 't.display_order ASC, t.name ASC'
 };
 
-// Count usage — link_types counts courses_links rows, others count courses
+// Count usage — link_types counts courses_links rows, relationship_types counts
+// courses_related_courses edges, others count courses
 if ($activeTab === 'link_types') {
     $courseCountExpr = "(SELECT COUNT(*) FROM courses_links cl WHERE cl.link_type_id = t.id)";
+} elseif ($activeTab === 'relationship_types') {
+    $courseCountExpr = "(SELECT COUNT(*) FROM courses_related_courses crc WHERE crc.relationship_type_id = t.id)";
 } elseif ($activeTab === 'platforms') {
     $courseCountExpr = "(SELECT COUNT(*) FROM courses c WHERE c.platform = t.name AND c.status = 'Active')";
 } else {
@@ -365,6 +384,26 @@ include 'includes/header.php';
                             </select>
                         </div>
                         <?php endif; ?>
+                        <?php if ($activeTab === 'relationship_types') : ?>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="edit_directionality" class="form-label">Directionality</label>
+                                    <select class="form-select" id="edit_directionality" name="directionality">
+                                        <option value="directional" <?= ($editItem['directionality'] ?? 'directional') === 'directional' ? 'selected' : '' ?>>Directional (reads differently on each course)</option>
+                                        <option value="symmetric" <?= ($editItem['directionality'] ?? '') === 'symmetric' ? 'selected' : '' ?>>Symmetric (reads the same on both)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="edit_inverse_name" class="form-label">Inverse label <small class="text-body-secondary">(directional only)</small></label>
+                                    <input type="text" class="form-control" id="edit_inverse_name" name="inverse_name"
+                                           value="<?= htmlspecialchars($editItem['inverse_name'] ?? '') ?>" placeholder="e.g. Prerequisite for">
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Update</button>
                             <a href="?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Cancel</a>
@@ -417,6 +456,21 @@ include 'includes/header.php';
                             </select>
                         </div>
                         <?php endif; ?>
+                        <?php if ($activeTab === 'relationship_types') : ?>
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <label for="new_directionality" class="form-label">Directionality</label>
+                                <select class="form-select" id="new_directionality" name="directionality">
+                                    <option value="directional">Directional (reads differently on each course)</option>
+                                    <option value="symmetric">Symmetric (reads the same on both)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="new_inverse_name" class="form-label">Inverse label <small class="text-body-secondary">(directional only)</small></label>
+                                <input type="text" class="form-control" id="new_inverse_name" name="inverse_name" placeholder="e.g. Prerequisite for">
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     </form>
                 </div>
             </div>
@@ -436,7 +490,7 @@ include 'includes/header.php';
                                         <th scope="col">Link</th>
                                     <?php endif; ?>
                                     <th scope="col">Order</th>
-                                    <th scope="col" class="text-center"><?= $activeTab === 'link_types' ? 'Links' : 'Courses' ?></th>
+                                    <th scope="col" class="text-center"><?= $activeTab === 'link_types' ? 'Links' : ($activeTab === 'relationship_types' ? 'Uses' : 'Courses') ?></th>
                                     <th scope="col">Actions</th>
                                 </tr>
                             </thead>
@@ -448,6 +502,12 @@ include 'includes/header.php';
                                         <?php if (!empty($item['description'])) : ?>
                                             <br><small class="text-body-secondary"><?= htmlspecialchars($item['description']) ?></small>
                                         <?php endif; ?>
+                                        <?php if ($activeTab === 'relationship_types') : ?>
+                                            <br><span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars(ucfirst((string)$item['directionality'])) ?></span>
+                                            <?php if ($item['directionality'] === 'directional' && !empty($item['inverse_name'])) : ?>
+                                                <small class="text-body-secondary ms-1">inverse: <em><?= htmlspecialchars($item['inverse_name']) ?></em></small>
+                                            <?php endif; ?>
+                                        <?php endif; ?>
                                     </td>
                                     <td><code class="text-body-secondary"><?= htmlspecialchars($item['slug'] ?? '') ?></code></td>
                                     <?php if ($activeTab === 'platforms') : ?>
@@ -457,7 +517,7 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                     <td><?= (int)$item['display_order'] ?></td>
                                     <td class="text-center">
-                                        <?php if ($item['course_count'] > 0 && $activeTab !== 'link_types') : ?>
+                                        <?php if ($item['course_count'] > 0 && !in_array($activeTab, ['link_types', 'relationship_types'], true)) : ?>
                                             <a href="<?= $base ?>/courses.php?<?= urlencode(strtolower($config['label'])) ?>[]=<?= urlencode($item['name']) ?>">
                                                 <?= $item['course_count'] ?>
                                             </a>

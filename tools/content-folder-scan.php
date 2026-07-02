@@ -7,101 +7,44 @@ set_time_limit(0);
 ini_set('memory_limit', '-1');
 
 /**
- * Content Folder Scanner
+ * Content Folder Scanner (thin dispatcher)
  *
- * Scans production content directories and stores file metadata in the
- * content inventory database. Designed for nightly runs via Windows Task
- * Scheduler.
+ * Scans production content directories and stores file metadata in the content
+ * inventory database. The scan is resumable and budgeted: each invocation
+ * processes directories for up to --max-seconds, then exits cleanly. A
+ * frequently-scheduled task re-invokes until the run completes, so a single
+ * process never has to finish the whole ~300k-file tree before the host's
+ * process timeout. All logic lives in includes/content_scan_service.php.
  *
  * Usage:
- *   php tools/content-folder-scan.php                            # Incremental scan (source=learning)
- *   php tools/content-folder-scan.php --source=public           # Scan the public/NonSSO folder
- *   php tools/content-folder-scan.php --full                    # Full re-scan
- *   php tools/content-folder-scan.php --scan-root=E:\path       # Override scan root
- *   php tools/content-folder-scan.php --batch=2000              # Commit every N files
- *   php tools/content-folder-scan.php --delay=100               # Milliseconds between batches
- *   php tools/content-folder-scan.php --dry-run                 # Preview without changes
+ *   php tools/content-folder-scan.php                       # Budgeted incremental pass (source=learning)
+ *   php tools/content-folder-scan.php --source=public       # Scan the public/NonSSO folder
+ *   php tools/content-folder-scan.php --full                # Force a fresh full pass now (bypasses daily gate)
+ *   php tools/content-folder-scan.php --force               # Start/resume now, ignoring the daily gate
+ *   php tools/content-folder-scan.php --loop                # Keep resuming until the run completes (manual)
+ *   php tools/content-folder-scan.php --max-seconds=40      # Soft per-invocation time budget (default 40)
+ *   php tools/content-folder-scan.php --hour=2              # Daily trigger hour for a fresh pass (default 2)
+ *   php tools/content-folder-scan.php --stale-hours=3       # Abandon a wedged run older than N hours (default 3)
+ *   php tools/content-folder-scan.php --scan-root=E:\path   # Override scan root
+ *   php tools/content-folder-scan.php --batch=2000          # Commit every N files (default 1000)
+ *   php tools/content-folder-scan.php --delay=100           # Milliseconds between directories
+ *   php tools/content-folder-scan.php --dry-run             # Preview file count/size without changes
  *
- * Windows Task Scheduler example:
+ * Scheduled via the unified task scheduler at a five-minute cadence; a fresh
+ * full pass is gated to once per day (default 02:00) inside the scanner.
  *   php C:\path\to\lsapp5000\tools\content-folder-scan.php >> C:\path\to\storage\sync\logs\content-scan.log 2>&1
  */
 
-// ----- Junk and dead tech classification -----
-$junkNames = ['Thumbs.db', 'thumbs.db', '.DS_Store', 'desktop.ini', '.thumbs'];
-$junkPatterns = ['~$'];
-$junkExtensions = ['.tmp', '.bak', '.old'];
-$deadTechExtensions = ['.swf', '.flv', '.fla', '.dcr', '.dir'];
+$options = getopt('', [
+    'full', 'force', 'loop', 'dry-run',
+    'scan-root:', 'source:', 'batch:', 'delay:',
+    'max-seconds:', 'hour:', 'stale-hours:', 'max-dirs:',
+]);
 
-function classifyJunk(string $name, string $extension): bool
-{
-    global $junkNames, $junkPatterns, $junkExtensions;
-    if (in_array($name, $junkNames, true)) {
-        return true;
-    }
-    foreach ($junkPatterns as $pattern) {
-        if (str_starts_with($name, $pattern)) {
-            return true;
-        }
-    }
-    return in_array($extension, $junkExtensions, true);
-}
-
-function classifyDeadTech(string $extension): bool
-{
-    global $deadTechExtensions;
-    return in_array($extension, $deadTechExtensions, true);
-}
-
-function extractRootFolder(string $fullPath, string $prefix): string
-{
-    $normalized = str_replace('\\', '/', $fullPath);
-    $normalizedPrefix = rtrim(str_replace('\\', '/', $prefix), '/') . '/';
-
-    if (stripos($normalized, $normalizedPrefix) !== 0) {
-        return '(root)';
-    }
-
-    $relative = substr($normalized, strlen($normalizedPrefix));
-    $firstSlash = strpos($relative, '/');
-    return $firstSlash === false ? '(root files)' : substr($relative, 0, $firstSlash);
-}
-
-function computeDepth(string $directory, string $prefix): int
-{
-    $normalized = str_replace('\\', '/', $directory);
-    $normalizedPrefix = rtrim(str_replace('\\', '/', $prefix), '/');
-
-    if (strcasecmp($normalized, $normalizedPrefix) === 0) {
-        return 0;
-    }
-
-    $relative = substr($normalized, strlen($normalizedPrefix) + 1);
-    return ($relative === '' || $relative === false) ? 0 : substr_count($relative, '/') + 1;
-}
-
-function formatSizeHuman(int $bytes): string
-{
-    if ($bytes >= 1073741824) {
-        return number_format($bytes / 1073741824, 1) . ' GB';
-    }
-    if ($bytes >= 1048576) {
-        return number_format($bytes / 1048576, 1) . ' MB';
-    }
-    return number_format($bytes / 1024, 1) . ' KB';
-}
-
-// ----- Parse CLI arguments -----
-$options = getopt('', ['full', 'scan-root:', 'source:', 'batch:', 'delay:', 'dry-run']);
-$fullScan = isset($options['full']);
-$batchSize = isset($options['batch']) ? max(100, (int)$options['batch']) : 1000;
-$delayMs = isset($options['delay']) ? max(0, (int)$options['delay']) : 0;
-$dryRun = isset($options['dry-run']);
-
-// ----- Bootstrap -----
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/content_scan_service.php';
 
-// Source defaults to 'learning' for backwards compatibility
 $source = $options['source'] ?? 'learning';
 $sourceConfig = getContentInventorySource($source);
 if ($sourceConfig === null) {
@@ -115,256 +58,93 @@ if ($scanRoot === '') {
     echo "       Set it in config.local.php or use --scan-root=PATH\n";
     exit(1);
 }
-
 if (!is_dir($scanRoot)) {
     echo "ERROR: Scan root does not exist: $scanRoot\n";
     exit(1);
 }
 
+$dryRun = isset($options['dry-run']);
+$loop   = isset($options['loop']);
+
+$scanConfig = [
+    'source'      => $source,
+    'scan_root'   => $scanRoot,
+    'scan_type'   => isset($options['full']) ? 'full' : 'incremental',
+    'force'       => isset($options['full']) || isset($options['force']),
+    'dry_run'     => $dryRun,
+    'max_seconds' => isset($options['max-seconds']) ? (int)$options['max-seconds'] : 40,
+    'daily_hour'  => isset($options['hour']) ? (int)$options['hour'] : 2,
+    'stale_hours' => isset($options['stale-hours']) ? (int)$options['stale-hours'] : 3,
+    'batch'       => isset($options['batch']) ? (int)$options['batch'] : 1000,
+    'delay_ms'    => isset($options['delay']) ? (int)$options['delay'] : 0,
+    'max_dirs'    => isset($options['max-dirs']) ? (int)$options['max-dirs'] : null,
+    'logger'      => static function (string $line): void {
+        echo $line;
+    },
+];
+
 $db = getContentInventoryDb();
 
 $timestamp = date('Y-m-d H:i:s');
-$scanType = $fullScan ? 'full' : 'incremental';
 echo "=== Content Folder Scan — $timestamp ===\n";
 echo "Source: $source | Root: $scanRoot\n";
-echo "Type: $scanType | Batch: $batchSize | Delay: {$delayMs}ms";
-echo $dryRun ? " | DRY RUN\n" : "\n";
-echo "\n";
+echo 'Mode: ' . ($dryRun ? 'DRY RUN' : ($loop ? 'loop until complete' : 'budgeted (' . $scanConfig['max_seconds'] . 's)')) . "\n\n";
 
-// ----- Create scan run -----
-$scanRunId = null;
-if (!$dryRun) {
-    $db->prepare("INSERT INTO scan_runs (started_at, scan_type, scan_root, status, source) VALUES (?, ?, ?, 'running', ?)")
-       ->execute([$timestamp, $scanType, $scanRoot, $source]);
-    $scanRunId = $db->lastInsertId();
-}
-
-// Load paths in the deletion pipeline — skip these during scan
-$trashedPaths = [];
-$trashedTable = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();
-if ($trashedTable) {
-    $trashedStmt = $db->query("SELECT original_path FROM deletion_queue WHERE status IN ('approved', 'completed')");
-    while ($row = $trashedStmt->fetch()) {
-        $trashedPaths[$row['original_path']] = true;
+/**
+ * Human-readable one-line report for a runOnce result.
+ */
+$report = static function (array $res): void {
+    $action = $res['action'] ?? 'unknown';
+    if ($action === 'dry_run') {
+        echo sprintf(
+            "DRY RUN: %s files, %s (no changes written)%s\n",
+            number_format($res['scanned'] ?? 0),
+            contentScanFormatSizeHuman((int)($res['total_size_bytes'] ?? 0)),
+            ($res['error'] ?? null) ? " — ERROR: {$res['error']}" : ''
+        );
+        return;
     }
-    if (!empty($trashedPaths)) {
-        echo "Excluding " . number_format(count($trashedPaths)) . " files in deletion pipeline.\n";
+    if ($action === 'noop') {
+        echo "No scan due and none in progress.\n";
+        return;
     }
-}
-
-// For incremental: load existing paths and their modified times (scoped to source)
-$existingFiles = [];
-if (!$fullScan) {
-    $stmt = $db->prepare("SELECT full_path, modified_at, size_bytes FROM files WHERE source = ?");
-    $stmt->execute([$source]);
-    while ($row = $stmt->fetch()) {
-        $existingFiles[$row['full_path']] = [
-            'modified_at' => $row['modified_at'],
-            'size_bytes' => (int)$row['size_bytes'],
-        ];
-    }
-    echo "Loaded " . number_format(count($existingFiles)) . " existing file records for comparison.\n";
-}
-
-// For full scan: clear non-queued files for this source and re-insert
-if ($fullScan && !$dryRun) {
-    $db->prepare("DELETE FROM files WHERE source = ? AND queue_status IS NULL")->execute([$source]);
-    echo "Cleared existing '$source' file records for full re-scan (preserved queued files).\n";
-}
-
-// ----- Prepare statements -----
-$insertStmt = $db->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, depth, is_junk, is_dead_tech, first_seen_at, last_scanned_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'), datetime('now', 'localtime'), ?)");
-
-$updateStmt = $db->prepare("UPDATE files SET size_bytes = ?, modified_at = ?, accessed_at = ?, is_junk = ?, is_dead_tech = ?, last_scanned_at = datetime('now', 'localtime') WHERE full_path = ?");
-
-$touchStmt = $db->prepare("UPDATE files SET last_scanned_at = datetime('now', 'localtime') WHERE full_path = ?");
-
-// ----- Scan -----
-$stats = ['scanned' => 0, 'added' => 0, 'updated' => 0, 'unchanged' => 0];
-$seenPaths = [];
-$totalSize = 0;
-$startTime = microtime(true);
-
-if (!$dryRun) {
-    $db->beginTransaction();
-}
-
-try {
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($scanRoot, RecursiveDirectoryIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::SELF_FIRST
+    $t = $res['run_totals'] ?? [];
+    echo sprintf(
+        "%s (run #%d, phase=%s): scanned=%s added=%s updated=%s removed=%s\n",
+        strtoupper($action),
+        $res['run_id'] ?? 0,
+        $res['phase'] ?? '?',
+        number_format((int)($t['files_scanned'] ?? 0)),
+        number_format((int)($t['files_added'] ?? 0)),
+        number_format((int)($t['files_updated'] ?? 0)),
+        number_format((int)($t['files_removed'] ?? 0))
     );
-
-    foreach ($iterator as $file) {
-        if (!$file->isFile()) {
-            continue;
-        }
-
-        $fullPath = $file->getPathname();
-
-        // Skip files in the deletion pipeline
-        if (isset($trashedPaths[$fullPath])) {
-            continue;
-        }
-
-        $seenPaths[$fullPath] = true;
-
-        $name = $file->getFilename();
-        $extension = strtolower('.' . $file->getExtension());
-        if ($extension === '.') {
-            $extension = '';
-        }
-        $directory = $file->getPath();
-        $sizeBytes = $file->getSize();
-        $createdAt = date('Y-m-d H:i:s', $file->getCTime());
-        $modifiedAt = date('Y-m-d H:i:s', $file->getMTime());
-        $accessedAt = date('Y-m-d H:i:s', $file->getATime());
-
-        $rootFolder = extractRootFolder($fullPath, $scanRoot);
-        $depth = computeDepth($directory, $scanRoot);
-        $isJunk = classifyJunk($name, $extension) ? 1 : 0;
-        $isDeadTech = classifyDeadTech($extension) ? 1 : 0;
-
-        $totalSize += $sizeBytes;
-        $stats['scanned']++;
-
-        if ($fullScan) {
-            // Full scan: insert everything
-            if (!$dryRun) {
-                $insertStmt->execute([
-                    $fullPath, $directory, $name, $extension, $sizeBytes,
-                    $createdAt, $modifiedAt, $accessedAt,
-                    $rootFolder, $depth, $isJunk, $isDeadTech, $source,
-                ]);
-            }
-            $stats['added']++;
-        } else {
-            // Incremental: check if file exists and has changed
-            if (!isset($existingFiles[$fullPath])) {
-                // New file
-                if (!$dryRun) {
-                    $insertStmt->execute([
-                        $fullPath, $directory, $name, $extension, $sizeBytes,
-                        $createdAt, $modifiedAt, $accessedAt,
-                        $rootFolder, $depth, $isJunk, $isDeadTech, $source,
-                    ]);
-                }
-                $stats['added']++;
-            } elseif ($existingFiles[$fullPath]['modified_at'] !== $modifiedAt
-                   || $existingFiles[$fullPath]['size_bytes'] !== $sizeBytes) {
-                // Changed file
-                if (!$dryRun) {
-                    $updateStmt->execute([$sizeBytes, $modifiedAt, $accessedAt, $isJunk, $isDeadTech, $fullPath]);
-                }
-                $stats['updated']++;
-            } else {
-                // Unchanged — just touch the scan timestamp
-                if (!$dryRun) {
-                    $touchStmt->execute([$fullPath]);
-                }
-                $stats['unchanged']++;
-            }
-        }
-
-        // Batch commit
-        if ($stats['scanned'] % $batchSize === 0) {
-            if (!$dryRun) {
-                $db->commit();
-                $db->beginTransaction();
-            }
-            $elapsed = microtime(true) - $startTime;
-            $rate = $stats['scanned'] / $elapsed;
-            echo sprintf(
-                "  %s files scanned (+%d ~%d) %.0f/sec\r",
-                number_format($stats['scanned']),
-                $stats['added'],
-                $stats['updated'],
-                $rate
-            );
-
-            if ($delayMs > 0) {
-                usleep($delayMs * 1000);
-            }
-        }
+    if (!empty($res['message'])) {
+        echo '  ' . $res['message'] . "\n";
     }
-
-    if (!$dryRun) {
-        $db->commit();
+    if (!empty($res['finalize']['error'])) {
+        echo '  WARNING: finalize failed (will retry next run): ' . $res['finalize']['error'] . "\n";
     }
-} catch (Exception $e) {
-    if (!$dryRun) {
-        $db->rollBack();
-        $db->prepare("UPDATE scan_runs SET status = 'failed', error_message = ?, completed_at = datetime('now', 'localtime') WHERE id = ?")
-           ->execute([$e->getMessage(), $scanRunId]);
+};
+
+$exitCode = 0;
+$guard = 0;
+do {
+    $result = contentScanRunOnce($db, $scanConfig);
+    $report($result);
+
+    $action = $result['action'] ?? 'unknown';
+    // In loop mode keep resuming the in-progress run until it finishes. After the
+    // first pass, drop force/full so we RESUME the run we started rather than
+    // abandoning and restarting it each iteration.
+    $scanConfig['force'] = false;
+    $scanConfig['scan_type'] = 'incremental';
+    $keepGoing = $loop && !in_array($action, ['completed', 'noop', 'dry_run'], true) && ++$guard < 10000;
+
+    if (($result['error'] ?? null) && $action === 'dry_run') {
+        $exitCode = 1;
     }
-    echo "\nERROR: " . $e->getMessage() . "\n";
-    exit(1);
-}
+} while ($keepGoing);
 
-$elapsed = microtime(true) - $startTime;
-echo sprintf(
-    "\n  Scanned %s files in %.1f seconds\n",
-    number_format($stats['scanned']),
-    $elapsed
-);
-
-// ----- Remove orphaned files (deleted from filesystem) -----
-$removedCount = 0;
-if (!$fullScan && !$dryRun) {
-    echo "Checking for removed files...\n";
-    // Files in DB for this source that we didn't see during this scan (preserve queued files)
-    $orphanStmt = $db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL");
-    $orphanStmt->execute([$source, $timestamp]);
-    $removedCount = $orphanStmt->rowCount();
-    if ($removedCount > 0) {
-        echo "  Removed $removedCount orphaned file records.\n";
-    }
-}
-
-// ----- Rebuild summary tables -----
-if (!$dryRun) {
-    echo "Rebuilding summary tables...\n";
-
-    $db->exec("DELETE FROM summary_by_extension");
-    $db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
-        SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, extension");
-
-    $db->exec("DELETE FROM summary_by_folder");
-    $db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
-        SELECT source, root_folder, COUNT(*), SUM(size_bytes) FROM files GROUP BY source, root_folder");
-
-    $db->exec("DELETE FROM summary_by_modified_year");
-    $db->exec("INSERT INTO summary_by_modified_year (source, modified_year, file_count, total_size_bytes)
-        SELECT source, COALESCE(substr(modified_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(modified_at, 1, 4)");
-
-    $db->exec("DELETE FROM summary_by_accessed_year");
-    $db->exec("INSERT INTO summary_by_accessed_year (source, accessed_year, file_count, total_size_bytes)
-        SELECT source, COALESCE(substr(accessed_at, 1, 4), 'unknown'), COUNT(*), SUM(size_bytes) FROM files GROUP BY source, substr(accessed_at, 1, 4)");
-
-    // Update scan run
-    $totalFiles = (int)$db->query("SELECT COUNT(*) FROM files")->fetchColumn();
-    $totalSizeBytes = (int)$db->query("SELECT SUM(size_bytes) FROM files")->fetchColumn();
-
-    $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed',
-        files_scanned = ?, files_added = ?, files_updated = ?, files_removed = ?,
-        total_files = ?, total_size_bytes = ?
-        WHERE id = ?")
-       ->execute([
-           $stats['scanned'], $stats['added'], $stats['updated'], $removedCount,
-           $totalFiles, $totalSizeBytes, $scanRunId,
-       ]);
-
-    echo "  Done.\n";
-}
-
-// ----- Summary -----
-echo "\n=== Summary ===\n";
-echo "  Scanned:   " . number_format($stats['scanned']) . "\n";
-echo "  Added:     " . number_format($stats['added']) . "\n";
-echo "  Updated:   " . number_format($stats['updated']) . "\n";
-echo "  Unchanged: " . number_format($stats['unchanged']) . "\n";
-echo "  Removed:   " . number_format($removedCount) . "\n";
-echo "  Total:     " . formatSizeHuman($totalSize) . "\n";
-if ($dryRun) {
-    echo "  (DRY RUN — no changes written)\n";
-}
+echo "\nDone.\n";
+exit($exitCode);
