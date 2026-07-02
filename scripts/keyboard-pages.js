@@ -40,17 +40,10 @@ function buildKeyboardPages() {
             },
         },
 
-        // A second htmx surface with a different swap target, to prove the
-        // behaviour generalises rather than being course.php-specific.
-        {
-            path: '/classes.php',
-            name: 'Classes List',
-            checks: ['htmx-tabs'],
-            htmx: {
-                triggerText: 'Past',
-                swapTarget: '#classes-tabs',
-            },
-        },
+        // Classes uses plain full-page tab navigation (Upcoming/Past/Calendar),
+        // so it is a standard keyboard page, not an htmx-tabs surface.
+        { path: '/classes.php', name: 'Classes List' },
+        { path: '/classes.php?tab=calendar', name: 'Classes Calendar' },
 
         { path: '/class.php?id=CLS-001', name: 'Class Detail' },
 

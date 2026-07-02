@@ -330,4 +330,37 @@ class PageRenderingTest extends TestCase
         $dashboardHtml = $this->renderPage('index.php', ['week' => '0']);
         $this->assertSame(2, substr_count($dashboardHtml, '/class.php?id=CLASSSPAN'));
     }
+
+    public function testCalendarTabRespectsSidebarSearchAndStatusFilters(): void
+    {
+        // Two classes in the same month; the calendar should honour the shared
+        // search/status filters (a "searchable calendar"), not just the month.
+        $day = (new \DateTimeImmutable('first day of this month'))->modify('+9 days');
+
+        $stmt = $this->db->prepare("
+            INSERT INTO classes (
+                class_id, course_id, course_name, item_code, start_date, end_date,
+                venue_id, venue_name, venue_city, delivery_method, status, enrolled, max_enroll
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute(['CALZEBRA', 'COURSE001', 'Test Course 1', 'ZEBRAITEM', $day->format('Y-m-d'), $day->format('Y-m-d'), 1, 'Test Venue 1', 'Victoria', 'Webinar', 'Active', 5, 20]);
+        $stmt->execute(['CALYAK', 'COURSE001', 'Test Course 1', 'YAKITEM', $day->format('Y-m-d'), $day->format('Y-m-d'), 1, 'Test Venue 1', 'Victoria', 'Webinar', 'Inactive', 5, 20]);
+
+        $monthArgs = ['tab' => 'calendar', 'cal_year' => $day->format('Y'), 'cal_month' => $day->format('n')];
+
+        // Unfiltered calendar shows both classes.
+        $all = $this->renderPage('classes.php', $monthArgs);
+        $this->assertStringContainsString('/class.php?id=CALZEBRA', $all);
+        $this->assertStringContainsString('/class.php?id=CALYAK', $all);
+
+        // Search narrows the calendar (matches item code) to the one class.
+        $searched = $this->renderPage('classes.php', $monthArgs + ['search' => 'ZEBRA']);
+        $this->assertStringContainsString('/class.php?id=CALZEBRA', $searched);
+        $this->assertStringNotContainsString('/class.php?id=CALYAK', $searched);
+
+        // Status filter also applies to the calendar.
+        $activeOnly = $this->renderPage('classes.php', $monthArgs + ['statuses' => ['Active']]);
+        $this->assertStringContainsString('/class.php?id=CALZEBRA', $activeOnly);
+        $this->assertStringNotContainsString('/class.php?id=CALYAK', $activeOnly);
+    }
 }

@@ -1,9 +1,10 @@
 <?php
+
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/class_calendar.php';
 
-// Require authentication to view upcoming classes
+// Require authentication to view classes
 requireAuth();
 
 $base = APP_BASE_PATH;
@@ -29,45 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'claim
 
 // Tab: upcoming (default), past, or calendar
 $tab = $_GET['tab'] ?? 'upcoming';
-if (!in_array($tab, ['upcoming', 'past', 'calendar'])) {
+if (!in_array($tab, ['upcoming', 'past', 'calendar'], true)) {
     $tab = 'upcoming';
-}
-
-// Calendar data (loaded only for calendar tab)
-$calendarClasses = [];
-$calYear = (int)($_GET['cal_year'] ?? date('Y'));
-$calMonth = (int)($_GET['cal_month'] ?? date('n'));
-// Clamp
-if ($calMonth < 1) {
-    $calMonth = 12;
-    $calYear--;
-}
-if ($calMonth > 12) {
-    $calMonth = 1;
-    $calYear++;
-}
-
-if ($tab === 'calendar') {
-    $calStart = sprintf('%04d-%02d-01', $calYear, $calMonth);
-    $calEnd = date('Y-m-t', strtotime($calStart));
-    $calStmt = $db->prepare("
-        SELECT cl.class_id, cl.item_code, cl.start_date, cl.end_date, cl.status,
-               cl.delivery_method, cl.enrolled, cl.max_enroll,
-               c.course_id, c.course_name, v.venue_name, v.city
-        FROM classes cl
-        JOIN courses c ON cl.course_id = c.course_id
-        LEFT JOIN venues v ON cl.venue_id = v.venue_id
-        WHERE cl.start_date <= :end
-          AND COALESCE(NULLIF(cl.end_date, ''), cl.start_date) >= :start
-        ORDER BY cl.start_date, c.course_name
-    ");
-    $calStmt->execute([':start' => $calStart, ':end' => $calEnd]);
-    foreach ($calStmt->fetchAll() as $cls) {
-        foreach (classDatesWithinRange($cls['start_date'] ?? null, $cls['end_date'] ?? null, $calStart, $calEnd) as $date) {
-            $day = (int)date('j', strtotime($date));
-            $calendarClasses[$day][] = $cls;
-        }
-    }
 }
 
 // Get filter parameters
@@ -80,113 +44,168 @@ $dateTo = $_GET['date_to'] ?? '';
 $statuses = $_GET['statuses'] ?? [];
 $enrollmentStatus = $_GET['enrollment_status'] ?? '';
 $sortOrder = $_GET['sort'] ?? 'date';
+if (!in_array($sortOrder, ['date', 'course', 'venue', 'enrollment'], true)) {
+    $sortOrder = 'date';
+}
 
 if (!is_array($statuses)) {
     $statuses = [];
 }
 
-// Build search conditions
-$conditions = [];
-$params = [];
+// Content-level filters (search, status, enrollment) apply to BOTH the list and
+// the calendar, so a filtered calendar is a searchable calendar. Date windowing
+// is handled separately per view (tab/date-range for the list, month for the
+// calendar) because those are view-specific ways of scoping time.
+$filterConditions = [];
+$filterParams = [];
 
-// Date filtering based on tab
-$classEndExpr = "COALESCE(NULLIF(cl.end_date, ''), cl.start_date)";
-if ($dateFrom && $dateTo) {
-    $conditions[] = "cl.start_date <= :dateTo";
-    $conditions[] = "$classEndExpr >= :dateFrom";
-    $params[':dateFrom'] = $dateFrom;
-    $params[':dateTo'] = $dateTo;
-} elseif ($dateFrom) {
-    $conditions[] = "$classEndExpr >= :dateFrom";
-    $params[':dateFrom'] = $dateFrom;
-} elseif ($dateTo) {
-    $conditions[] = "cl.start_date <= :dateTo";
-    $params[':dateTo'] = $dateTo;
-} elseif ($tab === 'past') {
-    $conditions[] = "$classEndExpr < date('now')";
-    $conditions[] = "cl.start_date >= date('now', '-1 year')";
-} else {
-    $conditions[] = "$classEndExpr >= date('now')";
-}
-
-// Search filter
 if ($search) {
-    $conditions[] = "(c.course_name LIKE :search OR cl.item_code LIKE :search OR v.venue_name LIKE :search)";
-    $params[':search'] = '%' . $search . '%';
+    $filterConditions[] = "(c.course_name LIKE :search OR cl.item_code LIKE :search OR v.venue_name LIKE :search)";
+    $filterParams[':search'] = '%' . $search . '%';
 }
 
-
-// Status filter
 if (!empty($statuses)) {
     $statusPlaceholders = [];
     foreach ($statuses as $index => $status) {
         $placeholder = ':status' . $index;
         $statusPlaceholders[] = $placeholder;
-        $params[$placeholder] = $status;
+        $filterParams[$placeholder] = $status;
     }
-    $conditions[] = "cl.status IN (" . implode(',', $statusPlaceholders) . ")";
+    $filterConditions[] = "cl.status IN (" . implode(',', $statusPlaceholders) . ")";
 }
 
-// Enrollment filter
 if ($enrollmentStatus === 'available') {
-    $conditions[] = "(cl.max_enroll IS NULL OR cl.enrolled < cl.max_enroll)";
+    $filterConditions[] = "(cl.max_enroll IS NULL OR cl.enrolled < cl.max_enroll)";
 } elseif ($enrollmentStatus === 'full') {
-    $conditions[] = "(cl.max_enroll IS NOT NULL AND cl.enrolled >= cl.max_enroll)";
+    $filterConditions[] = "(cl.max_enroll IS NOT NULL AND cl.enrolled >= cl.max_enroll)";
 } elseif ($enrollmentStatus === 'waitlisted') {
-    $conditions[] = "cl.waitlisted > 0";
+    $filterConditions[] = "cl.waitlisted > 0";
 } elseif ($enrollmentStatus === 'below_min') {
-    $conditions[] = "(cl.min_enroll IS NOT NULL AND cl.min_enroll > 0 AND cl.enrolled < cl.min_enroll)";
+    $filterConditions[] = "(cl.min_enroll IS NOT NULL AND cl.min_enroll > 0 AND cl.enrolled < cl.min_enroll)";
 } elseif ($enrollmentStatus === 'has_reserved') {
-    $conditions[] = "(cl.reserved_seats IS NOT NULL AND cl.reserved_seats > 0)";
+    $filterConditions[] = "(cl.reserved_seats IS NOT NULL AND cl.reserved_seats > 0)";
 } elseif ($enrollmentStatus === 'has_pending') {
-    $conditions[] = "(cl.pending_approval IS NOT NULL AND cl.pending_approval > 0)";
+    $filterConditions[] = "(cl.pending_approval IS NOT NULL AND cl.pending_approval > 0)";
 }
 
-// Build query
-$whereClause = 'WHERE ' . implode(' AND ', $conditions);
+$classEndExpr = "COALESCE(NULLIF(cl.end_date, ''), cl.start_date)";
 
-// Sorting
-$dateDir = $tab === 'past' ? 'DESC' : 'ASC';
-$orderBy = match ($sortOrder) {
-    'course' => "c.course_name ASC, cl.start_date $dateDir",
-    'venue' => "v.venue_name ASC, cl.start_date $dateDir",
-    'enrollment' => "cl.enrolled DESC, cl.start_date $dateDir",
-    default => "CASE WHEN cl.start_date IS NULL THEN 1 ELSE 0 END, cl.start_date $dateDir, c.course_name"
-};
+// Calendar month selection (used only for the calendar tab), with rollover clamp.
+$calYear = (int)($_GET['cal_year'] ?? date('Y'));
+$calMonth = (int)($_GET['cal_month'] ?? date('n'));
+if ($calMonth < 1) {
+    $calMonth = 12;
+    $calYear--;
+}
+if ($calMonth > 12) {
+    $calMonth = 1;
+    $calYear++;
+}
+$monthLabel = date('F Y', mktime(0, 0, 0, $calMonth, 1, $calYear));
 
-$query = "
-    SELECT
-        cl.class_id,
-        cl.item_code,
-        c.course_id,
-        c.course_name,
-        cl.start_date,
-        cl.end_date,
-        v.venue_name,
-        v.city,
-        cl.enrolled,
-        cl.waitlisted,
-        cl.reserved_seats,
-        cl.min_enroll,
-        cl.max_enroll,
-        cl.status,
-        cl.delivery_method,
-        (SELECT GROUP_CONCAT(p.idir, ',')
-           FROM classes_people cp JOIN people p ON p.id = cp.person_id
-           WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
-        cl.webinar_link,
-        cl.attendance_returned,
-        cl.evaluations_returned
-    FROM classes cl
-    JOIN courses c ON cl.course_id = c.course_id
-    LEFT JOIN venues v ON cl.venue_id = v.venue_id
-    $whereClause
-    ORDER BY $orderBy
-";
+$calendarClasses = [];
+$monthClassCount = 0;
+$classes = [];
 
-$stmt = $db->prepare($query);
-$stmt->execute($params);
-$classes = $stmt->fetchAll();
+if ($tab === 'calendar') {
+    // Calendar view: every class overlapping the visible month, honouring the
+    // shared search/status/enrollment filters, bucketed by day-of-month.
+    $calStart = sprintf('%04d-%02d-01', $calYear, $calMonth);
+    $calEnd = date('Y-m-t', strtotime($calStart));
+    $calWhere = array_merge(
+        ["cl.start_date <= :cal_end", "$classEndExpr >= :cal_start"],
+        $filterConditions
+    );
+    $calStmt = $db->prepare("
+        SELECT cl.class_id, cl.item_code, cl.start_date, cl.end_date, cl.status,
+               cl.delivery_method, cl.enrolled, cl.max_enroll,
+               c.course_id, c.course_name, v.venue_name, v.city
+        FROM classes cl
+        JOIN courses c ON cl.course_id = c.course_id
+        LEFT JOIN venues v ON cl.venue_id = v.venue_id
+        WHERE " . implode(' AND ', $calWhere) . "
+        ORDER BY cl.start_date, c.course_name
+    ");
+    $calStmt->execute(array_merge([':cal_start' => $calStart, ':cal_end' => $calEnd], $filterParams));
+    $monthClassIds = [];
+    foreach ($calStmt->fetchAll() as $cls) {
+        foreach (classDatesWithinRange($cls['start_date'] ?? null, $cls['end_date'] ?? null, $calStart, $calEnd) as $date) {
+            $day = (int)date('j', strtotime($date));
+            $calendarClasses[$day][] = $cls;
+        }
+        $monthClassIds[$cls['class_id']] = true;
+    }
+    $monthClassCount = count($monthClassIds);
+} else {
+    // List view: date window comes from the explicit range or the tab, then the
+    // shared filters are layered on.
+    $conditions = [];
+    $params = [];
+    if ($dateFrom && $dateTo) {
+        $conditions[] = "cl.start_date <= :dateTo";
+        $conditions[] = "$classEndExpr >= :dateFrom";
+        $params[':dateFrom'] = $dateFrom;
+        $params[':dateTo'] = $dateTo;
+    } elseif ($dateFrom) {
+        $conditions[] = "$classEndExpr >= :dateFrom";
+        $params[':dateFrom'] = $dateFrom;
+    } elseif ($dateTo) {
+        $conditions[] = "cl.start_date <= :dateTo";
+        $params[':dateTo'] = $dateTo;
+    } elseif ($tab === 'past') {
+        $conditions[] = "$classEndExpr < date('now')";
+        $conditions[] = "cl.start_date >= date('now', '-1 year')";
+    } else {
+        $conditions[] = "$classEndExpr >= date('now')";
+    }
+
+    $conditions = array_merge($conditions, $filterConditions);
+    $params = array_merge($params, $filterParams);
+    $whereClause = 'WHERE ' . implode(' AND ', $conditions);
+
+    // Sorting
+    $dateDir = $tab === 'past' ? 'DESC' : 'ASC';
+    $orderBy = match ($sortOrder) {
+        'course' => "c.course_name ASC, cl.start_date $dateDir",
+        'venue' => "v.venue_name ASC, cl.start_date $dateDir",
+        'enrollment' => "cl.enrolled DESC, cl.start_date $dateDir",
+        default => "CASE WHEN cl.start_date IS NULL THEN 1 ELSE 0 END, cl.start_date $dateDir, c.course_name"
+    };
+
+    $query = "
+        SELECT
+            cl.class_id,
+            cl.item_code,
+            c.course_id,
+            c.course_name,
+            cl.start_date,
+            cl.end_date,
+            v.venue_name,
+            v.city,
+            cl.enrolled,
+            cl.waitlisted,
+            cl.reserved_seats,
+            cl.min_enroll,
+            cl.max_enroll,
+            cl.status,
+            cl.delivery_method,
+            (SELECT GROUP_CONCAT(p.idir, ',')
+               FROM classes_people cp JOIN people p ON p.id = cp.person_id
+               WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating,
+            cl.webinar_link,
+            cl.attendance_returned,
+            cl.evaluations_returned
+        FROM classes cl
+        JOIN courses c ON cl.course_id = c.course_id
+        LEFT JOIN venues v ON cl.venue_id = v.venue_id
+        $whereClause
+        ORDER BY $orderBy
+    ";
+
+    $stmt = $db->prepare($query);
+    $stmt->execute($params);
+    $classes = $stmt->fetchAll();
+}
 
 // Get facilitators for each class (from the facilitating field — may contain space-separated IDIRs)
 $facilitators = [];
@@ -228,21 +247,23 @@ if (!empty($classes)) {
 }
 
 $page_title = 'Classes';
-$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
 $currentDate = new DateTime(date('Y-m-d'));
-if ($isHtmxRequest) {
-    ob_start();
-} else {
-    include 'includes/header.php';
-}
+
+// Tab URLs carry the current filters forward. Every tab/sort/filter change is a
+// full-page navigation, so the whole page re-renders from $_GET and the sidebar,
+// header count, active tab, and results can never fall out of sync.
+$tabParams = $_GET;
+$tabParams['tab'] = 'upcoming';
+$upcomingUrl = $base . '/classes.php?' . http_build_query($tabParams);
+$tabParams['tab'] = 'past';
+$pastUrl = $base . '/classes.php?' . http_build_query($tabParams);
+$tabParams['tab'] = 'calendar';
+$calendarUrl = $base . '/classes.php?' . http_build_query($tabParams);
+
+include 'includes/header.php';
 ?>
 
 <style>
-/* Remove all transitions for instant hide/show */
-.collapse-horizontal {
-    transition: none !important;
-}
-
 /* Table responsiveness when sidebar is collapsed */
 .table-responsive {
     width: 100%;
@@ -262,6 +283,10 @@ if ($isHtmxRequest) {
 .table-sm th, .table-sm td {
     padding: 0.5rem;
     font-size: 0.875rem;
+}
+
+.collapse-horizontal {
+    transition: none !important;
 }
 
 @media (max-width: 768px) {
@@ -289,8 +314,13 @@ if ($isHtmxRequest) {
             <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
                 <h2 class="h5 mb-4">Filters</h2>
 
-                <form method="get" action="">
+                <form method="get" action="<?= $base ?>/classes.php">
                     <input type="hidden" name="tab" value="<?= htmlspecialchars($tab) ?>">
+                    <input type="hidden" name="sort" value="<?= htmlspecialchars($sortOrder) ?>">
+                    <?php if ($tab === 'calendar') : ?>
+                        <input type="hidden" name="cal_year" value="<?= (int)$calYear ?>">
+                        <input type="hidden" name="cal_month" value="<?= (int)$calMonth ?>">
+                    <?php endif; ?>
                     <!-- Search -->
                     <div class="mb-4">
                         <label for="search-classes" class="h6 text-body-emphasis fw-semibold mb-3 d-block">Search Classes</label>
@@ -299,7 +329,8 @@ if ($isHtmxRequest) {
                                placeholder="Course, item code, venue...">
                     </div>
 
-                    <!-- Date Range -->
+                    <?php if ($tab !== 'calendar') : ?>
+                    <!-- Date Range (list views only; the calendar is scoped by its month navigation) -->
                     <div class="mb-4">
                         <h3 class="h6 text-body-emphasis fw-semibold mb-3">Date Range</h3>
                         <div class="mb-2">
@@ -313,6 +344,7 @@ if ($isHtmxRequest) {
                                    value="<?= htmlspecialchars($dateTo) ?>">
                         </div>
                     </div>
+                    <?php endif; ?>
 
                     <!-- Status -->
                     <div class="mb-4">
@@ -360,7 +392,7 @@ if ($isHtmxRequest) {
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100 mb-2">Apply Filters</button>
-                    <a href="classes.php?tab=<?= htmlspecialchars($tab) ?>" class="btn btn-secondary w-100">Clear All</a>
+                    <a href="<?= $base ?>/classes.php?tab=<?= htmlspecialchars($tab) ?>" class="btn btn-secondary w-100">Clear All</a>
                 </form>
             </div>
 
@@ -381,60 +413,45 @@ if ($isHtmxRequest) {
                         ) ?></h1>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <span class="text-body-emphasis"><strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?></span>
-                        <form method="get" class="d-flex">
-                            <?php foreach ($_GET as $key => $value) : ?>
-                                <?php if ($key !== 'sort') : ?>
-                                    <?php if (is_array($value)) : ?>
-                                        <?php foreach ($value as $v) : ?>
-                                            <input type="hidden" name="<?= htmlspecialchars($key) ?>[]" value="<?= htmlspecialchars($v) ?>">
-                                        <?php endforeach; ?>
-                                    <?php else : ?>
-                                        <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
+                        <?php if ($tab === 'calendar') : ?>
+                            <span class="text-body-emphasis"><strong><?= $monthClassCount ?></strong> class<?= $monthClassCount !== 1 ? 'es' : '' ?> in <?= htmlspecialchars($monthLabel) ?></span>
+                        <?php else : ?>
+                            <span class="text-body-emphasis"><strong><?= count($classes) ?></strong> class<?= count($classes) !== 1 ? 'es' : '' ?></span>
+                            <form method="get" action="<?= $base ?>/classes.php" class="d-flex">
+                                <?php foreach ($_GET as $key => $value) : ?>
+                                    <?php if ($key !== 'sort') : ?>
+                                        <?php if (is_array($value)) : ?>
+                                            <?php foreach ($value as $v) : ?>
+                                                <input type="hidden" name="<?= htmlspecialchars($key) ?>[]" value="<?= htmlspecialchars($v) ?>">
+                                            <?php endforeach; ?>
+                                        <?php else : ?>
+                                            <input type="hidden" name="<?= htmlspecialchars($key) ?>" value="<?= htmlspecialchars($value) ?>">
+                                        <?php endif; ?>
                                     <?php endif; ?>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                            <label for="sort-order" class="visually-hidden">Sort order</label>
-                            <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
-                                <option value="date" <?= $sortOrder === 'date' ? 'selected' : '' ?>>Sort by Date</option>
-                                <option value="course" <?= $sortOrder === 'course' ? 'selected' : '' ?>>Sort by Course</option>
-                                <option value="venue" <?= $sortOrder === 'venue' ? 'selected' : '' ?>>Sort by Venue</option>
-                                <option value="enrollment" <?= $sortOrder === 'enrollment' ? 'selected' : '' ?>>Sort by Enrollment</option>
-                            </select>
-                            <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
-                        </form>
+                                <?php endforeach; ?>
+                                <label for="sort-order" class="visually-hidden">Sort order</label>
+                                <select name="sort" id="sort-order" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                                    <option value="date" <?= $sortOrder === 'date' ? 'selected' : '' ?>>Sort by Date</option>
+                                    <option value="course" <?= $sortOrder === 'course' ? 'selected' : '' ?>>Sort by Course</option>
+                                    <option value="venue" <?= $sortOrder === 'venue' ? 'selected' : '' ?>>Sort by Venue</option>
+                                    <option value="enrollment" <?= $sortOrder === 'enrollment' ? 'selected' : '' ?>>Sort by Enrollment</option>
+                                </select>
+                                <noscript><button type="submit" class="btn btn-sm btn-primary ms-1">Sort</button></noscript>
+                            </form>
+                        <?php endif; ?>
                     </div>
                 </div>
 
                 <!-- Tabs -->
-                <?php if ($isHtmxRequest) {
-                    ob_end_clean();
-                    $tabAnnounce = [
-                        'upcoming' => 'Showing upcoming classes.',
-                        'past' => 'Showing past classes.',
-                        'calendar' => 'Showing the classes calendar.',
-                    ];
-                    htmxAnnounce($tabAnnounce[$tab] ?? 'Classes updated.');
-                } ?>
-                <?php
-                $tabParams = $_GET;
-                $tabParams['tab'] = 'upcoming';
-                $upcomingUrl = $base . '/classes.php?' . http_build_query($tabParams);
-                $tabParams['tab'] = 'past';
-                $pastUrl = $base . '/classes.php?' . http_build_query($tabParams);
-                $tabParams['tab'] = 'calendar';
-                $calendarUrl = $base . '/classes.php?' . http_build_query($tabParams);
-                ?>
-                <div id="classes-tabs">
                 <ul class="nav nav-tabs mb-3">
                     <li class="nav-item">
-                        <a id="classes-tab-upcoming" class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $upcomingUrl ?>" hx-get="<?= $upcomingUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming</a>
+                        <a id="classes-tab-upcoming" class="nav-link <?= $tab === 'upcoming' ? 'active' : '' ?>" href="<?= $upcomingUrl ?>"<?= $tab === 'upcoming' ? ' aria-current="page"' : '' ?>>Upcoming</a>
                     </li>
                     <li class="nav-item">
-                        <a id="classes-tab-past" class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $pastUrl ?>" hx-get="<?= $pastUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past</a>
+                        <a id="classes-tab-past" class="nav-link <?= $tab === 'past' ? 'active' : '' ?>" href="<?= $pastUrl ?>"<?= $tab === 'past' ? ' aria-current="page"' : '' ?>>Past</a>
                     </li>
                     <li class="nav-item">
-                        <a id="classes-tab-calendar" class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $calendarUrl ?>" hx-get="<?= $calendarUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a>
+                        <a id="classes-tab-calendar" class="nav-link <?= $tab === 'calendar' ? 'active' : '' ?>" href="<?= $calendarUrl ?>"<?= $tab === 'calendar' ? ' aria-current="page"' : '' ?>>Calendar</a>
                     </li>
                 </ul>
 
@@ -455,11 +472,9 @@ if ($isHtmxRequest) {
 
                     $firstDayOfWeek = (int)date('w', mktime(0, 0, 0, $calMonth, 1, $calYear));
                     $daysInMonth = (int)date('t', mktime(0, 0, 0, $calMonth, 1, $calYear));
-                    $monthLabel = date('F Y', mktime(0, 0, 0, $calMonth, 1, $calYear));
                     $todayDay = (date('n') == $calMonth && date('Y') == $calYear) ? (int)date('j') : 0;
-                    ?>
 
-                    <?php
+                    // Month navigation preserves the active content filters.
                     $calPrevParams = $_GET;
                     $calPrevParams['tab'] = 'calendar';
                     $calPrevParams['cal_month'] = $prevMonth;
@@ -472,14 +487,22 @@ if ($isHtmxRequest) {
                     $nextCalUrl = $base . '/classes.php?' . http_build_query($calNextParams);
                     ?>
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <a id="classes-cal-prev" href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month: <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>" hx-get="<?= $prevCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <a id="classes-cal-prev" href="<?= $prevCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month: <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i> <?= date('M', mktime(0, 0, 0, $prevMonth, 1)) ?>
                         </a>
                         <h2 class="h4 mb-0"><?= $monthLabel ?></h2>
-                        <a id="classes-cal-next" href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month: <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?>" hx-get="<?= $nextCalUrl ?>" hx-target="#classes-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <a id="classes-cal-next" href="<?= $nextCalUrl ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month: <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?>">
                             <?= date('M', mktime(0, 0, 0, $nextMonth, 1)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </div>
+
+                    <?php
+                    $calendarIsFiltered = $search !== '' || !empty($statuses) || $enrollmentStatus !== '';
+                    if ($calendarIsFiltered) : ?>
+                        <p class="small text-body-secondary mb-2">
+                            <i class="bi bi-funnel me-1" aria-hidden="true"></i>Calendar filtered by your current search/status/enrollment selections.
+                        </p>
+                    <?php endif; ?>
 
                     <div class="table-responsive">
                         <table class="table table-bordered mb-0" style="table-layout: fixed;">
@@ -542,7 +565,7 @@ if ($isHtmxRequest) {
                         </table>
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center mt-2">
+                    <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
                         <div class="small text-body-secondary">
                             <span class="d-inline-block bg-primary-subtle rounded px-2 me-1">&nbsp;</span> Today
                             <span class="d-inline-block bg-success-subtle rounded px-2 ms-2 me-1">&nbsp;</span> Active
@@ -732,10 +755,6 @@ if ($isHtmxRequest) {
                         Showing classes from the past year. Class information from earlier is available upon request.
                     </p>
                 <?php endif; ?>
-                </div><!-- /#classes-tabs -->
-                <?php if ($isHtmxRequest) {
-                    exit;
-                } ?>
             </div>
         </div>
     </div>
@@ -790,14 +809,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Handle sidebar state changes
     sidebar.addEventListener('shown.bs.collapse', function () {
-        // Sidebar is shown
         updateMainContentLayout(true);
         toggleButton.setAttribute('aria-expanded', 'true');
         saveSidebarState(true);
     });
 
     sidebar.addEventListener('hidden.bs.collapse', function () {
-        // Sidebar is hidden
         updateMainContentLayout(false);
         toggleButton.setAttribute('aria-expanded', 'false');
         saveSidebarState(false);
@@ -806,14 +823,11 @@ document.addEventListener('DOMContentLoaded', function() {
     // Handle window resize
     window.addEventListener('resize', function() {
         if (window.innerWidth < 768) {
-            // Mobile: ensure sidebar is properly positioned
             if (sidebar.classList.contains('show')) {
                 document.body.style.overflow = 'hidden';
             }
         } else {
-            // Desktop: restore normal behavior
             document.body.style.overflow = '';
-            // Update layout for current sidebar state
             updateMainContentLayout(sidebar.classList.contains('show'));
         }
     });

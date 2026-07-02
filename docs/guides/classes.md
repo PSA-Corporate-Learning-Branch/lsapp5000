@@ -4,11 +4,11 @@ A class is a scheduled offering of a course. Class records track dates, times, v
 
 ## Browsing Classes
 
-Open **Classes** and choose **Upcoming** or **Past**.
+Open **Classes** and choose **Upcoming**, **Past**, or **Calendar**.
 
 ![Upcoming classes list](../screenshots/classes/upcoming-classes.png)
 
-Use the sidebar to filter by date, course, venue, delivery method, status, or enrolment condition. Results can be sorted by date, course, venue, or enrolment.
+Use the sidebar to filter by date, course, venue, delivery method, status, or enrolment condition. Results can be sorted by date, course, venue, or enrolment. Your search, status, and enrolment filters carry across all three tabs, so the **Calendar** shows only the classes that match — a searchable calendar. (The date-range filter applies to the list tabs; the calendar is scoped by its month navigation instead.)
 
 ## Class Details
 

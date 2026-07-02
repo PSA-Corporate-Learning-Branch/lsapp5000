@@ -14,6 +14,10 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **The class Calendar is now searchable.** The sidebar search, status, and
+  enrolment filters apply to the Calendar tab as well as the lists, so you can narrow
+  the month view to just the classes you care about. The header shows how many
+  classes match in the visible month.
 - **Class scheduling is now hidden behind an admin switch.** The tentative class
   scheduling sub-app (`/scheduling/`) ships turned **off** so the rest of the app
   can go live first, and it is switched on later — once the affected teams are
@@ -25,6 +29,11 @@ history and closed PRs.
   facilitators (their *My Schedule* page) with no code change.
 
 ### Fixed
+- **The Classes page filters, sort, and count now always match the tab you're on.**
+  Switching between Upcoming / Past / Calendar previously left the sidebar filters,
+  the result count, and the sort control stuck on the prior tab, so searching or
+  sorting could silently bounce you back to Upcoming. Tab, sort, and filter changes
+  now re-render the whole page consistently (the same way Courses and People work).
 - **Content inventory scanner no longer times out on the production folder.** The
   `/Learning` scan (~70GB, 300k+ files) was dying partway through (exit 255, no
   trace) — one process couldn't finish before the host's process timeout, and the
