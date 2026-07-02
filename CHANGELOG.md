@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Courses can now be linked to each other.** A course page has a new **Related
+  Courses** panel where admins can mark another course as a **Prerequisite** or
+  add it to a **Series** (and remove those links). Prerequisites read both ways —
+  a course lists its prerequisites, and each prerequisite shows the courses it is
+  "Prerequisite for" — while a Series reads the same on every member. The set of
+  relationship kinds is fully manageable under **Taxonomy → Relationship Types**
+  (admin), where each type is marked directional (with its own inverse label,
+  e.g. "Prerequisite for") or symmetric, so new kinds of relationship can be
+  added without a code change.
 - **The class Calendar is now searchable.** The sidebar search, status, and
   enrolment filters apply to the Calendar tab as well as the lists, so you can narrow
   the month view to just the classes you care about. The header shows how many

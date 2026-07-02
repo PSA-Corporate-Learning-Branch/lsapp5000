@@ -11,6 +11,7 @@ require_once __DIR__ . '/includes/scheduling_gate.php';
 require_once __DIR__ . '/includes/completion_model_service.php';
 require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
+require_once __DIR__ . '/includes/course_relationship_service.php';
 
 requireAuth();
 
@@ -38,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $targetMap = [
         'add_note' => 'notes', 'edit_note' => 'notes', 'delete_note' => 'notes',
         'add_link' => 'links', 'edit_link' => 'links', 'delete_link' => 'links',
+        'add_related' => 'related', 'remove_related' => 'related',
         'add_team_member' => 'team', 'retire_team_member' => 'team',
         'reinstate_team_member' => 'team', 'delete_team_history' => 'team',
         'save_scheduling_config' => 'scheduling-config',
@@ -68,6 +70,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
         case 'delete_link':
             $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
+            break;
+        case 'add_related':
+            if (isAdmin()) {
+                $result = addCourseRelationship($db, (string)$courseId, $_POST['related_course_id'] ?? '', (int)($_POST['relationship_type_id'] ?? 0));
+            }
+            break;
+        case 'remove_related':
+            if (isAdmin()) {
+                $result = removeCourseRelationship($db, (string)$courseId, $_POST['related_course_id'] ?? '', (int)($_POST['relationship_type_id'] ?? 0));
+            }
             break;
         case 'add_team_member':
             // The people picker submits member_person = a people.id (or a legacy
@@ -359,6 +371,13 @@ $linksStmt = $db->prepare("
 $linksStmt->execute([$courseId]);
 $courseLinks = $linksStmt->fetchAll();
 $linkTypes = $db->query("SELECT id, name, url_type FROM link_types ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
+
+// Get typed course-to-course relationships (both directions) + data for the add form
+$relatedCourses = getRelatedCoursesForCourse($db, (string)$courseId);
+$relationshipTypes = listRelationshipTypes($db);
+$candStmt = $db->prepare("SELECT course_id, course_name FROM courses WHERE course_id <> ? ORDER BY course_name, course_id");
+$candStmt->execute([$courseId]);
+$relationshipCandidates = $candStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Get course notes
 $notesStmt = $db->prepare("
@@ -1357,6 +1376,117 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             </details>
             </div><!-- /#course-links-section -->
             <?php if ($isHtmxPost && $htmxSwapTarget === 'links') {
+                exit;
+            } ?>
+
+            <!-- Related Courses -->
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'related') {
+                ob_end_clean();
+                htmxAnnounce($noteMessage ?: 'Related courses updated.');
+            } ?>
+            <?php
+            // Group related courses into display headings: a directional type
+            // splits into a forward (outgoing, owned/removable) heading and an
+            // inverse (incoming, read-only) heading; a symmetric type collapses
+            // into one heading, removable from either side.
+            $relGroups = [];
+            foreach ($relatedCourses as $rc) {
+                if ($rc['directionality'] === 'symmetric') {
+                    $gKey = 'sym-' . $rc['relationship_type_id'];
+                    $gLabel = $rc['type_name'];
+                    $gRemovable = true;
+                } elseif ($rc['direction'] === 'outgoing') {
+                    $gKey = 'out-' . $rc['relationship_type_id'];
+                    $gLabel = $rc['type_name'];
+                    $gRemovable = true;
+                } else {
+                    $gKey = 'in-' . $rc['relationship_type_id'];
+                    $gLabel = ($rc['inverse_name'] ?? '') !== '' ? $rc['inverse_name'] : $rc['type_name'] . ' (incoming)';
+                    $gRemovable = false;
+                }
+                if (!isset($relGroups[$gKey])) {
+                    $relGroups[$gKey] = ['label' => $gLabel, 'removable' => $gRemovable, 'type_id' => (int)$rc['relationship_type_id'], 'items' => [], 'seen' => []];
+                }
+                // Dedupe within a heading by the other course. Canonicalization
+                // normally guarantees one symmetric row per pair, but a type
+                // flipped directional->symmetric while reciprocal edges already
+                // existed could surface both directions — never list a course twice.
+                if (isset($relGroups[$gKey]['seen'][$rc['other_course_id']])) {
+                    continue;
+                }
+                $relGroups[$gKey]['seen'][$rc['other_course_id']] = true;
+                $relGroups[$gKey]['items'][] = $rc;
+            }
+            ?>
+            <div id="course-related-section" data-pf-anchor="course-related">
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Related Courses
+                <?php if (count($relatedCourses) > 0) : ?>
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($relatedCourses) ?></span>
+                <?php endif; ?>
+            </h2>
+
+                <?php if ($noteMessage && $htmxSwapTarget === 'related') : ?>
+                <div class="alert alert-<?= htmlspecialchars($noteMessageType ?: 'info') ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
+                <?php endif; ?>
+
+                <?php foreach ($relGroups as $group) : ?>
+                <div class="mb-2">
+                    <div class="text-body-secondary fw-semibold small"><?= htmlspecialchars($group['label']) ?></div>
+                    <?php foreach ($group['items'] as $item) : ?>
+                    <div class="d-flex justify-content-between align-items-start p-2 bg-body-secondary rounded mb-1">
+                        <div class="text-truncate">
+                            <a href="<?= $base ?>/course.php?id=<?= urlencode($item['other_course_id']) ?>" class="text-decoration-none small"><?= htmlspecialchars($item['other_course_title'] ?? $item['other_course_id']) ?></a>
+                            <?php if (($item['other_course_status'] ?? '') && $item['other_course_status'] !== 'Active') : ?>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($item['other_course_status']) ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($group['removable'] && isAdmin()) : ?>
+                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline flex-shrink-0"
+                              hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-related-section" hx-swap="outerHTML">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="remove_related">
+                            <input type="hidden" name="related_course_id" value="<?= htmlspecialchars($item['other_course_id']) ?>">
+                            <input type="hidden" name="relationship_type_id" value="<?= (int)$group['type_id'] ?>">
+                            <button type="submit" class="btn btn-sm py-0 px-1 border-0 text-danger" aria-label="Remove relationship"><i class="bi bi-trash"></i></button>
+                        </form>
+                        <?php endif; ?>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endforeach; ?>
+
+                <?php if (empty($relatedCourses)) : ?>
+                <p class="text-body-secondary small">No related courses yet.</p>
+                <?php endif; ?>
+
+                <?php if (isAdmin() && !empty($relationshipTypes) && !empty($relationshipCandidates)) : ?>
+                <details>
+                    <summary class="btn btn-sm btn-outline-success w-100">Add a related course</summary>
+                    <div class="p-2 mt-2 border rounded">
+                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
+                              hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-related-section" hx-swap="outerHTML">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="add_related">
+                            <label for="add-related-type" class="form-label small mb-1">Relationship</label>
+                            <select name="relationship_type_id" id="add-related-type" class="form-select form-select-sm mb-1" required>
+                                <?php foreach ($relationshipTypes as $rt) : ?>
+                                    <option value="<?= (int)$rt['id'] ?>"><?= htmlspecialchars($rt['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <label for="add-related-course" class="form-label small mb-1">Course</label>
+                            <select name="related_course_id" id="add-related-course" class="form-select form-select-sm mb-1" required>
+                                <option value="">-- Select Course --</option>
+                                <?php foreach ($relationshipCandidates as $cand) : ?>
+                                    <option value="<?= htmlspecialchars($cand['course_id']) ?>"><?= htmlspecialchars(($cand['course_name'] ?? $cand['course_id']) . ' (' . $cand['course_id'] . ')') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-success w-100">Add Relationship</button>
+                        </form>
+                    </div>
+                </details>
+                <?php endif; ?>
+            </div><!-- /#course-related-section -->
+            <?php if ($isHtmxPost && $htmxSwapTarget === 'related') {
                 exit;
             } ?>
 
