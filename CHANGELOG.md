@@ -91,6 +91,16 @@ history and closed PRs.
   facilitators (their *My Schedule* page) with no code change.
 
 ### Fixed
+- **Content inventory scan now actually finishes — foreign-key crash in finalize
+  fixed.** Every `/Learning` scan reached the finalize step and then failed with
+  `FOREIGN KEY constraint failed`, so it never completed and was abandoned hours
+  later. Orphan removal deletes inventory rows for files that have vanished from
+  disk, but `deletion_queue.file_id` has a foreign key to `files(id)`: a file that
+  was once flagged then rejected keeps its queue record while its `queue_status`
+  returns to empty, so when it later disappeared the delete was rejected. Orphan
+  removal now skips any file still referenced by the deletion pipeline (matching
+  how it already skips files mid-pipeline), so finalize completes. This was the
+  real reason scans never reached "Completed."
 - **Content inventory scan is fast again (~70× ) — one mis-planned query fixed.**
   The `/Learning` scan had slowed from finishing in a few passes to taking most of
   a day. The resumable scanner preloads each directory's known files with a

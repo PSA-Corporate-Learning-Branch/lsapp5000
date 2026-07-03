@@ -769,7 +769,16 @@ function contentScanFinalize(PDO $db, array $run, array $config): array
             $db->beginTransaction();
             $stepRemoved = 0;
             if ($dirErrors === 0) {
-                $orphanStmt = $db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL");
+                // deletion_queue.file_id has a foreign key to files(id) with no ON
+                // DELETE action; with foreign_keys = ON, deleting a file still
+                // referenced by a queue row (e.g. a past rejected/completed review
+                // that left queue_status NULL) aborts the whole delete. Exclude any
+                // file referenced by the deletion pipeline — consistent with the
+                // queue_status guard. Guarded so DBs without the table still work.
+                $hasDeletionQueue = (bool)$db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();
+                $orphanSql = "DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL"
+                    . ($hasDeletionQueue ? " AND id NOT IN (SELECT file_id FROM deletion_queue)" : "");
+                $orphanStmt = $db->prepare($orphanSql);
                 $orphanStmt->execute([$source, $runTs]);
                 $stepRemoved = $orphanStmt->rowCount();
             }
