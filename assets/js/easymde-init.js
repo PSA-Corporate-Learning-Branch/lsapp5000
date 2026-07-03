@@ -97,7 +97,17 @@ function initEasyMDE(root) {
         // order. Hiding it (aria-hidden) or setting tabindex=-1 makes tabbing
         // skip the editor entirely — a serious keyboard-navigation regression.
         var label = textarea.id ? document.querySelector('label[for="' + textarea.id + '"]') : null;
-        var accessibleName = (label && label.textContent.trim())
+        // Use only the *visible* label text. A label that toggles between
+        // alternates (e.g. a hidden "Reason for change" span shown/hidden by
+        // JS) would otherwise pollute the editor's accessible name with the
+        // hidden alternate's text, since textContent ignores [hidden].
+        var labelText = '';
+        if (label) {
+            var labelClone = label.cloneNode(true);
+            labelClone.querySelectorAll('[hidden]').forEach(function (node) { node.remove(); });
+            labelText = labelClone.textContent.trim();
+        }
+        var accessibleName = labelText
             || textarea.getAttribute('aria-label')
             || textarea.getAttribute('placeholder')
             || 'Markdown editor';

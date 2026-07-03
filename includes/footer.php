@@ -229,13 +229,29 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
         <div class="offcanvas-body d-flex flex-column gap-3">
-            <p class="text-body-secondary small mb-0">Pinned notes for this page appear here. Use review mode to drop a new pin.</p>
+            <p class="text-body-secondary small mb-0">Spotted a bug or have an idea? Leave feedback about this page, or pin a note to the exact spot. Existing notes for this page are listed below.</p>
             <?php if (canCreatePageFeedback()) : ?>
-            <button type="button" class="btn btn-outline-primary" id="pageFeedbackToggleMode">
-                <i class="bi bi-pin-map me-1" aria-hidden="true"></i>Start Review Mode
-            </button>
-            <?php endif; ?>
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-primary" id="pageFeedbackLeave">
+                    <i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Leave feedback
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="pageFeedbackToggleMode">
+                    <i class="bi bi-pin-map me-1" aria-hidden="true"></i>Pin the exact spot
+                </button>
+            </div>
             <div class="small text-body-secondary" id="pageFeedbackModeHint" hidden>Click anywhere on the page to drop a pin.</div>
+            <details class="small page-feedback-guidance">
+                <summary class="text-body-secondary">How to write helpful feedback</summary>
+                <div class="mt-2">
+                    <p class="mb-1">Tell us whether it's a <strong>bug</strong> or an <strong>idea</strong>:</p>
+                    <ul class="mb-1 ps-3">
+                        <li><strong>Bug</strong> — what you did, what you expected, and what actually happened. Add a screenshot if you can (attach it on the thread after saving).</li>
+                        <li><strong>Idea</strong> — the problem you're trying to solve, not just the fix you have in mind.</li>
+                    </ul>
+                    <p class="mb-0 text-body-secondary">One issue per note keeps things easy to track.</p>
+                </div>
+            </details>
+            <?php endif; ?>
             <div class="border-top pt-3">
                 <div class="d-flex flex-column gap-1 mb-2 small">
                     <div class="form-check form-switch mb-0">
@@ -290,6 +306,41 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
                         <input type="hidden" name="scroll_x">
                         <input type="hidden" name="scroll_y">
 
+                        <div class="mb-3 page-feedback-guidance">
+                            <p class="small text-body-secondary mb-1">
+                                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Start your title with <strong>Bug:</strong> or <strong>Idea:</strong> so we can triage faster.
+                            </p>
+                            <details class="small">
+                                <summary class="text-body-secondary">Tips for a report we can act on</summary>
+                                <div class="mt-2">
+                                    <p class="mb-1"><strong>Is it a bug or an idea?</strong> Say so up front.</p>
+                                    <p class="mb-1 mt-2"><strong>For a bug, include:</strong></p>
+                                    <ul class="mb-1 ps-3">
+                                        <li>What you were doing — the steps to get there.</li>
+                                        <li>What you expected to happen.</li>
+                                        <li>What actually happened.</li>
+                                        <li>A screenshot if you have one (attach it on the thread after saving).</li>
+                                    </ul>
+                                    <p class="mb-0"><strong>For an idea:</strong> describe the problem you're solving, not only the solution.</p>
+                                </div>
+                            </details>
+                        </div>
+
+                        <!-- Scope control: only revealed by page-feedback.js when the
+                             modal is opened via the drawer's "Leave feedback" button.
+                             When checked, the thread is filed as general (site-wide)
+                             feedback instead of being tied to the current page. Hidden
+                             (and irrelevant) for pin-drop and suggest-edit flows. -->
+                        <div class="mb-3 page-feedback-scope" hidden>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" value="general" id="pageFeedbackScopeGeneral" name="scope">
+                                <label class="form-check-label" for="pageFeedbackScopeGeneral">This isn't about a specific page</label>
+                            </div>
+                            <div class="form-text page-feedback-scope-hint">
+                                Otherwise this is filed under <code class="page-feedback-scope-path"></code>.
+                            </div>
+                        </div>
+
                         <!-- Suggested-edit block: hidden by default, revealed by
                              page-feedback.js when the modal is opened from a text
                              selection. The original_text hidden input is the
@@ -327,7 +378,16 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
                                 <span class="page-feedback-note-label-default">Feedback</span>
                                 <span class="page-feedback-note-label-suggest" hidden>Reason for change</span>
                             </label>
-                            <textarea class="form-control" id="pageFeedbackNoteBody" name="note_body" rows="5" required></textarea>
+                            <textarea class="form-control" id="pageFeedbackNoteBody" name="note_body" rows="5"
+                                      data-easymde data-easymde-min-height="140px"
+                                      data-easymde-placeholder="Describe the bug or idea. Markdown is supported."></textarea>
+                            <?php // The EasyMDE editor hides the real <textarea>, so native `required`
+                                  // can't be used (the browser reports it as "not focusable"). This
+                                  // role="alert" message is unhidden by page-feedback.js when an empty
+                                  // note is submitted, so the error is both visible and announced. ?>
+                            <div class="text-danger small mt-1 page-feedback-note-error" role="alert" hidden>
+                                Please describe the bug or idea before saving.
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -339,6 +399,8 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
         </div>
     </div>
 </div>
+<?php // EasyMDE for the feedback note editor. Idempotent — no-op if a page already loaded it. ?>
+<?php include __DIR__ . '/easymde.php'; ?>
 <script src="<?= $footerBase ?>/assets/js/page-feedback.js"></script>
 <?php endif; ?>
 <script src="<?= $footerBase ?>/assets/js/people-picker.js?v=<?= @filemtime(__DIR__ . '/../assets/js/people-picker.js') ?: '0' ?>" defer></script>

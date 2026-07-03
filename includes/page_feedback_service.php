@@ -5,6 +5,14 @@ const PAGE_FEEDBACK_CLOSE_AT_KEY = 'page_feedback_close_at';
 const PAGE_FEEDBACK_CLOSED_MESSAGE_KEY = 'page_feedback_closed_message';
 const PAGE_FEEDBACK_DEFAULT_CLOSED_MESSAGE = 'New feedback is paused while we triage existing items. You can still view and comment on existing threads.';
 
+// Sentinel page_path for "general" feedback — notes the user filed without
+// tying them to a specific page. Real page paths always begin with "/", so
+// this parenthesized token can never collide with one. General threads live
+// only in the review dashboard (never in a per-page drawer, which filters on
+// the visited path) and their page_url is blanked so the thread page hides
+// its "View page" button.
+const PAGE_FEEDBACK_GENERAL_PATH = '(general)';
+
 function pageFeedbackLoadAppSettings(): void
 {
     require_once __DIR__ . '/app_settings.php';
@@ -300,8 +308,18 @@ function pageFeedbackQueryParamValue(string $rawPath, string $param): ?string
 
 function createPageFeedbackThread(PDO $db, array $data, string $userId): array
 {
-    $pageUrl = trim((string)($data['page_url'] ?? ''));
-    $pagePath = normalizePageFeedbackPath((string)($data['page_path'] ?? ''));
+    // General feedback (scope=general) isn't tied to a page. We ignore any
+    // page_path/page_url the client sent (it always reports the page the user
+    // happened to be on) and store the general sentinel with a blank URL, so
+    // the thread surfaces only in the dashboard and never anchors a pin.
+    $isGeneral = (string)($data['scope'] ?? '') === 'general';
+    if ($isGeneral) {
+        $pageUrl = '';
+        $pagePath = PAGE_FEEDBACK_GENERAL_PATH;
+    } else {
+        $pageUrl = trim((string)($data['page_url'] ?? ''));
+        $pagePath = normalizePageFeedbackPath((string)($data['page_path'] ?? ''));
+    }
     $noteBody = trim((string)($data['note_body'] ?? ''));
 
     // Suggested-edit fields are optional. When absent from the payload

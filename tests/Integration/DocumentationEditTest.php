@@ -122,9 +122,12 @@ class DocumentationEditTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST001']
         );
 
-        // Falls through to viewer (not the edit form).
+        // Falls through to viewer (not the edit form). Assert on the doc
+        // editor's own textarea id — `data-easymde` alone is no longer a valid
+        // proxy now that the page-feedback modal (present on every page) also
+        // carries a data-easymde field.
         $this->assertPageRenders($response);
-        $this->assertStringNotContainsString('data-easymde', $response['body']);
+        $this->assertStringNotContainsString('id="doc_content"', $response['body']);
         $this->assertStringNotContainsString('expected_sha', $response['body']);
     }
 
@@ -149,8 +152,11 @@ class DocumentationEditTest extends TestCase
             $env
         );
 
+        // Assert the doc editor specifically (its own textarea id), not the
+        // bare `data-easymde` attribute — that now also appears via the
+        // page-feedback modal and would pass even if the doc editor regressed.
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('data-easymde', $response['body']);
+        $this->assertStringContainsString('id="doc_content"', $response['body']);
         $this->assertStringContainsString('value="upstreamsha999"', $response['body']);
         $this->assertStringContainsString('Fresh content from GitHub.', $response['body']);
     }

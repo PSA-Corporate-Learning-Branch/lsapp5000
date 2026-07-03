@@ -101,6 +101,21 @@
     word-break: break-word;
 }
 
+/* Guidance disclosures in the drawer and create modal. Native <details>, so
+   it works without JS; just make the summary read as an affordance. */
+.page-feedback-guidance summary {
+    cursor: pointer;
+    list-style: revert;
+}
+
+.page-feedback-guidance summary:hover {
+    color: var(--bs-body-color);
+}
+
+.page-feedback-guidance[open] > summary {
+    margin-bottom: 0.25rem;
+}
+
 @media (max-width: 767.98px) {
     .page-feedback-launcher {
         right: 1rem;
