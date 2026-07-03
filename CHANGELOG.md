@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Site Map & Access Audit (super only).** Settings now has a **Site Map &
+  Access** page listing every page in the app, grouped by area, with the access
+  level each one enforces for itself — any signed-in user, admin, super, partner,
+  public (code/token gated), or CLI-only. The map is derived live from the code
+  (each page's own `requireAuth()` guard or sub-app auth realm), so it can't
+  drift from what's actually enforced, and it flags any routable page that
+  declares no guard. A "Notes" column surfaces stricter pockets inside a page —
+  e.g. the content-inventory pages are open to any signed-in user, but their
+  approval actions are super-only.
 - **Archive stale documentation pages.** The documentation viewer now has an
   **Archive** button (admins) that tucks a page under `docs/archive/`, keeping
   its original folder structure and full GitHub history — it's a move, not a

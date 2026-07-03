@@ -61,6 +61,9 @@ $base = APP_BASE_PATH;
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/data-import.php">Live Legacy Import</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/sitemap.php">Site Map &amp; Access</a>
+                    </li>
                 </ul>
             </div>
 
@@ -284,6 +287,22 @@ $base = APP_BASE_PATH;
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/backup-status.php" class="btn btn-sm btn-outline-primary">
                                     View Status
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Site Map & Access Audit Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-diagram-3"></i> Site Map &amp; Access</h2>
+                                <p class="card-text text-body-secondary">
+                                    Every page grouped by area, with the access level each one enforces — derived live from the code.
+                                </p>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/sitemap.php" class="btn btn-sm btn-outline-primary">
+                                    View Site Map
                                 </a>
                             </div>
                         </div>

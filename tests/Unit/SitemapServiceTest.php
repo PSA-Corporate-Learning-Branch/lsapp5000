@@ -1,0 +1,216 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Unit tests for the site-map / access-audit classifier.
+ *
+ * sitemapClassify() is a pure function (path + source string in, kind + notes
+ * out), so these tests need no database or app bootstrap.
+ */
+class SitemapServiceTest extends TestCase
+{
+    public static function setUpBeforeClass(): void
+    {
+        require_once __DIR__ . '/../../includes/sitemap_service.php';
+    }
+
+    /**
+     * @dataProvider levelArgProvider
+     */
+    public function testLevelKindFromArg(string $arg, string $expected): void
+    {
+        $this->assertSame($expected, sitemapLevelKindFromArg($arg));
+    }
+
+    /**
+     * @return array<string, array{0:string, 1:string}>
+     */
+    public static function levelArgProvider(): array
+    {
+        return [
+            'empty'    => ['', 'user'],
+            'false'    => ['false', 'user'],
+            'zero'     => ['0', 'user'],
+            'admin'    => ['1', 'admin'],
+            'super two' => ['2', 'super'],
+            'super true' => ['true', 'super'],
+            'whitespace admin' => [' 1 ', 'admin'],
+        ];
+    }
+
+    public function testRequireAuthNoArgIsUser(): void
+    {
+        $r = sitemapClassify('courses.php', "<?php require '../includes/auth.php'; requireAuth();");
+        $this->assertSame('user', $r['kind']);
+    }
+
+    public function testRequireAuthAdmin(): void
+    {
+        $r = sitemapClassify('taxonomy.php', "<?php require 'auth.php'; requireAuth(1);");
+        $this->assertSame('admin', $r['kind']);
+    }
+
+    public function testRequireAuthSuperTrue(): void
+    {
+        $r = sitemapClassify('settings/scheduler.php', "<?php require 'auth.php'; requireAuth(true);");
+        $this->assertSame('super', $r['kind']);
+    }
+
+    public function testFirstRequireAuthWins(): void
+    {
+        // A page guards at admin, then conditionally checks super inside.
+        $src = "<?php require 'auth.php'; requireAuth(1); if (isSuperUser()) { doThing(); }";
+        $r = sitemapClassify('open-access-code-manager.php', $src);
+        $this->assertSame('admin', $r['kind']);
+    }
+
+    public function testSuperOnlyActionsNotedOnUserPage(): void
+    {
+        $src = "<?php require 'auth.php'; requireAuth(); if (isSuperUser()) { del(); } if (isAdmin()) { edit(); }";
+        $r = sitemapClassify('people.php', $src);
+        $this->assertSame('user', $r['kind']);
+        $this->assertContains('super-only actions inside', $r['notes']);
+        $this->assertContains('admin-only actions inside', $r['notes']);
+    }
+
+    public function testSuperOnlyActionsNotNotedWhenPageIsSuper(): void
+    {
+        // No redundant "super-only inside" note when the page itself is super.
+        $src = "<?php require 'auth.php'; requireAuth(true); if (isSuperUser()) { x(); }";
+        $r = sitemapClassify('verify-import.php', $src);
+        $this->assertSame('super', $r['kind']);
+        $this->assertNotContains('super-only actions inside', $r['notes']);
+    }
+
+    public function testCliOnlyBeatsEverything(): void
+    {
+        $src = "<?php require 'runtime_guard.php'; enforceCliOnly(); requireAuth(1);";
+        $r = sitemapClassify('sync/process.php', $src);
+        $this->assertSame('cli', $r['kind']);
+    }
+
+    public function testResourceReviewOwnAuth(): void
+    {
+        $src = "<?php require 'includes/auth.php'; reviewRequireAuth();";
+        $r = sitemapClassify('resource-review/index.php', $src);
+        $this->assertSame('review', $r['kind']);
+    }
+
+    public function testLearningHubPartnerRealm(): void
+    {
+        $src = "<?php require 'includes/auth.php'; \$idir = hubGetAuthenticatedIdir(); hubGetUserPartners();";
+        $r = sitemapClassify('learninghub/partners/dashboard.php', $src);
+        $this->assertSame('partner', $r['kind']);
+    }
+
+    public function testLearningHubIncludeIsFragment(): void
+    {
+        $src = "<?php // header partial";
+        $r = sitemapClassify('learninghub/includes/header.php', $src);
+        $this->assertSame('fragment', $r['kind']);
+    }
+
+    public function testOpenAccessIsPublic(): void
+    {
+        $r = sitemapClassify('openaccess/fro-101.php', "<?php // code-gated page");
+        $this->assertSame('public', $r['kind']);
+    }
+
+    public function testIcalIsPublic(): void
+    {
+        $r = sitemapClassify('ical/feed.php', "<?php // token-gated feed");
+        $this->assertSame('public', $r['kind']);
+    }
+
+    public function testCapabilityGuardedControllerIsUser(): void
+    {
+        $src = "<?php require '../includes/auth.php'; if (!canViewPageFeedback()) { die; } verifyCSRFToken(\$t);";
+        $r = sitemapClassify('feedback/api.php', $src);
+        $this->assertSame('user', $r['kind']);
+        $this->assertContains('controller — capability-gated', $r['notes']);
+    }
+
+    public function testIsAuthenticatedControllerIsUser(): void
+    {
+        $src = "<?php require '../../includes/auth.php'; if (!isAuthenticated()) { exit; }";
+        $r = sitemapClassify('newsletters/api/campaign_controller.php', $src);
+        $this->assertSame('user', $r['kind']);
+    }
+
+    public function testTokenInQueryIsPublic(): void
+    {
+        $src = "<?php require 'config.php'; \$token = \$_GET['token'] ?? '';";
+        $r = sitemapClassify('newsletters/confirm.php', $src);
+        $this->assertSame('public', $r['kind']);
+    }
+
+    public function testOnboardingIsPreAuth(): void
+    {
+        $src = "<?php require 'includes/auth.php'; // no requireAuth by design";
+        $r = sitemapClassify('onboarding.php', $src);
+        $this->assertSame('onboarding', $r['kind']);
+    }
+
+    public function testRedirectShimIsInfra(): void
+    {
+        $src = "<?php require 'includes/config.php'; header('Location: /lsapp/classes.php'); exit;";
+        $r = sitemapClassify('upcoming_classes.php', $src);
+        $this->assertSame('infra', $r['kind']);
+    }
+
+    public function testIncludesFragment(): void
+    {
+        $src = "<?php require 'auth.php'; requireAuth(); // sidebar";
+        // Even with a requireAuth token present, an includes/ path with no
+        // requireAuth-call match still... actually requireAuth() matches here:
+        $r = sitemapClassify('content-inventory/index.php', $src);
+        $this->assertSame('user', $r['kind']);
+
+        // A genuine fragment with no guard call.
+        $frag = sitemapClassify('content-inventory/includes/sidebar_nav.php', "<?php // partial");
+        $this->assertSame('fragment', $frag['kind']);
+    }
+
+    public function testTopLevelPartialWithoutBootstrapIsFragment(): void
+    {
+        // Renders inside a parent page; never requires config/auth/db itself.
+        $src = "<?php /* Expected vars in scope */ ?><div>...</div>";
+        $r = sitemapClassify('documentation/edit_form.php', $src);
+        $this->assertSame('fragment', $r['kind']);
+    }
+
+    public function testConfigLocalIsInfraNotFragment(): void
+    {
+        $r = sitemapClassify('config.local.php', "<?php define('STORAGE_DIR', '/x');");
+        $this->assertSame('infra', $r['kind']);
+    }
+
+    public function testUnguardedPageIsFlagged(): void
+    {
+        // A real page that bootstraps the app but declares no guard.
+        $src = "<?php require 'includes/config.php'; require 'includes/db_connection.php'; echo 'secret';";
+        $r = sitemapClassify('secret-report.php', $src);
+        $this->assertSame('unguarded', $r['kind']);
+    }
+
+    public function testBuildAccessSiteMapShape(): void
+    {
+        $map = buildAccessSiteMap();
+        $this->assertArrayHasKey('groups', $map);
+        $this->assertArrayHasKey('summary', $map);
+        $this->assertArrayHasKey('unguarded', $map);
+        $this->assertNotEmpty($map['groups']);
+        // The live tree should classify every routable page — no orphans.
+        foreach ($map['groups'] as $group) {
+            $this->assertArrayHasKey('label', $group);
+            $this->assertArrayHasKey('pages', $group);
+            $this->assertNotEmpty($group['pages']);
+            foreach ($group['pages'] as $page) {
+                $this->assertArrayHasKey($page['kind'], SITEMAP_KINDS);
+            }
+        }
+    }
+}
