@@ -30,6 +30,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cmd .= ' 2>&1';
     exec($cmd, $lines, $exitCode);
     $output = implode("\n", $lines);
+
+    // TEST-SITE — remove before go-live (see includes/test_site_banner.php).
+    // Record a successful legacy reset so the site-wide banner can tell testers
+    // when their data was last wiped back to production. app_settings is
+    // deliberately preserved by the importer, so this record survives the reset.
+    if ($exitCode === 0) {
+        require_once __DIR__ . '/../includes/app_settings.php';
+        require_once __DIR__ . '/../includes/audit_service.php';
+        $resetActor = getCurrentUser()['idir'] ?? 'unknown';
+        setAppSetting('last_legacy_reset_at', date('c'));
+        setAppSetting('last_legacy_reset_by', $resetActor);
+        appAuditEvent('system', null, 'legacy_import', [
+            'actor' => $resetActor,
+            'skip_people' => $skipPeople,
+            'skip_functions' => $skipFunctions,
+        ]);
+    }
 }
 
 $page_title = 'Live Legacy Import';
