@@ -541,6 +541,73 @@ h6 .doc-info-icon {
     font-size: 0.6em;
     vertical-align: middle;
 }
+/* Signal "get help" affordance on hover/focus. */
+.doc-info-icon {
+    cursor: pointer;
+}
+.doc-info-icon:hover,
+.doc-info-icon:focus-visible {
+    color: var(--bs-primary) !important;
+}
+/* When the trigger is a native-popover <button>, strip button chrome but keep
+   the heading-context size rule above (which sets font-size) working. */
+button.doc-info-icon {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    font-weight: inherit;
+}
+
+/* Help preview (docInfoIcon native popover): a quick blurb + link to the docs.
+   Shown in the top layer, so it inherits typography from its DOM parent (often a
+   heading) — reset the inherited bits explicitly. */
+.doc-help-pop {
+    max-width: min(320px, calc(100vw - 2rem));
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.2);
+    font-size: 0.875rem;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.45;
+    letter-spacing: normal;
+    text-align: start;
+    text-transform: none;
+    white-space: normal;
+}
+.doc-help-pop__title {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+.doc-help-pop__text {
+    display: block;
+    margin-bottom: 0.5rem;
+}
+.doc-help-pop__more {
+    display: block;
+    font-weight: 600;
+    text-decoration: none;
+}
+.doc-help-pop__more:hover,
+.doc-help-pop__more:focus-visible {
+    text-decoration: underline;
+}
+.doc-help-pop__newtab {
+    display: block;
+    margin-top: 0.1rem;
+    font-weight: 400;
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+}
+/* Placement is done in assets/js/doc-help.js (positioned beside the icon). With
+   JavaScript off, the platform's default centres the preview — still usable. */
 
 /* ============================================================================
  * Collapsible sidebar (.app-sidebar)

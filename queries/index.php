@@ -46,7 +46,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 rounded mb-4">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h1 class="mb-1">Saved Queries</h1>
+                        <h1 class="mb-1">Saved Queries<?= docInfoIcon('docs/guides/admin/saved-queries.md', 'About saved queries') ?></h1>
                         <p class="text-body-secondary mb-0"><?= count($queries) ?> saved quer<?= count($queries) === 1 ? 'y' : 'ies' ?></p>
                     </div>
                     <a href="<?= $base ?>/queries/create.php" class="btn btn-primary">

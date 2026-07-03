@@ -111,7 +111,7 @@ include 'includes/header.php';
         </ol>
     </nav>
 
-    <h1 class="mb-4">Manage Course Team Roles</h1>
+    <h1 class="mb-4">Manage Course Team Roles<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h1>
 
     <?php if ($message) : ?>
         <div class="alert alert-<?= htmlspecialchars($messageType) ?> alert-dismissible" role="alert">

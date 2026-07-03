@@ -62,6 +62,9 @@ require_once __DIR__ . '/logger.php';
 // Generic helpers
 require_once __DIR__ . '/helpers.php';
 
+// Help-popover blurb registry — docHelpEntry() used by docInfoIcon()
+require_once __DIR__ . '/doc_help.php';
+
 // Input validation helpers — requireFields(), validateInt(), validateEmail(), etc.
 require_once __DIR__ . '/validation.php';
 

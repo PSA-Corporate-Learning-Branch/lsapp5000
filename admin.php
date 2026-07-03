@@ -396,7 +396,7 @@ if (!$isHtmxRequest) {
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
                                 <h2 class="h6 mb-0">
-                                    Pending Course Changes
+                                    Pending Course Changes<?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?>
                                     <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($courseChanges) ?></span>
                                     <div class="text-body-secondary small">by <?= $courseChangeOptions[$courseChangeSort]['label'] ?></div>
                                 </h2>
@@ -474,7 +474,7 @@ if (!$isHtmxRequest) {
                         <div class="card-header">
                             <div class="d-flex justify-content-between">
                                 <h2 class="h6 mb-0">
-                                    New Class Service Requests
+                                    New Class Service Requests<?= docInfoIcon('docs/guides/classes.md', 'About class service requests') ?>
                                     <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($requestedClasses) ?></span>
                                     <div class="text-body-secondary small">by <?= $classOptions[$classSort]['label'] ?></div>
                                 </h2>

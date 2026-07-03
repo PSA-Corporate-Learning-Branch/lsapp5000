@@ -252,7 +252,7 @@ include __DIR__ . '/../includes/header.php';
         <!-- Main Content -->
         <div class="col-md-9 p-4">
             <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                <h1 class="mb-2">Email Notifications<?= docInfoIcon('docs/guides/auto-email-system.md', 'About the auto-email system') ?></h1>
+                <h1 class="mb-2">Email Notifications<?= docInfoIcon('docs/guides/email/overview.md', 'About email notifications') ?></h1>
                 <p class="text-body-secondary mb-0">CHES credentials, outbound delivery, daily digest, templates, and the send log.</p>
             </div>
 
@@ -441,7 +441,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="card mb-4">
-                    <div class="card-header"><h2 class="h5 mb-0">Send Time</h2></div>
+                    <div class="card-header"><h2 class="h5 mb-0">Send Time<?= docInfoIcon('docs/guides/email/daily-digest.md', 'About the daily digest') ?></h2></div>
                     <div class="card-body">
                         <p class="text-body-secondary">
                             The scheduler runs every minute, but the processor only builds and queues

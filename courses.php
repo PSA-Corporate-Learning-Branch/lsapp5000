@@ -514,7 +514,7 @@ include 'includes/header.php';
 
                     <!-- Completion Model -->
                     <details class="mb-4" <?= !empty($models) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Completion Model</summary>
+                        <summary class="form-label fw-semibold mb-2">Completion Model<?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?></summary>
                         <?php foreach ($modelOptions as $m) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="models[]"

@@ -114,7 +114,7 @@ function surveysSortLink(string $col, string $label, string $currentSort, string
         <!-- Main Content -->
         <div class="col p-4">
             <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
-                <h1 class="h3 mb-1">Course Surveys</h1>
+                <h1 class="h3 mb-1">Course Surveys<?= docInfoIcon('docs/guides/surveys.md', 'About surveys') ?></h1>
                 <p class="text-body-secondary mb-0">CHEFS evaluation surveys linked to courses.</p>
             </div>
 

@@ -425,7 +425,7 @@ include 'includes/header.php';
                     <div class="card border-warning-subtle mb-4">
                         <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
                             <h2 class="h5 mb-0">
-                                <i class="bi bi-person-plus"></i> Pending Access Requests
+                                <i class="bi bi-person-plus"></i> Pending Access Requests<?= docInfoIcon('docs/guides/admin/onboarding.md', 'About access requests') ?>
                             </h2>
                             <span class="badge bg-warning text-dark"><?= count($pendingRequests) ?></span>
                         </div>

@@ -233,7 +233,7 @@ $base = APP_BASE_PATH;
                 <?= csrfField() ?>
 
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h1 class="h4 mb-0">Edit Profile — <?= htmlspecialchars($person['name']) ?></h1>
+                    <h1 class="h4 mb-0">Edit Profile — <?= htmlspecialchars($person['name']) ?><?= docInfoIcon('docs/guides/people-and-teams.md', 'About People and Teams') ?></h1>
                 </div>
 
                 <!-- Profile Photo -->
@@ -369,7 +369,7 @@ $base = APP_BASE_PATH;
                     <div class="card-header"><h2 class="h6 mb-0">Preferences</h2></div>
                     <div class="card-body">
                         <fieldset>
-                            <legend class="form-label">Email notifications</legend>
+                            <legend class="form-label">Email notifications<?= docInfoIcon('docs/guides/email/daily-digest.md', 'About the daily digest') ?></legend>
                             <div class="form-check">
                                 <input type="radio" class="form-check-input" id="notify_instant"
                                        name="email_notification_mode" value="instant"
@@ -443,7 +443,7 @@ $base = APP_BASE_PATH;
                 <!-- Super -->
                 <div class="card mb-3 border-danger-subtle">
                     <div class="card-header bg-danger-subtle">
-                        <h2 class="h6 mb-0">Access Control <span class="badge bg-danger-subtle text-danger-emphasis">super only</span></h2>
+                        <h2 class="h6 mb-0">Access Control <span class="badge bg-danger-subtle text-danger-emphasis">super only</span><?= docInfoIcon('docs/guides/permission-levels.md', 'About permission levels') ?></h2>
                     </div>
                     <div class="card-body">
                         <div class="row g-3">

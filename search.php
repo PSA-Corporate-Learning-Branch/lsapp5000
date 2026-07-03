@@ -376,7 +376,7 @@ require_once 'includes/header.php';
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2">Search Results</h1>
+                            <h1 class="mb-2">Search Results<?= docInfoIcon('docs/guides/admin/search.md', 'About global search') ?></h1>
                             <p class="text-body-secondary mb-0">
                                 <?php if ($q && strlen($q) >= 2) : ?>
                                     for <strong>&ldquo;<?= htmlspecialchars($q) ?>&rdquo;</strong>
