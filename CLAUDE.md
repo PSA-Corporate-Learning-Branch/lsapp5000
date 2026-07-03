@@ -115,7 +115,7 @@ Standalone directories with own auth/header/footer:
 - `documentation_service.php`: Documentation hub — GitHub docs sync, FTS search, page edit/commit workflow, rate limiting
 - `easymde.php`: EasyMDE markdown editor integration (opt-in per page)
 - `flash.php`: Flash message helpers — `setFlash()`, `getFlash()`, `redirectWithFlash()`
-- `helpers.php`: Utility functions auto-loaded via config — `classLocation()`, `shortName()`
+- `helpers.php`: Utility functions auto-loaded via config — `classLocation()`, `personFromPrefix()`
 - `github_client.php`: GitHub API client for repo stats, docs sync, org info, repo zip download (`githubDownloadRepoZip`)
 - `course_publish_service.php`: Course repo publishing — downloads a course's GitHub repo (zipball) and deploys it to `<COURSES_PUBLISH_DIR>{private,public}/<slug>/` for serving via host junctions. See [Course Repo Publishing guide](docs/guides/course-repo-publishing.md).
 - `import_verifier.php`: Data import cross-validation and constraint checking

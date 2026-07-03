@@ -491,7 +491,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
                                 <?php else : ?>
                                     <?php foreach ($dayAwayPeople as $awayPerson) : ?>
                                         <div class="text-truncate" style="font-size: 0.7rem;">
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(shortName($awayPerson)) ?></a>
+                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($awayPerson['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($awayPerson, 'short')) ?></a>
                                         </div>
                                     <?php endforeach; ?>
                                 <?php endif; ?>

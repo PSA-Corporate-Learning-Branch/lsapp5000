@@ -2158,7 +2158,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             $fpRow = $db->prepare("SELECT idir, name, preferred_name, last_name FROM people WHERE idir = ?");
             $fpRow->execute([$fi]);
             $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
-            $name = $fpData ? shortName($fpData) : $fi;
+            $name = $fpData ? displayName($fpData, 'short') : $fi;
             $idir = $fpData['idir'] ?? $fi;
             $facilLinks[] = '<a href="' . $base . '/person.php?id=' . urlencode($idir) . '" class="text-decoration-none">' . htmlspecialchars($name) . '</a>';
         }

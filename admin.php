@@ -54,7 +54,7 @@ $courseChangeOptions = [
     'scope' => ['column' => "CASE cc.scope WHEN 'Minor' THEN 2 WHEN 'Moderate' THEN 1 WHEN 'Major' THEN 0 END", 'label' => 'Scope'],
     'progress' => ['column' => "CASE cc.progress WHEN 'Not Started' THEN 0 WHEN 'In Progress' THEN 1 WHEN 'In Review' THEN 2 WHEN 'Ready to Publish' THEN 3 WHEN 'Closed' THEN 4 END",
         'label' => 'Progress'],
-    'assigned' => ['column' => 'people.name', 'label' => 'Assigned To']
+    'assigned' => ['column' => 'assigned.name', 'label' => 'Assigned To']
 ];
 
 $classOptions = [
@@ -155,16 +155,21 @@ if (!empty($adminTeamIds)) {
             cc.scope, 
             cc.progress,
             cc.urgent,
-            people.name,
-            people.preferred_name,
-            people.last_name,
-            people.idir
+            assigned.name AS assigned_name,
+            assigned.preferred_name AS assigned_preferred_name,
+            assigned.last_name AS assigned_last_name,
+            assigned.idir AS assigned_idir,
+            requester.name AS requester_name,
+            requester.preferred_name AS requester_preferred_name,
+            requester.last_name AS requester_last_name,
+            requester.idir AS requester_idir
         FROM courses_changes AS cc
         JOIN courses ON cc.courseid = courses.course_id
-        JOIN people ON cc.assign_to_id = people.id
+        JOIN people AS assigned ON cc.assign_to_id = assigned.id
+        JOIN people AS requester ON cc.created_by_id = requester.id
         WHERE cc.approval_status = 'Approved'
         AND cc.progress != 'Closed'
-        AND people.id IN ($adminTeamPlaceholders)
+        AND assigned.id IN ($adminTeamPlaceholders)
         ORDER BY {$courseChangeOptions[$courseChangeSort]['column']}
     ";
     $courseChangesStmt = $db->prepare($courseChangesQuery);
@@ -363,7 +368,7 @@ if (!$isHtmxRequest) {
                                         <h3 class="h5 text-primary-emphasis"><?= htmlspecialchars($course['course_name']) ?></h3>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-start mb-1">
-                                        <small class="text-secondary">Requested <?= $requestedDate->format('M j') ?> by <?= htmlspecialchars(shortName($course)) ?></small>
+                                        <small class="text-secondary">Requested <?= $requestedDate->format('M j') ?> by <?= htmlspecialchars(displayName($course, 'short')) ?></small>
                                         <?php if ($effectiveDate) : ?>
                                             <small class="text-secondary">Effective date: <?= $effectiveDate->format('M j') ?></small>
                                         <?php endif; ?>
@@ -440,11 +445,11 @@ if (!$isHtmxRequest) {
                                             <h3 class="h5 text-primary-emphasis m-0 py-1"><?= htmlspecialchars($change['course_name']) ?></h3>
                                         </div>
                                         <div class="d-flex justify-content-between align-items-start mb-1">
-                                            <!--<small class="text-secondary">Requested
+                                            <small class="text-secondary">Requested
                                                 <?= $changeRequestedDate->format('M j') ?>
-                                               By <?= $courseChangeRequesters[$change['changeid']] ?? 'Unknown' ?>
-                                            </small> -->
-                                            <small class="text-secondary">Assigned to <?= htmlspecialchars(shortName($change)) ?></small>
+                                               by <?= htmlspecialchars(displayName(personFromPrefix($change, 'requester_'), 'short')) ?>
+                                            </small>
+                                            <small class="text-secondary">Assigned to <?= htmlspecialchars(displayName(personFromPrefix($change, 'assigned_'), 'short')) ?></small>
                                         </div>
                                     </a>
                                 <?php endforeach; ?>
@@ -517,7 +522,7 @@ if (!$isHtmxRequest) {
                                                             <button type="submit" class="btn btn-sm btn-outline-secondary">Claim</button>
                                                         </form>
                                                     <?php else : ?>
-                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($class['idir']) ?>"><?= htmlspecialchars(shortName($class)) ?></a>
+                                                        <a href="<?= $base ?>/person.php?id=<?= urlencode($class['idir']) ?>"><?= htmlspecialchars(displayName($class, 'short')) ?></a>
                                                     <?php endif; ?>
                                                 </td>
                                                 <td class="text-nowrap">
@@ -618,7 +623,7 @@ if (!$isHtmxRequest) {
                                         </div>
                                         <small class="text-body-secondary">
                                             Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= htmlspecialchars(shortName($change)) ?></a>
+                                            by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= htmlspecialchars(displayName($change, 'short')) ?></a>
                                         </small>
                                     </div>
                                 <?php endforeach; ?>
@@ -658,7 +663,7 @@ if (!$isHtmxRequest) {
                                     </div>
                                     <small class="text-body-secondary">
                                         Requested <?= !empty($change['date_requested']) ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                        by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= htmlspecialchars(shortName($change)) ?></a>
+                                        by <a href="<?= $base ?>/person.php?id=<?= urlencode($change['idir'] ?? '') ?>"><?= htmlspecialchars(displayName($change, 'short')) ?></a>
                                     </small>
                                 </div>
                             <?php endforeach; ?>
