@@ -40,14 +40,6 @@ The default for an unclassified course is **Undefined** (slug `undefined`). It
 offers no repo by default and is not delivered via the LMS; a course can be
 moved off it onto a real model at any time.
 
-## Not the same as a cohort's completion mode
-
-The completion **model** is a course-level classifier. It is **distinct** from
-`cohorts.completion_mode` (`content` / `attendance` / `hybrid`), which decides
-how completion is computed for an *individual cohort* of a Cohort-model course. A
-model carries a *default* completion mode; the cohort record is where that mode
-actually drives session attendance and completion tracking.
-
 ## Sibling course-classification taxonomies
 
 The completion model is one of several axes that classify a course. The others
