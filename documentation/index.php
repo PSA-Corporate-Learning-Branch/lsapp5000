@@ -80,23 +80,40 @@ if ($isRoot && $docCount > 0) {
 }
 
 // --- Search mode ---
+// Active and archived matches are queried separately so archived docs (tucked
+// under docs/archive/) never crowd active results out of the result limit —
+// they surface only behind a disclosure below the active list.
 $searchResults = [];
+$archivedResults = [];
 if ($q !== '' && strlen($q) >= 2 && $docCount > 0) {
     $ftsSafe = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q);
     $ftsQuery = '"' . str_replace('"', '""', trim(preg_replace('/\s+/', ' ', $ftsSafe))) . '"';
+    $selectCols = "gd.path, gd.name, gd.directory, gd.title, gd.size,
+                   snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 40) AS snippet,
+                   bm25(github_docs_fts) AS rank";
+    $archiveFilter = "(gd.directory = 'docs/archive' OR gd.directory LIKE 'docs/archive/%')";
     try {
         $stmt = $db->prepare("
-            SELECT gd.path, gd.name, gd.directory, gd.title, gd.size,
-                   snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 40) AS snippet,
-                   bm25(github_docs_fts) AS rank
+            SELECT $selectCols
             FROM github_docs_fts fts
             JOIN github_docs gd ON gd.path = fts.path
-            WHERE github_docs_fts MATCH :q
+            WHERE github_docs_fts MATCH :q AND NOT $archiveFilter
             ORDER BY rank
             LIMIT 30
         ");
         $stmt->execute([':q' => $ftsQuery]);
         $searchResults = $stmt->fetchAll();
+
+        $stmt = $db->prepare("
+            SELECT $selectCols
+            FROM github_docs_fts fts
+            JOIN github_docs gd ON gd.path = fts.path
+            WHERE github_docs_fts MATCH :q AND $archiveFilter
+            ORDER BY rank
+            LIMIT 30
+        ");
+        $stmt->execute([':q' => $ftsQuery]);
+        $archivedResults = $stmt->fetchAll();
     } catch (PDOException $e) {
         // FTS table may not exist
     }
@@ -134,6 +151,14 @@ if ($q === '' && $docCount > 0) {
     foreach ($seen as $dirPath => $count) {
         $subdirs[] = ['directory' => $dirPath, 'label' => basename($dirPath), 'file_count' => $count];
     }
+
+    // Keep the archive folder at the end of the listing so active material
+    // reads first; everything else stays alphabetical.
+    usort($subdirs, function ($a, $b) {
+        $aArch = $a['directory'] === 'docs/archive' ? 1 : 0;
+        $bArch = $b['directory'] === 'docs/archive' ? 1 : 0;
+        return $aArch <=> $bArch ?: strcmp($a['label'], $b['label']);
+    });
 
     // Get files in the current directory
     $stmt = $db->prepare("
@@ -214,19 +239,15 @@ include __DIR__ . '/../includes/header.php';
 
         <?php if ($q !== '') : ?>
         <!-- Search Results -->
-        <h2 class="h5 mb-3">
-            <?php if (!empty($searchResults)) : ?>
-                <?= count($searchResults) ?> result<?= count($searchResults) !== 1 ? 's' : '' ?> for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
-            <?php else : ?>
-                No results for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
-            <?php endif; ?>
-        </h2>
+            <?php
+            $activeCount = count($searchResults);
+            $archivedCount = count($archivedResults);
 
-            <?php if (!empty($searchResults)) : ?>
-        <div class="list-group mb-4">
-                <?php foreach ($searchResults as $result) :
-                    $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
-                    ?>
+            // Render one result row. Shared by the active list and the archived
+            // disclosure so both stay identical.
+            $renderDocResult = function (array $result) use ($base, $q) {
+                $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
+                ob_start(); ?>
             <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($result['path']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between align-items-start">
@@ -243,8 +264,39 @@ include __DIR__ . '/../includes/header.php';
                     <span class="text-body-secondary small text-nowrap ms-3"><?= number_format(($result['size'] ?? 0) / 1024, 1) ?> KB</span>
                 </div>
             </a>
+                <?php return ob_get_clean();
+            };
+    ?>
+        <h2 class="h5 mb-3">
+            <?php if ($activeCount > 0) : ?>
+                <?= $activeCount ?> result<?= $activeCount !== 1 ? 's' : '' ?> for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
+            <?php elseif ($archivedCount > 0) : ?>
+                No active results for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
+            <?php else : ?>
+                No results for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
+            <?php endif; ?>
+        </h2>
+
+            <?php if ($activeCount > 0) : ?>
+        <div class="list-group mb-4">
+                <?php foreach ($searchResults as $result) : ?>
+                    <?= $renderDocResult($result) ?>
                 <?php endforeach; ?>
         </div>
+            <?php endif; ?>
+
+            <?php if ($archivedCount > 0) : ?>
+        <details class="mb-4"<?= $activeCount === 0 ? ' open' : '' ?>>
+            <summary class="text-body-secondary mb-2" style="cursor: pointer;">
+                <i class="bi bi-archive me-1" aria-hidden="true"></i>
+                <?= $archivedCount ?> archived result<?= $archivedCount !== 1 ? 's' : '' ?>
+            </summary>
+            <div class="list-group">
+                <?php foreach ($archivedResults as $result) : ?>
+                    <?= $renderDocResult($result) ?>
+                <?php endforeach; ?>
+            </div>
+        </details>
             <?php endif; ?>
 
         <?php else : ?>
@@ -283,12 +335,14 @@ include __DIR__ . '/../includes/header.php';
         <!-- Subdirectories -->
             <?php if (!empty($subdirs)) : ?>
         <div class="row g-3 mb-4">
-                <?php foreach ($subdirs as $sub) : ?>
+                <?php foreach ($subdirs as $sub) :
+                    $subIsArchive = $sub['directory'] === 'docs/archive';
+                    ?>
             <div class="col-sm-6 col-md-4 col-lg-3">
                 <a href="<?= $base ?>/documentation/?dir=<?= urlencode($sub['directory']) ?>"
-                   class="card h-100 text-decoration-none border-0 bg-body-tertiary">
+                   class="card h-100 text-decoration-none border-0 <?= $subIsArchive ? 'bg-body-secondary' : 'bg-body-tertiary' ?>">
                     <div class="card-body d-flex align-items-center">
-                        <i class="bi bi-folder-fill text-warning me-2 fs-5" aria-hidden="true"></i>
+                        <i class="bi <?= $subIsArchive ? 'bi-archive-fill text-body-secondary' : 'bi-folder-fill text-warning' ?> me-2 fs-5" aria-hidden="true"></i>
                         <div>
                             <div class="fw-semibold text-body"><?= htmlspecialchars(ucwords(str_replace(['-', '_'], ' ', $sub['label']))) ?></div>
                             <small class="text-body-secondary"><?= $sub['file_count'] ?> doc<?= $sub['file_count'] !== 1 ? 's' : '' ?></small>

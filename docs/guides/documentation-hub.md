@@ -124,6 +124,14 @@ GitHub records this as a **create at the new path + delete at the old path** —
 
 **`partial_rename`:** if GitHub creates the new file but fails to delete the old one (e.g. someone else committed to the old path mid-rename, returning 409), the in-app flash explains what happened. You're left with two pages briefly; visit the old path and delete it manually if needed.
 
+### Archiving Pages (Admins)
+
+Stale-but-worth-keeping pages can be **archived** instead of deleted. The page viewer has an **Archive** button in its header (next to Edit/History); clicking it moves the file under `docs/archive/`, preserving its sub-path (`docs/guides/foo.md` → `docs/archive/guides/foo.md`). Archiving is just a move — the same create-at-new + delete-at-old machinery as rename, so the content stays fully versioned in GitHub and browsable. No SHA is entered by hand; the handler reads the current SHA from GitHub itself.
+
+When you view a page that's already archived, the button becomes **Restore** (and an "Archived" badge appears in the header). Restoring strips the `docs/archive/` prefix so the page returns to exactly where it came from.
+
+**Search de-emphasis:** archived pages are hidden from the main results list. They're queried separately and surface behind a **"N archived results"** `<details>` disclosure below the active results — collapsed by default, or auto-expanded when there are no active matches. In the directory browser, the archive folder sorts last and shows a distinct archive icon. "Archived" is derived purely from the `docs/archive/` path prefix, so it needs no schema, flags, or extra sync bookkeeping.
+
 ### Deleting Pages (Admins)
 
 The edit form has a **Delete this page** `<details>` reveal below the rename block. Expand it, then click "Yes, delete `<path>`". Two-step intent — opening the reveal, then clicking the destructive button — replaces the JS confirm() popup that this codebase otherwise wouldn't allow.

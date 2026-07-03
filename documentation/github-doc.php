@@ -135,6 +135,7 @@ $html = preg_replace(
 $githubUrl = "https://github.com/$owner/$repo/blob/main/" . $path;
 $auditUrl = $base . '/audit/?entity_type=github_docs&entity_id=' . urlencode($path);
 $editUrl = '?path=' . urlencode($path) . '&edit=1';
+$isArchived = isArchivedDocPath($path);
 
 $page_title = $title;
 include __DIR__ . '/../includes/header.php';
@@ -188,6 +189,11 @@ include __DIR__ . '/../includes/header.php';
         <div class="card-header d-flex justify-content-between align-items-center">
             <span class="text-body-secondary small">
                 <code><?= htmlspecialchars($path) ?></code>
+                <?php if ($isArchived) : ?>
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">
+                        <i class="bi bi-archive me-1" aria-hidden="true"></i>Archived
+                    </span>
+                <?php endif; ?>
                 <?php if ($syncedAt) : ?>
                     &middot; Synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($syncedAt))) ?>
                 <?php endif; ?>
@@ -202,6 +208,18 @@ include __DIR__ . '/../includes/header.php';
                        class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                     </a>
+                    <form method="post" action="<?= $base ?>/documentation/archive.php" class="d-inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
+                        <input type="hidden" name="action" value="<?= $isArchived ? 'restore' : 'archive' ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <?php if ($isArchived) : ?>
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore
+                            <?php else : ?>
+                                <i class="bi bi-archive me-1" aria-hidden="true"></i>Archive
+                            <?php endif; ?>
+                        </button>
+                    </form>
                 <?php endif; ?>
                 <a href="<?= htmlspecialchars($githubUrl) ?>" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
                     <i class="bi bi-github me-1" aria-hidden="true"></i>View on GitHub

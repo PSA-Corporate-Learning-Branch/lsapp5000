@@ -67,7 +67,7 @@ include 'includes/header.php';
                     <p>Add a new course into the system.</p>
                     <p>For ELM courses:</p>
                     <ul>
-                        <li>Once a course has been entered into the system, please submit a course change request to have it added to the ELM catalog when it's ready.</li>
+                        <!-- <li>Once a course has been entered into the system, please submit a course change request to have it added to the ELM catalog when it's ready.</li> -->
                         <li>Class dates cannot be scheduled until the course has first been processed into ELM. Once that's done, you can schedule new class dates.</li>
                     </ul>
                     <a href="<?= $base ?>/course_request.php" class="btn btn-primary btn-lg">Request a New Course</a>

@@ -55,7 +55,7 @@ if ($__tsbResetAt) {
         <?php if ($__tsbWhen !== '') : ?>
             Last reset: <strong><?= htmlspecialchars($__tsbWhen) ?></strong> (<?= htmlspecialchars($__tsbRel) ?>).
         <?php endif; ?>
-        A reset <strong>erases everything added or changed here</strong>. Treat anything you enter as temporary.
+        A reset <strong>erases almost everything added or changed here</strong> except for feedback. 
     </div>
     <form method="post" action="<?= htmlspecialchars($__tsbBase) ?>/dismiss-test-banner.php"
           hx-post="<?= htmlspecialchars($__tsbBase) ?>/dismiss-test-banner.php"
