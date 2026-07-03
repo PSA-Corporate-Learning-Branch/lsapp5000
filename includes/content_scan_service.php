@@ -166,6 +166,15 @@ function contentScanEnsureSchema(PDO $db): void
     if (in_array('source', $fileCols, true) && in_array('root_folder', $fileCols, true)) {
         $db->exec("CREATE INDEX IF NOT EXISTS idx_files_source_root_folder ON files(source, root_folder)");
     }
+    // Serve the per-directory preload in contentScanProcessDirectory
+    // (WHERE directory = ? AND source = ?), run once per directory. Without this
+    // composite index the planner (absent ANALYZE stats) chooses the low-cardinality
+    // idx_files_source and rescans the WHOLE source on every directory — turning a
+    // ~1-minute tree walk into hours. The two-column index resolves both equality
+    // predicates, so the planner prefers it even with no stats.
+    if (in_array('source', $fileCols, true) && in_array('directory', $fileCols, true)) {
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_files_directory_source ON files(directory, source)");
+    }
 }
 
 /**

@@ -91,6 +91,18 @@ history and closed PRs.
   facilitators (their *My Schedule* page) with no code change.
 
 ### Fixed
+- **Content inventory scan is fast again (~70× ) — one mis-planned query fixed.**
+  The `/Learning` scan had slowed from finishing in a few passes to taking most of
+  a day. The resumable scanner preloads each directory's known files with a
+  `WHERE directory = ? AND source = ?` query, run once per directory (~11,000
+  times). With no table statistics, SQLite was choosing the low-selectivity
+  `source` index and **rescanning the entire ~264k-row table on every directory**
+  — a read-only tree walk that takes ~27 seconds was ballooning into hours of
+  database work. Adding a `(directory, source)` composite index (which the planner
+  prefers with no stats needed) makes each preload an indexed seek. The scanner
+  self-heals the index on its next run; `tools/migrate_content_scan_directory_index.php`
+  applies it immediately and runs `ANALYZE`. Filesystem/AV were ruled out — the
+  raw walk of all 263,534 files clocked 26.6s.
 - **Content inventory scan no longer gets stuck "Abandoned" partway through.**
   After the resumable rewrite, the `/Learning` (intranet) scan would finish
   walking the tree but then wedge in the final summary-rebuild step and, hours

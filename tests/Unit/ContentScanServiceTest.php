@@ -693,4 +693,36 @@ class ContentScanServiceTest extends TestCase
         $this->assertSame(7, (int)$this->db->query("SELECT files_removed FROM scan_runs WHERE id = $runId")->fetchColumn());
         $this->assertSame('completed', $this->db->query("SELECT status FROM scan_runs WHERE id = $runId")->fetchColumn());
     }
+
+    public function testPerDirectoryPreloadUsesCompositeIndexNotSourceScan(): void
+    {
+        // Regression guard: the per-directory preload (WHERE directory = ? AND
+        // source = ?) runs once per directory (~11k times in prod). With only a
+        // low-cardinality source index present, the planner picks it and rescans
+        // the whole source on every directory — the ~70x scan slowdown. The
+        // (directory, source) composite index added by contentScanEnsureSchema
+        // must be chosen instead, resolving both equality predicates.
+        $this->db->exec("CREATE INDEX IF NOT EXISTS idx_files_source ON files(source)");
+        contentScanEnsureSchema($this->db); // ensures idx_files_directory_source
+
+        // Seed enough rows across many directories for a realistic plan.
+        $this->db->beginTransaction();
+        $ins = $this->db->prepare("INSERT INTO files (full_path, directory, name, source, size_bytes, modified_at, last_scanned_at, first_seen_at)
+            VALUES (?, ?, ?, 'learning', 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        for ($d = 0; $d < 200; $d++) {
+            for ($f = 0; $f < 10; $f++) {
+                $ins->execute(["/L/d$d/f$f", "/L/d$d", "f$f"]);
+            }
+        }
+        $this->db->commit();
+
+        $plan = '';
+        foreach ($this->db->query("EXPLAIN QUERY PLAN SELECT full_path, modified_at, size_bytes FROM files WHERE directory = '/L/d100' AND source = 'learning'") as $r) {
+            $plan .= $r['detail'] . "\n";
+        }
+
+        $this->assertStringContainsString('idx_files_directory_source', $plan, "preload must use the (directory, source) index; plan was: $plan");
+        // Must NOT fall back to scanning via the source-only index.
+        $this->assertStringNotContainsString('USING INDEX idx_files_source ', $plan, "preload must not scan the whole source; plan was: $plan");
+    }
 }
