@@ -18,6 +18,14 @@
  *   data-easymde-max-height="500px"  (default: none)
  */
 
+// Idempotent: several pages include this directly (before the footer), and
+// the footer now also includes it for the page-feedback editor. Emit the
+// asset tags only once per request so we never double-load EasyMDE.
+if (defined('EASYMDE_ASSETS_LOADED')) {
+    return;
+}
+define('EASYMDE_ASSETS_LOADED', true);
+
 $easymdeBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '/lsapp';
 ?>
 <link href="<?= $easymdeBase ?>/assets/vendor/easymde/easymde.min.css" rel="stylesheet">

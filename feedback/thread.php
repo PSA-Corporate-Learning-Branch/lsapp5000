@@ -473,7 +473,10 @@ include __DIR__ . '/../includes/header.php';
                     <strong><?= $hasSuggestedEdit ? 'Reason for change' : 'Feedback' ?></strong>
                 </div>
                 <div class="card-body">
-                    <p class="mb-0"><?= nl2br(htmlspecialchars((string)$thread['note_body'])) ?></p>
+                    <?php // Feedback notes are authored with the EasyMDE markdown editor. Render
+                          // with the same safe-mode Parsedown used for comments (raw HTML escaped);
+                          // plain-text notes from before the editor still render as normal paragraphs. ?>
+                    <div class="page-feedback-comment-body"><?= $commentParsedown->text((string)$thread['note_body']) ?></div>
                 </div>
             </div>
 

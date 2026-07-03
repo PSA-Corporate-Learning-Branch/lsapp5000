@@ -179,12 +179,20 @@ The matching JS lives in `currentPagePath()` in `assets/js/page-feedback.js` —
 
 To add a new query param to the allowlist (e.g., a different sub-app needs scope isolation), edit both functions in lockstep and add a unit test in `tests/Unit/PageFeedbackServiceTest.php`.
 
+### General (site-wide) feedback
+
+When `createPageFeedbackThread()` receives `scope=general` in its data array, it **bypasses** `normalizePageFeedbackPath()` entirely: it stores the sentinel `page_path = PAGE_FEEDBACK_GENERAL_PATH` (`(general)`) and blanks `page_url`. Real page paths always begin with `/`, so the parenthesized sentinel can never collide with one. A general thread therefore never matches any `currentPagePath()`, so it's absent from every per-page drawer and surfaces only in the review dashboard; the blank `page_url` drives the thread page's "View page" button off. This is the "This isn't about a specific page" toggle on the drawer's **Leave feedback** form. The client still sends the page it was on, but `scope=general` always wins server-side.
+
+### Note body (Markdown)
+
+`note_body` is authored with the EasyMDE Markdown editor (`data-easymde` on `#pageFeedbackNoteBody`, assets included idempotently by `includes/easymde.php`). It renders through safe-mode `Parsedown` on `feedback/thread.php` (same instance as comments; raw HTML escaped). The editor's `required` attribute is intentionally absent — EasyMDE hides the real `<textarea>`, so native constraint validation would report "not focusable"; presence is enforced in the submit handler client-side and in `createPageFeedbackThread()` server-side.
+
 ## Permissions
 
 | Function | Returns | Used by |
 |---|---|---|
 | `canViewPageFeedback()` | `isAuthenticated()` | Drawer injection in footer, dashboard, thread page, all API endpoints |
-| `canCreatePageFeedback()` | `isAuthenticated()` | Create-thread API, comment API, attachment upload, drawer's Start Review Mode button |
+| `canCreatePageFeedback()` | `isAuthenticated()` | Create-thread API, comment API, attachment upload, drawer's Leave feedback + Pin the exact spot buttons |
 | `canModeratePageFeedback()` | `getUserRoleLevel() >= 1` | Status changes, GitHub push/pull/repair, attachment delete, thread delete |
 
 Defined in `includes/auth.php`. Wire any new feedback endpoint to the appropriate gate.
@@ -198,7 +206,7 @@ All endpoints return `application/json`. CSRF: GET endpoints don't require a tok
 | GET | `list` | `page_path` | `{threads: [...]}` for the given normalized path. |
 | GET | `thread` | `id` | Single thread with `comments` array. |
 | GET | `preview` | `id` | Compact preview used by the pin popover. |
-| POST | `create` | Form fields matching the create modal | New thread row. |
+| POST | `create` | Form fields matching the create modal (incl. optional `scope=general`) | New thread row. |
 | POST | `comment` | `id`, `body` | Adds a local comment. |
 | POST | `status` | `id`, `status` | Admin only. Updates status. |
 | POST | `sync_thread` | `id` | Admin only. Push to GitHub now. |

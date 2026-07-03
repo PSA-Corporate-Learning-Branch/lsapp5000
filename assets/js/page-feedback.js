@@ -92,6 +92,14 @@
         const hidePinsEl = document.getElementById('pageFeedbackHidePins');
         const mineOnlyEl = document.getElementById('pageFeedbackMineOnly');
         const showResolvedEl = document.getElementById('pageFeedbackShowResolved');
+        const leaveBtnEl = document.getElementById('pageFeedbackLeave');
+        const noteBodyEl = document.getElementById('pageFeedbackNoteBody');
+        const noteErrorEl = formEl ? formEl.querySelector('.page-feedback-note-error') : null;
+        const modalTitleEl = document.getElementById('pageFeedbackCreateModalLabel');
+        const scopeWrapEl = formEl ? formEl.querySelector('.page-feedback-scope') : null;
+        const scopeCheckboxEl = document.getElementById('pageFeedbackScopeGeneral');
+        const scopePathEl = formEl ? formEl.querySelector('.page-feedback-scope-path') : null;
+        const scopeHintEl = formEl ? formEl.querySelector('.page-feedback-scope-hint') : null;
 
         if (hidePinsEl) {
             hidePinsEl.checked = prefs.hidePins;
@@ -156,6 +164,12 @@
             });
             modalEl.addEventListener('hidden.bs.modal', function () {
                 modalEl.setAttribute('inert', '');
+            });
+            // EasyMDE/CodeMirror paints with a collapsed height while its
+            // container is hidden; refresh once the modal is fully shown so
+            // the editor sizes correctly.
+            modalEl.addEventListener('shown.bs.modal', function () {
+                refreshNoteEditor();
             });
         }
 
@@ -336,6 +350,9 @@
             state.pendingAnchor = lastSelectionPayload.anchor;
             populateForm(formEl, config, lastSelectionPayload.anchor);
             applySuggestEditChrome(formEl, lastSelectionPayload.text);
+            setScopeControl(false);
+            resetNoteEditor();
+            setModalTitle('Suggest an edit');
             hideSuggestButton();
             state.modal.show();
         }
@@ -351,7 +368,6 @@
             const original = form.elements.original_text;
             const labelDefault = form.querySelector('.page-feedback-note-label-default');
             const labelSuggest = form.querySelector('.page-feedback-note-label-suggest');
-            const noteBody = form.elements.note_body;
             const submitBtn = form.querySelector('button[type="submit"]');
 
             if (selectedText) {
@@ -373,11 +389,10 @@
                 if (labelSuggest) {
                     labelSuggest.hidden = false;
                 }
-                // The proposed change carries the substance — explaining
-                // why is optional in suggest-edit mode.
-                if (noteBody) {
-                    noteBody.required = false;
-                }
+                // The proposed change carries the substance — explaining why is
+                // optional in suggest-edit mode. (Note-body presence for plain
+                // pins is enforced in the submit handler, not via native
+                // `required`, which can't be used on the EasyMDE-backed field.)
                 // Block submit until the user actually changes the text
                 // (or clears it for a deletion suggestion). Same rule the
                 // server enforces — surface it as a disabled button so
@@ -407,9 +422,6 @@
                 if (labelSuggest) {
                     labelSuggest.hidden = true;
                 }
-                if (noteBody) {
-                    noteBody.required = true;
-                }
                 if (submitBtn) {
                     submitBtn.disabled = false;
                 }
@@ -434,6 +446,109 @@
             submitBtn.disabled = (propVal !== '' && propVal === origVal);
         }
 
+        function noteEditor() {
+            return noteBodyEl && noteBodyEl._easymde ? noteBodyEl._easymde : null;
+        }
+
+        // Clear the note field between opens. form.reset() empties the
+        // underlying <textarea>, but EasyMDE keeps its own CodeMirror state, so
+        // a previous draft would linger without an explicit clear.
+        function resetNoteEditor() {
+            const editor = noteEditor();
+            if (editor) {
+                editor.value('');
+            } else if (noteBodyEl) {
+                noteBodyEl.value = '';
+            }
+            hideNoteError();
+        }
+
+        function refreshNoteEditor() {
+            const editor = noteEditor();
+            if (editor) {
+                editor.codemirror.refresh();
+            }
+        }
+
+        function focusNoteEditor() {
+            const editor = noteEditor();
+            if (editor) {
+                editor.codemirror.focus();
+            } else if (noteBodyEl) {
+                noteBodyEl.focus();
+            }
+        }
+
+        function showNoteError() {
+            if (noteErrorEl) {
+                noteErrorEl.hidden = false;
+            }
+        }
+
+        function hideNoteError() {
+            if (noteErrorEl) {
+                noteErrorEl.hidden = true;
+            }
+        }
+
+        // The "not about a specific page" control is only meaningful for the
+        // drawer's "Leave feedback" entry. Pin-drop and suggest-edit are
+        // inherently page-anchored, so they hide it (and, by unchecking, never
+        // send scope=general). Resets to unchecked every time so a stale check
+        // can't leak into a page-anchored submit.
+        function setScopeControl(visible) {
+            if (scopeCheckboxEl) {
+                scopeCheckboxEl.checked = false;
+            }
+            if (scopeHintEl) {
+                scopeHintEl.hidden = false;
+            }
+            if (scopeWrapEl) {
+                scopeWrapEl.hidden = !visible;
+            }
+            if (visible && scopePathEl) {
+                scopePathEl.textContent = currentPagePath();
+            }
+        }
+
+        function setModalTitle(text) {
+            if (modalTitleEl) {
+                modalTitleEl.textContent = text;
+            }
+        }
+
+        // Drawer "Leave feedback" → open the shared modal with no pin anchor,
+        // scoped to the current page by default but with the "not about this
+        // page" toggle available for general/site-wide feedback.
+        function openGeneralFeedback() {
+            if (!state.modal || !config.canCreate) {
+                return;
+            }
+            state.pendingAnchor = null;
+            formEl.reset();
+            populateForm(formEl, config, {});
+            applySuggestEditChrome(formEl, null);
+            resetNoteEditor();
+            setScopeControl(true);
+            setModalTitle('Leave feedback');
+            if (offcanvasInstance) {
+                offcanvasInstance.hide();
+            }
+            state.modal.show();
+        }
+
+        if (leaveBtnEl) {
+            leaveBtnEl.addEventListener('click', openGeneralFeedback);
+        }
+
+        // Hide the "filed under <page>" hint once the user opts into general
+        // feedback — the page is no longer where it lands.
+        if (scopeCheckboxEl && scopeHintEl) {
+            scopeCheckboxEl.addEventListener('change', function () {
+                scopeHintEl.hidden = scopeCheckboxEl.checked;
+            });
+        }
+
         loadThreads();
 
         function setReviewMode(active) {
@@ -447,8 +562,8 @@
             }
             if (toggleEl) {
                 toggleEl.innerHTML = state.createMode
-                    ? '<i class="bi bi-x-circle me-1" aria-hidden="true"></i>Exit Review Mode'
-                    : '<i class="bi bi-pin-map me-1" aria-hidden="true"></i>Start Review Mode';
+                    ? '<i class="bi bi-x-circle me-1" aria-hidden="true"></i>Exit review mode'
+                    : '<i class="bi bi-pin-map me-1" aria-hidden="true"></i>Pin the exact spot';
             }
             if (state.createMode && offcanvasInstance) {
                 offcanvasInstance.hide();
@@ -486,14 +601,33 @@
             state.pendingAnchor = anchor;
             populateForm(formEl, config, anchor);
             applySuggestEditChrome(formEl, null);
+            setScopeControl(false);
+            resetNoteEditor();
+            setModalTitle('New page feedback');
             state.modal.show();
             setReviewMode(false);
         }, true);
 
         formEl.addEventListener('submit', function (event) {
             event.preventDefault();
+            // easymde-init.js syncs the EasyMDE value into the underlying
+            // <textarea> on submit (document capture phase, before this
+            // bubble-phase handler), so the FormData below is current.
             const formData = new FormData(formEl);
             const payload = Object.fromEntries(formData.entries());
+            // Native `required` can't guard the EasyMDE-backed note field (its
+            // real <textarea> is display:none → the browser reports it as "not
+            // focusable"), so enforce presence here. Suggested edits carry
+            // their substance in proposed_text, so the reason is optional there.
+            const isSuggest = (payload.original_text || '').trim() !== '';
+            if (!isSuggest && (payload.note_body || '').trim() === '') {
+                // Surface a visible, screen-reader-announced (role="alert")
+                // error — the removed native `required` used to announce this.
+                showNoteError();
+                focusNoteEditor();
+                return;
+            }
+            hideNoteError();
             window.fetchWithCSRF(config.apiUrl + '?action=create', {
                 method: 'POST',
                 body: payload
@@ -505,6 +639,8 @@
                     }
                     formEl.reset();
                     applySuggestEditChrome(formEl, null);
+                    resetNoteEditor();
+                    setScopeControl(false);
                     state.modal.hide();
                     loadThreads();
                 })

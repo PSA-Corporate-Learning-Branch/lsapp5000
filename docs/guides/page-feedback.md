@@ -5,8 +5,11 @@ Pinned, page-anchored feedback notes that any signed-in user can drop on any pag
 ## At a glance
 
 - **Floating launcher** — every page has a "Feedback" button bottom-right. Click to open the side drawer.
-- **Drop a pin** — in the drawer, click "Start Review Mode", then click anywhere on the page to anchor a new note. A modal collects the title, body, and priority.
-- **Per-page scope** — pins are scoped to the page they were dropped on, including htmx tabs (`?tab=...`) and the documentation hub (`?path=docs/...`).
+- **Leave feedback** — in the drawer, click "Leave feedback" to open the note form directly, no pin required. It's tied to the current page by default, with a toggle to file it as general (site-wide) feedback instead.
+- **Drop a pin** — in the drawer, click "Pin the exact spot", then click anywhere on the page to anchor a new note. A modal collects the title, body, and priority.
+- **Rich notes** — the note field is a Markdown editor (bold, lists, links, preview); notes render as formatted Markdown on the thread page.
+- **Built-in guidance** — the drawer and the note form each carry a short, expandable "how to write good feedback" disclosure (bug vs. idea; what a good bug report includes).
+- **Per-page scope** — pins are scoped to the page they were dropped on, including htmx tabs (`?tab=...`) and the documentation hub (`?path=docs/...`). General feedback is not tied to any page and appears only in the dashboard.
 - **Kanban dashboard** — `/feedback/` is a 4-column board (New / Backlog / In Progress / Closed). Drag cards to move them, or use each card's menu. Archived threads are hidden by default.
 - **Thread page** — `/feedback/thread.php?id=N` is the per-thread workspace: comments, attachments, status, and GitHub controls.
 - **GitHub mirror** — when enabled in settings, threads and comments push to a GitHub issue and pull replies back.
@@ -26,7 +29,9 @@ These are checked by `canViewPageFeedback()`, `canCreatePageFeedback()`, and `ca
 
 Opens from the floating launcher. Shows:
 
-- **Start Review Mode** — toggles a crosshair cursor and a top-of-page banner. While active, clicking on the page (anywhere except the drawer or an existing pin) opens the "New feedback" modal pre-filled with the click anchor. Press the banner's Cancel button or click the toggle again to leave review mode.
+- **Leave feedback** — opens the note form directly (no pin, no text selection). The note is scoped to the current page by default; a "This isn't about a specific page" checkbox files it as **general** feedback instead (stored under the `(general)` scope, with no page URL, so it surfaces only in the dashboard). The note field is the Markdown editor.
+- **Pin the exact spot** (review mode) — toggles a crosshair cursor and a top-of-page banner. While active, clicking on the page (anywhere except the drawer or an existing pin) opens the "New page feedback" modal pre-filled with the click anchor. Press the banner's Cancel button or click the toggle again to leave review mode.
+- **How to write helpful feedback** — an expandable disclosure with guidance on distinguishing a bug from an idea and what a good bug report contains. The same guidance (plus a title-prefix tip) appears at the top of the note form.
 - **Hide pins on page** — when on, the on-page pin overlay is cleared. The drawer list still shows every thread; this is for reading the list without visual distraction.
 - **Show only my feedback** — filters both the on-page pins and the drawer list to threads you authored.
 - **Notes On This Page** — list of every thread anchored to the current URL scope. Click a row to jump to its thread page.

@@ -905,4 +905,73 @@ class PageFeedbackServiceTest extends TestCase
         $this->assertSame('dynamic', $row['recipient_type']);
         $this->assertSame(1, (int)$row['allow_daily_digest']);
     }
+
+    public function testCreateGeneralScopeThreadUsesSentinelPath(): void
+    {
+        $thread = createPageFeedbackThread($this->db, [
+            'scope' => 'general',
+            'page_url' => 'https://example.test/lsapp/index.php',
+            'page_path' => '/index.php',
+            'page_title' => 'Dashboard',
+            'note_body' => 'App-wide: the top navigation wraps awkwardly on narrow laptops.',
+            'priority' => 'normal',
+        ], 'TEST001');
+
+        $row = $this->db->query(
+            "SELECT page_path, page_url, selector, x FROM page_feedback_threads WHERE id = " . (int)$thread['id']
+        )->fetch();
+
+        $this->assertSame(PAGE_FEEDBACK_GENERAL_PATH, $thread['page_path']);
+        $this->assertSame(PAGE_FEEDBACK_GENERAL_PATH, $row['page_path']);
+        // General feedback isn't tied to a page: the URL is blanked (which
+        // drives the "View page" button off on the thread page) and no pin
+        // anchor is recorded.
+        $this->assertSame('', (string)$row['page_url']);
+        $this->assertSame('', (string)$row['selector']);
+        $this->assertNull($row['x']);
+    }
+
+    public function testGeneralScopeOverridesSuppliedPagePath(): void
+    {
+        // The client always knows the page the user was on and sends it, but
+        // scope=general must win so the thread lands in the general bucket
+        // rather than that page's drawer.
+        $thread = createPageFeedbackThread($this->db, [
+            'scope' => 'general',
+            'page_path' => '/course.php?tab=classes',
+            'note_body' => 'General note not about any one page.',
+        ], 'TEST001');
+
+        $this->assertSame(PAGE_FEEDBACK_GENERAL_PATH, $thread['page_path']);
+    }
+
+    public function testGeneralScopeStillRequiresNoteBody(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        createPageFeedbackThread($this->db, [
+            'scope' => 'general',
+            'note_body' => '   ',
+        ], 'TEST001');
+    }
+
+    public function testCreateUnpinnedPageThreadHasNoAnchor(): void
+    {
+        // The "leave feedback about this page" flow files a normal page-scoped
+        // thread with no selector/coordinates — it must appear in the drawer
+        // list (page_path is set) but drop no pin (selector empty, coords null).
+        $thread = createPageFeedbackThread($this->db, [
+            'page_url' => 'https://example.test/lsapp/courses.php',
+            'page_path' => '/courses.php',
+            'page_title' => 'Courses',
+            'note_body' => 'This page loads slowly with lots of filters applied.',
+        ], 'TEST001');
+
+        $row = $this->db->query(
+            "SELECT page_path, selector, x, y FROM page_feedback_threads WHERE id = " . (int)$thread['id']
+        )->fetch();
+        $this->assertSame('/courses.php', $row['page_path']);
+        $this->assertSame('', (string)$row['selector']);
+        $this->assertNull($row['x']);
+        $this->assertNull($row['y']);
+    }
 }

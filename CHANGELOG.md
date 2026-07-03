@@ -14,6 +14,16 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Page feedback is easier to give, with guidance built in.** The feedback
+  drawer now has a **Leave feedback** button that opens the note form directly —
+  no need to drop a pin or select text first. By default the note is tied to the
+  page you're on; a **"This isn't about a specific page"** toggle files it as
+  general, site-wide feedback instead. The note field is now a rich Markdown
+  editor (bold, lists, links, preview), and notes render as formatted Markdown on
+  the thread page. Both the drawer and the note form carry short, expandable
+  guidance on writing a useful report — whether it's a **bug** (what you did,
+  expected, and actually saw) or an **idea** (the problem you're solving). Pinning
+  a note to an exact spot still works exactly as before.
 - **Requesting class dates now has a review step, a summary, and a confirmation
   email.** On the "Request New Class Dates" page, **Submit** is now **Review &
   submit**: it shows a read-only summary of every date you entered — with times,

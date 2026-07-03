@@ -62,7 +62,10 @@ class DocumentationCreateTest extends TestCase
         $this->assertPageRenders($response);
         $this->assertStringContainsString('docs/guides', $response['body']);
         $this->assertStringContainsString('value="__new__"', $response['body']);
-        $this->assertStringContainsString('data-easymde', $response['body']);
+        // The doc-create markdown editor specifically — not the bare
+        // `data-easymde` attribute, which now also appears via the
+        // page-feedback modal present on every page.
+        $this->assertStringContainsString('id="body" name="body"', $response['body']);
     }
 
     public function testDirQueryParamPreFillsFolder(): void
