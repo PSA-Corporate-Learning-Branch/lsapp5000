@@ -20,6 +20,12 @@ const DOC_WRITE_COMMIT_SUFFIX = 'via LSApp Documentation';
 const DOC_WRITE_MAX_PATH_LENGTH = 200;
 const DOC_WRITE_RATE_LIMIT_PRUNE_DAYS = 7;
 
+// Documents whose path lives under this prefix are considered "archived":
+// tucked out of the way, de-emphasised in search, but still versioned in
+// GitHub and browsable. Archiving is a plain move into this folder that
+// preserves the original sub-path so a restore can put it back exactly.
+const DOC_ARCHIVE_PREFIX = 'docs/archive/';
+
 /* -------------------------------------------------------------------- */
 /* Configuration                                                        */
 /* -------------------------------------------------------------------- */
@@ -139,7 +145,7 @@ function validateDocumentationPath(string $path): array
  *
  *   <action-past> by <Display Name> (<IDIR>) via LSApp Documentation
  *
- * @param string $action 'update' | 'create' | 'delete' | 'rename'
+ * @param string $action 'update' | 'create' | 'delete' | 'rename' | 'archive' | 'restore'
  * @param array  $user   ['idir' => string, 'displayName' => string]
  */
 function composeDocumentationCommitMessage(string $action, string $path, array $user): string
@@ -149,6 +155,8 @@ function composeDocumentationCommitMessage(string $action, string $path, array $
         'update' => 'Edited',
         'delete' => 'Deleted',
         'rename' => 'Renamed',
+        'archive' => 'Archived',
+        'restore' => 'Restored',
         default => 'Modified',
     };
 
@@ -459,7 +467,8 @@ function renameDocumentationPage(
     string $oldPath,
     string $newPath,
     string $expectedOldSha,
-    array $user
+    array $user,
+    string $action = 'rename'
 ): array {
     // Preflight on the OLD path (write enabled, role, valid path, rate limit).
     $pre = preflightDocumentationWrite($db, $oldPath, $user);
@@ -492,7 +501,7 @@ function renameDocumentationPage(
         return $existing;
     }
 
-    $message = composeDocumentationCommitMessage('rename', $oldPath . ' -> ' . $newPath, $user);
+    $message = composeDocumentationCommitMessage($action, $oldPath . ' -> ' . $newPath, $user);
 
     $result = githubRenameFile(
         DOC_WRITE_REPO_OWNER,
@@ -523,6 +532,125 @@ function renameDocumentationPage(
         'old_path' => $oldPath,
         'new_path' => $newPath,
     ];
+}
+
+/* -------------------------------------------------------------------- */
+/* Archive / restore                                                    */
+/* -------------------------------------------------------------------- */
+
+/**
+ * True when a doc path lives under the archive folder (docs/archive/…).
+ */
+function isArchivedDocPath(string $path): bool
+{
+    return str_starts_with($path, DOC_ARCHIVE_PREFIX);
+}
+
+/**
+ * Map an active doc path to its archived location, preserving the sub-path
+ * under docs/ (docs/guides/foo.md -> docs/archive/guides/foo.md). Returns ''
+ * when the path is not a docs/ path or is already archived.
+ */
+function archiveDestinationPath(string $path): string
+{
+    if (!str_starts_with($path, 'docs/') || isArchivedDocPath($path)) {
+        return '';
+    }
+    return DOC_ARCHIVE_PREFIX . substr($path, strlen('docs/'));
+}
+
+/**
+ * Inverse of archiveDestinationPath: strip the archive prefix so the doc
+ * returns to its original location (docs/archive/guides/foo.md ->
+ * docs/guides/foo.md). Returns '' when the path is not archived.
+ */
+function restoreDestinationPath(string $path): string
+{
+    if (!isArchivedDocPath($path)) {
+        return '';
+    }
+    return 'docs/' . substr($path, strlen(DOC_ARCHIVE_PREFIX));
+}
+
+/**
+ * Read the current blob SHA for a doc path from GitHub. Archive/restore use
+ * this so the caller need not carry a SHA through the form — the move is a
+ * whole-file relocation, not a content merge, so a fresh SHA is fine.
+ *
+ * @return string|null SHA, or null if the file is missing / unreachable.
+ */
+function currentDocumentationSha(string $path): ?string
+{
+    $fresh = githubGetFileFresh(DOC_WRITE_REPO_OWNER, getDocumentationWriteRepo(), $path, DOC_WRITE_BRANCH);
+    if (!$fresh['ok']) {
+        return null;
+    }
+    $sha = (string)($fresh['data']['sha'] ?? '');
+    return $sha !== '' ? $sha : null;
+}
+
+/**
+ * Archive a documentation page by moving it under docs/archive/, preserving
+ * its sub-path. Reuses the move machinery; the SHA is fetched here.
+ *
+ * @param array<string, mixed> $user
+ * @return array<string, mixed> Same envelope as renameDocumentationPage, plus
+ *               archive-specific errors: 'already_archived'.
+ */
+function archiveDocumentationPage(PDO $db, string $path, array $user): array
+{
+    $pre = preflightDocumentationWrite($db, $path, $user);
+    if (!$pre['ok']) {
+        return $pre;
+    }
+
+    if (isArchivedDocPath($path)) {
+        return ['ok' => false, 'error' => 'already_archived', 'message' => 'This page is already archived.'];
+    }
+
+    $dest = archiveDestinationPath($path);
+    if ($dest === '') {
+        return ['ok' => false, 'error' => 'invalid_path', 'message' => 'This page cannot be archived.'];
+    }
+
+    $sha = currentDocumentationSha($path);
+    if ($sha === null) {
+        return ['ok' => false, 'error' => 'not_found', 'message' => 'The page no longer exists on GitHub.'];
+    }
+
+    return renameDocumentationPage($db, $path, $dest, $sha, $user, 'archive');
+}
+
+/**
+ * Restore an archived page back to its original location by stripping the
+ * docs/archive/ prefix. Inverse of archiveDocumentationPage.
+ *
+ * @param array<string, mixed> $user
+ * @return array<string, mixed> Same envelope as renameDocumentationPage, plus
+ *               restore-specific errors: 'not_archived'.
+ */
+function restoreDocumentationPage(PDO $db, string $path, array $user): array
+{
+    $pre = preflightDocumentationWrite($db, $path, $user);
+    if (!$pre['ok']) {
+        return $pre;
+    }
+
+    if (!isArchivedDocPath($path)) {
+        return ['ok' => false, 'error' => 'not_archived', 'message' => 'This page is not in the archive.'];
+    }
+
+    $dest = restoreDestinationPath($path);
+    if ($dest === '') {
+        return ['ok' => false, 'error' => 'invalid_path', 'message' => 'This page cannot be restored.'];
+    }
+
+    $sha = currentDocumentationSha($path);
+    if ($sha === null) {
+        return ['ok' => false, 'error' => 'not_found', 'message' => 'The page no longer exists on GitHub.'];
+    }
+
+    return renameDocumentationPage($db, $path, $dest, $sha, $user, 'restore');
 }
 
 /**

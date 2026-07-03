@@ -704,4 +704,154 @@ class DocumentationServiceTest extends TestCase
         $this->assertStringContainsString('Edited by Test Admin (IDIR\\TEST001) via LSApp Documentation', $sentBody['message']);
         $this->assertSame('main', $sentBody['branch']);
     }
+
+    /* ------------------------------------------------------------------ */
+    /* Archive / restore                                                   */
+    /* ------------------------------------------------------------------ */
+
+    public function testIsArchivedDocPathTrueForArchive(): void
+    {
+        $this->assertTrue(isArchivedDocPath('docs/archive/guides/foo.md'));
+        $this->assertTrue(isArchivedDocPath('docs/archive/foo.md'));
+    }
+
+    public function testIsArchivedDocPathFalseForActive(): void
+    {
+        $this->assertFalse(isArchivedDocPath('docs/guides/foo.md'));
+        // A folder that merely starts with "archive" is not the archive.
+        $this->assertFalse(isArchivedDocPath('docs/archived-notes/foo.md'));
+    }
+
+    public function testArchiveDestinationPreservesSubPath(): void
+    {
+        $this->assertSame('docs/archive/guides/foo.md', archiveDestinationPath('docs/guides/foo.md'));
+    }
+
+    public function testArchiveDestinationForRootDoc(): void
+    {
+        $this->assertSame('docs/archive/foo.md', archiveDestinationPath('docs/foo.md'));
+    }
+
+    public function testArchiveDestinationEmptyForAlreadyArchived(): void
+    {
+        $this->assertSame('', archiveDestinationPath('docs/archive/foo.md'));
+    }
+
+    public function testRestoreDestinationStripsArchivePrefix(): void
+    {
+        $this->assertSame('docs/guides/foo.md', restoreDestinationPath('docs/archive/guides/foo.md'));
+    }
+
+    public function testRestoreDestinationEmptyForNonArchived(): void
+    {
+        $this->assertSame('', restoreDestinationPath('docs/guides/foo.md'));
+    }
+
+    public function testCommitMessageFormatForArchive(): void
+    {
+        $msg = composeDocumentationCommitMessage('archive', 'docs/foo.md -> docs/archive/foo.md', [
+            'idir' => 'IDIR\\X', 'displayName' => 'Pat',
+        ]);
+        $this->assertStringStartsWith("docs: archive docs/foo.md -> docs/archive/foo.md [skip ci]\n\nArchived by Pat", $msg);
+    }
+
+    public function testCommitMessageFormatForRestore(): void
+    {
+        $msg = composeDocumentationCommitMessage('restore', 'docs/archive/foo.md -> docs/foo.md', [
+            'idir' => 'IDIR\\X', 'displayName' => 'Pat',
+        ]);
+        $this->assertStringStartsWith("docs: restore docs/archive/foo.md -> docs/foo.md [skip ci]\n\nRestored by Pat", $msg);
+    }
+
+    public function testArchiveShortCircuitsWhenDisabled(): void
+    {
+        setAppSetting('documentation_write_mode', 'disabled');
+        $r = archiveDocumentationPage($this->db, 'docs/guides/foo.md', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('disabled', $r['error']);
+    }
+
+    public function testArchiveRejectsAlreadyArchived(): void
+    {
+        // Guard fires before any GitHub call — no hook needed.
+        $r = archiveDocumentationPage($this->db, 'docs/archive/foo.md', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('already_archived', $r['error']);
+    }
+
+    public function testRestoreRejectsNonArchived(): void
+    {
+        $r = restoreDocumentationPage($this->db, 'docs/guides/foo.md', $this->adminUser());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('not_archived', $r['error']);
+    }
+
+    public function testArchiveHappyPathMovesUnderArchive(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/guides/foo.md', 'foo.md', 'docs/guides', 'Foo', '# Foo\n\nBody.', 'foosha', 12, '2026-04-01 00:00:00')"
+        )->execute();
+
+        $this->installHook([
+            // 1. currentDocumentationSha(): GET the source path for its SHA.
+            ['status' => 200, 'body' => ['content' => base64_encode("# Foo\n\nBody."), 'sha' => 'foosha', 'size' => 12]],
+            // 2. Collision check on the archive destination: 404 = free.
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            // 3. githubRenameFile internals: GET old, PUT new, DELETE old.
+            ['status' => 200, 'body' => ['content' => base64_encode("# Foo\n\nBody."), 'sha' => 'foosha', 'size' => 12]],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'createcommit', 'html_url' => ''],
+            ]],
+            ['status' => 200, 'body' => ['commit' => ['sha' => 'deletecommit', 'html_url' => '']]],
+        ]);
+
+        $r = archiveDocumentationPage($this->db, 'docs/guides/foo.md', $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('docs/archive/guides/foo.md', $r['new_path']);
+
+        $oldRow = $this->db->query("SELECT path FROM github_docs WHERE path = 'docs/guides/foo.md'")->fetch();
+        $this->assertFalse($oldRow);
+        $newRow = $this->db->query("SELECT content, sha, directory FROM github_docs WHERE path = 'docs/archive/guides/foo.md'")->fetch();
+        $this->assertNotFalse($newRow);
+        $this->assertSame("# Foo\n\nBody.", $newRow['content']);
+        $this->assertSame('newsha', $newRow['sha']);
+        $this->assertSame('docs/archive/guides', $newRow['directory']);
+
+        // Rate limit incremented exactly once.
+        $usage = checkDocumentationRateLimit($this->db, 'IDIR\\TEST001');
+        $this->assertSame(1, $usage['used']);
+    }
+
+    public function testRestoreHappyPathMovesOutOfArchive(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/archive/guides/foo.md', 'foo.md', 'docs/archive/guides', 'Foo', '# Foo', 'foosha', 5, '2026-04-01 00:00:00')"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['content' => base64_encode('# Foo'), 'sha' => 'foosha', 'size' => 5]],
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 200, 'body' => ['content' => base64_encode('# Foo'), 'sha' => 'foosha', 'size' => 5]],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+            ['status' => 200, 'body' => ['commit' => ['sha' => 'dc', 'html_url' => '']]],
+        ]);
+
+        $r = restoreDocumentationPage($this->db, 'docs/archive/guides/foo.md', $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        $this->assertSame('docs/guides/foo.md', $r['new_path']);
+
+        $oldRow = $this->db->query("SELECT path FROM github_docs WHERE path = 'docs/archive/guides/foo.md'")->fetch();
+        $this->assertFalse($oldRow);
+        $newRow = $this->db->query("SELECT directory FROM github_docs WHERE path = 'docs/guides/foo.md'")->fetch();
+        $this->assertNotFalse($newRow);
+        $this->assertSame('docs/guides', $newRow['directory']);
+    }
 }

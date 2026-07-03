@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Archive stale documentation pages.** The documentation viewer now has an
+  **Archive** button (admins) that tucks a page under `docs/archive/`, keeping
+  its original folder structure and full GitHub history — it's a move, not a
+  delete. Viewing an archived page offers **Restore**, which puts it back exactly
+  where it came from, and shows an "Archived" badge. In search, archived pages no
+  longer clutter the main list: they're collected behind a **"N archived
+  results"** disclosure below the active results (auto-expanded only when there
+  are no active matches), and the archive folder sorts last in the directory
+  browser with a distinct icon.
 - **Help icons now preview instead of navigating away.** The small documentation
   icons scattered through the UI are now a universal **?** ("get help") rather
   than an **i**, and clicking one opens a short in-place popover explaining what
