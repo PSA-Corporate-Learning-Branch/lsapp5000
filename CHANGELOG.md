@@ -91,6 +91,22 @@ history and closed PRs.
   facilitators (their *My Schedule* page) with no code change.
 
 ### Fixed
+- **Content inventory scan no longer gets stuck "Abandoned" partway through.**
+  After the resumable rewrite, the `/Learning` (intranet) scan would finish
+  walking the tree but then wedge in the final summary-rebuild step and, hours
+  later, show as **Abandoned** at the same file count — over and over — while the
+  public scan completed fine. Two causes: finalize rebuilt the summary tables for
+  **all** sources in a single, unbounded transaction (so once the public scan's
+  ~340k rows landed, the intranet finalize grew too big to finish inside the
+  host's process window and was killed and retried forever), and a legacy quirk
+  where a file with no extension could be stored two different ways collided on a
+  unique key and aborted finalize outright. Finalize is now **budgeted and
+  resumable** like the scan itself — it runs in small, individually-committed
+  steps, rebuilds summaries for **only the source being scanned**, and picks up
+  where it left off if interrupted — so the scan reliably reaches "Completed."
+  Requires `php tools/migrate_content_scan_resumable_finalize.php` (adds a resume
+  column and two indexes, and normalises legacy no-extension rows). A read-only
+  `tools/diagnose_content_scan.php` is included for inspecting a stuck run.
 - **The Classes page filters, sort, and count now always match the tab you're on.**
   Switching between Upcoming / Past / Calendar previously left the sidebar filters,
   the result count, and the sort control stuck on the prior tab, so searching or
@@ -105,8 +121,9 @@ history and closed PRs.
   (default 40s) per invocation, and resumes where it left off, driven by an
   hourly scheduler cadence (a fresh full pass is still gated to once a day around
   02:00). Memory stays flat, the write-ahead log is kept in check, orphan removal
-  and summary rebuilds run in one wrapped, idempotent finalize transaction, and a
-  run that stops making progress is auto-abandoned after a few hours. The rewrite
+  and summary rebuilds run in an idempotent finalize step (later made per-source
+  and resumable — see above), and a run that stops making progress is
+  auto-abandoned after a few hours. The rewrite
   also closes several data-loss edges: a crash mid-startup can no longer leave an
   empty worklist that wipes the inventory; a transient directory-read error
   (common on the Windows share) skips orphan removal for that run instead of

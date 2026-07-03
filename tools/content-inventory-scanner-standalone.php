@@ -159,13 +159,28 @@ function contentScanEnsureSchema(PDO $db): void
         // idle-based stale check, so a slow-but-progressing run is not abandoned)
         $db->exec("ALTER TABLE scan_runs ADD COLUMN last_progress_at TEXT");
     }
+    if ($runCols && !in_array('finalize_step', $runCols, true)) {
+        // resume cursor for the budgeted, resumable finalize: which finalize
+        // sub-step has committed (0/NULL = none, 6 = complete). Lets a finalize
+        // that is interrupted (host process kill / lock loss) pick up where it
+        // left off instead of redoing the whole thing.
+        $db->exec("ALTER TABLE scan_runs ADD COLUMN finalize_step INTEGER");
+    }
 
-    // Supporting index for the orphan-removal delete and per-source queries.
-    // Guarded: the source/queue_status columns are added by later base
-    // migrations, so only build the index once they exist.
+    // Supporting indexes for the orphan-removal delete and the per-source
+    // summary rebuilds. Guarded: the source/queue_status columns are added by
+    // later base migrations, so only build these once they exist.
     $fileCols = array_column($db->query("PRAGMA table_info(files)")->fetchAll(PDO::FETCH_ASSOC), 'name');
     if (in_array('source', $fileCols, true) && in_array('queue_status', $fileCols, true)) {
         $db->exec("CREATE INDEX IF NOT EXISTS idx_files_source_scan ON files(source, queue_status, last_scanned_at)");
+    }
+    // Serve the source-scoped summary GROUP BYs without a full-table scan + temp
+    // B-tree sort (finalize rebuilds summaries per source, not globally).
+    if (in_array('source', $fileCols, true) && in_array('extension', $fileCols, true)) {
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_files_source_extension ON files(source, extension)");
+    }
+    if (in_array('source', $fileCols, true) && in_array('root_folder', $fileCols, true)) {
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_files_source_root_folder ON files(source, root_folder)");
     }
 }
 
@@ -703,89 +718,138 @@ function contentScanProcessBudget(PDO $db, array $run, array $config): array
 }
 
 /**
- * Finalize a run: remove orphaned rows, rebuild summary tables, mark completed —
- * all in ONE transaction so readers never see empty/partial summaries and a
- * concurrent scanner serialises rather than clobbering. Idempotent: safe to
- * re-run if a prior finalize was interrupted.
+ * Finalize a run: remove orphaned rows, rebuild the summary tables for the
+ * scanned source, and mark the run completed.
+ *
+ * BUDGETED + RESUMABLE (mirrors the scanning phase). The work is split into
+ * ordered, individually-committed, idempotent sub-steps tracked by
+ * scan_runs.finalize_step: (1) orphan removal, (2-5) the four summary rebuilds,
+ * (6) per-source totals + mark completed + drop the worklist. Each sub-step
+ * commits on its own and bumps last_progress_at, so a finalize interrupted by
+ * the host process kill or a lock loss resumes from the next unfinished step
+ * instead of redoing everything — the finalize phase is no longer one
+ * all-or-nothing transaction that can never fit inside the host's process
+ * lifetime. Between steps a soft time budget (config max_seconds) is honoured:
+ * on reaching it, finalize returns complete=false with the run left in the
+ * finalizing phase for the next invocation to resume.
+ *
+ * PER-SOURCE, NOT GLOBAL. The summary rebuilds delete and re-aggregate only the
+ * scanned source's rows (WHERE source = ?), so a Learning finalize no longer
+ * pays to re-aggregate the whole multi-source table (Public's rows too), and the
+ * two independently-scheduled scanners stop clobbering each other's summary rows.
+ *
+ * COLLISION-PROOF. The extension summary groups on the NORMALIZED key
+ * (COALESCE(NULLIF(extension,''),'(none)')) so legacy NULL and '' extensions
+ * collapse into a single '(none)' row instead of emitting two rows that violate
+ * the (source, extension) primary key and abort finalize.
  *
  * Orphan removal is SKIPPED if any directory errored this run (an unreadable
- * directory's live files would otherwise look like orphans). On failure, leaves
- * the run in the finalizing phase for the next invocation to retry.
+ * directory's live files would otherwise look like orphans).
  *
  * @param array<string,mixed> $run
  * @param array<string,mixed> $config normalized config
- * @return array{removed:int,total_files:int,total_size_bytes:int,dir_errors:int,error:?string}
+ * @return array{removed:int,total_files:int,total_size_bytes:int,dir_errors:int,complete:bool,error:?string}
  */
 function contentScanFinalize(PDO $db, array $run, array $config): array
 {
-    $runId  = (int)$run['id'];
-    $runTs  = (string)$run['started_at'];
-    $source = $config['source'];
+    $runId    = (int)$run['id'];
+    $runTs    = (string)$run['started_at'];
+    $source   = $config['source'];
+    $nowStr   = $config['now']->format('Y-m-d H:i:s');
+    $deadline = microtime(true) + $config['max_seconds'];
 
     // If any directory could not be read this run, orphan removal is unsafe.
     $errStmt = $db->prepare("SELECT COUNT(*) FROM scan_dirs WHERE run_id = ? AND error IS NOT NULL");
     $errStmt->execute([$runId]);
     $dirErrors = (int)$errStmt->fetchColumn();
 
-    try {
-        $db->beginTransaction();
+    // Resume cursor: which sub-steps have already committed (0/NULL = none).
+    $stateStmt = $db->prepare("SELECT finalize_step, files_removed FROM scan_runs WHERE id = ?");
+    $stateStmt->execute([$runId]);
+    $state = $stateStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $step    = (int)($state['finalize_step'] ?? 0);
+    $removed = (int)($state['files_removed'] ?? 0);
 
-        $removed = 0;
-        if ($dirErrors === 0) {
-            $orphanStmt = $db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL");
-            $orphanStmt->execute([$source, $runTs]);
-            $removed = $orphanStmt->rowCount();
+    try {
+        // Step 1: orphan removal (source-scoped; skipped if any dir errored).
+        if ($step < 1) {
+            $db->beginTransaction();
+            $stepRemoved = 0;
+            if ($dirErrors === 0) {
+                $orphanStmt = $db->prepare("DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL");
+                $orphanStmt->execute([$source, $runTs]);
+                $stepRemoved = $orphanStmt->rowCount();
+            }
+            $db->prepare("UPDATE scan_runs SET files_removed = ?, finalize_step = 1, last_progress_at = ? WHERE id = ?")
+               ->execute([$stepRemoved, $nowStr, $runId]);
+            $db->commit();
+            $removed = $stepRemoved;
+            $step = 1;
+            if (microtime(true) >= $deadline) {
+                return contentScanFinalizeIncomplete($removed, $dirErrors);
+            }
         }
 
-        // Rebuild the pre-computed summary tables (all sources — they are
-        // global). Done inside the transaction so readers see an atomic swap.
-        $db->exec("DELETE FROM summary_by_extension");
-        $db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
-            SELECT source, COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), COALESCE(SUM(size_bytes), 0)
-            FROM files GROUP BY source, extension");
+        // Steps 2-5: per-source summary rebuilds, one committed transaction each.
+        // step => [table, value-column, normalized group/value expression]
+        $rebuilds = [
+            2 => ['summary_by_extension',     'extension',     "COALESCE(NULLIF(extension, ''), '(none)')"],
+            3 => ['summary_by_folder',        'root_folder',   "COALESCE(root_folder, '(root)')"],
+            4 => ['summary_by_modified_year', 'modified_year', "COALESCE(substr(modified_at, 1, 4), 'Unknown')"],
+            5 => ['summary_by_accessed_year', 'accessed_year', "COALESCE(substr(accessed_at, 1, 4), 'Unknown')"],
+        ];
+        foreach ($rebuilds as $n => [$table, $col, $expr]) {
+            if ($step < $n) {
+                $db->beginTransaction();
+                $db->prepare("DELETE FROM {$table} WHERE source = ?")->execute([$source]);
+                // Grouping on the normalized expression collapses NULL/'' into a
+                // single bucket, so the (source, {$col}) primary key can't collide.
+                $db->prepare("INSERT INTO {$table} (source, {$col}, file_count, total_size_bytes)
+                    SELECT source, {$expr}, COUNT(*), COALESCE(SUM(size_bytes), 0)
+                    FROM files WHERE source = ? GROUP BY {$expr}")->execute([$source]);
+                $db->prepare("UPDATE scan_runs SET finalize_step = ?, last_progress_at = ? WHERE id = ?")
+                   ->execute([$n, $nowStr, $runId]);
+                $db->commit();
+                $step = $n;
+                if (microtime(true) >= $deadline) {
+                    return contentScanFinalizeIncomplete($removed, $dirErrors);
+                }
+            }
+        }
 
-        $db->exec("DELETE FROM summary_by_folder");
-        $db->exec("INSERT INTO summary_by_folder (source, root_folder, file_count, total_size_bytes)
-            SELECT source, COALESCE(root_folder, '(root)'), COUNT(*), COALESCE(SUM(size_bytes), 0)
-            FROM files GROUP BY source, root_folder");
+        // Step 6: per-source totals + mark completed + drop the worklist.
+        if ($step < 6) {
+            $totalStmt = $db->prepare("SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM files WHERE source = ?");
+            $totalStmt->execute([$source]);
+            $totalRow  = $totalStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
+            $totalFiles = (int)$totalRow[0];
+            $totalSize  = (int)$totalRow[1];
 
-        $db->exec("DELETE FROM summary_by_modified_year");
-        $db->exec("INSERT INTO summary_by_modified_year (source, modified_year, file_count, total_size_bytes)
-            SELECT source, COALESCE(substr(modified_at, 1, 4), 'Unknown'), COUNT(*), COALESCE(SUM(size_bytes), 0)
-            FROM files GROUP BY source, substr(modified_at, 1, 4)");
-
-        $db->exec("DELETE FROM summary_by_accessed_year");
-        $db->exec("INSERT INTO summary_by_accessed_year (source, accessed_year, file_count, total_size_bytes)
-            SELECT source, COALESCE(substr(accessed_at, 1, 4), 'Unknown'), COUNT(*), COALESCE(SUM(size_bytes), 0)
-            FROM files GROUP BY source, substr(accessed_at, 1, 4)");
-
-        // Per-SOURCE totals — a run scans one source, so its recorded totals
-        // must count only that source's files, not the whole (multi-source) table.
-        $totalStmt = $db->prepare("SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM files WHERE source = ?");
-        $totalStmt->execute([$source]);
-        $totalRow  = $totalStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
-        $totalFiles = (int)$totalRow[0];
-        $totalSize  = (int)$totalRow[1];
-
-        $note = $dirErrors > 0 ? ($dirErrors . ' directories unreadable; orphan removal skipped this run') : null;
-        $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed', phase = 'completed',
-            files_removed = ?, total_files = ?, total_size_bytes = ?, error_message = ? WHERE id = ?")
-           ->execute([$removed, $totalFiles, $totalSize, $note, $runId]);
-
-        // Worklist no longer needed once the run is complete.
-        $db->prepare("DELETE FROM scan_dirs WHERE run_id = ?")->execute([$runId]);
-
-        $db->commit();
+            $note = $dirErrors > 0 ? ($dirErrors . ' directories unreadable; orphan removal skipped this run') : null;
+            $db->beginTransaction();
+            $db->prepare("UPDATE scan_runs SET completed_at = datetime('now', 'localtime'), status = 'completed', phase = 'completed',
+                finalize_step = 6, last_progress_at = ?, total_files = ?, total_size_bytes = ?, error_message = ? WHERE id = ?")
+               ->execute([$nowStr, $totalFiles, $totalSize, $note, $runId]);
+            $db->prepare("DELETE FROM scan_dirs WHERE run_id = ?")->execute([$runId]);
+            $db->commit();
+        } else {
+            // Already finalized (idempotent re-entry): read back the stored totals.
+            $totalStmt = $db->prepare("SELECT total_files, total_size_bytes FROM scan_runs WHERE id = ?");
+            $totalStmt->execute([$runId]);
+            $tr = $totalStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $totalFiles = (int)($tr['total_files'] ?? 0);
+            $totalSize  = (int)($tr['total_size_bytes'] ?? 0);
+        }
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
             $db->rollBack();
         }
         // Leave the run in the finalizing phase (status stays 'running') so the
-        // next invocation retries; the stale guard abandons it if it keeps
-        // failing.
+        // next invocation retries FROM THE LAST COMMITTED STEP; the stale guard
+        // abandons it only if it keeps failing.
         $db->prepare("UPDATE scan_runs SET error_message = ? WHERE id = ?")
            ->execute(['finalize: ' . $e->getMessage(), $runId]);
-        return ['removed' => 0, 'total_files' => 0, 'total_size_bytes' => 0, 'dir_errors' => $dirErrors, 'error' => $e->getMessage()];
+        return ['removed' => $removed, 'total_files' => 0, 'total_size_bytes' => 0, 'dir_errors' => $dirErrors, 'complete' => false, 'error' => $e->getMessage()];
     }
 
     // Checkpoint AFTER the transaction commits (it cannot run inside one).
@@ -795,7 +859,19 @@ function contentScanFinalize(PDO $db, array $run, array $config): array
         // Non-fatal — the WAL will checkpoint on a later opportunity.
     }
 
-    return ['removed' => $removed, 'total_files' => $totalFiles, 'total_size_bytes' => $totalSize, 'dir_errors' => $dirErrors, 'error' => null];
+    return ['removed' => $removed, 'total_files' => $totalFiles, 'total_size_bytes' => $totalSize, 'dir_errors' => $dirErrors, 'complete' => true, 'error' => null];
+}
+
+/**
+ * Result for a finalize that reached its time budget mid-way: durable progress
+ * has been committed, the run stays in the finalizing phase, and the next
+ * invocation resumes. This is normal progress, not an error.
+ *
+ * @return array{removed:int,total_files:int,total_size_bytes:int,dir_errors:int,complete:bool,error:null}
+ */
+function contentScanFinalizeIncomplete(int $removed, int $dirErrors): array
+{
+    return ['removed' => $removed, 'total_files' => 0, 'total_size_bytes' => 0, 'dir_errors' => $dirErrors, 'complete' => false, 'error' => null];
 }
 
 /**
@@ -887,13 +963,15 @@ function contentScanRunOnce(PDO $db, array $config): array
     }
 
     // 2. Finalizing phase (transitioned last invocation, or a prior finalize
-    //    was interrupted): run finalize and return.
+    //    was interrupted): resume finalize and return.
     if (($run['phase'] ?? 'scanning') === 'finalizing') {
         $fin = contentScanFinalize($db, $run, $config);
-        return contentScanBuildResult($db, $run, $config, $fin['error'] === null ? 'completed' : 'error', [
+        $status = $fin['error'] !== null ? 'error' : ($fin['complete'] ? 'completed' : 'finalizing');
+        return contentScanBuildResult($db, $run, $config, $status, [
             'stats' => ['files' => 0, 'added' => 0, 'updated' => 0, 'unchanged' => 0, 'removed' => $fin['removed']],
             'finalize' => $fin,
             'abandoned' => $abandoned,
+            'message' => ($fin['complete'] || $fin['error'] !== null) ? null : 'Finalizing (resumable); continuing next invocation.',
         ]);
     }
 
@@ -915,19 +993,22 @@ function contentScanRunOnce(PDO $db, array $config): array
         ]);
     }
 
-    // Worklist drained — transition to finalizing and finalize now if there is
-    // time; otherwise defer finalize to the next invocation.
+    // Worklist drained — transition to finalizing and run the (budgeted,
+    // resumable) finalize. If it does not finish within the budget it commits
+    // its completed sub-steps and the next invocation resumes.
     $db->prepare("UPDATE scan_runs SET phase = 'finalizing' WHERE id = ?")->execute([(int)$run['id']]);
     $run['phase'] = 'finalizing';
     $fin = contentScanFinalize($db, $run, $config);
     $stats['removed'] = $fin['removed'];
+    $status = $fin['error'] !== null ? 'error' : ($fin['complete'] ? 'completed' : 'finalizing');
 
-    return contentScanBuildResult($db, $run, $config, $fin['error'] === null ? 'completed' : 'error', [
+    return contentScanBuildResult($db, $run, $config, $status, [
         'stats' => $stats,
         'dirs_processed' => $work['dirs_processed'],
         'dirs_pending' => 0,
         'finalize' => $fin,
         'abandoned' => $abandoned,
+        'message' => ($fin['complete'] || $fin['error'] !== null) ? null : 'Finalizing (resumable); continuing next invocation.',
     ]);
 }
 
