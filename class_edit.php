@@ -175,7 +175,7 @@ include 'includes/header.php';
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h1 class="h4 mb-1"><?= htmlspecialchars($class['course_name']) ?></h1>
+                <h1 class="h4 mb-1"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/classes.md', 'About classes') ?></h1>
                 <small class="text-body-secondary">
                     Requested <?= htmlspecialchars($class['requested'] ?? 'N/A') ?>
                     by <?= htmlspecialchars($class['requested_by_name'] ?: $class['requested_by_idir'] ?: 'N/A') ?>
@@ -318,7 +318,7 @@ include 'includes/header.php';
             <!-- Venue -->
             <div class="col-md-4">
                 <fieldset>
-                    <legend class="h5">Venue</legend>
+                    <legend class="h5">Venue<?= docInfoIcon('docs/guides/venues.md', 'About venues') ?></legend>
                     <div class="p-3 bg-body-tertiary-subtle rounded">
                         <div class="mb-3">
                             <label for="VenueSelect" class="form-label">Select Venue</label>

@@ -958,7 +958,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!empty($pendingCourses)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span></h2>
+                    <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -1033,7 +1033,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!empty($pendingRequests)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span></h2>
+                    <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">

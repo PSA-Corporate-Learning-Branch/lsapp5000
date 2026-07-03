@@ -51,7 +51,7 @@ require_once __DIR__ . '/includes/header.php';
 <div class="container-fluid px-4 py-3">
     <div class="d-flex align-items-center justify-content-between mb-3">
         <div>
-            <h1 class="h3 mb-1">Import Verification</h1>
+            <h1 class="h3 mb-1">Import Verification<?= docInfoIcon('docs/guides/import-verification.md', 'About import verification') ?></h1>
             <p class="text-body-secondary mb-0">Verify that CSV/JSON source data was correctly imported into the database.</p>
         </div>
         <div>

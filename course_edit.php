@@ -331,7 +331,7 @@ include 'includes/header.php';
                     <div class="form-text small ms-4 mt-1">Publishes a public, access-code-gated version of this course at <code>/openaccess/</code>. <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/open-access.md') ?>" target="_blank" rel="noopener">Read the guide</a>.</div>
                 </div>
                 <div class="mb-3">
-                    <label for="completion_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Completion Model</label>
+                    <label for="completion_model" class="form-label small"><i class="bi bi-mortarboard" aria-hidden="true"></i> Completion Model</label><?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
                     <?php
                     $currentModel = $course['completion_model'] ?? 'undefined';
                     $modelOptions = $completionModels;
@@ -398,7 +398,7 @@ include 'includes/header.php';
                 <?php endif; ?>
                 <?php if (!empty($hostingPlatforms)) : ?>
                 <fieldset class="mb-3">
-                    <legend class="form-label small"><i class="bi bi-hdd-network" aria-hidden="true"></i> Hosting Platform</legend>
+                    <legend class="form-label small"><i class="bi bi-hdd-network" aria-hidden="true"></i> Hosting Platform<?= docInfoIcon('docs/guides/completion-models.md', 'About course classification') ?></legend>
                     <?php foreach ($hostingPlatforms as $hp) : ?>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="hosting_platform_<?= (int)$hp['id'] ?>"
@@ -412,7 +412,7 @@ include 'includes/header.php';
                 <?php endif; ?>
                 <?php if (!empty($courseTechnologies)) : ?>
                 <fieldset class="mb-3">
-                    <legend class="form-label small"><i class="bi bi-tools" aria-hidden="true"></i> Course Technologies</legend>
+                    <legend class="form-label small"><i class="bi bi-tools" aria-hidden="true"></i> Course Technologies<?= docInfoIcon('docs/guides/course-technologies.md', 'About course technologies') ?></legend>
                     <?php foreach ($courseTechnologies as $ct) : ?>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="course_technology_<?= (int)$ct['id'] ?>"
@@ -427,7 +427,7 @@ include 'includes/header.php';
                 </div>
 
                 <div class="bg-body-secondary rounded p-3 mb-3">
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">LearningHUB</h2>
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">LearningHUB<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
 
                 <div class="form-check mb-3">
                     <?php if ($hubManagedBySync) : ?>
@@ -491,7 +491,7 @@ include 'includes/header.php';
 
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <h1 class="mb-3"><?= $courseId ? 'Edit Course' : 'Add New Course' ?></h1>
+                            <h1 class="mb-3"><?= $courseId ? 'Edit Course' : 'Add New Course' ?><?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
                             <p class="text-body-secondary mb-0"><?= $courseId ? 'Update course information and settings' : 'Create a new course in the catalog' ?></p>
                         </div>
                     </div>

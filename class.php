@@ -346,7 +346,7 @@ include 'includes/header.php';
                 <?php if ($statusPanel !== null) : ?>
                 <div class="p-3 rounded border border-2 <?= $statusPanel['card'] ?> mb-3 shadow-sm" data-pf-anchor="class-status">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <h2 class="h6 text-uppercase mb-0">Class Status</h2>
+                        <h2 class="h6 text-uppercase mb-0">Class Status<?= docInfoIcon('docs/guides/classes.md', 'About class status') ?></h2>
                         <span class="badge <?= $statusPanel['badge'] ?>"><?= htmlspecialchars($classStatus) ?></span>
                     </div>
                     <p class="fw-semibold mb-1"><?= htmlspecialchars($statusPanel['headline']) ?></p>

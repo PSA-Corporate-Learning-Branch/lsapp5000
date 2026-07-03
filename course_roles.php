@@ -350,7 +350,7 @@ include 'includes/header.php';
             <!-- OVERVIEW: Summary of all roles                         -->
             <!-- ═══════════════════════════════════════════════════════ -->
 
-            <h1 class="mb-1">Course Team Roles</h1>
+            <h1 class="mb-1">Course Team Roles<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h1>
             <p class="text-body-secondary mb-4">Overview of roles assigned across the course catalog. Select a role to see who holds it.</p>
 
             <div class="row">

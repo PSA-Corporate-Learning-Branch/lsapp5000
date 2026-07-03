@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Help icons now preview instead of navigating away.** The small documentation
+  icons scattered through the UI are now a universal **?** ("get help") rather
+  than an **i**, and clicking one opens a short in-place popover explaining what
+  that thing is — with a clearly labelled "opens in a new tab" link to the full
+  guide — so you can get a quick answer without losing your place. The preview
+  text is drawn from the actual documentation. Help icons were also added to many
+  places that were missing one (admin edit/request forms, several sub-app pages,
+  and non-obvious in-page sections like completion models, course-site publishing,
+  access-request queues, and the daily digest), a handful of icons were
+  re-pointed at the more specific guide, and three short new guides were written
+  (course relationships, course technologies, import verification). With
+  JavaScript off, each icon still works as a plain link to its documentation page.
 - **Page feedback is easier to give, with guidance built in.** The feedback
   drawer now has a **Leave feedback** button that opens the note form directly —
   no need to drop a pin or select text first. By default the note is tied to the

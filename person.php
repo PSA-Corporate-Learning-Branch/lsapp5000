@@ -370,7 +370,7 @@ if (!empty($person['role'])) {
                 }
                 ?>
             <div data-pf-anchor="person-course-team-roles">
-            <h2 class="h6 mb-2">Course Team Roles</h2>
+            <h2 class="h6 mb-2">Course Team Roles<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h2>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <?php foreach ($roleGroups as $role => $roleCourses) :
                     $roleIcon = match ($role) {
@@ -570,7 +570,7 @@ if (!empty($person['role'])) {
                             <!-- Leave Widget -->
                             <div class="bg-body-tertiary rounded p-3 mt-3">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h2 class="h6 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Leave</h2>
+                                    <h2 class="h6 mb-0"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Leave<?= docInfoIcon('docs/guides/leave-calendar.md', 'About the Leave Calendar') ?></h2>
                                     <a href="<?= APP_BASE_PATH ?>/timeoff/" class="text-decoration-none small">Calendar</a>
                                 </div>
                                 <?php if ($isAwayToday) : ?>
@@ -939,7 +939,7 @@ if (!empty($person['role'])) {
                         <?php if (!empty($openChanges)) : ?>
                     <div class="card mb-3 border-warning-subtle">
                         <div class="card-header bg-warning-subtle">
-                            <h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)</h2>
+                            <h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Open Change Requests (<?= $openChangesCount ?>)<?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?></h2>
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">

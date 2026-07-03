@@ -168,6 +168,7 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
 </footer>
 
 <script>document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){new bootstrap.Tooltip(el)})</script>
+<script src="<?= $footerBase ?>/assets/js/doc-help.js?v=<?= @filemtime(__DIR__ . '/../assets/js/doc-help.js') ?: '0' ?>" defer></script>
 <?php if (function_exists('canViewPageFeedback') && canViewPageFeedback()) : ?>
 <?php require_once __DIR__ . '/page_feedback_service.php'; ?>
 <link rel="stylesheet" href="<?= $footerBase ?>/assets/css/page-feedback.css">
@@ -229,7 +230,7 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
         <div class="offcanvas-body d-flex flex-column gap-3">
-            <p class="text-body-secondary small mb-0">Spotted a bug or have an idea? Leave feedback about this page, or pin a note to the exact spot. Existing notes for this page are listed below.</p>
+            <p class="text-body-secondary small mb-0">Spotted a bug or have an idea? Leave feedback about this page, or pin a note to the exact spot. Existing notes for this page are listed below. <a href="<?= $footerBase ?>/documentation/github-doc.php?path=<?= urlencode('docs/guides/page-feedback.md') ?>" target="_blank" rel="noopener">Read the Page Feedback guide<i class="bi bi-box-arrow-up-right ms-1 small" aria-hidden="true"></i></a></p>
             <?php if (canCreatePageFeedback()) : ?>
             <div class="d-grid gap-2">
                 <button type="button" class="btn btn-primary" id="pageFeedbackLeave">

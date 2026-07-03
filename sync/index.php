@@ -402,7 +402,7 @@ include __DIR__ . '/../includes/header.php';
                             courses are all logged to a sync log file and recorded in the audit trail.
                         </dd>
 
-                        <dt>Stage 3: Publish JSON Feeds</dt>
+                        <dt>Stage 3: Publish JSON Feeds<?= docInfoIcon('docs/guides/data-sync.md', 'About data sync') ?></dt>
                         <dd class="text-body-secondary">
                             Three JSON files are generated for the LearningHUB website: a course catalog feed with full metadata
                             (description, delivery method, keywords, topic, audience, registration links, development partners),

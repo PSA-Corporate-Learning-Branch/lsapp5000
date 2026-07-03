@@ -426,7 +426,7 @@ $sectionCounts = [
                             <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                         </button>
                         <div>
-                            <h1 class="mb-2"><i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Catalog Manager</h1>
+                            <h1 class="mb-2"><i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Catalog Manager<?= docInfoIcon('docs/guides/curriculum-manager.md', 'About the Catalog Manager') ?></h1>
                             <p class="text-body-secondary mb-0"><?= $h($sections[$activeSection]['description']) ?></p>
                         </div>
                     </div>

@@ -556,7 +556,7 @@ include __DIR__ . '/../includes/header.php';
                         <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                     </button>
                     <div>
-                    <h1 class="h3 mb-1">Page Feedback</h1>
+                    <h1 class="h3 mb-1">Page Feedback<?= docInfoIcon('docs/guides/page-feedback.md', 'About page feedback') ?></h1>
                     <p class="text-body-secondary mb-0">
                         <?php if ($view === 'kanban') : ?>
                         Drag a card to move it, or use the card's menu. Archived threads

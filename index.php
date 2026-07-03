@@ -1138,7 +1138,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
             <?php if ($srTotal > 0) : ?>
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Service Requests <span class="text-body-secondary small fw-normal">(<?= number_format($srTotal) ?>)</span><?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?></h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i> Service Requests <span class="text-body-secondary small fw-normal">(<?= number_format($srTotal) ?>)</span><?= docInfoIcon('docs/guides/analytics-and-reports.md', 'About analytics and reports') ?></h2>
                 </div>
                 <div class="card-body">
                     <?php renderLineChart($srMonths, $srValues, $srNiceMax, $srTotal, 'service requests', 'requests'); ?>
@@ -1164,7 +1164,7 @@ foreach ($dashboardRoles as $roleName => $roleMeta) {
         <div class="col-lg-6">
             <div class="card">
                 <div class="card-header">
-                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> Top Contributors <span class="text-body-secondary small fw-normal">(all time)</span><?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h2>
+                    <h2 class="h6 mb-0"><i class="bi bi-github me-1" aria-hidden="true"></i> Top Contributors <span class="text-body-secondary small fw-normal">(all time)</span><?= docInfoIcon('docs/guides/analytics-and-reports.md', 'About analytics and reports') ?></h2>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">

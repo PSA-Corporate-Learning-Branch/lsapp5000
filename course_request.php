@@ -524,7 +524,7 @@ include 'includes/header.php';
 
                         <?php $selectedModel = (string)($draft['completion_model'] ?? ''); ?>
                         <fieldset class="mb-4">
-                            <legend class="form-label h6">Completion Model <span class="text-danger">*</span></legend>
+                            <legend class="form-label h6">Completion Model <span class="text-danger">*</span><?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?></legend>
                             <p class="text-body-secondary small">Choose how this course is delivered. The model drives its delivery behaviour and, later, what starter content its repository gets. You can change it anytime.</p>
                             <div class="row g-3">
                                 <?php foreach ($completionModels as $cm) : ?>
@@ -683,7 +683,7 @@ include 'includes/header.php';
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label for="repository_url" class="form-label"><i class="bi bi-github me-1" aria-hidden="true"></i>GitHub Repository</label>
+                            <label for="repository_url" class="form-label"><i class="bi bi-github me-1" aria-hidden="true"></i>GitHub Repository</label><?= docInfoIcon('docs/guides/course-repo-scaffolding.md', 'About course repo scaffolding') ?>
                             <input type="url" class="form-control" id="repository_url" name="repository_url" value="<?= htmlspecialchars($draft['repository_url'] ?? '') ?>" placeholder="https://github.com/org/repo">
                             <div class="form-text">Leave blank to have one created automatically when you submit (for completion models with a starter template).</div>
                         </div>

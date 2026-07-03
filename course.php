@@ -730,7 +730,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <!-- Scheduling -->
             <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling</h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling<?= docInfoIcon('docs/guides/class-scheduling.md', 'About class scheduling') ?></h2>
             <div class="p-2 bg-body-secondary rounded small" data-pf-anchor="course-scheduling">
                 <?php if ($course['class_days']) : ?>
                     <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['class_days']) ?> day(s)</span></div>
@@ -1066,7 +1066,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <!-- Publishing: hosting / repo / content folder / LearningHUB / Open Access -->
             <?php $showPublishing = !empty($courseHostingPlatforms) || !empty($course['repository_url']) || !empty($course['legacy_content_folder']) || isAdmin(); ?>
             <?php if ($showPublishing) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Publishing</h2>
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Publishing<?= docInfoIcon('docs/guides/course-repo-publishing.md', 'About course repo publishing') ?></h2>
             <div class="card mb-3" data-pf-anchor="course-publishing">
                 <div class="list-group list-group-flush">
 
@@ -1198,7 +1198,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="convert_to_repo">
                                 <div class="mb-2">
-                                    <label for="repo_name" class="form-label mb-1">Repository name</label>
+                                    <label for="repo_name" class="form-label mb-1">Repository name</label><?= docInfoIcon('docs/guides/course-repo-scaffolding.md', 'About course repo scaffolding') ?>
                                     <input type="text" class="form-control form-control-sm" id="repo_name" name="repo_name"
                                            value="<?= htmlspecialchars($suggestedRepo) ?>"
                                            pattern="[A-Za-z0-9._-]+" required
@@ -1419,7 +1419,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             }
             ?>
             <div id="course-related-section" data-pf-anchor="course-related">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Related Courses
+            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Related Courses<?= docInfoIcon('docs/guides/course-relationships.md', 'About course relationships') ?>
                 <?php if (count($relatedCourses) > 0) : ?>
                     <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($relatedCourses) ?></span>
                 <?php endif; ?>
@@ -1625,7 +1625,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 ?>
                 <span class="badge bg-<?= $statusBg ?>-subtle text-<?= $statusBg ?>-emphasis"><?= htmlspecialchars($course['status'] ?? 'Unknown') ?></span>
             </div>
-            <h1 class="h4 mb-2"><?= htmlspecialchars($course['course_name']) ?></h1>
+            <h1 class="h4 mb-2"><?= htmlspecialchars($course['course_name']) ?><?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
             <?php if ($course['course_short'] && $course['course_short'] !== $course['course_name']) : ?>
                 <p class="text-body-secondary mb-2"><?= htmlspecialchars($course['course_short']) ?></p>
             <?php endif; ?>
@@ -2462,7 +2462,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
             <?php if ($mainTab === 'reviews') : ?>
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 mb-0">Resource Reviews</h2>
+                <h2 class="h5 mb-0">Resource Reviews<?= docInfoIcon('docs/guides/resource-reviews.md', 'About Resource Reviews') ?></h2>
                 <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Review
                 </a>

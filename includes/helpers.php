@@ -97,21 +97,76 @@ function csvSafeRow(array $row): array
 }
 
 /**
- * Render a small info-icon link to an in-app documentation page.
+ * Render a small "get help" (?) icon next to a UI element that, on click, shows
+ * an in-place preview of what the thing is, with a link to the full docs.
  *
  * $docPath is a path under the docs/ tree, e.g. "docs/guides/open-access.md".
- * The link opens the documentation viewer in a new tab so users don't lose their place.
+ *
+ * Uses the native HTML Popover API — no JavaScript and no Bootstrap needed. The
+ * trigger is a <button popovertarget>; the platform handles opening, Escape and
+ * click-away dismissal, one-open-at-a-time, and (with CSS anchor positioning)
+ * placing the preview beside the icon. The preview is a phrasing-level <span> so
+ * it is valid inside headings, labels, legends and summaries.
+ *
+ * Progressive enhancement: this works with the Popover API alone (JavaScript can
+ * be off entirely). On the rare browser without Popover API support,
+ * assets/js/doc-help.js turns the button back into a plain link to the
+ * documentation page using data-doc-help-url. If no blurb is registered for
+ * $docPath, the icon renders as a plain link to the docs.
  */
-function docInfoIcon(string $docPath, string $label = 'View documentation'): string
+function docInfoIcon(string $docPath, string $label = 'Get help'): string
 {
+    static $seq = 0;
+    // Per-request random token so ids stay unique even when an htmx partial (a
+    // separate request, with its own counter) is swapped into a page that
+    // already has help icons — otherwise popovertarget/getElementById collide.
+    static $token = null;
+    if ($token === null) {
+        $token = bin2hex(random_bytes(3));
+    }
+
     $base = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
     $url = $base . '/documentation/github-doc.php?path=' . urlencode($docPath);
+    $urlEsc = htmlspecialchars($url, ENT_QUOTES);
     $labelEsc = htmlspecialchars($label, ENT_QUOTES);
-    return '<a href="' . $url . '" target="_blank" rel="noopener"'
-        . ' class="doc-info-icon text-body-secondary text-decoration-none ms-1 align-middle"'
+
+    $entry = function_exists('docHelpEntry') ? docHelpEntry($docPath) : null;
+
+    // No preview available: fall back to a plain link to the documentation page.
+    if ($entry === null) {
+        return '<a href="' . $urlEsc . '" target="_blank" rel="noopener"'
+            . ' class="doc-info-icon text-body-secondary text-decoration-none ms-1 align-middle"'
+            . ' title="' . $labelEsc . '" aria-label="' . $labelEsc . '">'
+            . '<i class="bi bi-question-circle" aria-hidden="true"></i>'
+            . '</a>';
+    }
+
+    $seq++;
+    $id = 'doc-help-' . $token . '-' . $seq;
+    $titleEsc = htmlspecialchars($entry['title'], ENT_QUOTES);
+    $blurbEsc = htmlspecialchars($entry['blurb'], ENT_QUOTES);
+
+    // Trigger. type="button" so it never submits a surrounding form;
+    // data-doc-help-url is the no-Popover-API fallback used by doc-help.js, which
+    // also positions the preview beside this button (see doc-help.js).
+    $button = '<button type="button" popovertarget="' . $id . '"'
+        . ' class="doc-info-icon text-body-secondary ms-1 align-middle"'
+        . ' data-doc-help-url="' . $urlEsc . '"'
         . ' title="' . $labelEsc . '" aria-label="' . $labelEsc . '">'
-        . '<i class="bi bi-info-circle" aria-hidden="true"></i>'
-        . '</a>';
+        . '<i class="bi bi-question-circle" aria-hidden="true"></i>'
+        . '</button>';
+
+    // Preview: phrasing-content only so the element is valid wherever the icon
+    // is placed. Shown in the top layer, so it is never clipped by overflow.
+    $popover = '<span popover id="' . $id . '" class="doc-help-pop">'
+        . '<span class="doc-help-pop__title">' . $titleEsc . '</span>'
+        . '<span class="doc-help-pop__text">' . $blurbEsc . '</span>'
+        . '<a class="doc-help-pop__more" href="' . $urlEsc . '" target="_blank" rel="noopener">'
+        . '<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Read the full guide'
+        . '<span class="doc-help-pop__newtab">Opens in a new tab</span></a>'
+        . '</span>';
+
+    return $button . $popover;
 }
 
 /**
