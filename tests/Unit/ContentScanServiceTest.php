@@ -624,4 +624,73 @@ class ContentScanServiceTest extends TestCase
         $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE name = 'b.txt'")->fetchColumn());
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE directory LIKE '%/link%'")->fetchColumn());
     }
+
+    // ----- Finalize: per-source, collision-proof, resumable (prod wedge fix) -----
+
+    public function testFinalizeCollapsesNullAndEmptyExtensionsWithoutPrimaryKeyCollision(): void
+    {
+        // Legacy CSV-imported rows can carry a NULL extension; the live scanner
+        // writes ''. The summary rebuild maps BOTH to '(none)', so a naive
+        // GROUP BY on the raw extension emits two '(none)' rows and violates the
+        // summary_by_extension (source, extension) primary key — aborting finalize
+        // and wedging the run. They must collapse into a single '(none)' row.
+        $this->db->exec("INSERT INTO files (full_path, directory, name, extension, size_bytes, source, last_scanned_at, first_seen_at) VALUES
+            ('/r/legacy', '/r', 'legacy', NULL, 10, 'learning', '2026-06-30 02:00:00', '2026-06-30 02:00:00'),
+            ('/r/noext',  '/r', 'noext',  '',   20, 'learning', '2026-06-30 02:00:00', '2026-06-30 02:00:00')");
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', 'running', 'finalizing', 'learning', 'incremental')");
+        $runId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO scan_dirs (run_id, source, directory, done, error) VALUES (?, 'learning', '/r', 1, NULL)")
+                 ->execute([$runId]);
+
+        $run = $this->db->query("SELECT * FROM scan_runs WHERE id = $runId")->fetch();
+        $res = contentScanFinalize($this->db, $run, contentScanNormalizeConfig($this->config()));
+
+        $this->assertNull($res['error'], 'finalize must not throw on NULL + empty extension');
+        $this->assertTrue($res['complete']);
+        $row = $this->db->query("SELECT file_count, total_size_bytes FROM summary_by_extension WHERE source='learning' AND extension='(none)'")->fetch();
+        $this->assertSame(2, (int)$row['file_count']);
+        $this->assertSame(30, (int)$row['total_size_bytes']);
+    }
+
+    public function testFinalizeRebuildIsScopedToScannedSourceLeavingOtherSourcesIntact(): void
+    {
+        // A public summary row with NO backing public files. A GLOBAL rebuild
+        // (DELETE with no WHERE, then INSERT ... GROUP BY source over all files)
+        // would drop it — nothing regenerates it. A per-source learning rebuild
+        // must leave other sources' summary rows untouched.
+        $this->db->exec("INSERT INTO summary_by_extension (source, extension, file_count, total_size_bytes)
+            VALUES ('public', '.pdf', 42, 4200)");
+        $this->makeFile('a.txt');
+
+        $res = contentScanRunOnce($this->db, $this->config()); // source=learning
+        $this->assertSame('completed', $res['action']);
+
+        $this->assertSame(42, (int)$this->db->query("SELECT file_count FROM summary_by_extension WHERE source='public' AND extension='.pdf'")->fetchColumn());
+        $this->assertGreaterThan(0, (int)$this->db->query("SELECT COUNT(*) FROM summary_by_extension WHERE source='learning'")->fetchColumn());
+    }
+
+    public function testFinalizeResumeSkipsAlreadyCommittedOrphanStep(): void
+    {
+        // a.txt present (stamped this run); b.txt would be a removable orphan.
+        $this->db->exec("INSERT INTO files (full_path, directory, name, size_bytes, source, last_scanned_at, first_seen_at) VALUES
+            ('/r/a.txt', '/r', 'a.txt', 1, 'learning', '2026-06-30 02:00:00', '2026-06-30 01:00:00'),
+            ('/r/b.txt', '/r', 'b.txt', 1, 'learning', '2026-06-30 01:00:00', '2026-06-30 01:00:00')");
+        // A finalizing run that already committed its orphan step (finalize_step=1)
+        // and recorded a removed count. A resume must NOT re-run orphan removal.
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type, finalize_step, files_removed)
+            VALUES ('2026-06-30 02:00:00', 'running', 'finalizing', 'learning', 'incremental', 1, 7)");
+        $runId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO scan_dirs (run_id, source, directory, done, error) VALUES (?, 'learning', '/r', 1, NULL)")
+                 ->execute([$runId]);
+
+        $run = $this->db->query("SELECT * FROM scan_runs WHERE id = $runId")->fetch();
+        $res = contentScanFinalize($this->db, $run, contentScanNormalizeConfig($this->config()));
+
+        $this->assertTrue($res['complete']);
+        // Orphan step skipped: b.txt survives and the recorded removed count is preserved.
+        $this->assertSame(2, $this->fileCount());
+        $this->assertSame(7, (int)$this->db->query("SELECT files_removed FROM scan_runs WHERE id = $runId")->fetchColumn());
+        $this->assertSame('completed', $this->db->query("SELECT status FROM scan_runs WHERE id = $runId")->fetchColumn());
+    }
 }
