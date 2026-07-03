@@ -109,11 +109,16 @@ class ContentScanServiceTest extends TestCase
             )");
         }
 
+        // Mirror production's deletion_queue: file_id has a foreign key to
+        // files(id) (see migrate_learning_inventory_deletion_queue.php), which
+        // orphan removal must respect.
         $this->db->exec("CREATE TABLE deletion_queue (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_id INTEGER NOT NULL,
             original_path TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'pending',
-            source TEXT
+            source TEXT,
+            FOREIGN KEY (file_id) REFERENCES files(id)
         )");
     }
 
@@ -323,7 +328,7 @@ class ContentScanServiceTest extends TestCase
     {
         $this->makeFile('a.txt');
         $trashPath = $this->makeFile('trash-me.txt');
-        $this->db->prepare("INSERT INTO deletion_queue (original_path, status, source) VALUES (?, 'approved', 'learning')")
+        $this->db->prepare("INSERT INTO deletion_queue (file_id, original_path, status, source) VALUES (0, ?, 'approved', 'learning')")
                  ->execute([$trashPath]);
 
         contentScanRunOnce($this->db, $this->config());
@@ -692,5 +697,69 @@ class ContentScanServiceTest extends TestCase
         $this->assertSame(2, $this->fileCount());
         $this->assertSame(7, (int)$this->db->query("SELECT files_removed FROM scan_runs WHERE id = $runId")->fetchColumn());
         $this->assertSame('completed', $this->db->query("SELECT status FROM scan_runs WHERE id = $runId")->fetchColumn());
+    }
+
+    public function testPerDirectoryPreloadUsesCompositeIndexNotSourceScan(): void
+    {
+        // Regression guard: the per-directory preload (WHERE directory = ? AND
+        // source = ?) runs once per directory (~11k times in prod). With only a
+        // low-cardinality source index present, the planner picks it and rescans
+        // the whole source on every directory — the ~70x scan slowdown. The
+        // (directory, source) composite index added by contentScanEnsureSchema
+        // must be chosen instead, resolving both equality predicates.
+        $this->db->exec("CREATE INDEX IF NOT EXISTS idx_files_source ON files(source)");
+        contentScanEnsureSchema($this->db); // ensures idx_files_directory_source
+
+        // Seed enough rows across many directories for a realistic plan.
+        $this->db->beginTransaction();
+        $ins = $this->db->prepare("INSERT INTO files (full_path, directory, name, source, size_bytes, modified_at, last_scanned_at, first_seen_at)
+            VALUES (?, ?, ?, 'learning', 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        for ($d = 0; $d < 200; $d++) {
+            for ($f = 0; $f < 10; $f++) {
+                $ins->execute(["/L/d$d/f$f", "/L/d$d", "f$f"]);
+            }
+        }
+        $this->db->commit();
+
+        $plan = '';
+        foreach ($this->db->query("EXPLAIN QUERY PLAN SELECT full_path, modified_at, size_bytes FROM files WHERE directory = '/L/d100' AND source = 'learning'") as $r) {
+            $plan .= $r['detail'] . "\n";
+        }
+
+        $this->assertStringContainsString('idx_files_directory_source', $plan, "preload must use the (directory, source) index; plan was: $plan");
+        // Must NOT fall back to scanning via the source-only index.
+        $this->assertStringNotContainsString('USING INDEX idx_files_source ', $plan, "preload must not scan the whole source; plan was: $plan");
+    }
+
+    public function testFinalizeOrphanRemovalDoesNotViolateDeletionQueueForeignKey(): void
+    {
+        // Reproduce production: deletion_queue.file_id has a FK to files(id) (see
+        // the base schema) and foreign_keys enforcement is ON (secondary_db.php
+        // enables it in prod). A file flagged then rejected keeps its
+        // deletion_queue row but has queue_status = NULL; if it later vanishes from
+        // disk it becomes an orphan. Orphan removal must not blow up on the FK.
+        $this->db->exec('PRAGMA foreign_keys = ON');
+
+        // 501 = orphan still referenced by a (rejected) deletion_queue row -> must be kept.
+        // 502 = a plain orphan with no queue reference -> must be removed.
+        $this->db->exec("INSERT INTO files (id, full_path, directory, name, size_bytes, source, last_scanned_at, first_seen_at, queue_status) VALUES
+            (501, '/r/ghost.txt',  '/r', 'ghost.txt',  1, 'learning', '2026-06-30 01:00:00', '2026-06-30 01:00:00', NULL),
+            (502, '/r/plain.txt',  '/r', 'plain.txt',  1, 'learning', '2026-06-30 01:00:00', '2026-06-30 01:00:00', NULL)");
+        $this->db->exec("INSERT INTO deletion_queue (file_id, original_path, status, source) VALUES (501, '/r/ghost.txt', 'rejected', 'learning')");
+
+        $this->db->exec("INSERT INTO scan_runs (started_at, status, phase, source, scan_type)
+            VALUES ('2026-06-30 02:00:00', 'running', 'finalizing', 'learning', 'incremental')");
+        $runId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO scan_dirs (run_id, source, directory, done, error) VALUES (?, 'learning', '/r', 1, NULL)")->execute([$runId]);
+
+        $run = $this->db->query("SELECT * FROM scan_runs WHERE id = $runId")->fetch();
+        $res = contentScanFinalize($this->db, $run, contentScanNormalizeConfig($this->config()));
+
+        $this->assertNull($res['error'], 'finalize must not fail on the deletion_queue foreign key');
+        $this->assertTrue($res['complete']);
+        // The queue-referenced orphan is preserved; the plain orphan is removed.
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE id = 501")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM files WHERE id = 502")->fetchColumn());
+        $this->assertSame(1, $res['removed']);
     }
 }
