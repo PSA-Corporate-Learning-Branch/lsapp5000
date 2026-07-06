@@ -164,14 +164,20 @@ class CurriculumDashboardServiceTest extends TestCase
             $cov[$row['key']] = $row;
         }
 
-        // All seven dimensions, in display order; optional flags on the context ones.
+        // All eight dimensions, in display order; optional flags on the context ones.
         $this->assertSame(
-            ['topic', 'audience', 'delivery', 'platform', 'completion', 'hosting', 'technology'],
+            ['topic', 'audience', 'delivery', 'platform', 'completion', 'outcomes', 'hosting', 'technology'],
             array_keys($cov)
         );
         $this->assertFalse($cov['completion']['optional']);
+        $this->assertFalse($cov['outcomes']['optional']);
         $this->assertTrue($cov['hosting']['optional']);
         $this->assertTrue($cov['technology']['optional']);
+
+        // Drill-down link targets: outcomes are managed on the course page (the
+        // create-on-add picker), everything else on the edit form.
+        $this->assertSame('course', $cov['outcomes']['url']);
+        $this->assertSame('edit', $cov['topic']['url']);
 
         // Core dimensions over 4 active courses (GOOD1, GAP1, GAP2, EXT1).
         $this->assertSame(4, $cov['topic']['applicable']); // core => every active course
@@ -180,6 +186,8 @@ class CurriculumDashboardServiceTest extends TestCase
         $this->assertSame(1, $cov['delivery']['missing']); // GAP2
         $this->assertSame(1, $cov['platform']['missing']); // GAP1
         $this->assertSame(4, $cov['completion']['missing']); // all default to 'undefined'
+        $this->assertSame(4, $cov['outcomes']['applicable']);
+        $this->assertSame(4, $cov['outcomes']['missing']); // none seeded with outcomes
 
         // Optional dimensions only count non-classroom courses (GOOD1, GAP1, EXT1 are
         // delivery 1 = blended; GAP2 has no delivery method so it's excluded).
@@ -198,6 +206,29 @@ class CurriculumDashboardServiceTest extends TestCase
         // Inactive courses are excluded; an unknown term returns [].
         $this->assertNotContains('OLD1', array_column(cmCoursesMissingTaxonomyTerm($this->db, 'completion'), 'course_id'));
         $this->assertSame([], cmCoursesMissingTaxonomyTerm($this->db, 'not-a-dimension'));
+    }
+
+    public function testLearningOutcomesDimension(): void
+    {
+        // Every active course starts without outcomes; attaching one clears the gap.
+        $missing = array_column(cmCoursesMissingTaxonomyTerm($this->db, 'outcomes', 500), 'course_id');
+        $this->assertContains('GOOD1', $missing);
+        $this->assertContains('GAP1', $missing);
+        $this->assertNotContains('OLD1', $missing, 'inactive courses are excluded');
+
+        $this->db->exec("INSERT INTO learning_outcomes (id, name, slug) VALUES (1, 'Be privacy aware', 'be-privacy-aware')");
+        $this->db->exec("INSERT INTO courses_learning_outcomes (course_id, learning_outcome_id, display_order) VALUES ('GOOD1', 1, 10)");
+
+        $missing = array_column(cmCoursesMissingTaxonomyTerm($this->db, 'outcomes', 500), 'course_id');
+        $this->assertNotContains('GOOD1', $missing);
+        $this->assertContains('GAP1', $missing);
+
+        $cov = [];
+        foreach (cmTaxonomyCoverage($this->db) as $row) {
+            $cov[$row['key']] = $row;
+        }
+        $this->assertSame(3, $cov['outcomes']['missing']);
+        $this->assertSame(4, $cov['outcomes']['applicable']);
     }
 
     public function testOptionalTaxonomyTermsRespectExpectedRules(): void

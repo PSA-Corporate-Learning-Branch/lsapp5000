@@ -65,6 +65,7 @@ $gapTab             = 'taxonomy';
 $taxCoverage        = [];
 $selectedTax        = null;
 $selectedTaxLabel   = null;
+$selectedTaxUrl     = 'edit';
 $taxDrillCourses    = [];
 $selectedOther      = 'steward';
 $otherGapCourses    = [];
@@ -120,6 +121,7 @@ switch ($activeSection) {
                 foreach ($taxCoverage as $dim) {
                     if ($dim['key'] === $selectedTax) {
                         $selectedTaxLabel = $dim['label'];
+                        $selectedTaxUrl = $dim['url'];
                         break;
                     }
                 }
@@ -197,7 +199,10 @@ $progressColor = fn (string $p): string => match ($p) {
 // right-hand course list. Wrapped in #taxonomy-content so an htmx drill-down can
 // swap the whole block (keeping the selected item highlighted) in place. Shared by
 // the full page and the htmx fragment so the two render identically.
-$renderTaxonomyContent = function () use ($taxCoverage, $selectedTax, $selectedTaxLabel, $taxDrillCourses, $h, $editUrl): void {
+$renderTaxonomyContent = function () use ($taxCoverage, $selectedTax, $selectedTaxLabel, $selectedTaxUrl, $taxDrillCourses, $h, $editUrl, $courseUrl): void {
+    // Learning outcomes are fixed on the course page (create-on-add picker);
+    // every other term on the edit form.
+    $drillUrl = $selectedTaxUrl === 'course' ? $courseUrl : $editUrl;
     ?>
     <div id="taxonomy-content" class="row g-4 mb-5">
 
@@ -254,7 +259,7 @@ $renderTaxonomyContent = function () use ($taxCoverage, $selectedTax, $selectedT
                     <?php else : ?>
                     <div class="list-group list-group-flush">
                         <?php foreach ($taxDrillCourses as $c) : ?>
-                        <a href="<?= $h($editUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 text-truncate"><?= $h($c['course_name'] ?: $c['course_id']) ?></a>
+                        <a href="<?= $h($drillUrl($c['course_id'])) ?>" class="list-group-item list-group-item-action px-0 text-truncate"><?= $h($c['course_name'] ?: $c['course_id']) ?></a>
                         <?php endforeach; ?>
                         <?php if (count($taxDrillCourses) >= 200) : ?>
                         <div class="list-group-item px-0 small text-body-secondary border-0">Showing the first 200 &mdash; fix these and refresh for more.</div>

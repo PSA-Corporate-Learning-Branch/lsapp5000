@@ -12,13 +12,17 @@ The overview shows counts for active courses, pending reviews, missing taxonomy,
 
 Use this section to find active courses that are:
 
-- missing a topic, audience, delivery method, or platform
+- missing a topic, audience, delivery method, registration platform, or completion model
+- missing learning outcomes
+- missing a hosting platform or course technology (non-classroom courses only)
 - missing a Course Steward
 - missing a GitHub repository
 - missing a description
 - overdue for review because they have not been edited in 12 months
 
 Course Steward coverage is limited to active courses owned by **PSA Corporate Learning Branch**. Other catalog checks cover all active courses.
+
+Taxonomy drill-down links open the course edit form, except learning outcomes, which open the course page — outcomes are added there with the outcome picker.
 
 ### Requests and reviews
 

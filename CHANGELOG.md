@@ -13,6 +13,19 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Learning Outcomes on courses.** Courses now carry a shared list of learning
+  outcomes ("what you'll be able to do after this course"), shown as a panel on
+  the course page. Admins add outcomes right there with a searchable picker —
+  typing an outcome that doesn't exist yet creates it on the spot and makes it
+  available to every other course, no separate taxonomy step needed. Outcomes
+  keep their pedagogical order per course, and the shared list is manageable
+  (rename, describe, merge-by-hand, delete-when-unused) from a new **Learning
+  Outcomes** tab on the Taxonomy admin page. Seeded from the corporate course
+  objectives inventory (`tools/import_course_objectives.php`), which matched
+  27 of its 32 rows to existing courses by item code (76 distinct outcomes,
+  97 attachments).
+
 ### Fixed
 - **Course requests without a partner no longer fail to submit.** Submitting the
   New Course Request wizard for any course that isn't tied to a LearningHUB
