@@ -4,15 +4,15 @@ Use this guide to find LSApp features, understand access levels, and open the ri
 
 ## What LSApp Covers
 
-- courses, completion models, repositories, and publishing
-- curriculum health, course requests, changes, and resource reviews
-- classes, venues, scheduling, and calendar feeds
-- people, teams, functions, partners, and leave
-- ELM/PeopleSoft and LearningHUB synchronization
-- email notifications, daily digests, and newsletters
-- surveys, saved queries, search, and analytics
-- content inventory, documentation, and page feedback
-- settings, scheduled tasks, backups, audit logs, and API access
+- courses, completion models, repositories, and publishing.
+- curriculum health, course requests, changes, and resource reviews.
+- classes, venues, scheduling, and calendar feeds.
+- people, teams, functions, partners, and leave.
+- ELM/PeopleSoft and LearningHUB synchronization.
+- email notifications, daily digests, and newsletters.
+- surveys, saved queries, search, and analytics.
+- content inventory, documentation, and page feedback.
+- settings, scheduled tasks, backups, audit logs, and API access.
 
 ## Access Levels
 
