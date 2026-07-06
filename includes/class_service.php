@@ -8,6 +8,10 @@
  * ['message' => string, 'type' => string].
  */
 
+// resolvePersonId() etc. — normally auto-loaded via config.php, but declared
+// here too so direct includers (CLI tools, seed scripts, tests) work standalone.
+require_once __DIR__ . '/people_picker_service.php';
+
 /**
  * Replace the set of facilitators on a class.
  *
