@@ -308,9 +308,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':course_short' => $draft['course_short'],
                     ':course_description' => $draft['course_description'] ?? '',
                     ':course_abstract' => $draft['course_abstract'] ?? '',
-                    ':topic_id' => $draft['topic_id'] ?? null,
-                    ':audience_id' => $draft['audience_id'] ?? null,
-                    ':delivery_method_id' => $draft['delivery_method_id'] ?? null,
+                    // FK id fields: an unselected dropdown submits '' (not null),
+                    // and '' ?? null stays '' — which the topic/audience/delivery/
+                    // partner FKs reject as an orphan. Use ?: to coerce blanks to
+                    // NULL (matches course_edit_service.php).
+                    ':topic_id' => $draft['topic_id'] ?: null,
+                    ':audience_id' => $draft['audience_id'] ?: null,
+                    ':delivery_method_id' => $draft['delivery_method_id'] ?: null,
                     ':prerequisites' => null,
                     ':keywords' => $draft['keywords'] ?? null,
                     ':requested_by' => $currentUserIdir,
@@ -322,7 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':course_notes' => $draft['notes'] ?? null,
                     ':platform' => $platformName ?: null,
                     ':registration_link' => ($draft['registration_link'] ?? '') ?: null,
-                    ':partner_id' => $draft['partner_id'] ?? null,
+                    ':partner_id' => $draft['partner_id'] ?: null,
                     ':effective_date' => $draft['effective_date'] ?: null,
                     ':repository_url' => $draft['repository_url'] ?: null,
                     ':content_folder' => ($draft['content_folder'] ?? '') ?: null,
