@@ -127,4 +127,29 @@ class CourseRequestClassificationStepTest extends TestCase
         $this->assertPageRenders($simple);
         $this->assertStringNotContainsString('>No registration</option>', $simple['body']);
     }
+
+    /** With no partner in the draft, the field defaults to PSA Corporate Learning Branch. */
+    public function testClassificationStepDefaultsPartnerToClb(): void
+    {
+        $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (59, 'PSA Corporate Learning Branch', 'psa-corporate-learning-branch', 'active')");
+        $response = $this->renderStep2();
+        $this->assertPageRenders($response);
+        $this->assertMatchesRegularExpression(
+            '/<option value="59"[^>]*\bselected\b[^>]*>\s*PSA Corporate Learning Branch/',
+            $response['body']
+        );
+        // The field is required.
+        $this->assertMatchesRegularExpression('/<select[^>]*id="partner_id"[^>]*\brequired\b/', $response['body']);
+    }
+
+    /** A partner already chosen in the draft wins over the CLB default. */
+    public function testClassificationStepKeepsChosenPartnerOverDefault(): void
+    {
+        $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (59, 'PSA Corporate Learning Branch', 'psa-corporate-learning-branch', 'active')");
+        $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (6, 'Workplace Health and Safety', 'workplace-health-and-safety', 'active')");
+        $response = $this->renderStep2(['partner_id' => '6']);
+        $this->assertPageRenders($response);
+        $this->assertMatchesRegularExpression('/<option value="6"[^>]*\bselected\b/', $response['body']);
+        $this->assertDoesNotMatchRegularExpression('/<option value="59"[^>]*\bselected\b/', $response['body']);
+    }
 }

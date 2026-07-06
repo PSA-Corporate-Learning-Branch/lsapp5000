@@ -63,6 +63,17 @@ $audiences = $db->query("SELECT * FROM audiences ORDER BY display_order, name")-
 $deliveryMethods = $db->query("SELECT * FROM delivery_methods ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
 $platforms = $db->query("SELECT * FROM platforms ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $partners = $db->query("SELECT * FROM partners ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+// The Learning Partner is required; new requests default to the Corporate
+// Learning Branch (its own partner row) — the common owner, and the value the
+// scheduling sub-app expects for internal courses. Resolved by slug so it is
+// not tied to a hardcoded id.
+$defaultPartnerId = '';
+foreach ($partners as $p) {
+    if (($p['slug'] ?? '') === 'psa-corporate-learning-branch') {
+        $defaultPartnerId = (string) $p['id'];
+        break;
+    }
+}
 $completionModels = listCompletionModels($db, true);
 $hostingPlatforms = listHostingPlatforms($db, true);
 $courseTechnologies = listCourseTechnologies($db, true);
@@ -212,6 +223,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if (empty($draft['topic_id']) || empty($draft['audience_id']) || empty($draft['delivery_method_id'])) {
                 $errors[] = 'Topic, audience, and delivery method are required.';
+            }
+            if (empty($draft['partner_id'])) {
+                $errors[] = 'Learning Partner is required.';
             }
             // "No registration" is reserved for Resource / Public content.
             if ($draft['platform_id'] === 'no-registration' && $model !== 'resource') {
@@ -491,14 +505,16 @@ include 'includes/header.php';
                                 </select>
                             </div>
                         </div>
+                        <?php $selectedPartnerId = (string)(($draft['partner_id'] ?? '') !== '' ? $draft['partner_id'] : $defaultPartnerId); ?>
                         <div class="mb-3">
-                            <label for="partner_id" class="form-label">Learning Partner</label>
-                            <select class="form-select" id="partner_id" name="partner_id">
-                                <option value="">Select partner...</option>
+                            <label for="partner_id" class="form-label">Learning Partner <span class="text-danger">*</span></label>
+                            <select class="form-select" id="partner_id" name="partner_id" required>
+                                <option value="" disabled <?= $selectedPartnerId === '' ? 'selected' : '' ?>>Select partner...</option>
                                 <?php foreach ($partners as $p) : ?>
-                                <option value="<?= $p['id'] ?>" <?= ($draft['partner_id'] ?? '') == $p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
+                                <option value="<?= $p['id'] ?>" <?= $selectedPartnerId === (string)$p['id'] ? 'selected' : '' ?>><?= htmlspecialchars($p['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <div class="form-text">Defaults to PSA Corporate Learning Branch for internally-owned courses.</div>
                         </div>
                         <?= renderRequestRegistrationLinkField((string)($draft['registration_link'] ?? ''), (string)($draft['platform_id'] ?? '')) ?>
                         <div class="d-flex justify-content-between">

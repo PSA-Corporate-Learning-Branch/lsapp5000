@@ -21,6 +21,14 @@ history and closed PRs.
   request. The blank partner dropdown was being saved as an empty string rather
   than "no partner"; it's now stored correctly so the request goes through.
 
+### Changed
+- **Learning Partner is now required on a course request, defaulting to PSA
+  Corporate Learning Branch.** The Classification step pre-selects PSA Corporate
+  Learning Branch (the owner of most internally-run courses) and no longer lets
+  you submit with no partner chosen. This matches how the rest of the app treats
+  course ownership — the scheduling tools, for instance, already expect internal
+  courses to be attributed to the Branch.
+
 ### Added
 - **Site Map & Access Audit (super only).** Settings now has a **Site Map &
   Access** page listing every page in the app, grouped by area, with the access
