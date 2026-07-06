@@ -10,6 +10,9 @@
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/class_calendar.php';
+// resolvePersonId() is auto-loaded via config.php above; declared explicitly so
+// the direct dependency is visible and holds if the bootstrap ever changes.
+require_once __DIR__ . '/people_picker_service.php';
 
 function schedulingDurationDays(?string $classDays): int
 {
