@@ -109,6 +109,27 @@ class CourseRequestModelStepTest extends TestCase
         $this->assertStringContainsStringIgnoringCase('completion model', (string)($response['session']['error'] ?? ''));
     }
 
+    /** The Learning Partner is required on the Classification step. */
+    public function testStep2RequiresLearningPartner(): void
+    {
+        $response = $this->requestPage(
+            'course_request.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'current_step' => '2',
+                'topic_id' => '1',
+                'audience_id' => '1',
+                'delivery_method_id' => '1',
+                'completion_model' => 'cohort',
+                // partner_id deliberately omitted
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
+        );
+        $this->assertStringContainsStringIgnoringCase('learning partner', (string)($response['session']['error'] ?? ''));
+    }
+
     /** "No registration" is rejected for any model other than Resource / Public. */
     public function testNoRegistrationRejectedForNonResourceModel(): void
     {
@@ -145,6 +166,8 @@ class CourseRequestModelStepTest extends TestCase
                 'completion_model' => 'resource',
                 'platform_id' => 'no-registration',
                 'registration_link' => 'https://example.com/enrol',
+                // Learning Partner is now required on the Classification step.
+                'partner_id' => '59',
             ],
             ['REMOTE_USER' => 'IDIR\\TEST002'],
             ['csrf_token' => 'valid-csrf', 'course_request_draft' => ['course_name' => 'X', 'course_short' => 'X']]
