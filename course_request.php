@@ -274,170 +274,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 7:
-            // Submit
+            // Submit — persist via the service (thin dispatcher); the page keeps
+            // only the post-commit side effects and the redirect.
+            require_once __DIR__ . '/includes/course_request_service.php';
             try {
-                $db->beginTransaction();
-                $courseId = date('YmdHis') . rand(100, 999);
-
-                // Resolve text names from FK IDs to keep legacy columns in sync
-                $platformName = lookupName($platforms, $draft['platform_id'] ?? '');
-
-                $stmt = $db->prepare("
-                    INSERT INTO courses (
-                        course_id, status, course_name, course_short, course_description, course_abstract,
-                        topic_id, audience_id, delivery_method_id,
-                        prerequisites, keywords,
-                        requested_by_person_id, min_enroll, max_enroll, class_days,
-                        start_time, end_time, requested, course_notes, platform, registration_link, learninghub_partner_id,
-                        effective_date, repository_url, legacy_content_folder,
-                        legacy_content_source, elm_course_id, chefs_form_id, completion_model
-                    ) VALUES (
-                        :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
-                        :topic_id, :audience_id, :delivery_method_id,
-                        :prerequisites, :keywords,
-                        (SELECT id FROM people WHERE idir = :requested_by COLLATE NOCASE),
-                        :min_enroll, :max_enroll, :class_days,
-                        :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :registration_link, :partner_id,
-                        :effective_date, :repository_url, :content_folder,
-                        :content_source, :elm_course_id, :chefs_form_id, :completion_model
-                    )
-                ");
-                $stmt->execute([
-                    ':course_id' => $courseId,
-                    ':course_name' => $draft['course_name'],
-                    ':course_short' => $draft['course_short'],
-                    ':course_description' => $draft['course_description'] ?? '',
-                    ':course_abstract' => $draft['course_abstract'] ?? '',
-                    // FK id fields: an unselected dropdown submits '' (not null),
-                    // and '' ?? null stays '' — which the topic/audience/delivery/
-                    // partner FKs reject as an orphan. Use ?: to coerce blanks to
-                    // NULL (matches course_edit_service.php).
-                    ':topic_id' => $draft['topic_id'] ?: null,
-                    ':audience_id' => $draft['audience_id'] ?: null,
-                    ':delivery_method_id' => $draft['delivery_method_id'] ?: null,
-                    ':prerequisites' => null,
-                    ':keywords' => $draft['keywords'] ?? null,
-                    ':requested_by' => $currentUserIdir,
-                    ':min_enroll' => $draft['min_enroll'] ?? 5,
-                    ':max_enroll' => $draft['max_enroll'] ?? 20,
-                    ':class_days' => $draft['class_days'] ?? 1,
-                    ':start_time' => $draft['start_time'] ?? null,
-                    ':end_time' => $draft['end_time'] ?? null,
-                    ':course_notes' => $draft['notes'] ?? null,
-                    ':platform' => $platformName ?: null,
-                    ':registration_link' => ($draft['registration_link'] ?? '') ?: null,
-                    ':partner_id' => $draft['partner_id'] ?: null,
-                    ':effective_date' => $draft['effective_date'] ?: null,
-                    ':repository_url' => $draft['repository_url'] ?: null,
-                    ':content_folder' => ($draft['content_folder'] ?? '') ?: null,
-                    ':content_source' => ($draft['content_source'] ?? '') ?: 'learning',
-                    ':elm_course_id' => $draft['elm_course_id'] ?: null,
-                    ':chefs_form_id' => $draft['chefs_form_id'] ?: null,
-                    ':completion_model' => $draft['completion_model'] ?? 'undefined',
-                ]);
-
-                // Sync selected hosting platforms via the junction (only when any
-                // were picked) — the request is keyed by the generated $courseId.
-                if (!empty($draft['hosting_platforms']) && is_array($draft['hosting_platforms'])) {
-                    require_once __DIR__ . '/includes/hosting_platform_service.php';
-                    setHostingPlatformsForCourse($db, $courseId, $draft['hosting_platforms']);
-                }
-
-                // Sync selected course technologies via the junction (only when any
-                // were picked) — the request is keyed by the generated $courseId.
-                if (!empty($draft['course_technologies']) && is_array($draft['course_technologies'])) {
-                    require_once __DIR__ . '/includes/course_technology_service.php';
-                    setCourseTechnologiesForCourse($db, $courseId, $draft['course_technologies']);
-                }
-
-                // Team members. The picker submits a people.id; resolvePersonId()
-                // also accepts a legacy idir from an older draft. (#108)
-                $teamStmt = $db->prepare("INSERT OR IGNORE INTO courses_people (course_id, role, person_id, date) VALUES (?, ?, ?, date('now'))");
-                foreach ($draft['team_members'] ?? [] as $i => $token) {
-                    $role = $draft['team_roles'][$i] ?? '';
-                    $personId = resolvePersonId($db, (string)$token);
-                    if ($personId && $role) {
-                        $teamStmt->execute([$courseId, $role, $personId]);
-                    }
-                }
-
-                // Additional links
-                if (!empty($draft['links'])) {
-                    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-                    $personIdStmt->execute([$currentUserIdir]);
-                    $personIdResult = $personIdStmt->fetchColumn();
-                    $createdById = $personIdResult !== false ? (int)$personIdResult : null;
-                    $linkStmt = $db->prepare("
-                        INSERT INTO courses_links (course_id, url, link_type_id, created_by_id)
-                        VALUES (?, ?, ?, ?)
-                    ");
-                    foreach ($draft['links'] as $lnk) {
-                        $linkStmt->execute([$courseId, $lnk['url'], $lnk['link_type_id'], $createdById]);
-                    }
-                }
-
-                $db->commit();
-
-                // Auto-scaffold a course repo on submit unless the requester supplied
-                // an existing repository URL. The job runs automatically (status
-                // 'pending'); no admin-approval gate. Non-fatal: the request is already
-                // saved, and the completion model may carry no template (enqueue
-                // no-ops with a warning then).
-                if (empty($draft['repository_url'])) {
-                    try {
-                        require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
-                        enqueueCourseRepoScaffold($db, $courseId, 'pending', $currentUserIdir);
-                    } catch (\Throwable $e) {
-                        // ignore — an admin can still trigger the repo from the editor
-                    }
-                }
-
-                // Trigger notification
-                require_once __DIR__ . '/includes/email_service.php';
-                if (function_exists('triggerEmailEvent')) {
-                    $submitterEmail = $db->prepare("SELECT email FROM people WHERE idir = ?");
-                    $submitterEmail->execute([$currentUserIdir]);
-
-                    // Collect team member emails (team_members carries people.id). (#108)
-                    $teamEmails = [];
-                    foreach ($draft['team_members'] ?? [] as $i => $token) {
-                        $personId = resolvePersonId($db, (string)$token);
-                        if ($personId && ($draft['team_roles'][$i] ?? '')) {
-                            $teStmt = $db->prepare("SELECT email FROM people WHERE id = ? AND email IS NOT NULL AND email != ''");
-                            $teStmt->execute([$personId]);
-                            $te = $teStmt->fetchColumn();
-                            if ($te) {
-                                $teamEmails[] = $te;
-                            }
-                        }
-                    }
-
-                    $context = [
-                        'course_name' => $draft['course_name'],
-                        'course_id' => $courseId,
-                        'requested_by' => $currentUserIdir,
-                        'course_url' => $base . '/course.php?id=' . urlencode($courseId),
-                        'submitter_email' => $submitterEmail->fetchColumn() ?: '',
-                    ];
-
-                    // Confirmation to requester + notification to New Course Process function
-                    triggerEmailEvent('course.requested', $context);
-
-                    // Notification to team members
-                    if (!empty($teamEmails)) {
-                        triggerEmailEvent('course.requested.team', $context, $teamEmails);
-                    }
-                }
-
-                unset($_SESSION['course_request_draft']);
-                header('Location: ' . $base . '/course.php?id=' . urlencode($courseId));
-                exit;
+                $result = saveCourseRequest($db, $draft, $currentUserIdir);
             } catch (PDOException $e) {
-                $db->rollBack();
                 $_SESSION['error'] = 'Error creating course request: ' . $e->getMessage();
                 header('Location: course_request.php?step=7');
                 exit;
             }
+            $courseId = $result['course_id'];
+
+            // Auto-scaffold a course repo on submit unless the requester supplied
+            // an existing repository URL. The job runs automatically (status
+            // 'pending'); no admin-approval gate. Non-fatal: the request is already
+            // saved, and the completion model may carry no template (enqueue
+            // no-ops with a warning then).
+            if (empty($draft['repository_url'])) {
+                try {
+                    require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
+                    enqueueCourseRepoScaffold($db, $courseId, 'pending', $currentUserIdir);
+                } catch (\Throwable $e) {
+                    // ignore — an admin can still trigger the repo from the editor
+                }
+            }
+
+            // Trigger notifications
+            require_once __DIR__ . '/includes/email_service.php';
+            if (function_exists('triggerEmailEvent')) {
+                $submitterEmail = $db->prepare("SELECT email FROM people WHERE idir = ?");
+                $submitterEmail->execute([$currentUserIdir]);
+
+                $context = [
+                    'course_name' => $draft['course_name'],
+                    'course_id' => $courseId,
+                    'requested_by' => $currentUserIdir,
+                    'course_url' => $base . '/course.php?id=' . urlencode($courseId),
+                    'submitter_email' => $submitterEmail->fetchColumn() ?: '',
+                ];
+
+                // Confirmation to requester + notification to New Course Process function
+                triggerEmailEvent('course.requested', $context);
+
+                // Notification to team members (emails collected during the insert)
+                if (!empty($result['team_emails'])) {
+                    triggerEmailEvent('course.requested.team', $context, $result['team_emails']);
+                }
+            }
+
+            unset($_SESSION['course_request_draft']);
+            header('Location: ' . $base . '/course.php?id=' . urlencode($courseId));
+            exit;
     }
 
     $_SESSION['course_request_draft'] = $draft;
