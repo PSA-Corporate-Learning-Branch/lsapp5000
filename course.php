@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/completion_model_service.php';
 require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_relationship_service.php';
+require_once __DIR__ . '/includes/course_outcome_service.php';
 
 requireAuth();
 
@@ -40,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'add_note' => 'notes', 'edit_note' => 'notes', 'delete_note' => 'notes',
         'add_link' => 'links', 'edit_link' => 'links', 'delete_link' => 'links',
         'add_related' => 'related', 'remove_related' => 'related',
+        'add_outcome' => 'outcomes', 'remove_outcome' => 'outcomes',
         'add_team_member' => 'team', 'retire_team_member' => 'team',
         'reinstate_team_member' => 'team', 'delete_team_history' => 'team',
         'save_scheduling_config' => 'scheduling-config',
@@ -79,6 +81,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'remove_related':
             if (isAdmin()) {
                 $result = removeCourseRelationship($db, (string)$courseId, $_POST['related_course_id'] ?? '', (int)($_POST['relationship_type_id'] ?? 0));
+            }
+            break;
+        case 'add_outcome':
+            // The outcome picker submits outcome_id (an existing learning_outcomes.id)
+            // or outcome_new (free text) — a typed name is create-or-attach, making
+            // the new outcome available to every other course.
+            if (isAdmin()) {
+                $result = addCourseOutcome($db, (string)$courseId, $_POST['outcome_id'] ?? '', $_POST['outcome_new'] ?? '');
+            }
+            break;
+        case 'remove_outcome':
+            if (isAdmin()) {
+                $result = removeCourseOutcome($db, (string)$courseId, $_POST['outcome_id'] ?? '');
             }
             break;
         case 'add_team_member':
@@ -530,6 +545,11 @@ if (!empty($course['completion_model'])) {
 // Multi-select course-tech taxonomies for the "Key Details" grid on the info tab.
 $courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']);
 $courseTechnologies = getCourseTechnologiesForCourse($db, $course['course_id']);
+
+// Learning outcomes for the info-tab panel; the full outcome list feeds the
+// admin picker (options are both the no-JS control and the combobox's data).
+$courseOutcomes = getCourseOutcomes($db, $course['course_id']);
+$allLearningOutcomes = isAdmin() ? getAllLearningOutcomes($db) : [];
 
 // Per-term flags for the Key Details grid. Blank terms get a warning treatment;
 // completion 'undefined' counts as unset, and course technology is only "missing"
@@ -1899,6 +1919,79 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         </div>
                     </div>
                     <?php endif; ?>
+
+                    <!-- Learning Outcomes -->
+                    <?php if ($isHtmxPost && $htmxSwapTarget === 'outcomes') {
+                        ob_end_clean();
+                        htmxAnnounce($noteMessage ?: 'Learning outcomes updated.');
+                    } ?>
+                    <div id="course-outcomes-section" data-pf-anchor="course-outcomes">
+                    <?php if (!empty($courseOutcomes) || isAdmin()) : ?>
+                    <div class="card mb-3">
+                        <div class="card-header"><h2 class="h6 mb-0">Learning Outcomes
+                            <?php if (count($courseOutcomes) > 0) : ?>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseOutcomes) ?></span>
+                            <?php endif; ?>
+                        </h2></div>
+                        <div class="card-body">
+                            <?php if ($noteMessage && $htmxSwapTarget === 'outcomes') : ?>
+                                <div class="alert alert-<?= htmlspecialchars($noteMessageType ?: 'info') ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($courseOutcomes)) : ?>
+                            <ul class="mb-0 ps-3">
+                                <?php foreach ($courseOutcomes as $outcome) : ?>
+                                <li class="mb-1">
+                                    <?= htmlspecialchars($outcome['name']) ?>
+                                    <?php if (isAdmin()) : ?>
+                                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
+                                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-outcomes-section" hx-swap="outerHTML">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="remove_outcome">
+                                        <input type="hidden" name="outcome_id" value="<?= (int)$outcome['id'] ?>">
+                                        <button type="submit" class="btn btn-sm py-0 px-1 border-0 text-danger" aria-label="Remove outcome: <?= htmlspecialchars($outcome['name'], ENT_QUOTES) ?>"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                    </form>
+                                    <?php endif; ?>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <?php else : ?>
+                            <p class="text-body-secondary small mb-0">No learning outcomes recorded yet.</p>
+                            <?php endif; ?>
+
+                            <?php if (isAdmin()) : ?>
+                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="mt-3"
+                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-outcomes-section" hx-swap="outerHTML">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="add_outcome">
+                                <outcome-picker class="d-block" data-placeholder="Type to search or create an outcome…">
+                                    <label class="form-label small mb-1" for="outcome-picker-select">Add an outcome</label>
+                                    <div class="input-group input-group-sm">
+                                        <select name="outcome_id" id="outcome-picker-select" class="form-select">
+                                            <option value="">Choose an existing outcome…</option>
+                                            <?php foreach ($allLearningOutcomes as $lo) : ?>
+                                                <option value="<?= (int)$lo['id'] ?>"><?= htmlspecialchars($lo['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button type="submit" class="btn btn-outline-success" data-op-add>Add</button>
+                                    </div>
+                                    <details class="mt-2" data-op-new>
+                                        <summary class="small text-body-secondary">New outcome (becomes available to all courses)</summary>
+                                        <div class="input-group input-group-sm mt-1">
+                                            <input type="text" class="form-control" name="outcome_new" maxlength="500" autocomplete="off"
+                                                   aria-label="New outcome text" placeholder="e.g. Recognize key risk areas where fraud can occur">
+                                            <button type="submit" class="btn btn-outline-success">Create &amp; add</button>
+                                        </div>
+                                    </details>
+                                </outcome-picker>
+                            </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    </div><!-- /#course-outcomes-section -->
+                    <?php if ($isHtmxPost && $htmxSwapTarget === 'outcomes') {
+                        exit;
+                    } ?>
 
                     <!-- Prerequisites -->
                     <?php if ($course['prerequisites']) : ?>

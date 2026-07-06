@@ -9,7 +9,7 @@ $base = APP_BASE_PATH;
 
 // Which taxonomy are we managing? Default to topics
 $activeTab = $_GET['tab'] ?? 'topics';
-if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'completion_models', 'hosting_platforms', 'course_technologies', 'platforms', 'link_types', 'relationship_types'], true)) {
+if (!in_array($activeTab, ['topics', 'audiences', 'delivery_methods', 'learning_outcomes', 'completion_models', 'hosting_platforms', 'course_technologies', 'platforms', 'link_types', 'relationship_types'], true)) {
     $activeTab = 'topics';
 }
 
@@ -17,6 +17,7 @@ $tableConfig = [
     'topics' => ['label' => 'Topics', 'singular' => 'Topic'],
     'audiences' => ['label' => 'Audiences', 'singular' => 'Audience'],
     'delivery_methods' => ['label' => 'Delivery Methods', 'singular' => 'Delivery Method'],
+    'learning_outcomes' => ['label' => 'Learning Outcomes', 'singular' => 'Learning Outcome'],
     'completion_models' => ['label' => 'Completion Models', 'singular' => 'Completion Model'],
     'hosting_platforms' => ['label' => 'Hosting Platforms', 'singular' => 'Hosting Platform'],
     'course_technologies' => ['label' => 'Course Technologies', 'singular' => 'Course Technology'],
@@ -142,6 +143,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } elseif ($activeTab === 'relationship_types') {
             $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses_related_courses WHERE relationship_type_id = ?");
             $usageStmt->execute([$id]);
+        } elseif ($activeTab === 'learning_outcomes') {
+            $usageStmt = $db->prepare("SELECT COUNT(*) FROM courses_learning_outcomes WHERE learning_outcome_id = ?");
+            $usageStmt->execute([$id]);
         } else {
             $fkColumn = match ($activeTab) {
                 'topics' => 'topic_id',
@@ -190,6 +194,7 @@ $fkColumn = match ($activeTab) {
     'topics' => 'topic_id',
     'audiences' => 'audience_id',
     'delivery_methods' => 'delivery_method_id',
+    'learning_outcomes' => 'learning_outcome_id',
     'platforms' => 'platform',
     'link_types' => 'link_type_id',
     'relationship_types' => 'relationship_type_id',
@@ -207,6 +212,8 @@ if ($activeTab === 'link_types') {
     $courseCountExpr = "(SELECT COUNT(*) FROM courses_links cl WHERE cl.link_type_id = t.id)";
 } elseif ($activeTab === 'relationship_types') {
     $courseCountExpr = "(SELECT COUNT(*) FROM courses_related_courses crc WHERE crc.relationship_type_id = t.id)";
+} elseif ($activeTab === 'learning_outcomes') {
+    $courseCountExpr = "(SELECT COUNT(*) FROM courses_learning_outcomes clo WHERE clo.learning_outcome_id = t.id)";
 } elseif ($activeTab === 'platforms') {
     $courseCountExpr = "(SELECT COUNT(*) FROM courses c WHERE c.platform = t.name AND c.status = 'Active')";
 } else {
@@ -517,7 +524,7 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                     <td><?= (int)$item['display_order'] ?></td>
                                     <td class="text-center">
-                                        <?php if ($item['course_count'] > 0 && !in_array($activeTab, ['link_types', 'relationship_types'], true)) : ?>
+                                        <?php if ($item['course_count'] > 0 && !in_array($activeTab, ['link_types', 'relationship_types', 'learning_outcomes'], true)) : ?>
                                             <a href="<?= $base ?>/courses.php?<?= urlencode(strtolower($config['label'])) ?>[]=<?= urlencode($item['name']) ?>">
                                                 <?= $item['course_count'] ?>
                                             </a>

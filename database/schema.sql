@@ -177,6 +177,19 @@ INSERT INTO relationship_types (name, inverse_name, description, slug, direction
 ('Prerequisite', 'Prerequisite for', 'A course that should be completed before this one.', 'prerequisite', 'directional', 10),
 ('Series', NULL, 'Courses that belong to the same series.', 'series', 'symmetric', 20);
 
+-- Learning outcomes: what a learner should be able to do after a course.
+-- Shared across courses (many-to-many via courses_learning_outcomes) and
+-- created on first use from the course page — no seed data; rows arrive via
+-- tools/import_course_objectives.php and the course.php outcome picker.
+CREATE TABLE learning_outcomes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT,
+    slug TEXT,
+    display_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+);
+
 -- Courses table.
 --
 -- Final post-Phase-E.1 shape: snake_case columns on a plain `courses` table.
@@ -726,6 +739,19 @@ CREATE TABLE courses_related_courses (
 );
 CREATE INDEX idx_courses_related_courses_related ON courses_related_courses(related_course_id);
 CREATE INDEX idx_courses_related_courses_type ON courses_related_courses(relationship_type_id);
+
+-- Learning outcomes junction (one course -> many outcomes, ordered).
+-- display_order preserves each course's pedagogical sequence; new adds append.
+CREATE TABLE courses_learning_outcomes (
+    course_id TEXT NOT NULL,
+    learning_outcome_id INTEGER NOT NULL,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (course_id, learning_outcome_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE,
+    FOREIGN KEY (learning_outcome_id) REFERENCES learning_outcomes(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_courses_learning_outcomes_outcome ON courses_learning_outcomes(learning_outcome_id);
 
 -- Junction: courses <-> hosting_platforms (MULTI-select). A course can be hosted
 -- in more than one place at once — e.g. in Moodle for a SCORM component AND on a
@@ -1879,6 +1905,37 @@ CREATE TRIGGER audit_courses_related_courses_del AFTER DELETE ON courses_related
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('courses_related_courses.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
         json_object('course_id', OLD.course_id, 'related_course_id', OLD.related_course_id, 'relationship_type_id', OLD.relationship_type_id));
+END;
+
+-- learning_outcomes
+CREATE TRIGGER audit_learning_outcomes_ins AFTER INSERT ON learning_outcomes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('learning_outcomes.inserted', 'learning_outcomes', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_learning_outcomes_upd AFTER UPDATE ON learning_outcomes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('learning_outcomes.updated', 'learning_outcomes', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'name', OLD.name, 'description', OLD.description, 'slug', OLD.slug, 'display_order', OLD.display_order),
+            json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'slug', NEW.slug, 'display_order', NEW.display_order)));
+END;
+CREATE TRIGGER audit_learning_outcomes_del AFTER DELETE ON learning_outcomes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('learning_outcomes.deleted', 'learning_outcomes', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- courses_learning_outcomes (junction; insert/delete only — reorders rewrite rows)
+CREATE TRIGGER audit_courses_learning_outcomes_ins AFTER INSERT ON courses_learning_outcomes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_learning_outcomes.inserted', 'courses', NEW.course_id, 'insert', audit_actor(), audit_ip(),
+        json_object('course_id', NEW.course_id, 'learning_outcome_id', NEW.learning_outcome_id, 'display_order', NEW.display_order));
+END;
+CREATE TRIGGER audit_courses_learning_outcomes_del AFTER DELETE ON courses_learning_outcomes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('courses_learning_outcomes.deleted', 'courses', OLD.course_id, 'delete', audit_actor(), audit_ip(),
+        json_object('course_id', OLD.course_id, 'learning_outcome_id', OLD.learning_outcome_id, 'display_order', OLD.display_order));
 END;
 
 -- courses_hosting_platforms (junction; insert/delete only)
