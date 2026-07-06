@@ -93,27 +93,32 @@ function cmDashboardStats(PDO $db): array
  *     and course technology are both expected for any NON-classroom course (a
  *     classroom, in-person course has no digital content to host or build), matching
  *     the neutral state on the course page's Key Details.
+ *   - url: which page fixes the gap — 'edit' (the course edit form) for the
+ *     form-backed terms, 'course' for learning outcomes, whose create-on-add
+ *     picker lives on the course page.
  *
  * Fragments are static (no user input), so they are safe to interpolate into the
  * coverage / drill-down queries below.
  *
- * @return list<array{key: string, label: string, optional: bool, missing: string, expected: string}>
+ * @return list<array{key: string, label: string, optional: bool, missing: string, expected: string, url: string}>
  */
 function cmTaxonomyDimensions(): array
 {
     $noTech = "NOT EXISTS (SELECT 1 FROM courses_course_technologies j WHERE j.course_id = c.course_id)";
     $noHosting = "NOT EXISTS (SELECT 1 FROM courses_hosting_platforms j WHERE j.course_id = c.course_id)";
+    $noOutcomes = "NOT EXISTS (SELECT 1 FROM courses_learning_outcomes j WHERE j.course_id = c.course_id)";
     // Both build-time taxonomies apply to any course that isn't purely classroom.
     $nonClassroom = "EXISTS (SELECT 1 FROM delivery_methods dm WHERE dm.id = c.delivery_method_id AND dm.slug <> 'classroom')";
 
     return [
-        ['key' => 'topic',      'label' => 'Topic',                 'optional' => false, 'missing' => 'c.topic_id IS NULL',           'expected' => '1'],
-        ['key' => 'audience',   'label' => 'Audience',              'optional' => false, 'missing' => 'c.audience_id IS NULL',        'expected' => '1'],
-        ['key' => 'delivery',   'label' => 'Delivery method',       'optional' => false, 'missing' => 'c.delivery_method_id IS NULL', 'expected' => '1'],
-        ['key' => 'platform',   'label' => 'Registration platform', 'optional' => false, 'missing' => "c.platform IS NULL OR c.platform = ''", 'expected' => '1'],
-        ['key' => 'completion', 'label' => 'Completion model',      'optional' => false, 'missing' => "c.completion_model IS NULL OR c.completion_model = '' OR c.completion_model = 'undefined'", 'expected' => '1'],
-        ['key' => 'hosting',    'label' => 'Hosting platform',      'optional' => true,  'missing' => $noHosting, 'expected' => $nonClassroom],
-        ['key' => 'technology', 'label' => 'Course technology',     'optional' => true,  'missing' => $noTech,    'expected' => $nonClassroom],
+        ['key' => 'topic',      'label' => 'Topic',                 'optional' => false, 'missing' => 'c.topic_id IS NULL',           'expected' => '1', 'url' => 'edit'],
+        ['key' => 'audience',   'label' => 'Audience',              'optional' => false, 'missing' => 'c.audience_id IS NULL',        'expected' => '1', 'url' => 'edit'],
+        ['key' => 'delivery',   'label' => 'Delivery method',       'optional' => false, 'missing' => 'c.delivery_method_id IS NULL', 'expected' => '1', 'url' => 'edit'],
+        ['key' => 'platform',   'label' => 'Registration platform', 'optional' => false, 'missing' => "c.platform IS NULL OR c.platform = ''", 'expected' => '1', 'url' => 'edit'],
+        ['key' => 'completion', 'label' => 'Completion model',      'optional' => false, 'missing' => "c.completion_model IS NULL OR c.completion_model = '' OR c.completion_model = 'undefined'", 'expected' => '1', 'url' => 'edit'],
+        ['key' => 'outcomes',   'label' => 'Learning outcomes',     'optional' => false, 'missing' => $noOutcomes, 'expected' => '1', 'url' => 'course'],
+        ['key' => 'hosting',    'label' => 'Hosting platform',      'optional' => true,  'missing' => $noHosting, 'expected' => $nonClassroom, 'url' => 'edit'],
+        ['key' => 'technology', 'label' => 'Course technology',     'optional' => true,  'missing' => $noTech,    'expected' => $nonClassroom, 'url' => 'edit'],
     ];
 }
 
@@ -123,7 +128,7 @@ function cmTaxonomyDimensions(): array
  * the term is expected (all of them for core dimensions; the context-dependent
  * subset for the optional ones — see cmTaxonomyDimensions()).
  *
- * @return list<array{key: string, label: string, optional: bool, missing: int, applicable: int}>
+ * @return list<array{key: string, label: string, optional: bool, missing: int, applicable: int, url: string}>
  */
 function cmTaxonomyCoverage(PDO $db): array
 {
@@ -142,6 +147,7 @@ function cmTaxonomyCoverage(PDO $db): array
             'optional' => $dim['optional'],
             'missing' => $missing,
             'applicable' => $applicable,
+            'url' => $dim['url'],
         ];
     }
 
