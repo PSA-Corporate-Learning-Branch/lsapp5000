@@ -13,6 +13,14 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Course requests without a partner no longer fail to submit.** Submitting the
+  New Course Request wizard for any course that isn't tied to a LearningHUB
+  partner (e.g. a PSA Learning System course) errored out at the final step with
+  "Integrity constraint violation: FOREIGN KEY constraint failed" and lost the
+  request. The blank partner dropdown was being saved as an empty string rather
+  than "no partner"; it's now stored correctly so the request goes through.
+
 ### Added
 - **Site Map & Access Audit (super only).** Settings now has a **Site Map &
   Access** page listing every page in the app, grouped by area, with the access
