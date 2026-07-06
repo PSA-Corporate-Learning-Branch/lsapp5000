@@ -8,6 +8,10 @@
  * to display or flash. Authorization checks (ownership, isAdmin) are handled here.
  */
 
+// resolvePersonId() etc. — normally auto-loaded via config.php, but declared
+// here too so direct includers (CLI tools, seed scripts, tests) work standalone.
+require_once __DIR__ . '/people_picker_service.php';
+
 /**
  * @return array{message: string, type: string}
  */
