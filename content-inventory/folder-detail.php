@@ -345,7 +345,14 @@ include __DIR__ . '/../includes/header.php';
                                                aria-label="Select <?= htmlspecialchars($file['name']) ?>">
                                     </td>
                                     <td>
-                                        <?= htmlspecialchars($file['name']) ?>
+                                        <?php $liveUrl = fileToUrl($file['full_path'], $scanRoot, $baseUrl); ?>
+                                        <?php if ($liveUrl !== '#') : ?>
+                                        <a href="<?= htmlspecialchars($liveUrl) ?>" target="_blank" rel="noopener" class="text-decoration-none" title="<?= htmlspecialchars($file['full_path']) ?>">
+                                            <?= htmlspecialchars($file['name']) ?>
+                                        </a>
+                                        <?php else : ?>
+                                            <?= htmlspecialchars($file['name']) ?>
+                                        <?php endif; ?>
                                         <code class="small text-body-secondary ms-1"><?= htmlspecialchars($file['extension']) ?></code>
                                     </td>
                                     <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>

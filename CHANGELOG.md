@@ -56,6 +56,10 @@ history and closed PRs.
   sort the same way, independently of each other. When a folder holds more
   than 200 direct files the caption now says which 200 you're seeing ("the
   200 largest" vs "the first 200 in this order").
+- **File names on a folder page link to the live file.** The Files table on
+  folder detail now links each name to the file on the production server
+  (opening in a new window), matching the Browse Files view; hovering shows
+  the full server path.
 - **Content inventory scan deltas are labelled.** The dashboard's Last Scan and
   Scan History deltas now read "121 added / 33 updated / 0 removed" instead of
   the unexplained `+121 / ~33 / -0` shorthand.
