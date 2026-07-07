@@ -27,6 +27,19 @@ function sectionSlug(section) {
     return section.toLowerCase().replace(/\s+/g, '-');
 }
 
+// The test-site data-reset banner (includes/test_site_banner.php) renders on
+// every page until its dismissal cookie is set. Without this it appears at the
+// top of every screenshot, and its dismiss form owns the first submit button
+// in the DOM, which breaks the wizard's button clicks.
+async function dismissTestSiteBanner(context) {
+    await context.addCookies([{
+        name: 'tsb_dismissed',
+        value: '1',
+        domain: new URL(BASE_URL).hostname,
+        path: '/'
+    }]);
+}
+
 // All pages to capture - organized by section
 const pages = [
     // =========================================================================
@@ -526,6 +539,7 @@ async function captureScreenshots()
             viewport: { width: 1280, height: 800 },
             colorScheme: page.darkMode ? 'dark' : 'light'
         });
+        await dismissTestSiteBanner(context);
 
         const browserPage = await context.newPage();
         const url = `${BASE_URL}${page.path}`;
@@ -650,6 +664,7 @@ async function captureScreenshots()
             viewport: { width: 1280, height: 800 },
             colorScheme: 'light'
         });
+        await dismissTestSiteBanner(wizContext);
         const wizPage = await wizContext.newPage();
 
         // Step 1: Load category selection (GET)
@@ -675,8 +690,8 @@ async function captureScreenshots()
         results.push({ name: 'wizard-step1-category', success: true, file: 'change-requests/wizard-step1-category.png',
             page: { description: 'Wizard Step 1 — Category', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=1' } });
 
-        // Submit step 1: click the first category's Select button
-        const firstCategoryBtn = await wizPage.locator('form button[type="submit"]').first();
+        // Submit step 1: click the first enabled category's Select button
+        const firstCategoryBtn = await wizPage.locator('form:has(input[name="category"]) button[type="submit"]:not([disabled])').first();
         await firstCategoryBtn.click();
         await wizPage.waitForURL(/step=2/, { timeout: 15000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
@@ -689,7 +704,7 @@ async function captureScreenshots()
 
         // Submit step 2: select scope and continue
         await wizPage.selectOption('#scope', 'Moderate');
-        await wizPage.click('button[type="submit"]');
+        await wizPage.click('form:has(input[name="current_step"]) button.btn-primary[type="submit"]');
         await wizPage.waitForURL(/step=3/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
@@ -710,7 +725,7 @@ async function captureScreenshots()
                 ta.dispatchEvent(new Event('change', { bubbles: true }));
             }
         }, 'Update the course materials to reflect the new accessibility guidelines published in Q1 2026. This includes revised slide content, updated facilitator notes, and new handout materials.');
-        await wizPage.click('button[type="submit"]');
+        await wizPage.click('form:has(input[name="current_step"]) button.btn-primary[type="submit"]');
         await wizPage.waitForURL(/step=4/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
@@ -721,7 +736,7 @@ async function captureScreenshots()
             page: { description: 'Wizard Step 4 — Approval', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=4' } });
 
         // Submit step 4: continue with defaults
-        await wizPage.click('button[type="submit"]');
+        await wizPage.click('form:has(input[name="current_step"]) button.btn-primary[type="submit"]');
         await wizPage.waitForURL(/step=5/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
@@ -732,7 +747,7 @@ async function captureScreenshots()
             page: { description: 'Wizard Step 5 — Assignment', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=5' } });
 
         // Submit step 5: continue
-        await wizPage.click('button[type="submit"]');
+        await wizPage.click('form:has(input[name="current_step"]) button.btn-primary[type="submit"]');
         await wizPage.waitForURL(/step=6/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
@@ -743,7 +758,7 @@ async function captureScreenshots()
             page: { description: 'Wizard Step 6 — Links & Files', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=6' } });
 
         // Submit step 6: continue
-        await wizPage.click('button[type="submit"]');
+        await wizPage.click('form:has(input[name="current_step"]) button.btn-primary[type="submit"]');
         await wizPage.waitForURL(/step=7/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
@@ -754,7 +769,7 @@ async function captureScreenshots()
             page: { description: 'Wizard Step 7 — Final Directions', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=7' } });
 
         // Submit step 7: continue to review
-        await wizPage.click('button[type="submit"]');
+        await wizPage.click('form:has(input[name="current_step"]) button.btn-primary[type="submit"]');
         await wizPage.waitForURL(/step=8/, { timeout: 10000 });
         await wizPage.waitForSelector('.card', { timeout: 10000 });
         await wizPage.waitForTimeout(500);
