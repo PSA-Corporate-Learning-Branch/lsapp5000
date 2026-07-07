@@ -74,12 +74,28 @@ $stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE sou
 $stmt->execute($sourceParams);
 $lastScan = $stmt->fetch();
 
+// Folder table sort (?sort=name|files|size + ?dir=asc|desc; size descending is the default)
+$folderSort = $_GET['sort'] ?? 'size';
+if (!in_array($folderSort, ['name', 'files', 'size'], true)) {
+    $folderSort = 'size';
+}
+$folderDir = $_GET['dir'] ?? ($folderSort === 'name' ? 'asc' : 'desc');
+if (!in_array($folderDir, ['asc', 'desc'], true)) {
+    $folderDir = $folderSort === 'name' ? 'asc' : 'desc';
+}
+$sqlDir = strtoupper($folderDir);
+$folderOrderBy = match ($folderSort) {
+    'name'  => "root_folder COLLATE NOCASE $sqlDir",
+    'files' => "file_count $sqlDir, root_folder COLLATE NOCASE ASC",
+    default => "total_size_bytes $sqlDir, root_folder COLLATE NOCASE ASC",
+};
+
 // Folder breakdown (summary tables have source in composite key — aggregate across sources when unfiltered)
 if ($source !== '') {
-    $stmt = $liDb->prepare("SELECT root_folder, file_count, total_size_bytes FROM summary_by_folder WHERE source = :source ORDER BY total_size_bytes DESC");
+    $stmt = $liDb->prepare("SELECT root_folder, file_count, total_size_bytes FROM summary_by_folder WHERE source = :source ORDER BY $folderOrderBy");
     $stmt->execute($sourceParams);
 } else {
-    $stmt = $liDb->prepare("SELECT source, root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY source, root_folder ORDER BY total_size_bytes DESC");
+    $stmt = $liDb->prepare("SELECT source, root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY source, root_folder ORDER BY $folderOrderBy");
     $stmt->execute();
 }
 $folders = $stmt->fetchAll();
@@ -363,9 +379,29 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Folder Breakdown -->
-            <div class="card mt-4">
+            <?php
+            // Sortable column header: first click uses the column's natural direction
+            // (name A→Z, numbers biggest-first), clicking again flips it. Carries the
+            // rest of the query string (source) and jumps back to this table.
+            $folderSortLink = static function (string $col, string $label) use ($folderSort, $folderDir): string {
+                $params = $_GET;
+                $params['sort'] = $col;
+                $params['dir'] = $folderSort === $col
+                    ? ($folderDir === 'asc' ? 'desc' : 'asc')
+                    : ($col === 'name' ? 'asc' : 'desc');
+                $icon = '';
+                if ($folderSort === $col) {
+                    $icon = $folderDir === 'asc'
+                        ? ' <i class="bi bi-chevron-up small" aria-hidden="true"></i>'
+                        : ' <i class="bi bi-chevron-down small" aria-hidden="true"></i>';
+                }
+                return '<a href="?' . htmlspecialchars(http_build_query($params)) . '#folders" class="text-decoration-none text-reset">'
+                    . htmlspecialchars($label) . $icon . '</a>';
+            };
+            ?>
+            <div class="card mt-4" id="folders">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Folders by Size</h2>
+                    <h2 class="h5 mb-0">Folders</h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -375,9 +411,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php if ($source === '') :
                                         ?><th class="ps-3">Source</th><?php
                                     endif; ?>
-                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>">Folder</th>
-                                    <th class="text-end">Files</th>
-                                    <th class="text-end">Size</th>
+                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>"><?= $folderSortLink('name', 'Folder') ?></th>
+                                    <th class="text-end"><?= $folderSortLink('files', 'Files') ?></th>
+                                    <th class="text-end"><?= $folderSortLink('size', 'Size') ?></th>
                                     <th style="width: 30%;">% of Total</th>
                                 </tr>
                             </thead>

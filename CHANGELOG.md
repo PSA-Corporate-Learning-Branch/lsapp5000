@@ -46,6 +46,11 @@ history and closed PRs.
   than "no partner"; it's now stored correctly so the request goes through.
 
 ### Changed
+- **Content inventory folder table is sortable.** The dashboard's folder
+  breakdown (previously fixed to size, biggest first) now has clickable
+  Folder / Files / Size column headers — first click sorts by that column in
+  its natural direction (name A→Z, numbers biggest-first), clicking again
+  reverses it. Size-descending remains the default.
 - **Content inventory scan deltas are labelled.** The dashboard's Last Scan and
   Scan History deltas now read "121 added / 33 updated / 0 removed" instead of
   the unexplained `+121 / ~33 / -0` shorthand.
