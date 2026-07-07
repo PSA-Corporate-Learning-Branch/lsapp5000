@@ -210,7 +210,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php else : ?>
                 <li class="mb-1">Scanned so far: <?= number_format($lsScanned) ?></li>
                     <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
-                <li>+<?= (int)$lastScan['files_added'] ?> / ~<?= (int)$lastScan['files_updated'] ?> / -<?= (int)$lastScan['files_removed'] ?></li>
+                <li><?= number_format((int)$lastScan['files_added']) ?> added / <?= number_format((int)$lastScan['files_updated']) ?> updated / <?= number_format((int)$lastScan['files_removed']) ?> removed</li>
                     <?php endif; ?>
                 <?php endif; ?>
             </ul>
@@ -231,7 +231,7 @@ include __DIR__ . '/../includes/header.php';
                     <span class="ms-1">&middot; <?= htmlspecialchars($scanSourceLabel($run['source'] ?? null)) ?></span>
                     <br><span class="ms-4"><?= number_format($runCount) ?> <?= $runCompleted ? 'files, ' . formatSizeHuman($run['total_size_bytes']) : 'scanned' ?></span>
                     <?php if ($run['files_added'] || $run['files_updated'] || $run['files_removed']) : ?>
-                    <br><span class="ms-4">+<?= (int)$run['files_added'] ?> / ~<?= (int)$run['files_updated'] ?> / -<?= (int)$run['files_removed'] ?></span>
+                    <br><span class="ms-4"><?= number_format((int)$run['files_added']) ?> added / <?= number_format((int)$run['files_updated']) ?> updated / <?= number_format((int)$run['files_removed']) ?> removed</span>
                     <?php endif; ?>
                 </li>
                 <?php endforeach; ?>

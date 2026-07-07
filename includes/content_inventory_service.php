@@ -61,12 +61,18 @@ if (!function_exists('fileToUrl')) {
 function directoryToRelPath(string $directory, string $rootFolder): string
 {
     $segments = explode('/', str_replace('\\', '/', $directory));
-    // Case-insensitive match (the filesystem is), but keep the directory's own casing in the result.
-    $idx = false;
-    foreach ($segments as $i => $seg) {
-        if (strcasecmp($seg, $rootFolder) === 0) {
-            $idx = $i;
-            break;
+    // Prefer the exact-cased segment: the scan root's own path can contain a
+    // same-named segment in different casing (e.g. "...\Learning" holding a
+    // "learning" root folder), and the DB's root_folder casing comes from the same
+    // filesystem walk as the directory string. Fall back to the first
+    // case-insensitive match, keeping the directory's own casing in the result.
+    $idx = array_search($rootFolder, $segments, true);
+    if ($idx === false) {
+        foreach ($segments as $i => $seg) {
+            if (strcasecmp($seg, $rootFolder) === 0) {
+                $idx = $i;
+                break;
+            }
         }
     }
     if ($idx === false) {
@@ -96,7 +102,31 @@ function folderListing(PDO $db, string $relPath, string $source = ''): ?array
     if ($relPath === '') {
         return null;
     }
+    // A stored link can carry stale leading segments from an older scan layout
+    // (e.g. "Learning/learning/x" written when the scan root sat one level higher):
+    // drop leading segments until the path resolves.
     $segments = explode('/', $relPath);
+    while ($segments !== []) {
+        $listing = folderListingResolve($db, $segments, $source);
+        if ($listing !== null) {
+            return $listing;
+        }
+        array_shift($segments);
+    }
+    return null;
+}
+
+/**
+ * Resolve one candidate segment list against the DB. See folderListing() for the
+ * returned shape.
+ *
+ * @param PDO          $db
+ * @param list<string> $segments non-empty; first segment is the root folder
+ * @param string       $source   optional content source ('' = any)
+ * @return array<string,mixed>|null
+ */
+function folderListingResolve(PDO $db, array $segments, string $source): ?array
+{
     $rootFolder = $segments[0];
     $sourceCond = $source !== '' ? ' AND source = :source' : '';
 
@@ -117,40 +147,70 @@ function folderListing(PDO $db, string $relPath, string $source = ''): ?array
     $sample = (string) $sampleRow['directory'];
 
     $sep = str_contains($sample, '\\') ? '\\' : '/';
-    $marker = $sep . $rootFolder;
-    $pos = stripos($sample, $marker);
-    $rootPrefixIncl = $pos === false ? $sample : substr($sample, 0, $pos + strlen($marker));
     $deeper = array_slice($segments, 1);
-    $currentDir = $rootPrefixIncl . ($deeper !== [] ? $sep . implode($sep, $deeper) : '');
 
-    $curWithSep = $currentDir . $sep;
-    $plen = strlen($curWithSep);
+    // Candidate cut points: whole-segment occurrences of the root folder in the sample
+    // directory, shallowest first. Exact casing is tried first — $rootFolder was just
+    // adopted from the DB row, whose casing comes from the same filesystem walk as the
+    // directory string — because a case-insensitive cut can land on a scan-root segment
+    // that shares the name (e.g. "...\Learning" holding a "learning" root folder).
+    // Case-insensitive occurrences are the legacy fallback for rows whose casing drifted.
+    $marker = $sep . $rootFolder;
+    $markerLen = strlen($marker);
+    $positions = [];
+    foreach (['strpos', 'stripos'] as $find) {
+        $offset = 0;
+        while (($pos = $find($sample, $marker, $offset)) !== false) {
+            $end = $pos + $markerLen;
+            // Whole path segment only: the match must end at a separator or the string end.
+            if ($end === strlen($sample) || $sample[$end] === $sep) {
+                $positions[] = $pos;
+            }
+            $offset = $pos + 1;
+        }
+        if ($positions !== []) {
+            break;
+        }
+    }
 
-    // Resolve the real DB-cased directory for this level case-insensitively, which also confirms
-    // the folder exists. Lets a legacy_content_folder typed with different casing still resolve.
+    // Validate each candidate against the DB (case-insensitively, so a
+    // legacy_content_folder typed with different casing still resolves); the first
+    // whose directory exists wins, and its DB row supplies the canonical casing.
     $canonStmt = $db->prepare(
         "SELECT directory FROM files
          WHERE root_folder = :root AND (lower(directory) = :curl OR lower(substr(directory, 1, :plen)) = :curwsl)$sourceCond
          LIMIT 1"
     );
-    $canonStmt->bindValue(':root', $rootFolder);
-    $canonStmt->bindValue(':curl', strtolower($currentDir));
-    $canonStmt->bindValue(':plen', $plen, PDO::PARAM_INT);
-    $canonStmt->bindValue(':curwsl', strtolower($curWithSep));
-    if ($source !== '') {
-        $canonStmt->bindValue(':source', $source);
+    $currentDir = null;
+    $rootSegPos = 0;
+    foreach ($positions as $pos) {
+        $tryDir = substr($sample, 0, $pos + $markerLen) . ($deeper !== [] ? $sep . implode($sep, $deeper) : '');
+        $tryWithSep = $tryDir . $sep;
+        $canonStmt->bindValue(':root', $rootFolder);
+        $canonStmt->bindValue(':curl', strtolower($tryDir));
+        $canonStmt->bindValue(':plen', strlen($tryWithSep), PDO::PARAM_INT);
+        $canonStmt->bindValue(':curwsl', strtolower($tryWithSep));
+        if ($source !== '') {
+            $canonStmt->bindValue(':source', $source);
+        }
+        $canonStmt->execute();
+        $canon = $canonStmt->fetchColumn();
+        if ($canon !== false) {
+            $currentDir = substr((string) $canon, 0, strlen($tryDir));
+            $rootSegPos = $pos + strlen($sep);
+            break;
+        }
     }
-    $canonStmt->execute();
-    $canon = $canonStmt->fetchColumn();
-    if ($canon === false) {
+    if ($currentDir === null) {
         return null;
     }
-    $currentDir = substr((string) $canon, 0, strlen($currentDir));
     $curWithSep = $currentDir . $sep;
+    $plen = strlen($curWithSep);
 
-    // Re-derive the relative path/segments from the canonical directory so breadcrumbs and links
-    // show the real DB casing even if the inbound path used different casing.
-    $relPath = directoryToRelPath($currentDir, $rootFolder);
+    // Re-derive the relative path/segments from the canonical directory so breadcrumbs and
+    // links show the real DB casing — and never a stale inbound prefix — regardless of what
+    // the inbound path looked like.
+    $relPath = str_replace($sep, '/', substr($currentDir, $rootSegPos));
     $segments = explode('/', $relPath);
 
     // Totals for this folder AND everything below it.

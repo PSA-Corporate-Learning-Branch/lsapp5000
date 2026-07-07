@@ -34,8 +34,11 @@ $sources = CONTENT_INVENTORY_SOURCES;
 <h2 class="h5 mb-3">Content Source</h2>
 <div class="list-group mb-4">
     <?php
-    // Build page fragment for links (dashboard = '', others = 'files.php' etc.)
-    $pageSlug = $activePage === 'dashboard' ? '' : ($activePage . '.php');
+    // Build page fragment for links (dashboard = '', others = 'files.php' etc.).
+    // Only list pages can switch source in place; detail views (e.g. folder-detail's
+    // 'folders') fall back to the dashboard — their path is source-specific and
+    // '<activePage>.php' is not a real file for them.
+    $pageSlug = in_array($activePage, ['files', 'duplicates', 'queue'], true) ? ($activePage . '.php') : '';
     ?>
     <a href="<?= $base ?>/content-inventory/<?= $pageSlug ?>"
        class="list-group-item list-group-item-action <?= $source === '' ? 'active' : '' ?>">
