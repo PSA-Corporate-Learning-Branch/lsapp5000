@@ -27,6 +27,17 @@ history and closed PRs.
   97 attachments).
 
 ### Fixed
+- **Content inventory folder links survive scan-layout changes.** Folder paths
+  are now resolved against the database instead of the first path segment that
+  happens to match: a root folder whose name collides with a scan-root segment
+  in different casing (the production `…\Learning\learning` case) no longer
+  produces links with a stale `Learning/` prefix, and previously stored links
+  that carry such a prefix (e.g. a course's legacy content folder) now heal to
+  the canonical path instead of showing "Folder Not Found".
+- **Content inventory source switcher no longer 404s from a folder page.** The
+  sidebar's Content Source links on folder detail pages pointed at a
+  nonexistent `folders.php`; they now return to the dashboard.
+
 - **Course requests without a partner no longer fail to submit.** Submitting the
   New Course Request wizard for any course that isn't tied to a LearningHUB
   partner (e.g. a PSA Learning System course) errored out at the final step with
@@ -35,6 +46,23 @@ history and closed PRs.
   than "no partner"; it's now stored correctly so the request goes through.
 
 ### Changed
+- **Content inventory folder table is sortable.** The dashboard's folder
+  breakdown (previously fixed to size, biggest first) now has clickable
+  Folder / Files / Size column headers — first click sorts by that column in
+  its natural direction (name A→Z, numbers biggest-first), clicking again
+  reverses it. Size-descending remains the default.
+- **Folder detail tables are sortable too.** On a folder page, the Subfolders
+  table (Folder / Files / Size) and the Files table (Name / Size / Modified)
+  sort the same way, independently of each other. When a folder holds more
+  than 200 direct files the caption now says which 200 you're seeing ("the
+  200 largest" vs "the first 200 in this order").
+- **File names on a folder page link to the live file.** The Files table on
+  folder detail now links each name to the file on the production server
+  (opening in a new window), matching the Browse Files view; hovering shows
+  the full server path.
+- **Content inventory scan deltas are labelled.** The dashboard's Last Scan and
+  Scan History deltas now read "121 added / 33 updated / 0 removed" instead of
+  the unexplained `+121 / ~33 / -0` shorthand.
 - **Learning Partner is now required on a course request, defaulting to PSA
   Corporate Learning Branch.** The Classification step pre-selects PSA Corporate
   Learning Branch (the owner of most internally-run courses) and no longer lets

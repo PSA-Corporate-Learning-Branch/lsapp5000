@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_service.php';
 
 requireAuth(false);
 
@@ -74,12 +75,28 @@ $stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE sou
 $stmt->execute($sourceParams);
 $lastScan = $stmt->fetch();
 
+// Folder table sort (?sort=name|files|size + ?dir=asc|desc; size descending is the default)
+$folderSort = $_GET['sort'] ?? 'size';
+if (!in_array($folderSort, ['name', 'files', 'size'], true)) {
+    $folderSort = 'size';
+}
+$folderDir = $_GET['dir'] ?? ($folderSort === 'name' ? 'asc' : 'desc');
+if (!in_array($folderDir, ['asc', 'desc'], true)) {
+    $folderDir = $folderSort === 'name' ? 'asc' : 'desc';
+}
+$sqlDir = strtoupper($folderDir);
+$folderOrderBy = match ($folderSort) {
+    'name'  => "root_folder COLLATE NOCASE $sqlDir",
+    'files' => "file_count $sqlDir, root_folder COLLATE NOCASE ASC",
+    default => "total_size_bytes $sqlDir, root_folder COLLATE NOCASE ASC",
+};
+
 // Folder breakdown (summary tables have source in composite key — aggregate across sources when unfiltered)
 if ($source !== '') {
-    $stmt = $liDb->prepare("SELECT root_folder, file_count, total_size_bytes FROM summary_by_folder WHERE source = :source ORDER BY total_size_bytes DESC");
+    $stmt = $liDb->prepare("SELECT root_folder, file_count, total_size_bytes FROM summary_by_folder WHERE source = :source ORDER BY $folderOrderBy");
     $stmt->execute($sourceParams);
 } else {
-    $stmt = $liDb->prepare("SELECT source, root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY source, root_folder ORDER BY total_size_bytes DESC");
+    $stmt = $liDb->prepare("SELECT source, root_folder, SUM(file_count) as file_count, SUM(total_size_bytes) as total_size_bytes FROM summary_by_folder GROUP BY source, root_folder ORDER BY $folderOrderBy");
     $stmt->execute();
 }
 $folders = $stmt->fetchAll();
@@ -132,22 +149,7 @@ $scanSourceLabel = static function (?string $src): string {
     return $cfg['label'] ?? ucfirst($src);
 };
 
-/**
- * Format bytes to human-readable size.
- */
-function formatSizeHuman(int $bytes): string
-{
-    if ($bytes >= 1073741824) {
-        return number_format($bytes / 1073741824, 1) . ' GB';
-    }
-    if ($bytes >= 1048576) {
-        return number_format($bytes / 1048576, 1) . ' MB';
-    }
-    if ($bytes >= 1024) {
-        return number_format($bytes / 1024, 1) . ' KB';
-    }
-    return $bytes . ' B';
-}
+// formatSizeHuman() is provided by content_inventory_service.php
 
 $page_title = 'Content Inventory';
 include __DIR__ . '/../includes/header.php';
@@ -210,7 +212,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php else : ?>
                 <li class="mb-1">Scanned so far: <?= number_format($lsScanned) ?></li>
                     <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
-                <li>+<?= (int)$lastScan['files_added'] ?> / ~<?= (int)$lastScan['files_updated'] ?> / -<?= (int)$lastScan['files_removed'] ?></li>
+                <li><?= number_format((int)$lastScan['files_added']) ?> added / <?= number_format((int)$lastScan['files_updated']) ?> updated / <?= number_format((int)$lastScan['files_removed']) ?> removed</li>
                     <?php endif; ?>
                 <?php endif; ?>
             </ul>
@@ -231,7 +233,7 @@ include __DIR__ . '/../includes/header.php';
                     <span class="ms-1">&middot; <?= htmlspecialchars($scanSourceLabel($run['source'] ?? null)) ?></span>
                     <br><span class="ms-4"><?= number_format($runCount) ?> <?= $runCompleted ? 'files, ' . formatSizeHuman($run['total_size_bytes']) : 'scanned' ?></span>
                     <?php if ($run['files_added'] || $run['files_updated'] || $run['files_removed']) : ?>
-                    <br><span class="ms-4">+<?= (int)$run['files_added'] ?> / ~<?= (int)$run['files_updated'] ?> / -<?= (int)$run['files_removed'] ?></span>
+                    <br><span class="ms-4"><?= number_format((int)$run['files_added']) ?> added / <?= number_format((int)$run['files_updated']) ?> updated / <?= number_format((int)$run['files_removed']) ?> removed</span>
                     <?php endif; ?>
                 </li>
                 <?php endforeach; ?>
@@ -363,9 +365,9 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Folder Breakdown -->
-            <div class="card mt-4">
+            <div class="card mt-4" id="folders">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Folders by Size</h2>
+                    <h2 class="h5 mb-0">Folders</h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -375,9 +377,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php if ($source === '') :
                                         ?><th class="ps-3">Source</th><?php
                                     endif; ?>
-                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>">Folder</th>
-                                    <th class="text-end">Files</th>
-                                    <th class="text-end">Size</th>
+                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>"><?= contentSortHeaderLink('Folder', 'name', $folderSort, $folderDir, 'sort', 'dir', 'folders') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Files', 'files', $folderSort, $folderDir, 'sort', 'dir', 'folders', 'desc') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Size', 'size', $folderSort, $folderDir, 'sort', 'dir', 'folders', 'desc') ?></th>
                                     <th style="width: 30%;">% of Total</th>
                                 </tr>
                             </thead>

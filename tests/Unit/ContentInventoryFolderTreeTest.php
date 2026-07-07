@@ -187,4 +187,97 @@ class ContentInventoryFolderTreeTest extends TestCase
         $this->assertSame(4, (int) $r['total_files']);
         $this->assertNotContains('g.txt', array_column($r['direct_files'], 'name'));
     }
+
+    // ---------- case-colliding scan root (…\Learning holding a "learning" bucket) ----------
+
+    /**
+     * Mirrors production: the scan root's own last segment ("Learning") differs only by
+     * casing from a root folder directly inside it ("learning").
+     */
+    private function addCollisionTree(): void
+    {
+        $this->add('learning', 'E:\\W\\Learning\\learning', 'l1.txt', 10);
+        $this->add('learning', 'E:\\W\\Learning\\learning\\backup', 'l2.txt', 20);
+        $this->add('other', 'E:\\W\\Learning\\other', 'o1.txt', 5);
+    }
+
+    public function testDirectoryToRelPathPrefersExactCaseSegment(): void
+    {
+        // Must cut at the lowercase "learning" bucket, not the scan root's "Learning".
+        $this->assertSame('learning/backup', directoryToRelPath('E:\\W\\Learning\\learning\\backup', 'learning'));
+        $this->assertSame('learning', directoryToRelPath('E:\\W\\Learning\\learning', 'learning'));
+    }
+
+    public function testDirectoryToRelPathFallsBackToCaseInsensitiveMatch(): void
+    {
+        // No exact-cased segment present: keep the old case-insensitive behavior,
+        // preserving the directory's own casing in the result.
+        $this->assertSame('FIN/courses', directoryToRelPath('E:\\X\\FIN\\courses', 'fin'));
+    }
+
+    public function testFolderListingResolvesBucketShadowedByScanRootCasing(): void
+    {
+        $this->addCollisionTree();
+        $r = folderListing($this->db, 'learning/backup', 'learning');
+        $this->assertNotNull($r);
+        $this->assertSame('E:\\W\\Learning\\learning\\backup', $r['current_dir']);
+        $this->assertSame('learning/backup', $r['rel_path']);
+    }
+
+    public function testFolderListingHealsStaleScanRootPrefix(): void
+    {
+        $this->addCollisionTree();
+        // A stored link written under an older scan layout carries one extra
+        // leading segment; it must still resolve, and the canonical rel_path must
+        // drop the stale prefix so the page regenerates correct links.
+        $r = folderListing($this->db, 'Learning/learning/backup', 'learning');
+        $this->assertNotNull($r);
+        $this->assertSame('E:\\W\\Learning\\learning\\backup', $r['current_dir']);
+        $this->assertSame('learning/backup', $r['rel_path']);
+    }
+
+    // ---------- sort options ----------
+
+    public function testSubfolderSortByName(): void
+    {
+        // size order is word(100), excel(12) — name order flips them
+        $r = folderListing($this->db, 'fin/courses', 'learning', ['subdir_sort' => 'name']);
+        $this->assertSame(['excel', 'word'], array_column($r['subdirs'], 'name'));
+
+        $r = folderListing($this->db, 'fin/courses', 'learning', ['subdir_sort' => 'name', 'subdir_dir' => 'desc']);
+        $this->assertSame(['word', 'excel'], array_column($r['subdirs'], 'name'));
+    }
+
+    public function testDirectFileSortByNameIsCaseInsensitive(): void
+    {
+        // binary sort would put CAPS.txt first; NOCASE slots it between c and d
+        $this->add('fin', 'E:\\X\\fin\\courses\\excel', 'CAPS.txt', 1);
+        $r = folderListing($this->db, 'fin/courses/excel', 'learning', ['file_sort' => 'name']);
+        $this->assertSame(['c.txt', 'CAPS.txt', 'd.txt'], array_column($r['direct_files'], 'name'));
+
+        $r = folderListing($this->db, 'fin/courses/excel', 'learning', ['file_sort' => 'name', 'file_dir' => 'desc']);
+        $this->assertSame(['d.txt', 'CAPS.txt', 'c.txt'], array_column($r['direct_files'], 'name'));
+    }
+
+    public function testInvalidSortOptionsFallBackToSizeDescending(): void
+    {
+        $r = folderListing($this->db, 'fin/courses', 'learning', [
+            'subdir_sort' => 'bogus', 'subdir_dir' => 'sideways',
+            'file_sort' => "name; DROP TABLE files", 'file_dir' => '',
+        ]);
+        $this->assertSame(['word', 'excel'], array_column($r['subdirs'], 'name'));
+        $r2 = folderListing($this->db, 'fin/courses/excel', 'learning', ['file_sort' => 'nope']);
+        $this->assertSame(['d.txt', 'c.txt'], array_column($r2['direct_files'], 'name'));
+    }
+
+    public function testGenuinelyNestedSameNameFolderStillResolves(): void
+    {
+        // A real subfolder named like its own root folder must not confuse either helper.
+        $this->add('fin', 'E:\\X\\fin\\fin', 'n.txt', 1);
+        $this->assertSame('fin/fin', directoryToRelPath('E:\\X\\fin\\fin', 'fin'));
+        $r = folderListing($this->db, 'fin/fin', 'learning');
+        $this->assertNotNull($r);
+        $this->assertSame('E:\\X\\fin\\fin', $r['current_dir']);
+        $this->assertSame('fin/fin', $r['rel_path']);
+    }
 }
