@@ -51,6 +51,11 @@ history and closed PRs.
   Folder / Files / Size column headers — first click sorts by that column in
   its natural direction (name A→Z, numbers biggest-first), clicking again
   reverses it. Size-descending remains the default.
+- **Folder detail tables are sortable too.** On a folder page, the Subfolders
+  table (Folder / Files / Size) and the Files table (Name / Size / Modified)
+  sort the same way, independently of each other. When a folder holds more
+  than 200 direct files the caption now says which 200 you're seeing ("the
+  200 largest" vs "the first 200 in this order").
 - **Content inventory scan deltas are labelled.** The dashboard's Last Scan and
   Scan History deltas now read "121 added / 33 updated / 0 removed" instead of
   the unexplained `+121 / ~33 / -0` shorthand.

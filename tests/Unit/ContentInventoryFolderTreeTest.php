@@ -236,6 +236,40 @@ class ContentInventoryFolderTreeTest extends TestCase
         $this->assertSame('learning/backup', $r['rel_path']);
     }
 
+    // ---------- sort options ----------
+
+    public function testSubfolderSortByName(): void
+    {
+        // size order is word(100), excel(12) — name order flips them
+        $r = folderListing($this->db, 'fin/courses', 'learning', ['subdir_sort' => 'name']);
+        $this->assertSame(['excel', 'word'], array_column($r['subdirs'], 'name'));
+
+        $r = folderListing($this->db, 'fin/courses', 'learning', ['subdir_sort' => 'name', 'subdir_dir' => 'desc']);
+        $this->assertSame(['word', 'excel'], array_column($r['subdirs'], 'name'));
+    }
+
+    public function testDirectFileSortByNameIsCaseInsensitive(): void
+    {
+        // binary sort would put CAPS.txt first; NOCASE slots it between c and d
+        $this->add('fin', 'E:\\X\\fin\\courses\\excel', 'CAPS.txt', 1);
+        $r = folderListing($this->db, 'fin/courses/excel', 'learning', ['file_sort' => 'name']);
+        $this->assertSame(['c.txt', 'CAPS.txt', 'd.txt'], array_column($r['direct_files'], 'name'));
+
+        $r = folderListing($this->db, 'fin/courses/excel', 'learning', ['file_sort' => 'name', 'file_dir' => 'desc']);
+        $this->assertSame(['d.txt', 'CAPS.txt', 'c.txt'], array_column($r['direct_files'], 'name'));
+    }
+
+    public function testInvalidSortOptionsFallBackToSizeDescending(): void
+    {
+        $r = folderListing($this->db, 'fin/courses', 'learning', [
+            'subdir_sort' => 'bogus', 'subdir_dir' => 'sideways',
+            'file_sort' => "name; DROP TABLE files", 'file_dir' => '',
+        ]);
+        $this->assertSame(['word', 'excel'], array_column($r['subdirs'], 'name'));
+        $r2 = folderListing($this->db, 'fin/courses/excel', 'learning', ['file_sort' => 'nope']);
+        $this->assertSame(['d.txt', 'c.txt'], array_column($r2['direct_files'], 'name'));
+    }
+
     public function testGenuinelyNestedSameNameFolderStillResolves(): void
     {
         // A real subfolder named like its own root folder must not confuse either helper.

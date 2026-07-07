@@ -40,7 +40,20 @@ if ($relPath === '') {
     exit;
 }
 
-$listing = folderListing($liDb, $relPath, $source);
+// Table sorts (?sub_sort/?sub_dir for Subfolders, ?file_sort/?file_dir for the
+// direct-files table; size descending is the default for both). folderListing()
+// whitelists the values; parsing them here too keeps the header links honest.
+$subSort = in_array($_GET['sub_sort'] ?? '', ['name', 'files', 'size'], true) ? $_GET['sub_sort'] : 'size';
+$subDir  = in_array($_GET['sub_dir'] ?? '', ['asc', 'desc'], true) ? $_GET['sub_dir'] : ($subSort === 'name' ? 'asc' : 'desc');
+$fileSort = in_array($_GET['file_sort'] ?? '', ['name', 'modified', 'size'], true) ? $_GET['file_sort'] : 'size';
+$fileDir  = in_array($_GET['file_dir'] ?? '', ['asc', 'desc'], true) ? $_GET['file_dir'] : ($fileSort === 'name' ? 'asc' : 'desc');
+
+$listing = folderListing($liDb, $relPath, $source, [
+    'subdir_sort' => $subSort,
+    'subdir_dir' => $subDir,
+    'file_sort' => $fileSort,
+    'file_dir' => $fileDir,
+]);
 if ($listing === null) {
     $page_title = 'Folder Not Found — Content Inventory';
     include __DIR__ . '/../includes/header.php';
@@ -243,7 +256,7 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- Subfolders -->
             <?php if (!empty($subdirs)) : ?>
-            <div class="card mt-3">
+            <div class="card mt-3" id="subfolders">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Subfolders (<?= count($subdirs) ?>)</h2>
                 </div>
@@ -252,9 +265,9 @@ include __DIR__ . '/../includes/header.php';
                         <table class="table table-sm table-hover align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="ps-3">Folder</th>
-                                    <th class="text-end">Files</th>
-                                    <th class="text-end">Size</th>
+                                    <th class="ps-3"><?= contentSortHeaderLink('Folder', 'name', $subSort, $subDir, 'sub_sort', 'sub_dir', 'subfolders') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Files', 'files', $subSort, $subDir, 'sub_sort', 'sub_dir', 'subfolders', 'desc') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Size', 'size', $subSort, $subDir, 'sub_sort', 'sub_dir', 'subfolders', 'desc') ?></th>
                                     <th style="width: 25%;"><span class="visually-hidden">Size bar</span></th>
                                 </tr>
                             </thead>
@@ -292,11 +305,17 @@ include __DIR__ . '/../includes/header.php';
                 <input type="hidden" name="source" value="<?= htmlspecialchars($source) ?>">
                 <input type="hidden" name="return_url" value="<?= htmlspecialchars($_SERVER['REQUEST_URI']) ?>">
 
-            <div class="card mt-3">
+                <?php
+            // The list is capped at 200 rows; say which 200 the current sort keeps.
+                $fileCapDesc = ($fileSort === 'size' && $fileDir === 'desc')
+                ? 'the ' . count($directFiles) . ' largest'
+                : 'the first ' . count($directFiles) . ' in this order';
+                ?>
+            <div class="card mt-3" id="files">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Files in this folder
                         <?php if ($directTotal > count($directFiles)) : ?>
-                            <span class="fw-normal fs-6 text-body-secondary">(showing <?= count($directFiles) ?> largest of <?= number_format($directTotal) ?>)</span>
+                            <span class="fw-normal fs-6 text-body-secondary">(showing <?= count($directFiles) ?> of <?= number_format($directTotal) ?>)</span>
                         <?php else : ?>
                             (<?= count($directFiles) ?>)
                         <?php endif; ?>
@@ -308,9 +327,9 @@ include __DIR__ . '/../includes/header.php';
                             <thead>
                                 <tr>
                                     <th class="ps-3" style="width: 2rem;"><span class="visually-hidden">Select</span></th>
-                                    <th>Name</th>
-                                    <th class="text-end">Size</th>
-                                    <th>Modified</th>
+                                    <th><?= contentSortHeaderLink('Name', 'name', $fileSort, $fileDir, 'file_sort', 'file_dir', 'files') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Size', 'size', $fileSort, $fileDir, 'file_sort', 'file_dir', 'files', 'desc') ?></th>
+                                    <th><?= contentSortHeaderLink('Modified', 'modified', $fileSort, $fileDir, 'file_sort', 'file_dir', 'files', 'desc') ?></th>
                                     <th>Flags</th>
                                 </tr>
                             </thead>
@@ -350,7 +369,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <?php if ($directTotal > count($directFiles)) : ?>
                 <div class="card-footer small text-body-secondary">
-                    Showing the <?= count($directFiles) ?> largest of <?= number_format($directTotal) ?> files directly in this folder.
+                    Showing <?= $fileCapDesc ?> of <?= number_format($directTotal) ?> files directly in this folder.
                     <a href="<?= htmlspecialchars($filesDirectUrl) ?>">View all <?= number_format($directTotal) ?> files in this folder &rarr;</a>
                 </div>
                 <?php endif; ?>

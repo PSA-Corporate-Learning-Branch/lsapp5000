@@ -35,6 +35,47 @@ if (!function_exists('formatSizeHuman')) {
     }
 }
 
+/**
+ * Sortable column-header link for content-inventory tables. First click sorts by
+ * the column in its natural direction (names A→Z, numeric/date columns
+ * biggest/newest first), clicking the active column reverses it, and the active
+ * column shows a direction chevron. Carries the rest of the current query string
+ * and jumps back to the table via the anchor fragment.
+ *
+ * @param string $label      visible column label
+ * @param string $col        sort key this header selects
+ * @param string $current    currently active sort key
+ * @param string $currentDir currently active direction ('asc' | 'desc')
+ * @param string $sortParam  GET parameter carrying the sort key
+ * @param string $dirParam   GET parameter carrying the direction
+ * @param string $anchor     id of the table's card, for the jump-back fragment
+ * @param string $naturalDir direction a first click on this column uses
+ */
+function contentSortHeaderLink(
+    string $label,
+    string $col,
+    string $current,
+    string $currentDir,
+    string $sortParam,
+    string $dirParam,
+    string $anchor,
+    string $naturalDir = 'asc'
+): string {
+    $params = $_GET;
+    $params[$sortParam] = $col;
+    $params[$dirParam] = $current === $col
+        ? ($currentDir === 'asc' ? 'desc' : 'asc')
+        : $naturalDir;
+    $icon = '';
+    if ($current === $col) {
+        $icon = $currentDir === 'asc'
+            ? ' <i class="bi bi-chevron-up small" aria-hidden="true"></i>'
+            : ' <i class="bi bi-chevron-down small" aria-hidden="true"></i>';
+    }
+    return '<a href="?' . htmlspecialchars(http_build_query($params)) . '#' . htmlspecialchars($anchor) . '" class="text-decoration-none text-reset">'
+        . htmlspecialchars($label) . $icon . '</a>';
+}
+
 if (!function_exists('fileToUrl')) {
     /**
      * Convert a stored full filesystem path to its public/live URL by swapping the
@@ -87,16 +128,25 @@ function directoryToRelPath(string $directory, string $rootFolder): string
  * its whole subtree) and only the files that live DIRECTLY in it — never descendant files
  * merged into one flat list. Returns null when the folder has no files (does not exist).
  *
+ * Sort options (each whitelisted; anything else falls back to the default,
+ * size/biggest-first):
+ *   subdir_sort: 'size' | 'name' | 'files',  subdir_dir: 'asc' | 'desc'
+ *   file_sort:   'size' | 'name' | 'modified',  file_dir: 'asc' | 'desc'
+ * When only a sort key is given, 'name' defaults ascending and the numeric/date
+ * keys descending. Non-size file sorts still return at most 200 rows — the first
+ * 200 in that order, not the 200 largest.
+ *
  * @param PDO    $db
  * @param string $relPath forward-slash path beginning at the root folder
  * @param string $source  optional content source ('' = any)
+ * @param array{subdir_sort?: string, subdir_dir?: string, file_sort?: string, file_dir?: string} $opts
  * @return array{
  *     rel_path: string, root_folder: string, segments: list<string>, current_dir: string,
  *     sep: string, subdirs: list<array{name: string, file_count: int, total_size_bytes: int}>,
  *     direct_files: list<array<string,mixed>>, direct_total: int, total_files: int, total_bytes: int
  * }|null
  */
-function folderListing(PDO $db, string $relPath, string $source = ''): ?array
+function folderListing(PDO $db, string $relPath, string $source = '', array $opts = []): ?array
 {
     $relPath = trim(str_replace('\\', '/', $relPath), '/');
     if ($relPath === '') {
@@ -107,7 +157,7 @@ function folderListing(PDO $db, string $relPath, string $source = ''): ?array
     // drop leading segments until the path resolves.
     $segments = explode('/', $relPath);
     while ($segments !== []) {
-        $listing = folderListingResolve($db, $segments, $source);
+        $listing = folderListingResolve($db, $segments, $source, $opts);
         if ($listing !== null) {
             return $listing;
         }
@@ -123,10 +173,28 @@ function folderListing(PDO $db, string $relPath, string $source = ''): ?array
  * @param PDO          $db
  * @param list<string> $segments non-empty; first segment is the root folder
  * @param string       $source   optional content source ('' = any)
+ * @param array{subdir_sort?: string, subdir_dir?: string, file_sort?: string, file_dir?: string} $opts see folderListing()
  * @return array<string,mixed>|null
  */
-function folderListingResolve(PDO $db, array $segments, string $source): ?array
+function folderListingResolve(PDO $db, array $segments, string $source, array $opts = []): ?array
 {
+    // Whitelisted sort clauses (the strings are interpolated into SQL, so only
+    // these exact values may pass). Secondary name key keeps equal rows stable.
+    $subSort = in_array($opts['subdir_sort'] ?? '', ['name', 'files', 'size'], true) ? $opts['subdir_sort'] : 'size';
+    $subDir  = strtoupper(in_array($opts['subdir_dir'] ?? '', ['asc', 'desc'], true) ? $opts['subdir_dir'] : ($subSort === 'name' ? 'asc' : 'desc'));
+    $subdirOrderBy = match ($subSort) {
+        'name'  => "subfolder COLLATE NOCASE $subDir",
+        'files' => "file_count $subDir, subfolder COLLATE NOCASE ASC",
+        default => "total_size_bytes $subDir, subfolder COLLATE NOCASE ASC",
+    };
+    $fileSort = in_array($opts['file_sort'] ?? '', ['name', 'modified', 'size'], true) ? $opts['file_sort'] : 'size';
+    $fileDir  = strtoupper(in_array($opts['file_dir'] ?? '', ['asc', 'desc'], true) ? $opts['file_dir'] : ($fileSort === 'name' ? 'asc' : 'desc'));
+    $fileOrderBy = match ($fileSort) {
+        'name'     => "name COLLATE NOCASE $fileDir",
+        'modified' => "modified_at $fileDir, name COLLATE NOCASE ASC",
+        default    => "size_bytes $fileDir, name COLLATE NOCASE ASC",
+    };
+
     $rootFolder = $segments[0];
     $sourceCond = $source !== '' ? ' AND source = :source' : '';
 
@@ -249,7 +317,7 @@ function folderListingResolve(PDO $db, array $segments, string $source): ?array
          WHERE root_folder = :root AND substr(directory, 1, :plen) = :curws$sourceCond
          GROUP BY subfolder
          HAVING subfolder != ''
-         ORDER BY total_size_bytes DESC"
+         ORDER BY $subdirOrderBy"
     );
     $subStmt->bindValue(':start', $plen + 1, PDO::PARAM_INT);
     $subStmt->bindValue(':sepc', $sep);
@@ -266,11 +334,11 @@ function folderListingResolve(PDO $db, array $segments, string $source): ?array
         'total_size_bytes' => (int) $row['total_size_bytes'],
     ], $subStmt->fetchAll());
 
-    // Files that live DIRECTLY in this folder (biggest first).
+    // Files that live DIRECTLY in this folder (biggest first by default).
     $filesStmt = $db->prepare(
         "SELECT * FROM files
          WHERE root_folder = :root AND directory = :cur$sourceCond
-         ORDER BY size_bytes DESC
+         ORDER BY $fileOrderBy
          LIMIT 200"
     );
     $filesStmt->bindValue(':root', $rootFolder);

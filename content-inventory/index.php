@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/content_inventory_service.php';
 
 requireAuth(false);
 
@@ -148,22 +149,7 @@ $scanSourceLabel = static function (?string $src): string {
     return $cfg['label'] ?? ucfirst($src);
 };
 
-/**
- * Format bytes to human-readable size.
- */
-function formatSizeHuman(int $bytes): string
-{
-    if ($bytes >= 1073741824) {
-        return number_format($bytes / 1073741824, 1) . ' GB';
-    }
-    if ($bytes >= 1048576) {
-        return number_format($bytes / 1048576, 1) . ' MB';
-    }
-    if ($bytes >= 1024) {
-        return number_format($bytes / 1024, 1) . ' KB';
-    }
-    return $bytes . ' B';
-}
+// formatSizeHuman() is provided by content_inventory_service.php
 
 $page_title = 'Content Inventory';
 include __DIR__ . '/../includes/header.php';
@@ -379,26 +365,6 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Folder Breakdown -->
-            <?php
-            // Sortable column header: first click uses the column's natural direction
-            // (name A→Z, numbers biggest-first), clicking again flips it. Carries the
-            // rest of the query string (source) and jumps back to this table.
-            $folderSortLink = static function (string $col, string $label) use ($folderSort, $folderDir): string {
-                $params = $_GET;
-                $params['sort'] = $col;
-                $params['dir'] = $folderSort === $col
-                    ? ($folderDir === 'asc' ? 'desc' : 'asc')
-                    : ($col === 'name' ? 'asc' : 'desc');
-                $icon = '';
-                if ($folderSort === $col) {
-                    $icon = $folderDir === 'asc'
-                        ? ' <i class="bi bi-chevron-up small" aria-hidden="true"></i>'
-                        : ' <i class="bi bi-chevron-down small" aria-hidden="true"></i>';
-                }
-                return '<a href="?' . htmlspecialchars(http_build_query($params)) . '#folders" class="text-decoration-none text-reset">'
-                    . htmlspecialchars($label) . $icon . '</a>';
-            };
-            ?>
             <div class="card mt-4" id="folders">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Folders</h2>
@@ -411,9 +377,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php if ($source === '') :
                                         ?><th class="ps-3">Source</th><?php
                                     endif; ?>
-                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>"><?= $folderSortLink('name', 'Folder') ?></th>
-                                    <th class="text-end"><?= $folderSortLink('files', 'Files') ?></th>
-                                    <th class="text-end"><?= $folderSortLink('size', 'Size') ?></th>
+                                    <th class="<?= $source !== '' ? 'ps-3' : '' ?>"><?= contentSortHeaderLink('Folder', 'name', $folderSort, $folderDir, 'sort', 'dir', 'folders') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Files', 'files', $folderSort, $folderDir, 'sort', 'dir', 'folders', 'desc') ?></th>
+                                    <th class="text-end"><?= contentSortHeaderLink('Size', 'size', $folderSort, $folderDir, 'sort', 'dir', 'folders', 'desc') ?></th>
                                     <th style="width: 30%;">% of Total</th>
                                 </tr>
                             </thead>
