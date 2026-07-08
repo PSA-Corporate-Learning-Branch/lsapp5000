@@ -34,6 +34,7 @@ history and closed PRs.
   carried in the URL — it survives sorting/filtering and you can share a
   link with the sidebar pre-collapsed. The whole page works without
   JavaScript, including the sidebar toggle (a real link) and the picker.
+  (#240)
 - **GitHub commits made through LSApp are now credited to the person who made
   them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
   course-repo scaffolds, and legacy-folder imports used to show up on GitHub as
