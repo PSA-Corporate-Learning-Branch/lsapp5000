@@ -58,10 +58,11 @@ class CourseColumnsTest extends TestCase
         );
     }
 
-    public function testNormalizeEnforcesCanonicalOrderAndDedupes(): void
+    public function testNormalizePreservesGivenOrderAndDedupes(): void
     {
+        // Submission order IS display order — the arrange arrows depend on it.
         $this->assertSame(
-            ['method', 'topic', 'status'],
+            ['status', 'method', 'topic'],
             normalizeCourseColumnKeys(['status', 'method', 'topic', 'method'])
         );
     }
@@ -82,8 +83,64 @@ class CourseColumnsTest extends TestCase
             ['cols_set' => '1', 'cols' => ['status', 'platform', 'method']],
             'topic,audience'
         );
-        $this->assertSame(['method', 'status', 'platform'], $result['columns']);
+        $this->assertSame(['status', 'platform', 'method'], $result['columns']);
         $this->assertTrue($result['customized']);
+    }
+
+    public function testResolveCookiePreservesSavedOrder(): void
+    {
+        $result = resolveCourseColumns([], 'github,method,topic');
+        $this->assertSame(['github', 'method', 'topic'], $result['columns']);
+        $this->assertFalse($result['customized']);
+    }
+
+    // ---------------- Arrange (move left/right) ----------------
+
+    public function testMoveColumnRightSwapsWithNeighbour(): void
+    {
+        $this->assertSame(
+            ['method', 'status', 'topic'],
+            moveCourseColumnKey(['method', 'topic', 'status'], 'topic', 'right')
+        );
+    }
+
+    public function testMoveColumnLeftSwapsWithNeighbour(): void
+    {
+        $this->assertSame(
+            ['topic', 'method', 'status'],
+            moveCourseColumnKey(['method', 'topic', 'status'], 'topic', 'left')
+        );
+    }
+
+    public function testMoveColumnAtEdgeIsNoOp(): void
+    {
+        $keys = ['method', 'topic', 'status'];
+        $this->assertSame($keys, moveCourseColumnKey($keys, 'method', 'left'));
+        $this->assertSame($keys, moveCourseColumnKey($keys, 'status', 'right'));
+    }
+
+    public function testMoveUnknownColumnIsNoOp(): void
+    {
+        $keys = ['method', 'topic'];
+        $this->assertSame($keys, moveCourseColumnKey($keys, 'zorp', 'left'));
+        $this->assertSame($keys, moveCourseColumnKey($keys, 'status', 'right'));
+    }
+
+    // ---------------- Picker ordering ----------------
+
+    public function testPickerOrderListsSelectedFirstThenRestInRegistryOrder(): void
+    {
+        $order = courseColumnPickerOrder(['status', 'method']);
+        $this->assertSame(['status', 'method'], array_slice($order, 0, 2));
+        // The remainder is every other registry key, in registry order.
+        $expectedRest = array_values(array_diff(array_keys(courseColumnRegistry()), ['status', 'method']));
+        $this->assertSame($expectedRest, array_slice($order, 2));
+    }
+
+    public function testPickerOrderCoversWholeRegistry(): void
+    {
+        $order = courseColumnPickerOrder([]);
+        $this->assertSame(array_keys(courseColumnRegistry()), $order);
     }
 
     public function testResolveSubmittedJunkIsFiltered(): void

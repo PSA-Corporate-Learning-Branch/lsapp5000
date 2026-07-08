@@ -412,6 +412,21 @@ function sortUrl(string $column, string $currentSort, string $currentDir): strin
 }
 
 /**
+ * Build a URL that moves one visible column left or right (swap with its
+ * neighbour). Carries cols_set so the new order also persists to the cookie.
+ *
+ * @param list<string> $selectedColumns Current columns in display order
+ */
+function moveColumnUrl(string $key, string $direction, array $selectedColumns): string
+{
+    $params = $_GET;
+    unset($params['export']);
+    $params['cols'] = moveCourseColumnKey($selectedColumns, $key, $direction);
+    $params['cols_set'] = '1';
+    return '?' . http_build_query($params);
+}
+
+/**
  * Return a sort indicator arrow for the column header.
  */
 function sortIndicator(string $column, string $currentSort, string $currentDir): string
@@ -739,14 +754,17 @@ include 'includes/header.php';
                                     <input class="form-check-input" type="checkbox" id="col_course" checked disabled>
                                     <label class="form-check-label text-body-secondary" for="col_course">Course</label>
                                 </div>
-                                <?php foreach ($columnRegistry as $colKey => $colDef) : ?>
+                                <?php // Checkbox order = display order for visible columns, so
+                                      // submitting preserves the arranged order and newly ticked
+                                      // columns append at the end. ?>
+                                <?php foreach (courseColumnPickerOrder($selectedColumns) as $colKey) : ?>
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="cols[]"
                                            value="<?= htmlspecialchars($colKey) ?>"
                                            id="col_<?= htmlspecialchars($colKey) ?>"
                                            <?= in_array($colKey, $selectedColumns, true) ? 'checked' : '' ?>>
                                     <label class="form-check-label" for="col_<?= htmlspecialchars($colKey) ?>">
-                                        <?= htmlspecialchars($colDef['label']) ?>
+                                        <?= htmlspecialchars($columnRegistry[$colKey]['label']) ?>
                                     </label>
                                 </div>
                                 <?php endforeach; ?>
@@ -780,16 +798,35 @@ include 'includes/header.php';
                                                 Course<?= htmlspecialchars(sortIndicator('CourseName', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
-                                        <?php foreach ($selectedColumns as $colKey) : ?>
+                                        <?php $lastIndex = count($selectedColumns) - 1; ?>
+                                        <?php foreach ($selectedColumns as $colIndex => $colKey) : ?>
                                             <?php $colDef = $columnRegistry[$colKey]; ?>
                                         <th scope="col">
-                                            <?php if ($colDef['sort'] !== null) : ?>
-                                            <a href="<?= htmlspecialchars(sortUrl($colDef['sort'], $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                <?= htmlspecialchars($colDef['label']) ?><?= htmlspecialchars(sortIndicator($colDef['sort'], $sortColumn, $sortDir)) ?>
-                                            </a>
-                                            <?php else : ?>
-                                                <?= htmlspecialchars($colDef['label']) ?>
-                                            <?php endif; ?>
+                                            <span class="d-inline-flex align-items-center gap-1">
+                                                <?php if ($colIndex > 0) : ?>
+                                                <a href="<?= htmlspecialchars(moveColumnUrl($colKey, 'left', $selectedColumns)) ?>"
+                                                   class="text-decoration-none text-body-secondary"
+                                                   aria-label="Move <?= htmlspecialchars($colDef['label']) ?> column left"
+                                                   title="Move <?= htmlspecialchars($colDef['label']) ?> left">
+                                                    <i class="bi bi-chevron-left small" aria-hidden="true"></i>
+                                                </a>
+                                                <?php endif; ?>
+                                                <?php if ($colDef['sort'] !== null) : ?>
+                                                <a href="<?= htmlspecialchars(sortUrl($colDef['sort'], $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                    <?= htmlspecialchars($colDef['label']) ?><?= htmlspecialchars(sortIndicator($colDef['sort'], $sortColumn, $sortDir)) ?>
+                                                </a>
+                                                <?php else : ?>
+                                                    <?= htmlspecialchars($colDef['label']) ?>
+                                                <?php endif; ?>
+                                                <?php if ($colIndex < $lastIndex) : ?>
+                                                <a href="<?= htmlspecialchars(moveColumnUrl($colKey, 'right', $selectedColumns)) ?>"
+                                                   class="text-decoration-none text-body-secondary"
+                                                   aria-label="Move <?= htmlspecialchars($colDef['label']) ?> column right"
+                                                   title="Move <?= htmlspecialchars($colDef['label']) ?> right">
+                                                    <i class="bi bi-chevron-right small" aria-hidden="true"></i>
+                                                </a>
+                                                <?php endif; ?>
+                                            </span>
                                         </th>
                                         <?php endforeach; ?>
                                     </tr>

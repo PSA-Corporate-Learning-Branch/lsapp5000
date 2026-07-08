@@ -4,10 +4,11 @@
  * Course browse-table column registry and selection helpers.
  *
  * courses.php renders its results table (and its CSV/XLSX exports) from this
- * registry so users can customize which columns appear. Selection travels as
- * cols[] GET params (with a cols_set sentinel so "nothing checked" is
- * distinguishable from "not customizing") and persists in the courses_cols
- * cookie. All functions here are pure — no database, no session, no output —
+ * registry so users can customize which columns appear AND in what order —
+ * cols[]/cookie order is display order, rearranged via the header arrows.
+ * Selection travels as cols[] GET params (with a cols_set sentinel so
+ * "nothing checked" is distinguishable from "not customizing") and persists
+ * in the courses_cols cookie. All functions here are pure — no database, no session, no output —
  * so they are unit-testable in isolation.
  *
  * The Course (name) column is locked as the first table column and is
@@ -58,27 +59,66 @@ function defaultCourseColumns(): array
 }
 
 /**
- * Whitelist keys against the registry, drop duplicates and non-strings, and
- * return them in canonical registry order.
+ * Whitelist keys against the registry and drop duplicates and non-strings,
+ * PRESERVING the given order — submission order is display order, which is
+ * what the header arrange-arrows manipulate.
  *
  * @param array<mixed> $keys
  * @return list<string>
  */
 function normalizeCourseColumnKeys(array $keys): array
 {
-    $wanted = [];
-    foreach ($keys as $key) {
-        if (is_string($key) && $key !== '') {
-            $wanted[$key] = true;
-        }
-    }
+    $registry = courseColumnRegistry();
     $ordered = [];
-    foreach (array_keys(courseColumnRegistry()) as $key) {
-        if (isset($wanted[$key])) {
+    foreach ($keys as $key) {
+        if (is_string($key) && isset($registry[$key]) && !in_array($key, $ordered, true)) {
             $ordered[] = $key;
         }
     }
     return $ordered;
+}
+
+/**
+ * Swap a visible column with its neighbour. No-op when the key is absent or
+ * already at the edge (the locked Course column sits before index 0, so a
+ * left move from index 0 has nowhere to go).
+ *
+ * @param list<string> $keys Currently visible columns, in display order
+ * @param 'left'|'right' $direction
+ * @return list<string>
+ */
+function moveCourseColumnKey(array $keys, string $key, string $direction): array
+{
+    $i = array_search($key, $keys, true);
+    if ($i === false) {
+        return $keys;
+    }
+    $j = $direction === 'left' ? $i - 1 : $i + 1;
+    if ($j < 0 || $j >= count($keys)) {
+        return $keys;
+    }
+    [$keys[$i], $keys[$j]] = [$keys[$j], $keys[$i]];
+    return array_values($keys);
+}
+
+/**
+ * Order for the picker's checkbox list: currently visible columns first (in
+ * display order), then the remaining registry columns in registry order.
+ * Because checkbox submission follows DOM order, a newly ticked column lands
+ * after the existing selection instead of scrambling it.
+ *
+ * @param list<string> $selected
+ * @return list<string>
+ */
+function courseColumnPickerOrder(array $selected): array
+{
+    $rest = [];
+    foreach (array_keys(courseColumnRegistry()) as $key) {
+        if (!in_array($key, $selected, true)) {
+            $rest[] = $key;
+        }
+    }
+    return array_merge($selected, $rest);
 }
 
 /**
