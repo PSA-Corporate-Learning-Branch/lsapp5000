@@ -37,13 +37,13 @@ class CourseColumnsTest extends TestCase
         }
     }
 
-    public function testDefaultColumnsMatchLegacyTable(): void
+    public function testDefaultColumnsAreDeliberate(): void
     {
-        // The pre-picker table showed these six togglable columns (plus the
-        // locked Course column). Changing the default is a UX decision, not
-        // a side effect — this test makes it deliberate.
+        // Changing the default set is a UX decision, not a side effect —
+        // this test makes it deliberate. Partner was dropped from the
+        // pre-picker legacy six by request (2026-07-08).
         $this->assertSame(
-            ['method', 'topic', 'audience', 'partner', 'status', 'added'],
+            ['method', 'topic', 'audience', 'status', 'added'],
             defaultCourseColumns()
         );
     }

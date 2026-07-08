@@ -48,14 +48,15 @@ function courseColumnRegistry(): array
 }
 
 /**
- * The out-of-the-box column set — matches the table as it existed before the
- * column picker (minus the locked Course column).
+ * The out-of-the-box column set (the locked Course column is implicit).
+ * The pre-picker table also showed Partner; dropped from the default by
+ * request — still available in the picker.
  *
  * @return list<string>
  */
 function defaultCourseColumns(): array
 {
-    return ['method', 'topic', 'audience', 'partner', 'status', 'added'];
+    return ['method', 'topic', 'audience', 'status', 'added'];
 }
 
 /**
