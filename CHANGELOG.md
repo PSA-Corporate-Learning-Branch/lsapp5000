@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **The Courses table columns are now customizable.** A new "Columns" picker
+  next to the export buttons lets you choose which columns appear — drop ones
+  you don't use (e.g. Partner) and add course meta that was never surfaced
+  before: Registration Platform, Completion Model, Item Code, Short Name,
+  ELM Course ID, Effective Date, Modified, Enrollment, and LearningHUB /
+  Open Access / Persistent / GitHub badges. Most new columns are sortable via
+  their headers, and CSV/Excel exports mirror whatever columns are on screen.
+  Your selection is remembered across visits (per browser) and works without
+  JavaScript.
 - **GitHub commits made through LSApp are now credited to the person who made
   them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
   course-repo scaffolds, and legacy-folder imports used to show up on GitHub as

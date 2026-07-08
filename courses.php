@@ -1,9 +1,26 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/course_columns.php';
 
 // Require authentication to view courses
 requireAuth();
+
+// Resolve which optional columns to show (locked Course column excluded):
+// explicit cols[] submission > saved cookie > defaults. A fresh submission
+// is persisted so the choice sticks across visits; must run before output.
+$columnRegistry = courseColumnRegistry();
+$columnState = resolveCourseColumns($_GET, $_COOKIE['courses_cols'] ?? null);
+$selectedColumns = $columnState['columns'];
+if ($columnState['customized']) {
+    setcookie('courses_cols', encodeCourseColumnsCookie($selectedColumns), [
+        'expires'  => time() + 60 * 60 * 24 * 365,
+        'path'     => '/',
+        'secure'   => !empty($_SERVER['HTTPS']),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
 
 // Get filter parameters
 $search = $_GET['search'] ?? '';
@@ -59,6 +76,13 @@ $sortableColumns = [
     'HUBInclude' => 'hub_published',
     'Requested' => 'requested',
     'rank' => 'rank',
+    'Platform' => 'platform',
+    'CompletionModel' => 'completion_model',
+    'ItemCode' => 'item_code',
+    'CourseShort' => 'course_short',
+    'ElmCourseId' => 'elm_course_id',
+    'EffectiveDate' => 'effective_date',
+    'ModifiedAt' => 'modified_at',
 ];
 
 if (!isset($sortableColumns[$sortColumn])) {
@@ -93,9 +117,12 @@ $stmt = $db->query("SELECT slug, name FROM completion_models WHERE is_active = 1
 while ($row = $stmt->fetch()) {
     $modelOptions[] = $row;
 }
+// Slug→name over ALL models (not just active) so filter chips and the
+// optional Completion Model column render names for legacy slugs too.
 $modelNameLookup = [];
-foreach ($modelOptions as $mo) {
-    $modelNameLookup[$mo['slug']] = $mo['name'];
+$stmt = $db->query("SELECT slug, name FROM completion_models");
+while ($row = $stmt->fetch()) {
+    $modelNameLookup[$row['slug']] = $row['name'];
 }
 
 $partnerOptions = [];
@@ -136,7 +163,8 @@ if ($search) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, bm25(courses_fts) as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model,
+                               c.item_code, c.course_short, c.effective_date, c.modified_at, c.min_enroll, c.max_enroll, p.name as partner_name, bm25(courses_fts) as rank
                         FROM courses_fts fts
                         JOIN courses c ON c.course_id = fts.course_id
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
@@ -148,7 +176,8 @@ if ($search) {
                         SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, -100 as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model,
+                               c.item_code, c.course_short, c.effective_date, c.modified_at, c.min_enroll, c.max_enroll, p.name as partner_name, -100 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -170,7 +199,8 @@ if ($search) {
         $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                                c.platform, c.learninghub_partner_id, c.status,
                                c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, 0 as rank
+                               c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model,
+                               c.item_code, c.course_short, c.effective_date, c.modified_at, c.min_enroll, c.max_enroll, p.name as partner_name, 0 as rank
                         FROM courses c
                         LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                         LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -188,7 +218,8 @@ if ($search) {
     $searchQuery = "SELECT c.course_id, c.course_name, dm.name AS method, t.name AS topic, a.name AS audience,
                            c.platform, c.learninghub_partner_id, c.status,
                            c.course_description, c.registration_link, c.path_live, c.elm_course_id, c.requested,
-                           c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model, p.name as partner_name, 0 as rank
+                           c.hub_published, c.open_access_optin, c.hub_persistent, c.repository_url, c.completion_model,
+                               c.item_code, c.course_short, c.effective_date, c.modified_at, c.min_enroll, c.max_enroll, p.name as partner_name, 0 as rank
                     FROM courses c
                     LEFT JOIN partners p ON c.learninghub_partner_id = p.id
                     LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
@@ -308,16 +339,19 @@ $courses = $stmt->fetchAll();
 // ---------------- Export handlers ----------------
 $exportFormat = $_GET['export'] ?? '';
 if ($exportFormat === 'csv' || $exportFormat === 'xlsx') {
-    $headers = ['Course ID', 'Course Name', 'Method', 'Topics', 'Audience', 'Partner', 'Status'];
-    $rowBuilder = fn($c) => [
-        $c['course_id'] ?? '',
-        $c['course_name'] ?? '',
-        $c['method'] ?? '',
-        $c['topic'] ?? '',
-        $c['audience'] ?? '',
-        $c['partner_name'] ?? '',
-        $c['status'] ?? '',
-    ];
+    // Export mirrors the on-screen column selection (Course ID/Name always lead).
+    $headers = ['Course ID', 'Course Name'];
+    foreach ($selectedColumns as $colKey) {
+        $headers[] = $columnRegistry[$colKey]['label'];
+    }
+    $cellContext = ['modelNames' => $modelNameLookup];
+    $rowBuilder = function ($c) use ($selectedColumns, $cellContext) {
+        $row = [$c['course_id'] ?? '', $c['course_name'] ?? ''];
+        foreach ($selectedColumns as $colKey) {
+            $row[] = courseColumnExportValue($colKey, $c, $cellContext);
+        }
+        return $row;
+    };
     $filename = 'courses-' . date('Y-m-d');
 
     if ($exportFormat === 'csv') {
@@ -338,8 +372,16 @@ if ($exportFormat === 'csv' || $exportFormat === 'xlsx') {
     $xlsx = new XlsxWriter();
     $sheet = $xlsx->addSheet('Courses');
     $sheet->enableAutoFilter();
-    // Course ID is column 0 — force text so Excel doesn't render 14-digit IDs as scientific notation.
-    $sheet->setTextColumns([0]);
+    // Force digit-heavy identifier columns to text so Excel doesn't render
+    // 14-digit IDs as scientific notation. Course ID is column 0; item code
+    // and ELM course ID land wherever the user's selection puts them.
+    $textColumns = [0];
+    foreach ($selectedColumns as $i => $colKey) {
+        if (in_array($colKey, ['item_code', 'elm_id'], true)) {
+            $textColumns[] = $i + 2;
+        }
+    }
+    $sheet->setTextColumns($textColumns);
     $sheet->setHeaders($headers);
     foreach ($courses as $c) {
         $sheet->addRow($rowBuilder($c));
@@ -359,7 +401,7 @@ function sortUrl(string $column, string $currentSort, string $currentDir): strin
     // Date-like columns feel right defaulting to newest-first when first
     // clicked; everything else defaults to ascending. Subsequent clicks
     // on the active column toggle direction.
-    $defaultDir = $column === 'Requested' ? 'desc' : 'asc';
+    $defaultDir = in_array($column, ['Requested', 'EffectiveDate', 'ModifiedAt'], true) ? 'desc' : 'asc';
     $oppositeDir = $defaultDir === 'asc' ? 'desc' : 'asc';
     if ($currentSort === $column && $currentDir === $defaultDir) {
         $params['dir'] = $oppositeDir;
@@ -665,14 +707,57 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <?php if (count($courses) > 0) : ?>
-                    <?php
-                    $exportQs = $_GET;
-                    unset($exportQs['export']);
-                    $exportBase = http_build_query($exportQs);
-                    $exportBase = $exportBase === '' ? '' : ($exportBase . '&');
-                    ?>
+                <?php
+                $exportQs = $_GET;
+                unset($exportQs['export']);
+                $exportBase = http_build_query($exportQs);
+                $exportBase = $exportBase === '' ? '' : ($exportBase . '&');
+
+                // Reset link re-submits the default set explicitly so the
+                // saved cookie is overwritten, not merely bypassed.
+                $resetQs = $_GET;
+                unset($resetQs['cols'], $resetQs['cols_set'], $resetQs['export']);
+                $resetQs['cols_set'] = '1';
+                $resetQs['cols'] = defaultCourseColumns();
+                $resetUrl = 'courses.php?' . http_build_query($resetQs);
+                ?>
+                <style>
+                    #columnsPicker > summary { list-style: none; }
+                    #columnsPicker > summary::-webkit-details-marker { display: none; }
+                </style>
                 <div class="d-flex justify-content-end gap-2 mb-2">
+                    <details id="columnsPicker" class="position-relative">
+                        <summary class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns
+                        </summary>
+                        <div class="position-absolute end-0 mt-2 p-3 bg-body border rounded shadow text-start"
+                             style="z-index: 1050; min-width: 16rem; max-height: 26rem; overflow-y: auto;">
+                            <form method="get" action="courses.php">
+                                <?= courseColumnsHiddenInputs($_GET, ['cols', 'cols_set', 'export']) ?>
+                                <input type="hidden" name="cols_set" value="1">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="col_course" checked disabled>
+                                    <label class="form-check-label text-body-secondary" for="col_course">Course</label>
+                                </div>
+                                <?php foreach ($columnRegistry as $colKey => $colDef) : ?>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="cols[]"
+                                           value="<?= htmlspecialchars($colKey) ?>"
+                                           id="col_<?= htmlspecialchars($colKey) ?>"
+                                           <?= in_array($colKey, $selectedColumns, true) ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="col_<?= htmlspecialchars($colKey) ?>">
+                                        <?= htmlspecialchars($colDef['label']) ?>
+                                    </label>
+                                </div>
+                                <?php endforeach; ?>
+                                <div class="d-grid gap-2 mt-3">
+                                    <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+                                    <a href="<?= htmlspecialchars($resetUrl) ?>" class="btn btn-sm btn-outline-secondary">Reset to default</a>
+                                </div>
+                            </form>
+                        </div>
+                    </details>
+                    <?php if (count($courses) > 0) : ?>
                     <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=csv"
                        class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-filetype-csv" aria-hidden="true"></i> Export CSV
@@ -681,7 +766,9 @@ include 'includes/header.php';
                        class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-filetype-xlsx" aria-hidden="true"></i> Export Excel
                     </a>
+                    <?php endif; ?>
                 </div>
+                <?php if (count($courses) > 0) : ?>
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -693,39 +780,22 @@ include 'includes/header.php';
                                                 Course<?= htmlspecialchars(sortIndicator('CourseName', $sortColumn, $sortDir)) ?>
                                             </a>
                                         </th>
+                                        <?php foreach ($selectedColumns as $colKey) : ?>
+                                            <?php $colDef = $columnRegistry[$colKey]; ?>
                                         <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('Method', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Method<?= htmlspecialchars(sortIndicator('Method', $sortColumn, $sortDir)) ?>
+                                            <?php if ($colDef['sort'] !== null) : ?>
+                                            <a href="<?= htmlspecialchars(sortUrl($colDef['sort'], $sortColumn, $sortDir)) ?>" class="text-decoration-none">
+                                                <?= htmlspecialchars($colDef['label']) ?><?= htmlspecialchars(sortIndicator($colDef['sort'], $sortColumn, $sortDir)) ?>
                                             </a>
+                                            <?php else : ?>
+                                                <?= htmlspecialchars($colDef['label']) ?>
+                                            <?php endif; ?>
                                         </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('Topics', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Topic<?= htmlspecialchars(sortIndicator('Topics', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('Audience', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Audience<?= htmlspecialchars(sortIndicator('Audience', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('PartnerName', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Partner<?= htmlspecialchars(sortIndicator('PartnerName', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('Status', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Status<?= htmlspecialchars(sortIndicator('Status', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
-                                        <th scope="col">
-                                            <a href="<?= htmlspecialchars(sortUrl('Requested', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
-                                                Added<?= htmlspecialchars(sortIndicator('Requested', $sortColumn, $sortDir)) ?>
-                                            </a>
-                                        </th>
+                                        <?php endforeach; ?>
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    <?php $cellContext = ['modelNames' => $modelNameLookup]; ?>
                                     <?php foreach ($courses as $course) : ?>
                                     <tr>
                                         <td>
@@ -733,59 +803,9 @@ include 'includes/header.php';
                                                 <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                         </td>
-                                        <td>
-                                            <?php if (!empty($course['method'])) : ?>
-                                                <a href="courses.php?delivery%5B%5D=<?= urlencode($course['method']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['method']) ?>
-                                                </a>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php if (!empty($course['topic'])) : ?>
-                                                <a href="courses.php?topics%5B%5D=<?= urlencode($course['topic']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['topic']) ?>
-                                                </a>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php if (!empty($course['audience'])) : ?>
-                                                <a href="courses.php?audiences%5B%5D=<?= urlencode($course['audience']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['audience']) ?>
-                                                </a>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php if (!empty($course['partner_name']) && !empty($course['learninghub_partner_id'])) : ?>
-                                                <a href="courses.php?partners%5B%5D=<?= urlencode($course['learninghub_partner_id']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($course['partner_name']) ?>
-                                                </a>
-                                            <?php elseif (!empty($course['partner_name'])) : ?>
-                                                <?= htmlspecialchars($course['partner_name']) ?>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php
-                                            $courseStatus = $course['status'] ?? '';
-                                            $statusColor = match ($courseStatus) {
-                                                'Active' => 'success',
-                                                'Inactive' => 'danger',
-                                                'Requested' => 'warning',
-                                                default => 'secondary',
-                                            };
-    ?>
-                                            <?php if ($courseStatus !== '') : ?>
-                                                <span class="badge bg-<?= $statusColor ?>-subtle text-<?= $statusColor ?>-emphasis"><?= htmlspecialchars($courseStatus) ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td class="small text-body-secondary text-nowrap">
-                                            <?php
-                                            $requested = (string)($course['requested'] ?? '');
-                                            if ($requested !== '') {
-                                                $ts = strtotime($requested);
-                                                echo $ts ? htmlspecialchars(date('M j, Y', $ts)) : htmlspecialchars(substr($requested, 0, 10));
-                                            }
-                                            ?>
-                                        </td>
+                                        <?php foreach ($selectedColumns as $colKey) : ?>
+                                            <?= renderCourseCell($colKey, $course, $cellContext) ?>
+                                        <?php endforeach; ?>
                                     </tr>
                                     <?php endforeach; ?>
                                 </tbody>
