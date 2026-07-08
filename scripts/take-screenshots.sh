@@ -39,16 +39,18 @@ fi
 
 echo "Server running (PID $SERVER_PID)"
 
-# Step 3: Capture screenshots
+# Step 3: Capture screenshots. The || keeps set -e from aborting here on
+# failure — cleanup and the server-log dump below must still run.
 echo ""
-SCREENSHOT_BASE_URL="http://localhost:$PORT/lsapp" node "$SCRIPT_DIR/capture-screenshots.js"
-RESULT=$?
+RESULT=0
+SCREENSHOT_BASE_URL="http://localhost:$PORT/lsapp" node "$SCRIPT_DIR/capture-screenshots.js" || RESULT=$?
 
-# Step 4: Stop server
+# Step 4: Stop server. kill/wait report nonzero for a SIGTERM'd child; without
+# the || true guards, set -e turns a clean shutdown into exit code 143.
 echo ""
 echo "Stopping server..."
-kill $SERVER_PID 2>/dev/null
-wait $SERVER_PID 2>/dev/null
+kill $SERVER_PID 2>/dev/null || true
+wait $SERVER_PID 2>/dev/null || true
 
 # Step 5: Clean up test databases
 rm -f "$TEST_DB" "$TEST_CI_DB"
