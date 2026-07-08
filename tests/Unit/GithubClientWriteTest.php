@@ -353,4 +353,96 @@ class GithubClientWriteTest extends TestCase
         $this->assertFalse($result['ok']);
         $this->assertSame('not_configured', $result['error']);
     }
+
+    /* ------------------------------------------------------------------ */
+    /* Commit attribution: the optional author on write/delete/rename      */
+    /* ------------------------------------------------------------------ */
+
+    public function testWriteFileIncludesAuthorWhenProvided(): void
+    {
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $author = ['name' => 'Jane Doe', 'email' => '1+jdoe@users.noreply.github.com'];
+        $result = githubWriteFile('o', 'r', 'docs/foo.md', 'body', 'msg', null, 'main', $author);
+
+        $this->assertTrue($result['ok']);
+        $body = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertSame($author, $body['author']);
+    }
+
+    public function testWriteFileOmitsAuthorByDefault(): void
+    {
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $result = githubWriteFile('o', 'r', 'docs/foo.md', 'body', 'msg', null);
+
+        $this->assertTrue($result['ok']);
+        $body = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertArrayNotHasKey('author', $body);
+    }
+
+    public function testWriteFileIgnoresIncompleteAuthor(): void
+    {
+        // GitHub 422s when an author object is missing name or email — an
+        // incomplete identity must be dropped, not sent.
+        $this->installHook([
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $result = githubWriteFile('o', 'r', 'docs/foo.md', 'body', 'msg', null, 'main', ['name' => 'Jane Doe', 'email' => '']);
+
+        $this->assertTrue($result['ok']);
+        $body = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertArrayNotHasKey('author', $body);
+    }
+
+    public function testDeleteFileIncludesAuthorWhenProvided(): void
+    {
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $author = ['name' => 'Jane Doe', 'email' => '1+jdoe@users.noreply.github.com'];
+        $result = githubDeleteFile('o', 'r', 'docs/foo.md', 'msg', 'sha1', 'main', $author);
+
+        $this->assertTrue($result['ok']);
+        $body = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertSame($author, $body['author']);
+    }
+
+    public function testRenameFilePassesAuthorToBothCommits(): void
+    {
+        $this->installHook([
+            ['status' => 200, 'body' => ['content' => base64_encode('body'), 'sha' => 'oldsha']],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+            ['status' => 200, 'body' => ['commit' => ['sha' => 'dd', 'html_url' => '']]],
+        ]);
+
+        $author = ['name' => 'Jane Doe', 'email' => '1+jdoe@users.noreply.github.com'];
+        $result = githubRenameFile('o', 'r', 'docs/old.md', 'docs/new.md', 'docs: rename', 'oldsha', 'main', $author);
+
+        $this->assertTrue($result['ok']);
+        $putBody = json_decode((string)$this->capturedRequests[1]['body'], true);
+        $deleteBody = json_decode((string)$this->capturedRequests[2]['body'], true);
+        $this->assertSame($author, $putBody['author']);
+        $this->assertSame($author, $deleteBody['author']);
+    }
 }

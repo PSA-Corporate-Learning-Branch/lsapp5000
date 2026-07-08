@@ -358,7 +358,7 @@ $base = APP_BASE_PATH;
                                            value="<?= htmlspecialchars($person['github_handle'] ?? '') ?>"
                                            placeholder="username">
                                 </div>
-                                <div class="form-text">Shown on your profile with a link to your GitHub page.</div>
+                                <div class="form-text">Shown on your profile with a link to your GitHub page. Also credits documentation edits and course-repo imports you make through LSApp to your GitHub account.</div>
                             </div>
                         </div>
                     </div>

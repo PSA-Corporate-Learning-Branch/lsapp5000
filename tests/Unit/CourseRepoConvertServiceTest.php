@@ -190,6 +190,43 @@ class CourseRepoConvertServiceTest extends TestCase
         $this->assertSame(['index.html', 'sub/page.html'], $tracked, 'junk must be excluded');
     }
 
+    public function testGitPushSetsAuthorWhenProvided(): void
+    {
+        $src = $this->scanRoot . '/SRC';
+        $this->writeFiles($src, ['index.html' => '<h1>Hi</h1>']);
+        $bare = $this->makeBareRepo('attributed.git');
+
+        $result = courseConvertGitPush($src, $bare, 'main', 'Import content', [
+            'author' => ['name' => 'Jane Doe', 'email' => '9+jdoe@users.noreply.github.com'],
+        ]);
+
+        $this->assertTrue($result['ok'], $result['message']);
+        // Author = the requesting human; committer stays the service identity.
+        $log = courseConvertRunGit('git', ['--git-dir=' . $bare, 'log', '-1', '--format=%an|%ae|%cn|%ce', 'main']);
+        $this->assertSame(0, $log['code'], $log['err']);
+        $this->assertSame(
+            'Jane Doe|9+jdoe@users.noreply.github.com|LSApp|corporate.learning.noreply@gov.bc.ca',
+            trim($log['out'])
+        );
+    }
+
+    public function testGitPushDefaultsToServiceIdentityWithoutAuthor(): void
+    {
+        $src = $this->scanRoot . '/SRC';
+        $this->writeFiles($src, ['index.html' => 'x']);
+        $bare = $this->makeBareRepo('unattributed.git');
+
+        $result = courseConvertGitPush($src, $bare, 'main', 'Import content');
+
+        $this->assertTrue($result['ok'], $result['message']);
+        $log = courseConvertRunGit('git', ['--git-dir=' . $bare, 'log', '-1', '--format=%an|%ae|%cn|%ce', 'main']);
+        $this->assertSame(0, $log['code'], $log['err']);
+        $this->assertSame(
+            'LSApp|corporate.learning.noreply@gov.bc.ca|LSApp|corporate.learning.noreply@gov.bc.ca',
+            trim($log['out'])
+        );
+    }
+
     public function testGitPushReportsFailureWithoutLeakingToken(): void
     {
         $src = $this->scanRoot . '/SRC';

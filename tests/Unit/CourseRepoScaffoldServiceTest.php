@@ -168,6 +168,36 @@ class CourseRepoScaffoldServiceTest extends TestCase
         $this->assertSame('private', $row['repo_publish_target']); // simple model default
     }
 
+    public function testScaffoldPassesAuthorToFileCommits(): void
+    {
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        $putBodies = [];
+        $GLOBALS['__github_http_hook'] = function ($m, $u, $h, $b) use (&$putBodies): array {
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0];
+            }
+            if ($m === 'POST') {
+                return ['status' => 201, 'body' => json_encode(['html_url' => 'https://github.com/org/test-course']), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT') {
+                $putBodies[] = json_decode((string)$b, true);
+                return ['status' => 201, 'body' => json_encode([
+                    'content' => ['sha' => 's'], 'commit' => ['sha' => 'c'],
+                ]), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+
+        $author = ['name' => 'Jane Doe', 'email' => '9+jdoe-direct@users.noreply.github.com'];
+        $result = createCourseRepoWithScaffold($this->db, 'C1', null, $author);
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertNotEmpty($putBodies);
+        foreach ($putBodies as $body) {
+            $this->assertSame($author, $body['author']);
+        }
+    }
+
     public function testScaffoldPartialFailureLeavesCourseUnlinked(): void
     {
         $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
@@ -377,6 +407,49 @@ class CourseRepoScaffoldServiceTest extends TestCase
         $this->assertSame('done', $job['status']);
         $this->assertSame('https://github.com/org/test-course', $job['repo_url']);
         $this->assertSame('https://github.com/org/test-course', $this->db->query("SELECT repository_url FROM courses WHERE course_id = 'C1'")->fetchColumn());
+    }
+
+    public function testWorkerAttributesScaffoldCommitsToRequestor(): void
+    {
+        // The requestor is captured on the job row at enqueue time; the worker
+        // (which runs later, with no session) must resolve them into a commit
+        // author so the scaffold commits are credited to the human, not the PAT.
+        $this->db->exec(
+            "INSERT INTO people (idir, name, github_handle) VALUES ('JDOE', 'Jane Doe', 'jdoe-scaf')"
+        );
+        $this->insertCourse('C1', 'Test Course', 'simple', 'Desc', null);
+        enqueueCourseRepoScaffold($this->db, 'C1', 'pending', 'JDOE');
+
+        $putBodies = [];
+        $GLOBALS['__github_http_hook'] = function ($m, $u, $h, $b) use (&$putBodies): array {
+            if ($m === 'GET' && strpos($u, '/users/') !== false) {
+                return ['status' => 200, 'body' => json_encode(['id' => 42, 'login' => 'jdoe-scaf']), 'curl_errno' => 0];
+            }
+            if ($m === 'GET' && strpos($u, '/contents/') === false) {
+                return ['status' => 404, 'body' => '', 'curl_errno' => 0];
+            }
+            if ($m === 'POST') {
+                return ['status' => 201, 'body' => json_encode(['html_url' => 'https://github.com/org/test-course']), 'curl_errno' => 0];
+            }
+            if ($m === 'PUT') {
+                $putBodies[] = json_decode((string)$b, true);
+                return ['status' => 201, 'body' => json_encode([
+                    'content' => ['sha' => 's'], 'commit' => ['sha' => 'c'],
+                ]), 'curl_errno' => 0];
+            }
+            return ['status' => 500, 'body' => '', 'curl_errno' => 0];
+        };
+
+        $stats = processCourseRepoConversions($this->db, 5);
+
+        $this->assertSame(1, $stats['done'], implode('; ', $stats['errors']));
+        $this->assertNotEmpty($putBodies);
+        foreach ($putBodies as $body) {
+            $this->assertSame(
+                ['name' => 'Jane Doe', 'email' => '42+jdoe-scaf@users.noreply.github.com'],
+                $body['author']
+            );
+        }
     }
 
     public function testWorkerDoesNotClaimAwaitingApprovalJob(): void

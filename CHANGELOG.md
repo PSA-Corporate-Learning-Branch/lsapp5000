@@ -13,6 +13,18 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **GitHub commits made through LSApp are now credited to the person who made
+  them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
+  course-repo scaffolds, and legacy-folder imports used to show up on GitHub as
+  the owner of the app's shared token. They now carry the acting person as the
+  commit author: set your GitHub username on your profile and commits link to
+  your GitHub account (avatar and all) via GitHub's noreply address; without a
+  handle your display name is still credited in the commit log. Issues and
+  comments created by the app (page-feedback sync) are unaffected — GitHub
+  offers no author override there; the existing "Created By" line in the issue
+  body remains the attribution until per-user GitHub sign-in lands.
+
 ### Fixed
 - **A denied change request no longer sinks the whole legacy import.** The
   legacy app has always offered "Denied" as a change-request approval status,

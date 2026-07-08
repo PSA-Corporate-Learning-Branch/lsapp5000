@@ -176,9 +176,12 @@ function scaffoldFileSet(PDO $db, array $course, array $model): array
  * and so can't carry a stale WAL read snapshot. Defaults to $db for direct
  * callers/tests. See processCourseRepoConversions() and the 2026-06-24 incident.
  *
+ * @param array{name: string, email: string}|null $author Commit author for the
+ *        starter-file commits (the requesting human, resolved by the worker
+ *        from the job's requested_by); null = token identity.
  * @return array{type:string,message:string,repo_url?:string}
  */
-function createCourseRepoWithScaffold(PDO $db, string $courseId, ?PDO $writeDb = null): array
+function createCourseRepoWithScaffold(PDO $db, string $courseId, ?PDO $writeDb = null, ?array $author = null): array
 {
     $stmt = $db->prepare(
         "SELECT c.*, m.name AS model_name, m.repo_template AS repo_template, m.default_publish_target AS model_publish_target
@@ -278,7 +281,7 @@ function createCourseRepoWithScaffold(PDO $db, string $courseId, ?PDO $writeDb =
                 $sha = (string)($existing['data']['sha'] ?? '') ?: null;
             }
         }
-        $written = githubWriteFile($org, $repoName, $path, $files[$path], 'Scaffold: add ' . $path, $sha, 'main');
+        $written = githubWriteFile($org, $repoName, $path, $files[$path], 'Scaffold: add ' . $path, $sha, 'main', $author);
         if (empty($written['ok'])) {
             $fail = courseConvertPartialFailure($repoUrl, 'committing ' . $path . ' failed (' . (string)($written['message'] ?? 'unknown error') . ')');
             $fail['repo_url'] = $repoUrl;

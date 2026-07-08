@@ -302,6 +302,61 @@ class DocumentationServiceTest extends TestCase
         $this->assertSame(0, $usage['used']);
     }
 
+    public function testSaveAttributesCommitToActingUser(): void
+    {
+        // The acting user has a people row with a GitHub handle → the PUT must
+        // carry an author object (their name + id-linked noreply email) so the
+        // commit is credited to them instead of the global PAT owner.
+        $this->db->exec(
+            "INSERT INTO people (idir, name, github_handle) VALUES ('TEST001', 'Testy Admin', 'testadmin-docs')"
+        );
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'old body', 'oldsha', 8)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => ['id' => 77, 'login' => 'testadmin-docs']],
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+        ]);
+
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'new body', 'oldsha', $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        $this->assertStringContainsString('/users/testadmin-docs', $this->capturedRequests[0]['url']);
+        $put = json_decode((string)$this->capturedRequests[1]['body'], true);
+        $this->assertSame(
+            ['name' => 'Testy Admin', 'email' => '77+testadmin-docs@users.noreply.github.com'],
+            $put['author']
+        );
+    }
+
+    public function testSaveOmitsAuthorWhenActingUserHasNoPeopleRow(): void
+    {
+        $this->db->prepare(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size)
+             VALUES ('docs/foo.md', 'foo.md', 'docs', 'Foo', 'old body', 'oldsha', 8)"
+        )->execute();
+
+        $this->installHook([
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'newsha', 'html_url' => ''],
+                'commit' => ['sha' => 'cc', 'html_url' => ''],
+            ]],
+        ]);
+
+        $r = saveDocumentationPage($this->db, 'docs/foo.md', 'new body', 'oldsha', $this->adminUser());
+
+        $this->assertTrue($r['ok']);
+        // No person row → no /users lookup, and the PUT carries no author.
+        $this->assertCount(1, $this->capturedRequests);
+        $put = json_decode((string)$this->capturedRequests[0]['body'], true);
+        $this->assertArrayNotHasKey('author', $put);
+    }
+
     public function testSaveReturnsConflictEnvelopeWithUpstream(): void
     {
         $this->installHook([

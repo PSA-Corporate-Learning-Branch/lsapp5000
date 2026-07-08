@@ -10,6 +10,12 @@
 require_once __DIR__ . '/app_settings.php';
 
 /**
+ * Committer identity for all app-made commits, and the author email for
+ * people without a linked GitHub handle (their name still shows in the log).
+ */
+const GITHUB_COMMIT_FALLBACK_EMAIL = 'corporate.learning.noreply@gov.bc.ca';
+
+/**
  * Check if the GitHub API is configured.
  *
  * @return array|null ['token' => string, 'org' => string] or null
@@ -685,9 +691,36 @@ function githubGetFileFresh(string $owner, string $repo, string $path, string $b
 }
 
 /**
+ * Attach a commit author to a Contents-API request body when the identity is
+ * complete (GitHub 422s on a partial author object). The committer is left to
+ * default to the token identity — like web-flow commits, the author is the
+ * human and the committer is the machinery.
+ *
+ * @param array<string, mixed>                    $body
+ * @param array{name?: string, email?: string}|null $author
+ * @return array<string, mixed>
+ */
+function githubApplyCommitAuthor(array $body, ?array $author): array
+{
+    if (
+        is_array($author)
+        && trim((string)($author['name'] ?? '')) !== ''
+        && trim((string)($author['email'] ?? '')) !== ''
+    ) {
+        $body['author'] = [
+            'name' => (string)$author['name'],
+            'email' => (string)$author['email'],
+        ];
+    }
+    return $body;
+}
+
+/**
  * Create or update a file in a GitHub repository.
  *
  * @param string|null $sha Existing file SHA when updating; null when creating.
+ * @param array{name: string, email: string}|null $author Commit author to
+ *        credit (see githubResolveCommitAuthor); null = token identity.
  */
 function githubWriteFile(
     string $owner,
@@ -696,7 +729,8 @@ function githubWriteFile(
     string $content,
     string $commitMessage,
     ?string $sha,
-    string $branch = 'main'
+    string $branch = 'main',
+    ?array $author = null
 ): array {
     if ($owner === '' || $repo === '' || $path === '' || $commitMessage === '') {
         return [
@@ -711,11 +745,11 @@ function githubWriteFile(
     $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
         . '/contents/' . githubEncodeContentPath($path);
 
-    $body = [
+    $body = githubApplyCommitAuthor([
         'message' => $commitMessage,
         'content' => base64_encode($content),
         'branch' => $branch,
-    ];
+    ], $author);
     if ($sha !== null && $sha !== '') {
         $body['sha'] = $sha;
     }
@@ -740,6 +774,9 @@ function githubWriteFile(
 
 /**
  * Delete a file from a GitHub repository. SHA is required.
+ *
+ * @param array{name: string, email: string}|null $author Commit author to
+ *        credit; null = token identity.
  */
 function githubDeleteFile(
     string $owner,
@@ -747,7 +784,8 @@ function githubDeleteFile(
     string $path,
     string $commitMessage,
     string $sha,
-    string $branch = 'main'
+    string $branch = 'main',
+    ?array $author = null
 ): array {
     if ($owner === '' || $repo === '' || $path === '' || $commitMessage === '' || $sha === '') {
         return [
@@ -762,11 +800,11 @@ function githubDeleteFile(
     $endpoint = '/repos/' . urlencode($owner) . '/' . urlencode($repo)
         . '/contents/' . githubEncodeContentPath($path);
 
-    $body = [
+    $body = githubApplyCommitAuthor([
         'message' => $commitMessage,
         'sha' => $sha,
         'branch' => $branch,
-    ];
+    ], $author);
 
     $raw = githubApiRequestRaw('DELETE', $endpoint, $body);
 
@@ -788,6 +826,9 @@ function githubDeleteFile(
  * Rename a file by creating the new path then deleting the old. If the delete
  * fails after the new file is created, returns ['error' => 'partial_rename']
  * with both SHAs so the caller can decide whether to retry or revert.
+ *
+ * @param array{name: string, email: string}|null $author Commit author for
+ *        both commits; null = token identity.
  */
 function githubRenameFile(
     string $owner,
@@ -796,7 +837,8 @@ function githubRenameFile(
     string $newPath,
     string $commitMessage,
     string $oldSha,
-    string $branch = 'main'
+    string $branch = 'main',
+    ?array $author = null
 ): array {
     if ($oldPath === $newPath) {
         return [
@@ -814,12 +856,12 @@ function githubRenameFile(
     }
     $content = $fetched['data']['content'];
 
-    $created = githubWriteFile($owner, $repo, $newPath, $content, $commitMessage, null, $branch);
+    $created = githubWriteFile($owner, $repo, $newPath, $content, $commitMessage, null, $branch, $author);
     if (!$created['ok']) {
         return $created;
     }
 
-    $deleted = githubDeleteFile($owner, $repo, $oldPath, $commitMessage, $oldSha, $branch);
+    $deleted = githubDeleteFile($owner, $repo, $oldPath, $commitMessage, $oldSha, $branch, $author);
     if (!$deleted['ok']) {
         return [
             'ok' => false,
@@ -842,6 +884,123 @@ function githubEncodeContentPath(string $path): string
 {
     $parts = explode('/', $path);
     return implode('/', array_map('rawurlencode', $parts));
+}
+
+/* ------------------------------------------------------------------ */
+/* Commit attribution                                                  */
+/*                                                                     */
+/* GitHub attributes issues/comments to the token identity — that      */
+/* cannot be overridden. Commits CAN carry an arbitrary author, and    */
+/* GitHub links the avatar/profile when the author email belongs to a  */
+/* GitHub account. These helpers resolve a person into that author     */
+/* identity via their people.github_handle.                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Normalize a stored GitHub handle: trim, strip a leading '@', and reject
+ * anything that isn't a plausible GitHub username (alphanumerics and
+ * hyphens, max 39 chars). Returns '' when unusable.
+ */
+function githubNormalizeHandle(string $handle): string
+{
+    $handle = ltrim(trim($handle), '@');
+    return preg_match('/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/', $handle) === 1 ? $handle : '';
+}
+
+/**
+ * Build the GitHub noreply email for a handle. The modern id+login form
+ * links the commit to the account for every account age; without the id the
+ * legacy login-only form is used (links only for pre-2017 accounts, renders
+ * the author name harmlessly otherwise).
+ */
+function githubNoreplyEmail(string $handle, ?int $userId = null): string
+{
+    $handle = ltrim(trim($handle), '@');
+    if ($userId !== null && $userId > 0) {
+        return $userId . '+' . $handle . '@users.noreply.github.com';
+    }
+    return $handle . '@users.noreply.github.com';
+}
+
+/**
+ * Look up a GitHub account's numeric id by login, memoized per process (the
+ * CLI worker may resolve the same person for several jobs in one run). A
+ * failed lookup is also memoized — transient API trouble then costs one
+ * commit's linking, not a retry storm.
+ */
+function githubLookupUserId(string $handle): ?int
+{
+    static $cache = [];
+    $key = strtolower($handle);
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+    $user = githubApiRequest('/users/' . rawurlencode($handle));
+    $id = is_array($user) && isset($user['id']) ? (int)$user['id'] : null;
+    return $cache[$key] = ($id !== null && $id > 0) ? $id : null;
+}
+
+/**
+ * Resolve a person (by IDIR) into a git author identity for Contents-API
+ * `author` objects and `git commit --author`.
+ *
+ * Email tiers: github_handle + resolvable account id → id-linked noreply
+ * (avatar/profile linked); handle but no id → legacy login noreply; no
+ * usable handle → the generic service noreply (name still credited in the
+ * log). Returns null when no people row matches — callers then omit the
+ * author and GitHub falls back to the token identity, i.e. today's
+ * behaviour.
+ *
+ * The display-name rule mirrors displayName() in auth.php, which cannot be
+ * required from here (it drags in the web session stack and collides with
+ * the sub-apps' own auth includes).
+ *
+ * @param callable|null $idLookup fn(string $handle): ?int — test seam;
+ *                                defaults to githubLookupUserId().
+ * @return array{name: string, email: string}|null
+ */
+function githubResolveCommitAuthor(PDO $db, string $idir, ?callable $idLookup = null): ?array
+{
+    $idir = trim($idir);
+    if (stripos($idir, 'IDIR\\') === 0) {
+        $idir = substr($idir, 5);
+    }
+    if ($idir === '') {
+        return null;
+    }
+
+    $stmt = $db->prepare(
+        "SELECT idir, name, preferred_name, last_name, github_handle
+           FROM people WHERE idir = ? COLLATE NOCASE LIMIT 1"
+    );
+    $stmt->execute([$idir]);
+    $person = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($person === false) {
+        return null;
+    }
+
+    $preferred = trim((string)($person['preferred_name'] ?? ''));
+    $lastName = trim((string)($person['last_name'] ?? ''));
+    $fullName = trim((string)($person['name'] ?? ''));
+    if ($lastName === '' && $fullName !== '' && str_contains($fullName, ' ')) {
+        $parts = explode(' ', $fullName);
+        $lastName = (string)array_pop($parts);
+    }
+    $name = ($preferred !== '' && $lastName !== '') ? $preferred . ' ' . $lastName : $fullName;
+
+    // Git's author line and the API reject/garble angle brackets and newlines.
+    $name = trim((string)preg_replace('/\s+/', ' ', str_replace(['<', '>', "\r", "\n"], ' ', $name)));
+    if ($name === '') {
+        $name = (string)$person['idir'];
+    }
+
+    $handle = githubNormalizeHandle((string)($person['github_handle'] ?? ''));
+    if ($handle === '') {
+        return ['name' => $name, 'email' => GITHUB_COMMIT_FALLBACK_EMAIL];
+    }
+
+    $userId = ($idLookup ?? 'githubLookupUserId')($handle);
+    return ['name' => $name, 'email' => githubNoreplyEmail($handle, is_int($userId) ? $userId : null)];
 }
 
 /* ------------------------------------------------------------------ */
