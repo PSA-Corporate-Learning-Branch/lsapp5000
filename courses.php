@@ -482,9 +482,10 @@ $page_title = 'Courses';
 include 'includes/header.php';
 ?>
     <div class="container-fluid">
-        <div class="row">
-            <!-- Sidebar Filters -->
-            <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+        <div class="row gx-0">
+            <!-- Sidebar Filters: collapsible at any size; default expanded on desktop, collapsed on mobile -->
+            <aside class="app-sidebar col-md-3 bg-body-tertiary border-end" id="filtersSidebar">
+                <div class="app-sidebar-inner p-4">
                 <h2 class="h5 mb-4">Filters</h2>
 
                 <form method="get" action="">
@@ -640,7 +641,8 @@ include 'includes/header.php';
                         <a href="courses.php" class="btn btn-secondary">Clear All</a>
                     </div>
                 </form>
-            </div>
+                </div>
+            </aside>
 
             <!-- Main Content. min-width:0 lets this flex column shrink below the
                  table's nowrap min-content width so the row doesn't wrap it under
@@ -649,9 +651,14 @@ include 'includes/header.php';
                 <!-- Header -->
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h1 class="mb-2">Courses<?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
-                            <p class="text-body-secondary mb-0">Browse and manage course catalog</p>
+                        <div class="d-flex align-items-center gap-2">
+                            <button class="btn btn-outline-secondary app-sidebar-toggle" type="button" data-sidebar-target="#filtersSidebar" aria-expanded="true" aria-controls="filtersSidebar" aria-label="Toggle sidebar">
+                                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                            </button>
+                            <div>
+                                <h1 class="mb-2">Courses<?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
+                                <p class="text-body-secondary mb-0">Browse and manage course catalog</p>
+                            </div>
                         </div>
                         <div class="text-body-emphasis">
                             <strong><?= htmlspecialchars((string)(int)count($courses)) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?> found
@@ -892,4 +899,23 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
+<script>
+    // Sidebar toggle: width-collapse on desktop, height-collapse on mobile (handled via CSS).
+    // Default state: expanded on desktop, collapsed on mobile. Same pattern as people.php.
+    (function () {
+        if (window.matchMedia('(max-width: 767.98px)').matches) {
+            document.querySelectorAll('.app-sidebar').forEach(function (el) {
+                el.classList.add('app-sidebar-collapsed');
+            });
+        }
+        document.querySelectorAll('.app-sidebar-toggle').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.querySelector(btn.getAttribute('data-sidebar-target'));
+                if (!target) return;
+                var collapsed = target.classList.toggle('app-sidebar-collapsed');
+                btn.setAttribute('aria-expanded', String(!collapsed));
+            });
+        });
+    })();
+</script>
 <?php include 'includes/footer.php'; ?>

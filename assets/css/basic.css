@@ -616,7 +616,11 @@ button.doc-info-icon {
  * mobile, since the sidebar is inline at md+ and stacks above content below.
  * ============================================================================ */
 .app-sidebar {
-    overflow: hidden;
+    /* clip, not hidden: both clip the content during the collapse animation,
+       but hidden makes this a scroll container, which would capture any
+       position:sticky descendants (e.g. the courses filter buttons) that
+       should stick to the viewport instead. */
+    overflow: clip;
     transition: width 0.25s ease, flex-basis 0.25s ease, padding 0.25s ease;
 }
 .app-sidebar-inner {

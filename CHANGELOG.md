@@ -28,8 +28,11 @@ history and closed PRs.
   columns stay on one line instead of getting squished by long course names,
   the picker's Apply/Reset buttons and the sidebar's Apply Filters/Clear All
   stay visible instead of scrolling away, and your arrangement is remembered
-  across visits (per browser). Everything except header-dragging works
-  without JavaScript.
+  across visits (per browser). The header row stays pinned while you scroll
+  the list, the filter sidebar is now collapsible like other browse pages,
+  and Partner is no longer shown by default (add it back via the picker).
+  Everything except header-dragging and sidebar-collapse works without
+  JavaScript.
 - **GitHub commits made through LSApp are now credited to the person who made
   them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
   course-repo scaffolds, and legacy-folder imports used to show up on GitHub as
