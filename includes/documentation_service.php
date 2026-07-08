@@ -357,8 +357,9 @@ function saveDocumentationPage(
 
     $repo = getDocumentationWriteRepo();
     $message = composeDocumentationCommitMessage('update', $path, $user);
+    $author = githubResolveCommitAuthor($db, (string)($user['idir'] ?? ''));
 
-    $result = githubWriteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $content, $message, $expectedSha, DOC_WRITE_BRANCH);
+    $result = githubWriteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $content, $message, $expectedSha, DOC_WRITE_BRANCH, $author);
 
     if (!$result['ok'] && ($result['error'] ?? '') === 'conflict') {
         $fresh = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $path, DOC_WRITE_BRANCH);
@@ -407,7 +408,8 @@ function createDocumentationPage(PDO $db, string $path, string $content, array $
     }
 
     $message = composeDocumentationCommitMessage('create', $path, $user);
-    $result = githubWriteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $content, $message, null, DOC_WRITE_BRANCH);
+    $author = githubResolveCommitAuthor($db, (string)($user['idir'] ?? ''));
+    $result = githubWriteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $content, $message, null, DOC_WRITE_BRANCH, $author);
 
     if (!$result['ok']) {
         return $result;
@@ -437,8 +439,9 @@ function deleteDocumentationPage(PDO $db, string $path, string $expectedSha, arr
 
     $repo = getDocumentationWriteRepo();
     $message = composeDocumentationCommitMessage('delete', $path, $user);
+    $author = githubResolveCommitAuthor($db, (string)($user['idir'] ?? ''));
 
-    $result = githubDeleteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $message, $expectedSha, DOC_WRITE_BRANCH);
+    $result = githubDeleteFile(DOC_WRITE_REPO_OWNER, $repo, $path, $message, $expectedSha, DOC_WRITE_BRANCH, $author);
 
     if (!$result['ok']) {
         return $result;
@@ -502,6 +505,7 @@ function renameDocumentationPage(
     }
 
     $message = composeDocumentationCommitMessage($action, $oldPath . ' -> ' . $newPath, $user);
+    $author = githubResolveCommitAuthor($db, (string)($user['idir'] ?? ''));
 
     $result = githubRenameFile(
         DOC_WRITE_REPO_OWNER,
@@ -510,7 +514,8 @@ function renameDocumentationPage(
         $newPath,
         $message,
         $expectedOldSha,
-        DOC_WRITE_BRANCH
+        DOC_WRITE_BRANCH,
+        $author
     );
 
     if (!$result['ok']) {

@@ -185,6 +185,36 @@ class CourseRepoConversionQueueTest extends TestCase
         $this->assertSame('https://github.com/PSA-Corporate-Learning-Branch/briw-course', $url);
     }
 
+    public function testWorkerAttributesConvertCommitToRequestor(): void
+    {
+        // requested_by is persisted at enqueue time; the worker resolves it into
+        // the git author so the import commit is credited to the human. No
+        // GitHub API is reachable here (token unset), so the id lookup falls
+        // back to the legacy login-only noreply form. Committer stays LSApp.
+        $this->db->exec(
+            "INSERT INTO people (idir, name, github_handle) VALUES ('JDOE', 'Jane Doe', 'jdoe-conv')"
+        );
+        $this->makeFolder('BRIW', ['index.html' => '<h1>Hi</h1>']);
+        $this->insertCourse('C1', 'BRIW', null);
+        $this->enqueue('C1', 'briw-course', 'Desc', 'JDOE');
+        $bare = $this->makeBareRepo('attributed.git');
+
+        $stats = processCourseRepoConversions($this->db, 5, [
+            'scan_root' => $this->scanRoot,
+            'remote_url' => $bare,
+            'repo_html_url' => 'https://github.com/PSA-Corporate-Learning-Branch/briw-course',
+        ]);
+
+        $this->assertSame(1, $stats['done'], implode('; ', $stats['errors']));
+
+        $log = courseConvertRunGit('git', ['--git-dir=' . $bare, 'log', '-1', '--format=%an|%ae|%cn|%ce', 'main']);
+        $this->assertSame(0, $log['code'], $log['err']);
+        $this->assertSame(
+            'Jane Doe|jdoe-conv@users.noreply.github.com|LSApp|corporate.learning.noreply@gov.bc.ca',
+            trim($log['out'])
+        );
+    }
+
     public function testProcessMarksErrorOnPushFailure(): void
     {
         $this->makeFolder('BRIW', ['index.html' => 'x']);

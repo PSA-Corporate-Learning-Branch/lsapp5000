@@ -248,9 +248,12 @@ function courseConvertFormatBytes(int $bytes): string
  * push already succeeded by then). Defaults to $db for direct callers/tests.
  *
  * @param array{scan_root?:string,max_files?:int,max_total_bytes?:int,max_file_bytes?:int,remote_url?:string,repo_html_url?:string,git_binary?:string} $opts
+ * @param array{name: string, email: string}|null $author Commit author for the
+ *        import commit (the requesting human, resolved by the worker from the
+ *        job's requested_by); null = the LSApp service identity.
  * @return array{message: string, type: string, repo_url?: string}
  */
-function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, ?string $description, array $opts = [], ?PDO $writeDb = null): array
+function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, ?string $description, array $opts = [], ?PDO $writeDb = null, ?array $author = null): array
 {
     $repoName = trim($repoName);
     if (!courseConvertValidRepoName($repoName)) {
@@ -342,6 +345,7 @@ function convertLegacyFolderToRepo(PDO $db, string $courseId, string $repoName, 
     // round trips and no PHP memory blow-up from base64-ing large binaries.
     $push = courseConvertGitPush($folderPath, $remoteUrl, 'main', $commitMessage, [
         'git_binary' => $opts['git_binary'] ?? COURSES_CONVERT_GIT_BINARY,
+        'author' => $author,
     ]);
     if (!$push['ok']) {
         return courseConvertPartialFailure($repoUrl, 'the git push failed: ' . $push['message']);
@@ -388,7 +392,9 @@ function courseConvertRemoteUrl(string $htmlUrl, string $token): string
  * into the source folder). Junk files are excluded. Returns the pushed commit
  * SHA on success. Any token in $remoteUrl is redacted from returned messages.
  *
- * @param array{git_binary?:string} $opts
+ * @param array{git_binary?:string,author?:array{name:string,email:string}|null} $opts
+ *        'author' credits the commit to the requesting human; the committer
+ *        stays the LSApp service identity either way.
  * @return array{ok:bool,message:string,ref?:string}
  */
 function courseConvertGitPush(string $folderPath, string $remoteUrl, string $branch, string $commitMessage, array $opts = []): array
@@ -412,9 +418,15 @@ function courseConvertGitPush(string $folderPath, string $remoteUrl, string $bra
         // Exclude OS junk and any nested .git from `add -A`.
         @file_put_contents($gitDir . '/info/exclude', ".git\n.DS_Store\nThumbs.db\ndesktop.ini\n", FILE_APPEND);
 
+        $commitArgs = array_merge($base, ['-c', 'user.email=' . GITHUB_COMMIT_FALLBACK_EMAIL, '-c', 'user.name=LSApp', 'commit', '-q', '-m', $commitMessage]);
+        $author = $opts['author'] ?? null;
+        if (is_array($author) && trim($author['name']) !== '' && trim($author['email']) !== '') {
+            $commitArgs[] = '--author=' . $author['name'] . ' <' . $author['email'] . '>';
+        }
+
         $steps = [
             ['args' => array_merge($base, ['-c', 'core.autocrlf=false', 'add', '-A']), 'label' => 'git add'],
-            ['args' => array_merge($base, ['-c', 'user.email=corporate.learning.noreply@gov.bc.ca', '-c', 'user.name=LSApp', 'commit', '-q', '-m', $commitMessage]), 'label' => 'git commit'],
+            ['args' => $commitArgs, 'label' => 'git commit'],
             ['args' => array_merge($base, ['branch', '-M', $branch]), 'label' => 'git branch'],
             ['args' => array_merge($base, ['remote', 'add', 'origin', $remoteUrl]), 'label' => 'git remote'],
             ['args' => array_merge($base, ['push', '-q', 'origin', $branch]), 'label' => 'git push'],
@@ -745,6 +757,12 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
         }
 
         try {
+            // Credit the repo's commits to the human who requested the job.
+            // requested_by was captured at enqueue time; a missing/unresolvable
+            // person just means the commits stay on the service identity.
+            $requestedBy = trim((string)($job['requested_by'] ?? ''));
+            $author = $requestedBy !== '' ? githubResolveCommitAuthor($db, $requestedBy) : null;
+
             if (($job['job_type'] ?? 'convert') === 'scaffold') {
                 // Same queue/claim/finalize/email machinery, different engine:
                 // create a new repo from the course model's starter template.
@@ -754,7 +772,7 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
                 // Pass $finalizeDb as the course-link write connection: it has done
                 // no reads, so the link UPDATE can't inherit a stale WAL snapshot
                 // from the slow GitHub calls or the claim path on $db.
-                $result = createCourseRepoWithScaffold($db, (string)$job['course_id'], $finalizeDb);
+                $result = createCourseRepoWithScaffold($db, (string)$job['course_id'], $finalizeDb, $author);
             } else {
                 $result = convertLegacyFolderToRepo(
                     $db,
@@ -762,7 +780,8 @@ function processCourseRepoConversions(PDO $db, int $limit = 5, array $opts = [])
                     (string)$job['repo_name'],
                     $job['description'] !== null ? (string)$job['description'] : null,
                     $opts,
-                    $finalizeDb
+                    $finalizeDb,
+                    $author
                 );
             }
         } catch (\Throwable $e) {
