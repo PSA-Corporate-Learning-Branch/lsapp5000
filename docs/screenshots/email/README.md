@@ -2,19 +2,19 @@
 
 ## Email Templates
 
-**Path:** `/emails/`
+**Path:** `/settings/email-notifications.php?tab=templates`
 
 ![Email Templates](email-templates.png)
 
 ## Edit Email Template
 
-**Path:** `/emails/template_edit.php?slug=partner-request-team-notify`
+**Path:** `/settings/email-template-edit.php?slug=partner-request-team-notify`
 
 ![Edit Email Template](email-template-edit.png)
 
 ## Email Send Log
 
-**Path:** `/emails/log.php`
+**Path:** `/settings/email-notifications.php?tab=log`
 
 ![Email Send Log](email-log.png)
 
