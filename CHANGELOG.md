@@ -13,6 +13,13 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Sessions no longer expire at birth on hosts whose OS timezone differs from
+  the app's.** The database session handler stamped `expires_at` with PHP's
+  clock (America/Vancouver) but compared it against SQLite's OS-timezone clock;
+  on a UTC host every session was born ~7 hours expired, so logins/CSRF tokens
+  never survived between requests. Both sides now use PHP's clock.
+
 ### Added
 - **Learning Outcomes on courses.** Courses now carry a shared list of learning
   outcomes ("what you'll be able to do after this course"), shown as a panel on

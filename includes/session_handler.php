@@ -30,10 +30,16 @@ class DbSessionHandler implements SessionHandlerInterface
         return true;
     }
 
+    /**
+     * Timestamps are stamped AND compared with PHP's clock (the app timezone
+     * set in config.php). SQLite's datetime('now','localtime') follows the OS
+     * timezone instead, and on a host where the two differ (UTC CI runners,
+     * containers) mixing the clocks makes every session expire at birth.
+     */
     public function read(string $id): string|false
     {
-        $stmt = $this->db->prepare("SELECT data FROM sessions WHERE id = ? AND expires_at > datetime('now', 'localtime')");
-        $stmt->execute([$id]);
+        $stmt = $this->db->prepare("SELECT data FROM sessions WHERE id = ? AND expires_at > ?");
+        $stmt->execute([$id, date('Y-m-d H:i:s')]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ? $row['data'] : '';
     }
@@ -41,17 +47,18 @@ class DbSessionHandler implements SessionHandlerInterface
     public function write(string $id, string $data): bool
     {
         $lifetime = (int)ini_get('session.gc_maxlifetime');
+        $now = date('Y-m-d H:i:s');
         $expires = date('Y-m-d H:i:s', time() + $lifetime);
 
         $stmt = $this->db->prepare("
             INSERT INTO sessions (id, data, expires_at, updated_at)
-            VALUES (?, ?, ?, datetime('now', 'localtime'))
+            VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 data = excluded.data,
                 expires_at = excluded.expires_at,
-                updated_at = datetime('now', 'localtime')
+                updated_at = excluded.updated_at
         ");
-        $stmt->execute([$id, $data, $expires]);
+        $stmt->execute([$id, $data, $expires, $now]);
         return true;
     }
 
@@ -63,8 +70,8 @@ class DbSessionHandler implements SessionHandlerInterface
 
     public function gc(int $max_lifetime): int|false
     {
-        $stmt = $this->db->prepare("DELETE FROM sessions WHERE expires_at < datetime('now', 'localtime')");
-        $stmt->execute();
+        $stmt = $this->db->prepare("DELETE FROM sessions WHERE expires_at < ?");
+        $stmt->execute([date('Y-m-d H:i:s')]);
         return $stmt->rowCount();
     }
 }
