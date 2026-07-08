@@ -23,10 +23,11 @@ echo ""
 
 # Step 2: Start dev server with test database
 echo "Starting dev server on port $PORT..."
+SERVER_LOG="${TMPDIR:-/tmp}/screenshot-server.log"
 DATABASE_PATH="$TEST_DB" \
 CONTENT_INVENTORY_DB_PATH="$TEST_CI_DB" \
 DEV_USER="lighthouse-user" \
-php -S "localhost:$PORT" "$PROJECT_DIR/dev_router.php" > /dev/null 2>&1 &
+php -S "localhost:$PORT" "$PROJECT_DIR/dev_router.php" > "$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 sleep 2
 
@@ -56,6 +57,9 @@ echo "Cleaned up test databases"
 if [ $RESULT -ne 0 ]; then
     echo ""
     echo "Some screenshots failed (exit code $RESULT)"
+    echo ""
+    echo "--- PHP server log (last 60 lines) ---"
+    tail -60 "$SERVER_LOG"
     exit $RESULT
 fi
 

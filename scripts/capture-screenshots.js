@@ -27,6 +27,37 @@ function sectionSlug(section) {
     return section.toLowerCase().replace(/\s+/g, '-');
 }
 
+// Record subresource failures (4xx/5xx responses, network errors, JS errors)
+// so a page that screenshots "successfully" but with broken CSS/JS is visible
+// in the run log instead of silently producing an unstyled capture.
+function trackPageProblems(page, problems) {
+    page.on('response', resp => {
+        if (resp.status() >= 400) {
+            problems.push(`${resp.status()} ${resp.url()}`);
+        }
+    });
+    page.on('requestfailed', req => {
+        problems.push(`${req.failure() ? req.failure().errorText : 'FAILED'} ${req.url()}`);
+    });
+    page.on('pageerror', err => {
+        problems.push(`pageerror: ${err.message}`);
+    });
+}
+
+function reportPageProblems(problems) {
+    if (problems.length === 0) {
+        return;
+    }
+    console.log(`  Problems (${problems.length}):`);
+    for (const p of problems.slice(0, 8)) {
+        console.log(`    ${p}`);
+    }
+    if (problems.length > 8) {
+        console.log(`    ... and ${problems.length - 8} more`);
+    }
+    problems.length = 0;
+}
+
 // The test-site data-reset banner (includes/test_site_banner.php) renders on
 // every page until its dismissal cookie is set. Without this it appears at the
 // top of every screenshot, and its dismiss form owns the first submit button
@@ -542,6 +573,8 @@ async function captureScreenshots()
         await dismissTestSiteBanner(context);
 
         const browserPage = await context.newPage();
+        const pageProblems = [];
+        trackPageProblems(browserPage, pageProblems);
         const url = `${BASE_URL}${page.path}`;
         const slug = sectionSlug(page.section || 'other');
         const sectionDir = path.join(SCREENSHOT_DIR, slug);
@@ -638,6 +671,7 @@ async function captureScreenshots()
             results.push({ name: page.name, success: false, error: error.message, page });
         }
 
+        reportPageProblems(pageProblems);
         await context.close();
     }
 
@@ -658,14 +692,18 @@ async function captureScreenshots()
         { step: 8, name: 'wizard-step8-review', description: 'Wizard Step 8 — Review & Notify' }
     ];
 
+    let wizContext = null;
+    let wizPage = null;
+    const wizProblems = [];
     try {
         // Single context keeps session cookies across steps
-        const wizContext = await browser.newContext({
+        wizContext = await browser.newContext({
             viewport: { width: 1280, height: 800 },
             colorScheme: 'light'
         });
         await dismissTestSiteBanner(wizContext);
-        const wizPage = await wizContext.newPage();
+        wizPage = await wizContext.newPage();
+        trackPageProblems(wizPage, wizProblems);
 
         // Step 1: Load category selection (GET)
         const step1Url = `${BASE_URL}/course-changes/create.php?courseid=FCON`;
@@ -687,6 +725,7 @@ async function captureScreenshots()
         const step1File = path.join(wizDir, 'wizard-step1-category.png');
         await wizPage.screenshot({ path: step1File, fullPage: true });
         console.log('  Captured: Step 1 — Category');
+        reportPageProblems(wizProblems);
         results.push({ name: 'wizard-step1-category', success: true, file: 'change-requests/wizard-step1-category.png',
             page: { description: 'Wizard Step 1 — Category', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=1' } });
 
@@ -779,9 +818,21 @@ async function captureScreenshots()
         results.push({ name: 'wizard-step8-review', success: true, file: 'change-requests/wizard-step8-review.png',
             page: { description: 'Wizard Step 8 — Review & Notify', section: 'Change Requests', path: '/course-changes/create.php?courseid=FCON&step=8' } });
 
+        reportPageProblems(wizProblems);
         await wizContext.close();
     } catch (error) {
         console.error(`  Wizard capture error: ${error.message}`);
+        if (wizPage) {
+            console.error(`  Wizard URL at failure: ${wizPage.url()}`);
+            reportPageProblems(wizProblems);
+            try {
+                const debugFile = path.join(SCREENSHOT_DIR, 'change-requests', 'debug-wizard-failure.png');
+                await wizPage.screenshot({ path: debugFile, fullPage: true });
+                console.error(`  Debug screenshot saved: ${debugFile}`);
+            } catch (debugError) {
+                console.error(`  Could not capture debug screenshot: ${debugError.message}`);
+            }
+        }
         results.push({ name: 'wizard-steps', success: false, error: error.message,
             page: { description: 'Change Request Wizard', section: 'Change Requests', path: '' } });
     }

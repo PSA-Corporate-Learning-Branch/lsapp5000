@@ -42,41 +42,10 @@ jobs:
           npm install
           npx playwright install chromium
 
-      - name: Initialize test database
-        run: php scripts/seed-lighthouse-data.php
-
-      - name: Start PHP server
-        run: |
-          # Start PHP server with test database and CI router for auth
-          DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
-          CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
-          php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
-          sleep 3
-
-          # Verify server is responding
-          echo "Checking server health..."
-          HTTP_CODE=$(curl -s -o /tmp/response.html -w "%{http_code}" http://localhost:8000/)
-          echo "HTTP Status: $HTTP_CODE"
-
-          if [ "$HTTP_CODE" != "200" ]; then
-            echo "Server returned non-200 status"
-            cat /tmp/response.html
-            cat /tmp/php-server.log
-            exit 1
-          fi
-
-          # Check for expected content
-          if grep -q "Dashboard" /tmp/response.html; then
-            echo "Dashboard page loaded successfully"
-          else
-            echo "WARNING: Dashboard may not be loading correctly"
-            head -50 /tmp/response.html
-          fi
-
+      # take-screenshots.sh seeds its own test database and runs its own PHP
+      # server (dev_router at /lsapp), so no separate server step is needed.
       - name: Capture screenshots
         run: npm run screenshots
-        env:
-          SCREENSHOT_BASE_URL: http://localhost:8000
 
       - name: Check for changes
         id: changes
