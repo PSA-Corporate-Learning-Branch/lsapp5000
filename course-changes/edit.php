@@ -185,10 +185,10 @@ include __DIR__ . '/../includes/header.php';
                                 <select class="form-select" id="approval_status" name="approval_status">
                                     <option value="">Select approval status...</option>
                                     <option value="Not Required" <?= ($request['approval_status'] ?? '') === 'Not Required' ? 'selected' : '' ?>>Not Required</option>
-                                    <option value="Pending Approval" <?= ($request['approval_status'] ?? '') === 'Pending Approval' ? 'selected' : '' ?>>Pending Approval</option>
+                                    <option value="Pending" <?= ($request['approval_status'] ?? '') === 'Pending' ? 'selected' : '' ?>>Pending Approval</option>
                                     <option value="Approved" <?= ($request['approval_status'] ?? '') === 'Approved' ? 'selected' : '' ?>>Approved</option>
                                     <option value="On Hold" <?= ($request['approval_status'] ?? '') === 'On Hold' ? 'selected' : '' ?>>On Hold</option>
-                                    <option value="Denied" <?= in_array($request['approval_status'] ?? '', ['Denied', 'Rejected'], true) ? 'selected' : '' ?>>Denied</option>
+                                    <option value="Denied" <?= ($request['approval_status'] ?? '') === 'Denied' ? 'selected' : '' ?>>Denied</option>
                                 </select>
                             </div>
                         </div>
