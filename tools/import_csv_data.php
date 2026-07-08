@@ -1134,6 +1134,9 @@ try {
     }
     if (!empty($changeResults['errors'])) {
         echo "  - ⚠️ {$changeResults['skipped']} files skipped due to errors\n";
+        foreach ($changeResults['errors'] as $changeError) {
+            echo "    - $changeError\n";
+        }
     }
 
     // Import resource reviews from legacy JSON

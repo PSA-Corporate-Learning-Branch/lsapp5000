@@ -778,7 +778,7 @@ CREATE TABLE IF NOT EXISTS courses_changes (
     scope TEXT CHECK(scope IN ('Minor', 'Moderate', 'Major', 'Unknown')),
     urgent INTEGER DEFAULT 0,
     progress TEXT DEFAULT 'Not Started' CHECK(progress IN ('Not Started', 'In Progress', 'In Review', 'Ready to Publish', 'Closed')),
-    approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', '')),
+    approval_status TEXT CHECK(approval_status IN ('Pending', 'Approved', 'On Hold', 'Not Required', 'Denied', '')),
     assign_to_id INTEGER REFERENCES people(id),
     crm_ticket_reference TEXT,
     date_created INTEGER DEFAULT (strftime('%s', 'now')),

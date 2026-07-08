@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Fixed
+- **A denied change request no longer sinks the whole legacy import.** The
+  legacy app has always offered "Denied" as a change-request approval status,
+  but the new database's CHECK constraint didn't allow the value — the first
+  actually-denied request made the nightly Live Legacy Import throw and roll
+  back wholesale. The constraint now accepts `Denied`
+  (`tools/migrate_courses_changes_approval_denied.php`), the importer
+  canonicalizes legacy variants (`Pending Approval` → `Pending`, `Rejected` →
+  `Denied`, unknown values → NULL with a logged warning), and a bad
+  change-request file is now skipped and reported instead of rolling back the
+  entire import. The new app's own create/edit forms also submitted two values
+  the constraint rejects (`Pending Approval`, `Denied`) — they now submit the
+  stored forms.
 - **Sessions no longer expire at birth on hosts whose OS timezone differs from
   the app's.** The database session handler stamped `expires_at` with PHP's
   clock (America/Vancouver) but compared it against SQLite's OS-timezone clock;

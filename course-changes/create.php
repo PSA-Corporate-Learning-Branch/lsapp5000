@@ -807,24 +807,27 @@ include __DIR__ . '/../includes/header.php';
                                 <label for="approval_status" class="form-label fw-semibold">Approval Status</label>
                                 <select class="form-select" id="approval_status" name="approval_status">
                                     <?php
+                                    // value => [label, description]. 'Pending' is stored
+                                    // (matches the courses_changes CHECK constraint and
+                                    // legacy data) but labelled "Pending Approval".
                                     $approvalOptions = [
-                                        'Not Required' => 'No approval needed — the change is within standard operating scope.',
-                                        'Pending Approval' => 'Leadership approval is needed before work can begin.',
-                                        'Approved' => 'This change has already been approved by leadership.',
-                                        'On Hold' => 'Work is paused until further notice.',
-                                        'Denied' => 'This change has been reviewed and will not proceed.',
+                                        'Not Required' => ['Not Required', 'No approval needed — the change is within standard operating scope.'],
+                                        'Pending' => ['Pending Approval', 'Leadership approval is needed before work can begin.'],
+                                        'Approved' => ['Approved', 'This change has already been approved by leadership.'],
+                                        'On Hold' => ['On Hold', 'Work is paused until further notice.'],
+                                        'Denied' => ['Denied', 'This change has been reviewed and will not proceed.'],
                                     ];
-                                    foreach ($approvalOptions as $value => $desc) : ?>
+                                    foreach ($approvalOptions as $value => [$label, $desc]) : ?>
                                         <option value="<?= htmlspecialchars($value) ?>"
                                             <?= ($draft['approval_status'] ?? 'Not Required') === $value ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($value) ?>
+                                            <?= htmlspecialchars($label) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
                                 <div class="mt-3">
                                     <dl class="row mb-0 small">
-                                        <?php foreach ($approvalOptions as $value => $desc) : ?>
-                                            <dt class="col-sm-4"><?= htmlspecialchars($value) ?></dt>
+                                        <?php foreach ($approvalOptions as $value => [$label, $desc]) : ?>
+                                            <dt class="col-sm-4"><?= htmlspecialchars($label) ?></dt>
                                             <dd class="col-sm-8"><?= htmlspecialchars($desc) ?></dd>
                                         <?php endforeach; ?>
                                     </dl>
