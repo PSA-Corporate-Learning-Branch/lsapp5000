@@ -749,6 +749,21 @@ include 'includes/header.php';
                 <style>
                     #columnsPicker > summary { list-style: none; }
                     #columnsPicker > summary::-webkit-details-marker { display: none; }
+                    /* Sticky header: vertical scrolling happens inside the bounded
+                       .table-responsive wrapper (sticky can't escape an overflow
+                       container to stick to the viewport), so cap its height and
+                       pin the header cells within it. th needs its own opaque
+                       background because table backgrounds don't travel with
+                       sticky cells; the box-shadow stands in for the header's
+                       bottom border, which would otherwise scroll away. */
+                    #coursesTableWrap { max-height: 75vh; overflow-y: auto; }
+                    #coursesTableWrap thead th {
+                        position: sticky;
+                        top: 0;
+                        z-index: 2;
+                        background-color: var(--bs-body-bg);
+                        box-shadow: inset 0 -1px 0 var(--bs-border-color);
+                    }
                 </style>
                 <div class="d-flex justify-content-end gap-2 mb-2">
                     <details id="columnsPicker" class="position-relative">
@@ -802,7 +817,7 @@ include 'includes/header.php';
                 <?php if (count($courses) > 0) : ?>
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
-                        <div class="table-responsive">
+                        <div class="table-responsive" id="coursesTableWrap">
                             <table class="table table-hover table-striped mb-0 align-middle"
                                    data-reorder-url="<?= htmlspecialchars($reorderUrl) ?>">
                                 <thead class="table-dark-subtle">
