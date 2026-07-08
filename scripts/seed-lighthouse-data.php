@@ -38,12 +38,12 @@ foreach (['sync', 'sync/logs', 'uploads', 'uploads/course-changes', 'cache/githu
 }
 echo "Created storage subdirectories\n";
 
-// Set APP_BASE_PATH to empty for CI (server runs at root, not /lsapp)
-$configLocal = $projectRoot . '/config.local.php';
-if (!file_exists($configLocal)) {
-    file_put_contents($configLocal, "<?php\ndefine('APP_BASE_PATH', '');\n");
-    echo "Created config.local.php with APP_BASE_PATH=''\n";
-}
+// NOTE: this script must not write config.local.php. Consumers that serve
+// the app at root (lighthouse/axe workflows, run-a11y-local.sh, ci_router)
+// set APP_BASE_PATH='' via environment; take-screenshots.sh serves via
+// dev_router at /lsapp and needs the '/lsapp' default. A config.local.php
+// created here would override the base path for BOTH stacks and 404 every
+// asset in whichever one it doesn't match.
 
 // Remove existing test database
 if (file_exists($dbFile)) {
@@ -145,6 +145,18 @@ $people = [
     ['mhoskins', 'Leaders',        'Morgan Hoskins',     'morgan.hoskins@example.gov.bc.ca',     'Senior Facilitator',                     null,             'Active', 0, 'she/her'],
     ['abrown',   'Employees',      'Avery Brown',        'avery.brown@example.gov.bc.ca',        'Facilitator',                            null,             'Active', 0, 'they/them'],
     ['lcooper',  'Leaders',        'Liam Cooper',        'liam.cooper@example.gov.bc.ca',        'Facilitator',                            null,             'Active', 0, 'he/him'],
+    ['dchow',    'Employees',      'Derek Chow',         'derek.chow@example.gov.bc.ca',         'Facilitator',                            null,             'Active', 0, 'he/him'],
+    ['rsantos',  'Leaders',        'Rosa Santos',        'rosa.santos@example.gov.bc.ca',        'Senior Facilitator',                     null,             'Active', 0, 'she/her'],
+    ['kboyko',   'Employees',      'Katya Boyko',        'katya.boyko@example.gov.bc.ca',        'Facilitator',                            null,             'Active', 0, 'she/her'],
+    ['fmartin',  'Coaching',       'Felix Martin',       'felix.martin@example.gov.bc.ca',       'Leadership Coach and Facilitator',       null,             'Active', 0, 'he/him'],
+
+    // Additional team members
+    ['gosei',    'Operations',     'Grace Osei',         'grace.osei@example.gov.bc.ca',         'Business Analyst',                       null,             'Active', 0, 'she/her'],
+    ['ldube',    'Governance',     'Lucien Dubé',        'lucien.dube@example.gov.bc.ca',        'Data Analyst',                           null,             'Active', 0, 'he/him'],
+    ['wtakahashi','LeadershipDev', 'Wendy Takahashi',    'wendy.takahashi@example.gov.bc.ca',    'Program Advisor',                        null,             'Active', 0, 'she/her'],
+    ['rsingh',   'Employees',      'Raj Singh',          'raj.singh@example.gov.bc.ca',          'Learning Coordinator',                   null,             'Active', 0, 'he/him'],
+    ['mokafor',  'Leaders',        'Maya Okafor',        'maya.okafor@example.gov.bc.ca',        'Learning Consultant',                    null,             'Active', 0, 'she/her'],
+    ['tnielsen', 'Governance',     'Thea Nielsen',       'thea.nielsen@example.gov.bc.ca',       'Evaluation Specialist',                  null,             'Active', 0, 'she/her'],
 
     // Lighthouse test user (for auth)
     ['lighthouse-user', 'Operations', 'Lighthouse Test User', 'lighthouse@example.gov.bc.ca',    'Test Account',                           null,             'Active', 2, null],
@@ -171,6 +183,10 @@ $venues = [
     [2, 'Vancouver Learning Centre',    'David Park',     '604-555-0200', '999 Canada Pl',    'Vancouver', 'BC', 'V6C 3T4', 'venue@vlc.example.com',      1, 'Lower Mainland'],
     [3, 'Kamloops Training Room',       'Sarah Mitchell', '250-555-0300', '300 Columbia St',  'Kamloops',  'BC', 'V2C 6L1', 'training@kt.example.com',    1, 'Interior'],
     [4, 'Nanaimo Provincial Building',  'Tom Larose',     '250-555-0400', '6475 Metral Dr',   'Nanaimo',   'BC', 'V9T 2L9', 'rooms@npb.example.com',      1, 'Vancouver Island'],
+    [5, 'Prince George Learning Hub',   'Janet Kootenay', '250-555-0500', '1044 5th Ave',     'Prince George', 'BC', 'V2L 5G4', 'hub@pglh.example.com',   1, 'Northern BC'],
+    [6, 'Kelowna Training Centre',      'Omar Haddad',    '250-555-0600', '1815 Kirschner Rd','Kelowna',   'BC', 'V1Y 4N7', 'training@ktc.example.com',   1, 'Interior'],
+    [7, 'Surrey Provincial Office',     'Lena Petrov',    '604-555-0700', '13450 102 Ave',    'Surrey',    'BC', 'V3T 5X3', 'rooms@spo.example.com',      1, 'Lower Mainland'],
+    [8, 'Selkirk Waterfront Boardroom', 'Chris Yuen',     '250-555-0800', '2957 Jutland Rd',  'Victoria',  'BC', 'V8T 5J9', 'bookings@swb.example.com',   1, 'Vancouver Island'],
 ];
 $insertVenue = $db->prepare("INSERT INTO venues (venue_id, venue_name, contact_name, business_phone, address, city, state_province, zip_postal, email, active, region) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 foreach ($venues as $v) {
@@ -237,6 +253,79 @@ $courses = [
     ['WELCOME-BCPS',  'Active',    'Welcome to the BC Public Service Webinar',                        'Welcome BCPS',   1,  1, 5, 'PSA Learning System',  1, 'Orientation for new BC Public Service employees.',          20, 100, 0],
     ['OA-TEST',       'Active',    'Open Access Test Course',                                         'Test OA',        1,  1, 6, 'PSA Learning System',  1, 'Open access course for testing.', 5, 30, 0],
     ['REQ-COURSE',    'Requested', 'Procurement Best Practices',                                     'Proc Best',      15,  1, 3, 'PSA Learning System',  1, 'Best practices in procurement and contracting.', 10, 25, 0],
+
+    // Policy and Regulation
+    ['BN-WRITE',      'Active',    'Writing Effective Briefing Notes',                                'Briefing Notes', 14, 1, 6, 'PSA Learning System',  1, 'Structure, tone, and evidence for briefing notes that decision-makers can act on.', 0, 0, 0],
+    ['CABINET-SUB',   'Active',    'Cabinet and Treasury Board Submissions',                          'Cab Subs',       14, 6, 3, 'PSA Learning System',  1, 'Preparing submissions that move smoothly through cabinet and Treasury Board review.', 8, 20, 0],
+    ['POLICY-201',    'Active',    'Policy Analysis in Practice',                                     'Policy 201',     14, 1, 1, 'PSA Learning System',  1, 'Applied policy analysis: options development, consultation, and implementation planning.', 10, 24, 0],
+
+    // Finance and Accounting
+    ['FIN-CORE',      'Active',    'Core Financial Administration',                                   'Fin Core',       5,  1, 6, 'PSA Learning System',  1, 'The financial administration framework every expense authority needs to know.', 0, 0, 0],
+    ['FIN-BUDGET',    'Active',    'Budgeting and Forecasting Fundamentals',                          'Budgeting',      5,  6, 5, 'PSA Learning System',  1, 'Building defensible budgets and forecasts for branch and division planning.', 12, 40, 0],
+    ['EXPENSE-101',   'Active',    'Travel and Expense Essentials',                                   'Expense 101',    5,  1, 6, 'PSA Learning System',  1, 'Claiming travel and business expenses correctly the first time.', 0, 0, 0],
+
+    // Procurement and Contract Management
+    ['PROC-101',      'Active',    'Procurement Foundations',                                         'Proc 101',       15, 1, 6, 'PSA Learning System',  1, 'Procurement rules, thresholds, and solicitation basics for program staff.', 0, 0, 0],
+    ['CONTRACT-MGMT', 'Active',    'Contract Management Essentials',                                  'Contract Mgmt',  15, 4, 3, 'PSA Learning System',  1, 'Managing deliverables, amendments, and vendor performance across the contract lifecycle.', 10, 24, 0],
+    ['VENDOR-REL',    'Inactive',  'Working with Vendors',                                            'Vendor Rel',     15, 1, 5, 'PSA Learning System',  1, 'Retired: vendor relationship content merged into Contract Management Essentials.', 10, 40, 0],
+
+    // Project Management and Innovation
+    ['PM-100',        'Active',    'PM 100: Project Management Essentials',                           'PM 100',         16, 1, 6, 'PSA Learning System',  1, 'Scoping, scheduling, and risk basics for first-time project leads.', 0, 0, 0],
+    ['PM-300',        'Active',    'PM 300: Leading Complex Projects',                                'PM 300',         16, 6, 3, 'PSA Learning System',  1, 'Governance, dependencies, and stakeholder management on multi-team initiatives.', 10, 20, 0],
+    ['AGILE-INTRO',   'Active',    'Agile Ways of Working',                                           'Agile Intro',    16, 1, 5, 'PSA Learning System',  3, 'Iterative delivery, standups, and retrospectives adapted for government teams.', 12, 60, 0],
+    ['CHANGE-MGMT',   'Active',    'Leading Through Change',                                          'Change Mgmt',    16, 4, 1, 'PSA Learning System',  1, 'Helping teams navigate reorganizations, new systems, and shifting priorities.', 10, 24, 0],
+    ['SERVICE-DESIGN','Active',    'Service Design Fundamentals',                                     'Service Design', 12, 1, 1, 'PSA Learning System',  3, 'User research, journey mapping, and prototyping for citizen-centred services.', 10, 24, 0],
+    ['IDEA-LAB',      'Active',    'Innovation Lab: From Idea to Pilot',                              'Idea Lab',       12, 1, 3, 'PSA Learning System',  3, 'A hands-on sprint taking a service improvement idea to a testable pilot.', 8, 16, 0],
+
+    // IT and Digital
+    ['DATA-LIT',      'Active',    'Data Literacy for Decision Makers',                               'Data Literacy',  9,  4, 6, 'PSA Learning System',  3, 'Reading dashboards critically and asking the right questions of your data.', 0, 0, 0],
+    ['CYBER-AWARE',   'Active',    'Cybersecurity Awareness',                                         'Cyber Aware',    9,  1, 6, 'PSA Learning System',  3, 'Recognizing phishing, protecting credentials, and reporting incidents.', 0, 0, 0],
+    ['MS-TEAMS-ADV',  'Active',    'Collaborating with Microsoft Teams',                              'Teams Adv',      9,  1, 5, 'PSA Learning System',  3, 'Channels, files, and meeting practices that keep hybrid teams aligned.', 15, 80, 0],
+    ['AI-RESP',       'Requested', 'Responsible Use of AI in Government',                             'Responsible AI', 9,  1, 5, 'PSA Learning System',  3, 'Guardrails, privacy considerations, and appropriate use cases for AI tools at work.', 20, 100, 0],
+
+    // Information Management
+    ['PRIV-101',      'Active',    'Privacy and FOIPPA Fundamentals',                                 'FOIPPA 101',     11, 1, 6, 'PSA Learning System',  1, 'Collection, use, and disclosure rules under FOIPPA for everyday work.', 0, 0, 0],
+    ['RECORDS-101',   'Active',    'Managing Government Records',                                     'Records 101',    11, 1, 6, 'PSA Learning System',  1, 'What to keep, where to file it, and when it can be destroyed.', 0, 0, 0],
+    ['IM-201',        'Active',    'IM 201: Information Management for Supervisors',                  'IM 201',         11, 4, 6, 'PSA Learning System',  1, 'Supervisor responsibilities for information assets, holds, and offboarding.', 0, 0, 0],
+
+    // Indigenous Learning
+    ['INDIG-CULT',    'Active',    'Indigenous Cultural Safety Foundations',                          'Cultural Safety',10, 1, 6, 'PSA Learning System',  2, 'Foundational learning on colonial history and culturally safe public service.', 0, 0, 0],
+    ['UNDRIP-101',    'Active',    'UNDRIP and the Declaration Act',                                  'UNDRIP 101',     10, 1, 5, 'PSA Learning System',  2, 'What the Declaration Act means for programs, policy, and daily practice.', 15, 60, 0],
+    ['RECON-ACTION',  'Active',    'Reconciliation in Action',                                        'Recon Action',   10, 4, 1, 'PSA Learning System',  2, 'Moving from awareness to concrete reconciliation commitments in your team.', 10, 24, 0],
+    ['TERRITORY-ACK', 'Inactive',  'Meaningful Territory Acknowledgements',                           'Territory Ack',  10, 1, 5, 'PSA Learning System',  2, 'Retired: content folded into Indigenous Cultural Safety Foundations.', 10, 50, 0],
+
+    // Equity, Diversity and Inclusion
+    ['GBA-PLUS',      'Active',    'GBA+ Foundations',                                                'GBA+',           3,  1, 6, 'PSA Learning System',  4, 'Applying gender-based analysis plus to policies, programs, and services.', 0, 0, 0],
+    ['ACCESS-SERV',   'Active',    'Accessible Service Delivery',                                     'Accessible Serv',3,  1, 5, 'PSA Learning System',  4, 'Serving people with disabilities well, in person and online.', 12, 50, 0],
+    ['TRANS-INCL',    'Active',    'Trans-Inclusive Workplaces',                                      'Trans Inclusion',3,  1, 5, 'PSA Learning System',  4, 'Practical inclusion for trans and non-binary colleagues and clients.', 12, 50, 0],
+
+    // Health, Safety and Well-Being
+    ['MENTAL-FIRST',  'Active',    'Mental Health First Aid',                                         'MH First Aid',   6,  1, 3, 'PSA Learning System',  7, 'Recognizing and responding to colleagues experiencing mental health crises.', 8, 20, 0],
+    ['ERGO-BASICS',   'Active',    'Office Ergonomics Basics',                                        'Ergonomics',     6,  1, 6, 'PSA Learning System',  7, 'Setting up desks, chairs, and screens to prevent strain injuries.', 0, 0, 0],
+    ['SAFETY-COMM',   'Active',    'Joint Health and Safety Committees',                              'JHSC',           6,  1, 5, 'PSA Learning System',  7, 'Legislated duties and effective practice for committee members.', 10, 40, 0],
+    ['RESILIENCE',    'Active',    'Building Personal Resilience',                                    'Resilience',     6,  1, 5, 'PSA Learning System',  1, 'Sustainable strategies for energy, focus, and recovery under pressure.', 15, 60, 0],
+
+    // Human Resources Management
+    ['LR-FOUND',      'Active',    'Labour Relations Foundations',                                    'LR Foundations', 8,  4, 3, 'PSA Learning System',  6, 'Grievances, discipline, and the supervisor role in labour relations.', 10, 24, 0],
+    ['COLLECTIVE-AG', 'Active',    'Understanding the Collective Agreement',                          'Collective Agr', 8,  4, 6, 'PSA Learning System',  6, 'Key articles supervisors apply weekly: hours, leave, and scheduling.', 0, 0, 0],
+    ['PERF-CONV',     'Active',    'Performance Conversations',                                       'Perf Conv',      8,  4, 5, 'PSA Learning System',  6, 'Giving clear, fair, and documented performance feedback.', 12, 40, 0],
+    ['HIRING-101',    'Active',    'Hiring in the BC Public Service',                                 'Hiring 101',     8,  4, 6, 'PSA Learning System',  1, 'Merit-based hiring from posting to offer, including panel duties.', 0, 0, 0],
+
+    // Communication and Facilitation
+    ['CX-FRONTLINE',  'Active',    'Front-Line Service Excellence',                                   'Frontline CX',   2,  1, 3, 'PSA Learning System',  8, 'De-escalation, empathy, and accuracy for counter and phone service.', 10, 25, 0],
+    ['DIFFICULT-CONV','Active',    'Navigating Difficult Interactions',                               'Difficult Conv', 2,  1, 5, 'PSA Learning System',  8, 'Staying grounded and productive when conversations get heated.', 12, 50, 0],
+    ['PLAIN-LANG',    'Active',    'Plain Language Writing',                                          'Plain Language', 2,  1, 6, 'PSA Learning System',  1, 'Writing letters, web content, and forms people understand the first time.', 0, 0, 0],
+    ['PRESENT-SKILLS','Active',    'Presenting with Confidence',                                      'Presenting',     2,  1, 3, 'PSA Learning System',  1, 'Structuring and delivering presentations that land, in person and online.', 8, 16, 0],
+
+    // Leadership
+    ['LEAD-NOW',      'Active',    'Leading Now: Foundations for New Supervisors',                    'Leading Now',    13, 4, 1, 'PSA Learning System',  1, 'The first-90-days toolkit for brand-new BCPS supervisors.', 10, 24, 0],
+    ['EXEC-PRESENCE', 'Active',    'Executive Presence and Influence',                                'Exec Presence',  13, 2, 3, 'PSA Learning System',  1, 'Communicating vision and influencing outcomes at the executive table.', 6, 14, 0],
+    ['MENTOR-SHIP',   'Requested', 'Mentorship in Practice',                                          'Mentorship',     13, 1, 5, 'PSA Learning System',  1, 'Structures and skills for effective mentoring relationships.', 15, 60, 0],
+    ['STRAT-THINK',   'Active',    'Strategic Thinking for Senior Leaders',                           'Strategic Think',13, 6, 1, 'PSA Learning System',  1, 'Scanning, prioritizing, and positioning your division for what comes next.', 8, 18, 0],
+
+    // Ethics and Being a PS Employee
+    ['CONFLICT-INT',  'Active',    'Conflict of Interest Essentials',                                 'COI Essentials', 4,  1, 6, 'PSA Learning System',  1, 'Identifying, declaring, and managing conflicts of interest.', 0, 0, 0],
+    ['ONBOARD-BUDDY', 'Active',    'Onboarding Buddies: Supporting New Hires',                        'Onboard Buddy',  1,  1, 5, 'PSA Learning System',  1, 'Being an effective first point of contact for a new colleague.', 10, 40, 0],
 ];
 
 $insertCourse = $db->prepare("
@@ -249,6 +338,20 @@ foreach ($courses as $c) {
 // Mark OA-TEST for open access
 $db->exec("UPDATE courses SET open_access_optin = 1 WHERE course_id = 'OA-TEST'");
 $db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'lighthouse-user' COLLATE NOCASE) WHERE course_id = 'REQ-COURSE'");
+$db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'tkessler' COLLATE NOCASE) WHERE course_id = 'AI-RESP'");
+$db->exec("UPDATE courses SET requested_by_person_id = (SELECT id FROM people WHERE IDIR = 'pnguyen' COLLATE NOCASE) WHERE course_id = 'MENTOR-SHIP'");
+
+// Registration platforms taxonomy (prod imports these from platforms.json;
+// the schema only seeds the built-in 'No registration' row). Names must match
+// what courses.platform stores — the dashboard joins on the name.
+$db->exec("INSERT INTO platforms (id, name, slug, display_order) VALUES
+    ('psa-learning-system',  'PSA Learning System',  'psa-learning-system',  10),
+    ('psa-learning-curator', 'PSA Learning Curator', 'psa-learning-curator', 20),
+    ('learninghub',          'LearningHUB',          'learninghub',          30)");
+// Non-CLB partner courses register and publish through the LearningHUB.
+$db->exec("UPDATE courses SET platform = 'LearningHUB', hub_published = 1 WHERE learninghub_partner_id != 1 AND status = 'Active'");
+// The open-access course is public and needs no enrolment at all.
+$db->exec("UPDATE courses SET platform = 'No registration' WHERE course_id = 'OA-TEST'");
 echo "  Created " . count($courses) . " courses\n";
 
 // Open Access code
@@ -282,6 +385,64 @@ $teamAssignments = [
     ['COACH-INTRO',  'Course Steward',       'kfairley',  '2024-10-01'],
     ['DIGITAL-101',  'Course Steward',       'tkessler',  '2024-03-01'],
     ['DIGITAL-101',  'Developer',            'jmoreau',   '2024-03-01'],
+    ['BN-WRITE',     'Course Steward',       'ewinters',  '2025-01-15'],
+    ['BN-WRITE',     'Developer',            'dtheriault','2025-01-15'],
+    ['CABINET-SUB',  'Course Steward',       'ewinters',  '2025-02-01'],
+    ['POLICY-201',   'Course Steward',       'cdelgado',  '2025-02-10'],
+    ['POLICY-201',   'Developer',            'jmoreau',   '2025-02-10'],
+    ['FIN-CORE',     'Course Steward',       'gosei',     '2025-03-01'],
+    ['FIN-BUDGET',   'Course Steward',       'gosei',     '2025-03-01'],
+    ['EXPENSE-101',  'Course Steward',       'rsingh',    '2025-03-15'],
+    ['PROC-101',     'Course Steward',       'aturner',   '2025-04-01'],
+    ['PROC-101',     'Developer',            'rpatel',    '2025-04-01'],
+    ['CONTRACT-MGMT','Course Steward',       'aturner',   '2025-04-01'],
+    ['PM-100',       'Course Steward',       'bfischer',  '2025-01-20'],
+    ['PM-100',       'Developer',            'dtheriault','2025-01-20'],
+    ['PM-300',       'Course Steward',       'bfischer',  '2025-01-20'],
+    ['AGILE-INTRO',  'Course Steward',       'tkessler',  '2025-05-01'],
+    ['AGILE-INTRO',  'Developer',            'jmoreau',   '2025-05-01'],
+    ['CHANGE-MGMT',  'Course Steward',       'mokafor',   '2025-05-10'],
+    ['SERVICE-DESIGN','Course Steward',      'gosei',     '2025-06-01'],
+    ['SERVICE-DESIGN','Developer',           'rpatel',    '2025-06-01'],
+    ['IDEA-LAB',     'Course Steward',       'wtakahashi','2025-06-15'],
+    ['DATA-LIT',     'Course Steward',       'ldube',     '2025-02-20'],
+    ['DATA-LIT',     'Developer',            'jmoreau',   '2025-02-20'],
+    ['CYBER-AWARE',  'Course Steward',       'tkessler',  '2025-01-10'],
+    ['MS-TEAMS-ADV', 'Course Steward',       'tkessler',  '2025-07-01'],
+    ['PRIV-101',     'Course Steward',       'hmarshall', '2025-01-05'],
+    ['PRIV-101',     'Developer',            'rpatel',    '2025-01-05'],
+    ['RECORDS-101',  'Course Steward',       'hmarshall', '2025-01-05'],
+    ['IM-201',       'Course Steward',       'tnielsen',  '2025-08-01'],
+    ['INDIG-CULT',   'Course Steward',       'snavarro',  '2025-02-01'],
+    ['INDIG-CULT',   'Developer',            'dtheriault','2025-02-01'],
+    ['UNDRIP-101',   'Course Steward',       'snavarro',  '2025-02-01'],
+    ['RECON-ACTION', 'Course Steward',       'mokafor',   '2025-09-01'],
+    ['GBA-PLUS',     'Course Steward',       'agraham',   '2025-03-10'],
+    ['GBA-PLUS',     'Developer',            'jmoreau',   '2025-03-10'],
+    ['ACCESS-SERV',  'Course Steward',       'agraham',   '2025-03-10'],
+    ['TRANS-INCL',   'Course Steward',       'mredmond',  '2025-04-15'],
+    ['MENTAL-FIRST', 'Course Steward',       'rsingh',    '2025-05-20'],
+    ['MENTAL-FIRST', 'Developer',            'bfischer',  '2025-05-20'],
+    ['ERGO-BASICS',  'Course Steward',       'rsingh',    '2025-05-20'],
+    ['SAFETY-COMM',  'Course Steward',       'snavarro',  '2025-06-10'],
+    ['RESILIENCE',   'Course Steward',       'kfairley',  '2025-07-15'],
+    ['LR-FOUND',     'Course Steward',       'obenoit',   '2025-01-25'],
+    ['LR-FOUND',     'Developer',            'dtheriault','2025-01-25'],
+    ['COLLECTIVE-AG','Course Steward',       'obenoit',   '2025-01-25'],
+    ['PERF-CONV',    'Course Steward',       'pnguyen',   '2025-08-10'],
+    ['HIRING-101',   'Course Steward',       'pnguyen',   '2025-08-10'],
+    ['CX-FRONTLINE', 'Course Steward',       'mredmond',  '2025-02-15'],
+    ['CX-FRONTLINE', 'Developer',            'rpatel',    '2025-02-15'],
+    ['DIFFICULT-CONV','Course Steward',      'mredmond',  '2025-02-15'],
+    ['PLAIN-LANG',   'Course Steward',       'agraham',   '2025-09-05'],
+    ['PRESENT-SKILLS','Course Steward',      'dtheriault','2025-09-05'],
+    ['LEAD-NOW',     'Course Steward',       'wtakahashi','2025-01-30'],
+    ['LEAD-NOW',     'Developer',            'dtheriault','2025-01-30'],
+    ['EXEC-PRESENCE','Course Steward',       'lchandra',  '2025-03-20'],
+    ['STRAT-THINK',  'Course Steward',       'lchandra',  '2025-03-20'],
+    ['CONFLICT-INT', 'Course Steward',       'tnielsen',  '2025-04-25'],
+    ['ONBOARD-BUDDY','Course Steward',       'rsingh',    '2025-10-01'],
+    ['ONBOARD-BUDDY','Developer',            'gosei',     '2025-10-01'],
 ];
 $insertTeam = $db->prepare("INSERT INTO courses_people (course_id, role, person_id, date) SELECT ?, ?, id, ? FROM people WHERE IDIR = ? COLLATE NOCASE");
 foreach ($teamAssignments as $t) {
@@ -310,6 +471,110 @@ $db->exec("
 echo "  Created 3 course links for FCON\n";
 
 // -------------------------------------------------------------------------
+// Course classification: completion model, hosting platforms, technologies.
+// Every Active course gets all four axes filled (topic/audience/delivery are
+// set on the course rows above); Requested courses stay 'undefined' since
+// they have not been built yet.
+// -------------------------------------------------------------------------
+// Facilitated deliveries (Blended, Classroom, Webinar) complete by attendance.
+$db->exec("UPDATE courses SET completion_model = 'cohort' WHERE status = 'Active' AND delivery_method_id IN (1, 3, 5)");
+// Self-paced eLearning defaults to simple self-certification...
+$db->exec("UPDATE courses SET completion_model = 'simple' WHERE status = 'Active' AND delivery_method_id = 6");
+// ...except courses with assessment requirements (quiz/SCORM/H5P).
+$advancedCourses = "'DEI-ESS','IM-117','ETHICS-101','CYBER-AWARE','PRIV-101','FIN-CORE','CONFLICT-INT','COLLECTIVE-AG','RECORDS-101'";
+$db->exec("UPDATE courses SET completion_model = 'advanced' WHERE course_id IN ($advancedCourses)");
+// Public reference content: curated pathways and the open-access course.
+$db->exec("UPDATE courses SET completion_model = 'resource' WHERE course_id IN ('AR-PATHWAY', 'OA-TEST')");
+
+$hostingAssignments = [
+    'moodle'       => ['DEI-ESS', 'IM-117', 'ETHICS-101', 'CYBER-AWARE', 'PRIV-101', 'RECORDS-101', 'IM-201', 'FIN-CORE',
+                       'EXPENSE-101', 'CONFLICT-INT', 'COLLECTIVE-AG', 'INDIG-CULT', 'GBA-PLUS', 'HIRING-101',
+                       'ERGO-BASICS', 'PM-100', 'PROC-101', 'DATA-LIT', 'BN-WRITE', 'PLAIN-LANG'],
+    'website'      => ['DIGITAL-101', 'AR-PATHWAY', 'WELCOME-BCPS', 'FCON', 'ISW', 'LEAN-TEAM', 'LEAN-ORG', 'PM-200',
+                       'DEI-FOUND', 'HOIL-COHORT', 'EI-HEALTH', 'RETIRE-TRANS', 'PECSF-101', 'COACH-INTRO',
+                       'RESPECTFUL-WP', 'SERVICE-DESIGN', 'CHANGE-MGMT', 'RECON-ACTION', 'POLICY-201', 'LEAD-NOW',
+                       'STRAT-THINK', 'CABINET-SUB', 'CONTRACT-MGMT', 'PM-300', 'MENTAL-FIRST', 'LR-FOUND',
+                       'CX-FRONTLINE', 'PRESENT-SKILLS', 'EXEC-PRESENCE', 'IDEA-LAB', 'FIN-BUDGET', 'UNDRIP-101',
+                       'ACCESS-SERV', 'TRANS-INCL', 'SAFETY-COMM', 'RESILIENCE', 'PERF-CONV', 'DIFFICULT-CONV',
+                       'MS-TEAMS-ADV', 'ONBOARD-BUDDY'],
+    'github-pages' => ['OA-TEST', 'AGILE-INTRO', 'IDEA-LAB', 'DATA-LIT', 'SERVICE-DESIGN'],
+];
+$insertHosting = $db->prepare("
+    INSERT OR IGNORE INTO courses_hosting_platforms (course_id, hosting_platform_id)
+    SELECT c.course_id, hp.id FROM courses c, hosting_platforms hp WHERE c.course_id = ? AND hp.slug = ?
+");
+foreach ($hostingAssignments as $slug => $courseIds) {
+    foreach ($courseIds as $cid) {
+        $insertHosting->execute([$cid, $slug]);
+    }
+}
+
+$technologyAssignments = [
+    'h5p'       => ['DEI-ESS', 'INDIG-CULT', 'GBA-PLUS', 'ONBOARD-BUDDY', 'WELCOME-BCPS', 'DIGITAL-101'],
+    'storyline' => ['IM-117', 'PRIV-101', 'FIN-CORE', 'COLLECTIVE-AG'],
+    'rise'      => ['CYBER-AWARE', 'ETHICS-101', 'ERGO-BASICS', 'PLAIN-LANG', 'EXPENSE-101', 'HIRING-101', 'BN-WRITE'],
+    'scorm'     => ['IM-117', 'RECORDS-101', 'CONFLICT-INT', 'PM-100', 'PROC-101', 'IM-201'],
+    'custom-js' => ['DIGITAL-101', 'DATA-LIT', 'OA-TEST', 'AR-PATHWAY'],
+];
+$insertTech = $db->prepare("
+    INSERT OR IGNORE INTO courses_course_technologies (course_id, course_technology_id)
+    SELECT c.course_id, ct.id FROM courses c, course_technologies ct WHERE c.course_id = ? AND ct.slug = ?
+");
+foreach ($technologyAssignments as $slug => $courseIds) {
+    foreach ($courseIds as $cid) {
+        $insertTech->execute([$cid, $slug]);
+    }
+}
+echo "  Classified courses: completion models, hosting platforms, technologies\n";
+
+// -------------------------------------------------------------------------
+// Learning outcomes — shared taxonomy attached to flagship courses
+// -------------------------------------------------------------------------
+$learningOutcomes = [
+    'FCON'         => ['Hold conversations that surface real issues', 'Give feedback that strengthens working relationships', 'Confront tough topics without damaging trust'],
+    'DEI-FOUND'    => ['Model inclusive leadership behaviours', 'Identify systemic barriers in programs and services'],
+    'PM-200'       => ['Build a realistic project schedule', 'Manage project risks proactively', 'Report project status decision-makers can act on'],
+    'LEAD-NOW'     => ['Run effective one-on-ones', 'Set clear expectations with a new team', 'Delegate work at the right level'],
+    'PRIV-101'     => ['Apply FOIPPA collection and disclosure rules', 'Recognize and report privacy breaches'],
+    'CX-FRONTLINE' => ['De-escalate tense service interactions', 'Resolve requests accurately on first contact'],
+    'MENTAL-FIRST' => ['Recognize signs of mental health crisis', 'Connect colleagues to appropriate supports'],
+    'BN-WRITE'     => ['Write briefing notes that lead with the decision', 'Support recommendations with defensible evidence'],
+    'DATA-LIT'     => ['Read dashboards critically', 'Ask the right questions of your data'],
+];
+$insertOutcome = $db->prepare("INSERT OR IGNORE INTO learning_outcomes (name) VALUES (?)");
+$linkOutcome = $db->prepare("
+    INSERT OR IGNORE INTO courses_learning_outcomes (course_id, learning_outcome_id, display_order)
+    SELECT ?, id, ? FROM learning_outcomes WHERE name = ?
+");
+$outcomeCount = 0;
+foreach ($learningOutcomes as $cid => $outcomes) {
+    foreach ($outcomes as $i => $outcome) {
+        $insertOutcome->execute([$outcome]);
+        $linkOutcome->execute([$cid, $i * 10, $outcome]);
+        $outcomeCount++;
+    }
+}
+echo "  Created $outcomeCount learning outcomes across " . count($learningOutcomes) . " courses\n";
+
+// -------------------------------------------------------------------------
+// Course relationships — prerequisites (directional) and series (symmetric,
+// stored pairwise in both directions)
+// -------------------------------------------------------------------------
+$prereqId = (int)$db->query("SELECT id FROM relationship_types WHERE slug = 'prerequisite'")->fetchColumn();
+$seriesId = (int)$db->query("SELECT id FROM relationship_types WHERE slug = 'series'")->fetchColumn();
+$insertRelated = $db->prepare("INSERT OR IGNORE INTO courses_related_courses (course_id, related_course_id, relationship_type_id) VALUES (?, ?, ?)");
+// (course, its prerequisite)
+foreach ([['PM-200', 'PM-100'], ['PM-300', 'PM-200'], ['LEAN-ORG', 'LEAN-TEAM'], ['IM-201', 'IM-117'], ['EXEC-PRESENCE', 'LEAD-NOW']] as $pair) {
+    $insertRelated->execute([$pair[0], $pair[1], $prereqId]);
+}
+// Series pairs, both directions
+foreach ([['PM-100', 'PM-200'], ['PM-100', 'PM-300'], ['PM-200', 'PM-300'], ['LEAN-TEAM', 'LEAN-ORG'], ['DEI-ESS', 'DEI-FOUND']] as $pair) {
+    $insertRelated->execute([$pair[0], $pair[1], $seriesId]);
+    $insertRelated->execute([$pair[1], $pair[0], $seriesId]);
+}
+echo "  Created course relationships (prerequisites + series)\n";
+
+// -------------------------------------------------------------------------
 // Classes — mix of upcoming, past, completed
 // -------------------------------------------------------------------------
 $futureDate1 = date('Y-m-d', strtotime('+14 days'));
@@ -331,6 +596,49 @@ $classes = [
     ['CLS-008', 'Active',    'EI-HEALTH',   'Health and Well-Being: Emotional Intelligence', $futureDate2, $futureDate2, null, null, null, 15, 30, 8, ''],
     ['CLS-009', 'Active',    'RESPECTFUL-WP','Building Respectful Workplaces',          $futureDate3, $futureDate3, null, null, null, 15, 35, 22, 'mhoskins'],
     ['CLS-010', 'Closed',    'DEI-ESS',     'Diversity and Inclusion Essentials',       $pastDate2,   $pastDate2,   null, null, null, 0, 0, 150, ''],
+
+    // Upcoming (next ~10 weeks)
+    ['CLS-011', 'Active',    'MENTAL-FIRST',  'Mental Health First Aid',                        date('Y-m-d', strtotime('+3 days')),  date('Y-m-d', strtotime('+4 days')),  1, 'Victoria Conference Centre',  'Victoria',      8, 20, 17, 'rsantos'],
+    ['CLS-012', 'Active',    'CABINET-SUB',   'Cabinet and Treasury Board Submissions',         date('Y-m-d', strtotime('+5 days')),  date('Y-m-d', strtotime('+5 days')),  8, 'Selkirk Waterfront Boardroom','Victoria',      8, 20, 14, 'dchow'],
+    ['CLS-013', 'Active',    'PERF-CONV',     'Performance Conversations',                      date('Y-m-d', strtotime('+7 days')),  date('Y-m-d', strtotime('+7 days')),  null, null, null,                                  12, 40, 31, 'rsantos'],
+    ['CLS-014', 'Active',    'CX-FRONTLINE',  'Front-Line Service Excellence',                  date('Y-m-d', strtotime('+9 days')),  date('Y-m-d', strtotime('+9 days')),  7, 'Surrey Provincial Office',    'Surrey',       10, 25, 19, 'kboyko'],
+    ['CLS-015', 'Active',    'UNDRIP-101',    'UNDRIP and the Declaration Act',                 date('Y-m-d', strtotime('+11 days')), date('Y-m-d', strtotime('+11 days')), null, null, null,                                  15, 60, 42, 'lcooper'],
+    ['CLS-016', 'Active',    'LEAD-NOW',      'Leading Now: Foundations for New Supervisors',   date('Y-m-d', strtotime('+16 days')), date('Y-m-d', strtotime('+17 days')), 2, 'Vancouver Learning Centre',   'Vancouver',    10, 24, 20, 'mhoskins fmartin'],
+    ['CLS-017', 'Active',    'DIFFICULT-CONV','Navigating Difficult Interactions',              date('Y-m-d', strtotime('+18 days')), date('Y-m-d', strtotime('+18 days')), null, null, null,                                  12, 50, 35, 'abrown'],
+    ['CLS-018', 'Active',    'PM-300',        'PM 300: Leading Complex Projects',               date('Y-m-d', strtotime('+23 days')), date('Y-m-d', strtotime('+24 days')), 6, 'Kelowna Training Centre',     'Kelowna',      10, 20, 12, 'lcooper'],
+    ['CLS-019', 'Active',    'SAFETY-COMM',   'Joint Health and Safety Committees',             date('Y-m-d', strtotime('+26 days')), date('Y-m-d', strtotime('+26 days')), null, null, null,                                  10, 40, 22, 'kboyko'],
+    ['CLS-020', 'Active',    'PRESENT-SKILLS','Presenting with Confidence',                     date('Y-m-d', strtotime('+31 days')), date('Y-m-d', strtotime('+31 days')), 5, 'Prince George Learning Hub',  'Prince George', 8, 16,  9, 'dchow'],
+    ['CLS-021', 'Active',    'FIN-BUDGET',    'Budgeting and Forecasting Fundamentals',         date('Y-m-d', strtotime('+35 days')), date('Y-m-d', strtotime('+35 days')), null, null, null,                                  12, 40, 18, 'rsantos'],
+    ['CLS-022', 'Active',    'MS-TEAMS-ADV',  'Collaborating with Microsoft Teams',             date('Y-m-d', strtotime('+38 days')), date('Y-m-d', strtotime('+38 days')), null, null, null,                                  15, 80, 64, 'abrown'],
+    ['CLS-023', 'Active',    'EXEC-PRESENCE', 'Executive Presence and Influence',               date('Y-m-d', strtotime('+42 days')), date('Y-m-d', strtotime('+43 days')), 1, 'Victoria Conference Centre',  'Victoria',      6, 14, 11, 'fmartin'],
+    ['CLS-024', 'Active',    'RECON-ACTION',  'Reconciliation in Action',                       date('Y-m-d', strtotime('+49 days')), date('Y-m-d', strtotime('+49 days')), 2, 'Vancouver Learning Centre',   'Vancouver',    10, 24, 16, 'rsantos'],
+    ['CLS-025', 'Active',    'IDEA-LAB',      'Innovation Lab: From Idea to Pilot',             date('Y-m-d', strtotime('+56 days')), date('Y-m-d', strtotime('+57 days')), 8, 'Selkirk Waterfront Boardroom','Victoria',      8, 16,  6, 'dchow gosei'],
+    ['CLS-026', 'Pending',   'AGILE-INTRO',   'Agile Ways of Working',                          date('Y-m-d', strtotime('+63 days')), date('Y-m-d', strtotime('+63 days')), null, null, null,                                  12, 60,  0, ''],
+    ['CLS-027', 'Cancelled', 'VENDOR-REL',    'Working with Vendors',                           date('Y-m-d', strtotime('+20 days')), date('Y-m-d', strtotime('+20 days')), null, null, null,                                  10, 40,  3, 'kboyko'],
+
+    // Past 12 months (feeds the dashboard facilitation leaderboards and chart)
+    ['CLS-028', 'Closed',    'LEAD-NOW',      'Leading Now: Foundations for New Supervisors',   date('Y-m-d', strtotime('-14 days')), date('Y-m-d', strtotime('-13 days')), 1, 'Victoria Conference Centre',  'Victoria',     10, 24, 23, 'mhoskins'],
+    ['CLS-029', 'Closed',    'CX-FRONTLINE',  'Front-Line Service Excellence',                  date('Y-m-d', strtotime('-21 days')), date('Y-m-d', strtotime('-21 days')), 7, 'Surrey Provincial Office',    'Surrey',       10, 25, 24, 'kboyko'],
+    ['CLS-030', 'Closed',    'MENTAL-FIRST',  'Mental Health First Aid',                        date('Y-m-d', strtotime('-28 days')), date('Y-m-d', strtotime('-27 days')), 2, 'Vancouver Learning Centre',   'Vancouver',     8, 20, 20, 'rsantos'],
+    ['CLS-031', 'Closed',    'PERF-CONV',     'Performance Conversations',                      date('Y-m-d', strtotime('-35 days')), date('Y-m-d', strtotime('-35 days')), null, null, null,                                  12, 40, 38, 'rsantos'],
+    ['CLS-032', 'Closed',    'UNDRIP-101',    'UNDRIP and the Declaration Act',                 date('Y-m-d', strtotime('-45 days')), date('Y-m-d', strtotime('-45 days')), null, null, null,                                  15, 60, 55, 'lcooper'],
+    ['CLS-033', 'Closed',    'FCON',          'Fierce Conversations',                           date('Y-m-d', strtotime('-60 days')), date('Y-m-d', strtotime('-60 days')), 3, 'Kamloops Training Room',      'Kamloops',     10, 25, 21, 'mhoskins'],
+    ['CLS-034', 'Closed',    'DIFFICULT-CONV','Navigating Difficult Interactions',              date('Y-m-d', strtotime('-75 days')), date('Y-m-d', strtotime('-75 days')), null, null, null,                                  12, 50, 47, 'abrown'],
+    ['CLS-035', 'Closed',    'ISW',           'Instructional Skills Workshop',                  date('Y-m-d', strtotime('-100 days')), date('Y-m-d', strtotime('-97 days')), 2, 'Vancouver Learning Centre',  'Vancouver',     8, 16, 15, 'mhoskins abrown'],
+    ['CLS-036', 'Closed',    'PM-300',        'PM 300: Leading Complex Projects',               date('Y-m-d', strtotime('-120 days')), date('Y-m-d', strtotime('-119 days')), 1, 'Victoria Conference Centre','Victoria',     10, 20, 18, 'lcooper'],
+    ['CLS-037', 'Closed',    'EXEC-PRESENCE', 'Executive Presence and Influence',               date('Y-m-d', strtotime('-140 days')), date('Y-m-d', strtotime('-139 days')), 8, 'Selkirk Waterfront Boardroom','Victoria',    6, 14, 13, 'fmartin'],
+    ['CLS-038', 'Closed',    'CONTRACT-MGMT', 'Contract Management Essentials',                 date('Y-m-d', strtotime('-160 days')), date('Y-m-d', strtotime('-160 days')), 6, 'Kelowna Training Centre',  'Kelowna',      10, 24, 22, 'dchow'],
+    ['CLS-039', 'Closed',    'LEAN-TEAM',     'Lean Daily Management - My Team',                date('Y-m-d', strtotime('-180 days')), date('Y-m-d', strtotime('-180 days')), 3, 'Kamloops Training Room',   'Kamloops',     10, 20, 19, 'abrown'],
+    ['CLS-040', 'Closed',    'RESPECTFUL-WP', 'Building Respectful Workplaces',                 date('Y-m-d', strtotime('-200 days')), date('Y-m-d', strtotime('-200 days')), null, null, null,                                 15, 35, 33, 'mhoskins'],
+    ['CLS-041', 'Closed',    'CABINET-SUB',   'Cabinet and Treasury Board Submissions',         date('Y-m-d', strtotime('-220 days')), date('Y-m-d', strtotime('-220 days')), 8, 'Selkirk Waterfront Boardroom','Victoria',    8, 20, 18, 'dchow'],
+    ['CLS-042', 'Closed',    'WELCOME-BCPS',  'Welcome to the BC Public Service Webinar',       date('Y-m-d', strtotime('-240 days')), date('Y-m-d', strtotime('-240 days')), null, null, null,                                 20, 100, 88, 'abrown kboyko'],
+    ['CLS-043', 'Closed',    'PM-200',        'PM 200: Applied Project Management',             date('Y-m-d', strtotime('-260 days')), date('Y-m-d', strtotime('-259 days')), 2, 'Vancouver Learning Centre','Vancouver',    12, 24, 21, 'lcooper'],
+    ['CLS-044', 'Closed',    'SERVICE-DESIGN','Service Design Fundamentals',                    date('Y-m-d', strtotime('-280 days')), date('Y-m-d', strtotime('-279 days')), 1, 'Victoria Conference Centre','Victoria',    10, 24, 17, 'gosei'],
+    ['CLS-045', 'Closed',    'FCON',          'Fierce Conversations',                           date('Y-m-d', strtotime('-300 days')), date('Y-m-d', strtotime('-300 days')), 5, 'Prince George Learning Hub','Prince George',10, 25, 16, 'mhoskins'],
+    ['CLS-046', 'Closed',    'MENTAL-FIRST',  'Mental Health First Aid',                        date('Y-m-d', strtotime('-320 days')), date('Y-m-d', strtotime('-319 days')), 4, 'Nanaimo Provincial Building','Nanaimo',      8, 20, 18, 'rsantos'],
+    ['CLS-047', 'Closed',    'ISW',           'Instructional Skills Workshop',                  date('Y-m-d', strtotime('-340 days')), date('Y-m-d', strtotime('-337 days')), 1, 'Victoria Conference Centre','Victoria',      8, 16, 14, 'mhoskins lcooper'],
+    // Older than 12 months (falls outside the leaderboard window by design)
+    ['CLS-048', 'Closed',    'PM-200',        'PM 200: Applied Project Management',             date('Y-m-d', strtotime('-400 days')), date('Y-m-d', strtotime('-399 days')), 2, 'Vancouver Learning Centre','Vancouver',    12, 24, 20, 'lcooper'],
 ];
 $insertClass = $db->prepare("INSERT INTO classes (class_id, status, course_id, course_name, start_date, end_date, venue_id, venue_name, venue_city, min_enroll, max_enroll, enrolled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
 require_once __DIR__ . '/../includes/class_service.php';
@@ -362,10 +670,34 @@ $db->exec("INSERT INTO courses_changes (changeid, courseid, category, descriptio
 $db->exec("INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created, assign_to_id)
     VALUES ('CHG-TEST-003', 'LEAN-TEAM', 'Name Change', 'Rename from Lean Daily Management to Lean Leadership Fundamentals to better reflect the broadened scope.', 'Minor', 'In Review', (SELECT id FROM people WHERE idir = 'ewinters'), " . ($now - 86400 * 7) . ", (SELECT id FROM people WHERE idir = 'hmarshall'))");
 
+$moreChanges = [
+    // [changeid, courseid, category, description, scope, progress, created_by, days_ago, assign_to, urgent]
+    ['CHG-TEST-004', 'PRIV-101',      'Content Update',                 'Refresh module 2 to cover the 2026 FOIPPA amendments, including the new breach notification thresholds.', 'Major',    'In Progress',      'hmarshall', 14, 'jmoreau',  1],
+    ['CHG-TEST-005', 'CYBER-AWARE',   'Content Update',                 'Add a section on QR-code phishing; several recent incidents involved this vector.',                      'Moderate', 'Not Started',      'tkessler',  10, null,       0],
+    ['CHG-TEST-006', 'WELCOME-BCPS',  'Course Info Change',             'Update the audience description to mention the new hybrid-work onboarding stream.',                      'Minor',    'Ready to Publish', 'agraham',   21, 'mredmond', 0],
+    ['CHG-TEST-007', 'PM-100',        'Course Delivery Method Update',  'Convert from pure eLearning to blended: add a monthly live Q&A session with a project coach.',           'Unknown',  'In Review',        'bfischer',  30, 'dtheriault', 0],
+    ['CHG-TEST-008', 'VENDOR-REL',    'Open Course',                    'Requests keep coming in for vendor relationship content; propose reactivating with refreshed materials.', 'Moderate', 'Not Started',      'aturner',    5, null,       0],
+    ['CHG-TEST-009', 'PECSF-101',     'Close Course',                   'Campaign training now delivered by regional coordinators; retire the central course.',                    'Minor',    'In Review',        'snavarro',  45, 'hmarshall', 0],
+    ['CHG-TEST-010', 'ERGO-BASICS',   'Content Update',                 'Replace the desk-setup video: current one references equipment no longer on standing offer.',            'Minor',    'Closed',           'rsingh',    90, 'rpatel',   0],
+];
+$insertChange = $db->prepare("
+    INSERT INTO courses_changes (changeid, courseid, category, description, scope, progress, created_by_id, date_created, assign_to_id, urgent)
+    VALUES (?, ?, ?, ?, ?, ?,
+        (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?,
+        (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), ?)
+");
+foreach ($moreChanges as $chg) {
+    $insertChange->execute([$chg[0], $chg[1], $chg[2], $chg[3], $chg[4], $chg[5], $chg[6], $now - 86400 * $chg[7], $chg[8], $chg[9]]);
+}
+
 // Comments and timeline
 $db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at) VALUES ('CHG-TEST-001', 'Initial review completed. Waiting for SME feedback on the updated guidelines.', (SELECT id FROM people WHERE idir = 'agraham'), $now)");
 $db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at) VALUES ('CHG-TEST-001', 'progress', 'Not Started', 'In Progress', (SELECT id FROM people WHERE idir = 'mredmond'), $now)");
-echo "  Created change request categories and 3 sample requests\n";
+$db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at) VALUES ('CHG-TEST-004', 'Legal services confirmed the amendment interpretation; drafting can start.', (SELECT id FROM people WHERE idir = 'hmarshall'), " . ($now - 86400 * 7) . ")");
+$db->exec("INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at) VALUES ('CHG-TEST-004', 'Storyboard for the new module section is in review.', (SELECT id FROM people WHERE idir = 'jmoreau'), " . ($now - 86400 * 2) . ")");
+$db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at) VALUES ('CHG-TEST-004', 'progress', 'Not Started', 'In Progress', (SELECT id FROM people WHERE idir = 'jmoreau'), " . ($now - 86400 * 7) . ")");
+$db->exec("INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at) VALUES ('CHG-TEST-010', 'progress', 'In Progress', 'Closed', (SELECT id FROM people WHERE idir = 'rpatel'), " . ($now - 86400 * 30) . ")");
+echo "  Created change request categories and " . (3 + count($moreChanges)) . " sample requests\n";
 
 // -------------------------------------------------------------------------
 // Functions
@@ -469,7 +801,30 @@ $schedClassStmt->execute([1, '2026-05-12', '09:00', '12:00', 1, 'Webinar', 'Team
 $schedClassStmt->execute([2, '2026-06-02', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
 $schedClassStmt->execute([3, '2026-06-09', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
 $schedClassStmt->execute([4, '2026-06-16', '13:00', '16:00', 2, 'Webinar', 'Teams', 8, 24, 'SER-TEST-001']);
-echo "  Created 4 scheduling classes (1 standalone + 3-session series SER-TEST-001)\n";
+
+// Two more courses with scheduling configs and term-4 sessions so the term
+// grid, frequencies page, and course scheduling tabs have variety.
+$weeklyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='weekly'")->fetchColumn();
+$biweeklyId = (int)$db->query("SELECT id FROM scheduling_frequencies WHERE slug='biweekly'")->fetchColumn();
+$moreCscStmt = $db->prepare("
+    INSERT INTO course_scheduling_config
+        (course_id, frequency_id, webinar_platform, tech_support, facilitator_signup, updated_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
+");
+$moreCscStmt->execute(['LEAN-TEAM', $weeklyId, 'Teams', 'Tech support for the first session of each series.', 'Assigned by the Lean program office.']);
+$moreCscStmt->execute(['WELCOME-BCPS', $biweeklyId, 'Zoom', 'Always: sessions regularly exceed 80 participants.', 'Rotating roster maintained by the onboarding team.']);
+$schedMore = $db->prepare("
+    INSERT INTO scheduling_classes
+        (id, term_id, course_id, start_date, start_time, end_time, time_slot,
+         delivery_method, platform, min_enroll, max_enroll, series_id, created_by)
+    VALUES (?, 4, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'mhoskins')
+");
+$schedMore->execute([5, 'LEAN-TEAM',    '2026-05-20', '10:00', '12:00', 1, 'Webinar', 'Teams', 10, 20, 'SER-TEST-002']);
+$schedMore->execute([6, 'LEAN-TEAM',    '2026-05-27', '10:00', '12:00', 1, 'Webinar', 'Teams', 10, 20, 'SER-TEST-002']);
+$schedMore->execute([7, 'WELCOME-BCPS', '2026-06-04', '09:00', '11:00', 1, 'Webinar', 'Zoom', 20, 100, null]);
+$schedMore->execute([8, 'WELCOME-BCPS', '2026-06-18', '09:00', '11:00', 1, 'Webinar', 'Zoom', 20, 100, null]);
+$schedMore->execute([9, 'WELCOME-BCPS', '2026-07-02', '09:00', '11:00', 1, 'Webinar', 'Zoom', 20, 100, null]);
+echo "  Created 9 scheduling classes (2 series + standalones) across 3 configured courses\n";
 
 // -------------------------------------------------------------------------
 // Documentation hub: one synced doc so github-doc.php renders a real page.
@@ -654,6 +1009,42 @@ foreach ($sampleFiles as $f) {
     $insertFile->execute($f);
 }
 
+// A second batch with per-row dates so the modified/accessed year summary
+// tables show a realistic spread instead of a single year.
+$datedFiles = [
+    // [full_path, directory, name, ext, size, created, modified, accessed, root_folder, junk, dead_tech]
+    ['E:\\Learning\\pm-essentials\\index.html',           'E:\\Learning\\pm-essentials',        'index.html',        '.html', 14000,    '2021-03-10 09:00:00', '2023-05-12 11:00:00', '2026-05-01 08:00:00', 'pm-essentials',      0, 0],
+    ['E:\\Learning\\pm-essentials\\workbook.docx',        'E:\\Learning\\pm-essentials',        'workbook.docx',     '.docx', 480000,   '2021-03-10 09:00:00', '2024-01-18 10:15:00', '2026-04-20 13:00:00', 'pm-essentials',      0, 0],
+    ['E:\\Learning\\pm-essentials\\slides.pptx',          'E:\\Learning\\pm-essentials',        'slides.pptx',       '.pptx', 3100000,  '2021-03-10 09:00:00', '2025-02-04 15:30:00', '2026-03-11 10:00:00', 'pm-essentials',      0, 0],
+    ['E:\\Learning\\privacy-foippa\\module1.html',        'E:\\Learning\\privacy-foippa',       'module1.html',      '.html', 26000,    '2019-08-22 14:00:00', '2022-11-30 09:45:00', '2025-12-02 14:00:00', 'privacy-foippa',     0, 0],
+    ['E:\\Learning\\privacy-foippa\\module2.html',        'E:\\Learning\\privacy-foippa',       'module2.html',      '.html', 24000,    '2019-08-22 14:00:00', '2022-11-30 09:45:00', '2025-12-02 14:05:00', 'privacy-foippa',     0, 0],
+    ['E:\\Learning\\privacy-foippa\\quiz.js',             'E:\\Learning\\privacy-foippa',       'quiz.js',           '.js',   9000,     '2019-08-22 14:00:00', '2021-06-14 16:20:00', '2024-08-19 11:00:00', 'privacy-foippa',     0, 0],
+    ['E:\\Learning\\cyber-awareness\\scorm\\imsmanifest.xml', 'E:\\Learning\\cyber-awareness\\scorm', 'imsmanifest.xml', '.xml', 5200,  '2024-02-01 08:30:00', '2025-09-15 10:00:00', '2026-06-25 09:30:00', 'cyber-awareness',    0, 0],
+    ['E:\\Learning\\cyber-awareness\\scorm\\story.html',  'E:\\Learning\\cyber-awareness\\scorm','story.html',       '.html', 41000,    '2024-02-01 08:30:00', '2025-09-15 10:00:00', '2026-06-25 09:31:00', 'cyber-awareness',    0, 0],
+    ['E:\\Learning\\cyber-awareness\\scorm\\data.zip',    'E:\\Learning\\cyber-awareness\\scorm','data.zip',         '.zip',  18500000, '2024-02-01 08:30:00', '2025-09-15 10:00:00', '2026-06-25 09:32:00', 'cyber-awareness',    0, 0],
+    ['E:\\Learning\\leading-now\\facilitator-guide.pdf',  'E:\\Learning\\leading-now',          'facilitator-guide.pdf', '.pdf', 2200000, '2022-05-09 10:00:00', '2026-01-22 14:00:00', '2026-07-01 08:45:00', 'leading-now',     0, 0],
+    ['E:\\Learning\\leading-now\\participant-guide.pdf',  'E:\\Learning\\leading-now',          'participant-guide.pdf', '.pdf', 1900000, '2022-05-09 10:00:00', '2026-01-22 14:05:00', '2026-07-01 08:46:00', 'leading-now',     0, 0],
+    ['E:\\Learning\\leading-now\\intro-video.mp4',        'E:\\Learning\\leading-now',          'intro-video.mp4',   '.mp4',  95000000, '2022-05-09 10:00:00', '2022-05-09 10:00:00', '2023-02-14 09:00:00', 'leading-now',        0, 0],
+    ['E:\\Learning\\gba-plus\\course.html',               'E:\\Learning\\gba-plus',             'course.html',       '.html', 31000,    '2020-10-05 13:00:00', '2024-06-30 11:30:00', '2026-02-18 15:00:00', 'gba-plus',           0, 0],
+    ['E:\\Learning\\gba-plus\\styles.css',                'E:\\Learning\\gba-plus',             'styles.css',        '.css',  6800,     '2020-10-05 13:00:00', '2024-06-30 11:30:00', '2026-02-18 15:00:00', 'gba-plus',           0, 0],
+    ['E:\\Learning\\legacy-orientation\\intro.swf',       'E:\\Learning\\legacy-orientation',   'intro.swf',         '.swf',  5400000,  '2009-04-16 09:00:00', '2011-08-23 14:00:00', '2017-03-30 10:00:00', 'legacy-orientation', 0, 1],
+    ['E:\\Learning\\legacy-orientation\\menu.swf',        'E:\\Learning\\legacy-orientation',   'menu.swf',          '.swf',  2100000,  '2009-04-16 09:00:00', '2011-08-23 14:00:00', '2017-03-30 10:01:00', 'legacy-orientation', 0, 1],
+    ['E:\\Learning\\legacy-orientation\\player.exe',      'E:\\Learning\\legacy-orientation',   'player.exe',        '.exe',  8900000,  '2009-04-16 09:00:00', '2009-04-16 09:00:00', '2015-11-02 08:00:00', 'legacy-orientation', 0, 1],
+    ['E:\\Learning\\legacy-orientation\\Thumbs.db',       'E:\\Learning\\legacy-orientation',   'Thumbs.db',         '.db',   12000,    '2009-04-16 09:00:00', '2012-01-05 09:00:00', '2012-01-05 09:00:00', 'legacy-orientation', 1, 0],
+    ['E:\\Learning\\records-mgmt\\course.html',           'E:\\Learning\\records-mgmt',         'course.html',       '.html', 29000,    '2018-01-29 11:00:00', '2020-04-17 13:20:00', '2024-10-08 14:00:00', 'records-mgmt',       0, 0],
+    ['E:\\Learning\\records-mgmt\\schedule-poster.pdf',   'E:\\Learning\\records-mgmt',         'schedule-poster.pdf', '.pdf', 850000,  '2018-01-29 11:00:00', '2018-01-29 11:00:00', '2019-06-12 10:00:00', 'records-mgmt',       0, 0],
+    ['E:\\Learning\\records-mgmt\\.DS_Store',             'E:\\Learning\\records-mgmt',         '.DS_Store',         '',      6148,     '2018-01-29 11:00:00', '2018-01-29 11:00:00', '2018-01-29 11:00:00', 'records-mgmt',       1, 0],
+    ['E:\\Learning\\frontline-cx\\scenarios.pptx',        'E:\\Learning\\frontline-cx',         'scenarios.pptx',    '.pptx', 4200000,  '2023-09-11 10:00:00', '2026-03-05 09:15:00', '2026-06-30 16:00:00', 'frontline-cx',       0, 0],
+    ['E:\\Learning\\frontline-cx\\role-play-cards.pdf',   'E:\\Learning\\frontline-cx',         'role-play-cards.pdf', '.pdf', 620000,  '2023-09-11 10:00:00', '2026-03-05 09:15:00', '2026-06-30 16:01:00', 'frontline-cx',       0, 0],
+    ['E:\\Learning\\indigenous-cultural-safety\\module1.html', 'E:\\Learning\\indigenous-cultural-safety', 'module1.html', '.html', 33000, '2021-11-15 09:00:00', '2025-06-20 10:40:00', '2026-07-02 11:00:00', 'indigenous-cultural-safety', 0, 0],
+    ['E:\\Learning\\indigenous-cultural-safety\\audio-welcome.mp3', 'E:\\Learning\\indigenous-cultural-safety', 'audio-welcome.mp3', '.mp3', 3800000, '2021-11-15 09:00:00', '2021-11-15 09:00:00', '2026-07-02 11:01:00', 'indigenous-cultural-safety', 0, 0],
+];
+$insertDatedFile = $liDb->prepare("INSERT INTO files (full_path, directory, name, extension, size_bytes, created_at, modified_at, accessed_at, root_folder, is_junk, is_dead_tech) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+foreach ($datedFiles as $f) {
+    $insertDatedFile->execute($f);
+}
+$sampleFiles = array_merge($sampleFiles, $datedFiles);
+
 $liDb->exec("INSERT INTO summary_by_extension (extension, file_count, total_size_bytes, source)
     SELECT COALESCE(NULLIF(extension, ''), '(none)'), COUNT(*), SUM(size_bytes), COALESCE(source, 'learning') FROM files GROUP BY extension, source");
 $liDb->exec("INSERT INTO summary_by_folder (root_folder, file_count, total_size_bytes, source)
@@ -663,7 +1054,7 @@ $liDb->exec("INSERT INTO summary_by_modified_year (modified_year, file_count, to
 $liDb->exec("INSERT INTO summary_by_accessed_year (accessed_year, file_count, total_size_bytes)
     SELECT substr(accessed_at, 1, 4), COUNT(*), SUM(size_bytes) FROM files GROUP BY substr(accessed_at, 1, 4)");
 $liDb->exec("INSERT INTO scan_runs (started_at, completed_at, scan_type, files_scanned, files_added, total_files, total_size_bytes, status)
-    VALUES ('2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', 11, 11, 11, 210814500, 'completed')");
+    SELECT '2026-03-24 22:00:00', '2026-03-24 22:01:00', 'csv_import', COUNT(*), COUNT(*), COUNT(*), SUM(size_bytes), 'completed' FROM files");
 echo "  Created content inventory DB with " . count($sampleFiles) . " sample files\n";
 
 // =========================================================================
@@ -844,7 +1235,12 @@ $newsletterDb->exec("
     INSERT INTO subscriptions (email, newsletter_id, status, source, created_at, updated_at, last_audited_at, audit_flag)
     VALUES
         ('avery.brown@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), datetime('now', 'localtime'), NULL),
-        ('morgan.hoskins@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), NULL, NULL)
+        ('morgan.hoskins@gov.bc.ca', 1, 'active', 'seed', datetime('now', 'localtime'), datetime('now', 'localtime'), NULL, NULL),
+        ('derek.chow@gov.bc.ca', 1, 'active', 'form', datetime('now', '-90 days', 'localtime'), datetime('now', '-90 days', 'localtime'), datetime('now', 'localtime'), NULL),
+        ('rosa.santos@gov.bc.ca', 1, 'active', 'form', datetime('now', '-200 days', 'localtime'), datetime('now', '-200 days', 'localtime'), datetime('now', 'localtime'), NULL),
+        ('katya.boyko@gov.bc.ca', 1, 'active', 'form', datetime('now', '-30 days', 'localtime'), datetime('now', '-30 days', 'localtime'), NULL, NULL),
+        ('trent.forbes@gov.bc.ca', 1, 'unsubscribed', 'audit', datetime('now', '-400 days', 'localtime'), datetime('now', '-10 days', 'localtime'), datetime('now', '-10 days', 'localtime'), 'not_found'),
+        ('grace.osei@gov.bc.ca', 1, 'active', 'form', datetime('now', '-60 days', 'localtime'), datetime('now', '-60 days', 'localtime'), datetime('now', 'localtime'), NULL)
 ");
 // Give one subscriber a valid re-confirmation token so confirm.php renders its
 // success state in the a11y audit. Note: visiting confirm.php consumes the
@@ -865,7 +1261,7 @@ $newsletterDb->exec("
     INSERT INTO email_campaigns (newsletter_id, subject, html_body, text_body, from_email, sent_to_count, status, processing_status, created_at)
     VALUES (1, 'Leadership Updates May 2026', '<p>Seed campaign</p>', 'Seed campaign', 'learning@example.gov.bc.ca', 2, 'pending', 'pending', datetime('now', 'localtime'))
 ");
-echo "  Created newsletter DB with 1 newsletter, 2 subscribers, and 1 template\n";
+echo "  Created newsletter DB with 1 newsletter, 7 subscribers, and 1 template\n";
 
 // =========================================================================
 // Surveys Database
@@ -954,13 +1350,19 @@ $surveysDb->exec("
     INSERT INTO responses (survey_id, submission_id, confirmation_id, class_code, course_code, submitted_at, response_json, created_at)
     VALUES
         (1, 'sub-001', 'conf-001', 'CLS-001', 'FCON', datetime('now', '-7 days', 'localtime'), '{\"rating\":5}', datetime('now', 'localtime')),
-        (1, 'sub-002', 'conf-002', 'CLS-001', 'FCON', datetime('now', '-2 days', 'localtime'), '{\"rating\":4}', datetime('now', 'localtime'))
+        (1, 'sub-002', 'conf-002', 'CLS-001', 'FCON', datetime('now', '-2 days', 'localtime'), '{\"rating\":4}', datetime('now', 'localtime')),
+        (1, 'sub-003', 'conf-003', 'CLS-005', 'FCON', datetime('now', '-6 days', 'localtime'), '{\"rating\":4}', datetime('now', 'localtime')),
+        (1, 'sub-004', 'conf-004', 'CLS-005', 'FCON', datetime('now', '-6 days', 'localtime'), '{\"rating\":5}', datetime('now', 'localtime')),
+        (1, 'sub-005', 'conf-005', 'CLS-005', 'FCON', datetime('now', '-5 days', 'localtime'), '{\"rating\":3}', datetime('now', 'localtime')),
+        (1, 'sub-006', 'conf-006', 'CLS-033', 'FCON', datetime('now', '-55 days', 'localtime'), '{\"rating\":5}', datetime('now', 'localtime')),
+        (1, 'sub-007', 'conf-007', 'CLS-033', 'FCON', datetime('now', '-54 days', 'localtime'), '{\"rating\":4}', datetime('now', 'localtime')),
+        (1, 'sub-008', 'conf-008', 'CLS-045', 'FCON', datetime('now', '-295 days', 'localtime'), '{\"rating\":5}', datetime('now', 'localtime'))
 ");
 $surveysDb->exec("
     INSERT INTO sync_runs (survey_id, sync_type, started_at, completed_at, responses_added, responses_total, status, triggered_by)
-    VALUES (1, 'manual', datetime('now', '-1 day', 'localtime'), datetime('now', '-1 day', 'localtime'), 2, 2, 'success', 'lighthouse-user')
+    VALUES (1, 'manual', datetime('now', '-1 day', 'localtime'), datetime('now', '-1 day', 'localtime'), 8, 8, 'success', 'lighthouse-user')
 ");
-echo "  Created surveys DB with 1 survey and 2 responses\n";
+echo "  Created surveys DB with 1 survey and 8 responses\n";
 
 // =========================================================================
 // Summary
@@ -972,11 +1374,11 @@ echo "\nTest data includes:\n";
 echo "  - " . count($people) . " people (across 7 teams, with ED and 4 directors)\n";
 echo "  - " . count($venues) . " venues\n";
 echo "  - " . count($partners) . " partners + 2 development partners\n";
-echo "  - " . count($courses) . " courses (18 active + 1 requested + 1 open access)\n";
-echo "  - " . count($classes) . " classes (4 upcoming, 3 past/closed)\n";
+echo "  - " . count($courses) . " courses (all four classification axes filled for active courses)\n";
+echo "  - " . count($classes) . " classes (upcoming + 12 months of past sessions)\n";
 echo "  - " . count($teamAssignments) . " course team assignments (with history)\n";
-echo "  - 3 change requests with comments and timeline\n";
+echo "  - " . (3 + count($moreChanges)) . " change requests with comments and timeline\n";
 echo "  - " . count($functions) . " functions with " . count($fnAssignments) . " assignments\n";
 echo "  - Content inventory DB with " . count($sampleFiles) . " sample files\n";
-echo "  - Newsletter DB with 1 newsletter and 2 subscribers\n";
-echo "  - Surveys DB with 1 survey and 2 responses\n";
+echo "  - Newsletter DB with 1 newsletter and 7 subscribers\n";
+echo "  - Surveys DB with 1 survey and 8 responses\n";
