@@ -17,7 +17,7 @@ class PageRenderingTest extends TestCase
         $html = $this->renderPage('courses.php');
 
         $this->assertStringContainsString('<title>Courses', $html);
-        $this->assertStringContainsString('Browse and manage course catalog', $html);
+        $this->assertStringContainsString('Courses Found', $html);
         $this->assertStringContainsString('name="search"', $html);
         $this->assertStringContainsString('<table', $html);
         $this->assertStringContainsString('Test Course 1', $html);

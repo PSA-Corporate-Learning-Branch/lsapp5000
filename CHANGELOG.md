@@ -14,6 +14,27 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **The Courses table columns are now customizable — both which and in what
+  order.** A new "Columns" picker next to the export buttons lets you choose
+  which columns appear — drop ones you don't use (e.g. Partner) and add course
+  meta that was never surfaced before: Registration Platform, Completion
+  Model, Item Code, Short Name, ELM Course ID, Effective Date, Modified,
+  Enrollment, and LearningHUB / Open Access / Persistent / GitHub badges.
+  Columns can be rearranged with the chevron arrows in each header (the
+  course name stays locked first). Most new columns are sortable via their
+  headers, and CSV/Excel exports mirror whatever columns are on screen, in
+  order. Short columns stay on one line instead of getting squished by long
+  course names, the picker (a native light-dismiss popover) keeps its
+  Apply/Reset buttons visible, and the sidebar's Apply Filters/Clear All
+  stay reachable instead of scrolling away. Your arrangement is remembered
+  across visits (per browser). The header row stays pinned while you scroll
+  the list, the chrome above the table is compact so more rows fit on screen,
+  and Partner is no longer shown by default (add it back via the picker).
+  The filter sidebar collapses like other browse pages, with its state
+  carried in the URL — it survives sorting/filtering and you can share a
+  link with the sidebar pre-collapsed. The whole page works without
+  JavaScript, including the sidebar toggle (a real link) and the picker.
+  (#240)
 - **GitHub commits made through LSApp are now credited to the person who made
   them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
   course-repo scaffolds, and legacy-folder imports used to show up on GitHub as
