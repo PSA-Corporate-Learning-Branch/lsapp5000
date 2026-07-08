@@ -671,16 +671,22 @@ include 'includes/header.php';
                 $resetQs['cols_set'] = '1';
                 $resetQs['cols'] = defaultCourseColumns();
                 $resetUrl = 'courses.php?' . http_build_query($resetQs);
-
-                // Base URL for the drag-to-rearrange enhancement (current
-                // filters/sort, minus column state — the script appends cols[]).
-                $reorderQs = $_GET;
-                unset($reorderQs['cols'], $reorderQs['cols_set'], $reorderQs['export']);
-                $reorderUrl = 'courses.php' . (empty($reorderQs) ? '' : '?' . http_build_query($reorderQs));
                 ?>
                 <style>
-                    #columnsPicker > summary { list-style: none; }
-                    #columnsPicker > summary::-webkit-details-marker { display: none; }
+                    /* Anchor the columns popover under its button where the
+                       browser supports CSS anchor positioning; elsewhere it
+                       falls back to the popover default (centred, top layer),
+                       which stays fully usable. */
+                    @supports (anchor-name: --a) {
+                        #columnsPickerBtn { anchor-name: --columns-picker; }
+                        #columnsPanel {
+                            position-anchor: --columns-picker;
+                            margin: 0;
+                            inset: auto;
+                            top: calc(anchor(bottom) + 0.375rem);
+                            right: anchor(right);
+                        }
+                    }
                     /* Sticky header: vertical scrolling happens inside the bounded
                        .table-responsive wrapper (sticky can't escape an overflow
                        container to stick to the viewport), so cap its height and
@@ -783,12 +789,19 @@ include 'includes/header.php';
                         <?php endif; ?>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <details id="columnsPicker" class="position-relative">
-                            <summary class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns
-                            </summary>
-                            <div class="position-absolute end-0 mt-2 bg-body border rounded shadow text-start"
-                                 style="z-index: 1050; min-width: 16rem;">
+                        <?php // Native HTML popover: light-dismiss (outside click,
+                              // Esc) with no JavaScript. Anchored under the button
+                              // via CSS anchor positioning where supported; older
+                              // browsers show it centred (the popover default). ?>
+                        <button type="button" popovertarget="columnsPanel" id="columnsPickerBtn"
+                                class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns
+                        </button>
+                        <?php // padding/color overrides neutralise the popover UA
+                              // defaults (0.25em padding, canvastext colour) which
+                              // would double-pad and fight Bootstrap's dark mode. ?>
+                        <div id="columnsPanel" popover class="bg-body text-body border rounded shadow text-start"
+                             style="padding: 0; min-width: 16rem;">
                                 <form method="get" action="courses.php">
                                     <?= courseColumnsHiddenInputs($_GET, ['cols', 'cols_set', 'export']) ?>
                                     <input type="hidden" name="cols_set" value="1">
@@ -818,8 +831,7 @@ include 'includes/header.php';
                                         <a href="<?= htmlspecialchars($resetUrl) ?>" class="btn btn-sm btn-outline-secondary">Reset to default</a>
                                     </div>
                                 </form>
-                            </div>
-                        </details>
+                        </div>
                         <?php if (count($courses) > 0) : ?>
                         <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=csv"
                            class="btn btn-sm btn-outline-secondary">
@@ -837,8 +849,7 @@ include 'includes/header.php';
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
                         <div class="table-responsive" id="coursesTableWrap">
-                            <table class="table table-hover table-striped mb-0 align-middle"
-                                   data-reorder-url="<?= htmlspecialchars($reorderUrl) ?>">
+                            <table class="table table-hover table-striped mb-0 align-middle">
                                 <thead class="table-dark-subtle">
                                     <tr>
                                         <?php // min-width keeps Course readable when many nowrap
@@ -851,7 +862,7 @@ include 'includes/header.php';
                                         <?php $lastIndex = count($selectedColumns) - 1; ?>
                                         <?php foreach ($selectedColumns as $colIndex => $colKey) : ?>
                                             <?php $colDef = $columnRegistry[$colKey]; ?>
-                                        <th scope="col" data-col-key="<?= htmlspecialchars($colKey) ?>">
+                                        <th scope="col">
                                             <span class="d-inline-flex align-items-center gap-1 text-nowrap">
                                                 <?php if ($colIndex > 0) : ?>
                                                 <a href="<?= htmlspecialchars(moveColumnUrl($colKey, 'left', $selectedColumns)) ?>"

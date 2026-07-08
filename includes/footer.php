@@ -408,7 +408,5 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
 <script src="<?= $footerBase ?>/assets/js/outcome-picker.js?v=<?= @filemtime(__DIR__ . '/../assets/js/outcome-picker.js') ?: '0' ?>" defer></script>
 <?php // Highlights ?hl= search terms in #main-content on any page (no-op without the param). ?>
 <script src="<?= $footerBase ?>/assets/js/search-highlight.js?v=<?= @filemtime(__DIR__ . '/../assets/js/search-highlight.js') ?: '0' ?>" defer></script>
-<?php // Drag-to-rearrange columns on tables marked data-reorder-url (no-op elsewhere; chevron links remain the no-JS path). ?>
-<script src="<?= $footerBase ?>/assets/js/table-reorder.js?v=<?= @filemtime(__DIR__ . '/../assets/js/table-reorder.js') ?: '0' ?>" defer></script>
 </body>
 </html>
