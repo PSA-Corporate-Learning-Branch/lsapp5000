@@ -478,13 +478,23 @@ foreach ($partnerOptions as $po) {
     $partnerNameLookup[$po['id']] = $po['name'];
 }
 
+// Sidebar visibility rides in the URL (?sidebar=collapsed|expanded) so the
+// state survives sorting/filtering navigation (every nav link rebuilds from
+// $_GET) and links can be shared with the sidebar pre-collapsed. Absence =
+// device default: expanded on desktop, collapsed on mobile (inline script at
+// the bottom of the page).
+$sidebarCollapsed = ($_GET['sidebar'] ?? '') === 'collapsed';
+$sidebarToggleQs = $_GET;
+$sidebarToggleQs['sidebar'] = $sidebarCollapsed ? 'expanded' : 'collapsed';
+$sidebarToggleUrl = '?' . http_build_query($sidebarToggleQs);
+
 $page_title = 'Courses';
 include 'includes/header.php';
 ?>
     <div class="container-fluid">
         <div class="row gx-0">
             <!-- Sidebar Filters: collapsible at any size; default expanded on desktop, collapsed on mobile -->
-            <aside class="app-sidebar col-md-3 bg-body-tertiary border-end" id="filtersSidebar">
+            <aside class="app-sidebar col-md-3 bg-body-tertiary border-end<?= $sidebarCollapsed ? ' app-sidebar-collapsed' : '' ?>" id="filtersSidebar">
                 <div class="app-sidebar-inner p-4">
                 <h2 class="h5 mb-4">Filters</h2>
 
@@ -647,92 +657,7 @@ include 'includes/header.php';
             <!-- Main Content. min-width:0 lets this flex column shrink below the
                  table's nowrap min-content width so the row doesn't wrap it under
                  the sidebar; .table-responsive then scrolls the overflow. -->
-            <div class="col p-4" style="min-width: 0;">
-                <!-- Header -->
-                <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2">
-                            <button class="btn btn-outline-secondary app-sidebar-toggle" type="button" data-sidebar-target="#filtersSidebar" aria-expanded="true" aria-controls="filtersSidebar" aria-label="Toggle sidebar">
-                                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-                            </button>
-                            <div>
-                                <h1 class="mb-2">Courses<?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
-                                <p class="text-body-secondary mb-0">Browse and manage course catalog</p>
-                            </div>
-                        </div>
-                        <div class="text-body-emphasis">
-                            <strong><?= htmlspecialchars((string)(int)count($courses)) ?></strong> course<?= count($courses) !== 1 ? 's' : '' ?> found
-                        </div>
-                    </div>
-                </div>
-
-                <?php if ($hasActiveFilters) : ?>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                    <span class="text-body-secondary small">Filters:</span>
-                    <?php if (!empty($search)) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('search')) ?>" class="btn btn-sm btn-outline-secondary">
-                            Search: <?= htmlspecialchars($search) ?> &times;
-                        </a>
-                    <?php endif; ?>
-                    <?php foreach ($status as $s) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('status', $s)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Status: <?= htmlspecialchars($s) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <?php if ($hubInclude === 'yes') : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('hub_include')) ?>" class="btn btn-sm btn-outline-secondary">
-                            LearningHUB &times;
-                        </a>
-                    <?php endif; ?>
-                    <?php if ($openAccess === 'yes') : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('open_access')) ?>" class="btn btn-sm btn-outline-secondary">
-                            Open Access &times;
-                        </a>
-                    <?php endif; ?>
-                    <?php if ($persistent === 'yes') : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('persistent')) ?>" class="btn btn-sm btn-outline-secondary">
-                            Persistent &times;
-                        </a>
-                    <?php endif; ?>
-                    <?php if ($github === 'yes') : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('github')) ?>" class="btn btn-sm btn-outline-secondary">
-                            GitHub &times;
-                        </a>
-                    <?php endif; ?>
-                    <?php foreach ($topics as $t) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('topics', $t)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Topic: <?= htmlspecialchars($t) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <?php foreach ($delivery as $d) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('delivery', $d)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Method: <?= htmlspecialchars($d) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <?php foreach ($models as $m) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('models', $m)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Model: <?= htmlspecialchars($modelNameLookup[$m] ?? $m) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <?php foreach ($audiences as $a) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('audiences', $a)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Audience: <?= htmlspecialchars($a) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <?php foreach ($partners as $pid) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('partners', $pid)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Partner: <?= htmlspecialchars($partnerNameLookup[$pid] ?? $pid) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <?php foreach ($platforms as $plat) : ?>
-                        <a href="<?= htmlspecialchars(removeFilterUrl('platforms', $plat)) ?>" class="btn btn-sm btn-outline-secondary">
-                            Registration Platform: <?= htmlspecialchars($plat) ?> &times;
-                        </a>
-                    <?php endforeach; ?>
-                    <a href="courses.php" class="btn btn-sm btn-outline-danger">Clear All</a>
-                </div>
-                <?php endif; ?>
-
+            <div class="col p-3" style="min-width: 0;">
                 <?php
                 $exportQs = $_GET;
                 unset($exportQs['export']);
@@ -759,11 +684,13 @@ include 'includes/header.php';
                     /* Sticky header: vertical scrolling happens inside the bounded
                        .table-responsive wrapper (sticky can't escape an overflow
                        container to stick to the viewport), so cap its height and
-                       pin the header cells within it. th needs its own opaque
-                       background because table backgrounds don't travel with
-                       sticky cells; the box-shadow stands in for the header's
-                       bottom border, which would otherwise scroll away. */
-                    #coursesTableWrap { max-height: 75vh; overflow-y: auto; }
+                       pin the header cells within it. The cap budgets ~13rem for
+                       navbar + compact header bar; the max() keeps a usable table
+                       on short viewports. th needs its own opaque background
+                       because table backgrounds don't travel with sticky cells;
+                       the box-shadow stands in for the header's bottom border,
+                       which would otherwise scroll away. */
+                    #coursesTableWrap { max-height: max(20rem, calc(100vh - 13rem)); overflow-y: auto; }
                     #coursesTableWrap thead th {
                         position: sticky;
                         top: 0;
@@ -772,55 +699,140 @@ include 'includes/header.php';
                         box-shadow: inset 0 -1px 0 var(--bs-border-color);
                     }
                 </style>
-                <div class="d-flex justify-content-end gap-2 mb-2">
-                    <details id="columnsPicker" class="position-relative">
-                        <summary class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns
-                        </summary>
-                        <div class="position-absolute end-0 mt-2 bg-body border rounded shadow text-start"
-                             style="z-index: 1050; min-width: 16rem;">
-                            <form method="get" action="courses.php">
-                                <?= courseColumnsHiddenInputs($_GET, ['cols', 'cols_set', 'export']) ?>
-                                <input type="hidden" name="cols_set" value="1">
-                                <?php // The checkbox list scrolls on its own so Apply/Reset stay visible. ?>
-                                <div class="p-3 pb-2" style="max-height: 20rem; overflow-y: auto;">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="col_course" checked disabled>
-                                        <label class="form-check-label text-body-secondary" for="col_course">Course</label>
-                                    </div>
-                                    <?php // Checkbox order = display order for visible columns, so
-                                          // submitting preserves the arranged order and newly ticked
-                                          // columns append at the end. ?>
-                                    <?php foreach (courseColumnPickerOrder($selectedColumns) as $colKey) : ?>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="cols[]"
-                                               value="<?= htmlspecialchars($colKey) ?>"
-                                               id="col_<?= htmlspecialchars($colKey) ?>"
-                                               <?= in_array($colKey, $selectedColumns, true) ? 'checked' : '' ?>>
-                                        <label class="form-check-label" for="col_<?= htmlspecialchars($colKey) ?>">
-                                            <?= htmlspecialchars($columnRegistry[$colKey]['label']) ?>
-                                        </label>
-                                    </div>
-                                    <?php endforeach; ?>
-                                </div>
-                                <div class="d-grid gap-2 p-3 pt-2 border-top">
-                                    <button type="submit" class="btn btn-sm btn-primary">Apply</button>
-                                    <a href="<?= htmlspecialchars($resetUrl) ?>" class="btn btn-sm btn-outline-secondary">Reset to default</a>
-                                </div>
-                            </form>
-                        </div>
-                    </details>
-                    <?php if (count($courses) > 0) : ?>
-                    <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=csv"
-                       class="btn btn-sm btn-outline-secondary">
-                        <i class="bi bi-filetype-csv" aria-hidden="true"></i> Export CSV
+                <!-- Compact header: the table scrolls in place, so every pixel
+                     above it costs visible rows. Title line, then one toolbar
+                     line snug against the table where active-filter chips
+                     (left) and the column picker/exports (right) line up. -->
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <a href="<?= htmlspecialchars($sidebarToggleUrl) ?>"
+                       class="btn btn-sm btn-outline-secondary app-sidebar-toggle"
+                       aria-expanded="<?= $sidebarCollapsed ? 'false' : 'true' ?>"
+                       aria-controls="filtersSidebar"
+                       aria-label="<?= $sidebarCollapsed ? 'Show' : 'Hide' ?> filters sidebar">
+                        <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                     </a>
-                    <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=xlsx"
-                       class="btn btn-sm btn-outline-secondary">
-                        <i class="bi bi-filetype-xlsx" aria-hidden="true"></i> Export Excel
-                    </a>
-                    <?php endif; ?>
+                    <h1 class="h4 mb-0">
+                        <?= htmlspecialchars((string)(int)count($courses)) ?> Course<?= count($courses) !== 1 ? 's' : '' ?> Found<?= docInfoIcon('docs/guides/courses.md', 'About courses') ?>
+                    </h1>
                 </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <?php if ($hasActiveFilters) : ?>
+                        <span class="text-body-secondary small">Filters:</span>
+                            <?php if (!empty($search)) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('search')) ?>" class="btn btn-sm btn-outline-secondary">
+                            Search: <?= htmlspecialchars($search) ?> &times;
+                        </a>
+                            <?php endif; ?>
+                            <?php foreach ($status as $s) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('status', $s)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Status: <?= htmlspecialchars($s) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                            <?php if ($hubInclude === 'yes') : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('hub_include')) ?>" class="btn btn-sm btn-outline-secondary">
+                            LearningHUB &times;
+                        </a>
+                            <?php endif; ?>
+                            <?php if ($openAccess === 'yes') : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('open_access')) ?>" class="btn btn-sm btn-outline-secondary">
+                            Open Access &times;
+                        </a>
+                            <?php endif; ?>
+                            <?php if ($persistent === 'yes') : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('persistent')) ?>" class="btn btn-sm btn-outline-secondary">
+                            Persistent &times;
+                        </a>
+                            <?php endif; ?>
+                            <?php if ($github === 'yes') : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('github')) ?>" class="btn btn-sm btn-outline-secondary">
+                            GitHub &times;
+                        </a>
+                            <?php endif; ?>
+                            <?php foreach ($topics as $t) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('topics', $t)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Topic: <?= htmlspecialchars($t) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                            <?php foreach ($delivery as $d) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('delivery', $d)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Method: <?= htmlspecialchars($d) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                            <?php foreach ($models as $m) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('models', $m)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Model: <?= htmlspecialchars($modelNameLookup[$m] ?? $m) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                            <?php foreach ($audiences as $a) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('audiences', $a)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Audience: <?= htmlspecialchars($a) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                            <?php foreach ($partners as $pid) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('partners', $pid)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Partner: <?= htmlspecialchars($partnerNameLookup[$pid] ?? $pid) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                            <?php foreach ($platforms as $plat) : ?>
+                        <a href="<?= htmlspecialchars(removeFilterUrl('platforms', $plat)) ?>" class="btn btn-sm btn-outline-secondary">
+                            Registration Platform: <?= htmlspecialchars($plat) ?> &times;
+                        </a>
+                            <?php endforeach; ?>
+                    <a href="courses.php" class="btn btn-sm btn-outline-danger">Clear All</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <details id="columnsPicker" class="position-relative">
+                            <summary class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns
+                            </summary>
+                            <div class="position-absolute end-0 mt-2 bg-body border rounded shadow text-start"
+                                 style="z-index: 1050; min-width: 16rem;">
+                                <form method="get" action="courses.php">
+                                    <?= courseColumnsHiddenInputs($_GET, ['cols', 'cols_set', 'export']) ?>
+                                    <input type="hidden" name="cols_set" value="1">
+                                    <?php // The checkbox list scrolls on its own so Apply/Reset stay visible. ?>
+                                    <div class="p-3 pb-2" style="max-height: 20rem; overflow-y: auto;">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="col_course" checked disabled>
+                                            <label class="form-check-label text-body-secondary" for="col_course">Course</label>
+                                        </div>
+                                        <?php // Checkbox order = display order for visible columns, so
+                                              // submitting preserves the arranged order and newly ticked
+                                              // columns append at the end. ?>
+                                        <?php foreach (courseColumnPickerOrder($selectedColumns) as $colKey) : ?>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="cols[]"
+                                                   value="<?= htmlspecialchars($colKey) ?>"
+                                                   id="col_<?= htmlspecialchars($colKey) ?>"
+                                                   <?= in_array($colKey, $selectedColumns, true) ? 'checked' : '' ?>>
+                                            <label class="form-check-label" for="col_<?= htmlspecialchars($colKey) ?>">
+                                                <?= htmlspecialchars($columnRegistry[$colKey]['label']) ?>
+                                            </label>
+                                        </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <div class="d-grid gap-2 p-3 pt-2 border-top">
+                                        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+                                        <a href="<?= htmlspecialchars($resetUrl) ?>" class="btn btn-sm btn-outline-secondary">Reset to default</a>
+                                    </div>
+                                </form>
+                            </div>
+                        </details>
+                        <?php if (count($courses) > 0) : ?>
+                        <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=csv"
+                           class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV
+                        </a>
+                        <a href="courses.php?<?= htmlspecialchars($exportBase) ?>export=xlsx"
+                           class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-filetype-xlsx" aria-hidden="true"></i> Excel
+                        </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
                 <?php if (count($courses) > 0) : ?>
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
@@ -900,22 +912,22 @@ include 'includes/header.php';
         </div>
     </div>
 <script>
-    // Sidebar toggle: width-collapse on desktop, height-collapse on mobile (handled via CSS).
-    // Default state: expanded on desktop, collapsed on mobile. Same pattern as people.php.
+    // The sidebar toggle is a real link (?sidebar=collapsed|expanded): the state
+    // is server-rendered, survives every sort/filter navigation (all nav links
+    // rebuild from the query string), and is shareable. This script only supplies
+    // the device default — collapsed on mobile — when the URL doesn't say
+    // otherwise, and repoints the toggle link to match.
     (function () {
-        if (window.matchMedia('(max-width: 767.98px)').matches) {
-            document.querySelectorAll('.app-sidebar').forEach(function (el) {
-                el.classList.add('app-sidebar-collapsed');
-            });
-        }
-        document.querySelectorAll('.app-sidebar-toggle').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var target = document.querySelector(btn.getAttribute('data-sidebar-target'));
-                if (!target) return;
-                var collapsed = target.classList.toggle('app-sidebar-collapsed');
-                btn.setAttribute('aria-expanded', String(!collapsed));
-            });
-        });
+        if (new URLSearchParams(window.location.search).has('sidebar')) return;
+        if (!window.matchMedia('(max-width: 767.98px)').matches) return;
+        var sidebar = document.getElementById('filtersSidebar');
+        var toggle = document.querySelector('.app-sidebar-toggle');
+        if (!sidebar || !toggle) return;
+        sidebar.classList.add('app-sidebar-collapsed');
+        var url = new URL(window.location.href);
+        url.searchParams.set('sidebar', 'expanded');
+        toggle.setAttribute('href', url.pathname + url.search);
+        toggle.setAttribute('aria-expanded', 'false');
     })();
 </script>
 <?php include 'includes/footer.php'; ?>

@@ -29,10 +29,12 @@ history and closed PRs.
   the picker's Apply/Reset buttons and the sidebar's Apply Filters/Clear All
   stay visible instead of scrolling away, and your arrangement is remembered
   across visits (per browser). The header row stays pinned while you scroll
-  the list, the filter sidebar is now collapsible like other browse pages,
+  the list, the chrome above the table is compact so more rows fit on screen,
   and Partner is no longer shown by default (add it back via the picker).
-  Everything except header-dragging and sidebar-collapse works without
-  JavaScript.
+  The filter sidebar collapses like other browse pages, with its state
+  carried in the URL — it survives sorting/filtering and you can share a
+  link with the sidebar pre-collapsed. Everything except header-dragging
+  works without JavaScript, including the sidebar toggle (a real link).
 - **GitHub commits made through LSApp are now credited to the person who made
   them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
   course-repo scaffolds, and legacy-folder imports used to show up on GitHub as
