@@ -20,11 +20,16 @@ history and closed PRs.
   meta that was never surfaced before: Registration Platform, Completion
   Model, Item Code, Short Name, ELM Course ID, Effective Date, Modified,
   Enrollment, and LearningHUB / Open Access / Persistent / GitHub badges.
-  Chevron arrows in each column header move that column left or right (the
-  course name stays locked first). Most new columns are sortable via their
-  headers, and CSV/Excel exports mirror whatever columns are on screen, in
-  order. Your arrangement is remembered across visits (per browser) and the
-  whole thing works without JavaScript.
+  Columns can be rearranged two ways: drag a column header to where you want
+  it, or use the chevron arrows in each header to nudge it left/right — the
+  arrows are also the no-JavaScript and touch path (the course name stays
+  locked first). Most new columns are sortable via their headers, and
+  CSV/Excel exports mirror whatever columns are on screen, in order. Short
+  columns stay on one line instead of getting squished by long course names,
+  the picker's Apply/Reset buttons and the sidebar's Apply Filters/Clear All
+  stay visible instead of scrolling away, and your arrangement is remembered
+  across visits (per browser). Everything except header-dragging works
+  without JavaScript.
 - **GitHub commits made through LSApp are now credited to the person who made
   them.** Documentation-hub edits (create/edit/delete/rename/archive/restore),
   course-repo scaffolds, and legacy-folder imports used to show up on GitHub as

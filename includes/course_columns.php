@@ -226,18 +226,21 @@ function renderCourseCell(string $key, array $course, array $context = []): stri
             . htmlspecialchars($label) . '</a>';
     };
 
+    // Short-value columns render single-line (text-nowrap) so table auto-layout
+    // gives them their content width instead of squishing them into multi-line
+    // cells; the Course column absorbs the remaining space and wraps instead.
     switch ($key) {
         case 'method':
             $method = (string)($course['method'] ?? '');
-            return '<td>' . ($method !== '' ? $filterLink('delivery', $method, $method) : '') . '</td>';
+            return '<td class="text-nowrap">' . ($method !== '' ? $filterLink('delivery', $method, $method) : '') . '</td>';
 
         case 'topic':
             $topic = (string)($course['topic'] ?? '');
-            return '<td>' . ($topic !== '' ? $filterLink('topics', $topic, $topic) : '') . '</td>';
+            return '<td class="text-nowrap">' . ($topic !== '' ? $filterLink('topics', $topic, $topic) : '') . '</td>';
 
         case 'audience':
             $audience = (string)($course['audience'] ?? '');
-            return '<td>' . ($audience !== '' ? $filterLink('audiences', $audience, $audience) : '') . '</td>';
+            return '<td class="text-nowrap">' . ($audience !== '' ? $filterLink('audiences', $audience, $audience) : '') . '</td>';
 
         case 'partner':
             $name = (string)($course['partner_name'] ?? '');
@@ -246,9 +249,9 @@ function renderCourseCell(string $key, array $course, array $context = []): stri
             }
             $partnerId = (string)($course['learninghub_partner_id'] ?? '');
             if ($partnerId !== '') {
-                return '<td>' . $filterLink('partners', $partnerId, $name) . '</td>';
+                return '<td class="text-nowrap">' . $filterLink('partners', $partnerId, $name) . '</td>';
             }
-            return '<td>' . htmlspecialchars($name) . '</td>';
+            return '<td class="text-nowrap">' . htmlspecialchars($name) . '</td>';
 
         case 'status':
             $status = (string)($course['status'] ?? '');
@@ -270,7 +273,7 @@ function renderCourseCell(string $key, array $course, array $context = []): stri
 
         case 'platform':
             $platform = (string)($course['platform'] ?? '');
-            return '<td>' . ($platform !== '' ? $filterLink('platforms', $platform, $platform) : '') . '</td>';
+            return '<td class="text-nowrap">' . ($platform !== '' ? $filterLink('platforms', $platform, $platform) : '') . '</td>';
 
         case 'model':
             $slug = (string)($course['completion_model'] ?? '');
@@ -278,7 +281,7 @@ function renderCourseCell(string $key, array $course, array $context = []): stri
                 return '<td></td>';
             }
             $name = $context['modelNames'][$slug] ?? ucfirst(str_replace('-', ' ', $slug));
-            return '<td>' . $filterLink('models', $slug, $name) . '</td>';
+            return '<td class="text-nowrap">' . $filterLink('models', $slug, $name) . '</td>';
 
         case 'item_code':
             return '<td class="small text-nowrap">' . htmlspecialchars((string)($course['item_code'] ?? '')) . '</td>';

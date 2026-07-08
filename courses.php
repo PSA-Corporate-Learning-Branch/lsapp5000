@@ -633,15 +633,19 @@ include 'includes/header.php';
                         <?php endforeach; ?>
                     </details>
 
-                    <div class="d-grid gap-2">
+                    <?php // Sticky so Apply/Clear stay reachable while long filter
+                          // sections (Topics, Partners) are expanded above them. ?>
+                    <div class="d-grid gap-2 sticky-bottom bg-body-tertiary py-3 border-top">
                         <button type="submit" class="btn btn-primary">Apply Filters</button>
                         <a href="courses.php" class="btn btn-secondary">Clear All</a>
                     </div>
                 </form>
             </div>
 
-            <!-- Main Content -->
-            <div class="col p-4">
+            <!-- Main Content. min-width:0 lets this flex column shrink below the
+                 table's nowrap min-content width so the row doesn't wrap it under
+                 the sidebar; .table-responsive then scrolls the overflow. -->
+            <div class="col p-4" style="min-width: 0;">
                 <!-- Header -->
                 <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
                     <div class="d-flex justify-content-between align-items-center">
@@ -735,6 +739,12 @@ include 'includes/header.php';
                 $resetQs['cols_set'] = '1';
                 $resetQs['cols'] = defaultCourseColumns();
                 $resetUrl = 'courses.php?' . http_build_query($resetQs);
+
+                // Base URL for the drag-to-rearrange enhancement (current
+                // filters/sort, minus column state — the script appends cols[]).
+                $reorderQs = $_GET;
+                unset($reorderQs['cols'], $reorderQs['cols_set'], $reorderQs['export']);
+                $reorderUrl = 'courses.php' . (empty($reorderQs) ? '' : '?' . http_build_query($reorderQs));
                 ?>
                 <style>
                     #columnsPicker > summary { list-style: none; }
@@ -745,30 +755,33 @@ include 'includes/header.php';
                         <summary class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns
                         </summary>
-                        <div class="position-absolute end-0 mt-2 p-3 bg-body border rounded shadow text-start"
-                             style="z-index: 1050; min-width: 16rem; max-height: 26rem; overflow-y: auto;">
+                        <div class="position-absolute end-0 mt-2 bg-body border rounded shadow text-start"
+                             style="z-index: 1050; min-width: 16rem;">
                             <form method="get" action="courses.php">
                                 <?= courseColumnsHiddenInputs($_GET, ['cols', 'cols_set', 'export']) ?>
                                 <input type="hidden" name="cols_set" value="1">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="col_course" checked disabled>
-                                    <label class="form-check-label text-body-secondary" for="col_course">Course</label>
+                                <?php // The checkbox list scrolls on its own so Apply/Reset stay visible. ?>
+                                <div class="p-3 pb-2" style="max-height: 20rem; overflow-y: auto;">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="col_course" checked disabled>
+                                        <label class="form-check-label text-body-secondary" for="col_course">Course</label>
+                                    </div>
+                                    <?php // Checkbox order = display order for visible columns, so
+                                          // submitting preserves the arranged order and newly ticked
+                                          // columns append at the end. ?>
+                                    <?php foreach (courseColumnPickerOrder($selectedColumns) as $colKey) : ?>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="cols[]"
+                                               value="<?= htmlspecialchars($colKey) ?>"
+                                               id="col_<?= htmlspecialchars($colKey) ?>"
+                                               <?= in_array($colKey, $selectedColumns, true) ? 'checked' : '' ?>>
+                                        <label class="form-check-label" for="col_<?= htmlspecialchars($colKey) ?>">
+                                            <?= htmlspecialchars($columnRegistry[$colKey]['label']) ?>
+                                        </label>
+                                    </div>
+                                    <?php endforeach; ?>
                                 </div>
-                                <?php // Checkbox order = display order for visible columns, so
-                                      // submitting preserves the arranged order and newly ticked
-                                      // columns append at the end. ?>
-                                <?php foreach (courseColumnPickerOrder($selectedColumns) as $colKey) : ?>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="cols[]"
-                                           value="<?= htmlspecialchars($colKey) ?>"
-                                           id="col_<?= htmlspecialchars($colKey) ?>"
-                                           <?= in_array($colKey, $selectedColumns, true) ? 'checked' : '' ?>>
-                                    <label class="form-check-label" for="col_<?= htmlspecialchars($colKey) ?>">
-                                        <?= htmlspecialchars($columnRegistry[$colKey]['label']) ?>
-                                    </label>
-                                </div>
-                                <?php endforeach; ?>
-                                <div class="d-grid gap-2 mt-3">
+                                <div class="d-grid gap-2 p-3 pt-2 border-top">
                                     <button type="submit" class="btn btn-sm btn-primary">Apply</button>
                                     <a href="<?= htmlspecialchars($resetUrl) ?>" class="btn btn-sm btn-outline-secondary">Reset to default</a>
                                 </div>
@@ -790,10 +803,13 @@ include 'includes/header.php';
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover table-striped mb-0 align-middle">
+                            <table class="table table-hover table-striped mb-0 align-middle"
+                                   data-reorder-url="<?= htmlspecialchars($reorderUrl) ?>">
                                 <thead class="table-dark-subtle">
                                     <tr>
-                                        <th scope="col">
+                                        <?php // min-width keeps Course readable when many nowrap
+                                              // columns push the table into horizontal scroll. ?>
+                                        <th scope="col" style="min-width: 16rem;">
                                             <a href="<?= htmlspecialchars(sortUrl('CourseName', $sortColumn, $sortDir)) ?>" class="text-decoration-none">
                                                 Course<?= htmlspecialchars(sortIndicator('CourseName', $sortColumn, $sortDir)) ?>
                                             </a>
@@ -801,8 +817,8 @@ include 'includes/header.php';
                                         <?php $lastIndex = count($selectedColumns) - 1; ?>
                                         <?php foreach ($selectedColumns as $colIndex => $colKey) : ?>
                                             <?php $colDef = $columnRegistry[$colKey]; ?>
-                                        <th scope="col">
-                                            <span class="d-inline-flex align-items-center gap-1">
+                                        <th scope="col" data-col-key="<?= htmlspecialchars($colKey) ?>">
+                                            <span class="d-inline-flex align-items-center gap-1 text-nowrap">
                                                 <?php if ($colIndex > 0) : ?>
                                                 <a href="<?= htmlspecialchars(moveColumnUrl($colKey, 'left', $selectedColumns)) ?>"
                                                    class="text-decoration-none text-body-secondary"
