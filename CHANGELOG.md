@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **The Change Requests list no longer sends you to the wrong place.** The
+  course name in each row used to be a link to the course page — while the
+  request itself hid behind a "View" button at the end of the row. The course
+  name is now plain text with two labelled links right under it: "View
+  request" and "View course". The internal Request ID column and the
+  View/Edit buttons are gone (editing is one click away inside the request
+  itself), leaving a cleaner six-column list. (#242)
+
+### Changed
 - **The Learning Partners table now says where each link takes you.** The
   "Hub" button actually opened the partner's own website — everyone expected
   their LearningHUB page and landed somewhere unfamiliar. The table's actions
