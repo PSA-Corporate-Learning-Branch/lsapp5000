@@ -306,35 +306,33 @@ include __DIR__ . '/../includes/header.php';
                             <table class="table table-hover mb-0 table-striped align-middle">
                                 <thead class="table-dark-subtle">
                                     <tr>
-                                        <th scope="col">Request ID</th>
                                         <th scope="col"><?= crSortLink('course', 'Course', $sortOrder, $sortDir) ?></th>
                                         <th scope="col"><?= crSortLink('category', 'Category', $sortOrder, $sortDir) ?></th>
                                         <th scope="col"><?= crSortLink('scope', 'Scope', $sortOrder, $sortDir) ?></th>
                                         <th scope="col"><?= crSortLink('progress', 'Progress', $sortOrder, $sortDir) ?></th>
                                         <th scope="col"><?= crSortLink('assigned', 'Assigned To', $sortOrder, $sortDir) ?></th>
                                         <th scope="col"><?= crSortLink('created', 'Created', $sortOrder, $sortDir) ?></th>
-                                        <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php foreach ($changeRequests as $request) : ?>
                                     <tr>
                                         <td>
-                                            <a href="view.php?id=<?= htmlspecialchars($request['changeid']) ?>" class="text-decoration-none">
-                                                <code class="text-body-emphasis"><?= htmlspecialchars($request['changeid']) ?></code>
-                                            </a>
+                                            <?php if ($request['course_name']) : ?>
+                                                <strong><?= htmlspecialchars($request['course_name']) ?></strong>
+                                            <?php else : ?>
+                                                <strong class="text-body-secondary">Unknown Course</strong>
+                                            <?php endif; ?>
                                             <?php if ($request['urgent']) : ?>
                                                 <span class="badge bg-danger ms-1">Urgent</span>
                                             <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php if ($request['course_name']) : ?>
-                                                <a href="../course.php?id=<?= htmlspecialchars($request['courseid']) ?>" class="text-decoration-none">
-                                                    <?= htmlspecialchars($request['course_name']) ?>
-                                                </a>
-                                            <?php else : ?>
-                                                <span class="text-body-secondary">Unknown Course</span>
-                                            <?php endif; ?>
+                                            <div class="small">
+                                                <a href="view.php?id=<?= htmlspecialchars($request['changeid']) ?>">View request</a>
+                                                <?php if ($request['course_name']) : ?>
+                                                    <span class="text-body-secondary">|</span>
+                                                    <a href="../course.php?id=<?= htmlspecialchars($request['courseid']) ?>">View course</a>
+                                                <?php endif; ?>
+                                            </div>
                                         </td>
                                         <td>
                                             <span class="badge bg-secondary-subtle text-body-emphasis">
@@ -377,16 +375,6 @@ include __DIR__ . '/../includes/header.php';
                                             <?php else : ?>
                                                 <span class="text-body-secondary">&mdash;</span>
                                             <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <div class="btn-group" role="group">
-                                                <a href="view.php?id=<?= htmlspecialchars($request['changeid']) ?>" class="btn btn-primary btn-sm">
-                                                    View
-                                                </a>
-                                                <a href="edit.php?id=<?= htmlspecialchars($request['changeid']) ?>" class="btn btn-outline-primary btn-sm">
-                                                    Edit
-                                                </a>
-                                            </div>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
