@@ -93,20 +93,20 @@ include 'includes/header.php';
 
                 <!-- Stats -->
                 <ul class="list-group list-group-flush mb-3" data-pf-anchor="partner-stats">
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Active Courses <span class="badge bg-success rounded-pill"><?= count($activeCourses) ?></span>
                     </li>
                     <?php if (count($draftCourses) > 0) : ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Drafts / Pending <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill"><?= count($draftCourses) ?></span>
                     </li>
                     <?php endif; ?>
                     <?php if (count($inactiveCourses) > 0) : ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Inactive <span class="badge bg-secondary rounded-pill"><?= count($inactiveCourses) ?></span>
                     </li>
                     <?php endif; ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Total <span class="badge bg-primary rounded-pill"><?= count($allCourses) ?></span>
                     </li>
                 </ul>
@@ -167,6 +167,47 @@ include 'includes/header.php';
                     </div>
                     <?php endforeach; ?>
                 </div><!-- /[data-pf-anchor="partner-contacts"] -->
+                <div class="list-group list-group-flush d-flex btn-group dropend mt-2">
+                    <?php $contactClass = 'list-group-item list-group-item-action d-inline-flex bg-secondary-subtle rounded px-2 py-2 my-1 align-items-center gap-2'; ?>
+                    <?php foreach ($contacts as $contact) : 
+                        $contactName = $contact['name'];
+                        $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
+                        $hasPersonEmail = !empty($contact['email']) && $contact['email'] !== 'unknown@gov.bc.ca';
+                        $contactEmail = $contact['email'] ?? '';
+                    ?>
+                        
+                        <?php if ($hasPersonEmail) : ?>
+                            <button class="<?= $contactClass ?> btn dropdown-toggle border border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <?php else : ?>
+                            <span class="<?= $contactClass ?>">
+                        <?php endif; ?>
+                                <span class="flex-shrink-0">
+                                    <?php if (!empty($contact['profile_image'])) : ?>
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                                    <?php else : ?>
+                                        <?= profilePlaceholder($contactName, 36) ?>
+                                    <?php endif; ?>
+                                </span>
+                                <div class="flex-grow-1 min-width-0" style="min-width: 0;">
+                                    <div class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></div>
+                                    <?php if ($contactTitle) : ?>
+                                        <div class="text-dark-emphasis small text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                                
+                        <?php if ($hasPersonEmail) : ?>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-vcard pe-2"></i>View Profile</a></li>
+                            <li><a class="dropdown-item" href="#"><i class="bi bi-envelope pe-2"></i>Email</a></li>
+                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-left pe-2"></i>Teams Message</a></li>
+                        </ul>
+                        <?php else : ?>
+                            </span>
+                        <?php endif; ?>
+                        
+                    <?php endforeach; ?>
+                </div>
                 <?php endif; ?>
 
                 <hr>

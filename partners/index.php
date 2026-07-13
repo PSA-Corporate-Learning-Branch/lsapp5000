@@ -883,6 +883,39 @@ include __DIR__ . '/../includes/header.php';
                                             <strong><?= htmlspecialchars($partner['name']) ?></strong>
                                         </a>
                                     </td>
+                                    <td>
+                                        <?php if ($partner['employee_facing_contact']) : ?>
+                                            <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
+                                                <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>">
+                                                    <?= htmlspecialchars($partner['employee_facing_contact']) ?>
+                                                </a>
+                                            <?php else : ?>
+                                                <?= htmlspecialchars($partner['employee_facing_contact']) ?>
+                                            <?php endif; ?>
+                                        <?php else : ?>
+                                            <span class="text-body-secondary">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php
+                                        $adminContacts = $partnerAdminContacts[$partner['id']] ?? [];
+                                        if (!empty($adminContacts)) : ?>
+                                            <?php foreach ($adminContacts as $ac) : ?>
+                                                <div>
+                                                    <?php if (!empty($ac['email']) && $ac['email'] !== 'unknown@gov.bc.ca') : ?>
+                                                        <a href="mailto:<?= htmlspecialchars($ac['email']) ?>"><?= htmlspecialchars($ac['name']) ?></a>
+                                                    <?php else : ?>
+                                                        <?= htmlspecialchars($ac['name']) ?>
+                                                    <?php endif; ?>
+                                                    <?php if (!empty($ac['role'])) : ?>
+                                                        <small class="text-body-secondary">(<?= htmlspecialchars($ac['role']) ?>)</small>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        <?php else : ?>
+                                            <span class="text-body-secondary">—</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="text-center">
                                         <?php if ($partner['course_count'] > 0) : ?>
                                             <span class="badge bg-primary"><?= $partner['course_count'] ?></span>
