@@ -346,18 +346,6 @@ if ($isAdmin) {
     $pendingCourses = $courseStmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// Load admin contacts for each partner (keyed by partner ID)
-$partnerAdminContacts = [];
-if (!empty($partners)) {
-    $partnerIds = array_column($partners, 'id');
-    $placeholders = implode(',', array_fill(0, count($partnerIds), '?'));
-    $contactStmt = $db->prepare("SELECT partner_id, name, email, title, role FROM partner_contacts WHERE partner_id IN ($placeholders) ORDER BY name");
-    $contactStmt->execute($partnerIds);
-    foreach ($contactStmt->fetchAll(PDO::FETCH_ASSOC) as $contact) {
-        $partnerAdminContacts[$contact['partner_id']][] = $contact;
-    }
-}
-
 // Admin: edit mode
 $editPartner = null;
 $editContacts = [];
@@ -862,11 +850,13 @@ include __DIR__ . '/../includes/header.php';
                             <thead class="table-dark-subtle">
                                 <tr>
                                     <th scope="col">Name</th>
-                                    <th scope="col">Employee-Facing Contact</th>
-                                    <th scope="col">Admin Contacts</th>
                                     <th scope="col" class="text-center">Courses</th>
                                     <th scope="col" class="text-center">Active</th>
-                                    <th scope="col">Actions</th>
+                                    <th scope="col"><span class="visually-hidden">LearningHUB profile</span></th>
+                                    <?php if ($isAdmin) : ?>
+                                        <th scope="col"><span class="visually-hidden">Partner dashboard</span></th>
+                                        <th scope="col"><span class="visually-hidden">Edit</span></th>
+                                    <?php endif; ?>
                                 </tr>
                             </thead>
                             <tbody>
@@ -876,39 +866,6 @@ include __DIR__ . '/../includes/header.php';
                                         <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>">
                                             <strong><?= htmlspecialchars($partner['name']) ?></strong>
                                         </a>
-                                    </td>
-                                    <td>
-                                        <?php if ($partner['employee_facing_contact']) : ?>
-                                            <?php if (filter_var($partner['employee_facing_contact'], FILTER_VALIDATE_EMAIL)) : ?>
-                                                <a href="mailto:<?= htmlspecialchars($partner['employee_facing_contact']) ?>">
-                                                    <?= htmlspecialchars($partner['employee_facing_contact']) ?>
-                                                </a>
-                                            <?php else : ?>
-                                                <?= htmlspecialchars($partner['employee_facing_contact']) ?>
-                                            <?php endif; ?>
-                                        <?php else : ?>
-                                            <span class="text-body-secondary">—</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <?php
-                                        $adminContacts = $partnerAdminContacts[$partner['id']] ?? [];
-                                        if (!empty($adminContacts)) : ?>
-                                            <?php foreach ($adminContacts as $ac) : ?>
-                                                <div>
-                                                    <?php if (!empty($ac['email'])) : ?>
-                                                        <a href="mailto:<?= htmlspecialchars($ac['email']) ?>"><?= htmlspecialchars($ac['name']) ?></a>
-                                                    <?php else : ?>
-                                                        <?= htmlspecialchars($ac['name']) ?>
-                                                    <?php endif; ?>
-                                                    <?php if (!empty($ac['role'])) : ?>
-                                                        <small class="text-body-secondary">(<?= htmlspecialchars($ac['role']) ?>)</small>
-                                                    <?php endif; ?>
-                                                </div>
-                                            <?php endforeach; ?>
-                                        <?php else : ?>
-                                            <span class="text-body-secondary">—</span>
-                                        <?php endif; ?>
                                     </td>
                                     <td class="text-center">
                                         <?php if ($partner['course_count'] > 0) : ?>
@@ -925,16 +882,18 @@ include __DIR__ . '/../includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <div class="d-flex gap-1">
-                                            <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary">View</a>
-                                            <?php if ($partner['link']) : ?>
-                                                <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" class="btn btn-sm btn-primary">Hub</a>
-                                            <?php endif; ?>
-                                            <?php if ($isAdmin) : ?>
-                                                <a href="<?= $base ?>/partners/?edit=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                            <?php endif; ?>
-                                        </div>
+                                        <?php if ($partner['status'] === 'active' && !empty($partner['slug'])) : ?>
+                                            <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener">View on Hub <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                                        <?php endif; ?>
                                     </td>
+                                    <?php if ($isAdmin) : ?>
+                                        <td>
+                                            <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= $partner['id'] ?>">Partner Dashboard</a>
+                                        </td>
+                                        <td>
+                                            <a href="<?= $base ?>/partners/?edit=<?= $partner['id'] ?>">Edit Partner</a>
+                                        </td>
+                                    <?php endif; ?>
                                 </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -996,8 +955,8 @@ include __DIR__ . '/../includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <div class="d-flex gap-1">
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="btn btn-sm btn-outline-primary">Review</a>
+                                        <div class="d-flex gap-2 align-items-center">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">Review</a>
                                             <form method="post" action="<?= $base ?>/partners/?tab=courses" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="approve_course">
@@ -1059,8 +1018,8 @@ include __DIR__ . '/../includes/header.php';
                                         <span class="badge bg-secondary-subtle text-body-emphasis"><?= $request['contact_count'] ?></span>
                                     </td>
                                     <td>
-                                        <div class="d-flex gap-1">
-                                            <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="btn btn-sm btn-outline-primary">Review</a>
+                                        <div class="d-flex gap-2 align-items-center">
+                                            <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>">Review</a>
                                             <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="approve">
@@ -1115,8 +1074,8 @@ include __DIR__ . '/../includes/header.php';
                                         </td>
                                         <td><span class="text-body-secondary"><?= htmlspecialchars(mb_strimwidth($request['description'] ?? '', 0, 100, '...')) ?></span></td>
                                         <td>
-                                            <div class="d-flex gap-1">
-                                                <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="btn btn-sm btn-outline-secondary">Review</a>
+                                            <div class="d-flex gap-2 align-items-center">
+                                                <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>">Review</a>
                                                 <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="approve">

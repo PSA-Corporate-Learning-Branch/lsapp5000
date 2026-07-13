@@ -13,6 +13,22 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **The Learning Partners table now says where each link takes you.** The
+  "Hub" button actually opened the partner's own website — everyone expected
+  their LearningHUB page and landed somewhere unfamiliar. The table's actions
+  are now plain links that go where they say: **View on Hub** opens the
+  partner's public LearningHUB profile (new — this destination wasn't linked
+  anywhere before), and supers also get **Partner Dashboard** (their admin
+  panel in the LearningHUB partner portal, previously only reachable from
+  notification emails) and **Edit Partner**. The redundant View button is gone
+  (the partner's name already links to the same detail page), and the
+  Employee-Facing Contact and Admin Contacts columns moved out of the table —
+  that info lives on the partner detail page, one click away. The partner's
+  website link remains on the detail page, labelled "Partner Website". The
+  Review actions on the Course Submissions and Requests tabs are now links
+  too, since they navigate rather than change anything.
+
 ### Added
 - **The Courses table columns are now customizable — both which and in what
   order.** A new "Columns" picker next to the export buttons lets you choose
