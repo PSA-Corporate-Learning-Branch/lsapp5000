@@ -1355,7 +1355,7 @@ try {
     }
 
     // Add course change tables to summary
-    $changeTables = ['courses_changes', 'courses_changes_timeline', 'courses_changes_files', 'courses_changes_links'];
+    $changeTables = ['courses_changes', 'courses_changes_comments', 'courses_changes_timeline', 'courses_changes_files', 'courses_changes_links'];
     echo "\n=== Change Request Tables ===\n";
     foreach ($changeTables as $table) {
         try {

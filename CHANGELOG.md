@@ -13,6 +13,17 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Change-request comments now live in their own table.** Comments were being
+  written into the change-request activity timeline as pseudo-events, leaving
+  the dedicated `courses_changes_comments` table empty and orphaned. They are
+  now stored as first-class records (a single source of truth) and still appear
+  in the change-request comments sidebar and the course activity feed exactly as
+  before — this unblocks planned comment features (editing, replies, resolve,
+  reactions, @-mentions). Operators: run
+  `php tools/migrate_change_comments_to_table.php` once to move existing comments
+  out of the timeline. (#106)
+
 ### Changed
 - **The Change Requests list no longer sends you to the wrong place.** The
   course name in each row used to be a link to the course page — while the

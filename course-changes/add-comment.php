@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/email_service.php';
+require_once __DIR__ . '/../includes/course_change_comment_service.php';
 
 requireAuth();
 
@@ -35,28 +36,10 @@ try {
     $actorId = $userData['id'] ?? null;
     $changedBy = $userData ? $userData['name'] : ($authenticatedUser ?: 'System');
 
-    // Add comment to timeline
-    $stmt = $db->prepare("
-        INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-    ");
-
-    $stmt->execute([
-        $changeid,
-        'comment',
-        null,
-        sanitizeText($comment),
-        $actorId,
-        time()
-    ]);
-
-    // Update the change request's modified date
-    $updateStmt = $db->prepare("
-        UPDATE courses_changes
-        SET date_modified = ?
-        WHERE changeid = ?
-    ");
-    $updateStmt->execute([time(), $changeid]);
+    // Store the comment in its own table — the single source of truth. Activity
+    // feeds interleave it with timeline events at read time. Also bumps the
+    // request's date_modified. (#106)
+    addChangeComment($db, $changeid, $comment, $actorId);
 
     // Send comment notification
     $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
