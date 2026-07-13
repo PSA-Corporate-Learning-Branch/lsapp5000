@@ -20,7 +20,7 @@ history and closed PRs.
   name is now plain text with two labelled links right under it: "View
   request" and "View course". The internal Request ID column and the
   View/Edit buttons are gone (editing is one click away inside the request
-  itself), leaving a cleaner six-column list.
+  itself), leaving a cleaner six-column list. (#242)
 
 ### Changed
 - **The Learning Partners table now says where each link takes you.** The
