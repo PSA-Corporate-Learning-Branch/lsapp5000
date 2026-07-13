@@ -102,18 +102,47 @@ $unresolvedAliases = array_values(array_filter($unresolvedAliases, static functi
     return !in_array(mb_strtolower($entry['alias']), $mappedAliasesLower, true);
 }));
 
+// Sidebar search narrows both lists; counts on the cards reflect what is shown.
+$search = trim((string)($_GET['search'] ?? ''));
+$visibleAliases = $aliases;
+$visibleUnresolved = $unresolvedAliases;
+if ($search !== '') {
+    $rowMatchesSearch = static function (array $row, array $fields) use ($search): bool {
+        foreach ($fields as $field) {
+            if (mb_stripos((string)($row[$field] ?? ''), $search) !== false) {
+                return true;
+            }
+        }
+        return false;
+    };
+    $visibleAliases = array_filter($aliases, static fn (array $a): bool => $rowMatchesSearch($a, ['alias', 'partner_name', 'notes', 'source']));
+    $visibleUnresolved = array_filter($unresolvedAliases, static fn (array $u): bool => $rowMatchesSearch($u, ['alias']));
+}
+
 $flash = getFlash();
 $page_title = 'Partner Aliases';
 include __DIR__ . '/../includes/header.php';
 ?>
 <div class="container-fluid">
     <div class="row">
+        <!-- Sidebar Filters -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
-            <h2 class="h5 mb-4">Partners admin</h2>
-            <div class="d-grid gap-2">
-                <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary">All partners</a>
-                <a href="<?= $base ?>/partners/aliases.php" class="btn btn-primary" aria-current="page">Aliases</a>
-            </div>
+            <h2 class="h5 mb-4">Filters</h2>
+
+            <form method="get" action="">
+                <div class="mb-4">
+                    <label for="search" class="form-label">Search</label>
+                    <input type="text" class="form-control" id="search" name="search"
+                           value="<?= htmlspecialchars($search) ?>"
+                           placeholder="Alias, partner, notes...">
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-primary">Apply Filters</button>
+                    <a href="<?= $base ?>/partners/aliases.php" class="btn btn-secondary">Clear All</a>
+                </div>
+            </form>
+
             <div class="mt-4 small text-body-secondary">
                 Aliases let the ELM sync map raw <code>Course Owner Org</code>
                 values (e.g. <code>REDI</code>) onto the canonical partner row.
@@ -122,29 +151,34 @@ include __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
+        <!-- Main Content -->
         <div class="col p-4">
-            <nav aria-label="breadcrumb" class="mb-3">
-                <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="<?= $base ?>/partners/" class="text-decoration-none">Partners</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Aliases</li>
-                </ol>
-            </nav>
+            <!-- Header -->
+            <div class="bg-body-secondary-subtle p-4 mb-4 rounded">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h1 class="mb-2">Learning Partners<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h1>
+                        <p class="text-body-secondary mb-0">Map alternative names from source feeds (ELM, etc.) to the canonical partner record</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="text-body-emphasis"><strong><?= count($aliases) ?></strong> alias<?= count($aliases) !== 1 ? 'es' : '' ?></span>
+                    </div>
+                </div>
+            </div>
 
-            <h1 class="h3 mb-3">Partner Aliases</h1>
-            <p class="text-body-secondary">
-                Map alternative names that appear in source feeds (ELM, etc.)
-                to the canonical partner record they refer to.
-            </p>
+            <?php
+            $activePartnersTab = 'aliases';
+            include __DIR__ . '/includes/tabs.php';
+            ?>
 
             <?php if ($flash) : ?>
             <div class="alert alert-<?= htmlspecialchars($flash['type']) ?>"><?= htmlspecialchars($flash['message']) ?></div>
             <?php endif; ?>
 
-            <?php if (!empty($unresolvedAliases)) : ?>
-            <div class="card border-warning-subtle mb-4">
-                <div class="card-header bg-warning-subtle">
-                    <strong>Unresolved aliases from last sync</strong>
-                    <span class="badge text-bg-warning ms-1"><?= count($unresolvedAliases) ?></span>
+            <?php if (!empty($visibleUnresolved)) : ?>
+            <div class="card bg-body-tertiary-subtle border-warning-subtle mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Unresolved aliases from last sync <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visibleUnresolved) ?></span></h2>
                 </div>
                 <div class="card-body">
                     <p class="small text-body-secondary mb-3">
@@ -153,14 +187,14 @@ include __DIR__ . '/../includes/header.php';
                         for each one and submit to register the mapping —
                         affected courses pick up the link on the next sync run.
                     </p>
-                    <?php foreach ($unresolvedAliases as $entry) : ?>
+                    <?php foreach ($visibleUnresolved as $entry) : ?>
                     <form method="post" class="row g-2 align-items-center mb-2">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="create">
                         <input type="hidden" name="alias" value="<?= htmlspecialchars($entry['alias']) ?>">
                         <div class="col-md-3">
                             <code><?= htmlspecialchars($entry['alias']) ?></code>
-                            <span class="badge text-bg-secondary ms-1"><?= (int)$entry['count'] ?> occurrence<?= $entry['count'] === 1 ? '' : 's' ?></span>
+                            <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= (int)$entry['count'] ?> occurrence<?= $entry['count'] === 1 ? '' : 's' ?></span>
                         </div>
                         <div class="col-md-6">
                             <select class="form-select form-select-sm" name="partner_id" required
@@ -182,9 +216,9 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <div class="card mb-4">
+            <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
-                    <strong>Add an alias</strong>
+                    <h2 class="h5 mb-0">Add an alias</h2>
                 </div>
                 <div class="card-body">
                     <form method="post" class="row g-3">
@@ -216,32 +250,31 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <strong>All aliases</strong>
-                    <span class="badge text-bg-secondary"><?= count($aliases) ?></span>
+            <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">All aliases <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($visibleAliases) ?></span></h2>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
+                        <thead class="table-dark-subtle">
                             <tr>
-                                <th>Alias</th>
-                                <th>Partner</th>
-                                <th>Source</th>
-                                <th>Notes</th>
-                                <th>Added</th>
-                                <th><span class="visually-hidden">Actions</span></th>
+                                <th scope="col">Alias</th>
+                                <th scope="col">Partner</th>
+                                <th scope="col">Source</th>
+                                <th scope="col">Notes</th>
+                                <th scope="col">Added</th>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if (empty($aliases)) : ?>
+                            <?php if (empty($visibleAliases)) : ?>
                             <tr>
                                 <td colspan="6" class="text-center text-body-secondary py-4">
-                                    No aliases registered yet.
+                                    <?= empty($aliases) ? 'No aliases registered yet.' : 'No aliases match &ldquo;' . htmlspecialchars($search) . '&rdquo;.' ?>
                                 </td>
                             </tr>
                             <?php else : ?>
-                                <?php foreach ($aliases as $a) : ?>
+                                <?php foreach ($visibleAliases as $a) : ?>
                                 <tr>
                                     <td><code><?= htmlspecialchars((string)$a['alias']) ?></code></td>
                                     <td>

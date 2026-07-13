@@ -248,9 +248,9 @@ if (isset($_GET['created'])) {
     $messageType = 'success';
 }
 
-// Active tab
+// Active tab (the courses/requests tabs are admin-only)
 $activeTab = $_GET['tab'] ?? 'partners';
-if (!in_array($activeTab, ['partners', 'courses', 'requests'])) {
+if (!$isAdmin || !in_array($activeTab, ['partners', 'courses', 'requests'])) {
     $activeTab = 'partners';
 }
 
@@ -346,6 +346,44 @@ if ($isAdmin) {
     $pendingCourses = $courseStmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
+// Tab badges always show the full pending workload; search only narrows
+// what the active tab displays.
+$totalRequestBadge = count($pendingRequests) + count($contactRequests);
+
+// array_filter preserves keys deliberately: the contact-request approve/dismiss
+// actions post the row's index into the JSON file, so the displayed subset must
+// keep the original indexes.
+$visiblePendingCourses = $pendingCourses;
+$visiblePendingRequests = $pendingRequests;
+$visibleRejectedPartners = $rejectedPartners;
+$visibleContactRequests = $contactRequests;
+if ($search !== '') {
+    $rowMatchesSearch = static function (array $row, array $fields) use ($search): bool {
+        foreach ($fields as $field) {
+            if (mb_stripos((string)($row[$field] ?? ''), $search) !== false) {
+                return true;
+            }
+        }
+        return false;
+    };
+    $visiblePendingCourses = array_filter($pendingCourses, static fn (array $c): bool => $rowMatchesSearch($c, ['course_name', 'partner_name']));
+    $visiblePendingRequests = array_filter($pendingRequests, static fn (array $r): bool => $rowMatchesSearch($r, ['name', 'description']));
+    $visibleRejectedPartners = array_filter($rejectedPartners, static fn (array $r): bool => $rowMatchesSearch($r, ['name', 'description']));
+    $visibleContactRequests = array_filter($contactRequests, static fn (array $r): bool => $rowMatchesSearch($r, ['name', 'email', 'partner_name', 'idir', 'title']));
+}
+
+// Tab-aware sidebar/header copy
+$searchPlaceholder = match ($activeTab) {
+    'courses' => 'Course or partner name...',
+    'requests' => 'Name, email, partner...',
+    default => 'Name, description, contact...',
+};
+[$chipCount, $chipNoun] = match ($activeTab) {
+    'courses' => [count($pendingCourses), 'pending submission'],
+    'requests' => [$totalRequestBadge, 'pending request'],
+    default => [count($partners), 'partner'],
+};
+
 // Admin: edit mode
 $editPartner = null;
 $editContacts = [];
@@ -396,9 +434,10 @@ include __DIR__ . '/../includes/header.php';
                     <label for="search" class="form-label">Search</label>
                     <input type="text" class="form-control" id="search" name="search"
                            value="<?= htmlspecialchars($search) ?>"
-                           placeholder="Name, description, contact...">
+                           placeholder="<?= htmlspecialchars($searchPlaceholder) ?>">
                 </div>
 
+                <?php if ($activeTab === 'partners') : ?>
                 <div class="mb-4">
                     <label for="status" class="form-label">Status</label>
                     <select class="form-select" id="status" name="status">
@@ -419,10 +458,11 @@ include __DIR__ . '/../includes/header.php';
                         <option value="courses" <?= $sortOrder === 'courses' ? 'selected' : '' ?>>Course Count</option>
                     </select>
                 </div>
+                <?php endif; ?>
 
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary">Apply Filters</button>
-                    <a href="<?= $base ?>/partners/" class="btn btn-secondary">Clear All</a>
+                    <a href="<?= $base ?>/partners/?tab=<?= htmlspecialchars($activeTab) ?>" class="btn btn-secondary">Clear All</a>
                 </div>
             </form>
         </div>
@@ -437,7 +477,7 @@ include __DIR__ . '/../includes/header.php';
                         <p class="text-body-secondary mb-0">External organizations providing learning opportunities</p>
                     </div>
                     <div class="d-flex align-items-center gap-3">
-                        <span class="text-body-emphasis"><strong><?= count($partners) ?></strong> partner<?= count($partners) !== 1 ? 's' : '' ?></span>
+                        <span class="text-body-emphasis"><strong><?= $chipCount ?></strong> <?= $chipNoun ?><?= $chipCount !== 1 ? 's' : '' ?></span>
                         <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
                             <a href="<?= $base ?>/partners/?create" class="btn btn-primary">Add Partner</a>
                         <?php endif; ?>
@@ -462,34 +502,10 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
-            <!-- Tabs -->
-            <ul class="nav nav-tabs mb-4">
-                <li class="nav-item">
-                    <a class="nav-link <?= $activeTab === 'partners' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=partners">Partners</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $activeTab === 'courses' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=courses">
-                        Course Submissions
-                        <?php if (count($pendingCourses) > 0) : ?>
-                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span>
-                        <?php endif; ?>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <?php $totalRequestBadge = count($pendingRequests) + count($contactRequests); ?>
-                    <a class="nav-link <?= $activeTab === 'requests' ? 'active' : '' ?>" href="<?= $base ?>/partners/?tab=requests">
-                        Requests
-                        <?php if ($totalRequestBadge > 0) : ?>
-                            <span class="badge bg-warning-subtle text-warning-emphasis"><?= $totalRequestBadge ?></span>
-                        <?php endif; ?>
-                    </a>
-                </li>
-                <?php if ($isAdmin) : ?>
-                <li class="nav-item">
-                    <a class="nav-link" href="<?= $base ?>/partners/aliases.php">Aliases</a>
-                </li>
-                <?php endif; ?>
-            </ul>
+                <?php
+                $activePartnersTab = $activeTab;
+                include __DIR__ . '/includes/tabs.php';
+                ?>
             <?php endif; ?>
 
             <?php if ($message) : ?>
@@ -917,7 +933,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!empty($pendingCourses)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingCourses) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
+                    <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visiblePendingCourses) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -933,7 +949,12 @@ include __DIR__ . '/../includes/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($pendingCourses as $course) : ?>
+                                <?php if (empty($visiblePendingCourses)) : ?>
+                                <tr>
+                                    <td colspan="6" class="text-center text-body-secondary py-4">No submissions match &ldquo;<?= htmlspecialchars($search) ?>&rdquo;.</td>
+                                </tr>
+                                <?php endif; ?>
+                                <?php foreach ($visiblePendingCourses as $course) : ?>
                                 <tr>
                                     <td>
                                         <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
@@ -992,7 +1013,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!empty($pendingRequests)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($pendingRequests) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
+                    <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visiblePendingRequests) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -1006,7 +1027,12 @@ include __DIR__ . '/../includes/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($pendingRequests as $request) : ?>
+                                <?php if (empty($visiblePendingRequests)) : ?>
+                                <tr>
+                                    <td colspan="4" class="text-center text-body-secondary py-4">No requests match &ldquo;<?= htmlspecialchars($search) ?>&rdquo;.</td>
+                                </tr>
+                                <?php endif; ?>
+                                <?php foreach ($visiblePendingRequests as $request) : ?>
                                 <tr>
                                     <td>
                                         <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>">
@@ -1052,7 +1078,7 @@ include __DIR__ . '/../includes/header.php';
 
                     <?php if (!empty($rejectedPartners)) : ?>
             <details class="mt-4">
-                <summary class="h5 fw-semibold mb-3">Rejected Requests <span class="badge bg-danger-subtle text-danger-emphasis"><?= count($rejectedPartners) ?></span></summary>
+                <summary class="h5 fw-semibold mb-3">Rejected Requests <span class="badge bg-danger-subtle text-danger-emphasis"><?= count($visibleRejectedPartners) ?></span></summary>
                 <div class="card bg-body-tertiary-subtle">
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -1065,7 +1091,12 @@ include __DIR__ . '/../includes/header.php';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($rejectedPartners as $request) : ?>
+                                    <?php if (empty($visibleRejectedPartners)) : ?>
+                                    <tr>
+                                        <td colspan="3" class="text-center text-body-secondary py-4">No rejected requests match &ldquo;<?= htmlspecialchars($search) ?>&rdquo;.</td>
+                                    </tr>
+                                    <?php endif; ?>
+                                    <?php foreach ($visibleRejectedPartners as $request) : ?>
                                     <tr>
                                         <td>
                                             <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="text-decoration-none">
@@ -1097,7 +1128,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!empty($contactRequests)) : ?>
             <div class="card bg-body-tertiary-subtle mb-4 mt-4">
                 <div class="card-header">
-                    <h2 class="h5 mb-0">Contact Access Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($contactRequests) ?></span></h2>
+                    <h2 class="h5 mb-0">Contact Access Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visibleContactRequests) ?></span></h2>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -1113,7 +1144,12 @@ include __DIR__ . '/../includes/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($contactRequests as $ci => $cr) : ?>
+                                <?php if (empty($visibleContactRequests)) : ?>
+                                <tr>
+                                    <td colspan="6" class="text-center text-body-secondary py-4">No contact requests match &ldquo;<?= htmlspecialchars($search) ?>&rdquo;.</td>
+                                </tr>
+                                <?php endif; ?>
+                                <?php foreach ($visibleContactRequests as $ci => $cr) : ?>
                                 <tr>
                                     <td>
                                         <strong><?= htmlspecialchars($cr['name'] ?? '') ?></strong>

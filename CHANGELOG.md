@@ -28,6 +28,19 @@ history and closed PRs.
   website link remains on the detail page, labelled "Partner Website". The
   Review actions on the Course Submissions and Requests tabs are now links
   too, since they navigate rather than change anything.
+- **The Learning Partners sidebar search now works on every tab, and the
+  Aliases page looks like part of the family.** Previously the sidebar's
+  Search/Status/Sort only affected the Partners tab — on Course Submissions
+  and Requests they submitted and silently did nothing, and Clear All dumped
+  you back to the Partners tab. Search now filters whichever tab you're on
+  (submissions by course/partner; requests by name, email, or partner),
+  Status and Sort appear only on the Partners tab where they apply, Clear All
+  keeps you on your tab, and the header count reflects the active tab. The
+  tab badges still show the full pending workload while you search. The
+  Aliases page traded its one-off layout for the standard one — header
+  banner, the same tab bar (Aliases now shows as the active tab, with live
+  badge counts), a working sidebar search over aliases/partners/notes, and
+  house table styling that respects dark mode.
 
 ### Added
 - **The Courses table columns are now customizable — both which and in what

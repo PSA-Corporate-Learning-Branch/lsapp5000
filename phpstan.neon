@@ -44,6 +44,9 @@ parameters:
         -
             message: '#Variable \$(activeTab|config|base|tableConfig) might not be defined#'
             path: includes/taxonomy_service_tab.php
+        -
+            message: '#Variable \$(activePartnersTab|base) might not be defined#'
+            path: partners/includes/tabs.php
 
         # Constants defined in config.php / config.local.php
         - '#Constant APP_ENCRYPTION_KEY not found#'
