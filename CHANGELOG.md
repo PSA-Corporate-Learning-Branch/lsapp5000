@@ -13,6 +13,35 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **The Learning Partners table now says where each link takes you.** The
+  "Hub" button actually opened the partner's own website — everyone expected
+  their LearningHUB page and landed somewhere unfamiliar. The table's actions
+  are now plain links that go where they say: **View on Hub** opens the
+  partner's public LearningHUB profile (new — this destination wasn't linked
+  anywhere before), and supers also get **Partner Dashboard** (their admin
+  panel in the LearningHUB partner portal, previously only reachable from
+  notification emails) and **Edit Partner**. The redundant View button is gone
+  (the partner's name already links to the same detail page), and the
+  Employee-Facing Contact and Admin Contacts columns moved out of the table —
+  that info lives on the partner detail page, one click away. The partner's
+  website link remains on the detail page, labelled "Partner Website". The
+  Review actions on the Course Submissions and Requests tabs are now links
+  too, since they navigate rather than change anything. (#241)
+- **The Learning Partners sidebar search now works on every tab, and the
+  Aliases page looks like part of the family.** Previously the sidebar's
+  Search/Status/Sort only affected the Partners tab — on Course Submissions
+  and Requests they submitted and silently did nothing, and Clear All dumped
+  you back to the Partners tab. Search now filters whichever tab you're on
+  (submissions by course/partner; requests by name, email, or partner),
+  Status and Sort appear only on the Partners tab where they apply, Clear All
+  keeps you on your tab, and the header count reflects the active tab. The
+  tab badges still show the full pending workload while you search. The
+  Aliases page traded its one-off layout for the standard one — header
+  banner, the same tab bar (Aliases now shows as the active tab, with live
+  badge counts), a working sidebar search over aliases/partners/notes, and
+  house table styling that respects dark mode. (#241)
+
 ### Added
 - **The Courses table columns are now customizable — both which and in what
   order.** A new "Columns" picker next to the export buttons lets you choose
