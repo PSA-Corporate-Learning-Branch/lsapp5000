@@ -315,4 +315,229 @@ class ScheduledTasksTest extends TestCase
         $this->assertNotNull(validateCronSchedule('not a cron'));
         $this->assertNotNull(validateCronSchedule('* * *'));
     }
+
+    // ── Ranges and lists ───────────────────────────────────
+    //
+    // validateCronSchedule has always admitted ',' and '-', and
+    // describeCronSchedule advertises them to admins as "Weekdays" /
+    // "Weekends". fieldMatches did not implement either, so it fell through
+    // to (int)$field === $value: '1-5' cast to 1 (Monday only) and '0,6'
+    // cast to 0 (Sunday only). The task ran, silently, on the wrong days.
+
+    public function testFieldMatchesRange(): void
+    {
+        $this->assertTrue(fieldMatches('1-5', 1));
+        $this->assertTrue(fieldMatches('1-5', 3));
+        $this->assertTrue(fieldMatches('1-5', 5));
+        $this->assertFalse(fieldMatches('1-5', 0));
+        $this->assertFalse(fieldMatches('1-5', 6));
+    }
+
+    public function testFieldMatchesList(): void
+    {
+        $this->assertTrue(fieldMatches('0,6', 0));
+        $this->assertTrue(fieldMatches('0,6', 6));
+        $this->assertFalse(fieldMatches('0,6', 1));
+        $this->assertFalse(fieldMatches('0,6', 3));
+    }
+
+    public function testFieldMatchesMixedListAndRange(): void
+    {
+        $this->assertTrue(fieldMatches('1-3,5', 1));
+        $this->assertTrue(fieldMatches('1-3,5', 3));
+        $this->assertTrue(fieldMatches('1-3,5', 5));
+        $this->assertFalse(fieldMatches('1-3,5', 4));
+        $this->assertFalse(fieldMatches('1-3,5', 6));
+    }
+
+    public function testFieldMatchesStepWithinRange(): void
+    {
+        // '0-30/10' — every 10 minutes in the first half hour
+        $this->assertTrue(fieldMatches('0-30/10', 0));
+        $this->assertTrue(fieldMatches('0-30/10', 10));
+        $this->assertTrue(fieldMatches('0-30/10', 30));
+        $this->assertFalse(fieldMatches('0-30/10', 40));
+        $this->assertFalse(fieldMatches('0-30/10', 15));
+    }
+
+    public function testWeekdayRangeFiresEveryWeekdayNotJustMonday(): void
+    {
+        // 2026-07-06 is a Monday.
+        foreach ([6, 7, 8, 9, 10] as $day) {
+            $this->assertTrue(
+                isDue('0 9 * * 1-5', new DateTimeImmutable(sprintf('2026-07-%02d 09:00:00', $day))),
+                "expected '0 9 * * 1-5' to fire on 2026-07-$day"
+            );
+        }
+        $this->assertFalse(isDue('0 9 * * 1-5', new DateTimeImmutable('2026-07-11 09:00:00'))); // Sat
+        $this->assertFalse(isDue('0 9 * * 1-5', new DateTimeImmutable('2026-07-12 09:00:00'))); // Sun
+    }
+
+    public function testWeekendListFiresBothWeekendDays(): void
+    {
+        $this->assertTrue(isDue('0 9 * * 0,6', new DateTimeImmutable('2026-07-11 09:00:00'))); // Sat
+        $this->assertTrue(isDue('0 9 * * 0,6', new DateTimeImmutable('2026-07-12 09:00:00'))); // Sun
+        $this->assertFalse(isDue('0 9 * * 0,6', new DateTimeImmutable('2026-07-13 09:00:00'))); // Mon
+    }
+
+    public function testDayOfMonthListFiresOnEveryListedDay(): void
+    {
+        $this->assertTrue(isDue('30 8 1,15 * *', new DateTimeImmutable('2026-07-01 08:30:00')));
+        $this->assertTrue(isDue('30 8 1,15 * *', new DateTimeImmutable('2026-07-15 08:30:00')));
+        $this->assertFalse(isDue('30 8 1,15 * *', new DateTimeImmutable('2026-07-02 08:30:00')));
+    }
+
+    public function testHourRangeFiresAcrossWholeRange(): void
+    {
+        $this->assertTrue(isDue('0 9-17 * * *', new DateTimeImmutable('2026-07-07 09:00:00')));
+        $this->assertTrue(isDue('0 9-17 * * *', new DateTimeImmutable('2026-07-07 13:00:00')));
+        $this->assertTrue(isDue('0 9-17 * * *', new DateTimeImmutable('2026-07-07 17:00:00')));
+        $this->assertFalse(isDue('0 9-17 * * *', new DateTimeImmutable('2026-07-07 08:00:00')));
+        $this->assertFalse(isDue('0 9-17 * * *', new DateTimeImmutable('2026-07-07 18:00:00')));
+    }
+
+    public function testDescribeCronScheduleAgreesWithIsDue(): void
+    {
+        // The contract that was broken: whatever the UI tells an admin a
+        // schedule does, isDue must actually do. Both of these are rendered
+        // by describeCronSchedule as human text, so they must fire that way.
+        $this->assertSame('Weekdays at 09:00', describeCronSchedule('0 9 * * 1-5'));
+        $weekdayHits = $this->daysFired('0 9 * * 1-5', '2026-07-06', 7);
+        $this->assertSame(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], $weekdayHits);
+
+        $this->assertSame('Weekends at 09:00', describeCronSchedule('0 9 * * 0,6'));
+        $weekendHits = $this->daysFired('0 9 * * 0,6', '2026-07-06', 7);
+        $this->assertSame(['Sat', 'Sun'], $weekendHits);
+    }
+
+    public function testEveryScheduleTheValidatorAcceptsFiresOnTheExpectedDays(): void
+    {
+        // The invariant: the validator must not admit syntax the matcher
+        // silently misreads. Asserting merely that a schedule fires at all is
+        // too weak to catch this class of bug — '0 9 * * 1-5' fired (on Monday)
+        // even while broken. Pin the actual days instead.
+        $expected = [
+            '0 6 * * *'     => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            '0 9 * * 1'     => ['Mon'],
+            '0 9 * * 1-5'   => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+            '0 9 * * 0,6'   => ['Sat', 'Sun'],
+            '0 9 * * 6,0'   => ['Sat', 'Sun'],
+            '0 9 * * 1-3,5' => ['Mon', 'Tue', 'Wed', 'Fri'],
+        ];
+
+        foreach ($expected as $schedule => $days) {
+            $this->assertNull(validateCronSchedule($schedule), "$schedule should validate");
+            $this->assertSame($days, $this->daysFired($schedule, '2026-07-06', 7), "wrong firing days for '$schedule'");
+        }
+    }
+
+    public function testValidateCronScheduleRejectsSyntaxTheMatcherCannotRead(): void
+    {
+        // Each of these passed the old character-class check and was then
+        // misread by fieldMatches. Rejecting at save time is the contract.
+        $this->assertNotNull(validateCronSchedule('0 9 * * 5-1'), 'reversed range');
+        $this->assertNotNull(validateCronSchedule('9/2 * * * *'), 'bare number with a step');
+        $this->assertNotNull(validateCronSchedule('0 9 * * 1,,3'), 'empty list element');
+        $this->assertNotNull(validateCronSchedule('0 9 * * -'), 'lone dash');
+        $this->assertNotNull(validateCronSchedule('*/0 * * * *'), 'zero step');
+    }
+
+    public function testValidateCronScheduleStillAcceptsEveryLiveSchedule(): void
+    {
+        // Every schedule currently seeded in scheduled_tasks must keep
+        // validating — the tightened grammar must not lock an admin out of a
+        // schedule that is already running in production.
+        $live = $this->db->query("SELECT key, schedule FROM scheduled_tasks")->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $this->assertNotEmpty($live);
+        foreach ($live as $key => $schedule) {
+            $this->assertNull(validateCronSchedule($schedule), "seeded schedule for '$key' ('$schedule') must stay valid");
+        }
+    }
+
+    /**
+     * Distinct weekday abbreviations a schedule fires on, scanning $days days
+     * from $start. Used to pin what a schedule actually does, not what it claims.
+     *
+     * @return list<string>
+     */
+    private function daysFired(string $schedule, string $start, int $days): array
+    {
+        $hits = [];
+        $from = new DateTimeImmutable($start);
+        for ($d = 0; $d < $days; $d++) {
+            $day = $from->modify("+$d day");
+            for ($h = 0; $h < 24; $h++) {
+                for ($m = 0; $m < 60; $m++) {
+                    $ts = $day->setTime($h, $m);
+                    if (isDue($schedule, $ts)) {
+                        $hits[$ts->format('D')] = true;
+                    }
+                }
+            }
+        }
+        return array_values(array_keys($hits));
+    }
+
+    // ── Task locking ───────────────────────────────────────
+    //
+    // run_scheduler.php took a per-task flock before running a task;
+    // run_task.php (the "Run Now" button) took none. Both write to the same
+    // lock directory, so Run Now on email_queue during a scheduler tick
+    // started a second processor against the same unclaimed pending rows.
+
+    public function testTaskLockIsExclusiveForTheSameKey(): void
+    {
+        $dir = $this->makeLockDir();
+        $first = acquireScheduledTaskLock($dir, 'email_queue');
+        $this->assertNotFalse($first, 'first acquisition should succeed');
+
+        $second = acquireScheduledTaskLock($dir, 'email_queue');
+        $this->assertFalse($second, 'a second holder must not get the same task lock');
+
+        releaseScheduledTaskLock($first);
+    }
+
+    public function testTaskLockDoesNotBlockADifferentKey(): void
+    {
+        $dir = $this->makeLockDir();
+        $a = acquireScheduledTaskLock($dir, 'email_queue');
+        $b = acquireScheduledTaskLock($dir, 'people_audit');
+
+        $this->assertNotFalse($a);
+        $this->assertNotFalse($b, 'different tasks must run concurrently');
+
+        releaseScheduledTaskLock($a);
+        releaseScheduledTaskLock($b);
+    }
+
+    public function testTaskLockIsReacquirableAfterRelease(): void
+    {
+        $dir = $this->makeLockDir();
+        $first = acquireScheduledTaskLock($dir, 'email_queue');
+        $this->assertNotFalse($first);
+        releaseScheduledTaskLock($first);
+
+        $second = acquireScheduledTaskLock($dir, 'email_queue');
+        $this->assertNotFalse($second, 'lock should be free once released');
+        releaseScheduledTaskLock($second);
+    }
+
+    public function testTaskLockCreatesMissingLockDirectory(): void
+    {
+        $dir = sys_get_temp_dir() . '/lsapp-locks-' . bin2hex(random_bytes(6)) . '/nested/';
+        $this->assertDirectoryDoesNotExist($dir);
+
+        $lock = acquireScheduledTaskLock($dir, 'email_queue');
+        $this->assertNotFalse($lock);
+        $this->assertDirectoryExists($dir);
+
+        releaseScheduledTaskLock($lock);
+    }
+
+    private function makeLockDir(): string
+    {
+        $dir = sys_get_temp_dir() . '/lsapp-locks-' . bin2hex(random_bytes(6)) . '/';
+        mkdir($dir, 0777, true);
+        return $dir;
+    }
 }

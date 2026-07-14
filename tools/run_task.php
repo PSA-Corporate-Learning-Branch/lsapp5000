@@ -72,6 +72,16 @@ $projectRoot = dirname(__DIR__) . '/';
 $schedule = $task['schedule'];
 $now = new DateTimeImmutable();
 
+// Take the same per-task lock run_scheduler.php takes. Without it, "Run Now"
+// during a scheduler tick starts a second copy of the task against the same
+// rows — for email_queue that means sending the pending batch twice, since the
+// queue leaves rows 'pending' for the duration of the CHES call.
+$taskLock = acquireScheduledTaskLock(STORAGE_DIR . 'scheduler/locks/', $taskKey);
+if ($taskLock === false) {
+    echo "Already running: {$task['label']}. Skipped.\n";
+    exit(0);
+}
+
 // Close DB before running subprocess to avoid "database is locked"
 $db = null;
 
@@ -88,6 +98,7 @@ $descriptors = [
 $process = proc_open($taskDefinition['command'], $descriptors, $pipes, $projectRoot, null, ['bypass_shell' => true]);
 if (!is_resource($process)) {
     echo "Failed to start process.\n";
+    releaseScheduledTaskLock($taskLock);
     exit(1);
 }
 
@@ -141,6 +152,8 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 $nextRun = nextRunTime($schedule, $now);
 $db->prepare("UPDATE scheduled_tasks SET last_run_at = ?, last_duration_seconds = ?, last_exit_code = ?, last_output = ?, next_run_at = ? WHERE key = ?")
     ->execute([$now->format('Y-m-d H:i:s'), $duration, $exitCode, $lastOutput, $nextRun->format('Y-m-d H:i:s'), $taskKey]);
+
+releaseScheduledTaskLock($taskLock);
 
 echo "Complete: exit=$exitCode ({$duration}s)\n";
 exit($exitCode);
