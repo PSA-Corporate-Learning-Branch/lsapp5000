@@ -51,6 +51,14 @@ class PartnerContactEditRequestTest extends TestCase
         $this->assertStringContainsString('CLP Admin', $html, 'Role dropdown option must be present');
         $this->assertStringContainsString('CLP Committee member', $html, 'Role dropdown option must be present');
         $this->assertStringContainsString('value="Original Name"', $html, 'Existing name must be pre-filled into the editable field');
+        $this->assertStringNotContainsString('>Filters<', $html, 'The list filter sidebar must not appear in the single-partner edit view');
+    }
+
+    public function testListViewKeepsFilterSidebar(): void
+    {
+        $response = $this->requestPage('partners/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('>Filters<', $response['body'], 'The list view keeps the filter sidebar');
     }
 
     public function testUpdateContactPersists(): void
