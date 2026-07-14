@@ -468,13 +468,18 @@ if ($isAdmin && isset($_GET['view'])) {
 
 $createMode = $isAdmin && isset($_GET['create']);
 
+// Focused single-partner views (edit / create / review a request) don't use the
+// list filters, so the sidebar and list chrome are hidden for them.
+$isDetailMode = $editPartner || $createMode || $viewRequest;
+
 $page_title = 'Learning Partners';
 include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid">
     <div class="row">
-        <!-- Sidebar Filters -->
+        <?php if (!$isDetailMode) : ?>
+        <!-- Sidebar Filters (list views only) -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
             <h2 class="h5 mb-4">Filters</h2>
 
@@ -516,6 +521,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </form>
         </div>
+        <?php endif; ?>
 
         <!-- Main Content -->
         <div class="col p-4">
@@ -528,14 +534,14 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="d-flex align-items-center gap-3">
                         <span class="text-body-emphasis"><strong><?= $chipCount ?></strong> <?= $chipNoun ?><?= $chipCount !== 1 ? 's' : '' ?></span>
-                        <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
+                        <?php if ($isAdmin && !$isDetailMode) : ?>
                             <a href="<?= $base ?>/partners/?create" class="btn btn-primary">Add Partner</a>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
 
-            <?php if ($editPartner || $createMode || $viewRequest) : ?>
+            <?php if ($isDetailMode) : ?>
             <nav aria-label="breadcrumb" class="mb-3">
                 <ol class="breadcrumb small mb-0">
                     <li class="breadcrumb-item"><a href="<?= $base ?>/partners/">Partners</a></li>
@@ -551,7 +557,7 @@ include __DIR__ . '/../includes/header.php';
             </nav>
             <?php endif; ?>
 
-            <?php if ($isAdmin && !$editPartner && !$createMode && !$viewRequest) : ?>
+            <?php if ($isAdmin && !$isDetailMode) : ?>
                 <?php
                 $activePartnersTab = $activeTab;
                 include __DIR__ . '/includes/tabs.php';
