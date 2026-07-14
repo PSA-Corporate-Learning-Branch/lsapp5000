@@ -24,6 +24,12 @@ history and closed PRs.
   run `php tools/migrate_partner_contacts_retire.php` once. (#68)
 
 ### Fixed
+- **`APP_PUBLIC_URL` tolerates the app path.** Setting `APP_PUBLIC_URL` to
+  `https://host/lsapp5000` (instead of just `https://host`) used to double the
+  base path in links (`…/lsapp5000/lsapp5000/…`). The origin is now derived with
+  `parse_url()`, so only scheme+host(+port) is used and any path is ignored —
+  the misconfiguration is harmless. The iCal feed link builder was routed through
+  the same helper. (#248)
 - **Links in notification emails now work.** Email links were root-relative
   (e.g. `/lsapp/course-changes/view.php?id=…`) with no `https://<host>`, so they
   were dead when clicked from a mail client. Outbound email/notification links

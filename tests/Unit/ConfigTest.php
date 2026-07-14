@@ -157,4 +157,32 @@ class ConfigTest extends TestCase
             absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=CR-1')
         );
     }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testAppOriginIgnoresPathInPublicUrl(): void
+    {
+        // The exact prod misconfig (issue #248): APP_PUBLIC_URL includes the app
+        // path and a trailing slash. appOrigin() must strip it so the base path
+        // is not doubled.
+        if (!defined('APP_PUBLIC_URL')) {
+            define('APP_PUBLIC_URL', 'https://gww.example.gov.bc.ca/lsapp5000/');
+        }
+        $this->assertSame('https://gww.example.gov.bc.ca', appOrigin());
+        // No doubled base path.
+        $this->assertSame(
+            'https://gww.example.gov.bc.ca' . APP_BASE_PATH . '/feedback/thread.php?id=22',
+            absoluteUrl(APP_BASE_PATH . '/feedback/thread.php?id=22')
+        );
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testAppOriginPreservesPort(): void
+    {
+        if (!defined('APP_PUBLIC_URL')) {
+            define('APP_PUBLIC_URL', 'https://host.example:8443/lsapp5000');
+        }
+        $this->assertSame('https://host.example:8443', appOrigin());
+    }
 }

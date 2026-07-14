@@ -580,15 +580,28 @@ function initializeStorageDirectories(): array
 }
 
 /**
- * Get the trusted origin (scheme + host, no trailing slash) for this
- * application. Read from APP_PUBLIC_URL, which must be set in config.local.php
- * for production, e.g.:
+ * Get the trusted origin (scheme + host [+ port], no path, no trailing slash)
+ * for this application. Read from APP_PUBLIC_URL, set in config.local.php for
+ * production, e.g.:
  *   define('APP_PUBLIC_URL', 'https://lsapp.example.com');
  * Falls back to http://localhost when unset (dev / CLI).
+ *
+ * Only the scheme+host(+port) is used: the app base path (APP_BASE_PATH) is
+ * appended separately by callers, so any path in APP_PUBLIC_URL is deliberately
+ * ignored. That makes the common misconfiguration of including the app path
+ * (e.g. 'https://host/lsapp') harmless instead of producing a doubled base path
+ * in links (issue #248).
  */
 function appOrigin(): string
 {
     if (defined('APP_PUBLIC_URL') && APP_PUBLIC_URL !== '') {
+        $parts = parse_url(APP_PUBLIC_URL);
+        if (!empty($parts['host'])) {
+            $scheme = $parts['scheme'] ?? 'https';
+            $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+            return $scheme . '://' . $parts['host'] . $port;
+        }
+        // Unparseable but non-empty: best-effort strip of any trailing slash.
         return rtrim(APP_PUBLIC_URL, '/');
     }
 
