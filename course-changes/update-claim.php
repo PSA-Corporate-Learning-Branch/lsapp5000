@@ -82,7 +82,7 @@ try {
             'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
             'category' => $changeData['category'],
             'scope' => $changeData['scope'],
-            'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
+            'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid)),
         ], $assigneeEmail ? [$assigneeEmail] : []);
     }
 

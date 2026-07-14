@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $contactEmails = array_column($contactStmt->fetchAll(), 'email');
         $authUser = getCurrentUser();
         $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
-        $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/';
+        $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/');
         $emailResults = triggerEmailEvent('partner.approved', [
             'partner_name' => $approvedPartner['name'] ?? '',
             'dashboard_url' => $dashboardUrl,
@@ -193,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
 
                 $authUser = getCurrentUser();
                 $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
-                $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $courseData['learninghub_partner_id'];
+                $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $courseData['learninghub_partner_id']);
 
                 $emailResults = triggerEmailEvent('partner.course_approved', [
                     'course_name' => $courseData['course_name'] ?? '',
@@ -245,7 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $partnerRow = $pStmt->fetch();
             $authUser = getCurrentUser();
             $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
-            $dashboardUrl = LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId;
+            $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId);
 
             $emailResults = triggerEmailEvent('partner.contact_approved', [
                 'partner_name' => $partnerRow['name'] ?? '',

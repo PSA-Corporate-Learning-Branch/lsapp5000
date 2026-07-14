@@ -77,7 +77,7 @@ $bodyHtml = "<h2>Unassigned Course Change Requests</h2>"
 foreach ($unassigned as $req) {
     $age = round((time() - (int)$req['date_created']) / 86400);
     $urgentTag = $req['urgent'] ? ' <span style="color:red;">[URGENT]</span>' : '';
-    $viewUrl = APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($req['changeid']);
+    $viewUrl = absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($req['changeid']));
     $bodyHtml .= sprintf(
         '<li><a href="%s">%s</a> — %s (%s, %s scope, %d days old%s) by %s</li>',
         htmlspecialchars($viewUrl),

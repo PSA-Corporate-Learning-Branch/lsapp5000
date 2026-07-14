@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'contact_name' => $contactName,
                 'contact_email' => $contactEmail,
                 'submitter_email' => $contactEmail,
-                'admin_url' => APP_BASE_PATH . '/partners/?view=' . $newPartnerId,
+                'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?view=' . $newPartnerId),
             ]);
 
             $submissions[] = $now;

@@ -2,6 +2,8 @@
 
 namespace App\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 class ConfigTest extends TestCase
@@ -101,5 +103,58 @@ class ConfigTest extends TestCase
     {
         $result = ensureDirectoryExists(sys_get_temp_dir());
         $this->assertTrue($result);
+    }
+
+    // --- Absolute URL helpers (issue #246) --------------------------------
+    // These assert structural properties (scheme+host present, path preserved)
+    // so they hold whether or not APP_PUBLIC_URL is set on the host running CI.
+
+    public function testAbsoluteUrlAddsSchemeAndHost(): void
+    {
+        $url = absoluteUrl(APP_BASE_PATH . '/course.php?id=ABC');
+        $this->assertMatchesRegularExpression('#^https?://[^/]+#', $url, 'Absolute URL must carry scheme + host');
+        $this->assertStringEndsWith(APP_BASE_PATH . '/course.php?id=ABC', $url);
+    }
+
+    public function testAbsoluteUrlTreatsLeadingSlashIdempotently(): void
+    {
+        $this->assertSame(absoluteUrl('/lsapp/x'), absoluteUrl('lsapp/x'));
+    }
+
+    public function testAbsoluteUrlPreservesLearningHubPath(): void
+    {
+        // A LearningHUB link must NOT be forced under APP_BASE_PATH.
+        $url = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/');
+        $this->assertMatchesRegularExpression('#^https?://[^/]+#', $url);
+        $this->assertStringEndsWith(LEARNINGHUB_BASE_PATH . '/partners/', $url);
+        $this->assertStringNotContainsString(APP_BASE_PATH . LEARNINGHUB_BASE_PATH, $url);
+    }
+
+    public function testAppOriginHasSchemeAndNoTrailingSlash(): void
+    {
+        $origin = appOrigin();
+        $this->assertMatchesRegularExpression('#^https?://[^/]+$#', $origin);
+    }
+
+    public function testAppAbsoluteBaseUrlEndsWithSlashAndIncludesBasePath(): void
+    {
+        $base = appAbsoluteBaseUrl();
+        $this->assertStringEndsWith(APP_BASE_PATH . '/', $base);
+        $this->assertMatchesRegularExpression('#^https?://#', $base);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testAbsoluteUrlUsesConfiguredPublicUrl(): void
+    {
+        if (!defined('APP_PUBLIC_URL')) {
+            define('APP_PUBLIC_URL', 'https://learn.example.gov.bc.ca');
+        }
+        // absoluteUrl reads APP_PUBLIC_URL at call time.
+        $this->assertSame('https://learn.example.gov.bc.ca', appOrigin());
+        $this->assertSame(
+            'https://learn.example.gov.bc.ca' . APP_BASE_PATH . '/course-changes/view.php?id=CR-1',
+            absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=CR-1')
+        );
     }
 }

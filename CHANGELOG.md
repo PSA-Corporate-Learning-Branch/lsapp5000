@@ -24,6 +24,12 @@ history and closed PRs.
   run `php tools/migrate_partner_contacts_retire.php` once. (#68)
 
 ### Fixed
+- **Links in notification emails now work.** Email links were root-relative
+  (e.g. `/lsapp/course-changes/view.php?id=…`) with no `https://<host>`, so they
+  were dead when clicked from a mail client. Outbound email/notification links
+  are now built as absolute URLs via a new `absoluteUrl()` helper. Operators must
+  set `APP_PUBLIC_URL` (scheme + host, e.g. `https://gww.bcpublicservice.gov.bc.ca`)
+  in `config.local.php` — it's a `define()`, not an env var. (#246)
 - **Partner contacts can now be edited in place.** Previously the only way to
   change an existing contact's name, email, IDIR, title, or role was to delete
   and re-add them. On the partner edit page each contact is now directly
