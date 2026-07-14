@@ -87,7 +87,11 @@ Tests run against a stricter constraint than production, so the null case is unt
 
 **Two competing authorship conventions.** The older core tables use `*_by_person_id INTEGER REFERENCES people(id)`. The newer subsystems (page_feedback, scheduling, cohorts) all chose unenforced IDIR strings.
 
-**`idx_courses_people_active ... WHERE ended_at IS NULL`** is shaped exactly like a partial *unique* index — the classic "one active X per Y" idiom — but it is a plain index, so it enforces nothing. If "one active owner per course per role" is a real business rule, it is currently PHP-only and racy.
+**`idx_courses_people_active ... WHERE ended_at IS NULL`** is shaped exactly like a partial *unique* index — the classic "one active X per Y" idiom — but it is a plain index, so it enforces nothing. "One active assignment per course/person/role" is PHP-only and racy.
+
+The rule turns out to be real, and the data has already drifted: `courses_people` holds **11 duplicate-active groups** (July 2026) — the same person, same role, same course, twice. Because `date` sits inside the primary key, re-adding someone creates a second row rather than conflicting, so a person can appear twice on a course team. Promoting the index to UNIQUE would fail until those are deduplicated, and choosing which row survives is a product decision. `classes_people` is clean. Tracked separately from [#250](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/250).
+
+This is the ordinary lifecycle of a tier-4 rule: it holds until it doesn't, and nothing tells you when it stopped.
 
 ## The negative invariant
 
@@ -97,39 +101,63 @@ Tests run against a stricter constraint than production, so the null case is unt
 
 That is the point-in-time delivery snapshot on `classes`, and it is a real invariant stated in the negative. It is worth calling out because a well-meaning developer "fixing the denormalization" would destroy data while believing they were improving integrity. Stating it in the schema, where the next person meets it, is exactly right.
 
-## Known violations
+## Violations found, and what they cost
 
-> **Confidence note.** These came from a read of the async subsystems in July 2026. They are well-evidenced with direct quotes but have not been independently reproduced. Treat as high-confidence-but-unverified; each deserves its own issue and a repro before a fix.
+All four below were reproduced with a failing test and fixed under [#250](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/250) in July 2026. They are kept here because *how* each one hid is more instructive than the fix.
 
-### Digest items staged after the send minute are never delivered
+Only one was reachable in production. The rest were latent — waiting on a first digest opt-in, a first admin typing `1-5`, or the NonSSO host ever moving off Pacific. Latent is not the same as harmless: nothing would have announced any of them.
 
-`stageDigestItem` stamps `digest_date = date('Y-m-d')` — today (`digest_service.php:107`). `processDailyDigests` filters on one exact date (`:190`), the runner passes today, and it is gated to a single minute (default 16:30). Nothing anywhere sweeps `digest_date < today`. Anything staged between 16:31 and 23:59 — a 7.5-hour window, every day — stays `pending` forever. The runner prints the growing pile at `tools/process_daily_notification_digests.php:73`.
+### "Run Now" bypassed the scheduler's only mutex — was live
 
-### The cron matcher rejects what the validator accepts
+`tools/run_task.php` took no lock, while the scheduler's only mutual-exclusion mechanism is a per-task `flock` in `storage/scheduler/locks/`. Both entry points reach the same task through the same directory. Compounding it, `processEmailQueue` never claims its rows — they stay `pending` for the whole CHES call (`email_service.php:608-678`) — so two processors select the same batch and both deliver it. Clicking Run Now on `email_queue` mid-tick double-sent up to 30 emails.
 
-The cleanest example of an invariant stated in one place and broken in another. `validateCronSchedule` admits `,` and `-` (`scheduler.php:494`), and `describeCronSchedule` renders `1-5` as "Weekdays at 09:00" — but `fieldMatches` (`:291`) falls through to `(int)$field === $value`, where `(int)'1-5'` is `1`.
+The lock now lives in one place (`acquireScheduledTaskLock()`), used by both entry points. Two implementations of one rule is how the rule drifts.
 
-| Schedule | Validator | UI says | Actually fires |
+### The cron matcher misread the grammar its own validator accepted — latent
+
+The cleanest example of an invariant stated in one place and broken in another. `validateCronSchedule` admitted `,` and `-` via a character-class check, and `describeCronSchedule` renders `1-5` as "Weekdays at 09:00" — but `fieldMatches` fell through to `(int)$field === $value`, where `(int)'1-5'` is `1`.
+
+| Schedule | Validator | UI says | Actually fired |
 |----------|-----------|---------|----------------|
 | `0 9 * * 1-5` | valid | Weekdays at 09:00 | Monday only |
 | `0 9 * * 0,6` | valid | Weekends at 09:00 | Sunday only |
-| `30 8 1,15 * *` | valid | (raw fallback) | Never |
+| `30 8 1,15 * *` | valid | (raw fallback) | 1st only, dropping the 15th |
 
-An admin sets a weekday schedule, the UI confirms it, and it runs Monday only. The invariant that should hold — *the matcher accepts everything the validator admits* — has no test tying the two together.
+An admin sets a weekday schedule, the UI confirms it, and it runs at a fifth of the intended frequency — silently, because `next_run_at` is computed by the same broken matcher, so the UI corroborates itself. No live schedule used `,` or `-`, so nothing was misfiring; it was a trap waiting for the first admin who typed `1-5`.
 
-### "Run Now" bypasses the scheduler's only mutex
+The grammar is now stated once (`cronPartSyntaxValid()`), and the validator rejects what the matcher cannot read rather than accepting and guessing.
 
-`tools/run_task.php:88` takes no lock, while the scheduler's only mutual-exclusion mechanism is the per-task `flock`. Combined with the email queue never claiming its rows (they stay `pending` through the whole 30-second CHES call, `email_service.php:608-678`), clicking Run Now on `email_queue` mid-tick double-sends up to 30 emails.
+### Digest items staged after the send minute were lost forever — latent
+
+`stageDigestItem` stamps `digest_date` with the day the item was staged. `processDailyDigests` matched that date exactly, and the runner is gated to one configured minute per day (default 16:30). Nothing swept earlier dates. So anything staged from 16:31 onwards belonged to a date whose run had already been and gone — a ~7.5-hour window, every day.
+
+That is loss, not delay: a staged item has already been withheld from instant delivery, and the digest run is the only thing that would ever send it. The runner already printed the growing pile ("Remaining pending items (all dates)") without anyone reading it as a symptom.
+
+The build spec never contemplated the late-staging window, so this was a gap rather than a decision — but a test had pinned the buggy behaviour in place, conflating "earlier" (must send) with "later" (must not).
+
+### iCal token expiry compared against the host's timezone — latent
+
+`ical/feed.php` deliberately loads no application code, so it never gets `config.php`'s `date_default_timezone_set('America/Vancouver')`. Its expiry check used a bare `date()`, resolving against the host's `php.ini` — while expiries are written with `datetime('now','localtime')`, i.e. Pacific. It failed both ways: a host *ahead* of Pacific refuses live tokens hours early; a host *behind* it keeps serving expired ones.
+
+Never fired: the NonSSO host is the same machine as the private side, running `America/Vancouver`. The bug was the unstated dependency on that staying true.
+
+This one is worth studying, because it was **invisible by construction**. Dev and CI both run pages through `tests/support/render_page.php`, which requires `config.php` before including the page — so the endpoint always saw Pacific in tests, which is precisely what production never gives it. A test harness that is more generous than production cannot catch a bug about production's stinginess. Catching it needed a test that runs `feed.php` the way production does: standalone, no `config.php`, under an explicit host timezone.
 
 ## Takeaway
 
 The database tier is in good shape — FKs on and tested, CHECKs comprehensive. The exposure is that the **most important** rules are the **least enforced** ones: auth guards, CSRF, POST-only mutation, audit column lists, and `role_level`'s domain. That is the common shape, and it is backwards from where you want it, because tier-3 rules degrade silently and the security-critical ones degrade expensively.
 
-Three cheap promotions, in rough order of value-per-effort:
+Promotions, in rough order of value-per-effort:
 
-1. Assert `$map['unguarded']` is empty in the test that already builds it.
-2. Add `CHECK(role_level IN (0,1,2))` and reconcile the NOT NULL drift between schema and tests.
-3. Make the two `_active` partial indexes UNIQUE, if the rule is real.
+1. ~~Assert `$map['unguarded']` is empty in the test that already builds it.~~ Done in [#250](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/250).
+2. Add `CHECK(role_level IN (0,1,2))` and reconcile the NOT NULL drift between schema and tests. All 130 rows conform (105/22/3 across 0/1/2), and `tools/migrate_add_courses_status_check.php` is a working template for the 12-step rebuild — `people` is a smaller job than the one it already did (3 triggers vs 6, 2 indexes vs 3, 130 rows vs 864).
+3. Make the two `_active` partial indexes UNIQUE. Blocked on deduplicating 11 rows in `courses_people`; see above.
+
+### A note on when to do this kind of work
+
+The instinct to freeze schema changes near a launch protects *users* from a botched migration. Before there are users, that rationale does not apply, and the calculus inverts: the same migration must eventually run against a live database with real traffic, or a quiet one now. Schema changes never get cheaper. The honest constraint on a pre-launch week is attention, not risk — and that is a scheduling decision, not a technical one.
+
+The corollary: "this is dangerous surgery" is a claim, and claims get checked. The blast radius of the `people` rebuild was smaller than assumed, and the codebase already had four working precedents for exactly it.
 
 ## Related
 
