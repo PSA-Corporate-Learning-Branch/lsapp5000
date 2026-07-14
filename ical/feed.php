@@ -60,10 +60,21 @@ if (!is_array($entry)) {
 
 // Defence-in-depth expiry check (the publisher also omits expired tokens, but
 // this catches a token that lapses between publishes).
+//
+// Expiries are written by the publisher with SQLite datetime('now','localtime'),
+// which is Pacific because includes/config.php sets that timezone. This file
+// loads no application code, so it never gets that call and would otherwise
+// compare Pacific timestamps against the NonSSO host's php.ini timezone —
+// refusing live tokens hours early on a host ahead of Pacific, and honouring
+// expired ones on a host behind it. State the writer's timezone explicitly
+// rather than inheriting the host's.
 $expires = $entry['expires'] ?? null;
-if ($expires !== null && $expires <= date('Y-m-d H:i:s')) {
-    $notFound();
-    return;
+if ($expires !== null) {
+    $now = new DateTimeImmutable('now', new DateTimeZone('America/Vancouver'));
+    if ($expires <= $now->format('Y-m-d H:i:s')) {
+        $notFound();
+        return;
+    }
 }
 
 $body = $data['bodies'][$entry['scope'] ?? ''] ?? null;
