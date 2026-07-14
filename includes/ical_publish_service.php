@@ -44,8 +44,10 @@ function publishCalendarFeeds(PDO $db, ?string $dirOverride = null): array
 
     // In-event links point at the intranet app. Derived from config (CLI-safe);
     // empty when unconfigured (dev), which just omits the host from links.
+    // appOrigin() ignores any path in APP_PUBLIC_URL, so the base path is added
+    // exactly once (issue #248).
     $linkBase = (defined('APP_PUBLIC_URL') && APP_PUBLIC_URL !== '')
-        ? rtrim(APP_PUBLIC_URL, '/') . APP_BASE_PATH
+        ? appOrigin() . APP_BASE_PATH
         : '';
 
     $tokenMap = [];
