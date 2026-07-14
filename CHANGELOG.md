@@ -22,7 +22,7 @@ history and closed PRs.
   before — this unblocks planned comment features (editing, replies, resolve,
   reactions, @-mentions). Operators: run
   `php tools/migrate_change_comments_to_table.php` once to move existing comments
-  out of the timeline. (#106)
+  out of the timeline. (#243)
 
 ### Changed
 - **The Change Requests list no longer sends you to the wrong place.** The
