@@ -167,7 +167,16 @@ function renderDigestBodies(array $items): array
 }
 
 /**
- * Process all pending digest items for a given date, one email per person.
+ * Process pending digest items due on or before a given date, one email per person.
+ *
+ * Sweeps earlier dates as well as $digestDate itself. Items are stamped with the
+ * date they were staged, but the processor only runs at one configured minute
+ * per day, so anything staged after that minute belongs to a date that has
+ * already had its run. Matching on the exact date alone stranded those items
+ * permanently — a staged item has already been withheld from instant delivery,
+ * so nothing else will ever send it.
+ *
+ * Future-dated items are left alone; they are not due yet.
  *
  * @return array{sent:int, skipped:int, failed:int, errors:array<int,string>}
  */
@@ -187,7 +196,7 @@ function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false):
         SELECT DISTINCT ndi.person_id, p.idir
         FROM notification_digest_items ndi
         JOIN people p ON p.id = ndi.person_id
-        WHERE ndi.digest_date = ? AND ndi.status = 'pending'
+        WHERE ndi.digest_date <= ? AND ndi.status = 'pending'
         ORDER BY p.idir
     ");
     $personsStmt->execute([$digestDate]);
@@ -199,8 +208,8 @@ function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false):
 
         $itemsStmt = $db->prepare("
             SELECT * FROM notification_digest_items
-            WHERE person_id = ? AND digest_date = ? AND status = 'pending'
-            ORDER BY event_trigger, id
+            WHERE person_id = ? AND digest_date <= ? AND status = 'pending'
+            ORDER BY digest_date, event_trigger, id
         ");
         $itemsStmt->execute([$personId, $digestDate]);
         $items = $itemsStmt->fetchAll();
