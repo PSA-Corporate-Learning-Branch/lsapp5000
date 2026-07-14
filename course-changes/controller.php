@@ -332,7 +332,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'creator_name' => $changedBy,
                         'assignee_name' => $assigneeName ?: 'Unassigned',
                         'assignment_status' => $assigneeName ? ('assigned to ' . $assigneeName) : 'currently unassigned',
-                        'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
+                        'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId)),
                         'submitter_email' => $creatorEmail,
                     ];
 

@@ -133,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                     'submitter_name' => $submitterContact['name'] ?? $currentUser,
                     'submitter_email' => $submitterContact['email'] ?? '',
                     'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId,
-                    'admin_url' => APP_BASE_PATH . '/partners/?tab=courses',
+                    'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?tab=courses'),
                 ]);
             }
 
@@ -214,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                         'submitter_name' => $submitterContact['name'] ?? $currentUser,
                         'submitter_email' => $submitterContact['email'] ?? '',
                         'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId,
-                        'admin_url' => APP_BASE_PATH . '/partners/?tab=courses',
+                        'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?tab=courses'),
                     ]);
                 }
 

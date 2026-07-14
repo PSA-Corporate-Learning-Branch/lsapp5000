@@ -854,8 +854,10 @@ function pageFeedbackMentionContextBase(PDO $db, array $thread, array $comment):
     $commentId = (int)($comment['id'] ?? 0);
 
     $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
-    $viewUrl = $basePath . '/feedback/thread.php?id=' . $threadId
-        . ($commentId > 0 ? '#comment-' . $commentId : '');
+    $viewUrl = absoluteUrl(
+        $basePath . '/feedback/thread.php?id=' . $threadId
+        . ($commentId > 0 ? '#comment-' . $commentId : '')
+    );
 
     $noteTitle = trim((string)($thread['note_title'] ?? ''));
     $noteBody = (string)($thread['note_body'] ?? '');
@@ -1018,7 +1020,7 @@ function notifyPageFeedbackClosed(PDO $db, array $thread, string $closedBy): voi
 
     $threadId = (int)($thread['id'] ?? 0);
     $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
-    $viewUrl = $basePath . '/feedback/thread.php?id=' . $threadId;
+    $viewUrl = absoluteUrl($basePath . '/feedback/thread.php?id=' . $threadId);
     $pageUrl = (string)($thread['page_url'] ?? '');
     $noteTitle = trim((string)($thread['note_title'] ?? ''));
     $noteBody = (string)($thread['note_body'] ?? '');

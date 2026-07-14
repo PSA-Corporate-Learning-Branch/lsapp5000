@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'course_name' => $formData['course_name'],
                         'course_id' => $courseId,
                         'modified_by_name' => $editor['name'] ?? $currentUser,
-                        'course_url' => APP_BASE_PATH . '/course.php?id=' . urlencode($courseId),
+                        'course_url' => absoluteUrl(APP_BASE_PATH . '/course.php?id=' . urlencode($courseId)),
                         'submitter_email' => $editor['email'] ?? '',
                     ];
                     triggerEmailEvent('course.updated', $context, $teamEmails);

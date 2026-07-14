@@ -62,7 +62,7 @@ triggerEmailEvent('partner.contact_requested', [
     'requester_title' => $request['title'],
     'submitter_email' => $request['email'],
     'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $request['partner_id'],
-    'admin_url' => APP_BASE_PATH . '/partners/?tab=requests',
+    'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?tab=requests'),
 ]);
 
 // Redirect back

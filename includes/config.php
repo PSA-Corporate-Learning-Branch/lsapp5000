@@ -580,16 +580,43 @@ function initializeStorageDirectories(): array
 }
 
 /**
- * Get the trusted absolute base URL for this application.
- *
- * Set APP_PUBLIC_URL in config.local.php for production, e.g.:
+ * Get the trusted origin (scheme + host, no trailing slash) for this
+ * application. Read from APP_PUBLIC_URL, which must be set in config.local.php
+ * for production, e.g.:
  *   define('APP_PUBLIC_URL', 'https://lsapp.example.com');
+ * Falls back to http://localhost when unset (dev / CLI).
+ */
+function appOrigin(): string
+{
+    if (defined('APP_PUBLIC_URL') && APP_PUBLIC_URL !== '') {
+        return rtrim(APP_PUBLIC_URL, '/');
+    }
+
+    return 'http://localhost';
+}
+
+/**
+ * Make a root-relative app path absolute for use in outbound messages (emails,
+ * GitHub issues, etc.) where a bare "/lsapp/…" link is useless. Prepends the
+ * trusted origin from appOrigin().
+ *
+ * Pass a full root-relative path, e.g.
+ *   absoluteUrl(APP_BASE_PATH . '/course.php?id=' . urlencode($id))
+ *   absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/')
+ *
+ * On-page links rendered inside the app should stay root-relative — only
+ * outbound links (that leave the browser's current origin) need this.
+ */
+function absoluteUrl(string $path): string
+{
+    return appOrigin() . '/' . ltrim($path, '/');
+}
+
+/**
+ * Get the trusted absolute base URL for this application (origin + base path,
+ * with a trailing slash).
  */
 function appAbsoluteBaseUrl(): string
 {
-    if (defined('APP_PUBLIC_URL') && APP_PUBLIC_URL !== '') {
-        return rtrim(APP_PUBLIC_URL, '/') . APP_BASE_PATH . '/';
-    }
-
-    return 'http://localhost' . APP_BASE_PATH . '/';
+    return absoluteUrl(APP_BASE_PATH . '/');
 }

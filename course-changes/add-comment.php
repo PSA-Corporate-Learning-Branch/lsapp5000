@@ -91,7 +91,7 @@ try {
                 'category' => $changeData['category'],
                 'commenter_name' => $changedBy,
                 'comment_preview' => mb_substr(strip_tags($comment), 0, 200),
-                'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
+                'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid)),
             ], $stakeholders);
         }
     }
