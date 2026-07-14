@@ -80,7 +80,17 @@ class CourseChangesTest extends TestCase
         $this->assertSame('https://example.com/guide', $links->fetch()['url'] ?? null);
         $this->assertSame('creation', $timelineRows[0]['field'] ?? null);
         $this->assertSame('link_added', $timelineRows[1]['field'] ?? null);
-        $this->assertSame('comment', $timelineRows[2]['field'] ?? null);
+        // The initial comment is a first-class row in courses_changes_comments,
+        // NOT a timeline event. (#106)
+        $this->assertNotContains('comment', array_column($timelineRows, 'field'));
+
+        $commentStmt = $this->db->prepare(
+            "SELECT comment, created_by_id FROM courses_changes_comments WHERE changeid = ?"
+        );
+        $commentStmt->execute([$created['changeid']]);
+        $commentRow = $commentStmt->fetch();
+        $this->assertSame('Starting work now', $commentRow['comment'] ?? null);
+        $this->assertSame(1, (int) ($commentRow['created_by_id'] ?? 0));
     }
 
     public function testCreateControllerRejectsMissingRequiredFields(): void
@@ -138,7 +148,7 @@ class CourseChangesTest extends TestCase
         $this->assertSame($before, $after);
     }
 
-    public function testUpdateControllerPersistsFieldChangesAndCommentTimeline(): void
+    public function testUpdateControllerPersistsFieldChangesAndComment(): void
     {
         $this->db->exec("
             INSERT INTO courses_changes (
@@ -230,7 +240,13 @@ class CourseChangesTest extends TestCase
         $this->assertContains('urgent', $fields);
         $this->assertContains('progress', $fields);
         $this->assertContains('link_added', $fields);
-        $this->assertContains('comment', $fields);
+        // The comment is a first-class row in courses_changes_comments, not a
+        // timeline event. (#106)
+        $this->assertNotContains('comment', $fields);
+        $comment = $this->db->query(
+            "SELECT comment FROM courses_changes_comments WHERE changeid = 'CHG-UNIT-001'"
+        )->fetch();
+        $this->assertSame('Reviewed and updated', $comment['comment'] ?? null);
         $this->assertSame('https://example.com/review', $link['url'] ?? null);
     }
 
@@ -259,8 +275,8 @@ class CourseChangesTest extends TestCase
         ");
 
         $this->db->exec("
-            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
-            VALUES ('CHG-AMP-001', 'comment', NULL, 'Chapter link: $url', 1, 1700000000)
+            INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at)
+            VALUES ('CHG-AMP-001', 'Chapter link: $url', 1, 1700000000)
         ");
 
         $html = $this->renderPage('course-changes/view.php', ['id' => 'CHG-AMP-001']);
@@ -287,8 +303,8 @@ class CourseChangesTest extends TestCase
             VALUES ('CHG-NAME-001', 'COURSE001', 'Content Update', 'Some change', 'Minor', 'Not Started', 1)
         ");
         $this->db->exec("
-            INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
-            VALUES ('CHG-NAME-001', 'comment', NULL, 'A comment', 1, 1700000000)
+            INSERT INTO courses_changes_comments (changeid, comment, created_by_id, created_at)
+            VALUES ('CHG-NAME-001', 'A comment', 1, 1700000000)
         ");
 
         $html = $this->renderPage('course-changes/view.php', ['id' => 'CHG-NAME-001']);

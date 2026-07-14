@@ -237,9 +237,10 @@ function importSingleChangeRequest($db, array $data, string $changeId, ?string $
 
     // Import timeline entries
     if (!empty($data['timeline']) && is_array($data['timeline'])) {
-        // Clear existing timeline entries for this change
-        $deleteTimelineStmt = $db->prepare("DELETE FROM courses_changes_timeline WHERE changeid = ?");
-        $deleteTimelineStmt->execute([$changeId]);
+        // Clear existing timeline + comment entries for this change; re-import is
+        // authoritative (comments now live in their own table). (#106)
+        $db->prepare("DELETE FROM courses_changes_timeline WHERE changeid = ?")->execute([$changeId]);
+        $db->prepare("DELETE FROM courses_changes_comments WHERE changeid = ?")->execute([$changeId]);
 
         $timelineStmt = $db->prepare("
             INSERT INTO courses_changes_timeline (
@@ -247,7 +248,16 @@ function importSingleChangeRequest($db, array $data, string $changeId, ?string $
             ) VALUES (?, ?, ?, ?, ?, ?)
         ");
 
+        // Comments are a first-class entity, not a timeline event. (#106)
+        $commentStmt = $db->prepare("
+            INSERT INTO courses_changes_comments (
+                changeid, comment, created_by_id, created_at
+            ) VALUES (?, ?, ?, ?)
+        ");
+
         foreach ($data['timeline'] as $entry) {
+            $field = $entry['field'] ?? 'unknown';
+
             // Convert array/object values to JSON strings
             $previousValue = $entry['previous_value'] ?? null;
             $newValue = $entry['new_value'] ?? null;
@@ -259,9 +269,23 @@ function importSingleChangeRequest($db, array $data, string $changeId, ?string $
                 $newValue = json_encode($newValue);
             }
 
+            // Legacy comment entries carried the text in new_value — route them to
+            // the dedicated comments table instead of re-materializing them in the
+            // timeline. (#106)
+            if ($field === 'comment') {
+                $commentStmt->execute([
+                    $changeId,
+                    $newValue,
+                    $resolvePersonId($entry['changed_by'] ?? null),
+                    $entry['changed_at'] ?? time()
+                ]);
+                $counts['timeline_entries']++;
+                continue;
+            }
+
             $timelineStmt->execute([
                 $changeId,
-                $entry['field'] ?? 'unknown',
+                $field,
                 $previousValue,
                 $newValue,
                 $resolvePersonId($entry['changed_by'] ?? null),

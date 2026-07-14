@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
+require_once __DIR__ . '/../includes/course_change_comment_service.php';
 
 requireAuth();
 
@@ -66,6 +67,10 @@ $timelineStmt = $db->prepare("
 ");
 $timelineStmt->execute([$id]);
 $timeline = $timelineStmt->fetchAll();
+
+// Comments live in their own table (single source of truth); the Timeline card
+// above shows only non-comment events. (#106)
+$comments = fetchChangeComments($db, $id);
 
 // Load guidance for the category from database
 $guidance = '';
@@ -441,21 +446,15 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <!-- Display comments from timeline -->
-            <?php
-            $comments = array_filter($timeline, function ($entry) {
-                return $entry['field'] === 'comment';
-            });
-            $comments = array_reverse($comments);
-            ?>
+            <!-- Display comments (newest first) from the dedicated comments table -->
             <?php foreach ($comments as $comment) : ?>
                 <div class="card mb-2">
                     <div class="card-body py-2 px-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong class="small"><?= htmlspecialchars($comment['changed_by_name'] ?? 'Unknown') ?></strong>
-                            <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['changed_at']) ?></small>
+                            <strong class="small"><?= htmlspecialchars($comment['created_by_name'] ?? 'Unknown') ?></strong>
+                            <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['created_at']) ?></small>
                         </div>
-                        <div class="small"><?= $parsedown->text((string)$comment['new_value']) ?></div>
+                        <div class="small"><?= $parsedown->text((string)$comment['comment']) ?></div>
                     </div>
                 </div>
             <?php endforeach; ?>

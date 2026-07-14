@@ -345,12 +345,12 @@ $completedChanges = $completedChangesStmt->fetchAll();
 
 // Course activity timeline — aggregates change request comments, class notes, and audit entries
 $activityStmt = $db->prepare("
-    SELECT 'comment' AS type, ct.changed_at AS timestamp, ctp.name AS actor,
-           ct.new_value AS detail, cc.changeid AS ref_id, cc.category AS ref_label
-    FROM courses_changes_timeline ct
-    JOIN courses_changes cc ON ct.changeid = cc.changeid
-    LEFT JOIN people ctp ON ctp.id = ct.changed_by_id
-    WHERE cc.courseid = :cid1 AND ct.field = 'comment'
+    SELECT 'comment' AS type, cmt.created_at AS timestamp, ctp.name AS actor,
+           cmt.comment AS detail, cc.changeid AS ref_id, cc.category AS ref_label
+    FROM courses_changes_comments cmt
+    JOIN courses_changes cc ON cmt.changeid = cc.changeid
+    LEFT JOIN people ctp ON ctp.id = cmt.created_by_id
+    WHERE cc.courseid = :cid1
     UNION ALL
     SELECT 'class_note' AS type, cn.id AS timestamp, '' AS actor,
            cn.note AS detail, cn.class_id AS ref_id, 'Class Note' AS ref_label
