@@ -196,6 +196,25 @@ class SitemapServiceTest extends TestCase
         $this->assertSame('unguarded', $r['kind']);
     }
 
+    public function testNoRoutablePageIsUnguarded(): void
+    {
+        // Access is enforced per-file — there is no central route registry — so
+        // "every routable page declares a guard" is a convention held up by
+        // nothing but discipline. settings/sitemap.php surfaces breaches to a
+        // super user who thinks to look; this fails the build instead.
+        //
+        // If this test fails, the named page has no requireAuth() (or known
+        // realm guard) and is reachable by anyone who can reach the host. Add
+        // the guard — do not add the page to an exclusion list.
+        $map = buildAccessSiteMap();
+
+        $this->assertSame(
+            [],
+            $map['unguarded'],
+            "Routable page(s) with no access guard:\n  - " . implode("\n  - ", $map['unguarded'])
+        );
+    }
+
     public function testBuildAccessSiteMapShape(): void
     {
         $map = buildAccessSiteMap();
