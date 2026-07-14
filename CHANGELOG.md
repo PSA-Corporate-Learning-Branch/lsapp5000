@@ -13,7 +13,22 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Retire a partner contact instead of deleting them.** The partner edit page
+  (super users, `/partners/`) now lets you *retire* a contact — keeping the
+  record for history while hiding them from course pages, global search,
+  partner-approval emails, dashboards, and the LearningHUB partner portal
+  (including the check that decides who may manage a partner there, so a retired
+  contact loses portal access). Retired contacts move to a collapsible "Retired
+  contacts" list where they can be restored or permanently removed. Operators:
+  run `php tools/migrate_partner_contacts_retire.php` once. (#68)
+
 ### Fixed
+- **Partner contacts can now be edited in place.** Previously the only way to
+  change an existing contact's name, email, IDIR, title, or role was to delete
+  and re-add them. On the partner edit page each contact is now directly
+  editable with a Save button, and Role is a fixed dropdown (`CLP Admin`,
+  `CLP Committee member`). (#68)
 - **Change-request comments now live in their own table.** Comments were being
   written into the change-request activity timeline as pseudo-events, leaving
   the dedicated `courses_changes_comments` table empty and orphaned. They are

@@ -807,7 +807,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
                     FROM partner_contacts pc
                     LEFT JOIN people p ON p.id = pc.person_id
-                    WHERE pc.partner_id = ?
+                    WHERE pc.partner_id = ? AND pc.retired_at IS NULL
                     ORDER BY pc.name
                 ");
                 $partnerContactStmt->execute([(int)$course['learninghub_partner_id']]);

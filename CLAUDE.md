@@ -279,6 +279,7 @@ Existing service files and their scope:
 | `includes/course_publish_service.php` | Course repo publishing — download/extract GitHub repo zip, deploy to private/public publish dirs, publish/unpublish state |
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
 | `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
+| `includes/partner_service.php` | Partner contact CRUD — add/update/retire/restore/delete with partner-ownership scoping and role normalization |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |
 | `includes/digest_service.php` | Daily notification digest staging and processing |
 | `includes/documentation_service.php` | Documentation hub — GitHub docs sync, FTS, edit/commit |

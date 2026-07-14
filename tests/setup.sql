@@ -429,6 +429,7 @@ CREATE TABLE partner_contacts (
     title TEXT,
     role TEXT,
     added_at TEXT,
+    retired_at TEXT,
     FOREIGN KEY (partner_id) REFERENCES partners(id)
 );
 CREATE INDEX idx_partner_contacts_person_id ON partner_contacts(person_id);
@@ -2118,7 +2119,7 @@ CREATE TRIGGER audit_partner_contacts_ins AFTER INSERT ON partner_contacts BEGIN
     VALUES ('partner_contacts.inserted', 'partner_contacts', CAST(NEW.id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'partner_id', NEW.partner_id, 'idir', NEW.idir, 'person_id', NEW.person_id, 'email', NEW.email,
-            'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at));
+            'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at, 'retired_at', NEW.retired_at));
 END;
 CREATE TRIGGER audit_partner_contacts_upd AFTER UPDATE ON partner_contacts BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2126,16 +2127,16 @@ CREATE TRIGGER audit_partner_contacts_upd AFTER UPDATE ON partner_contacts BEGIN
         audit_actor(), audit_ip(),
         audit_diff(
             json_object('id', OLD.id, 'partner_id', OLD.partner_id, 'idir', OLD.idir, 'person_id', OLD.person_id, 'email', OLD.email,
-                'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at),
+                'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at, 'retired_at', OLD.retired_at),
             json_object('id', NEW.id, 'partner_id', NEW.partner_id, 'idir', NEW.idir, 'person_id', NEW.person_id, 'email', NEW.email,
-                'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at)));
+                'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at, 'retired_at', NEW.retired_at)));
 END;
 CREATE TRIGGER audit_partner_contacts_del AFTER DELETE ON partner_contacts BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('partner_contacts.deleted', 'partner_contacts', CAST(OLD.id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'partner_id', OLD.partner_id, 'idir', OLD.idir, 'person_id', OLD.person_id, 'email', OLD.email,
-            'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at));
+            'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at, 'retired_at', OLD.retired_at));
 END;
 
 -- development_partners
