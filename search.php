@@ -199,7 +199,7 @@ if (strlen($q) >= 2) {
         SELECT pc.name, pc.email, pc.title, pc.role, p.name AS partner_name, p.id AS partner_id
         FROM partner_contacts pc
         JOIN partners p ON pc.partner_id = p.id
-        WHERE pc.name LIKE :q OR pc.email LIKE :q OR pc.title LIKE :q
+        WHERE (pc.name LIKE :q OR pc.email LIKE :q OR pc.title LIKE :q) AND pc.retired_at IS NULL
         ORDER BY pc.name
         LIMIT :lim
     ");

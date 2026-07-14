@@ -274,6 +274,7 @@ function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
                 pt.id AS partner_id, pt.name AS partner_name
          FROM partner_contacts pc
          LEFT JOIN partners pt ON pt.id = pc.partner_id
+         WHERE pc.retired_at IS NULL
          ORDER BY (pc.added_at IS NULL), pc.added_at DESC, pc.id DESC
          LIMIT :limit"
     );

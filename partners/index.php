@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/partner_service.php';
 
 requireAuth();
 
@@ -8,6 +9,17 @@ $base = APP_BASE_PATH;
 $isAdmin = isSuperUser();
 $message = '';
 $messageType = '';
+
+// Renders the partner-contact Role <select> options with $current preselected.
+// Values outside PARTNER_CONTACT_ROLES fall back to "— None —" (dropped on save).
+$roleOptionsHtml = static function (?string $current): string {
+    $html = '<option value="">— None —</option>';
+    foreach (PARTNER_CONTACT_ROLES as $role) {
+        $selected = ((string)$current === $role) ? ' selected' : '';
+        $html .= '<option value="' . htmlspecialchars($role) . '"' . $selected . '>' . htmlspecialchars($role) . '</option>';
+    }
+    return $html;
+};
 
 // Handle POST actions (admin only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
@@ -23,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
         $pStmt->execute([$id]);
         $approvedPartner = $pStmt->fetch();
-        $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND email IS NOT NULL AND email != ''");
+        $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL AND email IS NOT NULL AND email != ''");
         $contactStmt->execute([$id]);
         $contactEmails = array_column($contactStmt->fetchAll(), 'email');
         $authUser = getCurrentUser();
@@ -116,25 +128,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         }
     } elseif ($action === 'add_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
-        $contactName = sanitizeText($_POST['contact_name'] ?? '');
-        $contactEmail = trim($_POST['contact_email'] ?? '');
-        $contactTitle = sanitizeText($_POST['contact_title'] ?? '');
-        $contactRole = sanitizeText($_POST['contact_role'] ?? '');
-        $contactIdir = trim($_POST['contact_idir'] ?? '');
-
-        if (empty($contactName)) {
-            $message = 'Contact name is required.';
-            $messageType = 'danger';
-        } else {
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
-            $stmt->execute([$partnerId, $contactName, $contactEmail, $contactTitle, $contactRole, $contactIdir, $contactIdir]);
+        $result = addPartnerContact($db, $partnerId, [
+            'name' => $_POST['contact_name'] ?? '',
+            'email' => $_POST['contact_email'] ?? '',
+            'title' => $_POST['contact_title'] ?? '',
+            'role' => $_POST['contact_role'] ?? '',
+            'idir' => $_POST['contact_idir'] ?? '',
+        ]);
+        if ($result['type'] === 'success') {
             header("Location: {$base}/partners/?edit=$partnerId&contact_added=1");
             exit;
         }
-    } elseif ($action === 'delete_contact') {
-        $contactId = (int)($_POST['contact_id'] ?? 0);
+        $message = $result['message'];
+        $messageType = $result['type'];
+    } elseif ($action === 'update_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
-        $db->prepare("DELETE FROM partner_contacts WHERE id = ?")->execute([$contactId]);
+        $contactId = (int)($_POST['contact_id'] ?? 0);
+        $result = updatePartnerContact($db, $partnerId, $contactId, [
+            'name' => $_POST['contact_name'] ?? '',
+            'email' => $_POST['contact_email'] ?? '',
+            'title' => $_POST['contact_title'] ?? '',
+            'role' => $_POST['contact_role'] ?? '',
+            'idir' => $_POST['contact_idir'] ?? '',
+        ]);
+        if ($result['type'] === 'success') {
+            header("Location: {$base}/partners/?edit=$partnerId&contact_updated=1");
+            exit;
+        }
+        $message = $result['message'];
+        $messageType = $result['type'];
+    } elseif ($action === 'retire_contact') {
+        $partnerId = (int)($_POST['partner_id'] ?? 0);
+        $contactId = (int)($_POST['contact_id'] ?? 0);
+        retirePartnerContact($db, $partnerId, $contactId);
+        header("Location: {$base}/partners/?edit=$partnerId&contact_retired=1");
+        exit;
+    } elseif ($action === 'restore_contact') {
+        $partnerId = (int)($_POST['partner_id'] ?? 0);
+        $contactId = (int)($_POST['contact_id'] ?? 0);
+        restorePartnerContact($db, $partnerId, $contactId);
+        header("Location: {$base}/partners/?edit=$partnerId&contact_restored=1");
+        exit;
+    } elseif ($action === 'delete_contact') {
+        $partnerId = (int)($_POST['partner_id'] ?? 0);
+        $contactId = (int)($_POST['contact_id'] ?? 0);
+        deletePartnerContact($db, $partnerId, $contactId);
         header("Location: {$base}/partners/?edit=$partnerId&contact_deleted=1");
         exit;
     } elseif ($action === 'approve_course') {
@@ -149,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $courseData = $courseStmt->fetch(PDO::FETCH_ASSOC);
 
             if ($courseData && $courseData['learninghub_partner_id']) {
-                $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND email IS NOT NULL AND email != ''");
+                $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL AND email IS NOT NULL AND email != ''");
                 $contactStmt->execute([$courseData['learninghub_partner_id']]);
                 $contactEmails = array_column($contactStmt->fetchAll(), 'email');
 
@@ -243,6 +281,15 @@ if (isset($_GET['created'])) {
 } elseif (isset($_GET['contact_added'])) {
     $message = 'Contact added.';
     $messageType = 'success';
+} elseif (isset($_GET['contact_updated'])) {
+    $message = 'Contact updated.';
+    $messageType = 'success';
+} elseif (isset($_GET['contact_retired'])) {
+    $message = 'Contact retired.';
+    $messageType = 'success';
+} elseif (isset($_GET['contact_restored'])) {
+    $message = 'Contact restored.';
+    $messageType = 'success';
 } elseif (isset($_GET['contact_deleted'])) {
     $message = 'Contact removed.';
     $messageType = 'success';
@@ -284,7 +331,7 @@ $query = "
     SELECT p.*,
            COUNT(c.course_id) as course_count,
            COUNT(CASE WHEN c.status = 'Active' THEN 1 END) as active_count,
-           (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id) as contact_count
+           (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id AND pc.retired_at IS NULL) as contact_count
     FROM partners p
     LEFT JOIN courses c ON c.learninghub_partner_id = p.id
     $whereClause
@@ -301,7 +348,7 @@ $rejectedPartners = [];
 if ($isAdmin) {
     $pendingStmt = $db->query("
         SELECT p.*,
-               (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id) as contact_count
+               (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id AND pc.retired_at IS NULL) as contact_count
         FROM partners p
         WHERE p.status = 'requested'
         ORDER BY p.id DESC
@@ -310,7 +357,7 @@ if ($isAdmin) {
 
     $rejectedStmt = $db->query("
         SELECT p.*,
-               (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id) as contact_count
+               (SELECT COUNT(*) FROM partner_contacts pc WHERE pc.partner_id = p.id AND pc.retired_at IS NULL) as contact_count
         FROM partners p
         WHERE p.status = 'rejected'
         ORDER BY p.id DESC
@@ -386,7 +433,8 @@ $searchPlaceholder = match ($activeTab) {
 
 // Admin: edit mode
 $editPartner = null;
-$editContacts = [];
+$editContacts = [];         // active contacts (editable)
+$editRetiredContacts = [];  // retired contacts (restorable)
 if ($isAdmin && isset($_GET['edit'])) {
     $editId = (int)$_GET['edit'];
     $stmt = $db->prepare("SELECT * FROM partners WHERE id = ?");
@@ -394,9 +442,11 @@ if ($isAdmin && isset($_GET['edit'])) {
     $editPartner = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($editPartner) {
-        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY name");
+        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY (retired_at IS NOT NULL), name");
         $contactStmt->execute([$editId]);
-        $editContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
+        $allEditContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
+        $editContacts = array_values(array_filter($allEditContacts, static fn (array $c): bool => $c['retired_at'] === null));
+        $editRetiredContacts = array_values(array_filter($allEditContacts, static fn (array $c): bool => $c['retired_at'] !== null));
     }
 }
 
@@ -410,7 +460,7 @@ if ($isAdmin && isset($_GET['view'])) {
     $viewRequest = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($viewRequest) {
-        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY name");
+        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL ORDER BY name");
         $contactStmt->execute([$viewId]);
         $viewContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -770,56 +820,107 @@ include __DIR__ . '/../includes/header.php';
                     <h2 class="h5 mb-0">Contacts for <?= htmlspecialchars($editPartner['name']) ?></h2>
                 </div>
                 <div class="card-body">
+                    <p class="text-body-secondary small mb-3">
+                        Edit a contact's details and <strong>Save</strong>. <strong>Retire</strong> hides a contact
+                        from course pages, search, and partner emails but keeps them for the record (reversible).
+                        <strong>Remove</strong> deletes permanently.
+                    </p>
+
                     <?php if (!empty($editContacts)) : ?>
-                    <div class="table-responsive mb-4">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-dark-subtle">
-                                <tr>
-                                    <th scope="col">Name</th>
-                                    <th scope="col">Email</th>
-                                    <th scope="col">IDIR</th>
-                                    <th scope="col">Title</th>
-                                    <th scope="col">Role</th>
-                                    <th scope="col"><span class="visually-hidden">Actions</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($editContacts as $contact) : ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($contact['name']) ?></td>
-                                    <td>
-                                        <?php if ($contact['email']) : ?>
-                                            <a href="mailto:<?= htmlspecialchars($contact['email']) ?>"><?= htmlspecialchars($contact['email']) ?></a>
-                                        <?php else : ?>
-                                            <span class="text-body-secondary">-</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><?= htmlspecialchars($contact['idir'] ?? '') ?></td>
-                                    <td><?= htmlspecialchars($contact['title'] ?? '') ?></td>
-                                    <td><?= htmlspecialchars($contact['role'] ?? '') ?></td>
-                                    <td>
-                                        <form method="post" class="d-inline">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="delete_contact">
-                                            <input type="hidden" name="contact_id" value="<?= $contact['id'] ?>">
-                                            <input type="hidden" name="partner_id" value="<?= $editPartner['id'] ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
+                        <?php foreach ($editContacts as $contact) :
+                            $cid = (int)$contact['id']; ?>
+                        <form method="post" class="border rounded p-3 mb-3 bg-body">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="contact_id" value="<?= $cid ?>">
+                            <input type="hidden" name="partner_id" value="<?= (int)$editPartner['id'] ?>">
+                            <div class="row g-2">
+                                <div class="col-md-3">
+                                    <label for="name_<?= $cid ?>" class="form-label small mb-1">Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control form-control-sm" id="name_<?= $cid ?>" name="contact_name" value="<?= htmlspecialchars($contact['name'] ?? '') ?>" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="email_<?= $cid ?>" class="form-label small mb-1">Email</label>
+                                    <input type="email" class="form-control form-control-sm" id="email_<?= $cid ?>" name="contact_email" value="<?= htmlspecialchars($contact['email'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="idir_<?= $cid ?>" class="form-label small mb-1">IDIR</label>
+                                    <input type="text" class="form-control form-control-sm" id="idir_<?= $cid ?>" name="contact_idir" value="<?= htmlspecialchars($contact['idir'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="title_<?= $cid ?>" class="form-label small mb-1">Title</label>
+                                    <input type="text" class="form-control form-control-sm" id="title_<?= $cid ?>" name="contact_title" value="<?= htmlspecialchars($contact['title'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="role_<?= $cid ?>" class="form-label small mb-1">Role</label>
+                                    <select class="form-select form-select-sm" id="role_<?= $cid ?>" name="contact_role">
+                                        <?= $roleOptionsHtml($contact['role'] ?? '') ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 mt-2">
+                                <button type="submit" name="action" value="update_contact" class="btn btn-sm btn-primary">Save</button>
+                                <button type="submit" name="action" value="retire_contact" class="btn btn-sm btn-outline-secondary">Retire</button>
+                                <button type="submit" name="action" value="delete_contact" class="btn btn-sm btn-outline-danger ms-auto" onclick="return confirm('Permanently remove this contact? This cannot be undone — use Retire to hide them reversibly.')">Remove</button>
+                            </div>
+                        </form>
+                        <?php endforeach; ?>
                     <?php else : ?>
-                        <p class="text-body-secondary mb-4">No contacts for this partner.</p>
+                        <p class="text-body-secondary mb-4">No active contacts for this partner.</p>
+                    <?php endif; ?>
+
+                    <?php if (!empty($editRetiredContacts)) : ?>
+                    <details class="mb-4">
+                        <summary class="text-body-secondary">Retired contacts (<?= count($editRetiredContacts) ?>)</summary>
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead class="table-dark-subtle">
+                                    <tr>
+                                        <th scope="col">Name</th>
+                                        <th scope="col">Email</th>
+                                        <th scope="col">IDIR</th>
+                                        <th scope="col">Title</th>
+                                        <th scope="col">Role</th>
+                                        <th scope="col">Retired</th>
+                                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($editRetiredContacts as $contact) : ?>
+                                    <tr class="text-body-secondary">
+                                        <td><?= htmlspecialchars($contact['name']) ?></td>
+                                        <td>
+                                            <?php if ($contact['email']) : ?>
+                                                <a href="mailto:<?= htmlspecialchars($contact['email']) ?>"><?= htmlspecialchars($contact['email']) ?></a>
+                                            <?php else : ?>
+                                                <span class="text-body-secondary">-</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td><?= htmlspecialchars($contact['idir'] ?? '') ?></td>
+                                        <td><?= htmlspecialchars($contact['title'] ?? '') ?></td>
+                                        <td><?= htmlspecialchars($contact['role'] ?? '') ?></td>
+                                        <td><?= htmlspecialchars($contact['retired_at'] ?? '') ?></td>
+                                        <td class="text-nowrap">
+                                            <form method="post" class="d-inline">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="contact_id" value="<?= (int)$contact['id'] ?>">
+                                                <input type="hidden" name="partner_id" value="<?= (int)$editPartner['id'] ?>">
+                                                <button type="submit" name="action" value="restore_contact" class="btn btn-sm btn-outline-success">Restore</button>
+                                                <button type="submit" name="action" value="delete_contact" class="btn btn-sm btn-outline-danger" onclick="return confirm('Permanently remove this contact? This cannot be undone.')">Remove</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
                     <?php endif; ?>
 
                     <h3 class="h6 mb-3">Add Contact</h3>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="add_contact">
-                        <input type="hidden" name="partner_id" value="<?= $editPartner['id'] ?>">
+                        <input type="hidden" name="partner_id" value="<?= (int)$editPartner['id'] ?>">
 
                         <div class="row">
                             <div class="col-md-4 mb-3">
@@ -842,7 +943,9 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label for="contact_role" class="form-label">Role</label>
-                                <input type="text" class="form-control" id="contact_role" name="contact_role">
+                                <select class="form-select" id="contact_role" name="contact_role">
+                                    <?= $roleOptionsHtml('') ?>
+                                </select>
                             </div>
                             <div class="col-md-4 mb-3 d-flex align-items-end">
                                 <button type="submit" class="btn btn-outline-primary w-100">Add Contact</button>
