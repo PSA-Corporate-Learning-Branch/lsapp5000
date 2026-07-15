@@ -27,16 +27,9 @@ $now = new DateTimeImmutable();
 
 echo "Scheduler run — " . $now->format('Y-m-d H:i:s') . ($dryRun ? ' [DRY RUN]' : '') . "\n";
 
-// Ensure lock directory exists
-if (!is_dir($lockDir) && !mkdir($lockDir, 0777, true) && !is_dir($lockDir)) {
-    echo "ERROR: Cannot create lock directory: $lockDir\n";
-    exit(1);
-}
-
 // Global scheduler lock — prevent overlapping runs
-$globalLockFile = $lockDir . 'scheduler.lock';
-$globalLock = fopen($globalLockFile, 'c');
-if (!$globalLock || !flock($globalLock, LOCK_EX | LOCK_NB)) {
+$globalLock = acquireScheduledTaskLock($lockDir, 'scheduler');
+if ($globalLock === false) {
     echo "Scheduler already running, skipping.\n";
     exit(0);
 }
@@ -109,10 +102,10 @@ foreach ($tasks as $task) {
         continue;
     }
 
-    // Per-task lock — prevent concurrent execution of the same task
-    $taskLockFile = $lockDir . $key . '.lock';
-    $taskLock = fopen($taskLockFile, 'c');
-    if (!$taskLock || !flock($taskLock, LOCK_EX | LOCK_NB)) {
+    // Per-task lock — prevent concurrent execution of the same task,
+    // including against a "Run Now" launched from the admin UI.
+    $taskLock = acquireScheduledTaskLock($lockDir, $key);
+    if ($taskLock === false) {
         echo "  SKIP (locked): {$task['label']}\n";
         $skipped++;
         continue;
@@ -132,8 +125,7 @@ foreach ($tasks as $task) {
     $process = proc_open($taskDefinition['command'], $descriptors, $pipes, $projectRoot, null, ['bypass_shell' => true]);
     if (!is_resource($process)) {
         echo "FAILED (could not start process)\n";
-        flock($taskLock, LOCK_UN);
-        fclose($taskLock);
+        releaseScheduledTaskLock($taskLock);
         continue;
     }
 
@@ -180,8 +172,7 @@ foreach ($tasks as $task) {
     $ran++;
 
     // Release task lock
-    flock($taskLock, LOCK_UN);
-    fclose($taskLock);
+    releaseScheduledTaskLock($taskLock);
 }
 
 if ($dryRun) {
@@ -191,5 +182,4 @@ if ($dryRun) {
 }
 
 // Release global lock
-flock($globalLock, LOCK_UN);
-fclose($globalLock);
+releaseScheduledTaskLock($globalLock);

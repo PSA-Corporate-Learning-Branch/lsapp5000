@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'requestor_name' => (string)($authUser['name'] ?? $userIdir),
                     'course_name' => (string)$course['course_name'],
                     'course_id' => $courseId,
-                    'course_url' => $base . '/course.php?id=' . urlencode($courseId),
+                    'course_url' => absoluteUrl($base . '/course.php?id=' . urlencode($courseId)),
                     'request_count' => (string)$result['count'],
                     'request_summary' => buildBulkRequestEmailHtmlTable($result['created']),
                     'request_list' => buildBulkRequestEmailTextList($result['created']),

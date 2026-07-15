@@ -866,7 +866,7 @@ function notifyCourseRepoConversion(PDO $db, array $job, array $result): void
         'course_id' => $courseId,
         'repo_name' => (string)($job['repo_name'] ?? ''),
         'repo_url' => (string)($result['repo_url'] ?? ($job['repo_url'] ?? '')),
-        'course_url' => APP_BASE_PATH . '/course.php?id=' . urlencode($courseId),
+        'course_url' => absoluteUrl(APP_BASE_PATH . '/course.php?id=' . urlencode($courseId)),
         'submitter_email' => $email,
         'error_message' => $ok ? '' : (string)($result['message'] ?? ''),
     ];

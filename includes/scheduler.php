@@ -256,10 +256,57 @@ function launchTrustedScheduledTaskInBackground(string $taskKey): void
 }
 
 /**
+ * Take the exclusive per-task lock, or return false if another process holds it.
+ *
+ * This is the only thing preventing two copies of the same task from running at
+ * once — the scheduler tick and the admin "Run Now" button both reach the same
+ * task, and neither coordinates with the other except through this lock. Callers
+ * MUST hold the returned handle for the whole lifetime of the task and release
+ * it afterwards; the OS drops it if the process dies, so it cannot go stale.
+ *
+ * @return resource|false Lock handle to hold, or false if the task is running.
+ */
+function acquireScheduledTaskLock(string $lockDir, string $key)
+{
+    if (!is_dir($lockDir) && !mkdir($lockDir, 0777, true) && !is_dir($lockDir)) {
+        return false;
+    }
+
+    $handle = fopen(rtrim($lockDir, '/\\') . DIRECTORY_SEPARATOR . $key . '.lock', 'c');
+    if (!$handle) {
+        return false;
+    }
+
+    if (!flock($handle, LOCK_EX | LOCK_NB)) {
+        fclose($handle);
+        return false;
+    }
+
+    return $handle;
+}
+
+/**
+ * Release a lock taken by acquireScheduledTaskLock().
+ *
+ * @param resource $handle
+ */
+function releaseScheduledTaskLock($handle): void
+{
+    flock($handle, LOCK_UN);
+    fclose($handle);
+}
+
+/**
  * Check if a 5-field cron expression is due at a given time.
  *
- * Supports: * (any), N (exact), and * /N (step) syntax.
+ * Supports: * (any), N (exact), * /N (step), N-M (range), N-M/S (stepped
+ * range), and comma-separated lists of any of those.
  * Fields: minute hour day-of-month month day-of-week (0=Sunday)
+ *
+ * The grammar accepted here and the grammar accepted by validateCronSchedule()
+ * must stay identical — see cronPartSyntaxValid(). If the validator admits
+ * something this cannot read, the schedule is saved, described to the admin in
+ * the UI, and then silently fires on the wrong days.
  */
 function isDue(string $schedule, \DateTimeImmutable $now): bool
 {
@@ -287,6 +334,9 @@ function isDue(string $schedule, \DateTimeImmutable $now): bool
 
 /**
  * Check if a single cron field matches a value.
+ *
+ * A field is a comma-separated list of parts; the field matches if any part
+ * does. Kept in lockstep with cronPartSyntaxValid().
  */
 function fieldMatches(string $field, int $value): bool
 {
@@ -294,14 +344,83 @@ function fieldMatches(string $field, int $value): bool
         return true;
     }
 
-    // Step: */N
-    if (str_starts_with($field, '*/')) {
-        $step = (int)substr($field, 2);
-        return $step > 0 && ($value % $step) === 0;
+    foreach (explode(',', $field) as $part) {
+        if (cronPartMatches(trim($part), $value)) {
+            return true;
+        }
     }
 
-    // Exact value
-    return (int)$field === $value;
+    return false;
+}
+
+/**
+ * Match one comma-free cron part: *, N, * /S, N-M, or N-M/S.
+ */
+function cronPartMatches(string $part, int $value): bool
+{
+    $step = 1;
+    if (str_contains($part, '/')) {
+        [$part, $stepRaw] = explode('/', $part, 2);
+        $step = (int)$stepRaw;
+        if ($step < 1) {
+            return false;
+        }
+    }
+
+    if ($part === '*') {
+        return ($value % $step) === 0;
+    }
+
+    if (str_contains($part, '-')) {
+        [$lo, $hi] = explode('-', $part, 2);
+        $lo = (int)$lo;
+        $hi = (int)$hi;
+        if ($lo > $hi) {
+            return false;
+        }
+        return $value >= $lo && $value <= $hi && (($value - $lo) % $step) === 0;
+    }
+
+    // A bare number carries no step — 'N/S' is rejected by the validator
+    // rather than guessed at, since its meaning depends on the field's max.
+    return (int)$part === $value;
+}
+
+/**
+ * Is one comma-free cron part syntax the matcher can actually read?
+ *
+ * This is the contract between validateCronSchedule() and fieldMatches().
+ * Anything returning false here must be rejected at save time.
+ */
+function cronPartSyntaxValid(string $part): bool
+{
+    if ($part === '') {
+        return false;
+    }
+
+    $hasStep = false;
+    if (str_contains($part, '/')) {
+        [$part, $stepRaw] = explode('/', $part, 2);
+        if (!ctype_digit($stepRaw) || (int)$stepRaw < 1) {
+            return false;
+        }
+        $hasStep = true;
+    }
+
+    if ($part === '*') {
+        return true;
+    }
+
+    if (str_contains($part, '-')) {
+        [$lo, $hi] = explode('-', $part, 2);
+        if (!ctype_digit($lo) || !ctype_digit($hi)) {
+            return false;
+        }
+        return (int)$lo <= (int)$hi;
+    }
+
+    // Bare number: valid alone, but 'N/S' has no meaning the matcher can read.
+    return ctype_digit($part) && !$hasStep;
 }
 
 /**
@@ -493,6 +612,17 @@ function validateCronSchedule(string $schedule): ?string
 
     if (!preg_match('/^[0-9*\/,\- ]+$/', $schedule)) {
         return 'Cron expression contains invalid characters.';
+    }
+
+    // Reject anything fieldMatches() cannot read. A character-class check alone
+    // used to admit '9/2' and '5-1', which were then silently misread.
+    $names = ['minute', 'hour', 'day-of-month', 'month', 'day-of-week'];
+    foreach ($fields as $i => $field) {
+        foreach (explode(',', $field) as $part) {
+            if (!cronPartSyntaxValid(trim($part))) {
+                return sprintf('Invalid %s field: "%s".', $names[$i], $field);
+            }
+        }
     }
 
     return null;

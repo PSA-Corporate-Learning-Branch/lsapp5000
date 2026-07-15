@@ -13,6 +13,44 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Retire a partner contact instead of deleting them.** The partner edit page
+  (super users, `/partners/`) now lets you *retire* a contact — keeping the
+  record for history while hiding them from course pages, global search,
+  partner-approval emails, dashboards, and the LearningHUB partner portal
+  (including the check that decides who may manage a partner there, so a retired
+  contact loses portal access). Retired contacts move to a collapsible "Retired
+  contacts" list where they can be restored or permanently removed. Operators:
+  run `php tools/migrate_partner_contacts_retire.php` once. (#68)
+
+### Fixed
+- **`APP_PUBLIC_URL` tolerates the app path.** Setting `APP_PUBLIC_URL` to
+  `https://host/lsapp5000` (instead of just `https://host`) used to double the
+  base path in links (`…/lsapp5000/lsapp5000/…`). The origin is now derived with
+  `parse_url()`, so only scheme+host(+port) is used and any path is ignored —
+  the misconfiguration is harmless. The iCal feed link builder was routed through
+  the same helper. (#248)
+- **Links in notification emails now work.** Email links were root-relative
+  (e.g. `/lsapp/course-changes/view.php?id=…`) with no `https://<host>`, so they
+  were dead when clicked from a mail client. Outbound email/notification links
+  are now built as absolute URLs via a new `absoluteUrl()` helper. Operators must
+  set `APP_PUBLIC_URL` (scheme + host, e.g. `https://gww.bcpublicservice.gov.bc.ca`)
+  in `config.local.php` — it's a `define()`, not an env var. (#246)
+- **Partner contacts can now be edited in place.** Previously the only way to
+  change an existing contact's name, email, IDIR, title, or role was to delete
+  and re-add them. On the partner edit page each contact is now directly
+  editable with a Save button, and Role is a fixed dropdown (`CLP Admin`,
+  `CLP Committee member`). (#68)
+- **Change-request comments now live in their own table.** Comments were being
+  written into the change-request activity timeline as pseudo-events, leaving
+  the dedicated `courses_changes_comments` table empty and orphaned. They are
+  now stored as first-class records (a single source of truth) and still appear
+  in the change-request comments sidebar and the course activity feed exactly as
+  before — this unblocks planned comment features (editing, replies, resolve,
+  reactions, @-mentions). Operators: run
+  `php tools/migrate_change_comments_to_table.php` once to move existing comments
+  out of the timeline. (#243)
+
 ### Changed
 - **The Change Requests list no longer sends you to the wrong place.** The
   course name in each row used to be a link to the course page — while the

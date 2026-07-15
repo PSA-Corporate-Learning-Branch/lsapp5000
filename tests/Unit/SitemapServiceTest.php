@@ -196,6 +196,93 @@ class SitemapServiceTest extends TestCase
         $this->assertSame('unguarded', $r['kind']);
     }
 
+    // ── Path separators ────────────────────────────────────
+    //
+    // Production is Windows/IIS, where the directory walk yields backslash
+    // paths. Every path rule here matched '/' only, so on prod $firstSeg was
+    // the whole path instead of the first segment and the includes/ fragment
+    // rule never fired — the site map reported four false "no guard found"
+    // pages that classify correctly on any POSIX box. CI runs on Linux, so the
+    // suite was green while the page it guards was wrong on the only platform
+    // that serves users.
+
+    /**
+     * @dataProvider windowsPathProvider
+     */
+    public function testClassifiesWindowsPathsIdenticallyToPosix(string $posix, string $windows, string $expected): void
+    {
+        // The source MUST bootstrap. Rule 14 already lets a non-bootstrapping
+        // file through as a fragment on any path, so a bare "<?php // partial"
+        // passes even while the path rules are broken — which is how a test
+        // here could look green while production listed these very files as
+        // unguarded. Every real file below requires config.php.
+        $src = "<?php\nrequire_once __DIR__ . '/../../includes/config.php';\nfunction helper() { return 1; }";
+        $this->assertSame($expected, sitemapClassify($posix, $src)['kind'], "POSIX path: $posix");
+        $this->assertSame($expected, sitemapClassify($windows, $src)['kind'], "Windows path: $windows");
+    }
+
+    /**
+     * @return array<string, array{0:string, 1:string, 2:string}>
+     */
+    public static function windowsPathProvider(): array
+    {
+        return [
+            // The four production actually reported on 2026-07-15.
+            'learninghub auth include' => [
+                'learninghub/includes/auth.php', 'learninghub\\includes\\auth.php', 'fragment',
+            ],
+            'newsletters reconfirmation include' => [
+                'newsletters/includes/reconfirmation.php', 'newsletters\\includes\\reconfirmation.php', 'fragment',
+            ],
+            'queries helpers include' => [
+                'queries/includes/query_helpers.php', 'queries\\includes\\query_helpers.php', 'fragment',
+            ],
+            'nested include' => [
+                'content-inventory/includes/sidebar_nav.php', 'content-inventory\\includes\\sidebar_nav.php', 'fragment',
+            ],
+        ];
+    }
+
+    public function testFirstSegmentRealmRulesSurviveWindowsPaths(): void
+    {
+        // $firstSeg drives the realm rules. strtok($path, '/') on a backslash
+        // path returns the ENTIRE path, so learninghub/openaccess/ical never
+        // matched their realm and fell through to whatever came next.
+        $hub = "<?php require 'includes/auth.php'; \$idir = hubGetAuthenticatedIdir(); hubGetUserPartners();";
+        $this->assertSame('partner', sitemapClassify('learninghub/partners/dashboard.php', $hub)['kind']);
+        $this->assertSame('partner', sitemapClassify('learninghub\\partners\\dashboard.php', $hub)['kind']);
+
+        $this->assertSame('public', sitemapClassify('openaccess/fro-101.php', "<?php // code-gated")['kind']);
+        $this->assertSame('public', sitemapClassify('openaccess\\fro-101.php', "<?php // code-gated")['kind']);
+    }
+
+    public function testMixedSeparatorsAreNormalised(): void
+    {
+        // glob() on Windows can return the pattern's separator for the parent
+        // and the OS separator beneath it, so mixed paths are reachable.
+        $r = sitemapClassify('learninghub/includes\\auth.php', "<?php // partial");
+        $this->assertSame('fragment', $r['kind']);
+    }
+
+    public function testNoRoutablePageIsUnguarded(): void
+    {
+        // Access is enforced per-file — there is no central route registry — so
+        // "every routable page declares a guard" is a convention held up by
+        // nothing but discipline. settings/sitemap.php surfaces breaches to a
+        // super user who thinks to look; this fails the build instead.
+        //
+        // If this test fails, the named page has no requireAuth() (or known
+        // realm guard) and is reachable by anyone who can reach the host. Add
+        // the guard — do not add the page to an exclusion list.
+        $map = buildAccessSiteMap();
+
+        $this->assertSame(
+            [],
+            $map['unguarded'],
+            "Routable page(s) with no access guard:\n  - " . implode("\n  - ", $map['unguarded'])
+        );
+    }
+
     public function testBuildAccessSiteMapShape(): void
     {
         $map = buildAccessSiteMap();

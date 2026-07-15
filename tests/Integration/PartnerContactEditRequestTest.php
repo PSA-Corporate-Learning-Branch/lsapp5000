@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Tests\Integration;
+
+use App\Tests\TestCase;
+use PDO;
+
+/**
+ * Drives partners/index.php end-to-end for issue #68: editing an existing
+ * partner contact in place, and retiring / restoring one.
+ */
+class PartnerContactEditRequestTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->loadFixture('basic_data.sql');
+        // The partner admin actions require a super user (role_level 2).
+        $this->db->exec("UPDATE people SET role_level = 2, Super = '1' WHERE IDIR = 'TEST001'");
+        $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (60, 'Edit Partner', 'edit-partner', 'active')");
+        $this->db->exec(
+            "INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at)
+             VALUES (60, 'Original Name', 'orig@example.com', 'Coordinator', '', 'TEST002', 2, datetime('now','localtime'))"
+        );
+    }
+
+    private function contactId(): int
+    {
+        return (int)$this->db->query("SELECT id FROM partner_contacts WHERE partner_id = 60 LIMIT 1")->fetchColumn();
+    }
+
+    private function post(array $post): array
+    {
+        return $this->requestPage(
+            'partners/index.php',
+            [],
+            array_merge(['csrf_token' => 'tok'], $post),
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'tok']
+        );
+    }
+
+    public function testEditFormRendersInlineFieldsAndRoleSelect(): void
+    {
+        $response = $this->requestPage('partners/index.php', ['edit' => 60], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+        $this->assertPageRenders($response);
+        $html = $response['body'];
+
+        $this->assertStringContainsString('value="update_contact"', $html, 'Inline Save button must be present');
+        $this->assertStringContainsString('value="retire_contact"', $html, 'Retire button must be present');
+        $this->assertStringContainsString('CLP Admin', $html, 'Role dropdown option must be present');
+        $this->assertStringContainsString('CLP Committee member', $html, 'Role dropdown option must be present');
+        $this->assertStringContainsString('value="Original Name"', $html, 'Existing name must be pre-filled into the editable field');
+        $this->assertStringNotContainsString('>Filters<', $html, 'The list filter sidebar must not appear in the single-partner edit view');
+    }
+
+    public function testListViewKeepsFilterSidebar(): void
+    {
+        $response = $this->requestPage('partners/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('>Filters<', $response['body'], 'The list view keeps the filter sidebar');
+    }
+
+    public function testUpdateContactPersists(): void
+    {
+        $cid = $this->contactId();
+        $this->post([
+            'action' => 'update_contact',
+            'partner_id' => '60',
+            'contact_id' => (string)$cid,
+            'contact_name' => 'Updated Name',
+            'contact_email' => 'updated@example.com',
+            'contact_title' => 'Manager',
+            'contact_role' => 'CLP Admin',
+            'contact_idir' => 'TEST003',
+        ]);
+
+        $row = $this->db->query("SELECT * FROM partner_contacts WHERE id = $cid")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('Updated Name', $row['name']);
+        $this->assertSame('updated@example.com', $row['email']);
+        $this->assertSame('Manager', $row['title']);
+        $this->assertSame('CLP Admin', $row['role']);
+        $this->assertSame('TEST003', $row['idir']);
+        $this->assertSame(3, (int)$row['person_id'], 'person_id must be recomputed from the new IDIR');
+    }
+
+    public function testUpdateContactDropsNonCanonicalRole(): void
+    {
+        $cid = $this->contactId();
+        $this->post([
+            'action' => 'update_contact',
+            'partner_id' => '60',
+            'contact_id' => (string)$cid,
+            'contact_name' => 'Original Name',
+            'contact_role' => 'Some Made Up Role',
+        ]);
+        $this->assertSame('', $this->db->query("SELECT role FROM partner_contacts WHERE id = $cid")->fetchColumn());
+    }
+
+    public function testRetireHidesContactThenRestoreBringsItBack(): void
+    {
+        $cid = $this->contactId();
+
+        $this->post(['action' => 'retire_contact', 'partner_id' => '60', 'contact_id' => (string)$cid]);
+        $this->assertNotNull(
+            $this->db->query("SELECT retired_at FROM partner_contacts WHERE id = $cid")->fetchColumn(),
+            'Retire must set retired_at'
+        );
+        // A retired contact must drop out of the active-listing query used across the app.
+        $activeCount = (int)$this->db->query(
+            "SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 60 AND retired_at IS NULL"
+        )->fetchColumn();
+        $this->assertSame(0, $activeCount, 'Retired contact must not appear in active listings');
+
+        $this->post(['action' => 'restore_contact', 'partner_id' => '60', 'contact_id' => (string)$cid]);
+        $this->assertNull(
+            $this->db->query("SELECT retired_at FROM partner_contacts WHERE id = $cid")->fetchColumn(),
+            'Restore must clear retired_at'
+        );
+    }
+
+    public function testInvalidCsrfBlocksContactUpdate(): void
+    {
+        $cid = $this->contactId();
+        $response = $this->requestPage(
+            'partners/index.php',
+            [],
+            [
+                'csrf_token' => 'wrong',
+                'action' => 'update_contact',
+                'partner_id' => '60',
+                'contact_id' => (string)$cid,
+                'contact_name' => 'Should Not Persist',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'tok']
+        );
+
+        $this->assertSame(403, $response['status']);
+        $this->assertSame('Original Name', $this->db->query("SELECT name FROM partner_contacts WHERE id = $cid")->fetchColumn());
+    }
+}

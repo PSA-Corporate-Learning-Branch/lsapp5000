@@ -77,6 +77,17 @@ Contact access requests show the requester's name, IDIR, email, title, the targe
 
 The admin create form (`/partners/?create`) shows a warning recommending that partners fill out the self-service form instead. If creating manually, a **Primary Contact** section allows adding the first contact in a single step.
 
+### Managing Contacts
+
+On the partner edit page (`/partners/?edit=<id>`, super users) each active contact is shown as an inline, directly-editable row:
+
+- **Edit** — change the Name, Email, IDIR, Title, or Role and click **Save**. IDIR is re-resolved to a `people` record on save (so internal staff contacts stay linked). Role is a fixed dropdown — **CLP Admin** or **CLP Committee member**, or *— None —*; any other legacy value shows as *— None —* and is cleared when the row is saved.
+- **Retire** — soft-removes a contact: they drop out of course pages, `partner_view.php`, global search, partner-approval email recipients, the dashboards, and the LearningHUB partner portal (a retired contact can no longer manage the partner there), but the record is kept. Retired contacts collapse into a **Retired contacts** list.
+- **Restore** — brings a retired contact back to active from the Retired contacts list.
+- **Remove** — permanently deletes the contact (irreversible). Prefer **Retire** for anyone who may return.
+
+All of these are handled by `includes/partner_service.php` and audited via the `partner_contacts` triggers.
+
 ### Partner View Page
 
 `/partner_view.php?id=<id>` displays:

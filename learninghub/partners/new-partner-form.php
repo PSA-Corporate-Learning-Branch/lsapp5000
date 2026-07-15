@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'contact_name' => $contactName,
                 'contact_email' => $contactEmail,
                 'submitter_email' => $contactEmail,
-                'admin_url' => APP_BASE_PATH . '/partners/?view=' . $newPartnerId,
+                'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?view=' . $newPartnerId),
             ]);
 
             $submissions[] = $now;
@@ -119,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
     require_once hubIncludesDir() . '/db_connection.php';
 
     // Fast: check partner_contacts
-    $prefillStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE LOWER(idir) = LOWER(?) LIMIT 1");
+    $prefillStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE LOWER(idir) = LOWER(?) AND retired_at IS NULL LIMIT 1");
     $prefillStmt->execute([$currentUser]);
     $existing = $prefillStmt->fetch(PDO::FETCH_ASSOC);
 

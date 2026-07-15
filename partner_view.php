@@ -32,7 +32,7 @@ $contactStmt = $db->prepare("
     SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
     FROM partner_contacts pc
     LEFT JOIN people p ON p.id = pc.person_id
-    WHERE pc.partner_id = ?
+    WHERE pc.partner_id = ? AND pc.retired_at IS NULL
     ORDER BY pc.name
 ");
 $contactStmt->execute([$partner_id]);

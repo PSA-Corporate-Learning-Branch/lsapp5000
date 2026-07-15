@@ -38,7 +38,9 @@ CREATE TABLE people (
     github_last_synced TEXT,
     last_accessed_at TEXT,
     contractor_org TEXT,
-    role_level INTEGER DEFAULT 0,
+    -- Authorization tier: 0=user, 1=admin, 2=super. -1 is getUserRoleLevel()'s
+    -- "not authenticated" sentinel and is never stored.
+    role_level INTEGER NOT NULL DEFAULT 0 CHECK(role_level IN (0, 1, 2)),
     flex_schedule TEXT,
     email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest')),
     annual_vacation_days INTEGER NOT NULL DEFAULT 20,
@@ -405,6 +407,15 @@ CREATE TABLE courses_people (
     FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_people_active ON courses_people(course_id, role) WHERE ended_at IS NULL;
+-- One active assignment per (course, person, role). `date` is in the PRIMARY
+-- KEY, so re-adding someone already on a team inserts a second row instead of
+-- conflicting, and course.php reads the team with no DISTINCT — the duplicate
+-- renders twice. Partial on ended_at IS NULL so a retired row leaves the index:
+-- steward -> retire -> return years later keeps every stint. role is in the key
+-- because one person can hold several roles on a course; person_id is in the key
+-- because several people can share a role. (Do NOT make the index above unique —
+-- that one is (course_id, role) and would cap each role at one person.)
+CREATE UNIQUE INDEX idx_courses_people_one_active ON courses_people(course_id, person_id, role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
 
 -- Classes People junction (mirrors courses_people; role values: 'Facilitator', etc.)
@@ -418,6 +429,8 @@ CREATE TABLE classes_people (
     FOREIGN KEY (class_id) REFERENCES classes(class_id)
 );
 CREATE INDEX idx_classes_people_active ON classes_people(class_id, role) WHERE ended_at IS NULL;
+-- Twin of idx_courses_people_one_active; see the note there.
+CREATE UNIQUE INDEX idx_classes_people_one_active ON classes_people(class_id, person_id, role) WHERE ended_at IS NULL;
 CREATE INDEX idx_classes_people_person_id ON classes_people(person_id);
 CREATE INDEX idx_classes_people_classid ON classes_people(class_id);
 
@@ -429,7 +442,13 @@ CREATE TABLE partners (
     description TEXT,
     link TEXT,
     employee_facing_contact TEXT,
-    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive'))
+    -- Lifecycle: requested -> active | rejected, and active <-> inactive.
+    -- All four are written by the app and offered in the admin edit dropdown
+    -- (partners/index.php). The CHECK once listed only active/inactive — those
+    -- were the only values present in the data when it was written — which made
+    -- every new partner request fail at the INSERT. Enumerate this from the
+    -- code that writes it, never from a snapshot of rows.
+    status TEXT DEFAULT 'active' CHECK(status IN ('requested', 'active', 'inactive', 'rejected'))
 );
 
 -- Partner Aliases table — maps ELM Keyword Type 1039 codes (and other
@@ -461,6 +480,7 @@ CREATE TABLE partner_contacts (
     title TEXT,
     role TEXT,
     added_at TEXT,
+    retired_at TEXT,
     FOREIGN KEY (partner_id) REFERENCES partners(id)
 );
 CREATE INDEX idx_partner_contacts_person_id ON partner_contacts(person_id);
@@ -2529,7 +2549,7 @@ CREATE TRIGGER audit_partner_contacts_ins AFTER INSERT ON partner_contacts BEGIN
     VALUES ('partner_contacts.inserted', 'partner_contacts', CAST(NEW.id AS TEXT), 'insert',
         audit_actor(), audit_ip(),
         json_object('id', NEW.id, 'partner_id', NEW.partner_id, 'idir', NEW.idir, 'person_id', NEW.person_id, 'email', NEW.email,
-            'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at));
+            'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at, 'retired_at', NEW.retired_at));
 END;
 CREATE TRIGGER audit_partner_contacts_upd AFTER UPDATE ON partner_contacts BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2537,16 +2557,16 @@ CREATE TRIGGER audit_partner_contacts_upd AFTER UPDATE ON partner_contacts BEGIN
         audit_actor(), audit_ip(),
         audit_diff(
             json_object('id', OLD.id, 'partner_id', OLD.partner_id, 'idir', OLD.idir, 'person_id', OLD.person_id, 'email', OLD.email,
-                'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at),
+                'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at, 'retired_at', OLD.retired_at),
             json_object('id', NEW.id, 'partner_id', NEW.partner_id, 'idir', NEW.idir, 'person_id', NEW.person_id, 'email', NEW.email,
-                'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at)));
+                'name', NEW.name, 'title', NEW.title, 'role', NEW.role, 'added_at', NEW.added_at, 'retired_at', NEW.retired_at)));
 END;
 CREATE TRIGGER audit_partner_contacts_del AFTER DELETE ON partner_contacts BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('partner_contacts.deleted', 'partner_contacts', CAST(OLD.id AS TEXT), 'delete',
         audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'partner_id', OLD.partner_id, 'idir', OLD.idir, 'person_id', OLD.person_id, 'email', OLD.email,
-            'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at));
+            'name', OLD.name, 'title', OLD.title, 'role', OLD.role, 'added_at', OLD.added_at, 'retired_at', OLD.retired_at));
 END;
 
 -- development_partners

@@ -367,11 +367,33 @@ class NotificationDigestTest extends TestCase
         $this->assertSame(0, $queueCount);
     }
 
-    public function testProcessDailyDigestsIgnoresItemsForOtherDates(): void
+    public function testProcessDailyDigestsSendsItemsLeftOverFromAnEarlierDay(): void
     {
+        // This test used to assert the opposite ("ignores items for other
+        // dates"), which conflated two different cases and pinned a bug in
+        // place. An item is stamped with the date it was staged, but the
+        // processor only runs at one configured minute per day — so everything
+        // staged after that minute already belongs to a date whose run has
+        // been and gone. Ignoring earlier dates did not defer those
+        // notifications, it dropped them: a staged item has already been
+        // withheld from instant delivery, and nothing else ever sends it.
+        // The build spec (daily-email-digest-build-spec-2026-04-23.md) does not
+        // contemplate the late-staging window at all.
         $yesterday = date('Y-m-d', strtotime('-1 day'));
         $today = date('Y-m-d');
         $this->stageItem('TEST001', 'test1@example.com', 'course-change-comment', 'course.change.comment', 'Yesterday item', $yesterday);
+
+        $stats = processDailyDigests($this->db, $today);
+        $this->assertSame(1, $stats['sent']);
+    }
+
+    public function testProcessDailyDigestsIgnoresItemsForFutureDates(): void
+    {
+        // The half of the old assertion that was right: a future-dated item is
+        // not due yet, so sweeping must look backwards only.
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        $today = date('Y-m-d');
+        $this->stageItem('TEST001', 'test1@example.com', 'course-change-comment', 'course.change.comment', 'Tomorrow item', $tomorrow);
 
         $stats = processDailyDigests($this->db, $today);
         $this->assertSame(0, $stats['sent']);

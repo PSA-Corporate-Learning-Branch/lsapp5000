@@ -99,7 +99,7 @@ try {
             'category' => $changeData['category'],
             'scope' => $changeData['scope'],
             'progress' => $progress,
-            'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid),
+            'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid)),
         ];
 
         // Gather stakeholder emails (creator + assignee), both people.id FKs. (#108)

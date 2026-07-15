@@ -81,7 +81,7 @@ $weekStartFormatted = date('F j, Y', strtotime($data['week_start']));
 $weekEndFormatted = date('F j, Y', strtotime($data['week_end']));
 $monthParam = date('Y', strtotime($data['week_start'])) . '&month=' . date('n', strtotime($data['week_start']));
 
-$calendarUrl = (defined('APP_PUBLIC_URL') ? APP_PUBLIC_URL : '') . APP_BASE_PATH . '/timeoff/?year=' . $monthParam;
+$calendarUrl = absoluteUrl(APP_BASE_PATH . '/timeoff/?year=' . $monthParam);
 
 $context = [
     'week_start_formatted' => $weekStartFormatted,

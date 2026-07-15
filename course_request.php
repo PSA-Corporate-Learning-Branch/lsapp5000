@@ -324,7 +324,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'course_name' => $draft['course_name'],
                     'course_id' => $courseId,
                     'requested_by' => $currentUserIdir,
-                    'course_url' => $base . '/course.php?id=' . urlencode($courseId),
+                    'course_url' => absoluteUrl($base . '/course.php?id=' . urlencode($courseId)),
                     'submitter_email' => $submitterEmail->fetchColumn() ?: '',
                 ];
 

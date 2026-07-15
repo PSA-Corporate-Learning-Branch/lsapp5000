@@ -115,7 +115,7 @@ function hubGetUserPartners(): array
         FROM partners p
         INNER JOIN partner_contacts pc ON p.id = pc.partner_id
         INNER JOIN people pe ON pe.id = pc.person_id
-        WHERE pe.idir = :idir COLLATE NOCASE
+        WHERE pe.idir = :idir COLLATE NOCASE AND pc.retired_at IS NULL
         ORDER BY p.name
     ");
     $stmt->execute([':idir' => $idir]);
@@ -143,7 +143,7 @@ function hubCanManagePartner(int $partnerId): bool
     $stmt = $db->prepare("
         SELECT COUNT(*) FROM partner_contacts pc
         INNER JOIN people pe ON pe.id = pc.person_id
-        WHERE pc.partner_id = :partner_id AND pe.idir = :idir COLLATE NOCASE
+        WHERE pc.partner_id = :partner_id AND pe.idir = :idir COLLATE NOCASE AND pc.retired_at IS NULL
     ");
     $stmt->execute([':partner_id' => $partnerId, ':idir' => $idir]);
     return (int)$stmt->fetchColumn() > 0;
@@ -172,7 +172,7 @@ function hubGetPartner(int $partnerId): array|false
 function hubGetPartnerContacts(int $partnerId): array
 {
     global $db;
-    $stmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = :id ORDER BY name");
+    $stmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = :id AND retired_at IS NULL ORDER BY name");
     $stmt->execute([':id' => $partnerId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }

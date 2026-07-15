@@ -261,4 +261,47 @@ class ImportChangeRequestsTest extends TestCase
         $timeline = $this->db->query("SELECT COUNT(*) FROM courses_changes_timeline WHERE changeid = 'CHG2004'")->fetchColumn();
         $this->assertSame(1, (int)$timeline, 'Existing timeline rows must survive a failed update');
     }
+
+    /**
+     * Legacy JSON carried comments as field='comment' timeline entries. The
+     * importer must route them into the dedicated comments table (not the
+     * timeline), keep non-comment events in the timeline, and be idempotent on
+     * re-import. (#106)
+     */
+    public function testImportRoutesCommentEntriesToCommentsTable(): void
+    {
+        $this->writeRequestFile('3001', [
+            'timeline' => [
+                ['field' => 'progress', 'previous_value' => 'Not Started', 'new_value' => 'In Progress', 'changed_at' => 1700000001],
+                ['field' => 'comment', 'previous_value' => null, 'new_value' => 'Legacy comment text', 'changed_by' => 'TEST001', 'changed_at' => 1700000002],
+            ],
+        ]);
+
+        $this->assertSame(1, $this->runImport()['imported']);
+
+        // The comment landed in courses_changes_comments, NOT the timeline.
+        $comment = $this->db->query(
+            "SELECT comment, created_by_id FROM courses_changes_comments WHERE changeid = 'CHG3001'"
+        )->fetch();
+        $this->assertSame('Legacy comment text', $comment['comment'] ?? null);
+        $this->assertSame(1, (int) ($comment['created_by_id'] ?? 0));
+
+        $timelineComment = $this->db->query(
+            "SELECT COUNT(*) FROM courses_changes_timeline WHERE changeid = 'CHG3001' AND field = 'comment'"
+        )->fetchColumn();
+        $this->assertSame(0, (int) $timelineComment, 'Comments must not be materialized in the timeline');
+
+        // The non-comment event still populates the timeline.
+        $timelineProgress = $this->db->query(
+            "SELECT COUNT(*) FROM courses_changes_timeline WHERE changeid = 'CHG3001' AND field = 'progress'"
+        )->fetchColumn();
+        $this->assertSame(1, (int) $timelineProgress);
+
+        // Re-import is idempotent: no duplicate comment, no re-materialized timeline row.
+        $this->runImport();
+        $commentCount = $this->db->query(
+            "SELECT COUNT(*) FROM courses_changes_comments WHERE changeid = 'CHG3001'"
+        )->fetchColumn();
+        $this->assertSame(1, (int) $commentCount, 'Re-import must not duplicate the comment');
+    }
 }

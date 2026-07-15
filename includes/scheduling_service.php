@@ -235,7 +235,7 @@ function notifyTermFacilitators(PDO $db, int $termId, string $termName): int
     $context = [
         'term_name' => $termName,
         'term_id' => $termId,
-        'schedule_url' => APP_BASE_PATH . '/scheduling/my-schedule.php',
+        'schedule_url' => absoluteUrl(APP_BASE_PATH . '/scheduling/my-schedule.php'),
     ];
 
     try {

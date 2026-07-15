@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/email_service.php';
+require_once __DIR__ . '/../includes/course_change_comment_service.php';
 
 requireAuth();
 
@@ -299,10 +300,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     processFiles($changeId, $_FILES, $actorId);
                 }
 
-                // Add initial comment if provided
+                // Add initial comment if provided — stored in its own table. (#106)
                 if (!empty($_POST['initial_comment'])) {
-                    $commentId = uniqid();
-                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['initial_comment']), $actorId);
+                    addChangeComment($db, $changeId, $_POST['initial_comment'], $actorId);
                 }
 
                 $db->commit();
@@ -332,7 +332,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'creator_name' => $changedBy,
                         'assignee_name' => $assigneeName ?: 'Unassigned',
                         'assignment_status' => $assigneeName ? ('assigned to ' . $assigneeName) : 'currently unassigned',
-                        'view_url' => APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId),
+                        'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId)),
                         'submitter_email' => $creatorEmail,
                     ];
 
@@ -494,9 +494,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Process new file uploads
                 processFiles($changeId, $_FILES, $actorId);
 
-                // Add comment if provided
+                // Add comment if provided — stored in its own table. (#106)
                 if (!empty($_POST['new_comment'])) {
-                    addTimelineEntry($changeId, 'comment', null, sanitizeText($_POST['new_comment']), $actorId);
+                    addChangeComment($db, $changeId, $_POST['new_comment'], $actorId);
                 }
 
                 $db->commit();

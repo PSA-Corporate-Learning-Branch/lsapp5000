@@ -133,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                     'submitter_name' => $submitterContact['name'] ?? $currentUser,
                     'submitter_email' => $submitterContact['email'] ?? '',
                     'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId,
-                    'admin_url' => APP_BASE_PATH . '/partners/?tab=courses',
+                    'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?tab=courses'),
                 ]);
             }
 
@@ -214,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                         'submitter_name' => $submitterContact['name'] ?? $currentUser,
                         'submitter_email' => $submitterContact['email'] ?? '',
                         'dashboard_url' => $hubBase . '/partners/dashboard.php?partnerid=' . $partnerId,
-                        'admin_url' => APP_BASE_PATH . '/partners/?tab=courses',
+                        'admin_url' => absoluteUrl(APP_BASE_PATH . '/partners/?tab=courses'),
                     ]);
                 }
 
@@ -317,7 +317,7 @@ if ($accessDenied) {
     if (!$pendingRequestExists && $currentUser) {
         $existingContact = $db->prepare("
             SELECT name, email, title FROM partner_contacts
-            WHERE LOWER(idir) = LOWER(?) LIMIT 1
+            WHERE LOWER(idir) = LOWER(?) AND retired_at IS NULL LIMIT 1
         ");
         $existingContact->execute([$currentUser]);
         $existing = $existingContact->fetch(PDO::FETCH_ASSOC);
