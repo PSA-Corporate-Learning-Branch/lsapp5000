@@ -940,7 +940,7 @@ include __DIR__ . '/../includes/header.php';
                                             <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= $partner['id'] ?>">Partner Dashboard</a>
                                         </td>
                                         <td>
-                                            <a href="<?= $base ?>/partners/?edit=<?= $partner['id'] ?>">Edit Partner</a>
+                                            <a class="btn btn-primary btn-sm" href="<?= $base ?>/partners/?edit=<?= $partner['id'] ?>">Edit</a>
                                         </td>
                                     <?php endif; ?>
                                 </tr>

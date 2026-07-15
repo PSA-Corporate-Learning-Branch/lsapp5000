@@ -198,9 +198,11 @@ include 'includes/header.php';
                 </div><!-- /[data-pf-anchor="partner-contacts"] -->
                 <hr>
                 <div data-pf-anchor="partner-actions">
-                <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/<?= $partner['slug'] ? 'learning_partner/' . $partner['slug'] . '/' : 'corporate-learning-partners/' ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> LearningHUB Courses
-                </a>
+                <?php if (!empty($partner['slug'])) : ?>
+                    <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> View on Hub
+                    </a>
+                <?php endif; ?>
                 <?php if ($partner['link']) : ?>
                     <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm w-100 mb-2">
                         <i class="bi bi-box-arrow-up-right me-1"></i> Partner Website
