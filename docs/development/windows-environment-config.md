@@ -93,6 +93,110 @@ Get-WebConfiguration -PSPath $cfg -Filter "$filter/environmentVariable" |
 Still requires recycling the FastCGI app afterward (`iisreset` or recycle the
 pool), but it's text-based, diff-able, and scriptable.
 
+## The BOM trap: never edit `config.local.php` in Notepad
+
+This one cost weeks of confused debugging, so it gets its own section.
+
+**Notepad's "UTF-8" has historically meant "UTF-8 *with* BOM".** On older Windows
+builds it is the only UTF-8 Notepad writes; on Windows 10 1903+ there are two
+separate entries ("UTF-8" and "UTF-8 with BOM") that are trivial to confuse. So
+opening a PHP file on the box, changing a `define()`, and saving puts three
+invisible bytes (`EF BB BF`) at the top of the file.
+
+PHP emits everything before `<?php` verbatim. A BOM in an *included* file
+therefore prepends those bytes to **every response the app produces**, which:
+
+- **corrupts binary output** — images served through a PHP endpoint arrive with
+  three junk bytes on the front and fail to decode;
+- **breaks `header()`** with "headers already sent", because output began before
+  any header call;
+- is **invisible** in a browser or an editor, and survives a hard refresh.
+
+### It has already happened here
+
+Documentation-hub images were broken on production for months (#49) and the cause
+was exactly this: a BOM on a prod-box PHP file. It was finally caught in July 2026
+because a CLI diagnostic printed two `U+FEFF` characters before its own first
+`echo` — the only reason anyone saw it at all was that the output happened to be
+copied into a context that rendered them.
+
+The culprit was `config.local.php`. It is the highest-risk file for this in the
+whole tree:
+
+- it lives **only on the box** (gitignored), so no diff, review, or CI ever sees it;
+- it is **hand-edited on prod**, which is the only way BOMs get introduced here;
+- it is loaded by `config.php`, so it taints **every** page.
+
+Nothing in the repository can protect it. Every PHP file tracked in git is
+BOM-free, and staying that way is not the issue — the risk is entirely in the
+untracked file on the server.
+
+### Detect
+
+Scan the app tree for BOMs (works on PowerShell 5 and 7):
+
+```powershell
+cd E:\WebSites\Prod\BCPSA\Intranet\wwwroot\lsapp5000
+Get-ChildItem -Recurse -Filter *.php | ForEach-Object {
+  $fs = [System.IO.File]::OpenRead($_.FullName)
+  $b = New-Object byte[] 3
+  $n = $fs.Read($b,0,3); $fs.Close()
+  if ($n -eq 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { $_.FullName }
+}
+```
+
+Anything it prints has a BOM. It should print nothing.
+
+A quicker smoke test: run any CLI tool and check that its first line starts flush
+against the left margin, with no invisible characters before the first letter.
+
+```powershell
+E:\php-8.3.30\php.exe tools\check_people_id_integrity.php
+```
+
+### Strip
+
+**Do not** try to fix this by re-saving in Notepad — that is what introduced it.
+Remove the bytes directly. Back up first: this file holds the storage path and
+possibly `LSAPP_ENCRYPTION_KEY`, and a mangled copy takes the site down.
+
+```powershell
+Copy-Item config.local.php "config.local.php.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+
+$path  = (Resolve-Path .\config.local.php).Path
+$bytes = [System.IO.File]::ReadAllBytes($path)
+$i = 0
+while ($bytes.Length -ge $i+3 -and $bytes[$i] -eq 0xEF -and $bytes[$i+1] -eq 0xBB -and $bytes[$i+2] -eq 0xBF) { $i += 3 }
+if ($i -eq 0) {
+  "No BOM found."
+} elseif ($i -ge $bytes.Length) {
+  "REFUSING: file is nothing but BOMs — restore the backup."
+} else {
+  [System.IO.File]::WriteAllBytes($path, $bytes[$i..($bytes.Length-1)])
+  "Stripped $($i/3) BOM(s)."
+}
+```
+
+This is byte-exact — no re-encoding, no line-ending changes. The `while` loop
+matters: BOMs **stack**. A file edited twice by two BOM-adding tools carries two,
+and a single-shot strip leaves one behind and looks like it failed.
+
+### Edit safely
+
+If you must change the file on the box, write it with an explicit no-BOM encoder:
+
+```powershell
+$text = [System.IO.File]::ReadAllText($path)
+$text = $text -replace 'OLD_VALUE', 'NEW_VALUE'
+
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false   # $false = do not emit BOM
+[System.IO.File]::WriteAllText($path, $text, $utf8NoBom)
+```
+
+The `$false` is the whole trick. Note `Set-Content -Encoding UTF8` in **PowerShell
+5 writes a BOM**; PowerShell 7 defaults to no BOM. Do not rely on remembering
+which shell you are in — pass the encoder explicitly.
+
 ## Recommendation
 
 Use **Option A (machine environment variables)**. It centralizes all config
@@ -102,6 +206,12 @@ above already supports `getenv()`. Just remember the `iisreset` after changes.
 
 If all secrets move there too, `config.local.php` can be retired entirely; the
 app falls back to its built-in defaults for anything left unset.
+
+**Retiring it also removes the BOM trap for good.** The section above is a
+mitigation for a file that should not need to exist: it is the only PHP file the
+app loads that is edited by hand, on the server, with no diff and no review.
+Machine environment variables cannot carry a BOM into PHP's output. That is a
+better argument for Option A than the collection-editor ergonomics are.
 
 ### Security note
 
