@@ -14,6 +14,17 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Build your own dashboard.** The dashboard's sections are now *widgets* you
+  can mix, match, and rearrange. "Customize" opens an editor showing your
+  dashboard on one side and the widgets you aren't using on the other: drag to
+  reorder, ✕ to remove, + to add, Save to keep. Your layout is stored against
+  your profile, so it follows you to any browser or device, and only you see it.
+  Everything works without JavaScript (each widget carries a position selector
+  and the editor is a plain form at `/?edit=1`). If you never open the editor,
+  the dashboard looks exactly as it did. A side effect worth having: the page now
+  runs only the queries the widgets you've enabled actually need, instead of all
+  ~36 on every visit — seven of which were dead and rendered nothing at all.
+  Operators: run `php tools/migrate_add_people_dashboard_widgets.php` once. (#264)
 - **Retire a partner contact instead of deleting them.** The partner edit page
   (super users, `/partners/`) now lets you *retire* a contact — keeping the
   record for history while hiding them from course pages, global search,

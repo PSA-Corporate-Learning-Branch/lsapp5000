@@ -47,7 +47,14 @@ CREATE TABLE people (
     -- Shell rows for external assignees (people not in the directory). Marked here
     -- rather than via status because the status CHECK only allows Active/Inactive/
     -- On Hold. Excluded from active-staff pickers and the people audit. (#108)
-    is_external INTEGER NOT NULL DEFAULT 0 CHECK(is_external IN (0, 1))
+    is_external INTEGER NOT NULL DEFAULT 0 CHECK(is_external IN (0, 1)),
+    -- Personal dashboard layout: a `slug:width` CSV in display order, e.g.
+    -- 'week-calendar:12,top-facilitators:6'. NULL means "never customized" and
+    -- renders defaultDashboardLayout(); the string 'none' means "removed every
+    -- widget" and renders an empty dashboard. Parsed by includes/dashboard_widgets.php,
+    -- which whitelists slugs against its registry, so an unparseable value
+    -- degrades to the default rather than breaking the page. (#264)
+    dashboard_widgets TEXT
 );
 CREATE UNIQUE INDEX idx_people_idir_nocase ON people(idir COLLATE NOCASE);
 
@@ -2021,7 +2028,8 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
             'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
-            'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external));
+            'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external,
+            'dashboard_widgets', NEW.dashboard_widgets));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
@@ -2036,7 +2044,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
                 'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
-                'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external),
+                'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external,
+                'dashboard_widgets', OLD.dashboard_widgets),
             json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
                 'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
                 'director', NEW.director, 'pronouns', NEW.pronouns, 'colors', NEW.colors,
@@ -2046,7 +2055,8 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'guid', NEW.guid, 'audit_flag', NEW.audit_flag, 'profile_image', NEW.profile_image,
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
                 'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
-                'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external)));
+                'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external,
+                'dashboard_widgets', NEW.dashboard_widgets)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -2060,7 +2070,8 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'guid', OLD.guid, 'audit_flag', OLD.audit_flag, 'profile_image', OLD.profile_image,
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
             'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
-            'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external));
+            'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external,
+            'dashboard_widgets', OLD.dashboard_widgets));
 END;
 
 -- venues
