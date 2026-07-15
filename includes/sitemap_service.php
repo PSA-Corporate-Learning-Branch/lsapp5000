@@ -89,6 +89,12 @@ function sitemapLevelKindFromArg(string $arg): string
  */
 function sitemapClassify(string $relPath, string $source): array
 {
+    // Production is Windows, where the directory walk yields backslash paths.
+    // Every rule below matches '/', so normalise first — otherwise strtok()
+    // returns the whole path as the first segment and the includes/ test never
+    // fires, and real library files get reported as unguarded pages.
+    $relPath = trim(str_replace('\\', '/', $relPath), '/');
+
     $firstSeg = strtok($relPath, '/');
     $base = basename($relPath);
     $inIncludesDir = (bool) preg_match('#(^|/)includes/#', $relPath);
@@ -239,10 +245,15 @@ function sitemapCollectPhp(string $root, string $dir, bool $recursive): array
         return [];
     }
 
+    // Windows yields backslashes here (and glob() can return mixed separators).
+    // Normalise at the boundary so every downstream rule — and the path shown
+    // in the UI — sees one consistent shape.
+    $toRel = static fn (string $abs): string => trim(str_replace('\\', '/', substr($abs, strlen($root))), '/');
+
     $paths = [];
     if (!$recursive) {
         foreach (glob($absDir . '/*.php') ?: [] as $abs) {
-            $paths[] = ltrim(substr($abs, strlen($root)), '/');
+            $paths[] = $toRel($abs);
         }
         sort($paths);
         return $paths;
@@ -261,7 +272,7 @@ function sitemapCollectPhp(string $root, string $dir, bool $recursive): array
     );
     foreach ($iter as $file) {
         if ($file->isFile()) {
-            $paths[] = ltrim(substr($file->getPathname(), strlen($root)), '/');
+            $paths[] = $toRel($file->getPathname());
         }
     }
     sort($paths);
