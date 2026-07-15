@@ -38,7 +38,9 @@ CREATE TABLE people (
     github_last_synced TEXT,
     last_accessed_at TEXT,
     contractor_org TEXT,
-    role_level INTEGER DEFAULT 0,
+    -- Authorization tier: 0=user, 1=admin, 2=super. -1 is getUserRoleLevel()'s
+    -- "not authenticated" sentinel and is never stored.
+    role_level INTEGER NOT NULL DEFAULT 0 CHECK(role_level IN (0, 1, 2)),
     flex_schedule TEXT,
     email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest')),
     annual_vacation_days INTEGER NOT NULL DEFAULT 20,
