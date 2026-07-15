@@ -129,86 +129,73 @@ include 'includes/header.php';
                 <?php if (!empty($contacts)) : ?>
                 <hr>
                 <div data-pf-anchor="partner-contacts">
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
-                    <?php foreach ($contacts as $contact) :
-                        $contactName = $contact['name'];
-                        $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
-                        $hasPersonLink = !empty($contact['people_idir']);
-                        $contactIdir = $contact['idir'] ?? '';
-                        ?>
-                    <div class="mb-2 p-2 bg-body-secondary rounded">
-                        <div class="d-flex align-items-center gap-2">
-                            <?php if ($hasPersonLink) : ?>
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                            <?php else : ?>
-                            <span class="flex-shrink-0">
-                            <?php endif; ?>
-                                <?php if (!empty($contact['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder($contactName, 36) ?>
-                                <?php endif; ?>
-                            <?php if ($hasPersonLink) : ?>
-                            </a>
-                            <?php else : ?>
-                            </span>
-                            <?php endif; ?>
-                            <div style="min-width: 0;">
-                                <?php if ($hasPersonLink) : ?>
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></a>
-                                <?php else : ?>
-                                    <span class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></span>
-                                <?php endif; ?>
-                                <?php if ($contactTitle) : ?>
-                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($contactTitle) ?></div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                </div><!-- /[data-pf-anchor="partner-contacts"] -->
-                <div class="list-group list-group-flush d-flex btn-group dropend mt-2">
-                    <?php $contactClass = 'list-group-item list-group-item-action d-inline-flex bg-secondary-subtle rounded px-2 py-2 my-1 align-items-center gap-2'; ?>
-                    <?php foreach ($contacts as $contact) : 
-                        $contactName = $contact['name'];
-                        $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
-                        $hasPersonEmail = !empty($contact['email']) && $contact['email'] !== 'unknown@gov.bc.ca';
-                        $contactEmail = $contact['email'] ?? '';
-                    ?>
-                        
-                        <?php if ($hasPersonEmail) : ?>
-                            <button class="<?= $contactClass ?> btn dropdown-toggle border border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <?php else : ?>
-                            <span class="<?= $contactClass ?>">
-                        <?php endif; ?>
-                                <span class="flex-shrink-0">
-                                    <?php if (!empty($contact['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                    <?php else : ?>
-                                        <?= profilePlaceholder($contactName, 36) ?>
-                                    <?php endif; ?>
-                                </span>
-                                <div class="flex-grow-1 min-width-0" style="min-width: 0;">
-                                    <div class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></div>
-                                    <?php if ($contactTitle) : ?>
-                                        <div class="text-dark-emphasis small text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
-                                    <?php endif; ?>
-                                </div>
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
+                    <div class="list-group list-group-flush d-flex mt-2">
+                        <?php $contactClass = 'list-group-item d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1 align-items-center gap-2'; ?>
+                        <?php foreach ($contacts as $contact) :
+                            $contactName = $contact['name'];
+                            $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
+                            $hasPersonEmail = !empty($contact['email']) && $contact['email'] !== 'unknown@gov.bc.ca';
+                            $contactEmail = $contact['email'] ?? '';
+                            $hasPersonLink = !empty($contact['people_idir']);
+                            $contactIdir = $contact['idir'] ?? '';
+                            ?>
+                            
+                            <?php if ($hasPersonEmail || $hasPersonLink) : ?>
+                                <button class="<?= $contactClass ?> list-group-item-action align-middle" 
+                                    type="button"
+                                    interestfor="<?= 'pop-' . $contact['id'] ?>"
+                                    popovertarget="<?= 'pop-' . $contact['id'] ?>"
+                                    aria-label="Person details">
                                 
-                        <?php if ($hasPersonEmail) : ?>
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-vcard pe-2"></i>View Profile</a></li>
-                            <li><a class="dropdown-item" href="#"><i class="bi bi-envelope pe-2"></i>Email</a></li>
-                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-left pe-2"></i>Teams Message</a></li>
-                        </ul>
-                        <?php else : ?>
-                            </span>
-                        <?php endif; ?>
-                        
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
+                            <?php else : ?>
+                                <span class="<?= $contactClass ?>">
+                            <?php endif; ?>
+                                    <span class="flex-shrink-0">
+                                        <?php if (!empty($contact['profile_image'])) : ?>
+                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                                        <?php else : ?>
+                                            <?= profilePlaceholder($contactName, 36) ?>
+                                        <?php endif; ?>
+                                    </span>
+                                    <div class="flex-grow-1 min-width-0" style="min-width: 0;">
+                                        <div class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></div>
+                                        <?php if ($contactTitle) : ?>
+                                            <div class="text-dark-emphasis small text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($hasPersonEmail || $hasPersonLink) : ?>
+                                        <div class="ms-auto me-2">
+                                            <i class="bi bi-info-circle"></i>
+                                        </div>
+                                    <?php endif; ?>
+                            <?php if ($hasPersonEmail || $hasPersonLink) : ?>
+                                </button>
+
+                                <span popover="hint" id="<?= 'pop-' . $contact['id'] ?>" class="doc-help-pop" style="min-width: 250px;">
+                                    <div class="d-flex flex-column">
+                                        <span class="mx-auto"><?= profilePlaceholder($contactName, 50) ?></span>
+                                        <div class="fw-semibold d-block text-truncate mx-auto"><?= htmlspecialchars($contactName) ?></div>
+                                        <div class="text-dark-emphasis text-truncate mx-auto"><?= htmlspecialchars($contactTitle) ?></div>
+                                        <div class="list-group mt-2">
+                                            <?php if ($hasPersonLink) : ?>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="<?= $base ?>/person.php?id=<?= urlencode($contact['people_idir']) ?>"><i class="bi bi-person-vcard pe-2"></i>View Profile</a>
+                                            <?php endif; ?>    
+                                            <?php if ($hasPersonEmail) : ?>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="<?= 'mailto:' . htmlspecialchars($contactEmail) ?>"><i class="bi bi-envelope pe-2"></i>Email</a>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="https://teams.microsoft.com/l/chat/0/0?users=<?= htmlspecialchars($contactEmail) ?>"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </span>
+                            <?php else : ?>
+                                </span>
+                            <?php endif; ?>
+                            
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                </div><!-- /[data-pf-anchor="partner-contacts"] -->
 
                 <hr>
                 <div data-pf-anchor="partner-actions">
