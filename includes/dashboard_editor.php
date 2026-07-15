@@ -18,8 +18,12 @@
  *                     re-renders this editor
  *   reorder        -> a position <select> per tile plus an Apply order button
  *   save / reset   -> submit; index.php persists and redirects (PRG)
- * With JS, add/remove are intercepted into DOM moves and the position selects
- * and Apply button are hidden by CSS (see .dashboard-editor-dnd in basic.css).
+ * With JS, add/remove are intercepted into DOM moves and only the Apply button is
+ * hidden (see .dashboard-editor-dnd in basic.css). The position selects
+ * deliberately SURVIVE: HTML5 drag is mouse-only, so they are the keyboard route
+ * to reordering. dashboard-editor.js keeps them renumbered and reorders live on
+ * change, and index.php applies them on save as well as on Apply order — so the
+ * two controls cannot disagree, whichever button you press.
  *
  * The intermediate add/remove/reorder posts re-render rather than redirect, so
  * they are not strictly PRG. That is safe here because the operations are
@@ -62,7 +66,7 @@ function renderDashboardEditor(array $layout, array $available, array $ctx): voi
                 <div class="card h-100">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0">
-                            <i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i> Your dashboard
+                            <i class="bi bi-layout-sidebar me-1" aria-hidden="true"></i> Your dashboard
                             <span class="badge bg-secondary-subtle text-body-emphasis ms-1" data-dashboard-live-count><?= $liveCount ?></span>
                         </h2>
                         <button type="submit" name="reorder" value="1" class="btn btn-sm btn-outline-secondary dashboard-editor-reorder">
@@ -90,7 +94,7 @@ function renderDashboardEditor(array $layout, array $available, array $ctx): voi
                 <div class="card h-100">
                     <div class="card-header">
                         <h2 class="h6 mb-0">
-                            <i class="bi bi-plus-square me-1" aria-hidden="true"></i> Available widgets
+                            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Available widgets
                             <span class="badge bg-secondary-subtle text-body-emphasis ms-1" data-dashboard-palette-count><?= count($available) ?></span>
                         </h2>
                     </div>
@@ -125,7 +129,10 @@ function dashboardEditorTile(string $slug, array $def, ?int $position, int $live
         <div class="card-body d-flex align-items-center gap-2 py-2 px-3">
             <input type="hidden" name="widgets[]" value="<?= htmlspecialchars($slug) ?>" <?= $isLive ? '' : 'disabled' ?>>
 
-            <i class="bi bi-grip-vertical text-body-secondary dashboard-tile-grip" aria-hidden="true"></i>
+            <?php // bi-arrows-move, not bi-grip-vertical: the grip icons do not exist in the
+                  // vendored Bootstrap Icons 1.10.5, so bi-grip-vertical renders as an
+                  // empty zero-width box — present, styled, and invisible. ?>
+            <i class="bi bi-arrows-move text-body-secondary dashboard-tile-grip" aria-hidden="true"></i>
 
             <div class="flex-grow-1" style="min-width: 0;">
                 <div class="fw-semibold small"><?= htmlspecialchars($title) ?></div>

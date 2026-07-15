@@ -269,15 +269,31 @@ function resolveDashboardLayout(array $post, ?string $stored, ?array $allowedSlu
 
 /**
  * Reorder a layout by the editor's per-tile position selects — the no-JS
- * reordering path (with JS, dragging reorders the DOM and the submitted
- * widgets[] order speaks for itself, so this is never called).
+ * reordering path.
+ *
+ * Applied as a sequence of MOVES, not a sort. The distinction is the whole
+ * correctness of this function. The editor renders a select for every live tile,
+ * each pre-selected to its current index, so a real submission always carries a
+ * position for every widget. Changing one select yields something like
+ * [a => 1, b => 2, c => 1]: two tiles claim position 1, and only the *changed*
+ * one is asking to move. Sorting by the requested number cannot express that —
+ * ties break toward whoever already sits lower, so the tile the user just moved
+ * loses to the incumbent and can never reach position 1. It is a fixed point:
+ * re-rendering renumbers the selects and retrying produces the same order.
+ *
+ * So: a tile whose requested position equals its current index is not asking for
+ * anything, and is skipped. Every tile that IS asking is spliced out and
+ * reinserted at its target — which is exactly what dashboard-editor.js does on a
+ * select change (filter the tile out, insertBefore(items[target - 1])). The two
+ * paths run the same algorithm, so JS and no-JS cannot disagree.
  *
  * Positions are user input and therefore arbitrary: duplicates, gaps, missing
- * entries, and non-numeric junk all reach here. Rather than validate and
- * reject, sort by the requested position and fall back to the widget's current
- * index for anything unusable — a garbled select can shuffle your own dashboard
- * but can never drop a widget or error. The sort is stable, so ties keep their
- * existing relative order.
+ * entries, out-of-range numbers, and non-numeric junk all reach here. Junk is
+ * ignored (that tile isn't asking to move) and targets are clamped, so a garbled
+ * select can shuffle your own dashboard but can never drop a widget or error.
+ *
+ * Also called on the save path, where it is a no-op under JS: renumber() sets
+ * every live select to its own index, so nothing is asking to move.
  *
  * @param list<array{slug: string, width: int}> $layout
  * @param array<string, mixed> $positions slug => 1-based position
@@ -285,26 +301,39 @@ function resolveDashboardLayout(array $post, ?string $stored, ?array $allowedSlu
  */
 function dashboardReorderByPositions(array $layout, array $positions): array
 {
-    $keyed = [];
+    $moves = [];
     foreach ($layout as $index => $item) {
         $raw = $positions[$item['slug']] ?? null;
-        $explicit = (is_string($raw) || is_int($raw)) && ctype_digit((string)$raw);
-        $keyed[] = [
-            'sort' => $explicit ? (int)$raw : $index + 1,
-            // An explicitly requested position outranks another widget's fallback
-            // at the same number: asking for position 1 must actually move you
-            // there, not lose the tie to whoever already sits at index 0.
-            'rank' => $explicit ? 0 : 1,
-            'index' => $index,
-            'item' => $item,
-        ];
+        if (!(is_string($raw) || is_int($raw)) || !ctype_digit((string)$raw)) {
+            continue;
+        }
+        $wanted = (int)$raw;
+        if ($wanted === $index + 1) {
+            continue;
+        }
+        $moves[] = ['slug' => $item['slug'], 'target' => $wanted];
     }
 
-    usort($keyed, static function (array $a, array $b): int {
-        return [$a['sort'], $a['rank'], $a['index']] <=> [$b['sort'], $b['rank'], $b['index']];
-    });
+    $result = $layout;
+    foreach ($moves as $move) {
+        $from = null;
+        foreach ($result as $i => $item) {
+            if ($item['slug'] === $move['slug']) {
+                $from = $i;
+                break;
+            }
+        }
+        if ($from === null) {
+            continue;
+        }
+        $tile = $result[$from];
+        array_splice($result, $from, 1);
+        $to = max(0, min(count($result), $move['target'] - 1));
+        array_splice($result, $to, 0, [$tile]);
+    }
 
-    return array_column($keyed, 'item');
+    // No array_values(): array_splice() reindexes, so $result is still a list.
+    return $result;
 }
 
 /**

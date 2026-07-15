@@ -82,11 +82,11 @@ function dashboardRenderEmptyState(array $ctx): void
     ?>
     <div class="card bg-body-tertiary border-0">
         <div class="card-body text-center py-5">
-            <i class="bi bi-grid-1x2 fs-1 text-body-secondary d-block mb-2" aria-hidden="true"></i>
+            <i class="bi bi-layout-sidebar fs-1 text-body-secondary d-block mb-2" aria-hidden="true"></i>
             <h2 class="h5">Your dashboard is empty</h2>
             <p class="text-body-secondary mb-3">You've hidden every widget. Add some back, or reset to the default layout.</p>
             <a href="<?= $ctx['base'] ?>/?edit=1" class="btn btn-primary">
-                <i class="bi bi-sliders me-1" aria-hidden="true"></i> Customize dashboard
+                <i class="bi bi-gear me-1" aria-hidden="true"></i> Customize dashboard
             </a>
         </div>
     </div>

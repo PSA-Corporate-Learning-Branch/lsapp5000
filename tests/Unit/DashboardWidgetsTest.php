@@ -329,17 +329,72 @@ class DashboardWidgetsTest extends TestCase
         $this->assertSame(['ed-card', 'global-search', 'week-calendar'], $this->slugsOf($reordered));
     }
 
-    public function testReorderIsStableForDuplicatePositions(): void
+    /**
+     * The shape the editor ACTUALLY submits: a position for every live tile,
+     * each at its current index, with exactly one changed. Every earlier test
+     * here passed a full consistent permutation — a shape changing one select
+     * can never produce — which is how a real bug survived a green suite.
+     */
+    public function testReorderMovesAWidgetToTheTopFromTheRealFormShape(): void
     {
-        // Two tiles both claiming position 1 keep their existing relative order
-        // rather than swapping unpredictably.
+        // User drops ed-card's select from 3 to 1. The other two selects submit
+        // their pre-rendered values, so TWO tiles claim position 1 and only
+        // ed-card is actually asking to move.
         $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
         $reordered = dashboardReorderByPositions($layout, [
             'global-search' => '1',
-            'week-calendar' => '1',
+            'week-calendar' => '2',
             'ed-card'       => '1',
         ]);
-        $this->assertSame(['global-search', 'week-calendar', 'ed-card'], $this->slugsOf($reordered));
+        $this->assertSame(['ed-card', 'global-search', 'week-calendar'], $this->slugsOf($reordered));
+    }
+
+    public function testReorderMovesAWidgetDownFromTheRealFormShape(): void
+    {
+        // User pushes global-search's select from 1 to 3; the others are untouched.
+        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
+        $reordered = dashboardReorderByPositions($layout, [
+            'global-search' => '3',
+            'week-calendar' => '2',
+            'ed-card'       => '3',
+        ]);
+        $this->assertSame(['week-calendar', 'ed-card', 'global-search'], $this->slugsOf($reordered));
+    }
+
+    public function testReorderToTheTopIsNotAFixedPoint(): void
+    {
+        // The bug this pins: re-rendering renumbers the selects, so retrying the
+        // same intent must eventually work rather than settling one short forever.
+        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
+        $reordered = dashboardReorderByPositions($layout, [
+            'global-search' => '1',
+            'week-calendar' => '2',
+            'ed-card'       => '1',
+        ]);
+        $this->assertSame('ed-card', $this->slugsOf($reordered)[0]);
+    }
+
+    public function testReorderIsAnIdentityNoOpWhenNothingAsksToMove(): void
+    {
+        // What every save carries under JS: renumber() sets each select to its own
+        // index, so applying positions on the save path must change nothing.
+        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
+        $positions = [];
+        foreach ($this->slugsOf($layout) as $i => $slug) {
+            $positions[$slug] = (string)($i + 1);
+        }
+        $this->assertSame($layout, dashboardReorderByPositions($layout, $positions));
+    }
+
+    public function testReorderAppliesSeveralChangedSelectsDeterministically(): void
+    {
+        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
+        $reordered = dashboardReorderByPositions($layout, [
+            'global-search' => '3',
+            'week-calendar' => '1',
+            'ed-card'       => '2',
+        ]);
+        $this->assertSame(['week-calendar', 'ed-card', 'global-search'], $this->slugsOf($reordered));
     }
 
     public function testReorderIgnoresJunkPositions(): void

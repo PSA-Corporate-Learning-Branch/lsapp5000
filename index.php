@@ -73,8 +73,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // widgets[] input, disabled in the palette), so each action recomputes from
     // the POST rather than from the database. Nothing is persisted until Save.
     $working = resolveDashboardLayout($_POST, null)['layout'];
+    $positions = is_array($_POST['pos'] ?? null) ? $_POST['pos'] : [];
 
     if (isset($_POST['save'])) {
+        // Save must honour the position selects, not just widgets[] order. Without
+        // this, a no-JS user changes some selects, clicks the primary "Save
+        // layout" button without first clicking the small "Apply order", and their
+        // reorder is silently dropped behind a "layout saved" flash. Pressing
+        // Enter on a select does the same — Save is the first submit button in
+        // tree order, so it is the form's default.
+        //
+        // A no-op under JS: renumber() sets every live select to its own index, so
+        // nothing is asking to move.
+        $working = dashboardReorderByPositions($working, $positions);
         $result = saveDashboardLayout($db, $idir, $working);
         redirectWithFlash($base . '/', $result['message'], $result['type']);
     }
@@ -94,10 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             static fn (array $item): bool => $item['slug'] !== $removed
         ));
     } elseif (isset($_POST['reorder'])) {
-        $working = dashboardReorderByPositions(
-            $working,
-            is_array($_POST['pos'] ?? null) ? $_POST['pos'] : []
-        );
+        $working = dashboardReorderByPositions($working, $positions);
     }
 
     $editorLayout = $working;
@@ -131,7 +139,7 @@ require_once 'includes/header.php';
             <h1 class="mb-0 text-center">Corporate Learning Branch</h1>
             <div class="position-absolute top-0 end-0">
                 <a href="<?= $base ?>/?edit=1" class="btn btn-sm btn-outline-secondary" data-dashboard-editor-open>
-                    <i class="bi bi-sliders me-1" aria-hidden="true"></i> Customize
+                    <i class="bi bi-gear me-1" aria-hidden="true"></i> Customize
                 </a>
             </div>
         </div>

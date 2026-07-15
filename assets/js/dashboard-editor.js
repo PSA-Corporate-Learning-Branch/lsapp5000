@@ -59,6 +59,13 @@
         form.classList.add('dashboard-editor-dnd');
 
         var dragging = null;
+        var draggingHome = null;
+        var dropped = false;
+
+        // The server-rendered state, so Cancel inside the overlay can genuinely
+        // discard. Delegated listeners live on `form`/`live`/`palette`, which
+        // survive replacing their children.
+        var pristine = { live: live.innerHTML, palette: palette.innerHTML };
 
         /**
          * Rebuild every live tile's position select to 1..n and select its own
@@ -141,6 +148,12 @@
                 return;
             }
             dragging = tile;
+            // Remember where it came from. Because dragover moves the tile as the
+            // cursor passes, a cancelled drag (Escape, or a drop outside the list)
+            // would otherwise leave it wherever the pointer happened to be —
+            // dragend alone cannot tell a cancel from a drop.
+            draggingHome = tile.nextSibling;
+            dropped = false;
             tile.classList.add('dashboard-tile-dragging');
             // Firefox will not start a drag unless dataTransfer carries something.
             e.dataTransfer.effectAllowed = 'move';
@@ -166,6 +179,7 @@
         live.addEventListener('drop', function (e) {
             if (dragging) {
                 e.preventDefault();
+                dropped = true;
             }
         });
 
@@ -173,21 +187,35 @@
             if (!dragging) {
                 return;
             }
+            if (!dropped) {
+                // Cancelled — put it back where it started.
+                live.insertBefore(dragging, draggingHome);
+            }
             dragging.classList.remove('dashboard-tile-dragging');
             dragging = null;
+            draggingHome = null;
             renumber();
         });
 
         // Add / remove. The buttons stay real submit buttons for the no-JS path;
         // here we intercept them into a DOM move.
         form.addEventListener('click', function (e) {
-            // Cancel is a link back to the dashboard, which is right for the
-            // full-page editor. Inside the overlay we are already there.
+            // Cancel is a link back to the dashboard, which discards by navigating
+            // away — right for the full-page editor. Inside the overlay we are
+            // already on the dashboard, so closing alone would leave every unsaved
+            // edit sitting in the DOM, ready for a later Save to persist. Cancel
+            // has to actually cancel, so restore the server-rendered state.
             var cancel = e.target.closest('[data-dashboard-editor-cancel]');
             if (cancel) {
                 var dialog = form.closest('dialog');
                 if (dialog) {
                     e.preventDefault();
+                    live.innerHTML = pristine.live;
+                    palette.innerHTML = pristine.palette;
+                    tiles(live).forEach(function (tile) {
+                        tile.draggable = true;
+                    });
+                    renumber();
                     dialog.close();
                 }
                 return;
