@@ -442,7 +442,13 @@ CREATE TABLE partners (
     description TEXT,
     link TEXT,
     employee_facing_contact TEXT,
-    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive'))
+    -- Lifecycle: requested -> active | rejected, and active <-> inactive.
+    -- All four are written by the app and offered in the admin edit dropdown
+    -- (partners/index.php). The CHECK once listed only active/inactive — those
+    -- were the only values present in the data when it was written — which made
+    -- every new partner request fail at the INSERT. Enumerate this from the
+    -- code that writes it, never from a snapshot of rows.
+    status TEXT DEFAULT 'active' CHECK(status IN ('requested', 'active', 'inactive', 'rejected'))
 );
 
 -- Partner Aliases table — maps ELM Keyword Type 1039 codes (and other

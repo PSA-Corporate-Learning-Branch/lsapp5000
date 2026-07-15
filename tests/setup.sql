@@ -408,7 +408,7 @@ CREATE TABLE partners (
     description TEXT,
     link TEXT,
     employee_facing_contact TEXT,
-    status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive'))
+    status TEXT DEFAULT 'active' CHECK(status IN ('requested', 'active', 'inactive', 'rejected'))
 );
 
 -- Partner Aliases table — maps ELM keyword codes to canonical partner records
