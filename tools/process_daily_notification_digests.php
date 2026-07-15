@@ -8,9 +8,13 @@
  * and queues the digest into email_queue for delivery via the standard CHES
  * transport path.
  *
+ * Sweeps everything still pending on or before the target date, not just items
+ * stamped with that exact date — anything staged after the send minute belongs
+ * to a day whose run has already happened, and would otherwise never go out.
+ *
  * Usage:
  *   php tools/process_daily_notification_digests.php
- *   php tools/process_daily_notification_digests.php --date=2026-04-23
+ *   php tools/process_daily_notification_digests.php --date=2026-04-23  # and earlier
  *   php tools/process_daily_notification_digests.php --dry-run
  */
 
