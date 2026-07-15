@@ -269,7 +269,21 @@ function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $person
           AND person_id = ?
           AND role = ? AND date = ?
     ");
-    $stmt->execute([$courseId, $personId, $role, $date]);
+
+    try {
+        $stmt->execute([$courseId, $personId, $role, $date]);
+    } catch (\PDOException $e) {
+        // idx_courses_people_one_active permits one active row per
+        // (course, person, role). Reinstating a retired stint while a later one
+        // is active would make the person appear on the team twice — which is
+        // what that index exists to prevent. Report it rather than 500.
+        return [
+            'message' => 'That person already holds this role on the course. '
+                . 'Retire the current assignment first if you meant to restore the earlier one.',
+            'type' => 'warning',
+        ];
+    }
+
     if ($stmt->rowCount() > 0) {
         return ['message' => 'Team member reinstated.', 'type' => 'success'];
     }
