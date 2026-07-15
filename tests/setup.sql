@@ -382,6 +382,7 @@ CREATE TABLE courses_people (
     FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
 CREATE INDEX idx_courses_people_active ON courses_people(course_id, role) WHERE ended_at IS NULL;
+CREATE UNIQUE INDEX idx_courses_people_one_active ON courses_people(course_id, person_id, role) WHERE ended_at IS NULL;
 CREATE INDEX idx_courses_people_person_id ON courses_people(person_id);
 
 -- Classes People junction (mirrors courses_people; role values: 'Facilitator', etc.)
@@ -395,6 +396,7 @@ CREATE TABLE classes_people (
     FOREIGN KEY (class_id) REFERENCES classes(class_id)
 );
 CREATE INDEX idx_classes_people_active ON classes_people(class_id, role) WHERE ended_at IS NULL;
+CREATE UNIQUE INDEX idx_classes_people_one_active ON classes_people(class_id, person_id, role) WHERE ended_at IS NULL;
 CREATE INDEX idx_classes_people_person_id ON classes_people(person_id);
 CREATE INDEX idx_classes_people_classid ON classes_people(class_id);
 

@@ -87,9 +87,18 @@ Tests run against a stricter constraint than production, so the null case is unt
 
 **Two competing authorship conventions.** The older core tables use `*_by_person_id INTEGER REFERENCES people(id)`. The newer subsystems (page_feedback, scheduling, cohorts) all chose unenforced IDIR strings.
 
-**`idx_courses_people_active ... WHERE ended_at IS NULL`** is shaped exactly like a partial *unique* index — the classic "one active X per Y" idiom — but it is a plain index, so it enforces nothing. "One active assignment per course/person/role" is PHP-only and racy.
+**"One active assignment per (course, person, role)"** was PHP-only and racy, and the data had already drifted: `courses_people` held 11 duplicate-active groups (July 2026) — the same person, same role, same course, twice, both rows active. Because `date` sits inside the primary key, re-adding someone inserts a second row rather than conflicting, and `course.php` reads the team with no `DISTINCT`, so the person rendered twice. Fixed in [#252](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/252) with `idx_courses_people_one_active`.
 
-The rule turns out to be real, and the data has already drifted: `courses_people` holds **11 duplicate-active groups** (July 2026) — the same person, same role, same course, twice. Because `date` sits inside the primary key, re-adding someone creates a second row rather than conflicting, so a person can appear twice on a course team. Promoting the index to UNIQUE would fail until those are deduplicated, and choosing which row survives is a product decision. `classes_people` is clean. Tracked separately from [#250](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/250).
+This one is worth reading closely, because the obvious fix was wrong and nearly shipped.
+
+`idx_courses_people_active ... WHERE ended_at IS NULL` *looks* exactly like a partial-unique index waiting to happen — the classic "one active X per Y" idiom, missing only the keyword. It is on **`(course_id, role)`**. Making *that* unique would mean one active person per role per course, and **80 courses already share a role between two people**. It would have rejected them outright.
+
+The rule that is actually real keys on `(course_id, person_id, role)` — a *different* index. `role` belongs in the key because **318 people hold more than one role on a single course**; `person_id` belongs in it because several people share a role. The existing `(course_id, role)` index stays a plain lookup accelerator.
+
+Two lessons, and the second is the general one:
+
+- **An index's name and shape are not its semantics.** `_active ... WHERE ended_at IS NULL` reads as an intent-to-constrain, and the columns say otherwise. Read the columns.
+- **The partial predicate is load-bearing, not decoration.** `WHERE ended_at IS NULL` is what lets someone steward a course, retire, and return years later with every stint preserved — a retired row leaves the index entirely. A non-partial unique index would forbid the second stint and quietly destroy the workflow. The rule is not "one assignment ever", it is "one assignment *at a time*", and only a partial index can say that.
 
 This is the ordinary lifecycle of a tier-4 rule: it holds until it doesn't, and nothing tells you when it stopped.
 
@@ -151,7 +160,7 @@ Promotions, in rough order of value-per-effort:
 
 1. ~~Assert `$map['unguarded']` is empty in the test that already builds it.~~ Done in [#250](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/250).
 2. Add `CHECK(role_level IN (0,1,2))` and reconcile the NOT NULL drift between schema and tests. All 130 rows conform (105/22/3 across 0/1/2), and `tools/migrate_add_courses_status_check.php` is a working template for the 12-step rebuild — `people` is a smaller job than the one it already did (3 triggers vs 6, 2 indexes vs 3, 130 rows vs 864).
-3. Make the two `_active` partial indexes UNIQUE. Blocked on deduplicating 11 rows in `courses_people`; see above.
+3. ~~Make the two `_active` partial indexes UNIQUE.~~ Done in [#252](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/252) — but **not** by touching those indexes, which key on `(course_id, role)` and would have capped each role at one person. A new `idx_courses_people_one_active` on `(course_id, person_id, role) WHERE ended_at IS NULL` carries the rule; the originals stay plain lookup indexes. See above.
 
 ### A note on when to do this kind of work
 

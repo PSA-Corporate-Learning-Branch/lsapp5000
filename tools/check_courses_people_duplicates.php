@@ -9,13 +9,15 @@ enforceCliOnly();
  * courses_people is keyed PRIMARY KEY (course_id, person_id, role, date), so
  * `date` participates in identity. Re-adding someone who is already on a team
  * does not conflict — it inserts a second row with a different date. Nothing
- * prevents two concurrently-active rows for the same (course, person, role):
+ * prevents two concurrently-active rows for the same (course, person, role).
  *
- *   CREATE INDEX idx_courses_people_active
- *     ON courses_people(course_id, role) WHERE ended_at IS NULL;
- *
- * That has the exact shape of the "one active X per Y" partial-unique idiom but
- * is a plain index, so it enforces nothing — it only accelerates lookups.
+ * The needed constraint is a UNIQUE index on (course_id, person_id, role)
+ * WHERE ended_at IS NULL. NOT the existing idx_courses_people_active — that is
+ * on (course_id, role), and making it unique would allow only one person per
+ * role per course, rejecting the 80 courses that already share a role between
+ * two people. `role` belongs in the key because one person can hold several
+ * roles on a course (318 do). Partial on ended_at so retire -> return is
+ * unaffected: a retired row leaves the index entirely.
  *
  * It is user-visible. course.php reads the team with no DISTINCT and no GROUP
  * BY, so a duplicated row renders the person twice on the course page and is
@@ -119,19 +121,19 @@ foreach ([
 echo str_repeat('=', 78) . "\n";
 if ($total === 0) {
     echo "VERDICT: CLEAN — nobody holds the same role on the same course/class twice.\n";
-    echo "The partial indexes can be promoted to UNIQUE with no dedup needed.\n";
+    echo "idx_courses_people_one_active can be created with no dedup needed.\n";
     exit(0);
 }
 
 echo "VERDICT: $total duplicate-active group(s).\n\n";
 echo "Each renders the person twice on the course page (course.php reads the team\n";
 echo "with no DISTINCT) and inflates the per-role counts on the role admin page.\n\n";
-echo "The decision this needs: when the same person/role appears twice on one\n";
-echo "course with different dates, which row survives — the EARLIEST (the original\n";
-echo "assignment) or the LATEST (the most recent intent)? `date` is part of the\n";
-echo "primary key, so it is not a free choice: keeping one discards the other's\n";
-echo "date, and that date is what the course page sorts and displays.\n\n";
-echo "Once decided: dedup migration, then promote idx_courses_people_active (and\n";
-echo "its classes_people twin) to CREATE UNIQUE INDEX ... WHERE ended_at IS NULL,\n";
-echo "so it cannot recur. Nothing was modified by this check.\n";
+echo "Fix: php tools/migrate_dedupe_courses_people.php --dry-run, then without.\n";
+echo "It keeps the LATEST date in each group and adds a UNIQUE index on\n";
+echo "(course_id, person_id, role) WHERE ended_at IS NULL so it cannot recur.\n\n";
+echo "Note what that does NOT touch. Retire -> return keeps every stint (the\n";
+echo "index is partial on ended_at, so a retired row leaves it). One person can\n";
+echo "still hold several roles on a course, and several people can still share a\n";
+echo "role. Only concurrent duplicates go.\n\n";
+echo "Nothing was modified by this check.\n";
 exit(2);
