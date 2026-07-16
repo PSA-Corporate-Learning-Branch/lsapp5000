@@ -26,6 +26,13 @@ history and closed PRs.
   (#266)
 
 ### Changed
+- **The footer is now a site map.** It used to carry a hand-maintained list of 12
+  links that had quietly fallen behind the main menu's ~30, and showed the same
+  links to everyone regardless of what they could actually open. It now renders
+  the main menu with its dropdowns exploded — Classes, Courses, Colleagues, More
+  — from the same definition the navbar uses, so the two can't drift apart again.
+  Links you don't have access to don't appear. Admin tools stay in the navbar
+  rather than the footer. (#268)
 - **External Resources has moved out of the footer.** Those links now live in the
   "External resources" dashboard widget and nowhere else. If you've customized
   your dashboard you'll need to add the widget to get them back — look for the

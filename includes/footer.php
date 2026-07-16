@@ -10,26 +10,14 @@
 
 <?php
 
-$footerNav = [
-    'Courses' => [
-        ['Course Catalog', '/courses.php'],
-        ['Course Changes', '/course-changes/'],
-        ['Course Team Roles', '/course_roles.php'],
-        ['Classes', '/classes.php'],
-    ],
-    'Colleagues' => [
-        ['All People', '/people.php'],
-        ['CLB Teams', '/teams.php'],
-        ['Corporate Partners', '/partners/'],
-        ['Development Partners', '/partners-development/'],
-    ],
-    'More' => [
-        ['Functions', '/function-map.php'],
-        ['Emailer', '/newsletters/'],
-        ['Taxonomy', '/taxonomy.php'],
-        ['Venues', '/venues.php']
-    ],
-];
+require_once __DIR__ . '/navigation.php';
+
+// The site map renders the same menu the navbar does (#268) — the hardcoded list
+// that used to live here had drifted to 12 links against the navbar's ~30, with
+// no role gating. Admin sections are excluded by decision: admins reach those
+// tools from the navbar, and this keeps the footer short and near-identical for
+// everyone. Item-level gating still applies inside the sections shown.
+$footerSections = appNavigationPublicSections();
 $footerBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
 $footerIsSuper = function_exists('isAdmin') && isAdmin();
 ?>
@@ -54,12 +42,12 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
             <div class="col-lg-9 col-md-8">
                 <!-- Navigation -->
                 <div class="row g-4 mb-4">
-                    <?php foreach ($footerNav as $section => $items) : ?>
-                    <div class="col-md-4 col-6">
-                        <h2 class="h6 fw-semibold mb-2"><?= $section ?></h2>
+                    <?php foreach ($footerSections as $footerSection) : ?>
+                    <div class="col-lg-3 col-md-6 col-6">
+                        <h2 class="h6 fw-semibold mb-2"><?= htmlspecialchars($footerSection['label']) ?></h2>
                         <ul class="list-unstyled small">
-                            <?php foreach ($items as [$label, $path]) : ?>
-                            <li class="mb-1"><a href="<?= $footerBase . $path ?>" class="text-body-secondary text-decoration-none"><?= $label ?></a></li>
+                            <?php foreach ($footerSection['items'] as $footerItem) : ?>
+                            <li class="mb-1"><a href="<?= htmlspecialchars($footerItem['href']) ?>" class="text-body-secondary text-decoration-none"><?= htmlspecialchars($footerItem['label']) ?></a></li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
