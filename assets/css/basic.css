@@ -647,3 +647,72 @@ button.doc-info-icon {
         border-bottom-width: 0 !important;
     }
 }
+
+/* ---------------------------------------------------------------------------
+   Dashboard layout editor (#264)
+
+   Both the live list and the palette render IDENTICAL tiles; the container
+   decides which affordances show. That is what keeps dashboard-editor.js thin:
+   moving a tile between lists is one insertBefore plus one `disabled` toggle on
+   its hidden input, with no markup surgery.
+
+   Drag affordances and the JS-only controls stay hidden until the script
+   confirms it can run, so a no-JS visitor never sees a grip they cannot use.
+   --------------------------------------------------------------------------- */
+
+.dashboard-tile {
+    cursor: default;
+}
+
+.dashboard-editor-list {
+    min-height: 4rem;
+}
+
+/* The live list shows position/remove; the palette shows add. */
+.dashboard-editor-live .dashboard-tile-add,
+.dashboard-editor-palette .dashboard-tile-remove,
+.dashboard-editor-palette .dashboard-tile-move {
+    display: none;
+}
+
+/* Grip and drag only once JS has taken over. */
+.dashboard-tile-grip {
+    display: none;
+}
+
+.dashboard-editor-dnd .dashboard-editor-live .dashboard-tile-grip {
+    display: inline-block;
+}
+
+.dashboard-editor-dnd .dashboard-editor-live .dashboard-tile {
+    cursor: grab;
+}
+
+.dashboard-editor-dnd .dashboard-tile-dragging {
+    opacity: 0.4;
+    cursor: grabbing;
+}
+
+/* Nothing is hidden once JS takes over. The up/down chevrons deliberately
+   survive: drag is mouse-only, so they stay the keyboard and touch path to
+   reordering, and they cannot disagree with a drag because both express
+   themselves as DOM order. */
+
+/* The editor as an overlay. The same partial also renders full-page at ?edit=1,
+   which is the no-JS path and the fallback when <dialog> is unsupported — see
+   dashboard-editor.js. A <dialog> carries no theme of its own, so the body
+   variables have to be restated or it renders white in dark mode. */
+.dashboard-editor-dialog {
+    width: min(1100px, 92vw);
+    max-height: 90vh;
+    overflow: auto;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: var(--bs-border-radius-lg);
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+.dashboard-editor-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+}

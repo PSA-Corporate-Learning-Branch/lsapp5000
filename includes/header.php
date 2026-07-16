@@ -4,6 +4,7 @@ if (!function_exists('isAuthenticated')) {
     require_once __DIR__ . '/auth.php';
 }
 require_once __DIR__ . '/scheduling_gate.php';
+require_once __DIR__ . '/navigation.php';
 $authUser = getCurrentUser();
 $base = APP_BASE_PATH;
 ?>
@@ -135,40 +136,18 @@ $base = APP_BASE_PATH;
                            <?= $isDashboard ? 'aria-current="page"' : '' ?>
                            href="<?= $base ?>/index.php">Dashboard</a>
                     </li>
-                    <?php $isClasses = basename($_SERVER['PHP_SELF']) === 'classes.php';
-                    $isScheduling = str_contains($_SERVER['PHP_SELF'] ?? '', '/scheduling/'); ?>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle <?= ($isClasses || $isScheduling) ? 'active' : '' ?>"
-                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Classes
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=upcoming">Upcoming</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=past">Past</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/classes.php?tab=calendar">Calendar</a></li>
-                            <?php if (schedulingVisibleToCurrentUser()) : ?>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/scheduling/<?= isAdmin() ? '' : 'my-schedule.php' ?>">Scheduling</a></li>
-                            <?php endif; ?>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
-                           aria-expanded="false">
-                            Courses
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/courses.php">Catalog</a></li>
-                            <?php if (isAdmin()) : ?>
-                            <li><a class="dropdown-item" href="<?= $base ?>/catalog-manager.php">Catalog Manager</a></li>
-                            <?php endif; ?>
-                            <li><a class="dropdown-item" href="<?= $base ?>/surveys/">Surveys</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course_roles.php">Course Team Roles</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/">Change Requests</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course-changes/guidance.php">Change Request Guidance</a></li>
-                        </ul>
-                    </li>
                     <?php
+                    // The five menus come from includes/navigation.php so the footer's
+                    // site map renders the same list (#268). Chrome that only the navbar
+                    // needs — active state, the pending-access badge, dividers — stays here.
+                    $isClasses = basename($_SERVER['PHP_SELF']) === 'classes.php';
+                    $isScheduling = str_contains($_SERVER['PHP_SELF'] ?? '', '/scheduling/');
+                    // Prefixed, and not $activeSection: every variable header.php defines
+                    // leaks into the page that included it, and catalog-manager.php sets its
+                    // own $activeSection at :49 and reads it at :435 — with this include at
+                    // :363, right in between. It cost a broken page to learn.
+                    $navActiveSection = ($isClasses || $isScheduling) ? 'classes' : null;
+
                     $pendingAccessCount = 0;
                     try {
                         $pendingAccessCount = (int)$db->query("SELECT COUNT(*) FROM access_requests WHERE status = 'Pending'")->fetchColumn();
@@ -176,69 +155,33 @@ $base = APP_BASE_PATH;
                         // Table may not exist yet
                     }
                     ?>
+                    <?php foreach (appNavigation() as $navSection) : ?>
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+                        <a class="nav-link dropdown-toggle <?= $navSection['key'] === $navActiveSection ? 'active' : '' ?>"
+                           href="#" role="button" data-bs-toggle="dropdown"
                            aria-expanded="false">
-                            Colleagues
-                            <?php if ($pendingAccessCount > 0) : ?>
+                            <?= htmlspecialchars($navSection['label']) ?>
+                            <?php if ($navSection['key'] === 'colleagues' && $pendingAccessCount > 0) : ?>
                                 <span class="badge bg-warning text-dark"><?= $pendingAccessCount ?></span>
                             <?php endif; ?>
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/people.php">All People
-                                <?php if ($pendingAccessCount > 0) : ?>
+                            <?php foreach ($navSection['items'] as $navItem) : ?>
+                                <?php if (!empty($navItem['divider'])) : ?>
+                            <li><hr class="dropdown-divider"></li>
+                                <?php endif; ?>
+                                <?php if (!empty($navItem['header'])) : ?>
+                            <li><h6 class="dropdown-header"><?= htmlspecialchars($navItem['header']) ?></h6></li>
+                                <?php endif; ?>
+                            <li><a class="dropdown-item" href="<?= htmlspecialchars($navItem['href']) ?>"><?= htmlspecialchars($navItem['label']) ?>
+                                <?php if ($navItem['key'] === 'people' && $pendingAccessCount > 0) : ?>
                                     <span class="badge bg-warning text-dark"><?= $pendingAccessCount ?> pending</span>
                                 <?php endif; ?>
                             </a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/teams.php">CLB Teams</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners/">Corporate Partners</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/partners-development/">Development Partners</a></li>
-                            <!-- <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/timeoff/">Leave Calendar</a></li> -->
+                            <?php endforeach; ?>
                         </ul>
                     </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
-                           aria-expanded="false">
-                            More
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/documentation/">Documentation</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/content-inventory/">Content Inventory</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/function-map.php">Functions</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/newsletters/">Emailer</a></li>
-                            <?php if (function_exists('canViewPageFeedback') && canViewPageFeedback()) : ?>
-                            <li><a class="dropdown-item" href="<?= $base ?>/feedback/">Page Feedback</a></li>
-                            <?php endif; ?>
-                            <li><a class="dropdown-item" href="<?= RESOURCE_REVIEW_BASE_PATH ?>/">Resource Reviews</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php">Taxonomy</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/taxonomy.php?tab=completion_models">Completion Models</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/venues.php">Venues</a></li>
-                        </ul>
-                    </li>
-                    <?php if (isAdmin()) : ?>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
-                           aria-expanded="false">
-                            Admin
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="<?= $base ?>/admin.php">LST Dashboard</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/teams_admin.php">Manage Teams</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/course_team_roles_admin.php">Course Team Roles</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/sync/">Synchronize</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/open-access-code-manager.php">Open Access Code Manager</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/audit/">Audit Log</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/links/">Link Manager</a></li>
-                            <?php if (isSuperUser()) : ?>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><h6 class="dropdown-header">Super</h6></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/queries/">Saved Queries</a></li>
-                            <li><a class="dropdown-item" href="<?= $base ?>/settings/">Settings</a></li>
-                            <?php endif; ?>
-                        </ul>
-                    </li>
-                    <?php endif; ?>
+                    <?php endforeach; ?>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/search.php">
                             <i class="bi bi-search me-1" aria-hidden="true"></i>Search
