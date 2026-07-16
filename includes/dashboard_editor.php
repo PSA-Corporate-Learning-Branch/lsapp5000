@@ -7,6 +7,11 @@
  * of the ones that aren't. Drag or use the up/down chevrons to reorder, ✕ to
  * remove, ✚ to add, Save to keep.
  *
+ * Widgets added recently wear a "New" badge and sort to the top of the palette
+ * (#266). That is not decoration: resolveDashboardLayout() reads a saved layout
+ * verbatim, so a new widget never appears on the dashboard of anyone who has
+ * customized — the palette is the only place they will ever meet it.
+ *
  * THE FORM IS THE STATE. Every tile carries a hidden widgets[] input; the ones
  * in the palette are `disabled`, and disabled controls don't submit. Browsers
  * serialize form data in DOM order, so the submitted widgets[] IS the live list
@@ -108,8 +113,10 @@ function renderDashboardEditor(array $layout, array $available, array $ctx): voi
                     </div>
                     <div class="card-body">
                         <p class="text-body-secondary mb-0" data-dashboard-palette-empty <?= $available === [] ? '' : 'hidden' ?>>Every widget is on your dashboard.</p>
+                        <?php // New widgets first: a saved layout never gains a widget on its own,
+                              // so the palette is the only place someone meets one (#266). ?>
                         <ul class="list-unstyled mb-0 dashboard-editor-list dashboard-editor-palette" data-dashboard-editor-palette>
-                            <?php foreach ($available as $slug) :
+                            <?php foreach (dashboardPaletteOrder($available) as $slug) :
                                 dashboardEditorTile($slug, $registry[$slug], null, $liveCount, false, $registryIndex[$slug]);
                             endforeach; ?>
                         </ul>
@@ -145,7 +152,12 @@ function dashboardEditorTile(string $slug, array $def, ?int $position, int $live
             <i class="bi bi-arrows-move text-body-secondary dashboard-tile-grip" aria-hidden="true"></i>
 
             <div class="flex-grow-1" style="min-width: 0;">
-                <div class="fw-semibold small"><?= htmlspecialchars($title) ?></div>
+                <div class="fw-semibold small">
+                    <?= htmlspecialchars($title) ?>
+                    <?php if (dashboardWidgetIsNew($slug)) : ?>
+                        <span class="badge bg-success-subtle text-success-emphasis ms-1">New</span>
+                    <?php endif; ?>
+                </div>
                 <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($def['description']) ?></div>
             </div>
 
