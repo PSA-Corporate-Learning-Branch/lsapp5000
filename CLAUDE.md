@@ -69,7 +69,7 @@ The application follows a traditional PHP architecture with direct database quer
 ### UI Pages
 
 Individual PHP files in root directory. Key patterns:
-- **Dashboard** (`index.php`): Widget cards, search bar, leaderboards, upcoming classes
+- **Dashboard** (`index.php`): A thin dispatcher over a per-user widget system (#264). Each section is a widget in `includes/dashboard/_<slug>.php` defining exactly two functions — `dashboardLoad<Camel>(PDO, array $ctx): array` (owns every query) and `dashboardRender<Camel>(array $data, array $ctx): void` (pure presentation, must not touch the DB). Only enabled widgets' loaders run. The layout is an ordered `slug:width` CSV in `people.dashboard_widgets`; widths are registry-fixed for now. Editor at `/?edit=1` (also served in a `<dialog>` overlay). Adding a widget = a registry entry in `includes/dashboard_widgets.php` + the partial; `DashboardWidgetsTest` pins the registry list deliberately, so it fails until you update it.
 - **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues.php`): Standard sidebar+filters layout with tables
 - **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners, and a "Course site" panel for publishing/syncing a course's GitHub repo (see [Course Repo Publishing guide](docs/guides/course-repo-publishing.md)). `partner_view.php` shows courses grouped by platform.
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
@@ -108,6 +108,11 @@ Standalone directories with own auth/header/footer:
 - `calendar_token_service.php`: Per-user, revocable bearer tokens for the public iCal feed — generate/revoke/list and the publish-eligibility query; tokens stored sha256-hashed (plaintext shown once)
 - `ches_client.php`: CHES email service client
 - `class_calendar.php`: Class calendar rendering
+- `dashboard_widgets.php`: Dashboard widget registry + layout encode/decode/resolve/reorder — pure, DB-free, unit-tested like `course_columns.php`
+- `dashboard_service.php`: Dashboard layout persistence — the only reader/writer of `people.dashboard_widgets`
+- `dashboard_render.php`: Dashboard widget load/render dispatch, plus loaders shared by more than one widget (`dashboardLoadDirectors()`)
+- `dashboard_editor.php`: Dashboard layout editor form (drag-to-reorder with a no-JS position-select fallback)
+- `dashboard_chart.php`: `renderLineChart()` + `dashboardMonthlySeries()` for the dashboard's 12-month activity widgets
 - `ical_service.php`: iCalendar (RFC 5545) feed generation (`buildClassesIcal()`) shared by the public token-gated endpoint; deliberately minimal content (course/date/venue only)
 - `ical_publish_service.php`: Rebuilds the public feed artifact (`feed-data.json`) from live tokens + class data; atomic wholesale write so there is nothing to prune; run by the `ical_publish` scheduler task and on token create/revoke
 - `email_service.php`: Email sending, template rendering, queue helpers (`queueEmail`, `processEmailQueue`, `triggerEmailEvent`). Branches per recipient into `includes/digest_service.php` when the recipient has opted into daily digests.
@@ -149,7 +154,7 @@ Standalone directories with own auth/header/footer:
 
 The SQLite database schema is defined in `database/schema.sql`. Main table groups:
 
-- **Core**: `people`, `venues`, `courses` (incl. `repo_publish_target`/`repo_published_at`/`repo_published_ref` for course-site publishing), `classes`, `courses_people`, `courses_notes`, `courses_links`
+- **Core**: `people` (incl. `dashboard_widgets`: per-person dashboard layout as a `slug:width` CSV — NULL = never customized → default layout, `'none'` = every widget removed → empty dashboard), `venues`, `courses` (incl. `repo_publish_target`/`repo_published_at`/`repo_published_ref` for course-site publishing), `classes`, `courses_people`, `courses_notes`, `courses_links`
 - **Taxonomies**: `topics`, `audiences`, `delivery_methods`, `link_types` (each with `description`, `slug`, `display_order`)
 - **Partners/platforms**: `partners`, `partner_aliases`, `partner_contacts`, `platforms`, `development_partners`, `courses_development_partners`
 - **Teams/functions**: `teams` (with `level3_branch`, `parent_team_id`), `functions`, `functions_people`, `functions_teams`
@@ -279,6 +284,7 @@ Existing service files and their scope:
 | `includes/course_publish_service.php` | Course repo publishing — download/extract GitHub repo zip, deploy to private/public publish dirs, publish/unpublish state |
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
 | `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
+| `includes/dashboard_service.php` | Dashboard layout persistence — read/save/reset `people.dashboard_widgets` |
 | `includes/partner_service.php` | Partner contact CRUD — add/update/retire/restore/delete with partner-ownership scoping and role normalization |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |
 | `includes/digest_service.php` | Daily notification digest staging and processing |
