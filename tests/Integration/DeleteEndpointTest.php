@@ -143,4 +143,46 @@ class DeleteEndpointTest extends TestCase
         $superView = $this->requestPage('course-changes/view.php', ['id' => 'ZZEP6']);
         $this->assertStringContainsString('Danger zone', $superView['body'], 'supers must see the delete control');
     }
+
+    // ── Phase 1: class ───────────────────────────────────────────────────
+
+    private function seedClass(string $classId): void
+    {
+        $this->db->prepare(
+            "INSERT INTO classes (class_id, course_id, course_name, start_date, status)
+             VALUES (?, 'COURSE001', 'ZZ Class', '2026-01-01', 'Active')"
+        )->execute([$classId]);
+        $this->db->prepare(
+            "INSERT INTO classes_people (class_id, role, person_id, date) VALUES (?, 'Facilitator', 1, '2026-01-01')"
+        )->execute([$classId]);
+    }
+
+    public function testClassConfirmPageListsDependents(): void
+    {
+        $this->setRole(2);
+        $this->seedClass('ZZEPC');
+
+        $response = $this->requestPage('delete.php', ['type' => 'class', 'id' => 'ZZEPC']);
+
+        $this->assertStringContainsString('Permanently delete', $response['body']);
+        $this->assertStringContainsString('participants', $response['body']);
+        $this->assertStringContainsString('ZZEPC', $response['body']);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM classes WHERE class_id = 'ZZEPC'");
+        $stmt->execute();
+        $this->assertSame(1, (int)$stmt->fetchColumn(), 'GET must not mutate');
+    }
+
+    public function testClassDeleteButtonVisibilityByRole(): void
+    {
+        $this->seedClass('ZZEPV');
+
+        $this->setRole(1); // admin
+        $admin = $this->requestPage('class.php', ['id' => 'ZZEPV']);
+        $this->assertStringNotContainsString('Delete Class', $admin['body'], 'admins must not see the class delete control');
+
+        $this->setRole(2); // super
+        $super = $this->requestPage('class.php', ['id' => 'ZZEPV']);
+        $this->assertStringContainsString('Delete Class', $super['body'], 'supers must see the class delete control');
+        $this->assertStringContainsString('delete.php?type=class', $super['body']);
+    }
 }

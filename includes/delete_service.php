@@ -23,6 +23,7 @@
 
 require_once __DIR__ . '/delete_registry.php';
 require_once __DIR__ . '/logger.php';
+require_once __DIR__ . '/ical_publish_service.php';
 
 /**
  * @return array{ok:bool,message?:string,type?:string,label?:string,title?:string,
@@ -117,11 +118,14 @@ function executeDelete(PDO $db, string $type, string $id, string $confirmToken):
         return ['message' => 'Delete failed; no changes were made.', 'type' => 'danger'];
     }
 
-    // Post-commit, best-effort. A file that will not unlink must not resurrect
-    // the committed DB delete — log and carry on.
+    // Post-commit, best-effort. A side effect that fails (a file that won't
+    // unlink, a feed that won't republish) must not resurrect the committed DB
+    // delete — the hook logs and carries on. Receives $db because some hooks
+    // (e.g. republishing the calendar feed) need it; $collected carries data
+    // captured before the delete.
     $note = '';
     if (($reg['after_commit'] ?? '') !== '') {
-        $sfx = $reg['after_commit']($collected);
+        $sfx = $reg['after_commit']($db, $collected);
         if (!empty($sfx['failed'])) {
             $note = " ({$sfx['failed']} file(s) could not be removed — see logs)";
         }
@@ -206,11 +210,12 @@ function deleteCollectFilesCourseChangeRequest(PDO $db, string $id): array
 /**
  * Unlink the captured attachment files, best-effort, after the DB commit.
  * Path reconstruction and containment mirror course-changes/download-file.php.
+ * Takes $db to match the after_commit hook signature; this hook does not use it.
  *
  * @param list<string> $filenames
  * @return array{unlinked:int,failed:int}
  */
-function deleteUnlinkFilesCourseChangeRequest(array $filenames): array
+function deleteUnlinkFilesCourseChangeRequest(PDO $db, array $filenames): array
 {
     $uploadDir     = UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR;
     $realUploadDir = realpath($uploadDir);
@@ -234,4 +239,65 @@ function deleteUnlinkFilesCourseChangeRequest(array $filenames): array
         }
     }
     return ['unlinked' => $unlinked, 'failed' => $failed];
+}
+
+// ── class handlers ──────────────────────────────────────────────────────────
+
+/**
+ * @return array{exists:bool,title:string,subtitle:?string}|null
+ */
+function deleteDescribeClass(PDO $db, string $id): ?array
+{
+    // course_name and the dates live denormalized on the class row (a
+    // point-in-time delivery snapshot), so no join is needed.
+    $stmt = $db->prepare("SELECT class_id, course_name, start_date FROM classes WHERE class_id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+
+    $subtitleParts = array_filter([$row['course_name'] ?? null, $row['start_date'] ?? null]);
+    return [
+        'exists'   => true,
+        'title'    => (string)$row['class_id'],
+        'subtitle' => $subtitleParts ? implode(' — ', $subtitleParts) : null,
+    ];
+}
+
+/**
+ * @return array<string,int>
+ */
+function deleteCountsClass(PDO $db, string $id): array
+{
+    $counts = [];
+    foreach ([
+        'participants'    => 'classes_people',
+        'change requests' => 'classes_changes',
+        'notes'           => 'classes_notes',
+    ] as $label => $table) {
+        $stmt = $db->prepare("SELECT COUNT(*) FROM $table WHERE class_id = ?");
+        $stmt->execute([$id]);
+        $counts[$label] = (int)$stmt->fetchColumn();
+    }
+    return $counts;
+}
+
+/**
+ * Rebuild the public iCal artifact after a class is deleted so it drops out of
+ * the feed. Best-effort: the class is already gone, so a publish failure is
+ * logged, not fatal (the row must not come back because a file write failed).
+ *
+ * @param array<int|string,mixed> $collected
+ * @return array{failed:int}
+ */
+function deleteAfterCommitClass(PDO $db, array $collected): array
+{
+    try {
+        publishCalendarFeeds($db);
+        return ['failed' => 0];
+    } catch (\Throwable $e) {
+        app_log('error', 'Delete: calendar feed republish failed after class delete', ['error' => $e->getMessage()]);
+        return ['failed' => 0]; // don't surface as a file-removal warning
+    }
 }

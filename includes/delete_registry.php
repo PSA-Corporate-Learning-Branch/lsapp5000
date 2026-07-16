@@ -26,10 +26,10 @@
  *   pre_collect      fn(PDO,string $id): array|null — data captured BEFORE the
  *                    delete that the after_commit hook needs (e.g. on-disk file
  *                    names, gone from the DB once the cascade runs). '' = none.
- *   after_commit     fn(array $collected): array|null — best-effort side effects
- *                    run AFTER the transaction commits (unlink files, republish
- *                    a feed). Must never be able to undo the committed delete.
- *                    '' = none.
+ *   after_commit     fn(PDO $db, array $collected): array|null — best-effort side
+ *                    effects run AFTER the transaction commits (unlink files,
+ *                    republish a feed). Receives $db because some hooks need it.
+ *                    Must never be able to undo the committed delete. '' = none.
  *   cascade_children Tables SQLite removes automatically via ON DELETE CASCADE.
  *                    Documentation only — the DB does the work — but surfaced so
  *                    the confirm page and reviewers can see the blast radius.
@@ -76,6 +76,29 @@ function deleteRegistry(): array
             'confirm_token'    => 'pk',
             'list_url'         => '/course-changes/index.php',
             'record_url'       => '/course-changes/view.php?id=',
+        ],
+        'class' => [
+            'label'            => 'Class',
+            'table'            => 'classes',
+            'pk'               => 'class_id',
+            'min_role'         => 2,
+            'describe'         => 'deleteDescribeClass',
+            'counts'           => 'deleteCountsClass',
+            'pre_collect'      => '',
+            'after_commit'     => 'deleteAfterCommitClass',
+            // classes_changes and classes_notes are ON DELETE CASCADE
+            // (schema.sql:363,373); classes_people is NO ACTION (schema.sql:436)
+            // and so must be torn down by hand first — see manual_teardown.
+            'cascade_children' => [
+                'classes_changes',
+                'classes_notes',
+            ],
+            'manual_teardown'  => [
+                ['sql' => 'DELETE FROM classes_people WHERE class_id = ?'],
+            ],
+            'confirm_token'    => 'pk',
+            'list_url'         => '/classes.php',
+            'record_url'       => '/class.php?id=',
         ],
     ];
 }

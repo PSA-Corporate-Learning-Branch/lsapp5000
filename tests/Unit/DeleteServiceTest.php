@@ -190,7 +190,7 @@ class DeleteServiceTest extends TestCase
         file_put_contents($victim, 'do not delete me');
 
         try {
-            $result = deleteUnlinkFilesCourseChangeRequest(['../course-changes-evil/secret.txt']);
+            $result = deleteUnlinkFilesCourseChangeRequest($this->db, ['../course-changes-evil/secret.txt']);
             $this->assertSame(0, $result['unlinked']);
             $this->assertSame(1, $result['failed']);
             $this->assertFileExists($victim, 'a sibling-dir file must never be unlinked');
