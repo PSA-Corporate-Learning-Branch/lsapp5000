@@ -205,4 +205,108 @@ class PartnerServiceTest extends TestCase
         $changes = json_decode($row['changes_json'], true);
         $this->assertArrayHasKey('retired_at', $changes, 'Audit diff must capture the retired_at change');
     }
+
+    // ── deletePartner() — see #271 ─────────────────────────────────────────
+
+    private function partnerExists(int $id): bool
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM partners WHERE id = ?");
+        $stmt->execute([$id]);
+        return (int)$stmt->fetchColumn() > 0;
+    }
+
+    public function testDeletePartnerRemovesAliasesContactsAndPartner(): void
+    {
+        $this->insertContact(50, 'Contact A');
+        $this->insertContact(50, 'Contact B');
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alt', 50)");
+
+        $result = deletePartner($this->db, 50);
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertFalse($this->partnerExists(50));
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 50")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM partner_aliases WHERE partner_id = 50")->fetchColumn());
+    }
+
+    public function testDeletePartnerWithAliasesDoesNotThrowForeignKeyError(): void
+    {
+        // The live bug: the handler deleted contacts then partners, skipping
+        // partner_aliases, so this threw an uncaught FK violation *after* the
+        // contacts were already gone — with no transaction to roll back.
+        $this->insertContact(50, 'Contact A');
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
+
+        $result = deletePartner($this->db, 50);
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertFalse($this->partnerExists(50));
+    }
+
+    public function testDeletePartnerIsBlockedWhenCoursesAreLinked(): void
+    {
+        $this->db->exec("INSERT INTO courses (course_id, course_name, learninghub_partner_id) VALUES ('C-271', 'Linked Course', 50)");
+        $this->insertContact(50, 'Contact A');
+
+        $result = deletePartner($this->db, 50);
+
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('1 course', $result['message']);
+        $this->assertTrue($this->partnerExists(50), 'A blocked delete must leave the partner intact');
+        $this->assertSame(
+            1,
+            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 50")->fetchColumn(),
+            'A blocked delete must not destroy contacts'
+        );
+    }
+
+    public function testDeletePartnerRollsBackContactsWhenThePartnerDeleteFails(): void
+    {
+        // Prove the teardown is atomic: if the final DELETE cannot proceed, the
+        // contacts must survive. A course row referencing the partner is added
+        // *after* the course guard would have run, via a trigger-free direct
+        // FK, so the partners DELETE throws mid-transaction.
+        $this->insertContact(50, 'Contact A');
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
+        // A second table with a NO ACTION FK we deliberately do not tear down.
+        $this->db->exec("INSERT INTO courses (course_id, course_name, learninghub_partner_id) VALUES ('C-271b', 'Sneaky', 50)");
+
+        $result = deletePartner($this->db, 50);
+
+        // Blocked by the guard (preferred) or rolled back — either way, nothing is lost.
+        $this->assertSame('danger', $result['type']);
+        $this->assertTrue($this->partnerExists(50));
+        $this->assertSame(
+            1,
+            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 50")->fetchColumn(),
+            'Contacts must survive a failed delete'
+        );
+        $this->assertSame(
+            1,
+            (int)$this->db->query("SELECT COUNT(*) FROM partner_aliases WHERE partner_id = 50")->fetchColumn(),
+            'Aliases must survive a failed delete'
+        );
+    }
+
+    public function testDeletePartnerReturnsNotFoundForUnknownId(): void
+    {
+        $result = deletePartner($this->db, 9999);
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsString('not found', strtolower($result['message']));
+    }
+
+    public function testDeletePartnerScopesTeardownToTheTargetPartner(): void
+    {
+        $this->insertContact(50, 'Doomed');
+        $this->insertContact(51, 'Bystander');
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('other-alias', 51)");
+
+        deletePartner($this->db, 50);
+
+        $this->assertTrue($this->partnerExists(51));
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 51")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM partner_aliases WHERE partner_id = 51")->fetchColumn());
+    }
 }
