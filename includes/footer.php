@@ -19,7 +19,6 @@ require_once __DIR__ . '/navigation.php';
 // everyone. Item-level gating still applies inside the sections shown.
 $footerSections = appNavigationPublicSections();
 $footerBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
-$footerIsSuper = function_exists('isAdmin') && isAdmin();
 ?>
 
 <footer class="border-top mt-5 pt-4 pb-3 bg-body-tertiary">
@@ -57,12 +56,6 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
             </div>
         </div>
 
-        <div class="border-top mt-3 pt-3 d-flex justify-content-center align-items-center gap-3">
-            <?php if ($footerIsSuper) : ?>
-                <a href="<?= $footerBase ?>/links/" class="small text-body-secondary text-decoration-none"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Manage Links</a>
-            <?php endif; ?>
-            <a href="<?= $footerBase ?>/documentation/" class="small text-body-secondary text-decoration-none"><i class="bi bi-book me-1" aria-hidden="true"></i>Documentation</a>
-        </div>
     </div>
 </footer>
 
