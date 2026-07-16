@@ -185,4 +185,37 @@ class DeleteEndpointTest extends TestCase
         $this->assertStringContainsString('Delete Class', $super['body'], 'supers must see the class delete control');
         $this->assertStringContainsString('delete.php?type=class', $super['body']);
     }
+
+    // ── Phase 2: course ──────────────────────────────────────────────────
+
+    public function testCourseConfirmPageListsDependentsAndRepoWarning(): void
+    {
+        $this->setRole(2);
+        $this->db->exec("INSERT INTO courses (course_id, course_name, status) VALUES ('ZZEPCO', 'ZZ Course', 'Active')");
+        $this->db->exec("INSERT INTO classes (class_id, course_id, course_name, status) VALUES ('ZZEPCO-C', 'ZZEPCO', 'ZZ', 'Active')");
+
+        $response = $this->requestPage('delete.php', ['type' => 'course', 'id' => 'ZZEPCO']);
+
+        $this->assertStringContainsString('Permanently delete', $response['body']);
+        $this->assertStringContainsString('classes', $response['body']);
+        $this->assertStringContainsString('ZZEPCO', $response['body']);
+        $this->assertStringContainsString('GitHub repository will NOT be deleted', $response['body']);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM courses WHERE course_id = 'ZZEPCO'");
+        $stmt->execute();
+        $this->assertSame(1, (int)$stmt->fetchColumn(), 'GET must not mutate');
+    }
+
+    public function testCourseDeleteButtonVisibilityByRole(): void
+    {
+        $this->db->exec("INSERT INTO courses (course_id, course_name, status) VALUES ('ZZEPCV', 'ZZ Course V', 'Active')");
+
+        $this->setRole(1); // admin
+        $admin = $this->requestPage('course.php', ['id' => 'ZZEPCV']);
+        $this->assertStringNotContainsString('Delete Course', $admin['body'], 'admins must not see the course delete control');
+
+        $this->setRole(2); // super
+        $super = $this->requestPage('course.php', ['id' => 'ZZEPCV']);
+        $this->assertStringContainsString('Delete Course', $super['body'], 'supers must see the course delete control');
+        $this->assertStringContainsString('delete.php?type=course', $super['body']);
+    }
 }

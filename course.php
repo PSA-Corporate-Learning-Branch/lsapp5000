@@ -730,6 +730,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php endif; ?>
                 
                 <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
+                <?php if (isSuperUser()) : ?>
+                    <a href="<?= $base ?>/delete.php?type=course&amp;id=<?= urlencode($courseId) ?>"
+                       class="btn btn-outline-danger" title="Permanently delete this course (super only)">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Course&hellip;
+                    </a>
+                <?php endif; ?>
                 <?php
                 $courseMethod = strtolower($course['delivery_method_name'] ?? '');
                 $hasCalendarDelivery = str_contains($courseMethod, 'webinar') || str_contains($courseMethod, 'blended') || str_contains($courseMethod, 'classroom');

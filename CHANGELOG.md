@@ -14,19 +14,22 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
-- **Super users can now delete a course change request or a class.** The first
-  slices of a general super-only delete capability (#272). On a change request
-  (its "Danger zone") or a class (a "Delete Class" action), supers get a
-  confirmation page listing exactly what will be destroyed — for a change
-  request its comments, timeline, links, and attachment files; for a class its
-  participants, change requests, and notes — and must type the record's ID to
-  proceed. The confirmation is validated on the server (it works with JavaScript
-  off), the whole delete runs in one transaction, and every removed row
-  (including cascaded children) is written to the audit log. Deleting a change
-  request also removes its attachment files from disk; deleting a class
-  republishes the public calendar feed so it drops out. Built on a reusable
-  registry so later entities (courses) slot in behind the same guard. Operators:
-  run `php tools/migrate_delete_audit_triggers.php` once (adds audit-on-delete
+- **Super users can now delete a course change request, a class, or a whole
+  course.** A general super-only delete capability (#272). On a change request
+  (its "Danger zone"), a class ("Delete Class"), or a course ("Delete Course"),
+  supers get a confirmation page listing exactly what will be destroyed and must
+  type the record's ID to proceed. The confirmation is validated on the server
+  (it works with JavaScript off), the whole delete runs in one transaction, and
+  every removed row — including everything that hangs off it — is written to the
+  audit log. Deleting a course is the deep one: it removes the course and all its
+  classes, cohorts, sessions, enrollments, completions, change requests (and
+  their files on disk), notes, links, team, scheduling, and reviews, then removes
+  the published course-site folders and republishes the calendar and open-access
+  feeds. The confirmation page spells out the blast radius, and **the course's
+  GitHub repository is deliberately left untouched** — remove it there separately
+  if you want it gone. Deleting a change request also unlinks its attachment
+  files; deleting a class republishes the calendar feed. Operators: run
+  `php tools/migrate_delete_audit_triggers.php` once (adds audit-on-delete
   coverage for a few tables that lacked it). (#272)
 - **Two new dashboard widgets, and a way to find new ones.** **Course change
   requests** shows what's outstanding at a glance — open requests broken down by
