@@ -72,30 +72,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // The editor form carries its own working set (every tile holds a hidden
     // widgets[] input, disabled in the palette), so each action recomputes from
     // the POST rather than from the database. Nothing is persisted until Save.
+    // widgets[] submits in DOM order, so the working set already carries the
+    // order — a chevron move and a drag are the same edit expressed the same way.
+    // There is no separate position map for Save to apply or forget.
     $working = resolveDashboardLayout($_POST, null)['layout'];
-    $positions = is_array($_POST['pos'] ?? null) ? $_POST['pos'] : [];
 
     if (isset($_POST['save'])) {
-        // Save must honour the position selects, not just widgets[] order. Without
-        // this, a no-JS user changes some selects, clicks the primary "Save
-        // layout" button without first clicking the small "Apply order", and their
-        // reorder is silently dropped behind a "layout saved" flash. Pressing
-        // Enter on a select does the same — Save is the first submit button in
-        // tree order, so it is the form's default.
-        //
-        // A no-op under JS: renumber() sets every live select to its own index, so
-        // nothing is asking to move.
-        $working = dashboardReorderByPositions($working, $positions);
         $result = saveDashboardLayout($db, $idir, $working);
         redirectWithFlash($base . '/', $result['message'], $result['type']);
     }
 
-    // add / remove / reorder are intermediate steps for the no-JS path (with JS
-    // they are DOM moves and never reach the server). They re-render rather than
+    // add / remove / move are intermediate steps for the no-JS path (with JS they
+    // are DOM moves and never reach the server). They re-render rather than
     // redirect, which is not PRG — safe here because each is idempotent:
-    // normalizeDashboardLayout() dedupes, so a refresh re-adds nothing, and
-    // removing an absent widget is a no-op.
-    if (isset($_POST['add']) && is_string($_POST['add'])) {
+    // normalizeDashboardLayout() dedupes so a refresh re-adds nothing, removing an
+    // absent widget is a no-op, and a move at either edge is a no-op.
+    if (isset($_POST['remove_all'])) {
+        $working = [];
+    } elseif (isset($_POST['add']) && is_string($_POST['add'])) {
         $working[] = ['slug' => $_POST['add'], 'width' => null];
         $working = normalizeDashboardLayout($working);
     } elseif (isset($_POST['remove']) && is_string($_POST['remove'])) {
@@ -104,8 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $working,
             static fn (array $item): bool => $item['slug'] !== $removed
         ));
-    } elseif (isset($_POST['reorder'])) {
-        $working = dashboardReorderByPositions($working, $positions);
+    } elseif (isset($_POST['move_up']) && is_string($_POST['move_up'])) {
+        $working = dashboardMoveWidget($working, $_POST['move_up'], 'up');
+    } elseif (isset($_POST['move_down']) && is_string($_POST['move_down'])) {
+        $working = dashboardMoveWidget($working, $_POST['move_down'], 'down');
     }
 
     $editorLayout = $working;

@@ -303,7 +303,7 @@ class DashboardWidgetsTest extends TestCase
         $this->assertSame(['top-developers'], $this->slugsOf($result['layout']));
     }
 
-    // ---------------- Reorder by position (the no-JS path) ----------------
+    // ---------------- Move one spot (the chevron path) ----------------
 
     /** @return list<array{slug: string, width: int}> */
     private function layoutOf(string ...$slugs): array
@@ -311,115 +311,85 @@ class DashboardWidgetsTest extends TestCase
         return normalizeDashboardLayout(array_map(fn (string $s) => ['slug' => $s, 'width' => null], $slugs));
     }
 
-    public function testReorderByPositionsAppliesTheRequestedOrder(): void
+    public function testMoveUpSwapsWithThePrecedingWidget(): void
     {
         $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $reordered = dashboardReorderByPositions($layout, [
-            'global-search' => '3',
-            'week-calendar' => '1',
-            'ed-card'       => '2',
-        ]);
-        $this->assertSame(['week-calendar', 'ed-card', 'global-search'], $this->slugsOf($reordered));
+        $moved = dashboardMoveWidget($layout, 'ed-card', 'up');
+        $this->assertSame(['global-search', 'ed-card', 'week-calendar'], $this->slugsOf($moved));
     }
 
-    public function testReorderKeepsCurrentIndexForWidgetsWithNoPosition(): void
+    public function testMoveDownSwapsWithTheFollowingWidget(): void
     {
         $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $reordered = dashboardReorderByPositions($layout, ['ed-card' => '1']);
-        $this->assertSame(['ed-card', 'global-search', 'week-calendar'], $this->slugsOf($reordered));
+        $moved = dashboardMoveWidget($layout, 'global-search', 'down');
+        $this->assertSame(['week-calendar', 'global-search', 'ed-card'], $this->slugsOf($moved));
     }
 
-    /**
-     * The shape the editor ACTUALLY submits: a position for every live tile,
-     * each at its current index, with exactly one changed. Every earlier test
-     * here passed a full consistent permutation — a shape changing one select
-     * can never produce — which is how a real bug survived a green suite.
-     */
-    public function testReorderMovesAWidgetToTheTopFromTheRealFormShape(): void
+    public function testRepeatedMoveUpReachesTheTop(): void
     {
-        // User drops ed-card's select from 3 to 1. The other two selects submit
-        // their pre-rendered values, so TWO tiles claim position 1 and only
-        // ed-card is actually asking to move.
+        // One spot at a time, but it must actually get there — the position-select
+        // predecessor could not reach the top at all (a fixed point).
         $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $reordered = dashboardReorderByPositions($layout, [
-            'global-search' => '1',
-            'week-calendar' => '2',
-            'ed-card'       => '1',
-        ]);
-        $this->assertSame(['ed-card', 'global-search', 'week-calendar'], $this->slugsOf($reordered));
+        $layout = dashboardMoveWidget($layout, 'ed-card', 'up');
+        $layout = dashboardMoveWidget($layout, 'ed-card', 'up');
+        $this->assertSame(['ed-card', 'global-search', 'week-calendar'], $this->slugsOf($layout));
     }
 
-    public function testReorderMovesAWidgetDownFromTheRealFormShape(): void
-    {
-        // User pushes global-search's select from 1 to 3; the others are untouched.
-        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $reordered = dashboardReorderByPositions($layout, [
-            'global-search' => '3',
-            'week-calendar' => '2',
-            'ed-card'       => '3',
-        ]);
-        $this->assertSame(['week-calendar', 'ed-card', 'global-search'], $this->slugsOf($reordered));
-    }
-
-    public function testReorderToTheTopIsNotAFixedPoint(): void
-    {
-        // The bug this pins: re-rendering renumbers the selects, so retrying the
-        // same intent must eventually work rather than settling one short forever.
-        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $reordered = dashboardReorderByPositions($layout, [
-            'global-search' => '1',
-            'week-calendar' => '2',
-            'ed-card'       => '1',
-        ]);
-        $this->assertSame('ed-card', $this->slugsOf($reordered)[0]);
-    }
-
-    public function testReorderIsAnIdentityNoOpWhenNothingAsksToMove(): void
-    {
-        // What every save carries under JS: renumber() sets each select to its own
-        // index, so applying positions on the save path must change nothing.
-        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $positions = [];
-        foreach ($this->slugsOf($layout) as $i => $slug) {
-            $positions[$slug] = (string)($i + 1);
-        }
-        $this->assertSame($layout, dashboardReorderByPositions($layout, $positions));
-    }
-
-    public function testReorderAppliesSeveralChangedSelectsDeterministically(): void
-    {
-        $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card');
-        $reordered = dashboardReorderByPositions($layout, [
-            'global-search' => '3',
-            'week-calendar' => '1',
-            'ed-card'       => '2',
-        ]);
-        $this->assertSame(['week-calendar', 'ed-card', 'global-search'], $this->slugsOf($reordered));
-    }
-
-    public function testReorderIgnoresJunkPositions(): void
+    public function testMoveUpAtTheTopIsANoOp(): void
     {
         $layout = $this->layoutOf('global-search', 'week-calendar');
-        $reordered = dashboardReorderByPositions($layout, [
-            'global-search' => 'banana',
-            'week-calendar' => ['nested'],
-        ]);
-        $this->assertSame(['global-search', 'week-calendar'], $this->slugsOf($reordered));
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'global-search', 'up'));
     }
 
-    public function testReorderNeverDropsOrAddsWidgets(): void
+    public function testMoveDownAtTheBottomIsANoOp(): void
     {
-        // A garbled select may shuffle your dashboard; it must never lose a widget.
+        $layout = $this->layoutOf('global-search', 'week-calendar');
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'week-calendar', 'down'));
+    }
+
+    public function testMoveIsANoOpForAWidgetNotInTheLayout(): void
+    {
+        $layout = $this->layoutOf('global-search', 'week-calendar');
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'ed-card', 'up'));
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'not-a-widget', 'down'));
+    }
+
+    public function testMoveRejectsAnUnknownDirection(): void
+    {
+        // Direction is user input from a submit button's value.
+        $layout = $this->layoutOf('global-search', 'week-calendar');
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'week-calendar', 'sideways'));
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'week-calendar', ''));
+    }
+
+    public function testMoveNeverDropsOrAddsWidgets(): void
+    {
         $layout = $this->layoutOf('global-search', 'week-calendar', 'ed-card', 'team-cards');
-        $reordered = dashboardReorderByPositions($layout, ['week-calendar' => '99', 'ed-card' => '-4']);
-
-        $this->assertCount(4, $reordered);
-        $this->assertEqualsCanonicalizing($this->slugsOf($layout), $this->slugsOf($reordered));
+        foreach (['up', 'down', 'nonsense'] as $dir) {
+            $moved = dashboardMoveWidget($layout, 'ed-card', $dir);
+            $this->assertCount(4, $moved);
+            $this->assertEqualsCanonicalizing($this->slugsOf($layout), $this->slugsOf($moved));
+        }
     }
 
-    public function testReorderOfAnEmptyLayoutIsEmpty(): void
+    public function testMoveOfAnEmptyLayoutIsEmpty(): void
     {
-        $this->assertSame([], dashboardReorderByPositions([], ['week-calendar' => '1']));
+        $this->assertSame([], dashboardMoveWidget([], 'week-calendar', 'up'));
+    }
+
+    public function testMoveOfTheOnlyWidgetIsANoOpInBothDirections(): void
+    {
+        $layout = $this->layoutOf('week-calendar');
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'week-calendar', 'up'));
+        $this->assertSame($layout, dashboardMoveWidget($layout, 'week-calendar', 'down'));
+    }
+
+    public function testMovePreservesWidths(): void
+    {
+        $layout = $this->layoutOf('week-calendar', 'top-facilitators');
+        $moved = dashboardMoveWidget($layout, 'top-facilitators', 'up');
+        $this->assertSame(6, $moved[0]['width'], 'top-facilitators stays half-width after moving');
+        $this->assertSame(12, $moved[1]['width']);
     }
 
     // ---------------- Palette ----------------

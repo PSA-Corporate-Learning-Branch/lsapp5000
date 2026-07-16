@@ -268,72 +268,50 @@ function resolveDashboardLayout(array $post, ?string $stored, ?array $allowedSlu
 }
 
 /**
- * Reorder a layout by the editor's per-tile position selects — the no-JS
- * reordering path.
+ * Swap a widget with its neighbour — one spot at a time, in the direction the
+ * editor's up/down chevrons ask for. No-op when the slug is absent, the
+ * direction is not up/down, or the widget is already at that edge.
  *
- * Applied as a sequence of MOVES, not a sort. The distinction is the whole
- * correctness of this function. The editor renders a select for every live tile,
- * each pre-selected to its current index, so a real submission always carries a
- * position for every widget. Changing one select yields something like
- * [a => 1, b => 2, c => 1]: two tiles claim position 1, and only the *changed*
- * one is asking to move. Sorting by the requested number cannot express that —
- * ties break toward whoever already sits lower, so the tile the user just moved
- * loses to the incumbent and can never reach position 1. It is a fixed point:
- * re-rendering renumbers the selects and retrying produces the same order.
+ * This replaced a per-tile position <select>. A bare number has nothing to
+ * anchor it to — "7" of what, relative to what? — whereas an arrow says exactly
+ * what it will do. It is less expressive (you cannot jump six places in one
+ * action) and much easier to understand, and it removes a whole class of bug:
+ * there is no position map to submit, so there is nothing to tie-break, nothing
+ * to reconcile against DOM order, and nothing for Save to forget to apply. The
+ * order simply IS the widgets[] order, whether a chevron moved it server-side or
+ * a drag moved it in the DOM.
  *
- * So: a tile whose requested position equals its current index is not asking for
- * anything, and is skipped. Every tile that IS asking is spliced out and
- * reinserted at its target — which is exactly what dashboard-editor.js does on a
- * select change (filter the tile out, insertBefore(items[target - 1])). The two
- * paths run the same algorithm, so JS and no-JS cannot disagree.
- *
- * Positions are user input and therefore arbitrary: duplicates, gaps, missing
- * entries, out-of-range numbers, and non-numeric junk all reach here. Junk is
- * ignored (that tile isn't asking to move) and targets are clamped, so a garbled
- * select can shuffle your own dashboard but can never drop a widget or error.
- *
- * Also called on the save path, where it is a no-op under JS: renumber() sets
- * every live select to its own index, so nothing is asking to move.
+ * Mirrors moveCourseColumnKey() in course_columns.php, which does the same job
+ * for the courses table's column arrows.
  *
  * @param list<array{slug: string, width: int}> $layout
- * @param array<string, mixed> $positions slug => 1-based position
+ * @param 'up'|'down'|string $direction Raw submit-button value; anything else is a no-op
  * @return list<array{slug: string, width: int}>
  */
-function dashboardReorderByPositions(array $layout, array $positions): array
+function dashboardMoveWidget(array $layout, string $slug, string $direction): array
 {
-    $moves = [];
+    if ($direction !== 'up' && $direction !== 'down') {
+        return $layout;
+    }
+
+    $i = null;
     foreach ($layout as $index => $item) {
-        $raw = $positions[$item['slug']] ?? null;
-        if (!(is_string($raw) || is_int($raw)) || !ctype_digit((string)$raw)) {
-            continue;
+        if ($item['slug'] === $slug) {
+            $i = $index;
+            break;
         }
-        $wanted = (int)$raw;
-        if ($wanted === $index + 1) {
-            continue;
-        }
-        $moves[] = ['slug' => $item['slug'], 'target' => $wanted];
+    }
+    if ($i === null) {
+        return $layout;
     }
 
-    $result = $layout;
-    foreach ($moves as $move) {
-        $from = null;
-        foreach ($result as $i => $item) {
-            if ($item['slug'] === $move['slug']) {
-                $from = $i;
-                break;
-            }
-        }
-        if ($from === null) {
-            continue;
-        }
-        $tile = $result[$from];
-        array_splice($result, $from, 1);
-        $to = max(0, min(count($result), $move['target'] - 1));
-        array_splice($result, $to, 0, [$tile]);
+    $j = $direction === 'up' ? $i - 1 : $i + 1;
+    if ($j < 0 || $j >= count($layout)) {
+        return $layout;
     }
 
-    // No array_values(): array_splice() reindexes, so $result is still a list.
-    return $result;
+    [$layout[$i], $layout[$j]] = [$layout[$j], $layout[$i]];
+    return $layout;
 }
 
 /**

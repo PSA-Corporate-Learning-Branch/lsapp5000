@@ -13,9 +13,10 @@ Select **Customize** in the top-right of the dashboard. The editor shows two lis
 
 From here you can:
 
-- **Reorder** — drag a widget up or down, or use its position selector.
-- **Remove** — select the ✕ on a widget. It moves back to the Available list; nothing is lost.
+- **Reorder** — drag a widget up or down, or use its ▲ ▼ chevrons to move it one spot at a time.
+- **Remove** — select the ✕ on a widget. It moves back to the Available list in its usual place; nothing is lost.
 - **Add** — select the ✚ on any available widget.
+- **Remove all** — clears the list in one go, for when you want to build up from nothing rather than pare down from everything.
 - **Reset to default layout** — puts everything back the way it started.
 
 Nothing changes until you select **Save layout**. **Cancel** discards your edits.
@@ -52,9 +53,9 @@ Removing every widget is allowed, and it sticks — the dashboard won't quietly 
 
 ## Without JavaScript
 
-The editor works fully without JavaScript. Dragging is replaced by the position selector on each widget plus an **Apply order** button, and ✕/✚ submit normally. Both paths save identically.
+The editor works fully without JavaScript. The ▲ ▼ chevrons, ✕, ✚, and Remove all are ordinary buttons that submit and re-render the editor; only Save writes anything. Both paths save identically.
 
-The position selectors also stay available *with* JavaScript enabled, because dragging is mouse-only — they're the keyboard route to reordering, and they stay in sync as you drag.
+The chevrons also stay available *with* JavaScript enabled, because dragging is mouse-only — they're the keyboard and touch route to reordering.
 
 ## For operators
 

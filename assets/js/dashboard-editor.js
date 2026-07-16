@@ -1,13 +1,12 @@
 /**
- * Dashboard layout editor — drag to reorder, click to add/remove. (#264)
+ * Dashboard layout editor — drag to reorder, click to add/remove/move. (#264)
  *
  * WHY JS (per CLAUDE.md's "hard justification + graceful degradation" rule):
  * arranging cards on a canvas by direct manipulation cannot be expressed in
  * HTML/CSS, and the htmx alternative costs a server round-trip per drag. The
- * server-rendered form underneath is fully functional without this file — a
- * position <select> per tile plus an Apply button reorders, and the add/remove
- * submit buttons round-trip through index.php — so this is enhancement, not
- * implementation.
+ * server-rendered form underneath is fully functional without this file — the
+ * up/down chevrons and the add/remove buttons are real submits that round-trip
+ * through index.php — so this is enhancement, not implementation.
  *
  * The trick that keeps it small: THE FORM IS THE STATE. Every tile carries a
  * hidden widgets[] input, disabled in the palette and enabled on the dashboard,
@@ -20,19 +19,25 @@
  * controls show (see .dashboard-editor-live / -palette in basic.css) — so
  * moving a tile between lists needs no markup surgery.
  *
- * The position selects stay VISIBLE under JS rather than being hidden as
- * redundant: HTML5 drag-and-drop is mouse-only, so they are the keyboard path
- * to reordering. This file keeps them renumbered after every move and reorders
- * live on change, so the two controls cannot disagree.
+ * The chevrons stay VISIBLE under JS rather than being hidden as redundant:
+ * HTML5 drag-and-drop is mouse-only, so they are the keyboard and touch path to
+ * reordering. They cannot disagree with a drag, because both express themselves
+ * as the order of tiles in the DOM — there is no separate position state.
  *
- * Touch is not supported — the HTML5 drag-and-drop API has no touch story at
- * all. Touch users get the position selects, which work fine. If that ever
+ * FOCUS is load-bearing here, not a nicety. Curating a dashboard means removing
+ * a dozen widgets in a row, and the obvious implementation — focus the tile's
+ * button in the list it just moved to — scrolls the viewport to the bottom of a
+ * growing palette on every click, so you have to scroll back up to remove the
+ * next one. Focus therefore stays in the list you are working in.
+ *
+ * Touch is not supported for DRAG — the HTML5 drag-and-drop API has no touch
+ * story at all. Touch users get the chevrons, which work fine. If that ever
  * matters, a touch layer or SortableJS drops in behind the same form contract.
  */
 (function () {
     'use strict';
 
-    // HTML5 drag-and-drop only. Without it the server-rendered selects and
+    // HTML5 drag-and-drop only. Without it the server-rendered chevrons and
     // submit buttons are already a complete editor, so bail and change nothing.
     if (!('draggable' in document.createElement('li'))) {
         return;
@@ -68,25 +73,22 @@
         var pristine = { live: live.innerHTML, palette: palette.innerHTML };
 
         /**
-         * Rebuild every live tile's position select to 1..n and select its own
-         * index. Called after any move so the keyboard control and the DOM can
-         * never disagree about what order things are in.
+         * Disable the up chevron on the first tile and the down chevron on the
+         * last, matching what the server renders. Called after every move, since
+         * a tile that just arrived at an edge must lose the arrow that would take
+         * it nowhere.
          */
-        function renumber() {
+        function refreshEdges() {
             var items = tiles(live);
             items.forEach(function (tile, index) {
-                var select = tile.querySelector('.dashboard-tile-pos');
-                if (!select) {
-                    return;
+                var up = tile.querySelector('[data-dashboard-move="up"]');
+                var down = tile.querySelector('[data-dashboard-move="down"]');
+                if (up) {
+                    up.disabled = index === 0;
                 }
-                while (select.options.length > items.length) {
-                    select.remove(select.options.length - 1);
+                if (down) {
+                    down.disabled = index === items.length - 1;
                 }
-                while (select.options.length < items.length) {
-                    var n = select.options.length + 1;
-                    select.add(new Option(String(n), String(n)));
-                }
-                select.value = String(index + 1);
             });
             syncCounts();
         }
@@ -105,6 +107,11 @@
                         empty.hidden = count > 0;
                     }
                 });
+
+            var removeAll = form.querySelector('[data-dashboard-remove-all]');
+            if (removeAll) {
+                removeAll.disabled = tiles(live).length === 0;
+            }
         }
 
         function setListed(tile, isLive) {
@@ -115,6 +122,35 @@
                 input.disabled = !isLive;
             }
             tile.draggable = isLive;
+        }
+
+        /**
+         * Put a tile back in the palette at its REGISTRY position, not the bottom.
+         * The server builds the palette in registry order (dashboardAvailableWidgets),
+         * so appending would make the list JS shows disagree with the list a reload
+         * shows, and would shuffle a widget to a new place every time you removed it.
+         */
+        function insertIntoPalette(tile) {
+            var order = Number(tile.dataset.registryIndex);
+            var before = tiles(palette).find(function (other) {
+                return Number(other.dataset.registryIndex) > order;
+            });
+            if (before) {
+                palette.insertBefore(tile, before);
+            } else {
+                palette.appendChild(tile);
+            }
+        }
+
+        /**
+         * The control to focus after a tile leaves $list — the same-position
+         * neighbour, so the viewport does not move and the next click is already
+         * under the pointer. Falls back to the other list only when this one has
+         * emptied out and there is genuinely nothing left to do here.
+         */
+        function neighbourControl(tile, selector) {
+            var sibling = tile.nextElementSibling || tile.previousElementSibling;
+            return sibling ? sibling.querySelector(selector) : null;
         }
 
         /**
@@ -194,7 +230,7 @@
             dragging.classList.remove('dashboard-tile-dragging');
             dragging = null;
             draggingHome = null;
-            renumber();
+            refreshEdges();
         });
 
         // Add / remove. The buttons stay real submit buttons for the no-JS path;
@@ -215,8 +251,57 @@
                     tiles(live).forEach(function (tile) {
                         tile.draggable = true;
                     });
-                    renumber();
+                    refreshEdges();
                     dialog.close();
+                }
+                return;
+            }
+
+            var all = e.target.closest('[data-dashboard-remove-all]');
+            if (all && form.contains(all)) {
+                e.preventDefault();
+                tiles(live).forEach(function (tile) {
+                    insertIntoPalette(tile);
+                    setListed(tile, false);
+                });
+                refreshEdges();
+                var firstAdd = palette.querySelector('[data-dashboard-add]');
+                if (firstAdd) {
+                    firstAdd.focus();
+                }
+                return;
+            }
+
+            // Move one spot. Same verb as the server's dashboardMoveWidget(): swap
+            // with the neighbour, no-op at the edge.
+            var move = e.target.closest('[data-dashboard-move]');
+            if (move && form.contains(move)) {
+                var moving = move.closest('[data-dashboard-tile]');
+                if (!moving || moving.parentElement !== live) {
+                    return;
+                }
+                e.preventDefault();
+                if (move.dataset.dashboardMove === 'up') {
+                    var prev = moving.previousElementSibling;
+                    if (prev) {
+                        live.insertBefore(moving, prev);
+                    }
+                } else {
+                    var next = moving.nextElementSibling;
+                    if (next) {
+                        live.insertBefore(next, moving);
+                    }
+                }
+                refreshEdges();
+                // Keep the arrow under the cursor/focus usable. If the tile hit an
+                // edge its own button just went disabled, so fall back to the tile.
+                if (move.disabled) {
+                    var alt = moving.querySelector('[data-dashboard-move]:not([disabled])');
+                    if (alt) {
+                        alt.focus();
+                    }
+                } else {
+                    move.focus();
                 }
                 return;
             }
@@ -231,42 +316,37 @@
             }
             e.preventDefault();
             var toLive = button.hasAttribute('data-dashboard-add');
-            (toLive ? live : palette).appendChild(tile);
-            setListed(tile, toLive);
-            renumber();
-            // Keep focus somewhere sensible — the button the tile just moved to.
-            var next = tile.querySelector(toLive ? '[data-dashboard-remove]' : '[data-dashboard-add]');
-            if (next) {
-                next.focus();
-            }
-        });
 
-        // Reordering by keyboard: changing a position select moves the tile there
-        // immediately, so Save's DOM order always reflects what the user sees.
-        live.addEventListener('change', function (e) {
-            var select = e.target.closest('.dashboard-tile-pos');
-            if (!select) {
-                return;
-            }
-            var tile = select.closest('[data-dashboard-tile]');
-            var target = parseInt(select.value, 10);
-            var items = tiles(live).filter(function (t) {
-                return t !== tile;
-            });
-            if (!tile || isNaN(target)) {
-                return;
-            }
-            var before = items[target - 1] || null;
-            if (before) {
-                live.insertBefore(tile, before);
-            } else {
+            // Work out where focus goes BEFORE the move, while the tile still has
+            // the siblings we want to land on. Focus stays in the list being
+            // curated: removing several widgets in a row must not drag the viewport
+            // to the bottom of the palette after every single click.
+            var stay = toLive
+                ? neighbourControl(tile, '[data-dashboard-add]')
+                : neighbourControl(tile, '[data-dashboard-remove]');
+
+            if (toLive) {
                 live.appendChild(tile);
+            } else {
+                insertIntoPalette(tile);
             }
-            renumber();
-            select.focus();
+            setListed(tile, toLive);
+            refreshEdges();
+
+            if (stay) {
+                stay.focus();
+            } else {
+                // That list is empty now, so there is nothing left to click in it.
+                var other = (toLive ? live : palette).querySelector(
+                    toLive ? '[data-dashboard-remove]' : '[data-dashboard-add]'
+                );
+                if (other) {
+                    other.focus();
+                }
+            }
         });
 
-        renumber();
+        refreshEdges();
     }
 
     function boot() {

@@ -19,8 +19,8 @@ history and closed PRs.
   dashboard on one side and the widgets you aren't using on the other: drag to
   reorder, ✕ to remove, + to add, Save to keep. Your layout is stored against
   your profile, so it follows you to any browser or device, and only you see it.
-  Everything works without JavaScript (each widget carries a position selector
-  and the editor is a plain form at `/?edit=1`). If you never open the editor,
+  Everything works without JavaScript (chevrons move a widget one spot at a
+  time, and the editor is a plain form at `/?edit=1`). If you never open the editor,
   the dashboard looks exactly as it did. A side effect worth having: the page now
   runs only the queries the widgets you've enabled actually need, instead of all
   ~36 on every visit — seven of which were dead and rendered nothing at all.

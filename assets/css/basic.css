@@ -671,7 +671,7 @@ button.doc-info-icon {
 /* The live list shows position/remove; the palette shows add. */
 .dashboard-editor-live .dashboard-tile-add,
 .dashboard-editor-palette .dashboard-tile-remove,
-.dashboard-editor-palette .dashboard-tile-pos {
+.dashboard-editor-palette .dashboard-tile-move {
     display: none;
 }
 
@@ -693,13 +693,10 @@ button.doc-info-icon {
     cursor: grabbing;
 }
 
-/* The position selects deliberately SURVIVE under JS: drag is mouse-only, so
-   they remain the keyboard path to reordering, and the script keeps them
-   renumbered and reorders live on change. Only the Apply button goes, because
-   with a live reorder there is nothing left to apply. */
-.dashboard-editor-dnd .dashboard-editor-reorder {
-    display: none;
-}
+/* Nothing is hidden once JS takes over. The up/down chevrons deliberately
+   survive: drag is mouse-only, so they stay the keyboard and touch path to
+   reordering, and they cannot disagree with a drag because both express
+   themselves as DOM order. */
 
 /* The editor as an overlay. The same partial also renders full-page at ?edit=1,
    which is the no-JS path and the fallback when <dialog> is unsupported — see
