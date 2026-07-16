@@ -9,49 +9,6 @@
     <div id="a11y-live" role="status" aria-live="polite" class="visually-hidden"></div>
 
 <?php
-// Load footer links (graceful if tables don't exist yet)
-$footerCategories = [];
-$footerLinks = [];
-try {
-    if (isset($db)) {
-        $footerCategories = $db->query("SELECT * FROM link_categories ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
-        $footerLinks = $db->query("SELECT * FROM links ORDER BY sort_order, title")->fetchAll(PDO::FETCH_ASSOC);
-    }
-} catch (PDOException $e) {
-    // Tables may not exist yet — skip footer links
-}
-
-$footerHasLinks = !empty($footerCategories) && !empty($footerLinks);
-
-if ($footerHasLinks) {
-    // Build tree: top-level categories with children and links
-    $topCats = [];
-    $childCats = [];
-    $linksByCat = [];
-
-    foreach ($footerLinks as $link) {
-        $linksByCat[$link['category_id']][] = $link;
-    }
-    foreach ($footerCategories as $cat) {
-        if ($cat['parent_id']) {
-            $childCats[$cat['parent_id']][] = $cat;
-        } else {
-            $topCats[] = $cat;
-        }
-    }
-
-    // Calculate column class based on number of top-level categories
-    $colCount = count($topCats);
-    $colClass = match (true) {
-        $colCount <= 2 => 'col-md-6',
-        $colCount === 3 => 'col-md-4',
-        $colCount === 4 => 'col-md-3',
-        default => 'col-lg-3 col-md-4',
-    };
-
-    $isSuper = function_exists('isAdmin') && isAdmin();
-    $footerBase = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
-}
 
 $footerNav = [
     'Courses' => [
@@ -109,52 +66,6 @@ $footerIsSuper = function_exists('isAdmin') && isAdmin();
                     <?php endforeach; ?>
                 </div>
 
-                <?php if ($footerHasLinks) : ?>
-                <!-- Managed Links -->
-                <h2 class="h6 fw-semibold mb-2">External Resources</h2>
-                <div class="row g-4">
-                    <?php foreach ($topCats as $cat) :
-                        $catLinks = $linksByCat[$cat['id']] ?? [];
-                        $children = $childCats[$cat['id']] ?? [];
-                        ?>
-                    <div class="<?= $colClass ?>">
-                        <div class="bg-dark-subtle p-3 rounded">
-                            <h2 class="h6 fw-semibold mb-2"><?= htmlspecialchars($cat['name']) ?></h2>
-                            <?php if (!empty($catLinks)) : ?>
-                            <ul class="list-unstyled small mb-2">
-                                <?php foreach ($catLinks as $link) : ?>
-                                <li class="mb-1">
-                                    <a href="<?= htmlspecialchars($link['url']) ?>" class="text-body-secondary text-decoration-none" target="_blank" rel="noopener"><?= htmlspecialchars($link['title']) ?></a>
-                                    <?php if ($link['description']) : ?>
-                                        <span class="text-body-tertiary d-none d-lg-inline"> &mdash; <?= htmlspecialchars($link['description']) ?></span>
-                                    <?php endif; ?>
-                                </li>
-                                <?php endforeach; ?>
-                            </ul>
-                            <?php endif; ?>
-
-                            <?php foreach ($children as $child) :
-                                $childLinks = $linksByCat[$child['id']] ?? [];
-                                if (empty($childLinks)) {
-                                    continue;
-                                }
-                                ?>
-                            <details class="mb-2">
-                                <summary class="small text-body-secondary fw-semibold" style="cursor: pointer;"><?= htmlspecialchars($child['name']) ?></summary>
-                                <ul class="list-unstyled small mt-1 ps-2">
-                                    <?php foreach ($childLinks as $link) : ?>
-                                    <li class="mb-1">
-                                        <a href="<?= htmlspecialchars($link['url']) ?>" class="text-body-secondary text-decoration-none" target="_blank" rel="noopener"><?= htmlspecialchars($link['title']) ?></a>
-                                    </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            </details>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
             </div>
         </div>
 

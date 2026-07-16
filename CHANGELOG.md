@@ -14,6 +14,24 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Two new dashboard widgets, and a way to find new ones.** **Course change
+  requests** shows what's outstanding at a glance — open requests broken down by
+  progress, each linking to the filtered list, plus how many are waiting on
+  approval. (Not to be confused with the existing Service Requests chart, which
+  covers class service requests.) **External resources** brings the managed links
+  — Platforms, Support, Communications — onto the dashboard where you can place
+  them, instead of only at the bottom of the page. Newly added widgets are badged
+  **New** in the Customize screen for 30 days and sorted to the top, since a
+  dashboard you've already customized never picks up a new widget on its own.
+  (#266)
+
+### Changed
+- **External Resources has moved out of the footer.** Those links now live in the
+  "External resources" dashboard widget and nowhere else. If you've customized
+  your dashboard you'll need to add the widget to get them back — look for the
+  **New** badge under Customize. Everything else in the footer is unchanged. As a
+  side effect every page in the app got a little lighter: the footer was running
+  two link queries on all 99 pages that include it. (#266)
 - **Build your own dashboard.** The dashboard's sections are now *widgets* you
   can mix, match, and rearrange. "Customize" opens an editor showing your
   dashboard on one side and the widgets you aren't using on the other: drag to

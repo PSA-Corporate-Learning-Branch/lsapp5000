@@ -33,7 +33,17 @@ const DASHBOARD_WIDGET_WIDTHS = [12, 6];
  * listed so that Bootstrap's wrapping recreates the old two-column rows:
  * facilitators|administrators, then the two charts, then contributors|stewards.
  *
- * @return array<string, array{title: string, width: int, description: string}>
+ * 'added' drives the palette's "New" badge (#266) and is REQUIRED on every
+ * entry, so adding a widget forces a conscious answer:
+ *   - a Y-m-d date  -> badged "New" for DASHBOARD_WIDGET_NEW_DAYS from then
+ *   - null          -> never badged
+ *
+ * The original 17 are null, not the #264 ship date. They were sections of the
+ * dashboard long before the widget system extracted them, so they were never new
+ * to anyone — and dating them to #264 would badge the entire palette for a month,
+ * making the badge worthless exactly when the genuinely new widgets need it.
+ *
+ * @return array<string, array{title: string, width: int, description: string, added: string|null}>
  */
 function dashboardWidgetRegistry(): array
 {
@@ -42,86 +52,115 @@ function dashboardWidgetRegistry(): array
             'title'       => 'Global search',
             'width'       => 12,
             'description' => 'Search box across courses, people, and classes.',
+            'added'       => null,
         ],
         'week-calendar' => [
             'title'       => 'Week at a Glance',
             'width'       => 12,
             'description' => 'This week\'s classes, holidays, and who is away.',
+            'added'       => null,
         ],
         'ed-card' => [
             'title'       => 'Executive Director',
             'width'       => 12,
             'description' => 'The branch Executive Director, featured.',
+            'added'       => null,
         ],
         'team-cards' => [
             'title'       => 'Branch teams',
             'width'       => 12,
             'description' => 'One card per branch team, with its director and headcount.',
+            'added'       => null,
         ],
         'org-stat-tiles' => [
             'title'       => 'Org stat tiles',
             'width'       => 12,
             'description' => 'People, Teams, Functions, and Collaborators counts.',
+            'added'       => null,
+        ],
+        'course-change-requests' => [
+            'title'       => 'Course change requests',
+            'width'       => 6,
+            'description' => 'Open course change requests, by how far along they are.',
+            'added'       => '2026-07-15',
         ],
         'top-partners' => [
             'title'       => 'Top learning partners',
             'width'       => 12,
             'description' => 'The four corporate learning partners with the most published courses.',
+            'added'       => null,
         ],
         'course-team-roles' => [
             'title'       => 'Course team roles',
             'width'       => 12,
             'description' => 'Course Steward and Developer roles, with assignment counts.',
+            'added'       => null,
         ],
         'course-taxonomy' => [
             'title'       => 'Course categorization',
             'width'       => 12,
             'description' => 'Audiences, delivery methods, platforms, and topics.',
+            'added'       => null,
         ],
         'platform-cards' => [
             'title'       => 'Learning platforms',
             'width'       => 12,
             'description' => 'LearningHUB, PSA Learning System, and PSA Moodle.',
+            'added'       => null,
         ],
         'lsapp-features' => [
             'title'       => 'LSApp features',
             'width'       => 12,
             'description' => 'Emailer, Resource Reviews, and Documentation.',
+            'added'       => null,
         ],
         'top-facilitators' => [
             'title'       => 'Top facilitators',
             'width'       => 6,
             'description' => 'Who facilitated the most classes in the last 12 months.',
+            'added'       => null,
         ],
         'top-administrators' => [
             'title'       => 'Top administrators',
             'width'       => 6,
             'description' => 'Who completed the most service requests in the last 12 months.',
+            'added'       => null,
         ],
         'chart-classes-facilitated' => [
             'title'       => 'Classes facilitated',
             'width'       => 6,
             'description' => 'Monthly facilitated class volume over the last 12 months.',
+            'added'       => null,
         ],
         'chart-service-requests' => [
             'title'       => 'Service requests',
             'width'       => 6,
             'description' => 'Monthly service request volume over the last 12 months.',
+            'added'       => null,
         ],
         'top-contributors' => [
             'title'       => 'Top contributors',
             'width'       => 6,
             'description' => 'All-time GitHub commits, PRs, and issues.',
+            'added'       => null,
         ],
         'top-stewards' => [
             'title'       => 'Top course stewards',
             'width'       => 6,
             'description' => 'Who stewards the most active courses.',
+            'added'       => null,
         ],
         'top-developers' => [
             'title'       => 'Top developers',
             'width'       => 6,
             'description' => 'Who develops the most active courses.',
+            'added'       => null,
+        ],
+        'external-resources' => [
+            'title'       => 'External resources',
+            'width'       => 12,
+            'description' => 'Managed links to the platforms, support, and communications channels.',
+            'added'       => '2026-07-15',
         ],
     ];
 }
@@ -312,6 +351,85 @@ function dashboardMoveWidget(array $layout, string $slug, string $direction): ar
 
     [$layout[$i], $layout[$j]] = [$layout[$j], $layout[$i]];
     return $layout;
+}
+
+/**
+ * How long a widget wears its "New" badge in the editor palette (#266).
+ *
+ * A global window rather than per-user tracking. Precision would mean a
+ * seen_at column that clears on save, and it isn't worth one: the badge only
+ * ever appears inside the Customize editor, which you open deliberately when
+ * you are already looking for widgets. A stale badge there nags nobody.
+ */
+const DASHBOARD_WIDGET_NEW_DAYS = 30;
+
+/**
+ * Is this widget new enough to badge?
+ *
+ * Exists because resolveDashboardLayout() reads a saved layout verbatim: a new
+ * widget never appears on the dashboard of anyone who has customized, and only
+ * ever surfaces in the palette. Without a badge it is invisible to exactly the
+ * people most likely to want it.
+ *
+ * Both dates are injectable so this tests at a pinned date. A window test that
+ * reads the clock is a test that fails on a calendar boundary at 3am.
+ *
+ * @param string|null $added Y-m-d; defaults to the registry's date for $slug
+ * @param string|null $today Y-m-d; defaults to the actual today
+ */
+function dashboardWidgetIsNew(string $slug, ?string $added = null, ?string $today = null): bool
+{
+    $registry = dashboardWidgetRegistry();
+    if (!isset($registry[$slug])) {
+        return false;
+    }
+
+    $added = $added ?? $registry[$slug]['added'];
+    if ($added === null || $added === '') {
+        return false;
+    }
+
+    $today = $today ?? date('Y-m-d');
+    $cutoff = date('Y-m-d', (int)strtotime($today . ' -' . DASHBOARD_WIDGET_NEW_DAYS . ' days'));
+
+    // Y-m-d sorts lexicographically, so string comparison is date comparison.
+    // Added in the future is not new — it has not shipped yet.
+    return $added > $cutoff && $added <= $today;
+}
+
+/**
+ * Order the palette: new widgets first, then registry order.
+ *
+ * Kept separate from dashboardAvailableWidgets() rather than folded into it,
+ * because this is the only date-dependent thing in the file and that function's
+ * tests assert plain registry order — they would start failing on a calendar
+ * boundary if it silently began re-sorting.
+ *
+ * @param list<string> $available
+ * @param string|null $today Y-m-d, injectable for tests
+ * @return list<string>
+ */
+function dashboardPaletteOrder(array $available, ?string $today = null): array
+{
+    $registryOrder = array_flip(array_keys(dashboardWidgetRegistry()));
+
+    $keyed = [];
+    foreach ($available as $slug) {
+        if (!isset($registryOrder[$slug])) {
+            continue;
+        }
+        $keyed[] = [
+            'new' => dashboardWidgetIsNew($slug, null, $today) ? 0 : 1,
+            'order' => $registryOrder[$slug],
+            'slug' => $slug,
+        ];
+    }
+
+    usort($keyed, static function (array $a, array $b): int {
+        return [$a['new'], $a['order']] <=> [$b['new'], $b['order']];
+    });
+
+    return array_column($keyed, 'slug');
 }
 
 /**

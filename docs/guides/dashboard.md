@@ -32,6 +32,7 @@ Widgets marked **Half** take up half the page width and sit side by side with th
 | Executive Director | The branch Executive Director, featured |
 | Branch teams | One card per branch team, with its director and headcount |
 | Org stat tiles | People, Teams, Functions, and Collaborators counts |
+| Course change requests | Open change requests by progress, and how many await approval |
 | Top learning partners | The four partners with the most published courses |
 | Course team roles | Course Steward and Developer roles, with assignment counts |
 | Course categorization | Audiences, delivery methods, platforms, and topics |
@@ -44,8 +45,15 @@ Widgets marked **Half** take up half the page width and sit side by side with th
 | Top contributors | All-time GitHub commits, PRs, and issues |
 | Top course stewards | Who stewards the most active courses |
 | Top developers | Who develops the most active courses |
+| External resources | Managed links to platforms, support, and communications |
+
+**External resources** used to live in the page footer. It now appears only as a widget, so if you remove it you won't find those links elsewhere — add it back from the editor.
+
+New widgets are badged **New** in the Available list for 30 days and sorted to the top, because a saved layout never picks up a new widget on its own. If you've customized your dashboard, the editor is the only place you'll meet one.
 
 A widget with nothing to show doesn't render. If Top Contributors is empty, for instance, nobody has a GitHub handle with any recorded activity — the widget stays on your layout and appears as soon as there's something to display.
+
+Course change requests is the exception: with nothing outstanding it says so rather than vanishing, because "nothing to do" is the answer it exists to give.
 
 ## An empty dashboard
 
