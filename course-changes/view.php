@@ -423,6 +423,19 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             <?php endif; ?>
+
+            <?php if (isSuperUser()) : ?>
+                <div class="mt-4 pt-3 border-top">
+                    <h2 class="h6 text-danger-emphasis text-uppercase mb-2">Danger zone</h2>
+                    <a class="btn btn-sm btn-outline-danger"
+                       href="<?= $base ?>/delete.php?type=course_change_request&amp;id=<?= urlencode($request['changeid']) ?>">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete this change request&hellip;
+                    </a>
+                    <p class="text-body-secondary small mb-0 mt-1">
+                        Permanently removes this request and its comments, timeline, links, and attachments. Supers only.
+                    </p>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- Right Sidebar: Comments -->

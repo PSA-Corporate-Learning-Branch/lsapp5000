@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Super users can now delete a course change request.** The first slice of a
+  general super-only delete capability (#272). On a change request, supers get a
+  "Danger zone" with a delete control that opens a confirmation page listing
+  exactly what will be destroyed — the request plus its comments, timeline,
+  links, and attachment files — and requires typing the request's ID to proceed.
+  The confirmation is validated on the server (it works with JavaScript off), the
+  whole delete runs in one transaction, every removed row (including cascaded
+  children) is written to the audit log, and the attachment files are removed
+  from disk. Built on a reusable registry so later entities (classes, courses)
+  slot in behind the same guard. Operators: run
+  `php tools/migrate_delete_audit_triggers.php` once (adds audit-on-delete
+  coverage for a few tables that lacked it). (#272)
 - **Two new dashboard widgets, and a way to find new ones.** **Course change
   requests** shows what's outstanding at a glance — open requests broken down by
   progress, each linking to the filtered list, plus how many are waiting on
