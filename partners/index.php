@@ -113,19 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $messageType = 'success';
         }
     } elseif ($action === 'delete' && $id) {
-        $checkStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE learninghub_partner_id = ?");
-        $checkStmt->execute([$id]);
-        $linkedCourses = $checkStmt->fetchColumn();
-
-        if ($linkedCourses > 0) {
-            $message = "Cannot delete: this partner is linked to $linkedCourses course(s). Unlink the courses first.";
-            $messageType = 'danger';
-        } else {
-            $db->prepare("DELETE FROM partner_contacts WHERE partner_id = ?")->execute([$id]);
-            $db->prepare("DELETE FROM partners WHERE id = ?")->execute([$id]);
-            $message = 'Partner deleted.';
-            $messageType = 'success';
-        }
+        $result = deletePartner($db, $id);
+        $message = $result['message'];
+        $messageType = $result['type'];
     } elseif ($action === 'add_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $result = addPartnerContact($db, $partnerId, [
@@ -809,13 +799,17 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Save Changes</button>
-                            <form method="post" class="d-inline">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="id" value="<?= $editPartner['id'] ?>">
-                                <button type="submit" class="btn btn-outline-danger">Delete Partner</button>
-                            </form>
                         </div>
+                    </form>
+
+                    <?php // Separate form: nesting this inside the edit form above put action=delete
+                          // on every Save Changes submit — see #271. ?>
+                    <form method="post" class="mt-3 pt-3 border-top">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="<?= $editPartner['id'] ?>">
+                        <button type="submit" class="btn btn-outline-danger"
+                                onclick="return confirm('Delete &quot;<?= htmlspecialchars($editPartner['name'], ENT_QUOTES) ?>&quot; and its contacts and aliases? This cannot be undone.')">Delete Partner</button>
                     </form>
                 </div>
             </div>

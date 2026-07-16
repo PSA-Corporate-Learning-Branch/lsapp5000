@@ -60,6 +60,15 @@ history and closed PRs.
   run `php tools/migrate_partner_contacts_retire.php` once. (#68)
 
 ### Fixed
+- **"Save Changes" on a partner no longer deletes it.** The Edit Partner page
+  nested the Delete form inside the edit form. Browsers drop a nested `<form>`
+  and hand its hidden inputs to the outer one, so every **Save Changes** submit
+  carried both `action=update` and `action=delete` — and PHP keeps the last. A
+  partner with linked courses silently discarded your edit; one without was
+  deleted outright; one with aliases lost its contacts and then errored, with no
+  transaction to roll back. The forms are now separate, the delete runs in one
+  transaction that clears aliases and contacts in order, and a failure rolls back
+  and reports instead of 500ing. A test now asserts no page nests a form. (#271)
 - **`APP_PUBLIC_URL` tolerates the app path.** Setting `APP_PUBLIC_URL` to
   `https://host/lsapp5000` (instead of just `https://host`) used to double the
   base path in links (`…/lsapp5000/lsapp5000/…`). The origin is now derived with
