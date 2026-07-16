@@ -296,7 +296,7 @@ include 'includes/header.php';
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0">
+                            <table class="table table-hover align-middle mb-0">
                                 <colgroup>
                                     <col>
                                     <col style="width: 180px;">
@@ -345,7 +345,7 @@ include 'includes/header.php';
                     <div class="card bg-body-tertiary-subtle mb-4">
                         <div class="card-body p-0">
                             <div class="table-responsive">
-                                <table class="table table-hover mb-0">
+                                <table class="table table-hover align-middle mb-0">
                                     <thead class="table-dark-subtle">
                                         <tr>
                                             <th scope="col">Course</th>

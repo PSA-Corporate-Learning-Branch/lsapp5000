@@ -971,10 +971,10 @@ include __DIR__ . '/../includes/header.php';
             <div class="card bg-body-tertiary-subtle mb-4">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover align-middle mb-0">
                             <thead class="table-dark-subtle">
                                 <tr>
-                                    <th scope="col">Name</th>
+                                    <th scope="col" >Name</th>
                                     <th scope="col" class="text-center">Courses</th>
                                     <th scope="col" class="text-center">Active</th>
                                     <th scope="col"><span class="visually-hidden">LearningHUB profile</span></th>
@@ -988,8 +988,8 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($partners as $partner) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>">
-                                            <strong><?= htmlspecialchars($partner['name']) ?></strong>
+                                        <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>" class="text-decoration-none">
+                                            <?= htmlspecialchars($partner['name']) ?>
                                         </a>
                                     </td>
                                     <td class="text-center">
@@ -1008,12 +1008,13 @@ include __DIR__ . '/../includes/header.php';
                                     </td>
                                     <td>
                                         <?php if ($partner['status'] === 'active' && !empty($partner['slug'])) : ?>
-                                            <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener">View on Hub <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                                            <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" 
+                                            class="text-decoration-none" target="_blank" rel="noopener">View on Hub <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
                                         <?php endif; ?>
                                     </td>
                                     <?php if ($isAdmin) : ?>
                                         <td>
-                                            <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= $partner['id'] ?>">Partner Dashboard</a>
+                                            <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= $partner['id'] ?>" class="text-decoration-none">Partner Dashboard</a>
                                         </td>
                                         <td>
                                             <a class="btn btn-primary btn-sm" href="<?= $base ?>/partners/?edit=<?= $partner['id'] ?>">Edit</a>
