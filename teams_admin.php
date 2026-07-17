@@ -61,19 +61,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'delete') {
         $id = $_POST['id'] ?? '';
-        // Check for members
+        // Refuse while active members reference the team. people.role is NOT a
+        // foreign key, so they would be silently orphaned, not caught by the DB.
         $countStmt = $db->prepare("SELECT COUNT(*) FROM people WHERE role = :id AND status = 'Active'");
         $countStmt->execute([':id' => $id]);
-        $memberCount = $countStmt->fetchColumn();
+        $memberCount = (int)$countStmt->fetchColumn();
+        // Refuse while sub-teams point at it: parent_team_id → teams(id) is a
+        // NO ACTION FK, so deleting the parent would otherwise throw a 500.
+        $subStmt = $db->prepare("SELECT COUNT(*) FROM teams WHERE parent_team_id = :id");
+        $subStmt->execute([':id' => $id]);
+        $subCount = (int)$subStmt->fetchColumn();
 
         if ($memberCount > 0) {
             $message = "Cannot delete team: it has $memberCount active member(s). Reassign them first.";
             $messageType = 'danger';
+        } elseif ($subCount > 0) {
+            $message = "Cannot delete team: it has $subCount sub-team(s). Reassign or delete them first.";
+            $messageType = 'danger';
         } else {
-            $stmt = $db->prepare("DELETE FROM teams WHERE id = :id");
-            $stmt->execute([':id' => $id]);
-            $message = 'Team deleted.';
-            $messageType = 'success';
+            try {
+                $db->beginTransaction();
+                // functions_teams (org-function assignments) reference the team
+                // with a NO ACTION FK — clear them first or the delete 500s.
+                $db->prepare("DELETE FROM functions_teams WHERE team_id = :id")->execute([':id' => $id]);
+                // Clear any straggler role references. Active members are already
+                // blocked above; this catches Inactive/On-Hold people whose role
+                // still points here (people.role is a non-FK soft reference, so
+                // nothing else would stop it dangling once the team is gone).
+                $db->prepare("UPDATE people SET role = NULL WHERE role = :id")->execute([':id' => $id]);
+                $delStmt = $db->prepare("DELETE FROM teams WHERE id = :id");
+                $delStmt->execute([':id' => $id]);
+                $db->commit();
+                if ($delStmt->rowCount() > 0) {
+                    $message = 'Team deleted.';
+                    $messageType = 'success';
+                } else {
+                    $message = 'No matching team found; nothing was deleted.';
+                    $messageType = 'warning';
+                }
+            } catch (PDOException $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                $message = 'Could not delete team; nothing was changed.';
+                $messageType = 'danger';
+            }
         }
     } elseif ($action === 'reassign') {
         $idir = $_POST['idir'] ?? '';

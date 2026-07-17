@@ -535,6 +535,35 @@ function deleteDescribeVenue(PDO $db, string $id): ?array
 }
 
 /**
+ * @return array{exists:bool,title:string,subtitle:?string}|null
+ */
+function deleteDescribeDevelopmentPartner(PDO $db, string $id): ?array
+{
+    $stmt = $db->prepare("SELECT id, name, type FROM development_partners WHERE id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+    $name = (string)($row['name'] ?? '');
+    return [
+        'exists'   => true,
+        'title'    => $name !== '' ? $name : ('Partner ' . (string)$row['id']),
+        'subtitle' => 'Type: ' . (string)$row['type'],
+    ];
+}
+
+/**
+ * @return array<string,int>
+ */
+function deleteCountsDevelopmentPartner(PDO $db, string $id): array
+{
+    $stmt = $db->prepare("SELECT COUNT(*) FROM courses_development_partners WHERE development_partner_id = ?");
+    $stmt->execute([$id]);
+    return ['course links' => (int)$stmt->fetchColumn()];
+}
+
+/**
  * A venue may not be deleted while any class references it. Classes keep a
  * denormalized venue_name snapshot, so the venue row itself is safe to remove —
  * but only once nothing points at it, to avoid orphaning venue_id links.

@@ -209,6 +209,23 @@ function deleteRegistry(): array
             'list_url'         => '/venues.php',
             'record_url'       => '/venue.php?id=',
         ],
+        'development_partner' => [
+            'label'            => 'Development Partner',
+            'table'            => 'development_partners',
+            'pk'               => 'id',
+            'min_role'         => 2,
+            'describe'         => 'deleteDescribeDevelopmentPartner',
+            'counts'           => 'deleteCountsDevelopmentPartner',
+            'pre_collect'      => '',
+            'after_commit'     => '',
+            // The course links cascade away (the courses themselves are untouched,
+            // they just lose the development-partner association).
+            'cascade_children' => ['courses_development_partners'],
+            'manual_teardown'  => [],
+            'confirm_token'    => 'pk',
+            'list_url'         => '/partners-development/index.php',
+            'record_url'       => '/partners-development/edit.php?id=',
+        ],
     ];
 }
 

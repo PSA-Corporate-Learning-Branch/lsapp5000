@@ -29,8 +29,11 @@ history and closed PRs.
   GitHub repository is deliberately left untouched** — remove it there separately
   if you want it gone. Deleting a change request also unlinks its attachment
   files; deleting a class republishes the calendar feed. Supers can also delete
-  **access requests, resource reviews, and venues** the same way — and the People
-  page now shows supers a **Denied requests** list with a delete on each, so a
+  **access requests, resource reviews, venues, and development partners** the
+  same way — deleting a development partner clears its course associations (the
+  courses are untouched), fixing that you previously couldn't delete one that had
+  any. The People page now shows supers a **Denied requests** list with a delete
+  on each, so a
   denied request no longer permanently locks that person out of re-requesting
   access (deleting it clears the block). A venue that still has classes refuses
   to delete until those classes are reassigned. Operators: run
@@ -82,6 +85,11 @@ history and closed PRs.
   run `php tools/migrate_partner_contacts_retire.php` once. (#68)
 
 ### Fixed
+- **Deleting a team no longer errors out.** On Manage Teams, deleting a team that
+  had org-function mappings or sub-teams failed with a database error. It now
+  clears the function mappings as part of the delete, refuses (with a clear
+  message) when the team still has active members or sub-teams, and reports any
+  other problem instead of erroring. (#272)
 - **"Save Changes" on a partner no longer deletes it.** The Edit Partner page
   nested the Delete form inside the edit form. Browsers drop a nested `<form>`
   and hand its hidden inputs to the outer one, so every **Save Changes** submit
