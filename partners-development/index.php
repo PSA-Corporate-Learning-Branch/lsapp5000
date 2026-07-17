@@ -8,27 +8,10 @@ $base = APP_BASE_PATH;
 $message = '';
 $messageType = '';
 
-// Handle delete (POST)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
-    requireAuth(true);
-    requireCSRFToken();
-    $deleteId = (int)($_POST['id'] ?? 0);
-
-    // Check for linked courses
-    $countStmt = $db->prepare("SELECT COUNT(*) FROM courses_development_partners WHERE development_partner_id = ?");
-    $countStmt->execute([$deleteId]);
-    $linkedCourses = $countStmt->fetchColumn();
-
-    if ($linkedCourses > 0) {
-        $message = "Cannot delete: this partner is linked to $linkedCourses course(s). Remove the course links first.";
-        $messageType = 'danger';
-    } else {
-        $stmt = $db->prepare("DELETE FROM development_partners WHERE id = ?");
-        $stmt->execute([$deleteId]);
-        $message = 'Development partner deleted.';
-        $messageType = 'success';
-    }
-}
+// Deletion is handled by the shared super-only delete harness (/delete.php,
+// type=development_partner) — its ON DELETE CASCADE removes the course links, so
+// the old "unlink the courses first" block (which could never be satisfied from
+// the UI) is gone. See the super-only Delete link in the table below.
 
 // Check for flash messages from other pages
 if (isset($_GET['created'])) {
@@ -290,16 +273,9 @@ include __DIR__ . '/../includes/header.php';
                                         <td>
                                             <div class="btn-group" role="group">
                                                 <a href="<?= $base ?>/partners-development/edit.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary">Edit</a>
-                                                <?php if ((int)$partner['course_count'] === 0) : ?>
-                                                <form method="post" class="d-inline">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="delete">
-                                                    <input type="hidden" name="id" value="<?= $partner['id'] ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                            onclick="return confirm('Delete &quot;<?= htmlspecialchars($partner['name'], ENT_QUOTES) ?>&quot;? This cannot be undone.')">
-                                                        Delete
-                                                    </button>
-                                                </form>
+                                                <?php if (isSuperUser()) : ?>
+                                                <a href="<?= $base ?>/delete.php?type=development_partner&amp;id=<?= (int)$partner['id'] ?>"
+                                                   class="btn btn-sm btn-outline-danger" title="Permanently delete this development partner (super only)">Delete</a>
                                                 <?php endif; ?>
                                             </div>
                                         </td>

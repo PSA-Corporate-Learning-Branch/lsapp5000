@@ -72,6 +72,25 @@ class DeleteServiceLeafTest extends TestCase
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM venues WHERE venue_id = 9001")->fetchColumn());
     }
 
+    // ── development partner (cascade of course links) ──
+
+    public function testDeleteDevelopmentPartnerCascadesCourseLinks(): void
+    {
+        $this->db->exec("INSERT INTO development_partners (id, name) VALUES (9500, 'ZZ Dev Partner')");
+        $this->db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('COURSE001', 9500)");
+
+        $plan = deletePlan($this->db, 'development_partner', '9500');
+        $this->assertTrue($plan['ok']);
+        $this->assertSame(1, $plan['counts']['course links']);
+
+        $result = executeDelete($this->db, 'development_partner', '9500', '9500');
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM development_partners WHERE id = 9500")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM courses_development_partners WHERE development_partner_id = 9500")->fetchColumn(), 'course links cascade away');
+        // The course itself is untouched.
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM courses WHERE course_id = 'COURSE001'")->fetchColumn());
+    }
+
     public function testDeleteVenueWithClassesIsRefused(): void
     {
         $this->db->exec("INSERT INTO venues (venue_id, venue_name) VALUES (9002, 'ZZ Used Venue')");

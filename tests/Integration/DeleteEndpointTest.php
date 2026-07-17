@@ -265,6 +265,30 @@ class DeleteEndpointTest extends TestCase
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM access_requests WHERE idir = 'zzpad'")->fetchColumn());
     }
 
+    public function testDevPartnerConfirmPageListsCourseLinks(): void
+    {
+        $this->setRole(2);
+        $this->db->exec("INSERT INTO development_partners (id, name) VALUES (9600, 'ZZ Dev Partner')");
+        $this->db->exec("INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('COURSE001', 9600)");
+
+        $response = $this->requestPage('delete.php', ['type' => 'development_partner', 'id' => '9600']);
+        $this->assertStringContainsString('Permanently delete', $response['body']);
+        $this->assertStringContainsString('course links', $response['body']);
+    }
+
+    public function testDevPartnerDeleteButtonVisibleToSupersOnly(): void
+    {
+        $this->db->exec("INSERT INTO development_partners (id, name) VALUES (9601, 'ZZ DP Vis')");
+
+        $this->setRole(1); // admin
+        $admin = $this->requestPage('partners-development/index.php');
+        $this->assertStringNotContainsString('delete.php?type=development_partner', $admin['body'], 'admins must not see the dev-partner delete link');
+
+        $this->setRole(2); // super
+        $super = $this->requestPage('partners-development/index.php');
+        $this->assertStringContainsString('delete.php?type=development_partner', $super['body'], 'supers must see the dev-partner delete link');
+    }
+
     public function testResourceReviewConfirmPageRenders(): void
     {
         $this->setRole(2);
