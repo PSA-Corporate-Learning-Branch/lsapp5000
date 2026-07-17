@@ -218,4 +218,90 @@ class DeleteEndpointTest extends TestCase
         $this->assertStringContainsString('Delete Course', $super['body'], 'supers must see the course delete control');
         $this->assertStringContainsString('delete.php?type=course', $super['body']);
     }
+
+    // ── Phase 3: access request / resource review / venue ────────────────
+
+    public function testAccessRequestConfirmPageRenders(): void
+    {
+        $this->setRole(2);
+        $this->db->exec("INSERT INTO access_requests (idir, name, status) VALUES ('zzep-ar', 'ZZ Person', 'Denied')");
+        $id = (string)$this->db->lastInsertId();
+
+        $response = $this->requestPage('delete.php', ['type' => 'access_request', 'id' => $id]);
+        $this->assertStringContainsString('Permanently delete', $response['body']);
+        $this->assertStringContainsString('Access Request', $response['body']);
+    }
+
+    public function testDeniedRequestListAndDeleteVisibleToSupersOnly(): void
+    {
+        $this->db->exec("INSERT INTO access_requests (idir, name, status, reviewed_at) VALUES ('zzdenied', 'ZZ Denied', 'Denied', datetime('now'))");
+
+        $this->setRole(1); // admin
+        $admin = $this->requestPage('people.php', ['tab' => 'requests']);
+        $this->assertStringNotContainsString('Denied requests', $admin['body'], 'admins must not see the denied-requests list');
+
+        $this->setRole(2); // super
+        $super = $this->requestPage('people.php', ['tab' => 'requests']);
+        $this->assertStringContainsString('Denied requests', $super['body'], 'supers must see the denied-requests list');
+        $this->assertStringContainsString('delete.php?type=access_request', $super['body']);
+    }
+
+    public function testWhitespacePaddedIdIsNormalizedSoConfirmationStillWorks(): void
+    {
+        // ?id=%205 matches integer-PK row 5 via SQLite numeric affinity; the
+        // endpoint trims the id so the typed token still matches (fail-safe nit).
+        $this->setRole(2);
+        $this->db->exec("INSERT INTO access_requests (idir, name, status) VALUES ('zzpad', 'ZZ', 'Denied')");
+        $id = (string)$this->db->lastInsertId();
+
+        $response = $this->requestPage(
+            'delete.php',
+            [],
+            ['type' => 'access_request', 'id' => ' ' . $id . ' ', 'confirm' => $id, 'csrf_token' => 'valid-csrf'],
+            [],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertSame('success', $response['session']['_flash']['type'] ?? null, $response['body'] ?? '');
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM access_requests WHERE idir = 'zzpad'")->fetchColumn());
+    }
+
+    public function testResourceReviewConfirmPageRenders(): void
+    {
+        $this->setRole(2);
+        $this->db->exec(
+            "INSERT INTO resource_reviews (review_id, created_by, resource_type, resource_name, status)
+             VALUES ('ZZEPRR', 'IDIR\\\\TEST001', 'video', 'ZZ Resource', 'Draft')"
+        );
+        $response = $this->requestPage('delete.php', ['type' => 'resource_review', 'id' => 'ZZEPRR']);
+        $this->assertStringContainsString('Permanently delete', $response['body']);
+        $this->assertStringContainsString('Resource Review', $response['body']);
+    }
+
+    public function testVenueWithClassesIsRefusedAtTheEndpoint(): void
+    {
+        $this->setRole(2);
+        $this->db->exec("INSERT INTO venues (venue_id, venue_name) VALUES (9101, 'ZZ Used Venue')");
+        $this->db->exec("INSERT INTO classes (class_id, course_id, venue_id, status) VALUES ('ZZVEP', 'COURSE001', 9101, 'Active')");
+
+        $response = $this->requestPage('delete.php', ['type' => 'venue', 'id' => '9101']);
+        $this->assertStringNotContainsString('Permanently delete', $response['body'], 'a blocked venue must not show a confirm card');
+        $this->assertSame('danger', $response['session']['_flash']['type'] ?? null);
+    }
+
+    public function testVenueWithoutClassesShowsConfirmPageAndButtonVisibility(): void
+    {
+        $this->db->exec("INSERT INTO venues (venue_id, venue_name) VALUES (9102, 'ZZ Empty Venue')");
+
+        $this->setRole(2);
+        $confirm = $this->requestPage('delete.php', ['type' => 'venue', 'id' => '9102']);
+        $this->assertStringContainsString('Permanently delete', $confirm['body']);
+
+        $admin = $this->requestPage('venue.php', ['id' => '9102']);
+        $this->setRole(1);
+        $admin = $this->requestPage('venue.php', ['id' => '9102']);
+        $this->assertStringNotContainsString('Delete Venue', $admin['body'], 'admins must not see the venue delete control');
+        $this->setRole(2);
+        $super = $this->requestPage('venue.php', ['id' => '9102']);
+        $this->assertStringContainsString('Delete Venue', $super['body'], 'supers must see the venue delete control');
+    }
 }

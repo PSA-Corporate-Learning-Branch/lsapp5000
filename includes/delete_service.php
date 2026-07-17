@@ -44,6 +44,13 @@ function deletePlan(PDO $db, string $type, string $id): array
         return ['ok' => false, 'message' => ucfirst($reg['label']) . ' not found.', 'type' => 'danger'];
     }
 
+    // Some entities refuse deletion while something still depends on them
+    // (e.g. a venue with classes) — surface that instead of a confirm page.
+    $blocked = deleteBlockedReason($db, $reg, $id);
+    if ($blocked !== null) {
+        return ['ok' => false, 'message' => $blocked, 'type' => 'danger'];
+    }
+
     $counts = $reg['counts']($db, $id);
 
     $warnings = [];
@@ -90,6 +97,13 @@ function executeDelete(PDO $db, string $type, string $id, string $confirmToken):
     $desc = $reg['describe']($db, $id);
     if ($desc === null || empty($desc['exists'])) {
         return ['message' => ucfirst($reg['label']) . ' not found.', 'type' => 'danger'];
+    }
+
+    // Refuse if something still depends on it (re-checked here, not just in the
+    // plan, so a direct POST can't bypass the block).
+    $blocked = deleteBlockedReason($db, $reg, $id);
+    if ($blocked !== null) {
+        return ['message' => $blocked, 'type' => 'danger'];
     }
 
     // Typed-token check BEFORE any write. The client is not trusted — this is
@@ -154,6 +168,22 @@ function deleteExpectedToken(array $reg, string $id): string
     return match ($reg['confirm_token']) {
         default => $id, // 'pk'
     };
+}
+
+/**
+ * A refusal message if the entity may not be deleted while something still
+ * depends on it (e.g. a venue referenced by classes), or null if it can go.
+ * The registry names an optional `blockers` handler; entities without one
+ * (leaves, or those that cascade/teardown their dependents) never block.
+ *
+ * @param array<string, mixed> $reg
+ */
+function deleteBlockedReason(PDO $db, array $reg, string $id): ?string
+{
+    if (($reg['blockers'] ?? '') === '') {
+        return null;
+    }
+    return $reg['blockers']($db, $id);
 }
 
 // ── course_change_request handlers ──────────────────────────────────────────
@@ -433,4 +463,90 @@ function deleteAfterCommitCourse(PDO $db, array $collected): array
         : ['unlinked' => 0, 'failed' => 0];
 
     return ['failed' => $sfx['failed']];
+}
+
+// ── leaf-entity handlers (access request / resource review / venue) ──────────
+
+/**
+ * Counts handler for entities with no dependents to display.
+ *
+ * @return array<string,int>
+ */
+function deleteNoDependentCounts(PDO $db, string $id): array
+{
+    return [];
+}
+
+/**
+ * @return array{exists:bool,title:string,subtitle:?string}|null
+ */
+function deleteDescribeAccessRequest(PDO $db, string $id): ?array
+{
+    $stmt = $db->prepare("SELECT id, idir, name, status FROM access_requests WHERE id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+    $name = (string)($row['name'] ?? '');
+    return [
+        'exists'   => true,
+        'title'    => $name !== '' ? $name : (string)$row['idir'],
+        'subtitle' => 'IDIR ' . (string)$row['idir'] . ' — ' . (string)$row['status'],
+    ];
+}
+
+/**
+ * @return array{exists:bool,title:string,subtitle:?string}|null
+ */
+function deleteDescribeResourceReview(PDO $db, string $id): ?array
+{
+    $stmt = $db->prepare("SELECT review_id, resource_name, status FROM resource_reviews WHERE review_id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+    $name = (string)($row['resource_name'] ?? '');
+    return [
+        'exists'   => true,
+        'title'    => $name !== '' ? $name : (string)$row['review_id'],
+        'subtitle' => (string)$row['status'],
+    ];
+}
+
+/**
+ * @return array{exists:bool,title:string,subtitle:?string}|null
+ */
+function deleteDescribeVenue(PDO $db, string $id): ?array
+{
+    $stmt = $db->prepare("SELECT venue_id, venue_name FROM venues WHERE venue_id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+    $name = (string)($row['venue_name'] ?? '');
+    return [
+        'exists'   => true,
+        'title'    => $name !== '' ? $name : ('Venue ' . (string)$row['venue_id']),
+        'subtitle' => 'Venue ID: ' . (string)$row['venue_id'],
+    ];
+}
+
+/**
+ * A venue may not be deleted while any class references it. Classes keep a
+ * denormalized venue_name snapshot, so the venue row itself is safe to remove —
+ * but only once nothing points at it, to avoid orphaning venue_id links.
+ */
+function deleteBlockersVenue(PDO $db, string $id): ?string
+{
+    $stmt = $db->prepare("SELECT COUNT(*) FROM classes WHERE venue_id = ?");
+    $stmt->execute([$id]);
+    $n = (int)$stmt->fetchColumn();
+    if ($n > 0) {
+        return "Cannot delete this venue: {$n} class" . ($n === 1 ? '' : 'es')
+            . ' still reference' . ($n === 1 ? 's' : '') . ' it. Reassign or clear those classes first.';
+    }
+    return null;
 }

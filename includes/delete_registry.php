@@ -158,6 +158,57 @@ function deleteRegistry(): array
                 'Published course-site folders (private and public) and the open-access page will be removed, and the calendar feed republished.',
             ],
         ],
+        // ── Phase 3: cheap wins (leaves / block-if-in-use) ──
+        'access_request' => [
+            'label'            => 'Access Request',
+            'table'            => 'access_requests',
+            'pk'               => 'id',
+            'min_role'         => 2,
+            'describe'         => 'deleteDescribeAccessRequest',
+            'counts'           => 'deleteNoDependentCounts',
+            'pre_collect'      => '',
+            'after_commit'     => '',
+            'cascade_children' => [],
+            'manual_teardown'  => [],
+            'confirm_token'    => 'pk',
+            // No per-record page; return to the Requests tab. The id appended to
+            // record_url lands in a harmless query param.
+            'list_url'         => '/people.php?tab=requests',
+            'record_url'       => '/people.php?tab=requests&req=',
+        ],
+        'resource_review' => [
+            'label'            => 'Resource Review',
+            'table'            => 'resource_reviews',
+            'pk'               => 'review_id',
+            'min_role'         => 2,
+            'describe'         => 'deleteDescribeResourceReview',
+            'counts'           => 'deleteNoDependentCounts',
+            'pre_collect'      => '',
+            'after_commit'     => '',
+            'cascade_children' => [],
+            'manual_teardown'  => [],
+            'confirm_token'    => 'pk',
+            'list_url'         => '/resource-review/index.php',
+            'record_url'       => '/resource-review/view.php?id=',
+        ],
+        'venue' => [
+            'label'            => 'Venue',
+            'table'            => 'venues',
+            'pk'               => 'venue_id',
+            'min_role'         => 2,
+            'describe'         => 'deleteDescribeVenue',
+            'counts'           => 'deleteNoDependentCounts',
+            'pre_collect'      => '',
+            'after_commit'     => '',
+            'cascade_children' => [],
+            'manual_teardown'  => [],
+            // Refuse while any class references the venue (classes carry a
+            // denormalized venue_name snapshot, so the venue row is safe to keep).
+            'blockers'         => 'deleteBlockersVenue',
+            'confirm_token'    => 'pk',
+            'list_url'         => '/venues.php',
+            'record_url'       => '/venue.php?id=',
+        ],
     ];
 }
 

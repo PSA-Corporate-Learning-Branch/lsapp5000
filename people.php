@@ -262,6 +262,19 @@ try {
     // Table may not exist yet
 }
 
+// Denied requests — surfaced to supers only. access_requests.idir is UNIQUE and
+// onboarding refuses a new request while any row exists, so a denied request
+// silently locks that person out of ever re-requesting. Deleting it un-blocks
+// them (see the super-only delete beside each below).
+$deniedRequests = [];
+if (isSuperUser()) {
+    try {
+        $deniedRequests = $db->query("SELECT * FROM access_requests WHERE status = 'Denied' ORDER BY reviewed_at DESC")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        // Table may not exist yet
+    }
+}
+
 // Get filter parameters
 $search = $_GET['search'] ?? '';
 $status = $_GET['status'] ?? ['Active'];
@@ -478,7 +491,57 @@ include 'includes/header.php';
                                                                 <i class="bi bi-x-lg"></i> Deny
                                                             </button>
                                                         </form>
+                                                        <?php if (isSuperUser()) : ?>
+                                                            <a href="<?= APP_BASE_PATH ?>/delete.php?type=access_request&amp;id=<?= (int)$req['id'] ?>"
+                                                               class="btn btn-sm btn-outline-secondary" title="Delete this request (super only)">
+                                                                <i class="bi bi-trash"></i>
+                                                            </a>
+                                                        <?php endif; ?>
                                                     </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (isSuperUser() && !empty($deniedRequests)) : ?>
+                    <div class="card border-danger-subtle mb-4">
+                        <div class="card-header bg-danger-subtle d-flex justify-content-between align-items-center">
+                            <h2 class="h5 mb-0">Denied requests</h2>
+                            <span class="badge bg-danger"><?= count($deniedRequests) ?></span>
+                        </div>
+                        <div class="card-body p-0">
+                            <p class="small text-body-secondary px-3 pt-2 mb-2">
+                                A denied request keeps that IDIR from requesting access again. Delete it to let them re-request.
+                            </p>
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Name</th>
+                                            <th scope="col">Email</th>
+                                            <th scope="col">Denied</th>
+                                            <th scope="col">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($deniedRequests as $dreq) : ?>
+                                            <tr>
+                                                <td>
+                                                    <strong><?= htmlspecialchars($dreq['name'] ?? '') ?></strong>
+                                                    <br><small class="text-body-secondary"><code><?= htmlspecialchars($dreq['idir']) ?></code></small>
+                                                </td>
+                                                <td><?= htmlspecialchars($dreq['email'] ?? '') ?></td>
+                                                <td><?= $dreq['reviewed_at'] ? htmlspecialchars(date('M j, Y', strtotime((string)$dreq['reviewed_at']))) : '—' ?></td>
+                                                <td>
+                                                    <a href="<?= APP_BASE_PATH ?>/delete.php?type=access_request&amp;id=<?= (int)$dreq['id'] ?>"
+                                                       class="btn btn-sm btn-outline-danger" title="Delete this denied request (super only)">
+                                                        <i class="bi bi-trash me-1"></i>Delete
+                                                    </a>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>

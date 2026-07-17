@@ -65,6 +65,15 @@ include 'includes/header.php';
         </ol>
     </nav>
 
+    <?php if (isSuperUser()) : ?>
+        <div class="mb-3">
+            <a href="<?= $base ?>/delete.php?type=venue&amp;id=<?= (int)$venueId ?>"
+               class="btn btn-sm btn-outline-danger" title="Permanently delete this venue (super only)">
+                <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Venue&hellip;
+            </a>
+        </div>
+    <?php endif; ?>
+
     <div class="row">
         <div class="col-md-4">
             <!-- Venue Details Card -->

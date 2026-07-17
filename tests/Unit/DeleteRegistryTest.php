@@ -18,7 +18,7 @@ class DeleteRegistryTest extends TestCase
         // Update this list ONLY when you have added the entity's handlers to
         // delete_service.php and proven the teardown. Phase 0 = the canary only.
         $this->assertSame(
-            ['course_change_request', 'class', 'course'],
+            ['course_change_request', 'class', 'course', 'access_request', 'resource_review', 'venue'],
             array_keys(deleteRegistry())
         );
     }
