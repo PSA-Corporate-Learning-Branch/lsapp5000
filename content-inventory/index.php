@@ -75,6 +75,18 @@ $stmt = $liDb->prepare("SELECT * FROM scan_runs " . ($source !== '' ? "WHERE sou
 $stmt->execute($sourceParams);
 $lastScan = $stmt->fetch();
 
+// Change-log size stat (#282). Guarded: the table appears with the migration /
+// the scanner's self-healing schema.
+$changeLogStats = null;
+if ($liDb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='scan_changes'")->fetchColumn()) {
+    $clStmt = $liDb->prepare("SELECT COUNT(*) AS n, MIN(logged_at) AS since FROM scan_changes" . ($source !== '' ? " WHERE source = :source" : ""));
+    $clStmt->execute($sourceParams);
+    $clRow = $clStmt->fetch();
+    if ($clRow && (int)$clRow['n'] > 0) {
+        $changeLogStats = ['n' => (int)$clRow['n'], 'since' => (string)$clRow['since']];
+    }
+}
+
 // Folder table sort (?sort=name|files|size + ?dir=asc|desc; size descending is the default)
 $folderSort = $_GET['sort'] ?? 'size';
 if (!in_array($folderSort, ['name', 'files', 'size'], true)) {
@@ -209,10 +221,13 @@ include __DIR__ . '/../includes/header.php';
                 <?php if ($lsCompleted) : ?>
                 <li class="mb-1">Files: <?= number_format($lastScan['total_files']) ?></li>
                 <li>Size: <?= formatSizeHuman($lastScan['total_size_bytes']) ?></li>
+                    <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
+                <li class="mt-1"><a href="<?= $base ?>/content-inventory/scan-changes.php?run=<?= (int)$lastScan['id'] ?>"><?= number_format((int)$lastScan['files_added']) ?> added / <?= number_format((int)$lastScan['files_updated']) ?> updated / <?= number_format((int)$lastScan['files_removed']) ?> removed</a></li>
+                    <?php endif; ?>
                 <?php else : ?>
                 <li class="mb-1">Scanned so far: <?= number_format($lsScanned) ?></li>
                     <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
-                <li><?= number_format((int)$lastScan['files_added']) ?> added / <?= number_format((int)$lastScan['files_updated']) ?> updated / <?= number_format((int)$lastScan['files_removed']) ?> removed</li>
+                <li><a href="<?= $base ?>/content-inventory/scan-changes.php?run=<?= (int)$lastScan['id'] ?>"><?= number_format((int)$lastScan['files_added']) ?> added / <?= number_format((int)$lastScan['files_updated']) ?> updated / <?= number_format((int)$lastScan['files_removed']) ?> removed</a></li>
                     <?php endif; ?>
                 <?php endif; ?>
             </ul>
@@ -233,11 +248,18 @@ include __DIR__ . '/../includes/header.php';
                     <span class="ms-1">&middot; <?= htmlspecialchars($scanSourceLabel($run['source'] ?? null)) ?></span>
                     <br><span class="ms-4"><?= number_format($runCount) ?> <?= $runCompleted ? 'files, ' . formatSizeHuman($run['total_size_bytes']) : 'scanned' ?></span>
                     <?php if ($run['files_added'] || $run['files_updated'] || $run['files_removed']) : ?>
-                    <br><span class="ms-4"><?= number_format((int)$run['files_added']) ?> added / <?= number_format((int)$run['files_updated']) ?> updated / <?= number_format((int)$run['files_removed']) ?> removed</span>
+                    <br><span class="ms-4"><a href="<?= $base ?>/content-inventory/scan-changes.php?run=<?= (int)$run['id'] ?>"><?= number_format((int)$run['files_added']) ?> added / <?= number_format((int)$run['files_updated']) ?> updated / <?= number_format((int)$run['files_removed']) ?> removed</a></span>
                     <?php endif; ?>
                 </li>
                 <?php endforeach; ?>
             </ul>
+            <?php endif; ?>
+
+            <?php if ($changeLogStats) : ?>
+            <p class="small text-body-secondary">
+                Change log: <a href="<?= $base ?>/content-inventory/scan-changes.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>"><?= number_format($changeLogStats['n']) ?> entries</a>
+                since <?= date('M j, Y', strtotime($changeLogStats['since'])) ?>
+            </p>
             <?php endif; ?>
         </div>
 

@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **The content inventory now records exactly which files each scan added,
+  updated, or removed.** (#282) The dashboard's per-run tallies ("493 added / 9
+  updated / 608 removed") are now links into a new Scan Changes report showing
+  the precise files behind the numbers — filterable by change type, with
+  old→new size and modified-date deltas for updates, live links for files that
+  still exist, and a most-affected-folders summary that makes folder renames
+  instantly legible. When a completed scan recorded changes, a summary email
+  goes to the new **File System Audits** function group (assign members on the
+  function map; at most one email per source per day). The change log is kept
+  indefinitely by design — it doubles as a record of how the filesystem evolves
+  — with an optional `--prune-days` retention cap on the scanner. Run
+  `tools/migrate_scan_change_log.php` on deploy.
 - **Super users can now delete a course change request, a class, or a whole
   course.** A general super-only delete capability (#272). On a change request
   (its "Danger zone"), a class ("Delete Class"), or a course ("Delete Course"),

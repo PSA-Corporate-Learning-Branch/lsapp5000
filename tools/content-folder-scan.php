@@ -28,6 +28,7 @@ ini_set('memory_limit', '-1');
  *   php tools/content-folder-scan.php --scan-root=E:\path   # Override scan root
  *   php tools/content-folder-scan.php --batch=2000          # Commit every N files (default 1000)
  *   php tools/content-folder-scan.php --delay=100           # Milliseconds between directories
+ *   php tools/content-folder-scan.php --prune-days=365      # Prune scan_changes older than N days (default 0 = keep forever)
  *   php tools/content-folder-scan.php --dry-run             # Preview file count/size without changes
  *
  * Scheduled via the unified task scheduler at a five-minute cadence; a fresh
@@ -38,7 +39,7 @@ ini_set('memory_limit', '-1');
 $options = getopt('', [
     'full', 'force', 'loop', 'dry-run',
     'scan-root:', 'source:', 'batch:', 'delay:',
-    'max-seconds:', 'hour:', 'stale-hours:', 'max-dirs:',
+    'max-seconds:', 'hour:', 'stale-hours:', 'max-dirs:', 'prune-days:',
 ]);
 
 require_once __DIR__ . '/../includes/config.php';
@@ -78,12 +79,13 @@ $scanConfig = [
     'batch'       => isset($options['batch']) ? (int)$options['batch'] : 1000,
     'delay_ms'    => isset($options['delay']) ? (int)$options['delay'] : 0,
     'max_dirs'    => isset($options['max-dirs']) ? (int)$options['max-dirs'] : null,
+    'prune_days'  => isset($options['prune-days']) ? (int)$options['prune-days'] : 0,
     'logger'      => static function (string $line): void {
         echo $line;
     },
 ];
 
-$db = getContentInventoryDb();
+$contentDb = getContentInventoryDb();
 
 $timestamp = date('Y-m-d H:i:s');
 echo "=== Content Folder Scan — $timestamp ===\n";
@@ -130,7 +132,7 @@ $report = static function (array $res): void {
 $exitCode = 0;
 $guard = 0;
 do {
-    $result = contentScanRunOnce($db, $scanConfig);
+    $result = contentScanRunOnce($contentDb, $scanConfig);
     $report($result);
 
     $action = $result['action'] ?? 'unknown';
@@ -145,6 +147,37 @@ do {
         $exitCode = 1;
     }
 } while ($keepGoing);
+
+// Notify-and-stamp sweep for completed-but-unnotified runs (#282). Deliberately
+// decoupled from this invocation's own run: the standalone scanner also
+// completes runs but cannot email (it has no access to includes/), so this
+// driver notifies for whatever finished, from either driver. A failure here
+// must never fail the scan — the run stays unstamped and is retried next time.
+if (!$dryRun) {
+    try {
+        require_once __DIR__ . '/../includes/content_inventory_service.php';
+
+        $mainDb = new PDO('sqlite:' . DATABASE_PATH);
+        $mainDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $mainDb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $mainDb->exec('PRAGMA busy_timeout = 5000');
+        // email_templates carries audit triggers (fired by the email service's
+        // template self-repair) — register the functions they call.
+        $mainDb->sqliteCreateFunction('audit_actor', fn () => 'content-folder-scan', 0);
+        $mainDb->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+        $mainDb->sqliteCreateFunction('audit_diff', fn (?string $oldJson, ?string $newJson): ?string => null, 2);
+
+        $labels = [];
+        foreach (getContentInventorySourceKeys() as $key) {
+            $labels[$key] = getContentInventorySource($key)['label'] ?? $key;
+        }
+        foreach (contentScanNotifyPendingRuns($contentDb, $mainDb, $labels) as $outcome) {
+            echo sprintf("Change notification: run #%d (%s) -> %s\n", $outcome['run_id'], $outcome['source'], $outcome['status']);
+        }
+    } catch (Throwable $e) {
+        echo "WARNING: change notification sweep failed: {$e->getMessage()}\n";
+    }
+}
 
 echo "\nDone.\n";
 exit($exitCode);
