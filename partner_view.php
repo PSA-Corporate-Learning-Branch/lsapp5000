@@ -179,11 +179,14 @@ include 'includes/header.php';
                                         <div class="text-dark-emphasis text-truncate mx-auto"><?= htmlspecialchars($contactTitle) ?></div>
                                         <div class="list-group mt-2">
                                             <?php if ($hasPersonLink) : ?>
-                                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="<?= $base ?>/person.php?id=<?= urlencode($contact['people_idir']) ?>"><i class="bi bi-person-vcard pe-2"></i>View Profile</a>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" 
+                                                href="<?= $base ?>/person.php?id=<?= urlencode($contact['people_idir']) ?>"><i class="bi bi-person-vcard pe-2"></i>View Profile</a>
                                             <?php endif; ?>    
                                             <?php if ($hasPersonEmail) : ?>
-                                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="<?= 'mailto:' . htmlspecialchars($contactEmail) ?>"><i class="bi bi-envelope pe-2"></i>Email</a>
-                                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="https://teams.microsoft.com/l/chat/0/0?users=<?= htmlspecialchars($contactEmail) ?>"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" 
+                                                href="<?= 'mailto:' . htmlspecialchars($contactEmail) ?>"><i class="bi bi-envelope pe-2"></i>Email</a>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" 
+                                                href="https://teams.microsoft.com/l/chat/0/0?users=<?= htmlspecialchars($contactEmail) ?>"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
                                             <?php endif; ?>
                                         </div>
                                     </div>
@@ -194,7 +197,7 @@ include 'includes/header.php';
                             
                         <?php endforeach; ?>
                     </div>
-                    <?php endif; ?>
+                <?php endif; ?>
                 </div><!-- /[data-pf-anchor="partner-contacts"] -->
                 <hr>
                 <div data-pf-anchor="partner-actions">
