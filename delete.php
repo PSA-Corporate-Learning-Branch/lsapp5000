@@ -20,7 +20,11 @@ require_once __DIR__ . '/includes/delete_service.php';
 requireAuth(2); // whole endpoint is super-only
 
 $type = (string)($_GET['type'] ?? $_POST['type'] ?? '');
-$id   = (string)($_GET['id'] ?? $_POST['id'] ?? '');
+// Trim at ingestion so the id is identical everywhere — the rendered token, the
+// server-side compare, and the DELETE. Otherwise a whitespace-bearing id (e.g.
+// ?id=%205) matches an integer-PK row via SQLite numeric affinity but its token
+// could never be typed to match. PKs never carry meaningful surrounding space.
+$id   = trim((string)($_GET['id'] ?? $_POST['id'] ?? ''));
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     requireCSRFToken();

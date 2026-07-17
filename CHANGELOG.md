@@ -28,7 +28,12 @@ history and closed PRs.
   feeds. The confirmation page spells out the blast radius, and **the course's
   GitHub repository is deliberately left untouched** — remove it there separately
   if you want it gone. Deleting a change request also unlinks its attachment
-  files; deleting a class republishes the calendar feed. Operators: run
+  files; deleting a class republishes the calendar feed. Supers can also delete
+  **access requests, resource reviews, and venues** the same way — and the People
+  page now shows supers a **Denied requests** list with a delete on each, so a
+  denied request no longer permanently locks that person out of re-requesting
+  access (deleting it clears the block). A venue that still has classes refuses
+  to delete until those classes are reassigned. Operators: run
   `php tools/migrate_delete_audit_triggers.php` once (adds audit-on-delete
   coverage for a few tables that lacked it). (#272)
 - **Two new dashboard widgets, and a way to find new ones.** **Course change
