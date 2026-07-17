@@ -24,6 +24,8 @@
 require_once __DIR__ . '/delete_registry.php';
 require_once __DIR__ . '/logger.php';
 require_once __DIR__ . '/ical_publish_service.php';
+require_once __DIR__ . '/course_publish_service.php';
+require_once __DIR__ . '/open_access_publish_service.php';
 
 /**
  * @return array{ok:bool,message?:string,type?:string,label?:string,title?:string,
@@ -45,6 +47,12 @@ function deletePlan(PDO $db, string $type, string $id): array
     $counts = $reg['counts']($db, $id);
 
     $warnings = [];
+    // Entity-declared warnings first (highest priority — e.g. "the GitHub repo
+    // will NOT be deleted"): things the super must know beyond the row counts.
+    foreach ($reg['warnings'] ?? [] as $w) {
+        $warnings[] = (string)$w;
+    }
+    // Auto disk-file warning, driven by any count whose label mentions attachments.
     $fileCount = 0;
     foreach ($counts as $k => $n) {
         if (stripos($k, 'attachment') !== false) {
@@ -300,4 +308,129 @@ function deleteAfterCommitClass(PDO $db, array $collected): array
         app_log('error', 'Delete: calendar feed republish failed after class delete', ['error' => $e->getMessage()]);
         return ['failed' => 0]; // don't surface as a file-removal warning
     }
+}
+
+// ── course handlers ─────────────────────────────────────────────────────────
+
+/**
+ * @return array{exists:bool,title:string,subtitle:?string}|null
+ */
+function deleteDescribeCourse(PDO $db, string $id): ?array
+{
+    $stmt = $db->prepare("SELECT course_id, course_name FROM courses WHERE course_id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+    $name = (string)($row['course_name'] ?? '');
+    return [
+        'exists'   => true,
+        'title'    => $name !== '' ? $name : (string)$row['course_id'],
+        'subtitle' => 'Course ID: ' . (string)$row['course_id'],
+    ];
+}
+
+/**
+ * @return array<string,int>
+ */
+function deleteCountsCourse(PDO $db, string $id): array
+{
+    // Each entry is a scoped COUNT(*) with a single ? = course_id. The
+    // "change request attachments" label is deliberate: deletePlan keys the
+    // on-disk file warning off any label containing "attachment".
+    $queries = [
+        'classes'                    => 'SELECT COUNT(*) FROM classes WHERE course_id = ?',
+        'class participants'         => 'SELECT COUNT(*) FROM classes_people WHERE class_id IN (SELECT class_id FROM classes WHERE course_id = ?)',
+        'cohorts'                    => 'SELECT COUNT(*) FROM cohorts WHERE course_id = ?',
+        'enrollments'                => 'SELECT COUNT(*) FROM enrollments WHERE course_id = ?',
+        'change requests'            => 'SELECT COUNT(*) FROM courses_changes WHERE courseid = ?',
+        'scheduled sessions'         => 'SELECT COUNT(*) FROM scheduling_classes WHERE course_id = ?',
+        'team members'               => 'SELECT COUNT(*) FROM courses_people WHERE course_id = ?',
+        'notes'                      => 'SELECT COUNT(*) FROM courses_notes WHERE course_id = ?',
+        'links'                      => 'SELECT COUNT(*) FROM courses_links WHERE course_id = ?',
+        'resource reviews'           => 'SELECT COUNT(*) FROM resource_reviews WHERE course_id = ?',
+        'change request attachments' => 'SELECT COUNT(*) FROM courses_changes_files WHERE changeid IN (SELECT changeid FROM courses_changes WHERE courseid = ?)',
+    ];
+    $counts = [];
+    foreach ($queries as $label => $sql) {
+        $stmt = $db->prepare($sql);
+        $stmt->execute([$id]);
+        $counts[$label] = (int)$stmt->fetchColumn();
+    }
+    return $counts;
+}
+
+/**
+ * Capture, before the delete, everything the after_commit side effects need:
+ * the repository URL (the courses row is gone by then) and the on-disk names of
+ * every change-request attachment (their rows cascade away with the delete).
+ *
+ * @return array{repository_url:string,attachment_files:list<string>}
+ */
+function deleteCollectCourse(PDO $db, string $id): array
+{
+    $stmt = $db->prepare("SELECT repository_url FROM courses WHERE course_id = ?");
+    $stmt->execute([$id]);
+    $repoUrl = (string)($stmt->fetchColumn() ?: '');
+
+    $stmt = $db->prepare(
+        "SELECT filename FROM courses_changes_files
+          WHERE changeid IN (SELECT changeid FROM courses_changes WHERE courseid = ?)"
+    );
+    $stmt->execute([$id]);
+    $files = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    return ['repository_url' => $repoUrl, 'attachment_files' => $files];
+}
+
+/**
+ * Post-commit side effects for a deleted course, all best-effort (a failure is
+ * logged, never rolled back — the course is already gone):
+ *  - remove the published course-site folders (private + public);
+ *  - republish the open-access pages so the course's page is pruned;
+ *  - republish the calendar feed so the course's now-deleted classes drop out;
+ *  - unlink the change-request attachment files whose rows just cascaded away.
+ * The GitHub repository is deliberately never touched.
+ *
+ * @param array{repository_url?:string,attachment_files?:list<string>} $collected
+ * @return array{failed:int}
+ */
+function deleteAfterCommitCourse(PDO $db, array $collected): array
+{
+    // unpublishCourseRepo() re-SELECTs the (now-deleted) course row and bails, so
+    // remove the dirs directly using the pre-collected repository URL.
+    $repoUrl = (string)($collected['repository_url'] ?? '');
+    if ($repoUrl !== '') {
+        $slug = coursePublishSlug($repoUrl);
+        if ($slug !== null) {
+            $base = coursePublishBaseDir(null);
+            foreach (COURSE_PUBLISH_TARGETS as $target) {
+                try {
+                    removeCoursePublishDir($base, $target, $slug);
+                } catch (\Throwable $e) {
+                    app_log('error', 'Delete: course publish dir removal failed', ['target' => $target, 'slug' => $slug, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+    }
+
+    try {
+        publishOpenAccessPages($db);
+    } catch (\Throwable $e) {
+        app_log('error', 'Delete: open-access republish failed after course delete', ['error' => $e->getMessage()]);
+    }
+
+    try {
+        publishCalendarFeeds($db);
+    } catch (\Throwable $e) {
+        app_log('error', 'Delete: ical republish failed after course delete', ['error' => $e->getMessage()]);
+    }
+
+    $files = $collected['attachment_files'] ?? [];
+    $sfx = $files !== []
+        ? deleteUnlinkFilesCourseChangeRequest($db, $files)
+        : ['unlinked' => 0, 'failed' => 0];
+
+    return ['failed' => $sfx['failed']];
 }

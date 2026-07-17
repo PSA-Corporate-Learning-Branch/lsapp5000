@@ -100,6 +100,64 @@ function deleteRegistry(): array
             'list_url'         => '/classes.php',
             'record_url'       => '/class.php?id=',
         ],
+        'course' => [
+            'label'            => 'Course',
+            'table'            => 'courses',
+            'pk'               => 'course_id',
+            'min_role'         => 2,
+            'describe'         => 'deleteDescribeCourse',
+            'counts'           => 'deleteCountsCourse',
+            'pre_collect'      => 'deleteCollectCourse',
+            'after_commit'     => 'deleteAfterCommitCourse',
+            // Direct ON DELETE CASCADE children of courses (courses_related_courses
+            // cascades on BOTH its course_id and related_course_id sides).
+            'cascade_children' => [
+                'courses_related_courses',
+                'courses_course_technologies',
+                'courses_hosting_platforms',
+                'courses_learning_outcomes',
+            ],
+            // Leaves-first. Order is load-bearing: every NO ACTION descendant must
+            // go before its parent (foreign_keys is ON), and the no-FK orphan
+            // (course_repo_conversion_jobs) must be swept explicitly. Tables that
+            // cascade from a parent already deleted here are omitted — deleting
+            // classes cascades classes_changes/notes; deleting courses_changes
+            // cascades its comments/timeline/links/files; deleting
+            // scheduling_classes cascades scheduling_assignments. See #272 Phase 2.
+            'manual_teardown'  => [
+                ['sql' => 'DELETE FROM session_attendance WHERE session_id IN (SELECT id FROM cohort_sessions WHERE cohort_id IN (SELECT id FROM cohorts WHERE course_id = ?))'],
+                ['sql' => 'DELETE FROM cohort_completions WHERE cohort_enrollment_id IN (SELECT id FROM cohort_enrollments WHERE cohort_id IN (SELECT id FROM cohorts WHERE course_id = ?))'],
+                ['sql' => 'DELETE FROM cohort_sessions WHERE cohort_id IN (SELECT id FROM cohorts WHERE course_id = ?)'],
+                ['sql' => 'DELETE FROM cohort_enrollments WHERE cohort_id IN (SELECT id FROM cohorts WHERE course_id = ?)'],
+                ['sql' => 'DELETE FROM facilitators WHERE cohort_id IN (SELECT id FROM cohorts WHERE course_id = ?)'],
+                ['sql' => 'DELETE FROM cohorts WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM completions WHERE enrollment_id IN (SELECT id FROM enrollments WHERE course_id = ?)'],
+                ['sql' => 'DELETE FROM scorm_data WHERE enrollment_id IN (SELECT id FROM enrollments WHERE course_id = ?)'],
+                ['sql' => 'DELETE FROM enrollments WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM classes_people WHERE class_id IN (SELECT class_id FROM classes WHERE course_id = ?)'],
+                ['sql' => 'DELETE FROM classes WHERE course_id = ?'],
+                // courses_changes keys on `courseid` (no underscore); cascades its children.
+                ['sql' => 'DELETE FROM courses_changes WHERE courseid = ?'],
+                ['sql' => 'DELETE FROM course_changes WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM scheduling_classes WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM course_scheduling_config WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM course_scheduling_notes WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM courses_links WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM courses_notes WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM courses_people WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM courses_development_partners WHERE course_id = ?'],
+                ['sql' => 'DELETE FROM resource_reviews WHERE course_id = ?'],
+                // No FK — orphaned if not swept explicitly.
+                ['sql' => 'DELETE FROM course_repo_conversion_jobs WHERE course_id = ?'],
+            ],
+            'confirm_token'    => 'pk',
+            'list_url'         => '/courses.php',
+            'record_url'       => '/course.php?id=',
+            'warnings'         => [
+                'The GitHub repository will NOT be deleted — the repo and its content remain on GitHub. Remove it there separately if you want it gone.',
+                'Published course-site folders (private and public) and the open-access page will be removed, and the calendar feed republished.',
+            ],
+        ],
     ];
 }
 
