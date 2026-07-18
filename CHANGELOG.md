@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Admins can now add a person directly.** (#281) LSApp remains self-serve —
+  staff are onboarded automatically on first sign-in — but the People page now
+  has an **Add Person** button for everyone who hasn't signed in yet. Enter an
+  IDIR and details pre-fill from the employee directory (same resolution as
+  onboarding, works with JavaScript off); brand-new hires the directory doesn't
+  know yet can be completed manually and are reconciled by the nightly people
+  audit. External people (no IDIR) can be added with just a name and email,
+  reusing the same de-duplicated records the course-team picker creates. The
+  new person gets the standard welcome email. No migration required.
 - **The content inventory now records exactly which files each scan added,
   updated, or removed.** (#282) The dashboard's per-run tallies ("493 added / 9
   updated / 608 removed") are now links into a new Scan Changes report showing

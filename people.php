@@ -410,6 +410,9 @@ include 'includes/header.php';
                             <span class="text-body-emphasis"><strong><?= count($people) ?></strong> people found</span>
                             <?php if (isAdmin()) : ?>
                                 <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <a href="person_add.php" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-person-plus" aria-hidden="true"></i> Add Person
+                                    </a>
                                     <?php if ($lastAuditAt) : ?>
                                         <span class="text-body-secondary small" id="lastAuditTime">Last audit: <?= date('M j, Y g:i A', strtotime($lastAuditAt)) ?></span>
                                     <?php endif; ?>
