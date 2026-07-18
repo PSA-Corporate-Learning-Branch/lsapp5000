@@ -13,6 +13,13 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Change requests on a person's profile no longer show "Dec 31, 1969" as
+  their created date.** (#50) The Requests tab was the one renderer passing the
+  epoch-integer `date_created` through `strtotime()`, which fails on numeric
+  input and collapses to the Unix epoch. A codebase sweep confirmed no other
+  epoch-typed column is rendered this way.
+
 ### Added
 - **Admins can now add a person directly.** (#281) LSApp remains self-serve —
   staff are onboarded automatically on first sign-in — but the People page now
