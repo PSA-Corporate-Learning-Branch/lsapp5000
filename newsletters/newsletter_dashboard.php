@@ -245,6 +245,15 @@ include __DIR__ . '/../includes/header.php';
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
 
+                <!-- Actions (top-of-sidebar, matching course.php — #60) -->
+                <?php if (isAdmin()) : ?>
+                <div class="d-grid gap-2 mb-3" data-pf-anchor="newsletter-actions">
+                    <a href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $newsletterId ?>" class="btn btn-outline-primary">
+                        <i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit Newsletter
+                    </a>
+                </div>
+                <?php endif; ?>
+
                 <!-- Lookup -->
                 <h2 class="h5 mb-3">Lookup Email</h2>
                 <form method="get" class="mb-4">
@@ -366,9 +375,6 @@ include __DIR__ . '/../includes/header.php';
                                 <a href="<?= $base ?>/newsletters/sync_subscriptions.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync</a>
                             <?php endif; ?>
                             <a href="<?= $base ?>/newsletters/send_newsletter.php?newsletter_id=<?= $newsletterId ?>" class="btn btn-sm btn-primary"><i class="bi bi-envelope me-1" aria-hidden="true"></i> <?= $isOneOff ? 'Compose & Send' : 'Send' ?></a>
-                            <?php if (isAdmin()) : ?>
-                                <a href="<?= $base ?>/newsletters/newsletter_edit.php?id=<?= $newsletterId ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit</a>
-                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

@@ -339,6 +339,14 @@ if (!empty($person['role'])) {
     <div class="row">
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <!-- Actions (top-of-sidebar, matching course.php — #60) -->
+            <?php if ($canEdit) : ?>
+            <div class="d-grid gap-2 mb-3" data-pf-anchor="person-actions">
+                <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['idir']) ?>" class="btn btn-outline-primary">
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
+                </a>
+            </div>
+            <?php endif; ?>
             <?php if (!empty($personFunctions)) : ?>
             <div class="mb-3" data-pf-anchor="person-functions">
             <h2 class="h6 mb-2">Functions</h2>
@@ -666,24 +674,17 @@ if (!empty($person['role'])) {
                             <?php endif; ?>
 
                         </div>
+                        <?php if (isAdmin() && empty($person['contractor_org'])) : ?>
                         <div class="card-footer bg-body-tertiary">
-                            <div class="d-flex gap-2">
-                                <?php if ($canEdit) : ?>
-                                    <a href="<?= APP_BASE_PATH ?>/person_edit.php?id=<?= urlencode($person['idir']) ?>" class="btn btn-sm btn-outline-primary flex-fill">
-                                        <i class="bi bi-pencil" aria-hidden="true"></i> Edit Profile
-                                    </a>
-                                <?php endif; ?>
-                                <?php if (isAdmin() && empty($person['contractor_org'])) : ?>
-                                <form method="post" class="flex-fill">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="audit_person">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
-                                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refresh from Directory
-                                    </button>
-                                </form>
-                                <?php endif; ?>
-                            </div>
+                            <form method="post">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="audit_person">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refresh from Directory
+                                </button>
+                            </form>
                         </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 
