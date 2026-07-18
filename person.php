@@ -974,7 +974,7 @@ if (!empty($person['role'])) {
                                                     <span class="badge bg-danger">Urgent</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td><?= $change['date_created'] ? date('M j, Y', strtotime($change['date_created'])) : '' ?></td>
+                                            <td><?= $change['date_created'] ? date('M j, Y', (int)$change['date_created']) : '' ?></td>
                                         </tr>
                                         <?php endforeach; ?>
                                     </tbody>
