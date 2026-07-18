@@ -343,6 +343,20 @@ include 'includes/header.php';
         <div class="row">
             <!-- Sidebar -->
             <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+                <!-- Actions (top-of-sidebar, matching course.php — #60) -->
+                <?php if (isAdmin() || isSuperUser()) : ?>
+                <div class="d-grid gap-2 mb-3" data-pf-anchor="class-actions">
+                    <?php if (isAdmin()) : ?>
+                        <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-outline-primary">Edit Class</a>
+                    <?php endif; ?>
+                    <?php if (isSuperUser()) : ?>
+                        <a href="<?= APP_BASE_PATH ?>/delete.php?type=class&amp;id=<?= urlencode($classId) ?>"
+                           class="btn btn-outline-danger" title="Permanently delete this class (super only)">
+                            <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Class&hellip;
+                        </a>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
                 <?php if ($statusPanel !== null) : ?>
                 <div class="p-3 rounded border border-2 <?= $statusPanel['card'] ?> mb-3 shadow-sm" data-pf-anchor="class-status">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -642,19 +656,6 @@ include 'includes/header.php';
                 </nav>
                 <div class="d-flex justify-content-between align-items-start mb-3">
                     <h1 class="h4 mb-0"><?= htmlspecialchars($class['course_name']) ?><?= docInfoIcon('docs/guides/classes.md', 'About classes') ?></h1>
-                    <div class="d-flex gap-2">
-                        <?php if (isAdmin()) : ?>
-                            <a href="<?= APP_BASE_PATH ?>/class_edit.php?id=<?= urlencode($classId) ?>" class="btn btn-sm btn-outline-primary">
-Edit Class
-                            </a>
-                        <?php endif; ?>
-                        <?php if (isSuperUser()) : ?>
-                            <a href="<?= APP_BASE_PATH ?>/delete.php?type=class&amp;id=<?= urlencode($classId) ?>"
-                               class="btn btn-sm btn-outline-danger" title="Permanently delete this class (super only)">
-                                <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Class&hellip;
-                            </a>
-                        <?php endif; ?>
-                    </div>
                 </div>
 
                 <?php if ($isCancelled) : ?>

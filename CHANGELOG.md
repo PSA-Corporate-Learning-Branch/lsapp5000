@@ -13,6 +13,19 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **Edit buttons now live in one predictable place on every detail page.**
+  (#60) The rule: pages with a left sidebar keep their Edit button in a
+  top-of-sidebar actions block (as the course page always has); pages without
+  a sidebar put it in the upper-right of the view. Moved accordingly: Class
+  (Edit and Delete out of the content header into the sidebar), Person (out of
+  the profile-card footer into the sidebar), Change Request view (out of the
+  request card into the sidebar), Newsletter dashboard (out of the header
+  cluster into the sidebar), Resource Review (bottom of the header card to its
+  upper-right), and Development Partner (bottom of the details card to the
+  page's upper-right). Partner view's existing sidebar actions moved from the
+  bottom to the top of the sidebar. Placement is now pinned by tests.
+
 ### Fixed
 - **Change requests on a person's profile no longer show "Dec 31, 1969" as
   their created date.** (#50) The Requests tab was the one renderer passing the
