@@ -15,6 +15,7 @@ Assessment documents are organized by theme:
 - [Independent Technical Assessment](overall-technical/independent-technical-assessment-2026-04-09.md)
 - [KeplerLMS Merge Evaluation](overall-technical/keplerlms-merge-evaluation.md)
 - [Overall Technical Assessment](overall-technical/overall-technical-assessment-2026-04-09.md)
+- [Quality Assurance — Current State and Recommendations (2026-07-17)](overall-technical/quality-assurance-assessment-2026-07-17.md)
 - [Systems Map](overall-technical/systems-map.md)
 - [Technical Addendum](overall-technical/technical-addendum.md)
 
@@ -36,6 +37,7 @@ Assessment documents are organized by theme:
 
 ## Features and Workflows
 
+- [Content Indexing & Link Fixer — Reconciliation and Implementation Plan (2026-07-16)](features-and-workflows/content-indexing-and-link-fixer-plan-2026-07-16.md)
 - [Course Change Process Assessment](features-and-workflows/course-change-process-assessment.md)
 - [Course Change Process Follow-up](features-and-workflows/course-change-process-followup.md)
 - [Daily Email Digest Assessment](features-and-workflows/daily-email-digest-assessment-2026-04-11.md)
