@@ -135,4 +135,184 @@ class PersonServiceTest extends TestCase
         $idir = $this->db->query("SELECT idir FROM partner_contacts WHERE name = 'X'")->fetchColumn();
         $this->assertSame('TEST001', $idir, 'Validation failure must not touch partner_contacts.idir');
     }
+
+    // ----- createPerson (#281: admin Add Person) -------------------------
+
+    /**
+     * A demographic-directory record shaped like the real API response, with
+     * the keys buildOnboardingProfile()/extract*() actually consume.
+     *
+     * @return array<string, string>
+     */
+    private function directoryRecord(): array
+    {
+        return [
+            'first_name' => 'Nadia',
+            'last_name' => 'Fontaine',
+            'email' => 'nadia.fontaine@gov.bc.ca',
+            'position_title' => 'Program Assistant',
+            'phone' => '250-555-0100',
+            'Organization' => 'Public Service Agency',
+            'level1_program' => 'BC Public Service Agency',
+            'level2_division' => 'Corporate Learning',
+            'level3_branch' => 'Corp Learning - Ops & Tech',
+            'GUID' => 'ABC123GUID',
+        ];
+    }
+
+    private function fetchPersonByIdir(string $idir): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM people WHERE idir = ? COLLATE NOCASE");
+        $stmt->execute([$idir]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    public function testCreatePersonInternalWithDirectoryHit(): void
+    {
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'internal', 'idir' => 'NFONTAIN'],
+            'TEST002',
+            fn (string $idir): ?array => $this->directoryRecord()
+        );
+
+        $this->assertSame('success', $result['type'], $result['message'] ?? '');
+        $this->assertSame('NFONTAIN', $result['idir']);
+
+        $person = $this->fetchPersonByIdir('NFONTAIN');
+        $this->assertNotNull($person);
+        $this->assertSame('Nadia Fontaine', $person['name']);
+        $this->assertSame('nadia.fontaine@gov.bc.ca', $person['email']);
+        $this->assertSame('Program Assistant', $person['title']);
+        $this->assertSame('Operations', $person['role'], 'branch resolves to a team via resolveTeamFromBranch');
+        $this->assertSame('Corp Learning - Ops & Tech', $person['level3_branch']);
+        $this->assertSame('ABC123GUID', $person['guid']);
+        $this->assertSame('Active', $person['status']);
+        $this->assertNotEmpty($person['last_audited_at'], 'directory-backed rows count as audited');
+
+        // Welcome email queued to the new person (account.created, submitter type).
+        $queued = $this->db->query("SELECT COUNT(*) FROM email_queue WHERE recipient_email = 'nadia.fontaine@gov.bc.ca'")->fetchColumn();
+        $this->assertGreaterThan(0, (int)$queued);
+    }
+
+    public function testCreatePersonFormValuesWinOverDirectory(): void
+    {
+        // The lookup pre-filled the form and the admin then edited name/title —
+        // the form is the state; the directory only fills structural columns.
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'internal', 'idir' => 'NFONTAIN', 'name' => 'Nadia F.', 'title' => 'Acting Coordinator'],
+            'TEST002',
+            fn (string $idir): ?array => $this->directoryRecord()
+        );
+
+        $this->assertSame('success', $result['type']);
+        $person = $this->fetchPersonByIdir('NFONTAIN');
+        $this->assertSame('Nadia F.', $person['name']);
+        $this->assertSame('Acting Coordinator', $person['title']);
+        $this->assertSame('ABC123GUID', $person['guid'], 'structural fields still come from the directory');
+    }
+
+    public function testCreatePersonInternalDirectoryMissAllowsManualCompletion(): void
+    {
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'internal', 'idir' => 'NEWHIRE1', 'name' => 'Brand New Hire', 'email' => 'new.hire@gov.bc.ca'],
+            'TEST002',
+            fn (string $idir): ?array => null
+        );
+
+        $this->assertSame('success', $result['type']);
+        $person = $this->fetchPersonByIdir('NEWHIRE1');
+        $this->assertSame('Brand New Hire', $person['name']);
+        $this->assertNull($person['last_audited_at'], 'unverified rows stay unaudited so the nightly people-audit reconciles them');
+        $this->assertTrue($person['guid'] === null || $person['guid'] === '', 'no directory record, no guid');
+    }
+
+    public function testCreatePersonInternalDirectoryMissWithoutNameFails(): void
+    {
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'internal', 'idir' => 'NEWHIRE2'],
+            'TEST002',
+            fn (string $idir): ?array => null
+        );
+
+        $this->assertSame('danger', $result['type']);
+        $this->assertNull($this->fetchPersonByIdir('NEWHIRE2'));
+    }
+
+    public function testCreatePersonDuplicateIdirReturnsExistingCaseInsensitively(): void
+    {
+        $before = (int)$this->db->query("SELECT COUNT(*) FROM people")->fetchColumn();
+
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'internal', 'idir' => 'test001'],
+            'TEST002',
+            fn (string $idir): ?array => null
+        );
+
+        $this->assertSame('warning', $result['type']);
+        $this->assertTrue($result['existing'] ?? false);
+        $this->assertSame(1, $result['person_id']);
+        $this->assertSame($before, (int)$this->db->query("SELECT COUNT(*) FROM people")->fetchColumn(), 'no duplicate row created');
+    }
+
+    public function testCreatePersonRejectsInvalidIdir(): void
+    {
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'internal', 'idir' => 'bad idir!'],
+            'TEST002',
+            fn (string $idir): ?array => null
+        );
+
+        $this->assertSame('danger', $result['type']);
+    }
+
+    public function testCreatePersonExternal(): void
+    {
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'external', 'name' => 'Outside Facilitator', 'email' => 'facilitator@example.org'],
+            'TEST002'
+        );
+
+        $this->assertSame('success', $result['type']);
+        $person = $this->fetchPersonByIdir((string)$result['idir']);
+        $this->assertSame(1, (int)$person['is_external']);
+        $this->assertStringStartsWith('ext-', (string)$person['idir']);
+
+        // Externals never get the account.created welcome (no IDIR login story).
+        $queued = $this->db->query("SELECT COUNT(*) FROM email_queue WHERE recipient_email = 'facilitator@example.org'")->fetchColumn();
+        $this->assertSame(0, (int)$queued);
+    }
+
+    public function testCreatePersonExternalReusesExistingEmail(): void
+    {
+        $this->db->exec("INSERT INTO people (idir, name, email, status, is_external) VALUES ('ext-abc', 'Existing Ext', 'shared@example.org', 'Active', 1)");
+        $before = (int)$this->db->query("SELECT COUNT(*) FROM people")->fetchColumn();
+
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'external', 'name' => 'Existing Ext', 'email' => 'shared@example.org'],
+            'TEST002'
+        );
+
+        $this->assertTrue($result['existing'] ?? false);
+        $this->assertSame($before, (int)$this->db->query("SELECT COUNT(*) FROM people")->fetchColumn());
+    }
+
+    public function testCreatePersonExternalRequiresValidEmail(): void
+    {
+        $result = createPerson(
+            $this->db,
+            ['mode' => 'external', 'name' => 'No Email', 'email' => 'not-an-email'],
+            'TEST002'
+        );
+
+        $this->assertSame('danger', $result['type']);
+    }
 }
