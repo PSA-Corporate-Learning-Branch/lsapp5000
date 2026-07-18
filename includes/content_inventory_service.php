@@ -591,3 +591,155 @@ function duplicateLocations(PDO $db, string $name, int $sizeBytes, string $sourc
 
     return ['files' => $stmt->fetchAll(), 'total' => $total];
 }
+
+if (!function_exists('contentScanChangeSummary')) {
+    /**
+     * Aggregate a run's change-log rows (scan_changes) into per-type counts and
+     * the most-affected root folders. Feeds the scan-changes report header and
+     * the notification email (#282).
+     *
+     * @return array{added:int, updated:int, removed:int, total:int, top_folders:list<array{root_folder:string, changes:int}>}
+     */
+    function contentScanChangeSummary(PDO $db, int $runId): array
+    {
+        $summary = ['added' => 0, 'updated' => 0, 'removed' => 0, 'total' => 0, 'top_folders' => []];
+
+        $stmt = $db->prepare("SELECT change_type, COUNT(*) AS n FROM scan_changes WHERE run_id = ? GROUP BY change_type");
+        $stmt->execute([$runId]);
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $type = (string)$row['change_type'];
+            if (array_key_exists($type, $summary)) {
+                $summary[$type] = (int)$row['n'];
+                $summary['total'] += (int)$row['n'];
+            }
+        }
+
+        $top = $db->prepare(
+            "SELECT COALESCE(NULLIF(root_folder, ''), '(root files)') AS root_folder, COUNT(*) AS changes
+             FROM scan_changes WHERE run_id = ?
+             GROUP BY COALESCE(NULLIF(root_folder, ''), '(root files)')
+             ORDER BY changes DESC, root_folder ASC
+             LIMIT 10"
+        );
+        $top->execute([$runId]);
+        foreach ($top->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $summary['top_folders'][] = ['root_folder' => (string)$row['root_folder'], 'changes' => (int)$row['changes']];
+        }
+
+        return $summary;
+    }
+}
+
+if (!function_exists('contentScanNotifyChanges')) {
+    /**
+     * Queue the scan-changes summary email for a completed run via the standard
+     * `content.scan_changes` template (recipient: the File System Audits function
+     * group). Called by the scan CLI when a run completes; a run with no changes
+     * sends nothing, and a dormant/unwired template skips silently — the scan
+     * itself must never fail because of notification plumbing.
+     *
+     * @param PDO    $contentDb   content_inventory.db (scan_runs + scan_changes)
+     * @param PDO    $mainDb      main app DB (email templates/queue/log, functions)
+     * @param string $sourceLabel display label from CONTENT_INVENTORY_SOURCES
+     * @return array{status:string, summary?:array<string,mixed>, results?:array<int,array<string,mixed>>}
+     */
+    function contentScanNotifyChanges(PDO $contentDb, PDO $mainDb, int $runId, string $sourceLabel): array
+    {
+        $stmt = $contentDb->prepare("SELECT * FROM scan_runs WHERE id = ?");
+        $stmt->execute([$runId]);
+        $run = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$run) {
+            return ['status' => 'not_found'];
+        }
+
+        $summary = contentScanChangeSummary($contentDb, $runId);
+        if ($summary['total'] === 0) {
+            return ['status' => 'no_changes', 'summary' => $summary];
+        }
+
+        if (!function_exists('triggerEmailEvent')) {
+            require_once __DIR__ . '/email_service.php';
+        }
+
+        $folderItems = [];
+        $folderLines = [];
+        foreach ($summary['top_folders'] as $folder) {
+            $folderItems[] = '<li><strong>' . htmlspecialchars($folder['root_folder']) . '</strong> — '
+                . number_format($folder['changes']) . ' change(s)</li>';
+            $folderLines[] = '  - ' . $folder['root_folder'] . ': ' . number_format($folder['changes']) . ' change(s)';
+        }
+        $foldersHtml = $folderItems === [] ? '' : '<p>Most affected folders:</p><ul>' . implode('', $folderItems) . '</ul>';
+        $foldersText = $folderLines === [] ? '' : "Most affected folders:\n" . implode("\n", $folderLines) . "\n";
+
+        $origin = function_exists('appOrigin') ? appOrigin() : '';
+        $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+        $context = [
+            'source'           => (string)$run['source'],
+            'source_label'     => $sourceLabel,
+            'run_date'         => substr((string)$run['started_at'], 0, 10),
+            'added_count'      => number_format($summary['added']),
+            'updated_count'    => number_format($summary['updated']),
+            'removed_count'    => number_format($summary['removed']),
+            'total_count'      => number_format($summary['total']),
+            'top_folders_html' => $foldersHtml,
+            'top_folders_text' => $foldersText,
+            'report_url'       => $origin . $basePath . '/content-inventory/scan-changes.php?run=' . $runId,
+        ];
+
+        $results = triggerEmailEvent('content.scan_changes', $context, [], $mainDb);
+        $queued = 0;
+        foreach ($results as $result) {
+            $queued += (int)($result['queued'] ?? 0);
+        }
+
+        return ['status' => $queued > 0 ? 'queued' : 'skipped', 'summary' => $summary, 'results' => $results];
+    }
+}
+
+if (!function_exists('contentScanNotifyPendingRuns')) {
+    /**
+     * Notify-and-stamp sweep over completed-but-unnotified scan runs. Runs can
+     * be completed by EITHER driver — the in-repo scan tool or the standalone
+     * scanner (which has no access to includes/ and therefore cannot email) —
+     * so notification is decoupled from the completing process: the in-repo
+     * tool calls this every invocation and picks up whatever finished.
+     *
+     * Every unnotified completed run is stamped notified_at exactly once. An
+     * email is queued only for runs completed within the freshness window that
+     * actually recorded changes; runs older than the window are stamped without
+     * email (stale news), and pre-feature runs have no scan_changes rows so they
+     * resolve as no_changes — no first-deploy backlog spam.
+     *
+     * @param array<string,string> $labels source key => display label (falls back to the key)
+     * @return array<int, array{run_id:int, source:string, status:string}>
+     */
+    function contentScanNotifyPendingRuns(PDO $contentDb, PDO $mainDb, array $labels = [], ?DateTimeImmutable $now = null): array
+    {
+        $now ??= new DateTimeImmutable('now');
+        $windowStart = $now->modify('-48 hours')->format('Y-m-d H:i:s');
+        $nowStr = $now->format('Y-m-d H:i:s');
+
+        $pending = $contentDb->query(
+            "SELECT id, source, completed_at FROM scan_runs
+             WHERE status = 'completed' AND notified_at IS NULL
+             ORDER BY id"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $stamp = $contentDb->prepare("UPDATE scan_runs SET notified_at = ? WHERE id = ? AND notified_at IS NULL");
+        $outcomes = [];
+        foreach ($pending as $run) {
+            $runId = (int)$run['id'];
+            $source = (string)$run['source'];
+            if ((string)$run['completed_at'] >= $windowStart) {
+                $result = contentScanNotifyChanges($contentDb, $mainDb, $runId, $labels[$source] ?? $source);
+                $status = (string)$result['status'];
+            } else {
+                $status = 'expired';
+            }
+            $stamp->execute([$nowStr, $runId]);
+            $outcomes[] = ['run_id' => $runId, 'source' => $source, 'status' => $status];
+        }
+
+        return $outcomes;
+    }
+}

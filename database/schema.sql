@@ -1742,6 +1742,19 @@ INSERT OR IGNORE INTO email_templates
  'New class date request\n\n{{requestor_name}} has requested {{request_count}} class date(s) for "{{course_name}}".\n\n{{request_list}}\nOpen the course: {{course_url}}\n\nSubmitted: {{submitted_at}}',
  'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
 
+-- Content inventory scan changes (#282): summary notification for the File System
+-- Audits function group. Seeded dormant with no function id (function rows are not
+-- seeded here); tools/migrate_scan_change_log.php creates the function on live
+-- databases, wires recipient_function_id, and activates the template.
+INSERT OR IGNORE INTO email_templates
+    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active) VALUES
+('content-scan-changes', 'content.scan_changes', 'Content Scan — Filesystem Changes',
+ 'Summary of filesystem changes (added/updated/removed files) recorded by a completed content inventory scan. Sent to the File System Audits function group; dormant until a function group is wired and the template is set Active.',
+ 'Content inventory: {{total_count}} filesystem change(s) — {{source_label}}',
+ '<h2>Filesystem changes detected</h2><p>The {{run_date}} content scan of <strong>{{source_label}}</strong> recorded <strong>{{added_count}} added</strong>, <strong>{{updated_count}} updated</strong>, and <strong>{{removed_count}} removed</strong> file(s).</p>{{top_folders_html}}<p><a href="{{report_url}}">View the full change report</a></p>',
+ 'Filesystem changes detected\n\nThe {{run_date}} content scan of {{source_label}} recorded {{added_count}} added, {{updated_count}} updated, and {{removed_count}} removed file(s).\n\n{{top_folders_text}}\nView the full change report: {{report_url}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
+
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -1750,7 +1763,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-updated-team-notify',
     'course-requested-team-notify',
     'page-feedback-closed-submitter',
-    'page-feedback-mention'
+    'page-feedback-mention',
+    'content-scan-changes'
 );
 
 -- =====================================================

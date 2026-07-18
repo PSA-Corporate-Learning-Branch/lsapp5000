@@ -938,6 +938,10 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('class-bulk-requested-confirmation', 'class.bulk_requested', 'Class Dates Requested — Requestor Confirmation', 'Confirms to the requestor that their class date request(s) were received.', 'Class date request received: {{course_name}}', '<h2>Class date request received</h2><p>Hi {{requestor_name}},</p><p>Your request for {{request_count}} class date(s) for {{course_name}} has been received.</p>{{request_summary}}<p>The Learning Support Team (LST) will process it.</p><p><a href="{{course_url}}">View the course</a></p>', 'Class date request received\n\nHi {{requestor_name}},\n\nYour request for {{request_count}} class date(s) for {{course_name}} has been received.\n\n{{request_list}}\nThe Learning Support Team (LST) will process it.\n\nView the course: {{course_url}}', 'submitter', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 1),
 ('class-bulk-requested-lst', 'class.bulk_requested', 'Class Dates Requested — Learning Support Team', 'Dormant LST notification; inactive until a function group is chosen and it is set Active.', 'New class date request: {{course_name}} ({{request_count}})', '<h2>New class date request</h2><p>{{requestor_name}} requested {{request_count}} class date(s) for {{course_name}}.</p>{{request_summary}}<p><a href="{{course_url}}">Open the course</a></p>', 'New class date request\n\n{{requestor_name}} requested {{request_count}} class date(s) for {{course_name}}.\n\n{{request_list}}\nOpen the course: {{course_url}}', 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
 
+-- Content inventory scan changes (#282): dormant File System Audits summary notification
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active) VALUES
+('content-scan-changes', 'content.scan_changes', 'Content Scan — Filesystem Changes', 'Summary of filesystem changes (added/updated/removed files) recorded by a completed content inventory scan. Sent to the File System Audits function group; dormant until a function group is wired and the template is set Active.', 'Content inventory: {{total_count}} filesystem change(s) — {{source_label}}', '<h2>Filesystem changes detected</h2><p>The {{run_date}} content scan of <strong>{{source_label}}</strong> recorded <strong>{{added_count}} added</strong>, <strong>{{updated_count}} updated</strong>, and <strong>{{removed_count}} removed</strong> file(s).</p>{{top_folders_html}}<p><a href="{{report_url}}">View the full change report</a></p>', 'Filesystem changes detected\n\nThe {{run_date}} content scan of {{source_label}} recorded {{added_count}} added, {{updated_count}} updated, and {{removed_count}} removed file(s).\n\n{{top_folders_text}}\nView the full change report: {{report_url}}', 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
+
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -946,7 +950,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-updated-team-notify',
     'course-requested-team-notify',
     'page-feedback-closed-submitter',
-    'page-feedback-mention'
+    'page-feedback-mention',
+    'content-scan-changes'
 );
 
 -- Email queue — outbound emails pending delivery via CHES

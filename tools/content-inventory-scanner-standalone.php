@@ -148,6 +148,30 @@ function contentScanEnsureSchema(PDO $db): void
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_scan_dirs_pending ON scan_dirs(run_id, done)");
 
+    // Per-file change log: what each run added / materially updated / orphan-
+    // removed, so the dashboard's run tallies can be drilled into (#282). The
+    // snapshot columns (path/extension/root_folder/size/mtime) keep removed rows
+    // displayable after the files row is gone; old_* hold pre-update values.
+    // There is deliberately NO foreign key to files: removed rows outlive their
+    // parent, and orphan removal must never be blocked by log rows (see the
+    // deletion_queue FK lesson in contentScanFinalize).
+    $db->exec("CREATE TABLE IF NOT EXISTS scan_changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id INTEGER NOT NULL,
+        source TEXT NOT NULL,
+        change_type TEXT NOT NULL CHECK (change_type IN ('added', 'updated', 'removed')),
+        full_path TEXT NOT NULL,
+        extension TEXT,
+        root_folder TEXT,
+        size_bytes INTEGER,
+        old_size_bytes INTEGER,
+        modified_at TEXT,
+        old_modified_at TEXT,
+        logged_at TEXT NOT NULL
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_scan_changes_run ON scan_changes(run_id, change_type)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_scan_changes_path ON scan_changes(full_path)");
+
     // scan_runs columns added for the resumable engine.
     $runCols = array_column($db->query("PRAGMA table_info(scan_runs)")->fetchAll(PDO::FETCH_ASSOC), 'name');
     if ($runCols && !in_array('phase', $runCols, true)) {
@@ -165,6 +189,14 @@ function contentScanEnsureSchema(PDO $db): void
         // that is interrupted (host process kill / lock loss) pick up where it
         // left off instead of redoing the whole thing.
         $db->exec("ALTER TABLE scan_runs ADD COLUMN finalize_step INTEGER");
+    }
+    if ($runCols && !in_array('notified_at', $runCols, true)) {
+        // change-notification stamp (#282): set once the completed run has been
+        // considered for the scan-changes summary email. Lives here (not on the
+        // notify side) because runs can be completed by EITHER driver — the
+        // in-repo tool or the standalone scanner — and the notify sweep in
+        // content_inventory_service.php picks up whichever finished them.
+        $db->exec("ALTER TABLE scan_runs ADD COLUMN notified_at TEXT");
     }
 
     // Supporting indexes for the orphan-removal delete and the per-source
@@ -228,6 +260,9 @@ function contentScanNormalizeConfig(array $config): array
         'checkpoint_every' => isset($config['checkpoint_every']) ? max(1000, (int)$config['checkpoint_every']) : 20000,
         'big_dir_warn'     => isset($config['big_dir_warn']) ? max(1000, (int)$config['big_dir_warn']) : 50000,
         'delay_ms'         => isset($config['delay_ms']) ? max(0, (int)$config['delay_ms']) : 0,
+        // Change-log retention in days; 0 (default) = keep forever. The log is
+        // deliberately unbounded so filesystem evolution stays observable (#282).
+        'prune_days'       => isset($config['prune_days']) ? max(0, (int)$config['prune_days']) : 0,
         'dry_run'          => !empty($config['dry_run']),
         'force'            => !empty($config['force']),
         'now'              => $now,
@@ -451,6 +486,16 @@ function contentScanProcessDirectory(PDO $db, array $run, string $dir, array $co
     );
     $touchStmt   = $db->prepare("UPDATE files SET last_scanned_at = ? WHERE full_path = ?");
     $enqueueStmt = $db->prepare("INSERT OR IGNORE INTO scan_dirs (run_id, source, directory, done) VALUES (?, ?, ?, 0)");
+    // Change-log writer: fires only on the added/updated branches (never for
+    // unchanged files), inside the same transaction as the upsert. A re-processed
+    // interrupted directory cannot double-log: its committed files re-classify as
+    // unchanged on the second pass.
+    $logStmt = $db->prepare(
+        "INSERT INTO scan_changes
+            (run_id, source, change_type, full_path, extension, root_folder, size_bytes, old_size_bytes, modified_at, old_modified_at, logged_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    );
+    $loggedAt = $config['now']->format('Y-m-d H:i:s');
 
     $db->beginTransaction();
     try {
@@ -517,11 +562,17 @@ function contentScanProcessDirectory(PDO $db, array $run, string $dir, array $co
 
                 $result['files']++;
 
+                $rootFolder = contentScanExtractRootFolder($fullPath, $scanRoot);
+
                 if (!isset($existing[$fullPath])) {
                     $result['added']++;
+                    $logStmt->execute([$runId, $source, 'added', $fullPath, $extension, $rootFolder,
+                        $sizeBytes, null, $modifiedAt, null, $loggedAt]);
                 } elseif ($existing[$fullPath]['modified_at'] !== $modifiedAt
                        || $existing[$fullPath]['size_bytes'] !== $sizeBytes) {
                     $result['updated']++;
+                    $logStmt->execute([$runId, $source, 'updated', $fullPath, $extension, $rootFolder,
+                        $sizeBytes, $existing[$fullPath]['size_bytes'], $modifiedAt, $existing[$fullPath]['modified_at'], $loggedAt]);
                 } else {
                     // Unchanged — only refresh the scan timestamp so orphan
                     // removal keeps the row.
@@ -550,7 +601,7 @@ function contentScanProcessDirectory(PDO $db, array $run, string $dir, array $co
                     ':created_at'  => date('Y-m-d H:i:s', $entry->getCTime()),
                     ':modified_at' => $modifiedAt,
                     ':accessed_at' => date('Y-m-d H:i:s', $entry->getATime()),
-                    ':root_folder' => contentScanExtractRootFolder($fullPath, $scanRoot),
+                    ':root_folder' => $rootFolder,
                     ':depth'       => contentScanComputeDepth($dir, $scanRoot),
                     ':is_junk'     => contentScanClassifyJunk($name, $extension) ? 1 : 0,
                     ':is_dead_tech' => contentScanClassifyDeadTech($extension) ? 1 : 0,
@@ -792,9 +843,18 @@ function contentScanFinalize(PDO $db, array $run, array $config): array
                 // file referenced by the deletion pipeline — consistent with the
                 // queue_status guard. Guarded so DBs without the table still work.
                 $hasDeletionQueue = (bool)$db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='deletion_queue'")->fetchColumn();
-                $orphanSql = "DELETE FROM files WHERE source = ? AND last_scanned_at < ? AND queue_status IS NULL"
+                $orphanWhere = "source = ? AND last_scanned_at < ? AND queue_status IS NULL"
                     . ($hasDeletionQueue ? " AND id NOT IN (SELECT file_id FROM deletion_queue)" : "");
-                $orphanStmt = $db->prepare($orphanSql);
+                // Snapshot the rows the DELETE below is about to destroy into the
+                // change log — same predicate, same transaction, so the log can
+                // never disagree with what was actually removed. Committed under
+                // the step<1 guard, so a resumed finalize cannot double-log.
+                $db->prepare("INSERT INTO scan_changes
+                        (run_id, source, change_type, full_path, extension, root_folder, size_bytes, old_size_bytes, modified_at, old_modified_at, logged_at)
+                    SELECT ?, source, 'removed', full_path, extension, root_folder, size_bytes, NULL, modified_at, NULL, ?
+                    FROM files WHERE {$orphanWhere}")
+                   ->execute([$runId, $nowStr, $source, $runTs]);
+                $orphanStmt = $db->prepare("DELETE FROM files WHERE {$orphanWhere}");
                 $orphanStmt->execute([$source, $runTs]);
                 $stepRemoved = $orphanStmt->rowCount();
             }
@@ -849,6 +909,12 @@ function contentScanFinalize(PDO $db, array $run, array $config): array
                 finalize_step = 6, last_progress_at = ?, total_files = ?, total_size_bytes = ?, error_message = ? WHERE id = ?")
                ->execute([$nowStr, $totalFiles, $totalSize, $note, $runId]);
             $db->prepare("DELETE FROM scan_dirs WHERE run_id = ?")->execute([$runId]);
+            if ($config['prune_days'] > 0) {
+                // Opt-in retention cap on the change log; off by default so the
+                // log keeps the full filesystem-evolution history (#282).
+                $cutoff = $config['now']->modify('-' . $config['prune_days'] . ' days')->format('Y-m-d H:i:s');
+                $db->prepare("DELETE FROM scan_changes WHERE logged_at < ?")->execute([$cutoff]);
+            }
             $db->commit();
         } else {
             // Already finalized (idempotent re-entry): read back the stored totals.
