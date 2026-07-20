@@ -68,7 +68,11 @@ $files = $filesStmt->fetchAll();
 
 // Get timeline entries
 $timelineStmt = $db->prepare("
-    SELECT t.*, ch.name AS changed_by_name
+    SELECT t.*,
+    ch.name,
+    ch.last_name,
+    ch.preferred_name,
+    ch.idir
     FROM courses_changes_timeline t
     LEFT JOIN people ch ON ch.id = t.changed_by_id
     WHERE t.changeid = ?
@@ -462,8 +466,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                     <div class="text-body-secondary small">
                                         <?= date('M j, Y g:i A', $entry['changed_at']) ?>
-                                        <?php if ($entry['changed_by_name']) : ?>
-                                            by <?= htmlspecialchars($entry['changed_by_name']) ?>
+                                        <?php $changedByNameShort = displayName($entry, 'short'); ?>
+                                        <?php if ($changedByNameShort) : ?>
+                                            by <?= htmlspecialchars($changedByNameShort) ?>
                                         <?php endif; ?>
                                     </div>
                                 </div>
