@@ -24,6 +24,9 @@ $stmt = $db->prepare("
         creator.preferred_name AS created_by_preferred_name,
         creator.idir AS created_by_idir,
         modifier.name AS modified_by_name,
+        modifier.last_name AS modified_by_last_name,
+        modifier.preferred_name AS modified_by_preferred_name,
+        modifier.idir AS modified_by_idir,
         assignee.name AS assigned_to_name,
         assignee.last_name AS assigned_to_last_name,
         assignee.preferred_name AS assigned_to_preferred_name,
@@ -360,8 +363,9 @@ include __DIR__ . '/../includes/header.php';
                                 <div class="mb-2">
                                     <strong class="text-body-secondary">Created:</strong><br>
                                     <?= date('F j, Y g:i A', $request['date_created']) ?>
-                                    <?php if ($request['created_by_name']) : ?>
-                                        by <?= htmlspecialchars($request['created_by_name']) ?>
+                                    <?php $requestedNameShort = displayName(personFromPrefix($request, 'created_by_'), 'short'); ?>
+                                    <?php if ($requestedNameShort) : ?>
+                                        by <?= htmlspecialchars($requestedNameShort) ?>
                                     <?php endif; ?>
                                 </div>
                             <?php endif; ?>
@@ -372,6 +376,10 @@ include __DIR__ . '/../includes/header.php';
                                 <div class="mb-2">
                                     <strong class="text-body-secondary">Last Modified:</strong><br>
                                     <?= date('F j, Y g:i A', $request['date_modified']) ?>
+                                    <?php $ModifiedNameShort = displayName(personFromPrefix($request, 'modified_by_'), 'short'); ?>
+                                    <?php if ($ModifiedNameShort) : ?>
+                                        by <?= htmlspecialchars($ModifiedNameShort) ?>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
                         </div>
