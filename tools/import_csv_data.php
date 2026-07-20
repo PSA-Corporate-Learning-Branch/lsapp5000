@@ -670,6 +670,43 @@ try {
                 $row['person_id'] = (int)$personPk;
                 $translated[] = $row;
             }
+
+            // The legacy CSV has no "ended" column — succession is implied by
+            // date alone, and legacy treats only the most recent row per
+            // (course, role) as current (issue #280). Compute ended_at BEFORE
+            // insert: a returning steward's second stint would otherwise
+            // violate idx_courses_people_one_active and be dropped by the
+            // per-row error handler, leaving the wrong person current. Group
+            // by the same canonical role the post-insert SQL normalization
+            // applies and the same normalized date the column loop stores.
+            $roleMap = courseTeamRoleNormalizations();
+            $succession = [];
+            foreach ($translated as $row) {
+                $course = '';
+                $role = '';
+                $date = null;
+                foreach ($row as $k => $v) {
+                    if (strcasecmp((string)$k, 'courseid') === 0) {
+                        $course = trim((string)$v);
+                    } elseif (strcasecmp((string)$k, 'role') === 0) {
+                        $role = trim((string)$v);
+                    } elseif (strcasecmp((string)$k, 'date') === 0) {
+                        $date = normalizeImportDatetime($v);
+                    }
+                }
+                $succession[] = ['course' => $course, 'role' => $roleMap[$role] ?? $role, 'date' => $date];
+            }
+            $closedCount = 0;
+            foreach (computeCourseTeamEndedAt($succession) as $i => $endedAt) {
+                if ($endedAt !== null) {
+                    $translated[$i]['ended_at'] = $endedAt;
+                    $closedCount++;
+                }
+            }
+            if ($closedCount > 0) {
+                echo "  Closed $closedCount superseded course team rows (ended_at = successor's date).\n";
+            }
+
             $csvData = $translated;
             if ($missing > 0) {
                 echo "  Skipped $missing rows whose IDIR has no matching people row.\n";
@@ -983,8 +1020,9 @@ try {
         echo "✓ Backfilled role_level from `super` column ($adminCount admins, $superCount superadmin)\n";
     }
 
-    // Normalize course team role names from CSV shorthand
-    $roleNormalizations = ['dev' => 'Developer', 'steward' => 'Course Steward'];
+    // Normalize course team role names from CSV shorthand. Same map the
+    // pre-insert ended_at succession pass grouped by — keep them in lockstep.
+    $roleNormalizations = courseTeamRoleNormalizations();
     foreach ($roleNormalizations as $old => $new) {
         $db->prepare("UPDATE courses_people SET role = ? WHERE role = ?")->execute([$new, $old]);
     }

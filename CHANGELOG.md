@@ -27,6 +27,18 @@ history and closed PRs.
   bottom to the top of the sidebar. Placement is now pinned by tests.
 
 ### Fixed
+- **Former course stewards and developers no longer show as active.** (#280)
+  The legacy CSV records a role change as a new row with a later date — it has
+  no "ended" column — but the importer brought every row in as currently
+  active, so 80 courses showed two or more "active" people in one role (e.g. a
+  steward who retired in June still listed alongside their successor). The
+  importer now closes each superseded row at its successor's date before
+  inserting, so only the most recent person per role is current — matching
+  what legacy displays. Computing this pre-insert also means a steward who
+  leaves and later returns imports correctly instead of tripping the
+  one-active-assignment constraint. Databases imported before the fix get the
+  same repair from `tools/migrate_courses_people_close_succession.php`
+  (already applied to dev); re-importing databases pick it up automatically.
 - **Change requests on a person's profile no longer show "Dec 31, 1969" as
   their created date.** (#50) The Requests tab was the one renderer passing the
   epoch-integer `date_created` through `strtotime()`, which fails on numeric
