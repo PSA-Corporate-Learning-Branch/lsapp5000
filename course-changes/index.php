@@ -117,11 +117,12 @@ $query = "
     SELECT
         cc.*,
         c.course_name,
-        creator.name AS created_by_name,
-        assignee.name AS assigned_to_name
+        assignee.name,
+        assignee.last_name,
+        assignee.preferred_name,
+        assignee.idir
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
-    LEFT JOIN people creator ON creator.id = cc.created_by_id
     LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
     $whereClause
     ORDER BY $orderBy
@@ -367,7 +368,7 @@ include __DIR__ . '/../includes/header.php';
                                             </span>
                                         </td>
                                         <td>
-                                            <?= htmlspecialchars($request['assigned_to_name'] ?: "\xE2\x80\x94") ?>
+                                            <?= htmlspecialchars(displayName($request) ?: "\xE2\x80\x94") ?>
                                         </td>
                                         <td>
                                             <?php if ($request['date_created']) : ?>
