@@ -83,6 +83,7 @@ class NotificationDigestTest extends TestCase
         ")->fetchAll(PDO::FETCH_COLUMN);
 
         $this->assertSame([
+            'content-scan-changes',
             'course-change-closed',
             'course-change-comment',
             'course-change-progress',

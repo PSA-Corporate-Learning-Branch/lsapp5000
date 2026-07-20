@@ -17,6 +17,7 @@
  */
 
 require_once __DIR__ . '/text_sanitizer.php';
+require_once __DIR__ . '/logger.php';
 
 /**
  * Canonical partner-contact roles. Anything else submitted from the Role
@@ -149,4 +150,59 @@ function deletePartnerContact(PDO $db, int $partnerId, int $contactId): array
     $stmt->execute([$contactId, $partnerId]);
 
     return ['message' => 'Contact removed.', 'type' => 'success'];
+}
+
+/**
+ * Hard-delete a partner and everything that hangs off it.
+ *
+ * Both child tables carry a NO ACTION foreign key to partners(id) and
+ * `PRAGMA foreign_keys = ON` (db_connection.php), so the teardown order is not
+ * cosmetic: aliases and contacts must go before the partner or SQLite raises
+ * "FOREIGN KEY constraint failed". The whole teardown runs in one transaction —
+ * before #271 it did not, so a partner with alias rows lost its contacts and
+ * then threw, leaving no way back.
+ *
+ * Courses are a hard block rather than a cascade: a course outlives its
+ * partner, and re-pointing it is a decision for a human.
+ *
+ * @return array{message:string,type:string}
+ */
+function deletePartner(PDO $db, int $id): array
+{
+    $stmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
+    $stmt->execute([$id]);
+    $name = $stmt->fetchColumn();
+    if ($name === false) {
+        return ['message' => 'Partner not found.', 'type' => 'danger'];
+    }
+
+    $stmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE learninghub_partner_id = ?");
+    $stmt->execute([$id]);
+    $linkedCourses = (int)$stmt->fetchColumn();
+    if ($linkedCourses > 0) {
+        return [
+            'message' => "Cannot delete \"{$name}\": it is linked to {$linkedCourses} course"
+                . ($linkedCourses === 1 ? '' : 's') . '. Unlink the courses first.',
+            'type' => 'danger',
+        ];
+    }
+
+    try {
+        $db->beginTransaction();
+        $db->prepare("DELETE FROM partner_aliases WHERE partner_id = ?")->execute([$id]);
+        $db->prepare("DELETE FROM partner_contacts WHERE partner_id = ?")->execute([$id]);
+        $db->prepare("DELETE FROM partners WHERE id = ?")->execute([$id]);
+        $db->commit();
+    } catch (PDOException $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        app_log('error', 'Partner delete failed', ['partner_id' => $id, 'error' => $e->getMessage()]);
+        return [
+            'message' => "Could not delete \"{$name}\": something still references it. Nothing was removed.",
+            'type' => 'danger',
+        ];
+    }
+
+    return ['message' => "Partner \"{$name}\" deleted.", 'type' => 'success'];
 }

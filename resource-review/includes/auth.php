@@ -86,6 +86,14 @@ function reviewIsAdmin(): bool
 }
 
 /**
+ * Check if the current user is a super user (role_level >= 2).
+ */
+function reviewIsSuper(): bool
+{
+    return isSuperUser();
+}
+
+/**
  * Require that a user is authenticated. Sends 403 if not.
  */
 function reviewRequireAuth(): void

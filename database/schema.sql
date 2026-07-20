@@ -1742,6 +1742,19 @@ INSERT OR IGNORE INTO email_templates
  'New class date request\n\n{{requestor_name}} has requested {{request_count}} class date(s) for "{{course_name}}".\n\n{{request_list}}\nOpen the course: {{course_url}}\n\nSubmitted: {{submitted_at}}',
  'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
 
+-- Content inventory scan changes (#282): summary notification for the File System
+-- Audits function group. Seeded dormant with no function id (function rows are not
+-- seeded here); tools/migrate_scan_change_log.php creates the function on live
+-- databases, wires recipient_function_id, and activates the template.
+INSERT OR IGNORE INTO email_templates
+    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active) VALUES
+('content-scan-changes', 'content.scan_changes', 'Content Scan — Filesystem Changes',
+ 'Summary of filesystem changes (added/updated/removed files) recorded by a completed content inventory scan. Sent to the File System Audits function group; dormant until a function group is wired and the template is set Active.',
+ 'Content inventory: {{total_count}} filesystem change(s) — {{source_label}}',
+ '<h2>Filesystem changes detected</h2><p>The {{run_date}} content scan of <strong>{{source_label}}</strong> recorded <strong>{{added_count}} added</strong>, <strong>{{updated_count}} updated</strong>, and <strong>{{removed_count}} removed</strong> file(s).</p>{{top_folders_html}}<p><a href="{{report_url}}">View the full change report</a></p>',
+ 'Filesystem changes detected\n\nThe {{run_date}} content scan of {{source_label}} recorded {{added_count}} added, {{updated_count}} updated, and {{removed_count}} removed file(s).\n\n{{top_folders_text}}\nView the full change report: {{report_url}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
+
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -1750,7 +1763,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-updated-team-notify',
     'course-requested-team-notify',
     'page-feedback-closed-submitter',
-    'page-feedback-mention'
+    'page-feedback-mention',
+    'content-scan-changes'
 );
 
 -- =====================================================
@@ -3075,6 +3089,20 @@ CREATE TRIGGER audit_page_feedback_attachments_del AFTER DELETE ON page_feedback
         ));
 END;
 
+-- (#272) comment_id is ON DELETE SET NULL, so deleting a page_feedback_comments
+-- row silently re-points its attachments to NULL. Without an UPDATE trigger that
+-- rewrite left no audit trail; this closes the gap.
+CREATE TRIGGER audit_page_feedback_attachments_upd AFTER UPDATE ON page_feedback_attachments BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('page_feedback_attachments.updated', 'page_feedback_attachments', CAST(NEW.id AS TEXT), 'update',
+        audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('id', OLD.id, 'thread_id', OLD.thread_id, 'comment_id', OLD.comment_id,
+                'filename', OLD.filename, 'sha256', OLD.sha256, 'created_by', OLD.created_by),
+            json_object('id', NEW.id, 'thread_id', NEW.thread_id, 'comment_id', NEW.comment_id,
+                'filename', NEW.filename, 'sha256', NEW.sha256, 'created_by', NEW.created_by)));
+END;
+
 -- page_feedback_relationships
 CREATE TRIGGER audit_page_feedback_relationships_ins AFTER INSERT ON page_feedback_relationships BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -4285,5 +4313,33 @@ CREATE TRIGGER audit_calendar_tokens_del AFTER DELETE ON calendar_tokens BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('calendar_tokens.deleted', 'calendar_tokens', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
         json_object('id', OLD.id, 'person_id', OLD.person_id, 'scope', OLD.scope));
+END;
+
+-- Delete-safety audit triggers (#272). These tables had INSERT/UPDATE audit
+-- coverage or none, but no AFTER DELETE trigger, so a row removed by the
+-- super-delete harness (or an FK cascade/teardown) vanished with no audit row.
+CREATE TRIGGER audit_course_changes_del AFTER DELETE ON course_changes BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_changes.deleted', 'course_changes', CAST(OLD.change_id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('change_id', OLD.change_id, 'sync_id', OLD.sync_id, 'course_id', OLD.course_id,
+            'elm_course_id', OLD.elm_course_id, 'course_name', OLD.course_name, 'change_type', OLD.change_type,
+            'field_name', OLD.field_name, 'old_value', OLD.old_value, 'new_value', OLD.new_value,
+            'change_reason', OLD.change_reason, 'created_at', OLD.created_at));
+END;
+
+CREATE TRIGGER audit_partner_aliases_del AFTER DELETE ON partner_aliases BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('partner_aliases.deleted', 'partner_aliases', CAST(OLD.alias AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('alias', OLD.alias, 'partner_id', OLD.partner_id, 'source', OLD.source,
+            'notes', OLD.notes, 'created_at', OLD.created_at));
+END;
+
+CREATE TRIGGER audit_course_repo_conversion_jobs_del AFTER DELETE ON course_repo_conversion_jobs BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('course_repo_conversion_jobs.deleted', 'course_repo_conversion_jobs', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'course_id', OLD.course_id, 'repo_name', OLD.repo_name,
+            'description', OLD.description, 'status', OLD.status, 'message', OLD.message,
+            'repo_url', OLD.repo_url, 'requested_by', OLD.requested_by, 'job_type', OLD.job_type,
+            'created_at', OLD.created_at, 'started_at', OLD.started_at, 'finished_at', OLD.finished_at));
 END;
 

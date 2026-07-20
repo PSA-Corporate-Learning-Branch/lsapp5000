@@ -26,7 +26,9 @@ $fullPath = $uploadDir . $fileRow['filename'];
 $realPath = realpath($fullPath);
 $realUploadDir = realpath($uploadDir);
 
-if ($realPath === false || $realUploadDir === false || strpos($realPath, $realUploadDir) !== 0 || !is_file($realPath)) {
+if ($realPath === false || $realUploadDir === false
+    || !str_starts_with($realPath, $realUploadDir . DIRECTORY_SEPARATOR)
+    || !is_file($realPath)) {
     http_response_code(404);
     exit('File not found');
 }

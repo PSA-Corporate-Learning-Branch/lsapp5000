@@ -115,6 +115,13 @@ function renderYesNo(?string $val): string
     ?>
                         <span class="badge <?= $alignClass ?> fs-6"><?= $pct ?>% aligned</span>
                     <?php endif; ?>
+                    <?php if ($canEdit) : ?>
+                        <a href="<?= $reviewBase ?>/edit.php?id=<?= urlencode($review['review_id']) ?>" class="btn btn-sm btn-primary">Edit Review</a>
+                    <?php endif; ?>
+                    <?php if (reviewIsSuper()) : ?>
+                        <a href="<?= APP_BASE_PATH ?>/delete.php?type=resource_review&amp;id=<?= urlencode($review['review_id']) ?>"
+                           class="btn btn-sm btn-outline-danger" title="Permanently delete this review (super only)">Delete Review&hellip;</a>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -144,11 +151,6 @@ function renderYesNo(?string $val): string
                 <?php endif; ?>
             </div>
 
-            <?php if ($canEdit) : ?>
-            <div class="mt-3">
-                <a href="<?= $reviewBase ?>/edit.php?id=<?= urlencode($review['review_id']) ?>" class="btn btn-primary">Edit Review</a>
-            </div>
-            <?php endif; ?>
         </div>
     </div>
 

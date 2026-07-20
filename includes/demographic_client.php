@@ -327,9 +327,12 @@ function resolveEmplStatus(string $emplStatus): array
  * @param string|null $currentRole The person's current Role (team ID), if any
  * @return string|null The team ID to assign, or null if no mapping exists
  */
-function resolveTeamFromBranch(string $level3Branch, ?string $currentRole = null): ?string
+function resolveTeamFromBranch(string $level3Branch, ?string $currentRole = null, ?PDO $db = null): ?string
 {
-    global $db;
+    $db ??= $GLOBALS['db'] ?? null;
+    if (!$db instanceof PDO) {
+        return null;
+    }
 
     // Find the team mapped to this branch value
     $stmt = $db->prepare("SELECT id FROM teams WHERE level3_branch = :branch LIMIT 1");

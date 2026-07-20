@@ -126,6 +126,12 @@ include __DIR__ . '/../includes/header.php';
     <div class="row">
         <!-- Left Sidebar: Guidance -->
         <div class="col-md-3 bg-body-tertiary border-end p-4" style="min-height: 100vh;">
+            <!-- Actions (top-of-sidebar, matching course.php — #60) -->
+            <div class="d-grid gap-2 mb-3" data-pf-anchor="change-request-actions">
+                <a href="edit.php?id=<?= htmlspecialchars($request['changeid']) ?>" class="btn btn-outline-primary">
+                    Edit Request
+                </a>
+            </div>
             <h2 class="h6 text-body-secondary text-uppercase mb-2">Course Team</h2>
             <?php if (!$hasSteward) : ?>
                 <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
@@ -331,11 +337,6 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
 
-                    <div class="mt-3">
-                        <a href="edit.php?id=<?= htmlspecialchars($request['changeid']) ?>" class="btn btn-primary">
-                            Edit Request
-                        </a>
-                    </div>
                 </div>
             </div>
 
@@ -421,6 +422,19 @@ include __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         <?php endforeach; ?>
                     </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (isSuperUser()) : ?>
+                <div class="mt-4 pt-3 border-top">
+                    <h2 class="h6 text-danger-emphasis text-uppercase mb-2">Danger zone</h2>
+                    <a class="btn btn-sm btn-outline-danger"
+                       href="<?= $base ?>/delete.php?type=course_change_request&amp;id=<?= urlencode($request['changeid']) ?>">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete this change request&hellip;
+                    </a>
+                    <p class="text-body-secondary small mb-0 mt-1">
+                        Permanently removes this request and its comments, timeline, links, and attachments. Supers only.
+                    </p>
                 </div>
             <?php endif; ?>
         </div>

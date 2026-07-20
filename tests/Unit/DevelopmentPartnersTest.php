@@ -110,54 +110,11 @@ class DevelopmentPartnersTest extends TestCase
         $this->assertSame('edited@example.com', $partner['contact_email'] ?? null);
     }
 
-    public function testIndexDeleteBlocksPartnersWithLinkedCourses(): void
-    {
-        $response = $this->requestPage(
-            'partners-development/index.php',
-            [],
-            [
-                'csrf_token' => 'partner-delete-blocked-csrf',
-                'action' => 'delete',
-                'id' => 1,
-            ],
-            ['REMOTE_USER' => 'IDIR\\TEST002'],
-            ['csrf_token' => 'partner-delete-blocked-csrf']
-        );
-
-        $this->assertSame(200, $response['status']);
-        $this->assertStringContainsString('Cannot delete: this partner is linked to 1 course(s).', $response['body']);
-        $this->assertTrue($this->partnerExistsById(1));
-    }
-
-    public function testIndexDeleteRemovesUnlinkedPartner(): void
-    {
-        $this->db->exec("
-            INSERT INTO development_partners (id, status, type, name)
-            VALUES (99, 'active', 'external', 'Disposable Partner')
-        ");
-
-        $response = $this->requestPage(
-            'partners-development/index.php',
-            [],
-            [
-                'csrf_token' => 'partner-delete-csrf',
-                'action' => 'delete',
-                'id' => 99,
-            ],
-            ['REMOTE_USER' => 'IDIR\\TEST002'],
-            ['csrf_token' => 'partner-delete-csrf']
-        );
-
-        $this->assertSame(200, $response['status']);
-        $this->assertStringContainsString('Development partner deleted.', $response['body']);
-        $this->assertFalse($this->partnerExistsById(99));
-    }
-    private function partnerExistsById(int $id): bool
-    {
-        $stmt = $this->db->prepare('SELECT 1 FROM development_partners WHERE id = ?');
-        $stmt->execute([$id]);
-        return (bool) $stmt->fetchColumn();
-    }
+    // Development-partner deletion moved to the shared super-only delete harness
+    // (#272 Phase 4a): the old bespoke POST handler here — which wrongly refused a
+    // partner that had any linked courses — is gone, since the harness cascades
+    // those links away. Deletion is now covered by DeleteServiceLeafTest and
+    // DeleteEndpointTest (confirm page, cascade, super-only button visibility).
 
     private function partnerExistsByName(string $name): bool
     {

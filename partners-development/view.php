@@ -38,12 +38,20 @@ include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= $base ?>/partners-development/">Development Partners</a></li>
-            <li class="breadcrumb-item active"><?= htmlspecialchars($partner['name']) ?></li>
-        </ol>
-    </nav>
+    <div class="d-flex justify-content-between align-items-start gap-2">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="<?= $base ?>/partners-development/">Development Partners</a></li>
+                <li class="breadcrumb-item active"><?= htmlspecialchars($partner['name']) ?></li>
+            </ol>
+        </nav>
+        <!-- Upper-right actions (no-sidebar page — #60) -->
+        <?php if (isAdmin()) : ?>
+        <a href="<?= $base ?>/partners-development/edit.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary" data-pf-anchor="dev-partner-edit">
+            <i class="bi bi-pencil"></i> Edit Partner
+        </a>
+        <?php endif; ?>
+    </div>
 
     <h1 class="visually-hidden"><?= htmlspecialchars($partner['name']) ?></h1>
 
@@ -91,12 +99,6 @@ include __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </dl>
 
-                    <?php if (isAdmin()) : ?>
-                    <hr>
-                    <a href="<?= $base ?>/partners-development/edit.php?id=<?= $partner['id'] ?>" class="btn btn-sm btn-outline-primary w-100">
-                        <i class="bi bi-pencil"></i> Edit Partner
-                    </a>
-                    <?php endif; ?>
                 </div>
             </div>
         </div>

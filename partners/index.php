@@ -113,19 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $messageType = 'success';
         }
     } elseif ($action === 'delete' && $id) {
-        $checkStmt = $db->prepare("SELECT COUNT(*) FROM courses WHERE learninghub_partner_id = ?");
-        $checkStmt->execute([$id]);
-        $linkedCourses = $checkStmt->fetchColumn();
-
-        if ($linkedCourses > 0) {
-            $message = "Cannot delete: this partner is linked to $linkedCourses course(s). Unlink the courses first.";
-            $messageType = 'danger';
-        } else {
-            $db->prepare("DELETE FROM partner_contacts WHERE partner_id = ?")->execute([$id]);
-            $db->prepare("DELETE FROM partners WHERE id = ?")->execute([$id]);
-            $message = 'Partner deleted.';
-            $messageType = 'success';
-        }
+        $result = deletePartner($db, $id);
+        $message = $result['message'];
+        $messageType = $result['type'];
     } elseif ($action === 'add_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $result = addPartnerContact($db, $partnerId, [
@@ -809,13 +799,17 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Save Changes</button>
-                            <form method="post" class="d-inline">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="id" value="<?= $editPartner['id'] ?>">
-                                <button type="submit" class="btn btn-outline-danger">Delete Partner</button>
-                            </form>
                         </div>
+                    </form>
+
+                    <?php // Separate form: nesting this inside the edit form above put action=delete
+                          // on every Save Changes submit — see #271. ?>
+                    <form method="post" class="mt-3 pt-3 border-top">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="<?= $editPartner['id'] ?>">
+                        <button type="submit" class="btn btn-outline-danger"
+                                onclick="return confirm('Delete &quot;<?= htmlspecialchars($editPartner['name'], ENT_QUOTES) ?>&quot; and its contacts and aliases? This cannot be undone.')">Delete Partner</button>
                     </form>
                 </div>
             </div>
@@ -988,7 +982,7 @@ include __DIR__ . '/../includes/header.php';
                                 <?php foreach ($partners as $partner) : ?>
                                 <tr>
                                     <td>
-                                        <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>" class="text-decoration-none">
+                                        <a href="<?= $base ?>/partner_view.php?id=<?= $partner['id'] ?>" >
                                             <?= htmlspecialchars($partner['name']) ?>
                                         </a>
                                     </td>
@@ -1009,12 +1003,12 @@ include __DIR__ . '/../includes/header.php';
                                     <td>
                                         <?php if ($partner['status'] === 'active' && !empty($partner['slug'])) : ?>
                                             <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" 
-                                            class="text-decoration-none" target="_blank" rel="noopener">View on Hub <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                                            target="_blank" rel="noopener">View on Hub <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
                                         <?php endif; ?>
                                     </td>
                                     <?php if ($isAdmin) : ?>
                                         <td>
-                                            <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= $partner['id'] ?>" class="text-decoration-none">Partner Dashboard</a>
+                                            <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= $partner['id'] ?>">Partner Dashboard</a>
                                         </td>
                                         <td>
                                             <a class="btn btn-primary btn-sm" href="<?= $base ?>/partners/?edit=<?= $partner['id'] ?>">Edit</a>
@@ -1209,7 +1203,7 @@ include __DIR__ . '/../includes/header.php';
                                     <?php foreach ($visibleRejectedPartners as $request) : ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/partners/?view=<?= $request['id'] ?>">
                                                 <?= htmlspecialchars($request['name']) ?>
                                             </a>
                                         </td>

@@ -13,7 +13,73 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **Edit buttons now live in one predictable place on every detail page.**
+  (#60) The rule: pages with a left sidebar keep their Edit button in a
+  top-of-sidebar actions block (as the course page always has); pages without
+  a sidebar put it in the upper-right of the view. Moved accordingly: Class
+  (Edit and Delete out of the content header into the sidebar), Person (out of
+  the profile-card footer into the sidebar), Change Request view (out of the
+  request card into the sidebar), Newsletter dashboard (out of the header
+  cluster into the sidebar), Resource Review (bottom of the header card to its
+  upper-right), and Development Partner (bottom of the details card to the
+  page's upper-right). Partner view's existing sidebar actions moved from the
+  bottom to the top of the sidebar. Placement is now pinned by tests.
+
+### Fixed
+- **Change requests on a person's profile no longer show "Dec 31, 1969" as
+  their created date.** (#50) The Requests tab was the one renderer passing the
+  epoch-integer `date_created` through `strtotime()`, which fails on numeric
+  input and collapses to the Unix epoch. A codebase sweep confirmed no other
+  epoch-typed column is rendered this way.
+
 ### Added
+- **Admins can now add a person directly.** (#281) LSApp remains self-serve —
+  staff are onboarded automatically on first sign-in — but the People page now
+  has an **Add Person** button for everyone who hasn't signed in yet. Enter an
+  IDIR and details pre-fill from the employee directory (same resolution as
+  onboarding, works with JavaScript off); brand-new hires the directory doesn't
+  know yet can be completed manually and are reconciled by the nightly people
+  audit. External people (no IDIR) can be added with just a name and email,
+  reusing the same de-duplicated records the course-team picker creates. The
+  new person gets the standard welcome email. No migration required.
+- **The content inventory now records exactly which files each scan added,
+  updated, or removed.** (#282) The dashboard's per-run tallies ("493 added / 9
+  updated / 608 removed") are now links into a new Scan Changes report showing
+  the precise files behind the numbers — filterable by change type, with
+  old→new size and modified-date deltas for updates, live links for files that
+  still exist, and a most-affected-folders summary that makes folder renames
+  instantly legible. When a completed scan recorded changes, a summary email
+  goes to the new **File System Audits** function group (assign members on the
+  function map; at most one email per source per day). The change log is kept
+  indefinitely by design — it doubles as a record of how the filesystem evolves
+  — with an optional `--prune-days` retention cap on the scanner. Run
+  `tools/migrate_scan_change_log.php` on deploy.
+- **Super users can now delete a course change request, a class, or a whole
+  course.** A general super-only delete capability (#272). On a change request
+  (its "Danger zone"), a class ("Delete Class"), or a course ("Delete Course"),
+  supers get a confirmation page listing exactly what will be destroyed and must
+  type the record's ID to proceed. The confirmation is validated on the server
+  (it works with JavaScript off), the whole delete runs in one transaction, and
+  every removed row — including everything that hangs off it — is written to the
+  audit log. Deleting a course is the deep one: it removes the course and all its
+  classes, cohorts, sessions, enrollments, completions, change requests (and
+  their files on disk), notes, links, team, scheduling, and reviews, then removes
+  the published course-site folders and republishes the calendar and open-access
+  feeds. The confirmation page spells out the blast radius, and **the course's
+  GitHub repository is deliberately left untouched** — remove it there separately
+  if you want it gone. Deleting a change request also unlinks its attachment
+  files; deleting a class republishes the calendar feed. Supers can also delete
+  **access requests, resource reviews, venues, and development partners** the
+  same way — deleting a development partner clears its course associations (the
+  courses are untouched), fixing that you previously couldn't delete one that had
+  any. The People page now shows supers a **Denied requests** list with a delete
+  on each, so a
+  denied request no longer permanently locks that person out of re-requesting
+  access (deleting it clears the block). A venue that still has classes refuses
+  to delete until those classes are reassigned. Operators: run
+  `php tools/migrate_delete_audit_triggers.php` once (adds audit-on-delete
+  coverage for a few tables that lacked it). (#272)
 - **Two new dashboard widgets, and a way to find new ones.** **Course change
   requests** shows what's outstanding at a glance — open requests broken down by
   progress, each linking to the filtered list, plus how many are waiting on
@@ -60,6 +126,20 @@ history and closed PRs.
   run `php tools/migrate_partner_contacts_retire.php` once. (#68)
 
 ### Fixed
+- **Deleting a team no longer errors out.** On Manage Teams, deleting a team that
+  had org-function mappings or sub-teams failed with a database error. It now
+  clears the function mappings as part of the delete, refuses (with a clear
+  message) when the team still has active members or sub-teams, and reports any
+  other problem instead of erroring. (#272)
+- **"Save Changes" on a partner no longer deletes it.** The Edit Partner page
+  nested the Delete form inside the edit form. Browsers drop a nested `<form>`
+  and hand its hidden inputs to the outer one, so every **Save Changes** submit
+  carried both `action=update` and `action=delete` — and PHP keeps the last. A
+  partner with linked courses silently discarded your edit; one without was
+  deleted outright; one with aliases lost its contacts and then errored, with no
+  transaction to roll back. The forms are now separate, the delete runs in one
+  transaction that clears aliases and contacts in order, and a failure rolls back
+  and reports instead of 500ing. A test now asserts no page nests a form. (#271)
 - **`APP_PUBLIC_URL` tolerates the app path.** Setting `APP_PUBLIC_URL` to
   `https://host/lsapp5000` (instead of just `https://host`) used to double the
   base path in links (`…/lsapp5000/lsapp5000/…`). The origin is now derived with

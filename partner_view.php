@@ -89,6 +89,28 @@ include 'includes/header.php';
                 </p>
                 </div><!-- /[data-pf-anchor="partner-identity"] -->
 
+                <!-- Actions (hoisted to top-of-sidebar — #60) -->
+                <div data-pf-anchor="partner-actions">
+                    <?php if (!empty($partner['slug'])) : ?>
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
+                            <i class="bi bi-box-arrow-up-right me-1"></i> View on Hub
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($partner['link']) : ?>
+                        <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm w-100 mb-2">
+                            <i class="bi bi-box-arrow-up-right me-1"></i> Partner Website
+                        </a>
+                    <?php endif; ?>
+                    <?php if (isAdmin()) : ?>
+                        <a href="<?= $base ?>/partners/?edit=<?= (int)$partner_id ?>" class="btn btn-outline-secondary btn-sm w-100 mb-2">
+                            <i class="bi bi-pencil me-1"></i> Edit Partner
+                        </a>
+                    <?php endif; ?>
+                    <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-arrow-left me-1"></i> All Partners
+                    </a>
+                </div><!-- /[data-pf-anchor="partner-actions"] -->
+
                 <hr>
 
                 <!-- Stats -->
@@ -199,27 +221,6 @@ include 'includes/header.php';
                     </div>
                 <?php endif; ?>
                 </div><!-- /[data-pf-anchor="partner-contacts"] -->
-                <hr>
-                <div data-pf-anchor="partner-actions">
-                <?php if (!empty($partner['slug'])) : ?>
-                    <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
-                        <i class="bi bi-box-arrow-up-right me-1"></i> View on Hub
-                    </a>
-                <?php endif; ?>
-                <?php if ($partner['link']) : ?>
-                    <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm w-100 mb-2">
-                        <i class="bi bi-box-arrow-up-right me-1"></i> Partner Website
-                    </a>
-                <?php endif; ?>
-                <?php if (isAdmin()) : ?>
-                <a href="<?= $base ?>/partners/?edit=<?= (int)$partner_id ?>" class="btn btn-outline-secondary btn-sm w-100 mb-2">
-                    <i class="bi bi-pencil me-1"></i> Edit Partner
-                </a>
-                <?php endif; ?>
-                <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary btn-sm w-100">
-                    <i class="bi bi-arrow-left me-1"></i> All Partners
-                </a>
-                </div><!-- /[data-pf-anchor="partner-actions"] -->
             </div>
 
             <!-- Main Content -->
@@ -268,7 +269,7 @@ include 'includes/header.php';
                                         }; ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
                                                 <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                         </td>
@@ -320,7 +321,7 @@ include 'includes/header.php';
                                         ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
                                                 <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                             <?php if ($hubUrl) : ?>
@@ -359,7 +360,7 @@ include 'includes/header.php';
                                         <?php foreach ($inactiveCourses as $course) : ?>
                                         <tr>
                                             <td>
-                                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
                                                     <?= htmlspecialchars($course['course_name']) ?>
                                                 </a>
                                             </td>
