@@ -20,8 +20,14 @@ $stmt = $db->prepare("
         c.course_name,
         c.course_id,
         creator.name AS created_by_name,
+        creator.last_name AS created_by_last_name,
+        creator.preferred_name AS created_by_preferred_name,
+        creator.idir AS created_by_idir,
         modifier.name AS modified_by_name,
-        assignee.name AS assigned_to_name
+        assignee.name AS assigned_to_name,
+        assignee.last_name AS assigned_to_last_name,
+        assignee.preferred_name AS assigned_to_preferred_name,
+        assignee.idir AS assigned_to_idir
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people creator ON creator.id = cc.created_by_id
@@ -268,6 +274,36 @@ include __DIR__ . '/../includes/header.php';
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <div class="mb-3">
+                                <strong class="text-body-secondary">Requested By:</strong><br>
+                                <?php $requestedName = displayName(personFromPrefix($request, 'created_by_')); ?>
+                                <?php if ($requestedName) : ?>
+                                    <span class="badge bg-primary"><?= htmlspecialchars($requestedName) ?></span>
+                                <?php else : ?>
+                                    <span class="text-body-secondary">\xE2\x80\x94</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <strong class="text-body-secondary">Assigned To:</strong><br>
+                                <?php $assignedName = displayName(personFromPrefix($request, 'assigned_to_')); ?>
+                                <?php if ($assignedName) : ?>
+                                    <span class="badge bg-primary"><?= htmlspecialchars($assignedName) ?></span>
+                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
+                                        Claim
+                                    </button>
+                                <?php else : ?>
+                                    <span class="text-body-secondary">Unassigned</span>
+                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
+                                        Claim
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
                                 <strong class="text-body-secondary">Scope:</strong><br>
                                 <?php
                                 $scopeClass = match ($request['scope']) {
@@ -282,23 +318,27 @@ include __DIR__ . '/../includes/header.php';
                                 </span>
                             </div>
                         </div>
-
-                        <div class="col-md-6">
+                        
+                         <div class="col-md-6">
                             <div class="mb-3">
-                                <strong class="text-body-secondary">Assigned To:</strong><br>
-                                <?php if ($request['assigned_to_name']) : ?>
-                                    <span class="badge bg-primary"><?= htmlspecialchars($request['assigned_to_name']) ?></span>
-                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                        Claim
-                                    </button>
-                                <?php else : ?>
-                                    <span class="text-body-secondary">Unassigned</span>
-                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                        Claim
-                                    </button>
-                                <?php endif; ?>
+                                <strong class="text-body-secondary">Progress:</strong><br>
+                                <?php
+                                $progressClass = match ($request['progress']) {
+                                    'Not Started' => 'bg-secondary-subtle text-body-emphasis',
+                                    'In Progress' => 'bg-success',
+                                    'In Review' => 'bg-success',
+                                    'Ready to Publish' => 'bg-success',
+                                    'Closed' => 'bg-dark',
+                                    default => 'bg-secondary-subtle text-body-emphasis'
+                                };
+                                ?>
+                                <span class="badge <?= $progressClass ?>">
+                                    <?= htmlspecialchars($request['progress'] ?: 'Unknown') ?>
+                                </span>
                             </div>
                         </div>
+
+                        
                     </div>
 
                     <div class="mb-3 p-3 bg-body-tertiary-subtle rounded">
