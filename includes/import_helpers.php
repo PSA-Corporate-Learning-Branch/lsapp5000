@@ -267,3 +267,64 @@ function readImportCsvFile(string $filePath): array
 
     return $data;
 }
+
+/**
+ * Canonical course-team role names for the legacy import.
+ *
+ * Shared by two steps in tools/import_csv_data.php: the pre-insert succession
+ * pass (which must group rows by their FINAL role name) and the post-insert
+ * SQL normalization — if the two disagreed, one succession could split across
+ * two role spellings and leave two "current" people.
+ *
+ * @return array<string, string> raw CSV value => canonical role name
+ */
+function courseTeamRoleNormalizations(): array
+{
+    return ['dev' => 'Developer', 'steward' => 'Course Steward'];
+}
+
+/**
+ * Compute ended_at for legacy course-team rows by succession (issue #280).
+ *
+ * The legacy CSV has no "ended" column — a role change is just a new row
+ * with a later date, and legacy treats only the most recent row per
+ * (course, role) as current. Each row's ended_at is the earliest strictly
+ * later date within its (course, role) group; the latest row gets null.
+ * Same-date rows never close each other, and a null/unknown date sorts as
+ * earliest.
+ *
+ * This must run BEFORE the rows are inserted: a returning steward's second
+ * stint would otherwise violate idx_courses_people_one_active (one active
+ * row per course+person+role) and be dropped by the importer's per-row
+ * error handler — silently leaving the wrong person current.
+ *
+ * @param list<array{course: string, role: string, date: ?string}> $rows
+ *        course and role already canonical, date already normalized
+ * @return array<int, ?string> ended_at per row, keyed like $rows
+ */
+function computeCourseTeamEndedAt(array $rows): array
+{
+    $groups = [];
+    foreach ($rows as $i => $row) {
+        $groups[$row['course'] . "\0" . $row['role']][] = $i;
+    }
+
+    $endedAt = array_map(fn () => null, $rows);
+    foreach ($groups as $indexes) {
+        usort($indexes, fn (int $a, int $b) =>
+            [$rows[$a]['date'] ?? '', $a] <=> [$rows[$b]['date'] ?? '', $b]);
+
+        $n = count($indexes);
+        for ($p = 0; $p < $n; $p++) {
+            $current = $rows[$indexes[$p]]['date'] ?? '';
+            for ($q = $p + 1; $q < $n; $q++) {
+                $next = $rows[$indexes[$q]]['date'] ?? '';
+                if ($next > $current) {
+                    $endedAt[$indexes[$p]] = $next;
+                    break;
+                }
+            }
+        }
+    }
+    return $endedAt;
+}
