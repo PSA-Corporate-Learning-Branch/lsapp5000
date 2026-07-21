@@ -113,7 +113,7 @@ if (!empty($request['category'])) {
 $courseTeamByRole = [];
 if (!empty($request['courseid'])) {
     $teamStmt = $db->prepare("
-        SELECT cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name
+        SELECT cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name, p.profile_image, p.title
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
         WHERE cp.course_id = ? AND cp.ended_at IS NULL
@@ -168,30 +168,64 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
             <?php if (!empty($courseTeamByRole)) : ?>
-                <?php foreach ($courseTeamByRole as $role => $members) :
-                    $current = $members[0];
-                    $previous = array_slice($members, 1);
-                    ?>
-                <div class="mb-2 p-2 bg-body-secondary rounded">
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['idir']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
-                    <div class="small text-body-secondary">
-                        <?php if ($current['email']) : ?>
-                            <a href="mailto:<?= htmlspecialchars($current['email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['email']) ?></a>
-                        <?php endif; ?>
-                    </div>
-                    <?php if (!empty($previous)) : ?>
-                    <details class="mt-1">
-                        <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
-                        <?php foreach ($previous as $prev) : ?>
-                        <div class="small text-body-secondary ms-3">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
+                <div class="list-group list-group-flush d-flex mt-2">
+                    <?php foreach ($courseTeamByRole as $role => $members) :
+                        $current = $members[0];
+                        $previous = array_slice($members, 1);
+                        $contactName = displayName($current);
+                        $contactTitle = $current['title'] ?? '';
+                        ?>
+                        <div class="list-group-item bg-light-subtle d-inline-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
+                            <span class="flex-shrink-0">
+                                <?php if (!empty($current['profile_image'])) : ?>
+                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($current['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                                <?php else : ?>
+                                    <?= profilePlaceholder($contactName, 36) ?>
+                                <?php endif; ?>
+                            </span>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <div class="fw-semibold small d-block text-start text-truncate"><?= htmlspecialchars($contactName) ?></div>
+                                <?php if ($contactTitle) : ?>
+                                    <div class="text-dark-emphasis small text-start text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="ms-auto me-2">
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                            </div>
                         </div>
-                        <?php endforeach; ?>
-                    </details>
-                    <?php endif; ?>
+                
+                        <?php if (!empty($previous)) : ?>
+                        <details class="list-group-item bg-light-subtle rounded border px-2 py-2 my-1 align-items-center mt-1">
+                            <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
+                            <div class="list-group list-group-flush d-flex mt-2">
+                            <?php foreach ($previous as $prev) : 
+                                $prevName = displayName($prev);
+                                $prevTitle = $prev['title'] ?? '';
+                            ?>
+                            <div class="list-group-item bg-light-subtle d-inline-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
+                                <span class="flex-shrink-0">
+                                    <?php if (!empty($prev['profile_image'])) : ?>
+                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($prev['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                                    <?php else : ?>
+                                        <?= profilePlaceholder($prevName, 36) ?>
+                                    <?php endif; ?>
+                                </span>
+                                <div class="flex-grow-1" style="min-width: 0;">
+                                    <div class="fw-semibold text-secondary small d-block text-start text-truncate"><?= htmlspecialchars($prevName) ?></div>
+                                    <?php if ($prevTitle) : ?>
+                                        <div class="text-secondary small text-start text-truncate"><?= htmlspecialchars($prevTitle) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="ms-auto me-2">
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                            </div>
+                        </details>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
                 </div>
-                <?php endforeach; ?>
             <?php else : ?>
                 <p class="text-body-secondary small">No team members assigned.</p>
             <?php endif; ?>
