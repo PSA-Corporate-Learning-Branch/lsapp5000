@@ -81,9 +81,20 @@ $timelineStmt = $db->prepare("
 $timelineStmt->execute([$id]);
 $timeline = $timelineStmt->fetchAll();
 
-// Comments live in their own table (single source of truth); the Timeline card
-// above shows only non-comment events. (#106)
-$comments = fetchChangeComments($db, $id);
+// Comments with additional name values
+$commentStmt = $db->prepare("
+    SELECT cmt.*,
+    p.name,
+    p.last_name,
+    p.preferred_name,
+    p.idir
+    FROM courses_changes_comments cmt
+    LEFT JOIN people p ON p.id = cmt.created_by_id
+    WHERE cmt.changeid = ?
+    ORDER BY cmt.created_at DESC, cmt.id DESC"
+    );
+$commentStmt->execute([$id]);
+$comments = $commentStmt->fetchAll();
 
 // Load guidance for the category from database
 $guidance = '';
@@ -284,7 +295,7 @@ include __DIR__ . '/../includes/header.php';
                                 <strong class="text-body-secondary">Requested By:</strong><br>
                                 <?php $requestedName = displayName(personFromPrefix($request, 'created_by_')); ?>
                                 <?php if ($requestedName) : ?>
-                                    <span class="badge bg-primary"><?= htmlspecialchars($requestedName) ?></span>
+                                    <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($requestedName) ?></span>
                                 <?php else : ?>
                                     <span class="text-body-secondary">\xE2\x80\x94</span>
                                 <?php endif; ?>
@@ -296,7 +307,7 @@ include __DIR__ . '/../includes/header.php';
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
                                 <?php $assignedName = displayName(personFromPrefix($request, 'assigned_to_')); ?>
                                 <?php if ($assignedName) : ?>
-                                    <span class="badge bg-primary"><?= htmlspecialchars($assignedName) ?></span>
+                                    <span class="badge bg-primary-subtle text-primary-emphasis"><?= htmlspecialchars($assignedName) ?></span>
                                     <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
                                         Claim
                                     </button>
@@ -314,9 +325,9 @@ include __DIR__ . '/../includes/header.php';
                                 <strong class="text-body-secondary">Scope:</strong><br>
                                 <?php
                                 $scopeClass = match ($request['scope']) {
-                                    'Minor' => 'bg-success',
-                                    'Moderate' => 'bg-warning',
-                                    'Major' => 'bg-danger',
+                                    'Minor' => 'bg-success-subtle text-success-emphasis',
+                                    'Moderate' => 'bg-warning-subtle text-warning-emphasis',
+                                    'Major' => 'bg-danger-subtle text-danger-emphasis',
                                     default => 'bg-secondary-subtle text-body-emphasis'
                                 };
                                 ?>
@@ -332,9 +343,9 @@ include __DIR__ . '/../includes/header.php';
                                 <?php
                                 $progressClass = match ($request['progress']) {
                                     'Not Started' => 'bg-secondary-subtle text-body-emphasis',
-                                    'In Progress' => 'bg-success',
-                                    'In Review' => 'bg-success',
-                                    'Ready to Publish' => 'bg-success',
+                                    'In Progress' => 'bg-success-subtle text-success-emphasis',
+                                    'In Review' => 'bg-success-subtle text-success-emphasis',
+                                    'Ready to Publish' => 'bg-success-subtle text-success-emphasis',
                                     'Closed' => 'bg-dark',
                                     default => 'bg-secondary-subtle text-body-emphasis'
                                 };
@@ -518,7 +529,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card mb-2">
                     <div class="card-body py-2 px-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong class="small"><?= htmlspecialchars($comment['created_by_name'] ?? 'Unknown') ?></strong>
+                            <strong class="small"><?= htmlspecialchars(displayName($comment, 'short') ?? 'Unknown') ?></strong>
                             <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['created_at']) ?></small>
                         </div>
                         <div class="small"><?= $parsedown->text((string)$comment['comment']) ?></div>

@@ -35,22 +35,3 @@ function addChangeComment(PDO $db, string $changeid, string $comment, ?int $acto
     return ['id' => $id];
 }
 
-/**
- * Fetch a change request's comments for display, newest-first, with the
- * author's display name resolved from people(id).
- *
- * @return array<int,array<string,mixed>>
- */
-function fetchChangeComments(PDO $db, string $changeid): array
-{
-    $stmt = $db->prepare(
-        "SELECT cmt.id, cmt.changeid, cmt.comment, cmt.created_at, cmt.created_by_id,
-                p.name AS created_by_name
-         FROM courses_changes_comments cmt
-         LEFT JOIN people p ON p.id = cmt.created_by_id
-         WHERE cmt.changeid = ?
-         ORDER BY cmt.created_at DESC, cmt.id DESC"
-    );
-    $stmt->execute([$changeid]);
-    return $stmt->fetchAll();
-}
