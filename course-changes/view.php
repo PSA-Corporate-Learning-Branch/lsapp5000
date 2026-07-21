@@ -217,7 +217,7 @@ include __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                 </div>
                                 <div class="ms-auto me-2">
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
+                                    <span class="badge bg-secondary-subtle text-secondary"><?= htmlspecialchars($role) ?></span>
                                 </div>
                             </div>
                             <?php endforeach; ?>
@@ -237,7 +237,7 @@ include __DIR__ . '/../includes/header.php';
                 <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
             </div>
             <?php if (!empty($guidance)) : ?>
-                <details open>
+                <details>
                     <summary class="fw-semibold small mb-2"><?= htmlspecialchars($request['category']) ?> guidance</summary>
                     <?= $parsedown->text($guidance) ?>
                 </details>
