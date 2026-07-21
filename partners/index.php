@@ -562,7 +562,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- VIEW: Review a request (read-only detail)                     -->
             <!-- ============================================================ -->
             <?php if ($viewRequest) : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0"><?= htmlspecialchars($viewRequest['name']) ?></h2>
                     <?php
@@ -667,7 +667,7 @@ include __DIR__ . '/../includes/header.php';
                 <p class="mb-2">It is strongly recommended that the partner themselves fill out the <a href="https://gww.bcpublicservice.gov.bc.ca/learninghub/partners/new-partner-form.php" class="alert-link" target="_blank" rel="noopener">New Learning Partner request form</a>. This captures their information directly and triggers the appropriate notification emails.</p>
                 <p class="mb-0 small">Only use the form below if you need to create a partner record manually on their behalf.</p>
             </div>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Add New Partner</h2>
                     <a href="<?= $base ?>/partners/" class="btn btn-sm btn-secondary">Cancel</a>
@@ -743,7 +743,7 @@ include __DIR__ . '/../includes/header.php';
             <!-- EDIT: Partner form + contact management                       -->
             <!-- ============================================================ -->
             <?php elseif ($editPartner) : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Edit: <?= htmlspecialchars($editPartner['name']) ?></h2>
                     <div class="d-flex gap-2">
@@ -815,7 +815,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
 
             <!-- Contacts -->
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Contacts for <?= htmlspecialchars($editPartner['name']) ?></h2>
                 </div>
@@ -962,7 +962,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php if ($activeTab === 'partners') : ?>
                 <!-- ======== TAB: Partners ======== -->
                     <?php if (!empty($partners)) : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
@@ -1022,7 +1022,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
                     <?php else : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No partners found</p>
                     <p class="text-body-secondary mb-0">Try adjusting your filters<?php if ($isAdmin) :
@@ -1035,7 +1035,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php elseif ($activeTab === 'courses') : ?>
                 <!-- ======== TAB: Course Submissions ======== -->
                     <?php if (!empty($pendingCourses)) : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Partner Course Submissions <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visiblePendingCourses) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
                 </div>
@@ -1062,7 +1062,7 @@ include __DIR__ . '/../includes/header.php';
                                 <tr>
                                     <td>
                                         <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
-                                            <strong><?= htmlspecialchars($course['course_name']) ?></strong>
+                                            <?= htmlspecialchars($course['course_name']) ?>
                                         </a>
                                     </td>
                                     <td>
@@ -1104,7 +1104,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
                     <?php else : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No pending course submissions</p>
                     <p class="text-body-secondary mb-0">Partner course submissions requiring review will appear here.</p>
@@ -1115,7 +1115,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php elseif ($activeTab === 'requests') : ?>
                 <!-- ======== TAB: Partner Requests ======== -->
                     <?php if (!empty($pendingRequests)) : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Pending Partner Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visiblePendingRequests) ?></span><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
                 </div>
@@ -1172,7 +1172,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
                     <?php else : ?>
-            <div class="card bg-body-tertiary-subtle mb-4">
+            <div class="card mb-4">
                 <div class="card-body text-center py-5">
                     <p class="h5 text-body-secondary mb-3">No pending partner requests</p>
                     <p class="text-body-secondary mb-0">New partnership requests will appear here for review.</p>
@@ -1183,7 +1183,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php if (!empty($rejectedPartners)) : ?>
             <details class="mt-4">
                 <summary class="h5 fw-semibold mb-3">Rejected Requests <span class="badge bg-danger-subtle text-danger-emphasis"><?= count($visibleRejectedPartners) ?></span></summary>
-                <div class="card bg-body-tertiary-subtle">
+                <div class="card">
                     <div class="card-body p-0">
                         <div class="table-responsive">
                             <table class="table table-hover mb-0">
@@ -1230,7 +1230,7 @@ include __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
 
                     <?php if (!empty($contactRequests)) : ?>
-            <div class="card bg-body-tertiary-subtle mb-4 mt-4">
+            <div class="card mb-4 mt-4">
                 <div class="card-header">
                     <h2 class="h5 mb-0">Contact Access Requests <span class="badge bg-warning-subtle text-warning-emphasis"><?= count($visibleContactRequests) ?></span></h2>
                 </div>

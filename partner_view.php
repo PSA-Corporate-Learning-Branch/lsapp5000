@@ -91,7 +91,7 @@ include 'includes/header.php';
 
                 <!-- Actions (hoisted to top-of-sidebar — #60) -->
                 <div data-pf-anchor="partner-actions">
-                    <?php if (!empty($partner['slug'])) : ?>
+                    <?php if ($partner['status'] === 'active' && !empty($partner['slug'])) : ?>
                         <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
                             <i class="bi bi-box-arrow-up-right me-1"></i> View on Hub
                         </a>
@@ -167,9 +167,8 @@ include 'includes/header.php';
                                 <button class="<?= $contactClass ?> list-group-item-action align-middle" 
                                     type="button"
                                     interestfor="<?= 'pop-' . $contact['id'] ?>"
-                                    popovertarget="<?= 'pop-' . $contact['id'] ?>"
-                                    aria-label="Person details">
-                                
+                                    popovertarget="<?= 'pop-' . $contact['id'] ?>">
+
                             <?php else : ?>
                                 <span class="<?= $contactClass ?>">
                             <?php endif; ?>
@@ -180,7 +179,7 @@ include 'includes/header.php';
                                             <?= profilePlaceholder($contactName, 36) ?>
                                         <?php endif; ?>
                                     </span>
-                                    <div class="flex-grow-1 min-width-0" style="min-width: 0;">
+                                    <div class="flex-grow-1" style="min-width: 0;">
                                         <div class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></div>
                                         <?php if ($contactTitle) : ?>
                                             <div class="text-dark-emphasis small text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
@@ -194,7 +193,7 @@ include 'includes/header.php';
                             <?php if ($hasPersonEmail || $hasPersonLink) : ?>
                                 </button>
 
-                                <span popover="hint" id="<?= 'pop-' . $contact['id'] ?>" class="doc-help-pop" style="min-width: 250px;">
+                                <div popover id="<?= 'pop-' . $contact['id'] ?>" class="doc-help-pop" style="min-width: 250px;">
                                     <div class="d-flex flex-column">
                                         <span class="mx-auto"><?= profilePlaceholder($contactName, 50) ?></span>
                                         <div class="fw-semibold d-block text-truncate mx-auto"><?= htmlspecialchars($contactName) ?></div>
@@ -208,19 +207,20 @@ include 'includes/header.php';
                                                 <a class="list-group-item list-group-item-action text-primary-emphasis" 
                                                 href="<?= 'mailto:' . htmlspecialchars($contactEmail) ?>"><i class="bi bi-envelope pe-2"></i>Email</a>
                                                 <a class="list-group-item list-group-item-action text-primary-emphasis" 
-                                                href="https://teams.microsoft.com/l/chat/0/0?users=<?= htmlspecialchars($contactEmail) ?>"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
+                                                href="https://teams.microsoft.com/l/chat/0/0?users=<?= urlencode($contactEmail) ?>"
+                                                target="_blank" rel="noopener"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                </span>
+                                </div>
                             <?php else : ?>
                                 </span>
                             <?php endif; ?>
                             
                         <?php endforeach; ?>
                     </div>
-                <?php endif; ?>
                 </div><!-- /[data-pf-anchor="partner-contacts"] -->
+                <?php endif; ?>
             </div>
 
             <!-- Main Content -->
@@ -245,7 +245,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php if (!empty($draftCourses)) : ?>
-                <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card mb-4">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0">Drafts &amp; Pending</h2>
                         <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($draftCourses) ?></span>
@@ -285,7 +285,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php if (empty($coursesByPlatform) && empty($draftCourses) && empty($inactiveCourses)) : ?>
-                <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card mb-4">
                     <div class="card-body">
                         <p class="text-body-secondary mb-0">No courses associated with this partner.</p>
                     </div>
@@ -293,7 +293,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php foreach ($coursesByPlatform as $platform => $courses) : ?>
-                <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card mb-4">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0"><?= htmlspecialchars($platform) ?></h2>
                         <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($courses) ?></span>
@@ -346,7 +346,7 @@ include 'includes/header.php';
                 <?php if (!empty($inactiveCourses)) : ?>
                 <details>
                     <summary class="mb-3 text-body-secondary small"><?= count($inactiveCourses) ?> inactive course<?= count($inactiveCourses) !== 1 ? 's' : '' ?></summary>
-                    <div class="card bg-body-tertiary-subtle mb-4">
+                    <div class="card bg-secondary-subtle mb-4">
                         <div class="card-body p-0">
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle mb-0">
