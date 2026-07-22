@@ -61,7 +61,7 @@ $links = $linksStmt->fetchAll();
 
 // Get associated files
 $filesStmt = $db->prepare("
-    SELECT f.*, u.name AS uploaded_by_name
+    SELECT f.*, u.name, u.last_name, u.preferred_name, u.idir
     FROM courses_changes_files f
     LEFT JOIN people u ON u.id = f.uploaded_by_id
     WHERE f.changeid = ?
@@ -527,8 +527,9 @@ include __DIR__ . '/../includes/header.php';
                                         <br>
                                         <small class="text-body-secondary">
                                             Uploaded <?= date('M j, Y g:i A', $file['uploaded_at']) ?>
-                                            <?php if ($file['uploaded_by_name']) : ?>
-                                                by <?= htmlspecialchars($file['uploaded_by_name']) ?>
+                                            <?php $uploadedBy = displayName($file, 'short'); ?>
+                                            <?php if ($uploadedBy) : ?>
+                                                by <?= htmlspecialchars($uploadedBy) ?>
                                             <?php endif; ?>
                                         </small>
                                     </div>
