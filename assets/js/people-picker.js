@@ -42,6 +42,11 @@
             this.select = select;
             this.form = select.form;
             this._onChange = null;
+            // A not-required picker (data-clearable) can be emptied back to
+            // "unassigned" — the native <select> allows it, so the combobox must
+            // too (#293).
+            this.clearable = this.dataset.clearable === '1';
+            this.clearBtn = null;
             uid += 1;
             const ns = 'pp-cb-' + uid;
             this.listboxId = ns + '-list';
@@ -88,6 +93,27 @@
             wrap.appendChild(input);
             wrap.appendChild(listbox);
 
+            // Clear ("×") affordance for a not-required picker so the field can be
+            // emptied back to "unassigned" (#293). mousedown (not click) so it
+            // fires before the input's blur and keeps focus on the field.
+            if (this.clearable) {
+                const self = this;
+                input.style.paddingRight = '1.75rem';
+                const clearBtn = document.createElement('button');
+                clearBtn.type = 'button';
+                clearBtn.className = 'people-picker-clear btn btn-sm border-0 text-body-secondary';
+                clearBtn.style.cssText = 'position:absolute;right:0;top:0;height:100%;padding:0 .5rem;line-height:1;z-index:5;';
+                clearBtn.tabIndex = -1;
+                clearBtn.setAttribute('aria-label', 'Clear ' + labelText);
+                clearBtn.innerHTML = '&times;';
+                clearBtn.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    self.clearSelection();
+                });
+                wrap.appendChild(clearBtn);
+                this.clearBtn = clearBtn;
+            }
+
             // Insert the combobox where the select's input-group sits.
             const anchor = this.select.closest('.input-group') || this.select;
             anchor.parentNode.insertBefore(wrap, anchor);
@@ -111,6 +137,7 @@
                 this.input.value = preselected.textContent.trim();
             }
             this.activeIndex = -1;
+            this.updateClearVisibility();
         }
 
         hideNativeControls() {
@@ -130,12 +157,20 @@
 
         wireEvents() {
             const self = this;
-            this.input.addEventListener('input', function () { self.render(self.input.value); });
+            this.input.addEventListener('input', function () {
+                self.render(self.input.value);
+                self.updateClearVisibility();
+            });
             this.input.addEventListener('focus', function () { self.render(self.input.value); });
             this.input.addEventListener('keydown', function (e) { self.onKeydown(e); });
             this.input.addEventListener('blur', function () {
                 // Delay so a click on an option registers before we close.
                 window.setTimeout(function () { self.close(); }, 150);
+                // A cleared not-required field means "unassigned": reflect the empty
+                // input into the native <select> so submitting clears it (#293).
+                if (self.clearable && self.input.value.trim() === '') {
+                    self.select.value = '';
+                }
             });
             this.listbox.addEventListener('mousedown', function (e) {
                 const li = e.target.closest('[role="option"]');
@@ -144,6 +179,15 @@
                     self.choose(li.dataset.value, li.dataset.label);
                 }
             });
+            // Belt-and-braces: on submit, an empty clearable picker unassigns even
+            // if blur never fired (e.g. Enter right after deleting the text).
+            if (this.form) {
+                this.form.addEventListener('submit', function () {
+                    if (self.clearable && self.input.value.trim() === '') {
+                        self.select.value = '';
+                    }
+                });
+            }
         }
 
         render(query) {
@@ -242,6 +286,7 @@
         choose(value, label) {
             this.select.value = value;
             this.input.value = label;
+            this.updateClearVisibility();
             this.close();
             // Embedded pickers (data-autosubmit="off") just set the value and let
             // the surrounding form's own button submit (wizard step / edit form).
@@ -249,6 +294,23 @@
                 return;
             }
             this.autoSubmit();
+        }
+
+        // Empty the picker back to "unassigned": clear the native <select> and the
+        // combobox input, then keep focus so the user can pick someone else (#293).
+        clearSelection() {
+            this.select.value = '';
+            this.input.value = '';
+            this.updateClearVisibility();
+            this.close();
+            this.input.focus();
+        }
+
+        // Show the clear button only when there is a value to clear.
+        updateClearVisibility() {
+            if (this.clearBtn) {
+                this.clearBtn.hidden = this.input.value.trim() === '';
+            }
         }
 
         autoSubmit() {
