@@ -428,7 +428,10 @@ $parsedown->setSafeMode(true);
 $registrationUrl = null;
 if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
     $registrationUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['elm_course_id'];
-} elseif ($course['registration_link']) {
+} elseif ($course['registration_link'] && isSafeExternalUrl($course['registration_link'])) {
+    // Only treat a safe http(s) link as the registration URL — the stored value
+    // may be an attacker-planted javascript: URL (course-request path), and it is
+    // rendered into the "View Registration" href below.
     $registrationUrl = $course['registration_link'];
 }
 
@@ -1121,7 +1124,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </div>
                     <?php else : ?>
                     <div class="small">
-                        <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
+                        <?php if (isSafeExternalUrl($course['repository_url'])) : ?>
+                            <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
+                        <?php else : ?>
+                            <span class="text-break"><?= htmlspecialchars($course['repository_url']) ?></span>
+                        <?php endif; ?>
                     </div>
                     <?php endif; ?>
 
@@ -1334,8 +1341,11 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             <?php if (($link['url_type'] ?? 'url') === 'path') : ?>
                                 <div class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Path') ?></div>
                                 <code class="small text-break"><?= htmlspecialchars($link['url']) ?></code>
-                            <?php else : ?>
+                            <?php elseif (isSafeExternalUrl($link['url'])) : ?>
                                 <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></a>
+                            <?php else : ?>
+                                <span class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></span>
+                                <code class="small text-break"><?= htmlspecialchars($link['url']) ?></code>
                             <?php endif; ?>
                             <?php if ($link['description']) : ?>
                                 <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($link['description']) ?></div>

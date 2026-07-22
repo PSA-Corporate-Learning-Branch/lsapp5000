@@ -1038,7 +1038,11 @@
                         placement: 'auto',
                         customClass: 'page-feedback-popover',
                         content: html,
-                        title: pin.title || 'Page feedback'
+                        // sanitize:false lets the pre-escaped `content` render, but it
+                        // also means Bootstrap injects `title` as raw HTML. pin.title is
+                        // the user-supplied note title/body, so escape it here or a
+                        // crafted title (e.g. <img onerror=…>) is stored XSS.
+                        title: escapeHtml(pin.title || 'Page feedback')
                     });
                     popover.show();
                 });
