@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/email_service.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
+require_once __DIR__ . '/../includes/course_change_link_service.php';
 
 requireAuth();
 
@@ -112,30 +113,48 @@ function processLinks($changeid, $postData, $existingLinks, $actorId)
 {
     global $db;
 
-    // Clear existing links
-    $stmt = $db->prepare("DELETE FROM courses_changes_links WHERE changeid = ?");
-    $stmt->execute([$changeid]);
-
-    // Add new links
+    // Build the validated submitted set. Keep the raw (browser round-tripped)
+    // description for diffing; it is only sanitised when a link is actually
+    // stored below.
+    $submitted = [];
     if (!empty($postData['hyperlinks'])) {
-        foreach ($postData['hyperlinks'] as $index => $link) {
-            $link = filter_var(trim($link), FILTER_SANITIZE_URL);
-            $description = $postData['descriptions'][$index] ?? '';
-            $description = filter_var(trim($description), FILTER_SANITIZE_SPECIAL_CHARS);
-
-            if (!empty($link)) {
-                if (!isSafeExternalUrl($link)) {
-                    throw new InvalidArgumentException('One or more links use an invalid or unsafe URL.');
-                }
-                $stmt = $db->prepare("
-                    INSERT INTO courses_changes_links (changeid, url, description, created_at)
-                    VALUES (?, ?, ?, ?)
-                ");
-                $stmt->execute([$changeid, $link, $description, time()]);
-
-                // Log the addition
-                addTimelineEntry($changeid, 'link_added', null, json_encode(['url' => $link, 'description' => $description]), $actorId);
+        foreach ($postData['hyperlinks'] as $index => $rawLink) {
+            $link = filter_var(trim((string)$rawLink), FILTER_SANITIZE_URL);
+            if ($link === '' || $link === false) {
+                continue; // a blank/cleared row means "remove this link"
             }
+            if (!isSafeExternalUrl($link)) {
+                throw new InvalidArgumentException('One or more links use an invalid or unsafe URL.');
+            }
+            $submitted[] = [
+                'url' => $link,
+                'description' => trim((string)($postData['descriptions'][$index] ?? '')),
+            ];
+        }
+    }
+
+    // Reconcile against what is stored so an unchanged link (re-submitted from
+    // the pre-filled form) is left alone — no delete/reinsert, no spurious
+    // timeline entry, no audit churn (#294).
+    $diff = diffChangeLinks($existingLinks, $submitted);
+
+    if (!empty($diff['delete'])) {
+        $del = $db->prepare("DELETE FROM courses_changes_links WHERE id = ?");
+        foreach ($diff['delete'] as $row) {
+            $del->execute([$row['id']]);
+            addTimelineEntry($changeid, 'link_removed', null, json_encode(['url' => $row['url'], 'description' => $row['description']]), $actorId);
+        }
+    }
+
+    if (!empty($diff['insert'])) {
+        $ins = $db->prepare("
+            INSERT INTO courses_changes_links (changeid, url, description, created_at)
+            VALUES (?, ?, ?, ?)
+        ");
+        foreach ($diff['insert'] as $link) {
+            $description = filter_var($link['description'], FILTER_SANITIZE_SPECIAL_CHARS);
+            $ins->execute([$changeid, $link['url'], $description, time()]);
+            addTimelineEntry($changeid, 'link_added', null, json_encode(['url' => $link['url'], 'description' => $description]), $actorId);
         }
     }
 }
