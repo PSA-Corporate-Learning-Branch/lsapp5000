@@ -20,8 +20,15 @@
  */
 function dashboardLoadTeamCards(PDO $db, array $ctx): array
 {
+    // Exclude the Executive Director from the headcount to match teams.php,
+    // which removes the ED from their team's member list (the ED is featured on
+    // their own card, not counted as a team member). The directory sync can set
+    // the ED's people.role to a branch team (e.g. Operations via
+    // resolveTeamFromBranch()), so a plain COUNT over-reports that team by one
+    // (#77).
     $teams = $db->query("
-        SELECT t.id, t.name, t.description, t.parent_team_id, COUNT(p.idir) as member_count
+        SELECT t.id, t.name, t.description, t.parent_team_id,
+               COUNT(CASE WHEN COALESCE(p.director, '') != 'Executive Director' THEN p.idir END) as member_count
         FROM teams t
         LEFT JOIN people p ON p.role = t.id AND p.status = 'Active'
         WHERE t.is_branch = 1
