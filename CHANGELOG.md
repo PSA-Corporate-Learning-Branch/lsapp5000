@@ -13,6 +13,13 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Removed
+- **Test-site data-reset banner.** (#290) The site-wide "Test site — last
+  reset …" notice shown during the pre-launch testing period is gone, along
+  with its dismissal endpoint and the `last_legacy_reset_*` bookkeeping the
+  Live Legacy Import recorded for it. Successful imports are still written to
+  the audit log.
+
 ### Changed
 - **Edit buttons now live in one predictable place on every detail page.**
   (#60) The rule: pages with a left sidebar keep their Edit button in a
