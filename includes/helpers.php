@@ -275,7 +275,8 @@ function htmxAnnounce(string $message): void
  *     auto_submit?: bool,
  *     show_submit?: bool,
  *     id_suffix?: int|string,
- *     label_sr_only?: bool
+ *     label_sr_only?: bool,
+ *     clearable?: bool
  * } $opts
  * @return string HTML to drop inside an existing <form>.
  */
@@ -344,10 +345,20 @@ function peoplePickerField(PDO $db, array $opts): string
     // Native required is safe to enforce only when there's no external alternative.
     $selRequired = ($required && !$allowExternal) ? ' required' : '';
     $autoAttr = $autoSubmit ? '' : ' data-autosubmit="off"';
+    // A not-required picker can be cleared back to "unassigned": the native
+    // <select> already offers the empty option, but the JS combobox only wrote a
+    // value on choose(), so clearing the text left the old id selected and it got
+    // re-submitted. data-clearable tells people-picker.js to expose a clear
+    // affordance and reset the <select> to '' when emptied (#293). Defaults to
+    // the field's required intent (not the <select>'s native attribute, which is
+    // dropped for external-capable pickers); callers with their own remove UI
+    // (the multi-picker rows) pass clearable=false to suppress it.
+    $clearable = array_key_exists('clearable', $opts) ? (bool)$opts['clearable'] : !$required;
+    $clearAttr = $clearable ? ' data-clearable="1"' : '';
 
     $labelClass = $labelSrOnly ? 'form-label visually-hidden' : 'form-label';
     $html = '<people-picker class="people-picker d-block mb-1" data-placeholder="' . $e($placeholder) . '"'
-        . $autoAttr . '>';
+        . $autoAttr . $clearAttr . '>';
     $html .= '<label class="' . $labelClass . '" for="' . $selectId . '">' . $e($label) . $star . '</label>';
     $html .= '<div class="input-group input-group-sm">';
     $html .= '<select name="' . $e($name) . '" id="' . $selectId . '" class="form-select"' . $selRequired
@@ -435,6 +446,7 @@ function peopleMultiPickerField(PDO $db, array $opts): string
             'selected' => $selected,
             'auto_submit' => false,
             'show_submit' => false,
+            'clearable' => false, // each row has its own remove button (below)
         ]);
         return '<div class="pm-row d-flex gap-2 align-items-start mb-1">'
             . '<div class="flex-grow-1">' . $picker . '</div>'

@@ -139,6 +139,30 @@ class PeoplePickerFieldTest extends TestCase
         $this->assertMatchesRegularExpression('/<option value="' . $inactiveId . '"[^>]*\sselected/', $html);
     }
 
+    public function testNotRequiredPickerIsClearable(): void
+    {
+        // #293: a not-required single picker advertises data-clearable so the JS
+        // combobox exposes a clear affordance and resets the <select> to empty —
+        // restoring the "unassign" the native <option value=""> already allows.
+        $html = peoplePickerField($this->db, ['name' => 'assign_to', 'scope' => 'active', 'selected' => 2]);
+        $this->assertStringContainsString('data-clearable="1"', $html);
+    }
+
+    public function testRequiredPickerIsNotClearable(): void
+    {
+        $html = peoplePickerField($this->db, ['name' => 'assign_to', 'scope' => 'active', 'required' => true]);
+        $this->assertStringNotContainsString('data-clearable', $html);
+    }
+
+    public function testExternalCapableRequiredPickerIsNotClearable(): void
+    {
+        // required=true means a value is mandatory even though the native select
+        // isn't marked required (external is the alternative), so it must not be
+        // clearable — the gate is the field's required intent, not the <select> attr.
+        $html = peoplePickerField($this->db, ['name' => 'f', 'allow_external' => true, 'required' => true]);
+        $this->assertStringNotContainsString('data-clearable', $html);
+    }
+
     public function testDefaultModeKeepsAutoSubmitAndButton(): void
     {
         // The course.php/class.php add-and-swap pattern is unchanged by the new opts.
@@ -166,6 +190,9 @@ class PeoplePickerFieldTest extends TestCase
         // Embedded rows: no auto-submit, no per-row Add button.
         $this->assertStringContainsString('data-autosubmit="off"', $html);
         $this->assertStringNotContainsString('data-pp-add', $html);
+        // Rows carry their own remove button, so the single-picker clear (×) is
+        // suppressed to avoid two remove affordances per row (#293).
+        $this->assertStringNotContainsString('data-clearable', $html);
     }
 
     public function testMultiPickerThrowsWithoutName(): void
