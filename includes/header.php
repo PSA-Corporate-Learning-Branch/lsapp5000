@@ -271,5 +271,4 @@ $base = APP_BASE_PATH;
         });
     })();
     </script>
-    <?php /* TEST-SITE data-reset notice — TEMPORARY; remove before go-live (delete this line + includes/test_site_banner.php) */ include __DIR__ . '/test_site_banner.php'; ?>
     <main id="main-content" tabindex="-1">
