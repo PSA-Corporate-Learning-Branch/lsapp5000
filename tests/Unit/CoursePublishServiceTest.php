@@ -24,6 +24,11 @@ class CoursePublishServiceTest extends TestCase
         $GLOBALS['db'] = $this->db;
         $GLOBALS['__github_http_hook'] = null;
 
+        // The publish org allowlist (F-1 fix) compares a repo's owner against the
+        // configured github_org. These fixtures use the "org" owner, so pin the
+        // trusted org to match; the rejection test uses a different owner.
+        setAppSetting('github_org', 'org');
+
         $this->publishBase = __DIR__ . '/../tmp/courses-' . bin2hex(random_bytes(6)) . '/';
     }
 
@@ -48,6 +53,40 @@ class CoursePublishServiceTest extends TestCase
     {
         $this->assertNull(coursePublishSlug('not a url'));
         $this->assertNull(coursePublishSlug(''));
+    }
+
+    // --- org allowlist (F-1: block arbitrary-repo code deployment) ------
+
+    public function testOwnerAllowedOnlyForTheConfiguredOrg(): void
+    {
+        // Trusted org is pinned to "org" in setUp().
+        $this->assertTrue(courseRepoOwnerAllowed('https://github.com/org/finance-foundations'));
+        // Case-insensitive owner match.
+        $this->assertTrue(courseRepoOwnerAllowed('https://github.com/ORG/finance-foundations'));
+        // A repo owned by anyone else must be refused.
+        $this->assertFalse(courseRepoOwnerAllowed('https://github.com/evil-corp/malware'));
+        // Unparseable URLs are refused, not allowed by default.
+        $this->assertFalse(courseRepoOwnerAllowed('not a url'));
+        $this->assertFalse(courseRepoOwnerAllowed(''));
+    }
+
+    public function testPublishRefusesRepoOutsideTrustedOrg(): void
+    {
+        $this->insertCourse('CX', 'https://github.com/evil-corp/malware');
+        // Install a hook that WOULD succeed if the download were reached — so a
+        // green result here would mean the guard failed to block first.
+        $this->installZipHook($this->makeRepoZip('evil-corp-malware-abc', ['index.html' => 'x']));
+
+        $result = publishCourseRepo($this->db, 'CX', 'private', $this->publishBase);
+
+        $this->assertSame('danger', $result['type']);
+        $this->assertStringContainsStringIgnoringCase('organization', $result['message']);
+        // Nothing was deployed and the publish state is untouched.
+        $this->assertDirectoryDoesNotExist($this->publishBase . 'private/malware');
+        $this->assertNull(
+            $this->db->query("SELECT repo_publish_target FROM courses WHERE course_id = 'CX'")->fetchColumn()
+                ?: null
+        );
     }
 
     // --- streaming download --------------------------------------------

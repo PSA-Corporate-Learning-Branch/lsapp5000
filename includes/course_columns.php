@@ -15,6 +15,10 @@
  * deliberately absent from this registry.
  */
 
+// isSafeExternalUrl() — gates the github column's href so a stored javascript:
+// URL is never emitted as a link. Pure function; keeps this file standalone-testable.
+require_once __DIR__ . '/helpers.php';
+
 /**
  * Canonical registry of togglable columns, in display order.
  *
@@ -321,7 +325,7 @@ function renderCourseCell(string $key, array $course, array $context = []): stri
 
         case 'github':
             $repo = (string)($course['repository_url'] ?? '');
-            if ($repo === '') {
+            if ($repo === '' || !isSafeExternalUrl($repo)) {
                 return '<td></td>';
             }
             return '<td><a href="' . htmlspecialchars($repo) . '" target="_blank" rel="noopener" class="text-decoration-none">'
