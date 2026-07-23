@@ -13,6 +13,24 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **ELM sync no longer removes manually managed courses from the LearningHUB.**
+  A PSA Learning System course that is published with `hub_include_sync = 0`
+  (manually managed — e.g. Annual Review, which Stage 1 always drops because
+  ELM's keywords export carries no learning-partner keyword for it) is now
+  skipped by the removal sweep and logged as "Manually managed (left on Hub)",
+  matching the legacy sync's behaviour. A feed match no longer flips such a
+  course back under sync management either, so its hand-entered registration
+  link survives. The "Include in HUB" checkbox on the course edit form is now
+  enabled for manually managed PSALS courses so admins can publish/unpublish
+  them without the sync fighting back.
+- **Sync page no longer reports success when a stage failed.** The
+  Upload &amp; Process flow checked the workflow output for a "✗" character
+  that no stage ever emits, so failures (including a silent Stage 3 feed
+  publish failure) always flashed "completed successfully". It now detects
+  the stages' actual "Error:" markers, and the full stage output survives
+  the redirect so what happened — including the publish result — is visible.
+
 ### Removed
 - **Test-site data-reset banner.** (#290) The site-wide "Test site — last
   reset …" notice shown during the pre-launch testing period is gone, along

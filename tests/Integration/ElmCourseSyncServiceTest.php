@@ -240,4 +240,82 @@ class ElmCourseSyncServiceTest extends TestCase
         $this->assertSame($before, $this->countPsals(), 'a row with no item_code and no elm id cannot create a blank-keyed course');
         $this->assertSame(0, $result['stats']['new']);
     }
+
+    // ── manually managed courses (hub_published=1, hub_include_sync=0) ───────
+    // Legacy parity: the old sync skipped HubIncludeSync='no' courses in its
+    // removal sweep ("Skipped setting HUBInclude to No"), so admins could keep
+    // a PSALS course on the HUB that the processed feed never contains (e.g.
+    // Annual Review, dropped by Stage 1 for having no partner keyword).
+
+    public function testSweepSkipsManuallyManagedCourse(): void
+    {
+        $this->seedCourse([
+            'course_id' => 'C-MANUAL', 'item_code' => 'ITEM-956', 'elm_course_id' => '18239',
+            'hub_published' => 1, 'hub_include_sync' => 0,
+        ]);
+
+        // Feed does not contain the course.
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-OTHER', 'Course ID' => '999', 'Course Name' => 'Unrelated'])]);
+
+        $c = $this->fetchCourse('C-MANUAL');
+        $this->assertSame(1, (int) $c['hub_published'], 'manually managed course must stay on the hub');
+        $this->assertSame(0, (int) $c['hub_include_sync'], 'manual flag preserved');
+        $this->assertSame(0, $result['stats']['removed_from_hub']);
+        $this->assertSame(1, $result['stats']['skipped_manual']);
+        $types = array_column($result['events'], 'type');
+        $this->assertContains('skipped_manual', $types, 'the skip is surfaced in the run log');
+    }
+
+    public function testManualSkipTakesPrecedenceOverPersistence(): void
+    {
+        // Legacy checked HubIncludeSync='no' before HubIncludePersist: a manual
+        // course is skipped outright, its persist state untouched.
+        $this->seedCourse([
+            'course_id' => 'C-MANPERSIST', 'item_code' => 'ITEM-605', 'elm_course_id' => '17893',
+            'hub_published' => 1, 'hub_include_sync' => 0,
+            'hub_persistent' => 1, 'hub_persist_state' => 'active',
+        ]);
+
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-OTHER', 'Course ID' => '999', 'Course Name' => 'Unrelated'])]);
+
+        $c = $this->fetchCourse('C-MANPERSIST');
+        $this->assertSame(1, (int) $c['hub_published']);
+        $this->assertSame('active', $c['hub_persist_state'], 'persist state untouched — manual skip wins');
+        $this->assertSame(0, $result['stats']['persisted_inactive']);
+        $this->assertSame(1, $result['stats']['skipped_manual']);
+    }
+
+    public function testMatchedManualCourseKeepsManualFlag(): void
+    {
+        // If a manually managed course ever reappears in the processed feed,
+        // the match must not flip it back to sync management (that would
+        // clobber its hand-entered registration URL on the feed).
+        $this->seedCourse([
+            'course_id' => 'C-MANUAL', 'item_code' => 'ITEM-956', 'elm_course_id' => '18239',
+            'hub_published' => 1, 'hub_include_sync' => 0,
+        ]);
+
+        $this->runSync([$this->feedRow(['Course Code' => 'ITEM-956', 'Course ID' => '18239', 'Course Name' => 'Annual Review'])]);
+
+        $c = $this->fetchCourse('C-MANUAL');
+        $this->assertSame(1, (int) $c['hub_published']);
+        $this->assertSame(0, (int) $c['hub_include_sync'], 'manual flag survives a feed match');
+    }
+
+    public function testSweptCourseReturningToFeedIsRepublishedUnderSyncManagement(): void
+    {
+        // A previously swept course (both flags zeroed) that returns to the
+        // feed goes back to full sync management — the manual-flag preservation
+        // must not leak 0 into this path.
+        $this->seedCourse([
+            'course_id' => 'C-SWEPT', 'item_code' => 'ITEM-A', 'elm_course_id' => '111',
+            'hub_published' => 0, 'hub_include_sync' => 0,
+        ]);
+
+        $this->runSync([$this->feedRow(['Course Code' => 'ITEM-A', 'Course ID' => '111', 'Course Name' => 'Back Again'])]);
+
+        $c = $this->fetchCourse('C-SWEPT');
+        $this->assertSame(1, (int) $c['hub_published'], 'republished');
+        $this->assertSame(1, (int) $c['hub_include_sync'], 'back under sync management');
+    }
 }

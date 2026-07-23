@@ -26,7 +26,7 @@ require_once __DIR__ . '/partner_resolver.php';
  * @param list<array<string, string>> $feedRows  intermediate-CSV rows (header => cell)
  * @param array{sync_id?: int|string|null, actor?: string, now?: string} $opts
  * @return array{
- *   stats: array{new:int, updated:int, reactivated:int, unchanged:int, removed_from_hub:int, persisted_inactive:int, skipped_duplicate:int, ambiguous:int},
+ *   stats: array{new:int, updated:int, reactivated:int, unchanged:int, removed_from_hub:int, persisted_inactive:int, skipped_manual:int, skipped_duplicate:int, ambiguous:int},
  *   events: list<array<string, mixed>>,
  *   collisions: list<array<string, mixed>>,
  *   conflicts: list<array<string, mixed>>
@@ -71,7 +71,7 @@ function runCourseSync(PDO $db, array $feedRows, array $opts = []): array
 
     $stats = [
         'new' => 0, 'updated' => 0, 'reactivated' => 0, 'unchanged' => 0,
-        'removed_from_hub' => 0, 'persisted_inactive' => 0,
+        'removed_from_hub' => 0, 'persisted_inactive' => 0, 'skipped_manual' => 0,
         'skipped_duplicate' => 0, 'ambiguous' => 0,
     ];
     $events = [];
@@ -242,6 +242,15 @@ function applyMatchedCourse(
 
     $wasInactive = $existing['status'] === 'Inactive';
 
+    // A published course with hub_include_sync=0 is manually managed: the admin
+    // owns its hub presence and its hand-entered registration URL. A feed match
+    // must not pull it back under sync management (legacy never wrote
+    // HubIncludeSync on match). Everything else — including previously swept
+    // courses, which sit at 0/0 — returns to the sync-managed 1/1 state.
+    $manuallyManaged = (int) ($existing['hub_published'] ?? 0) === 1
+        && (int) ($existing['hub_include_sync'] ?? 0) === 0;
+    $newIncludeSync = $manuallyManaged ? 0 : 1;
+
     // Identity reconciliation.
     $identity = reconcileCourseIdentity($existing, (string) ($row['Course Code'] ?? ''), (string) ($row['Course ID'] ?? ''));
 
@@ -254,6 +263,7 @@ function applyMatchedCourse(
         ['audience_id', $existing['audience_id'], $newAudienceId],
         ['learninghub_partner_id', $existing['learninghub_partner_id'], $newPartner],
         ['hub_published', (int) ($existing['hub_published'] ?? 0), 1],
+        ['hub_include_sync', (int) ($existing['hub_include_sync'] ?? 0), $newIncludeSync],
     ];
 
     $hasFieldChanges = false;
@@ -280,7 +290,7 @@ function applyMatchedCourse(
         'hub_published = 1',
         'course_name_slug = :slug',
         "status = 'Active'",
-        'hub_include_sync = 1',
+        'hub_include_sync = :include_sync',
     ];
     $params = [
         ':course_id'          => $courseId,
@@ -293,6 +303,7 @@ function applyMatchedCourse(
         ':partner'            => $newPartner,
         ':modified'           => $now,
         ':slug'               => $slug,
+        ':include_sync'       => $newIncludeSync,
     ];
 
     if ($identity['elm_course_id']['action'] !== 'keep') {
@@ -446,6 +457,22 @@ function sweepMissingCourse(PDO $db, array $existing, int|string|null $syncId, s
 {
     $courseId = (string) $existing['course_id'];
     $elmId = (string) ($existing['elm_course_id'] ?? '');
+
+    // Manually managed course: published on the hub with hub_include_sync=0.
+    // The admin owns its presence — the sweep never touches it. This is the
+    // legacy exemption (elm-course-sync skipped HubIncludeSync='no' courses),
+    // checked before persistence, as legacy did: a manual course is skipped
+    // outright, its persist state untouched. Needed for courses the ELM feed
+    // can never carry through Stage 1 (e.g. no partner keyword) that must
+    // stay on the hub anyway.
+    if ((int) ($existing['hub_published'] ?? 0) === 1 && (int) ($existing['hub_include_sync'] ?? 0) === 0) {
+        $stats['skipped_manual']++;
+        if ($syncId !== null) {
+            logCourseChange($db, $syncId, $courseId, $elmId, (string) $existing['course_name'], 'skipped_manual', null, null, null, 'Course not in PSA Learning System feed but manually managed — left on the hub');
+        }
+        $events[] = ['type' => 'skipped_manual', 'course_id' => $courseId, 'course_name' => $existing['course_name']];
+        return;
+    }
 
     if ((int) ($existing['hub_persistent'] ?? 0) === 1) {
         $oldState = (string) ($existing['hub_persist_state'] ?? '');
