@@ -575,7 +575,7 @@ include 'includes/header.php';
                     <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
                     <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['requested_by_idir'] ?? '') ?></div>
 
-                    <?php if (isSuperUser()) : ?>
+                    <?php if (isAdmin()) : ?>
                     <div class="d-flex gap-1">
                         <details class="flex-fill">
                             <summary class="btn btn-sm btn-outline-success py-0 w-100">Complete</summary>
