@@ -500,6 +500,7 @@ include __DIR__ . '/../includes/header.php';
                                         <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener noreferrer">
                                             <?= htmlspecialchars($link['description'] ?: $link['url']) ?>
                                         </a>
+                                        <div class="text-body-secondary"><small><?= htmlspecialchars($link['url']) ?></small></div>
                                     <?php else : ?>
                                         <span class="text-body-secondary"><?= htmlspecialchars($link['description'] ?: 'Invalid link removed') ?></span>
                                     <?php endif; ?>
