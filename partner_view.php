@@ -91,42 +91,44 @@ include 'includes/header.php';
 
                 <!-- Actions (hoisted to top-of-sidebar — #60) -->
                 <div data-pf-anchor="partner-actions">
-                <a href="https://learningcentre.gww.gov.bc.ca/learninghub/corporate-learning-partners/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> LearningHUB Partners
-                </a>
-                <?php if ($partner['link']) : ?>
-                    <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm w-100 mb-2">
-                        <i class="bi bi-box-arrow-up-right me-1"></i> Partner Website
+                    <?php if ($partner['status'] === 'active' && !empty($partner['slug'])) : ?>
+                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/learning_partner/<?= urlencode($partner['slug']) ?>/" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100 mb-2">
+                            <i class="bi bi-box-arrow-up-right me-1"></i> View on Hub
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($partner['link']) : ?>
+                        <a href="<?= htmlspecialchars($partner['link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm w-100 mb-2">
+                            <i class="bi bi-box-arrow-up-right me-1"></i> Partner Website
+                        </a>
+                    <?php endif; ?>
+                    <?php if (isAdmin()) : ?>
+                        <a href="<?= $base ?>/partners/?edit=<?= (int)$partner_id ?>" class="btn btn-outline-secondary btn-sm w-100 mb-2">
+                            <i class="bi bi-pencil me-1"></i> Edit Partner
+                        </a>
+                    <?php endif; ?>
+                    <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-arrow-left me-1"></i> All Partners
                     </a>
-                <?php endif; ?>
-                <?php if (isAdmin()) : ?>
-                <a href="<?= $base ?>/partners/?edit=<?= (int)$partner_id ?>" class="btn btn-outline-secondary btn-sm w-100 mb-2">
-                    <i class="bi bi-pencil me-1"></i> Edit Partner
-                </a>
-                <?php endif; ?>
-                <a href="<?= $base ?>/partners/" class="btn btn-outline-secondary btn-sm w-100">
-                    <i class="bi bi-arrow-left me-1"></i> All Partners
-                </a>
                 </div><!-- /[data-pf-anchor="partner-actions"] -->
 
                 <hr>
 
                 <!-- Stats -->
                 <ul class="list-group list-group-flush mb-3" data-pf-anchor="partner-stats">
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Active Courses <span class="badge bg-success rounded-pill"><?= count($activeCourses) ?></span>
                     </li>
                     <?php if (count($draftCourses) > 0) : ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Drafts / Pending <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill"><?= count($draftCourses) ?></span>
                     </li>
                     <?php endif; ?>
                     <?php if (count($inactiveCourses) > 0) : ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Inactive <span class="badge bg-secondary rounded-pill"><?= count($inactiveCourses) ?></span>
                     </li>
                     <?php endif; ?>
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2">
                         Total <span class="badge bg-primary rounded-pill"><?= count($allCourses) ?></span>
                     </li>
                 </ul>
@@ -149,43 +151,74 @@ include 'includes/header.php';
                 <?php if (!empty($contacts)) : ?>
                 <hr>
                 <div data-pf-anchor="partner-contacts">
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
-                    <?php foreach ($contacts as $contact) :
-                        $contactName = $contact['name'];
-                        $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
-                        $hasPersonLink = !empty($contact['people_idir']);
-                        $contactIdir = $contact['idir'] ?? '';
-                        ?>
-                    <div class="mb-2 p-2 bg-body-secondary rounded">
-                        <div class="d-flex align-items-center gap-2">
-                            <?php if ($hasPersonLink) : ?>
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
+                    <div class="list-group list-group-flush d-flex mt-2">
+                        <?php $contactClass = 'list-group-item d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1 align-items-center gap-2'; ?>
+                        <?php foreach ($contacts as $contact) :
+                            $contactName = $contact['name'];
+                            $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
+                            $hasPersonEmail = !empty($contact['email']) && $contact['email'] !== 'unknown@gov.bc.ca';
+                            $contactEmail = $contact['email'] ?? '';
+                            $hasPersonLink = !empty($contact['people_idir']);
+                            $contactIdir = $contact['idir'] ?? '';
+                            ?>
+                            
+                            <?php if ($hasPersonEmail || $hasPersonLink) : ?>
+                                <button class="<?= $contactClass ?> list-group-item-action align-middle" 
+                                    type="button"
+                                    interestfor="<?= 'pop-' . $contact['id'] ?>"
+                                    popovertarget="<?= 'pop-' . $contact['id'] ?>">
+
                             <?php else : ?>
-                            <span class="flex-shrink-0">
+                                <span class="<?= $contactClass ?>">
                             <?php endif; ?>
-                                <?php if (!empty($contact['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder($contactName, 36) ?>
-                                <?php endif; ?>
-                            <?php if ($hasPersonLink) : ?>
-                            </a>
+                                    <span class="flex-shrink-0">
+                                        <?php if (!empty($contact['profile_image'])) : ?>
+                                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                                        <?php else : ?>
+                                            <?= profilePlaceholder($contactName, 36) ?>
+                                        <?php endif; ?>
+                                    </span>
+                                    <div class="flex-grow-1" style="min-width: 0;">
+                                        <div class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></div>
+                                        <?php if ($contactTitle) : ?>
+                                            <div class="text-dark-emphasis small text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($hasPersonEmail || $hasPersonLink) : ?>
+                                        <div class="ms-auto me-2">
+                                            <i class="bi bi-info-circle"></i>
+                                        </div>
+                                    <?php endif; ?>
+                            <?php if ($hasPersonEmail || $hasPersonLink) : ?>
+                                </button>
+
+                                <div popover id="<?= 'pop-' . $contact['id'] ?>" class="doc-help-pop" style="min-width: 250px;">
+                                    <div class="d-flex flex-column">
+                                        <span class="mx-auto"><?= profilePlaceholder($contactName, 50) ?></span>
+                                        <div class="fw-semibold d-block text-truncate mx-auto"><?= htmlspecialchars($contactName) ?></div>
+                                        <div class="text-dark-emphasis text-truncate mx-auto"><?= htmlspecialchars($contactTitle) ?></div>
+                                        <div class="list-group mt-2">
+                                            <?php if ($hasPersonLink) : ?>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" 
+                                                href="<?= $base ?>/person.php?id=<?= urlencode($contact['people_idir']) ?>"><i class="bi bi-person-vcard pe-2"></i>View Profile</a>
+                                            <?php endif; ?>    
+                                            <?php if ($hasPersonEmail) : ?>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" 
+                                                href="<?= 'mailto:' . htmlspecialchars($contactEmail) ?>"><i class="bi bi-envelope pe-2"></i>Email</a>
+                                                <a class="list-group-item list-group-item-action text-primary-emphasis" 
+                                                href="https://teams.microsoft.com/l/chat/0/0?users=<?= urlencode($contactEmail) ?>"
+                                                target="_blank" rel="noopener"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
                             <?php else : ?>
-                            </span>
+                                </span>
                             <?php endif; ?>
-                            <div style="min-width: 0;">
-                                <?php if ($hasPersonLink) : ?>
-                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></a>
-                                <?php else : ?>
-                                    <span class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></span>
-                                <?php endif; ?>
-                                <?php if ($contactTitle) : ?>
-                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($contactTitle) ?></div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
+                            
+                        <?php endforeach; ?>
                     </div>
-                    <?php endforeach; ?>
                 </div><!-- /[data-pf-anchor="partner-contacts"] -->
                 <?php endif; ?>
             </div>
@@ -212,7 +245,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php if (!empty($draftCourses)) : ?>
-                <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card mb-4">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0">Drafts &amp; Pending</h2>
                         <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($draftCourses) ?></span>
@@ -236,7 +269,7 @@ include 'includes/header.php';
                                         }; ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
                                                 <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                         </td>
@@ -252,7 +285,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php if (empty($coursesByPlatform) && empty($draftCourses) && empty($inactiveCourses)) : ?>
-                <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card mb-4">
                     <div class="card-body">
                         <p class="text-body-secondary mb-0">No courses associated with this partner.</p>
                     </div>
@@ -260,14 +293,14 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php foreach ($coursesByPlatform as $platform => $courses) : ?>
-                <div class="card bg-body-tertiary-subtle mb-4">
+                <div class="card mb-4">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0"><?= htmlspecialchars($platform) ?></h2>
                         <span class="badge bg-secondary-subtle text-body-emphasis"><?= count($courses) ?></span>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0">
+                            <table class="table table-hover align-middle mb-0">
                                 <colgroup>
                                     <col>
                                     <col style="width: 180px;">
@@ -288,7 +321,7 @@ include 'includes/header.php';
                                         ?>
                                     <tr>
                                         <td>
-                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                            <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
                                                 <?= htmlspecialchars($course['course_name']) ?>
                                             </a>
                                             <?php if ($hubUrl) : ?>
@@ -313,10 +346,10 @@ include 'includes/header.php';
                 <?php if (!empty($inactiveCourses)) : ?>
                 <details>
                     <summary class="mb-3 text-body-secondary small"><?= count($inactiveCourses) ?> inactive course<?= count($inactiveCourses) !== 1 ? 's' : '' ?></summary>
-                    <div class="card bg-body-tertiary-subtle mb-4">
+                    <div class="card bg-secondary-subtle mb-4">
                         <div class="card-body p-0">
                             <div class="table-responsive">
-                                <table class="table table-hover mb-0">
+                                <table class="table table-hover align-middle mb-0">
                                     <thead class="table-dark-subtle">
                                         <tr>
                                             <th scope="col">Course</th>
@@ -327,7 +360,7 @@ include 'includes/header.php';
                                         <?php foreach ($inactiveCourses as $course) : ?>
                                         <tr>
                                             <td>
-                                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>" class="text-decoration-none">
+                                                <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>">
                                                     <?= htmlspecialchars($course['course_name']) ?>
                                                 </a>
                                             </td>

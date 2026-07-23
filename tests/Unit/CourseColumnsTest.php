@@ -248,6 +248,14 @@ class CourseColumnsTest extends TestCase
         $this->assertStringContainsString('https://github.com/org/repo', $html);
     }
 
+    public function testGithubCellRejectsUnsafeScheme(): void
+    {
+        // F-3: a javascript:/data: URL must never be emitted as an href.
+        $html = renderCourseCell('github', ['repository_url' => 'javascript:alert(document.cookie)']);
+        $this->assertStringNotContainsString('href', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+    }
+
     public function testModelCellUsesNameLookup(): void
     {
         $html = renderCourseCell('model', ['completion_model' => 'facilitated'], [

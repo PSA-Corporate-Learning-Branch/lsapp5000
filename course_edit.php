@@ -236,11 +236,16 @@ include 'includes/header.php';
                 <?php
                 $isElmCourse = $courseId && ($course['platform'] ?? '') === 'PSA Learning System' && !empty($course['elm_course_id']);
                 $elmLock = $isElmCourse ? ' disabled' : '';
-                // "Include in HUB" is decided by the ELM sync for *any* PSA Learning System
-                // course — whether or not it has synced yet / has an ELM Course ID — so the
-                // checkbox is shown but disabled for PSALS. Distinct from $isElmCourse, which
-                // also locks ELM-owned content fields and requires an actually-synced course.
-                $hubManagedBySync = ($course['platform'] ?? '') === 'PSA Learning System';
+                // "Include in HUB" is decided by the ELM sync for PSA Learning System
+                // courses that are under sync management (hub_include_sync = 1) — for
+                // those the checkbox is shown but disabled. A PSALS course with
+                // hub_include_sync = 0 is manually managed (the sweep leaves it alone,
+                // e.g. Annual Review, which Stage 1 always drops for having no partner
+                // keyword), so the admin must be able to publish/unpublish it here.
+                // Distinct from $isElmCourse, which also locks ELM-owned content fields
+                // and requires an actually-synced course.
+                $isPsalsCourse = ($course['platform'] ?? '') === 'PSA Learning System';
+                $hubManagedBySync = $isPsalsCourse && (int) ($course['hub_include_sync'] ?? 0) === 1;
                 ?>
 
                 <?php if ($isElmCourse) : ?>
@@ -439,6 +444,8 @@ include 'includes/header.php';
                 </div>
                 <?php if ($hubManagedBySync) : ?>
                     <div class="form-text small mb-3">Because this is a <strong>PSA Learning System</strong> course, whether it appears on the HUB is handled by the ELM sync &mdash; you can&rsquo;t set it here. The sync includes it while it&rsquo;s in the ELM feed and drops it when it leaves (unless <strong>Persist on HUB</strong> is set below).</div>
+                <?php elseif ($isPsalsCourse) : ?>
+                    <div class="form-text small mb-3">This <strong>PSA Learning System</strong> course is <strong>manually managed</strong> &mdash; the ELM sync doesn&rsquo;t control its HUB listing (it isn&rsquo;t carried through the processed ELM feed). Ticking <strong>Include in HUB</strong> publishes it with its Registration Link, and the sync will leave it there.</div>
                 <?php endif; ?>
                 <!-- URL Slug: auto-generated, not user-editable -->
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['course_name_slug'] ?? '') ?>" form="course-form">

@@ -148,6 +148,73 @@ class CourseRequestServiceTest extends TestCase
         $this->assertSame(1, (int) $link['created_by_id']);
     }
 
+    // --- URL scheme hardening (F-3: block javascript: URLs) -------------
+
+    public function testUnsafeRegistrationLinkCoercedToNull(): void
+    {
+        $result = saveCourseRequest(
+            $this->db,
+            $this->draft(['registration_link' => 'javascript:alert(document.cookie)']),
+            'TEST001'
+        );
+        $this->assertNull($this->courseRow($result['course_id'])['registration_link']);
+    }
+
+    public function testHttpsRegistrationLinkPreserved(): void
+    {
+        $result = saveCourseRequest(
+            $this->db,
+            $this->draft(['registration_link' => 'https://learning.gov.bc.ca/course/1']),
+            'TEST001'
+        );
+        $this->assertSame(
+            'https://learning.gov.bc.ca/course/1',
+            $this->courseRow($result['course_id'])['registration_link']
+        );
+    }
+
+    public function testUnsafeRepositoryUrlCoercedToNull(): void
+    {
+        $result = saveCourseRequest(
+            $this->db,
+            $this->draft(['repository_url' => 'javascript:alert(1)']),
+            'TEST001'
+        );
+        $this->assertNull($this->courseRow($result['course_id'])['repository_url']);
+    }
+
+    public function testUnsafeLinkUrlSkippedButSafeOnesKept(): void
+    {
+        $urlTypeId = (int) $this->db->query("SELECT id FROM link_types WHERE url_type = 'url' LIMIT 1")->fetchColumn();
+        $draft = $this->draft(['links' => [
+            ['url' => 'javascript:alert(1)', 'link_type_id' => $urlTypeId],
+            ['url' => 'https://example.com/ok', 'link_type_id' => $urlTypeId],
+        ]]);
+        $result = saveCourseRequest($this->db, $draft, 'TEST001');
+
+        $urls = $this->db->query(
+            "SELECT url FROM courses_links WHERE course_id = '{$result['course_id']}'"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame(['https://example.com/ok'], $urls);
+    }
+
+    public function testPathTypeLinkStillPreserved(): void
+    {
+        // Path-type links (UNC / drive paths) are validated by url_type, not the
+        // http(s) gate, so they must survive the hardening.
+        $pathTypeId = (int) $this->db->query("SELECT id FROM link_types WHERE url_type = 'path' LIMIT 1")->fetchColumn();
+        $draft = $this->draft(['links' => [
+            ['url' => '\\\\server\\share\\course', 'link_type_id' => $pathTypeId],
+        ]]);
+        $result = saveCourseRequest($this->db, $draft, 'TEST001');
+
+        $urls = $this->db->query(
+            "SELECT url FROM courses_links WHERE course_id = '{$result['course_id']}'"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(1, $urls);
+        $this->assertStringContainsString('server', $urls[0]);
+    }
+
     public function testRollsBackOnForeignKeyError(): void
     {
         // A non-existent partner id is truthy, so it survives the ?: coercion and

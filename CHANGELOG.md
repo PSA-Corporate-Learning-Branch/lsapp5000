@@ -13,6 +13,31 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **ELM sync no longer removes manually managed courses from the LearningHUB.**
+  A PSA Learning System course that is published with `hub_include_sync = 0`
+  (manually managed — e.g. Annual Review, which Stage 1 always drops because
+  ELM's keywords export carries no learning-partner keyword for it) is now
+  skipped by the removal sweep and logged as "Manually managed (left on Hub)",
+  matching the legacy sync's behaviour. A feed match no longer flips such a
+  course back under sync management either, so its hand-entered registration
+  link survives. The "Include in HUB" checkbox on the course edit form is now
+  enabled for manually managed PSALS courses so admins can publish/unpublish
+  them without the sync fighting back.
+- **Sync page no longer reports success when a stage failed.** The
+  Upload &amp; Process flow checked the workflow output for a "✗" character
+  that no stage ever emits, so failures (including a silent Stage 3 feed
+  publish failure) always flashed "completed successfully". It now detects
+  the stages' actual "Error:" markers, and the full stage output survives
+  the redirect so what happened — including the publish result — is visible.
+
+### Removed
+- **Test-site data-reset banner.** (#290) The site-wide "Test site — last
+  reset …" notice shown during the pre-launch testing period is gone, along
+  with its dismissal endpoint and the `last_legacy_reset_*` bookkeeping the
+  Live Legacy Import recorded for it. Successful imports are still written to
+  the audit log.
+
 ### Changed
 - **Edit buttons now live in one predictable place on every detail page.**
   (#60) The rule: pages with a left sidebar keep their Edit button in a
@@ -27,6 +52,18 @@ history and closed PRs.
   bottom to the top of the sidebar. Placement is now pinned by tests.
 
 ### Fixed
+- **Former course stewards and developers no longer show as active.** (#280)
+  The legacy CSV records a role change as a new row with a later date — it has
+  no "ended" column — but the importer brought every row in as currently
+  active, so 80 courses showed two or more "active" people in one role (e.g. a
+  steward who retired in June still listed alongside their successor). The
+  importer now closes each superseded row at its successor's date before
+  inserting, so only the most recent person per role is current — matching
+  what legacy displays. Computing this pre-insert also means a steward who
+  leaves and later returns imports correctly instead of tripping the
+  one-active-assignment constraint. Databases imported before the fix get the
+  same repair from `tools/migrate_courses_people_close_succession.php`
+  (already applied to dev); re-importing databases pick it up automatically.
 - **Change requests on a person's profile no longer show "Dec 31, 1969" as
   their created date.** (#50) The Requests tab was the one renderer passing the
   epoch-integer `date_created` through `strtotime()`, which fails on numeric

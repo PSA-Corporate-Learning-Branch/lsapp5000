@@ -21,12 +21,17 @@ if (!in_array($activeTab, ['courses', 'enrolment'], true)) {
     $activeTab = 'courses';
 }
 
-// Check for redirect parameters
+// Check for redirect parameters. The full stage output travels via flash so
+// a failure in any stage (including Stage 3 publish) is visible after the
+// redirect; the generic message is the fallback if the flash was consumed.
 if (isset($_GET['processed']) && $_GET['processed'] == '1') {
     $messageType = $_GET['result'] ?? 'success';
     $allowedTypes = ['success', 'danger', 'warning', 'info', 'primary', 'secondary'];
     $messageType = in_array($messageType, $allowedTypes, true) ? $messageType : 'info';
-    if ($messageType === 'success') {
+    $flash = getFlash();
+    if ($flash !== null) {
+        $message = $flash['message'];
+    } elseif ($messageType === 'success') {
         $message = "Synchronization completed successfully! Check the log files below for details.";
     } else {
         $message = "Synchronization completed with errors. Check the log files below for details.";
@@ -43,7 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uploadResult = handleCourseFileUpload();
         if (strpos($uploadResult, 'Error') === false) {
             $workflowResult = runCompleteWorkflow();
-            $result = strpos($workflowResult, '✗') === false ? 'success' : 'danger';
+            // Stage failures are reported as "Error: ..." by the run helpers —
+            // match on that (a '✗' check here used to mask every failure).
+            $result = strpos($workflowResult, 'Error') === false ? 'success' : 'danger';
+            setFlash($workflowResult, $result);
             header("Location: ?tab=courses&processed=1&result=" . urlencode($result));
             exit;
         } else {
@@ -70,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (strpos($uploadResult, 'Error') === false) {
             $syncResult = runEnrolmentSync();
             $result = strpos($syncResult, 'Error') === false ? 'success' : 'danger';
+            setFlash($syncResult, $result);
             header("Location: ?tab=enrolment&processed=1&result=" . urlencode($result));
             exit;
         } else {

@@ -120,9 +120,8 @@ $base = APP_BASE_PATH;
         <div class="container-fluid px-0 px-lg-3">
             <a href="<?= $base ?>/" class="wordmark navbar-brand order-lg-first mx-1 me-lg-3">
                 <!-- <span class="fw-bold">Kepler</span><span class="wordmark-lms">LMS</span> -->
-                <span class="fw-bold">LSApp</span><span class="wordmark-lms">5K</span>
+                <span class="fw-bold">LSApp</span> 🚀
             </a>
-
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
                     aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
@@ -271,5 +270,4 @@ $base = APP_BASE_PATH;
         });
     })();
     </script>
-    <?php /* TEST-SITE data-reset notice — TEMPORARY; remove before go-live (delete this line + includes/test_site_banner.php) */ include __DIR__ . '/test_site_banner.php'; ?>
     <main id="main-content" tabindex="-1">

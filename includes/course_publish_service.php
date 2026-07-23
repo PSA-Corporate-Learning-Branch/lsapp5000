@@ -51,6 +51,35 @@ function coursePublishRetryWrite(callable $fn, int $tries = 20, int $baseMs = 10
 }
 
 /**
+ * The GitHub owner (org/user) a course repo must belong to before its contents
+ * may be deployed to a web-served course-site directory.
+ *
+ * Publishing extracts arbitrary repo files — including executable `.php` — into
+ * a PHP-enabled host, so the repo's *code author* is a trust boundary: a repo
+ * controlled by anyone outside the org would be arbitrary code running under the
+ * app/site identity (RCE). Reuses the same `github_org` setting (and default) as
+ * getGitHubConfig() so the allowed owner tracks the configured org.
+ */
+function courseRepoTrustedOwner(): string
+{
+    return getAppSetting('github_org') ?: 'PSA-Corporate-Learning-Branch';
+}
+
+/**
+ * True only when the repository URL's owner is the trusted org (case-insensitive).
+ * The publish path calls this before downloading/extracting so course sites can
+ * only ever be built from repos the org controls.
+ */
+function courseRepoOwnerAllowed(string $repositoryUrl): bool
+{
+    $parsed = parseGitHubRepoUrl($repositoryUrl);
+    if ($parsed === null) {
+        return false;
+    }
+    return strcasecmp(trim($parsed['owner']), courseRepoTrustedOwner()) === 0;
+}
+
+/**
  * Derive the published folder name from a course's repository URL.
  * The repo name must be a single safe path segment.
  */
@@ -115,6 +144,18 @@ function publishCourseRepo(PDO $db, string $courseId, string $target, ?string $b
     $parsed = parseGitHubRepoUrl($repoUrl);
     if ($slug === null || $parsed === null) {
         return ['message' => 'Could not parse a GitHub repository from the URL.', 'type' => 'danger'];
+    }
+
+    // Only deploy repos owned by the trusted org. Extraction writes arbitrary
+    // repo files (including executable .php) into a web-served, PHP-enabled
+    // directory, so a repo from any other owner would be arbitrary-code
+    // deployment (RCE). Refuse before touching the network.
+    if (!courseRepoOwnerAllowed($repoUrl)) {
+        return [
+            'message' => 'Only repositories under the “' . courseRepoTrustedOwner()
+                . '” GitHub organization can be published as a course site.',
+            'type' => 'danger',
+        ];
     }
 
     $baseDir = coursePublishBaseDir($baseDirOverride);

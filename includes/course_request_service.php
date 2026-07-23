@@ -14,6 +14,8 @@
 require_once __DIR__ . '/people_picker_service.php';    // resolvePersonId()
 require_once __DIR__ . '/hosting_platform_service.php';  // setHostingPlatformsForCourse()
 require_once __DIR__ . '/course_technology_service.php'; // setCourseTechnologiesForCourse()
+require_once __DIR__ . '/validation.php';                // validateUrl()
+require_once __DIR__ . '/course_service.php';            // validateCourseLinkValue()
 
 /**
  * Persist a course request from a wizard draft, inside a single transaction.
@@ -87,10 +89,13 @@ function saveCourseRequest(PDO $db, array $draft, string $requesterIdir): array
             ':end_time' => $draft['end_time'] ?? null,
             ':course_notes' => $draft['notes'] ?? null,
             ':platform' => $platformName ?: null,
-            ':registration_link' => ($draft['registration_link'] ?? '') ?: null,
+            // validateUrl() = http(s) + host only, else null — a low-privilege
+            // requester must not be able to plant a javascript: URL that later
+            // renders into an href an admin reviewer clicks (stored XSS).
+            ':registration_link' => validateUrl((string)($draft['registration_link'] ?? '')),
             ':partner_id' => ($draft['partner_id'] ?? '') ?: null,
             ':effective_date' => ($draft['effective_date'] ?? '') ?: null,
-            ':repository_url' => ($draft['repository_url'] ?? '') ?: null,
+            ':repository_url' => validateUrl((string)($draft['repository_url'] ?? '')),
             ':content_folder' => ($draft['content_folder'] ?? '') ?: null,
             ':content_source' => ($draft['content_source'] ?? '') ?: 'learning',
             ':elm_course_id' => ($draft['elm_course_id'] ?? '') ?: null,
@@ -136,7 +141,18 @@ function saveCourseRequest(PDO $db, array $draft, string $requesterIdir): array
                 VALUES (?, ?, ?, ?)
             ");
             foreach ($draft['links'] as $lnk) {
-                $linkStmt->execute([$courseId, $lnk['url'], $lnk['link_type_id'] ?? null, $createdById]);
+                $linkTypeId = isset($lnk['link_type_id']) ? (int) $lnk['link_type_id'] : 0;
+                // Validate each URL against its link type (http(s) for url types,
+                // UNC/drive for path types) — the same gate the course editor
+                // uses. Drops unsafe schemes (javascript:, data:) rather than
+                // storing them to render later as an href.
+                $safeUrl = $linkTypeId > 0
+                    ? validateCourseLinkValue($db, $linkTypeId, (string)($lnk['url'] ?? ''))
+                    : null;
+                if ($safeUrl === null) {
+                    continue;
+                }
+                $linkStmt->execute([$courseId, $safeUrl, $linkTypeId, $createdById]);
             }
         }
 

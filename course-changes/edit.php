@@ -198,7 +198,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-3">
                                 <label class="form-label">Current Links</label>
                                 <?php foreach ($existingLinks as $index => $link) : ?>
-                                    <div class="input-group mb-2">
+                                    <div class="input-group link-group mb-2">
                                         <input type="url" class="form-control" name="hyperlinks[]" aria-label="Link URL"
                                                value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://example.com">
                                         <input type="text" class="form-control" name="descriptions[]" aria-label="Link description"
@@ -324,7 +324,13 @@ function addLink() {
 }
 
 function removeLink(button) {
-    button.closest('.link-group').remove();
+    // Current-links rows carry .link-group too (so this works on them, not just
+    // new rows); fall back to the input-group wrapper defensively. Removing the
+    // row means its URL isn't submitted, so the server reconciles it as removed.
+    const row = button.closest('.link-group') || button.closest('.input-group');
+    if (row) {
+        row.remove();
+    }
 }
 
 // Form validation

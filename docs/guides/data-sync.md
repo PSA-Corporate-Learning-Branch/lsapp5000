@@ -127,19 +127,20 @@ Admins can also edit `hub_published` directly via the course edit form, and part
 
 Only a valid ISO date (`YYYY-MM-DD`) in the future gates a course. Empty values, past dates, and legacy free-text (`DATE()` returns NULL) impose no gate — the WHERE clause is `(effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))`. The shared `pendingEffectiveDate()` helper (`includes/helpers.php`) is the single source of truth for "not yet effective" across activation, publishing, and the banner.
 
-### Registration URL behaviour: `HubIncludeSync`
+### Manually managed courses: `HubIncludeSync`
 
-`HubIncludeSync` controls how the **registration URL** is built for a feed item. It does **not** control whether the course appears.
+`HubIncludeSync` marks whether a PSA Learning System course's HUB listing is governed by the sync (`1`) or by an admin (`0`). It affects two things:
 
-For PSA Learning System courses, the publisher constructs an ELM deep-link from `ELMCourseID`. For other platforms, it uses `RegistrationLink`. The `HubIncludeSync` flag overrides the PSA Learning System default: when set to `'No'`, the publisher falls back to `RegistrationLink` even though the platform is PSA Learning System.
+1. **The removal sweep.** A course with `hub_published = 1` and `HubIncludeSync = 0` is **manually managed**: Stage 2's sweep leaves it alone even when the processed feed doesn't contain it (logged as "Manually managed (left on Hub)"), and a feed match won't flip it back under sync management. This mirrors the legacy sync, which skipped `HubIncludeSync='no'` courses in its sweep. It exists for courses the processed feed can never carry — for example **Annual Review**, which Stage 1 always drops because ELM's keywords export has no learning-partner keyword (Type ID 1039) for it — but which must stay on the HUB anyway. The "Include in HUB" checkbox on the course edit form is enabled for these courses (it is locked for sync-managed PSALS courses).
+2. **The registration URL.** For PSA Learning System courses the publisher normally constructs an ELM deep-link from `ELMCourseID`; when `HubIncludeSync = 0` it falls back to `RegistrationLink` — for manually managed courses the hand-entered link is authoritative. (Other platforms always use `RegistrationLink`.)
 
-The legitimate use case is a course that should appear on the HUB but where the ELM URL must be suppressed — for example, a supervisor-restricted course where exposing the public ELM URL is undesirable. Today the database has one such row: "Fierce Conversations (Restricted to Supervisors)". For everyday courses managed by Stage 2, `HubIncludeSync` is set to `'Yes'`/`'No'` in lockstep with `hub_published` and has no independent effect.
+Known manually managed rows: "Annual Review" (not carried through Stage 1) and "Fierce Conversations (Restricted to Supervisors)" (ELM URL suppressed; also persistent/retired). For everyday courses managed by Stage 2, `HubIncludeSync` stays `1` while published and is zeroed together with `hub_published` when the sweep removes the course.
 
 ### Persistence (the "keep this on the HUB after ELM drops it" escape hatch)
 
 A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by three columns:
 
-- **`hub_persistent`** — admin-set flag (the "Persist on HUB" checkbox on the course edit form). `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent, it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`.
+- **`hub_persistent`** — admin-set flag (the "Persist on HUB" checkbox on the course edit form). `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent (and not manually managed — see `HubIncludeSync` above, which is checked first), it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`. Note persistence only *shields* an already-published course — it never (re)publishes one: setting Persist on an unpublished course leaves it off the HUB.
 - **`hub_persist_state`** — `'active'` or `'inactive'` (the "Persist State" dropdown, labelled **Active** / **Retired** in the UI). Controls whether the HUB shows a working Launch button. Stage 2 flips it to `'inactive'` automatically when a persistent course drops out of ELM. Stage 3 emits it as `_persist_state` in the feed JSON, **only when `hub_persistent = 1`**.
 - **`hub_persist_message`** — admin-set text (the "Persist Message" field). Stage 3 emits it as `_persist_message`, **only when `hub_persistent = 1`**.
 
