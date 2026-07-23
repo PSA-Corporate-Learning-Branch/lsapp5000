@@ -168,6 +168,7 @@ try {
     fwrite($log, "  • Unchanged: {$stats['unchanged']}\n");
     fwrite($log, "  • Removed from Hub: {$stats['removed_from_hub']}\n");
     fwrite($log, "  • Persisted (inactive): {$stats['persisted_inactive']}\n");
+    fwrite($log, "  • Manually managed (left on Hub): {$stats['skipped_manual']}\n");
     fwrite($log, "  • Duplicates skipped: {$stats['skipped_duplicate']}\n");
     fwrite($log, "  • Ambiguous item codes skipped: {$stats['ambiguous']}\n");
 
@@ -262,7 +263,7 @@ function startSyncRun(PDO $db): string
 }
 
 /**
- * @param array{feed_processed?: int, db_checked?: int, new?: int, updated?: int, reactivated?: int, unchanged?: int, removed_from_hub?: int} $stats
+ * @param array{feed_processed?: int, db_checked?: int, new?: int, updated?: int, reactivated?: int, unchanged?: int, removed_from_hub?: int, skipped_manual?: int} $stats
  */
 function completeSyncRun(PDO $db, int|string $syncId, array $stats, ?string $logFile = null): void
 {
