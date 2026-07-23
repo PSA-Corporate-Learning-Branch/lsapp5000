@@ -216,6 +216,47 @@ class FeedPublishTest extends TestCase
         $this->assertEquals('https://example.com/register', buildFeedRegistrationUrl($course));
     }
 
+    public function testManuallyManagedElmCourseGetsItsRegistrationLink(): void
+    {
+        // hub_include_sync = 0 on a PSALS course means manually managed: the
+        // hand-entered Registration Link is authoritative (e.g. Annual Review
+        // links to ELM search results because org-specific variants exist, not
+        // to one canonical course). Legacy: HubIncludeSync='no' → RegistrationLink.
+        $course = [
+            'platform' => 'PSA Learning System',
+            'hub_include_sync' => 0,
+            'elm_course_id' => '18239',
+            'registration_link' => 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/GBCLMPRD/c/LM_OD_EMPLOYEE_FL.LM_FND_LRN_FL.GBL?Page=LM_FND_LRN_RSLT_FL&Action=U&SEARCH_TEXT=annual%20review',
+        ];
+
+        $url = buildFeedRegistrationUrl($course);
+        $this->assertStringContainsString('SEARCH_TEXT=annual%20review', $url);
+        $this->assertStringNotContainsString('LM_CI_ID=18239', $url, 'manual course must not get the constructed deep link');
+    }
+
+    public function testManualFlagWorksWithSqliteStringValues(): void
+    {
+        // PDO/SQLite returns integer columns as numeric strings — '0' must be
+        // treated as manual just like int 0 (the original bug compared against
+        // the legacy string 'no', which never matches, making every PSALS
+        // course get the constructed deep link).
+        $manual = [
+            'platform' => 'PSA Learning System',
+            'hub_include_sync' => '0',
+            'elm_course_id' => '17893',
+            'registration_link' => 'https://example.com/manual',
+        ];
+        $synced = [
+            'platform' => 'PSA Learning System',
+            'hub_include_sync' => '1',
+            'elm_course_id' => '17893',
+            'registration_link' => 'https://example.com/manual',
+        ];
+
+        $this->assertEquals('https://example.com/manual', buildFeedRegistrationUrl($manual));
+        $this->assertStringContainsString('LM_CI_ID=17893', buildFeedRegistrationUrl($synced));
+    }
+
     // --- Persistence flags ---
 
     public function testPersistentCourseFlags(): void

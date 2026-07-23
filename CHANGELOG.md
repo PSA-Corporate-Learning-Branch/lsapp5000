@@ -14,6 +14,14 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Fixed
+- **Feed emits the hand-entered Registration Link for manually managed
+  courses again.** (#303) The publisher's URL rule compared `hub_include_sync`
+  against the legacy string `'no'`, but the column is an integer `0/1` in the
+  new schema — so the check never matched and every PSA Learning System course
+  got a constructed ELM deep link. Manually managed courses (e.g. Annual
+  Review, which links to ELM search results because org-specific variants
+  exist rather than one canonical course) now publish their Registration Link,
+  matching the legacy feed's behaviour.
 - **ELM sync no longer removes manually managed courses from the LearningHUB.**
   A PSA Learning System course that is published with `hub_include_sync = 0`
   (manually managed — e.g. Annual Review, which Stage 1 always drops because
