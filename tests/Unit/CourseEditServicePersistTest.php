@@ -66,6 +66,23 @@ class CourseEditServicePersistTest extends TestCase
         $this->assertSame('active', $row['hub_persist_state']);
     }
 
+    public function testCreateRecordsRequestProvenanceFromActingIdir(): void
+    {
+        // #317: a newly created course is never provenance-less — the acting
+        // admin is recorded as requester and modifier.
+        $this->db->exec("INSERT INTO people (idir, first_name, last_name, role_level) VALUES ('creator1', 'Cree', 'Ator', 1)");
+        $personId = (int)$this->db->lastInsertId();
+
+        $id = saveCourse($this->db, $this->baseData(), null, 'creator1');
+
+        $stmt = $this->db->prepare("SELECT requested, requested_by_person_id, modified_by_person_id FROM courses WHERE course_id = ?");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotEmpty($row['requested']);
+        $this->assertSame($personId, (int)$row['requested_by_person_id']);
+        $this->assertSame($personId, (int)$row['modified_by_person_id']);
+    }
+
     public function testPersistRetiredIsSaved(): void
     {
         $id = saveCourse($this->db, $this->baseData([

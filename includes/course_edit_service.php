@@ -296,6 +296,9 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
     } else {
         $courseId = date('YmdHis') . rand(100, 999);
         $params[':course_id'] = $courseId;
+        // Request provenance on creation (#317): the acting admin is recorded
+        // as the requester so a new course is never provenance-less.
+        $params[':modified_by_idir'] = $modifiedBy;
 
         $stmt = $db->prepare("
             INSERT INTO courses (
@@ -306,7 +309,8 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 repository_url, repo_publish_target, legacy_content_folder, legacy_content_source,
                 hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                 learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
-                completion_model, requested, modified_at
+                completion_model, requested, modified_at,
+                requested_by_person_id, modified_by_person_id
             ) VALUES (
                 :course_id, :status, :effective_date, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,
@@ -315,7 +319,9 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 :repository_url, :repo_publish_target, :legacy_content_folder, :legacy_content_source,
                 :hub_expires_at, :open_access_optin, :course_name_slug, :chefs_form_id,
                 :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_state, :hub_persist_message,
-                :completion_model, datetime('now', 'localtime'), datetime('now', 'localtime')
+                :completion_model, datetime('now', 'localtime'), datetime('now', 'localtime'),
+                (SELECT id FROM people WHERE idir = :modified_by_idir COLLATE NOCASE),
+                (SELECT id FROM people WHERE idir = :modified_by_idir COLLATE NOCASE)
             )
         ");
         $stmt->execute($params);
