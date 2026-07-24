@@ -386,6 +386,67 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <!-- Content Index (#307, super-only while it beds in) -->
+            <?php if (isSuperUser()) :
+                require_once __DIR__ . '/../includes/content_index_service.php';
+                $ciStats = contentIndexStats($liDb, $source);
+                ?>
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Content Index</h2>
+                    <div class="d-flex gap-2">
+                        <a href="<?= $base ?>/content-inventory/search.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-search me-1" aria-hidden="true"></i> Search content
+                        </a>
+                        <a href="<?= $base ?>/content-inventory/links.php<?= $source !== '' ? '?source=' . urlencode($source) : '' ?>" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-link-45deg me-1" aria-hidden="true"></i> Link reports
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <?php if ($ciStats['indexed_files'] === 0) : ?>
+                        <p class="text-body-secondary mb-0">
+                            <i class="bi bi-hourglass me-1" aria-hidden="true"></i>
+                            No content indexed<?= $source !== '' ? ' for this source' : '' ?> yet — the
+                            <code>content_index</code> task fills the index after each completed scan.
+                        </p>
+                    <?php else : ?>
+                        <div class="row row-cols-2 row-cols-md-4 g-3 text-center">
+                            <div class="col">
+                                <div class="fs-4 fw-bold"><?= number_format($ciStats['indexed_files']) ?></div>
+                                <div class="small text-body-secondary">Files indexed &middot; <?= formatSizeHuman($ciStats['content_bytes']) ?></div>
+                            </div>
+                            <div class="col">
+                                <div class="fs-4 fw-bold"><?= number_format($ciStats['links']) ?></div>
+                                <div class="small text-body-secondary">Links extracted</div>
+                            </div>
+                            <div class="col">
+                                <div class="fs-4 fw-bold <?= $ciStats['broken'] > 0 ? 'text-danger-emphasis' : '' ?>"><?= number_format($ciStats['broken']) ?></div>
+                                <div class="small text-body-secondary">
+                                    <?php if ($ciStats['broken'] > 0) : ?>
+                                        <a href="<?= $base ?>/content-inventory/links.php?view=targets<?= $source !== '' ? '&amp;source=' . urlencode($source) : '' ?>">Broken links</a>
+                                    <?php else : ?>
+                                        Broken links
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="col">
+                                <div class="fs-4 fw-bold"><?= number_format($ciStats['external']) ?></div>
+                                <div class="small text-body-secondary">External links</div>
+                            </div>
+                        </div>
+                        <?php if ($ciStats['last_run'] !== null) : ?>
+                        <p class="small text-body-secondary text-center mb-0 mt-3">
+                            Last index run: <?= htmlspecialchars((string)$ciStats['last_run']['started_at']) ?>
+                            (<?= htmlspecialchars((string)$ciStats['last_run']['source']) ?>,
+                            <?= number_format((int)$ciStats['last_run']['worklist_remaining']) ?> remaining)
+                        </p>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <!-- Folder Breakdown -->
             <div class="card mt-4" id="folders">
                 <div class="card-header">
