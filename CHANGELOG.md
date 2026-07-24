@@ -14,6 +14,16 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Content search and link reports in the content inventory.** (#307 Phase 2,
+  super-only) New "Search Content" page — ranked full-text search with
+  highlighted snippets across everything the content index has stored, plus a
+  case-sensitive exact-match mode — and a "Link Reports" page: broken internal
+  links grouped by missing target (drillable to every occurrence), external
+  domains ranked by link count, and a URL lookup that resolves the pasted
+  address to an inventory file so every spelling of a link (relative,
+  root-relative, absolute, default-document) is found. The inventory dashboard
+  gains a Content Index summary card.
+
 - **Content index: full-text + link inventory for production content.** (#307)
   New content-inventory engine (`includes/content_index_service.php` +
   `tools/content-index.php`, scheduled task `content_index` every 10 minutes)

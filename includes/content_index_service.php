@@ -1390,3 +1390,372 @@ function contentIndexProbe(PDO $db, array $config): array
     }
     return ['ok' => true, 'path' => (string)$path, 'bytes' => strlen($data), 'ms' => round($ms, 1), 'error' => null];
 }
+
+// ---------------------------------------------------------------------------
+// Query layer (Phase 2 UI — content-inventory/search.php, links.php)
+// ---------------------------------------------------------------------------
+
+/**
+ * Turn a user-typed query into safe FTS5 MATCH syntax: each whitespace token
+ * becomes a quoted string (implicit AND), with a trailing * preserved as a
+ * prefix query. FTS5 operators (AND/OR/NOT/NEAR, parens, columns) are
+ * deliberately neutralized — a stray quote or paren from a user must never
+ * become a syntax error.
+ */
+function contentIndexFtsQuery(string $userQuery): string
+{
+    $tokens = preg_split('/\s+/', trim($userQuery)) ?: [];
+    $parts = [];
+    foreach ($tokens as $token) {
+        $prefix = str_ends_with($token, '*');
+        $token = trim($token, '*');
+        if ($token === '') {
+            continue;
+        }
+        $quoted = '"' . str_replace('"', '""', $token) . '"';
+        $parts[] = $prefix ? $quoted . '*' : $quoted;
+    }
+    return implode(' ', $parts);
+}
+
+/**
+ * Search indexed content. Two modes:
+ *   'fts'   — ranked FTS5 match over name + content, with highlighted snippets
+ *   'exact' — case-sensitive byte match (instr) over content and file name;
+ *             context windows are sliced in SQL, never whole documents
+ *
+ * @param array{query:string, mode?:string, source?:string, extension?:string, page?:int, per_page?:int} $opts
+ * @return array{total:int, rows:list<array<string,mixed>>, error:?string}
+ */
+function contentIndexSearch(PDO $db, array $opts): array
+{
+    $query = trim($opts['query']);
+    $mode = ($opts['mode'] ?? 'fts') === 'exact' ? 'exact' : 'fts';
+    $source = trim($opts['source'] ?? '');
+    $extension = strtolower(trim($opts['extension'] ?? ''));
+    $perPage = max(1, min(200, (int)($opts['per_page'] ?? 50)));
+    $offset = (max(1, (int)($opts['page'] ?? 1)) - 1) * $perPage;
+
+    $empty = ['total' => 0, 'rows' => [], 'error' => null];
+    if ($query === '') {
+        return $empty;
+    }
+
+    $filters = '';
+    $params = [];
+    if ($source !== '') {
+        $filters .= ' AND f.source = :source';
+        $params[':source'] = $source;
+    }
+    if ($extension !== '') {
+        $filters .= ' AND lower(f.extension) = :ext';
+        $params[':ext'] = str_starts_with($extension, '.') ? $extension : '.' . $extension;
+    }
+
+    try {
+        if ($mode === 'fts') {
+            $match = contentIndexFtsQuery($query);
+            if ($match === '') {
+                return $empty;
+            }
+            $params[':match'] = $match;
+            $from = 'FROM file_contents_fts
+                JOIN file_contents fc ON fc.id = file_contents_fts.rowid
+                JOIN files f ON f.id = fc.file_id
+                WHERE file_contents_fts MATCH :match' . $filters;
+            $countStmt = $db->prepare("SELECT COUNT(*) $from");
+            $countStmt->execute($params);
+            $total = (int)$countStmt->fetchColumn();
+
+            $stmt = $db->prepare(
+                "SELECT f.id, f.name, f.full_path, f.directory, f.extension, f.size_bytes, f.modified_at,
+                        f.source, f.root_folder, fc.encoding, fc.content_size, fc.indexed_at,
+                        snippet(file_contents_fts, 2, '[MARK]', '[/MARK]', ' … ', 14) AS context
+                 $from
+                 ORDER BY bm25(file_contents_fts)
+                 LIMIT $perPage OFFSET $offset"
+            );
+            $stmt->execute($params);
+        } else {
+            $params[':needle'] = $query;
+            $from = 'FROM file_contents fc
+                JOIN files f ON f.id = fc.file_id
+                WHERE (instr(fc.content, :needle) > 0 OR instr(f.name, :needle) > 0)' . $filters;
+            $countStmt = $db->prepare("SELECT COUNT(*) $from");
+            $countStmt->execute($params);
+            $total = (int)$countStmt->fetchColumn();
+
+            // Context sliced in SQL — pulling whole documents for a result
+            // page could be hundreds of MB.
+            $stmt = $db->prepare(
+                "SELECT f.id, f.name, f.full_path, f.directory, f.extension, f.size_bytes, f.modified_at,
+                        f.source, f.root_folder, fc.encoding, fc.content_size, fc.indexed_at,
+                        CASE WHEN instr(fc.content, :needle) > 0
+                             THEN substr(fc.content, max(1, instr(fc.content, :needle) - 80), 240)
+                             ELSE '' END AS context
+                 $from
+                 ORDER BY f.full_path
+                 LIMIT $perPage OFFSET $offset"
+            );
+            $stmt->execute($params);
+        }
+    } catch (Throwable $e) {
+        return ['total' => 0, 'rows' => [], 'error' => $e->getMessage()];
+    }
+
+    $rows = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $rows[] = $row;
+    }
+    return ['total' => $total, 'rows' => $rows, 'error' => null];
+}
+
+/**
+ * Headline numbers for the dashboard card and the links page.
+ *
+ * @return array{indexed_files:int, content_bytes:int, links:int, broken:int, external:int, last_run:array<string,mixed>|null}
+ */
+function contentIndexStats(PDO $db, string $source = ''): array
+{
+    $hasIndex = (bool)$db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='file_contents'")->fetchColumn();
+    if (!$hasIndex) {
+        return ['indexed_files' => 0, 'content_bytes' => 0, 'links' => 0, 'broken' => 0, 'external' => 0, 'last_run' => null];
+    }
+
+    $fileWhere = $source !== '' ? ' WHERE f.source = :source' : '';
+    $params = $source !== '' ? [':source' => $source] : [];
+
+    $fcStmt = $db->prepare(
+        "SELECT COUNT(*), COALESCE(SUM(fc.content_size), 0)
+         FROM file_contents fc JOIN files f ON f.id = fc.file_id" . $fileWhere
+    );
+    $fcStmt->execute($params);
+    [$indexedFiles, $contentBytes] = $fcStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
+
+    $linkStmt = $db->prepare(
+        "SELECT COUNT(*),
+                COALESCE(SUM(CASE WHEN l.is_broken = 1 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(l.is_external), 0)
+         FROM file_links l JOIN files f ON f.id = l.source_file_id" . $fileWhere
+    );
+    $linkStmt->execute($params);
+    [$links, $broken, $external] = $linkStmt->fetch(PDO::FETCH_NUM) ?: [0, 0, 0];
+
+    $runSql = 'SELECT * FROM content_index_runs' . ($source !== '' ? ' WHERE source = :source' : '') . ' ORDER BY id DESC LIMIT 1';
+    $runStmt = $db->prepare($runSql);
+    $runStmt->execute($params);
+    $lastRun = $runStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+    return [
+        'indexed_files' => (int)$indexedFiles,
+        'content_bytes' => (int)$contentBytes,
+        'links'         => (int)$links,
+        'broken'        => (int)$broken,
+        'external'      => (int)$external,
+        'last_run'      => $lastRun,
+    ];
+}
+
+/**
+ * Broken link targets, most-referenced first (the fix-first worklist).
+ *
+ * @return array{total:int, rows:list<array{normalized_target:string, occurrences:int, files:int}>}
+ */
+function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int $offset): array
+{
+    $where = 'WHERE l.is_broken = 1' . ($source !== '' ? ' AND f.source = :source' : '');
+    $params = $source !== '' ? [':source' => $source] : [];
+
+    $countStmt = $db->prepare(
+        "SELECT COUNT(DISTINCT l.normalized_target)
+         FROM file_links l JOIN files f ON f.id = l.source_file_id $where"
+    );
+    $countStmt->execute($params);
+    $total = (int)$countStmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        "SELECT l.normalized_target, COUNT(*) AS occurrences, COUNT(DISTINCT l.source_file_id) AS files
+         FROM file_links l JOIN files f ON f.id = l.source_file_id
+         $where
+         GROUP BY l.normalized_target
+         ORDER BY occurrences DESC, l.normalized_target
+         LIMIT " . max(1, $limit) . ' OFFSET ' . max(0, $offset)
+    );
+    $stmt->execute($params);
+
+    $rows = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $rows[] = [
+            'normalized_target' => (string)$row['normalized_target'],
+            'occurrences'       => (int)$row['occurrences'],
+            'files'             => (int)$row['files'],
+        ];
+    }
+    return ['total' => $total, 'rows' => $rows];
+}
+
+/**
+ * Flat broken-link occurrences (optionally drilled into one target).
+ *
+ * @param array{source?:string, target?:string, page?:int, per_page?:int} $opts
+ * @return array{total:int, rows:list<array<string,mixed>>}
+ */
+function contentIndexBrokenLinks(PDO $db, array $opts): array
+{
+    $source = trim($opts['source'] ?? '');
+    $target = trim($opts['target'] ?? '');
+    $perPage = max(1, min(200, (int)($opts['per_page'] ?? 50)));
+    $offset = (max(1, (int)($opts['page'] ?? 1)) - 1) * $perPage;
+
+    $where = 'WHERE l.is_broken = 1';
+    $params = [];
+    if ($source !== '') {
+        $where .= ' AND f.source = :source';
+        $params[':source'] = $source;
+    }
+    if ($target !== '') {
+        $where .= ' AND l.normalized_target = :target';
+        $params[':target'] = $target;
+    }
+
+    $countStmt = $db->prepare("SELECT COUNT(*) FROM file_links l JOIN files f ON f.id = l.source_file_id $where");
+    $countStmt->execute($params);
+    $total = (int)$countStmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        "SELECT l.raw_target, l.normalized_target, l.link_type, l.context, l.line_number, l.byte_offset,
+                f.id AS file_id, f.name, f.full_path, f.directory, f.source, f.root_folder
+         FROM file_links l JOIN files f ON f.id = l.source_file_id
+         $where
+         ORDER BY f.full_path, l.byte_offset
+         LIMIT $perPage OFFSET $offset"
+    );
+    $stmt->execute($params);
+
+    $rows = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $rows[] = $row;
+    }
+    return ['total' => $total, 'rows' => $rows];
+}
+
+/**
+ * External link targets aggregated by host (mailto:/tel: grouped by scheme),
+ * most-linked first. Distinct-target aggregation happens in SQL; host
+ * extraction on the (much smaller) distinct set happens here.
+ *
+ * @return list<array{host:string, links:int, targets:int}>
+ */
+function contentIndexExternalDomains(PDO $db, string $source = ''): array
+{
+    $where = 'WHERE l.is_external = 1' . ($source !== '' ? ' AND f.source = :source' : '');
+    $params = $source !== '' ? [':source' => $source] : [];
+
+    $stmt = $db->prepare(
+        "SELECT l.normalized_target, COUNT(*) AS n
+         FROM file_links l JOIN files f ON f.id = l.source_file_id
+         $where GROUP BY l.normalized_target"
+    );
+    $stmt->execute($params);
+
+    $domains = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $target = (string)$row['normalized_target'];
+        if (preg_match('#^(?:[a-z][a-z0-9+.-]*:)?//([^/?]+)#i', $target, $m)) {
+            $host = strtolower($m[1]);
+        } elseif (preg_match('#^([a-z][a-z0-9+.-]*):#i', $target, $m)) {
+            $host = strtolower($m[1]) . ':';
+        } else {
+            $host = '(other)';
+        }
+        $domains[$host] ??= ['host' => $host, 'links' => 0, 'targets' => 0];
+        $domains[$host]['links'] += (int)$row['n'];
+        $domains[$host]['targets']++;
+    }
+    usort($domains, static fn (array $a, array $b): int => $b['links'] <=> $a['links']);
+    return $domains;
+}
+
+/**
+ * "Who links to this URL?" — the cross-reference lookup.
+ *
+ * The pasted URL is resolved against the inventory first: when it maps to a
+ * known file, inbound links are found via target_file_id, which catches every
+ * spelling (relative, root-relative, absolute, default-document). Otherwise
+ * it is treated as an external target and matched on normalized_target.
+ *
+ * @param array<string,array{scan_root:string, base_url:string}> $sources
+ * @param array{page?:int, per_page?:int} $opts
+ * @return array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>}
+ */
+function contentIndexUrlLookup(PDO $db, string $url, array $sources, array $opts = []): array
+{
+    $perPage = max(1, min(200, (int)($opts['per_page'] ?? 50)));
+    $offset = (max(1, (int)($opts['page'] ?? 1)) - 1) * $perPage;
+
+    $norm = contentIndexNormalizeTarget($url);
+    if ($norm === '') {
+        return ['kind' => 'none', 'file' => null, 'total' => 0, 'rows' => []];
+    }
+
+    // Resolve to an inventory file if possible (per source; a synthetic
+    // root-level source file makes bare relative paths resolve too).
+    $targetFileId = null;
+    foreach ($sources as $key => $cfg) {
+        if ($cfg['scan_root'] === '' || $cfg['base_url'] === '') {
+            continue;
+        }
+        $pseudo = ['full_path' => rtrim($cfg['scan_root'], '/\\') . '/lookup.html', 'source' => (string)$key];
+        $resolved = contentIndexResolveTarget($db, $pseudo, $norm, [
+            'sources' => $sources, 'scan_root' => $cfg['scan_root'], 'base_url' => $cfg['base_url'],
+        ]);
+        if ($resolved['target_file_id'] !== null) {
+            $targetFileId = $resolved['target_file_id'];
+            break;
+        }
+    }
+
+    if ($targetFileId !== null) {
+        $fileStmt = $db->prepare('SELECT * FROM files WHERE id = ?');
+        $fileStmt->execute([$targetFileId]);
+        $file = $fileStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+        $countStmt = $db->prepare('SELECT COUNT(*) FROM file_links WHERE target_file_id = ?');
+        $countStmt->execute([$targetFileId]);
+        $total = (int)$countStmt->fetchColumn();
+
+        $stmt = $db->prepare(
+            "SELECT l.raw_target, l.normalized_target, l.link_type, l.context, l.line_number, l.byte_offset, l.is_broken,
+                    f.id AS file_id, f.name, f.full_path, f.directory, f.source, f.root_folder
+             FROM file_links l JOIN files f ON f.id = l.source_file_id
+             WHERE l.target_file_id = ?
+             ORDER BY f.full_path, l.byte_offset
+             LIMIT $perPage OFFSET $offset"
+        );
+        $stmt->execute([$targetFileId]);
+        $rows = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rows[] = $row;
+        }
+        return ['kind' => 'internal', 'file' => $file, 'total' => $total, 'rows' => $rows];
+    }
+
+    $countStmt = $db->prepare('SELECT COUNT(*) FROM file_links WHERE normalized_target = ?');
+    $countStmt->execute([$norm]);
+    $total = (int)$countStmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        "SELECT l.raw_target, l.normalized_target, l.link_type, l.context, l.line_number, l.byte_offset, l.is_broken,
+                f.id AS file_id, f.name, f.full_path, f.directory, f.source, f.root_folder
+         FROM file_links l JOIN files f ON f.id = l.source_file_id
+         WHERE l.normalized_target = ?
+         ORDER BY f.full_path, l.byte_offset
+         LIMIT $perPage OFFSET $offset"
+    );
+    $stmt->execute([$norm]);
+    $rows = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $rows[] = $row;
+    }
+    return ['kind' => 'external', 'file' => null, 'total' => $total, 'rows' => $rows];
+}

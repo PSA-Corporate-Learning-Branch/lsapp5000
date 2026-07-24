@@ -38,7 +38,7 @@ $sources = CONTENT_INVENTORY_SOURCES;
     // Only list pages can switch source in place; detail views (e.g. folder-detail's
     // 'folders') fall back to the dashboard — their path is source-specific and
     // '<activePage>.php' is not a real file for them.
-    $pageSlug = in_array($activePage, ['files', 'duplicates', 'queue', 'scan-changes'], true) ? ($activePage . '.php') : '';
+    $pageSlug = in_array($activePage, ['files', 'duplicates', 'queue', 'scan-changes', 'search', 'links'], true) ? ($activePage . '.php') : '';
     ?>
     <a href="<?= $base ?>/content-inventory/<?= $pageSlug ?>"
        class="list-group-item list-group-item-action <?= $source === '' ? 'active' : '' ?>">
@@ -67,6 +67,12 @@ $sources = CONTENT_INVENTORY_SOURCES;
         <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Scan Changes
     </a>
     <?php if (isSuperUser()) : ?>
+    <a href="<?= $base ?>/content-inventory/search.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'search' ? 'active' : '' ?>">
+        <i class="bi bi-search me-1" aria-hidden="true"></i> Search Content
+    </a>
+    <a href="<?= $base ?>/content-inventory/links.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'links' ? 'active' : '' ?>">
+        <i class="bi bi-link-45deg me-1" aria-hidden="true"></i> Link Reports
+    </a>
     <a href="<?= $base ?>/content-inventory/queue.php<?= $sourceQs ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center <?= $activePage === 'queue' ? 'active' : '' ?>">
         <span><i class="bi bi-inbox me-1" aria-hidden="true"></i> Deletion Queue</span>
         <?php if ($pendingQueueCount > 0) : ?>
