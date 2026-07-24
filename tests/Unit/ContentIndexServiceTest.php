@@ -390,6 +390,36 @@ class ContentIndexServiceTest extends TestCase
         }
     }
 
+    public function testMarkdownExtractionFindsLinksImagesReferencesAutolinks(): void
+    {
+        $md = "# Title\n\nSee [the guide](docs/guide.md) and ![logo](assets/logo.png \"Logo\").\n"
+            . "Bracketed: [odd](<my file.html>)\n"
+            . "[ref]: https://example.test/ref-target\n"
+            . "Auto: <https://example.test/auto>\n"
+            . "Inline HTML too: <a href=\"raw.html\">raw</a>\n";
+
+        $links = contentIndexExtractLinks($md, '.md');
+        $byTarget = $this->linksByTarget($links);
+
+        $expected = [
+            'docs/guide.md'                   => 'link',
+            'assets/logo.png'                 => 'image',
+            'my file.html'                    => 'link',
+            'https://example.test/ref-target' => 'reference',
+            'https://example.test/auto'       => 'autolink',
+            'raw.html'                        => 'href',
+        ];
+        foreach ($expected as $target => $type) {
+            $this->assertArrayHasKey($target, $byTarget, "'$target' must be extracted");
+            $this->assertSame($type, $byTarget[$target]['link_type'], "link_type for '$target'");
+            $this->assertSame(
+                $target,
+                substr($md, $byTarget[$target]['byte_offset'], strlen($target)),
+                "byte_offset for '$target' must locate the raw bytes"
+            );
+        }
+    }
+
     public function testPlainTextExtractionFindsBareUrls(): void
     {
         $txt = "See https://example.test/learning/guide.html for details.\nNothing else here.\n";

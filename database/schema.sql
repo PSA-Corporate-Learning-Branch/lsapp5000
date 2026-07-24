@@ -1409,7 +1409,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
     ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
     ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
-    ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22);
+    ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22),
+    ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23);
 
 -- Course "convert legacy content folder to GitHub repo" job queue.
 -- Each row is a one-off background job: the course page enqueues it (instant);
@@ -3363,6 +3364,113 @@ CREATE TABLE IF NOT EXISTS documentation_write_limits (
     bucket_hour TEXT NOT NULL,
     write_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (idir, bucket_hour)
+);
+
+-- =====================================================
+-- GITHUB REPO INDEX (#307 Phase 3 — Git-plane content + link index)
+-- Machine-written cache rebuilt from the GitHub API (like github_docs):
+-- no audit triggers. See includes/repo_index_service.php.
+-- =====================================================
+
+-- Org repo inventory — the universe the index worker crawls. The reindex
+-- cursor is EQUALITY of pushed_at against the copy stored at index time
+-- (indexed_pushed_at), never a clock comparison across timezones/formats.
+CREATE TABLE IF NOT EXISTS github_repos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    default_branch TEXT,
+    visibility TEXT,
+    archived INTEGER NOT NULL DEFAULT 0,
+    size_kb INTEGER NOT NULL DEFAULT 0,
+    pushed_at TEXT,
+    enumerated_at TEXT NOT NULL,
+    indexed_ref TEXT,
+    indexed_pushed_at TEXT,
+    indexed_at TEXT,
+    index_error TEXT,
+    exclude_from_index INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS repo_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id INTEGER NOT NULL REFERENCES github_repos(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    name TEXT NOT NULL,
+    extension TEXT,
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    content TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL DEFAULT '',
+    encoding TEXT,
+    indexed_at TEXT NOT NULL,
+    UNIQUE (repo_id, path)
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS repo_files_fts USING fts5(
+    repo_id UNINDEXED,
+    name,
+    content,
+    content='repo_files',
+    content_rowid='id',
+    tokenize='porter unicode61'
+);
+
+-- External-content FTS sync triggers in the courses_fts 'delete'-command
+-- form. UPDATE trigger fires only for name/content so bookkeeping updates
+-- cause no FTS churn.
+CREATE TRIGGER IF NOT EXISTS repo_files_fts_insert AFTER INSERT ON repo_files BEGIN
+    INSERT INTO repo_files_fts(rowid, repo_id, name, content)
+    VALUES (new.id, new.repo_id, new.name, new.content);
+END;
+CREATE TRIGGER IF NOT EXISTS repo_files_fts_update AFTER UPDATE OF name, content ON repo_files BEGIN
+    INSERT INTO repo_files_fts(repo_files_fts, rowid, repo_id, name, content)
+    VALUES ('delete', old.id, old.repo_id, old.name, old.content);
+    INSERT INTO repo_files_fts(rowid, repo_id, name, content)
+    VALUES (new.id, new.repo_id, new.name, new.content);
+END;
+CREATE TRIGGER IF NOT EXISTS repo_files_fts_delete AFTER DELETE ON repo_files BEGIN
+    INSERT INTO repo_files_fts(repo_files_fts, rowid, repo_id, name, content)
+    VALUES ('delete', old.id, old.repo_id, old.name, old.content);
+END;
+
+-- Per-occurrence link index: exact byte offsets into the file as stored in
+-- the repo, normalized targets shared with the filesystem plane's
+-- file_links.normalized_target (same normalization function).
+CREATE TABLE IF NOT EXISTS repo_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id INTEGER NOT NULL REFERENCES github_repos(id) ON DELETE CASCADE,
+    repo_file_id INTEGER NOT NULL REFERENCES repo_files(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    raw_target TEXT NOT NULL,
+    normalized_target TEXT NOT NULL,
+    link_type TEXT NOT NULL,
+    context TEXT,
+    is_external INTEGER NOT NULL DEFAULT 0,
+    is_broken INTEGER,
+    byte_offset INTEGER,
+    line_number INTEGER,
+    extracted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_repo_links_repo ON repo_links(repo_id);
+CREATE INDEX IF NOT EXISTS idx_repo_links_file ON repo_links(repo_file_id);
+CREATE INDEX IF NOT EXISTS idx_repo_links_normalized ON repo_links(normalized_target);
+CREATE INDEX IF NOT EXISTS idx_repo_links_broken ON repo_links(is_broken) WHERE is_broken = 1;
+CREATE INDEX IF NOT EXISTS idx_repo_links_external ON repo_links(is_external) WHERE is_external = 1;
+
+-- Index worker invocation history.
+CREATE TABLE IF NOT EXISTS repo_index_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_type TEXT NOT NULL DEFAULT 'incremental',
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    repos_enumerated INTEGER NOT NULL DEFAULT 0,
+    repos_indexed INTEGER NOT NULL DEFAULT 0,
+    repos_failed INTEGER NOT NULL DEFAULT 0,
+    files_indexed INTEGER NOT NULL DEFAULT 0,
+    links_extracted INTEGER NOT NULL DEFAULT 0,
+    worklist_remaining INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'running',
+    error_message TEXT
 );
 
 -- =====================================================
