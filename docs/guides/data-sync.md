@@ -162,6 +162,33 @@ Note that `hub_expires_at` is **not** persist-specific — see "Auto-drop date" 
 
 In practice the persist sub-feature is used by a tiny number of courses (currently two).
 
+## Where the feeds are published (production wiring)
+
+Stage 3 writes three files into **`PUBLISH_DIR`**:
+
+- `bcps-corporate-learning-courses.json` — the course catalog (JSON Feed 1.0)
+- `bcps-corporate-learning-partners.json` — active partners, admin contacts stripped
+- `bcps-development-partners.json` — development partners with contacts
+
+`PUBLISH_DIR` defaults to `storage/publish/` and can be overridden with a `define('PUBLISH_DIR', ...)` in `config.local.php`. Production uses the default.
+
+The public side serves that directory at **`https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/`** via an NTFS directory junction on the NonSSO host:
+
+```
+E:\WebSites\NonSSOLearning\learning-hub\publish  →  E:\WebSites\keplerlms-data\storage\publish
+```
+
+The NonSSO app pool only needs **read** access on the publish folder — the app never writes into the public webroot (that direct-write approach is what broke in the legacy app when app-pool identities changed). This mirrors how the iCal feed is served (`storage/ical-publish` behind its own junction).
+
+The public base URL lives in the **`FEED_PUBLIC_BASE`** constant (`includes/config.php`, overridable in `config.local.php`). It feeds the `feed_url` metadata inside the course feed and the "Published Feeds" links on the sync page — if the serving URL ever moves again, change it there.
+
+Two cautions:
+
+- **Never point the junction (or `PUBLISH_DIR`) at a folder that contains anything but the feeds.** `keplerlms-data\` itself holds `storage\` — the SQLite database, logs, and uploads — and junctioning the webroot there would make the database a downloadable URL.
+- **The feeds lived at `/learning-hub/*.json` (no `/publish/`) until 2026-07-23**, written by the legacy app. Anything still fetching the old path gets a frozen copy of legacy's final publish, not an error — consumers must use the `/publish/` URLs.
+
+The sync page's **Published Feeds** panel shows each feed's last-published time and size (read from `PUBLISH_DIR`) with a link to its live URL — the quickest way to confirm a publish actually landed.
+
 ## Enrolment Sync
 
 The enrolment sync updates class-level numbers from a separate ELM query.

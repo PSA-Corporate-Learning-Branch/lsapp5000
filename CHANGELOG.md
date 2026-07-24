@@ -13,6 +13,16 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Published Feeds panel on the sync page.** (#303) The Course Catalog Sync
+  tab now shows each of the three published JSON feeds with its last-published
+  time and size (read from the publish directory) and a link to its live URL
+  under `https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/`. The
+  public base URL is the new `FEED_PUBLIC_BASE` constant (also used for the
+  course feed's `feed_url` metadata), and the data-sync guide gained a
+  "Where the feeds are published" section documenting the production junction
+  wiring.
+
 ### Fixed
 - **Registration Link is editable on manually managed PSALS courses.** (#303)
   The course edit form locked the Registration Link field for every ELM

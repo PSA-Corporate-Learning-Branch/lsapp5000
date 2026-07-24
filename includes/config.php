@@ -296,6 +296,18 @@ if (!defined('PUBLISH_DIR')) {
 }
 
 /**
+ * FEED_PUBLIC_BASE: Public base URL where the published JSON feeds are served.
+ *
+ * In production the NonSSO host serves PUBLISH_DIR at this URL via a directory
+ * junction (E:\WebSites\NonSSOLearning\learning-hub\publish → PUBLISH_DIR).
+ * Used for the feed_url metadata inside the course feed and the "Published
+ * Feeds" links on the sync page. Must end with a slash.
+ */
+if (!defined('FEED_PUBLIC_BASE')) {
+    define('FEED_PUBLIC_BASE', 'https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/');
+}
+
+/**
  * COURSES_PUBLISH_DIR: Filesystem directory where course GitHub repo contents
  * are deployed by the course publish service.
  *
