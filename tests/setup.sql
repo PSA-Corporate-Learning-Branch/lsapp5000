@@ -944,6 +944,26 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active) VALUES
 ('content-scan-changes', 'content.scan_changes', 'Content Scan — Filesystem Changes', 'Summary of filesystem changes (added/updated/removed files) recorded by a completed content inventory scan. Sent to the File System Audits function group; dormant until a function group is wired and the template is set Active.', 'Content inventory: {{total_count}} filesystem change(s) — {{source_label}}', '<h2>Filesystem changes detected</h2><p>The {{run_date}} content scan of <strong>{{source_label}}</strong> recorded <strong>{{added_count}} added</strong>, <strong>{{updated_count}} updated</strong>, and <strong>{{removed_count}} removed</strong> file(s).</p>{{top_folders_html}}<p><a href="{{report_url}}">View the full change report</a></p>', 'Filesystem changes detected\n\nThe {{run_date}} content scan of {{source_label}} recorded {{added_count}} added, {{updated_count}} updated, and {{removed_count}} removed file(s).\n\n{{top_folders_text}}\nView the full change report: {{report_url}}', 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
 
+-- ELM course sync notifications (#317). Both seeded DORMANT (inactive, no
+-- function group wired) — tools/migrate_elm_sync_provenance.php resolves the
+-- function groups by name, wires recipient_function_id, and activates them.
+-- The run summary is deliberately NOT digest-eligible: it is a heartbeat
+-- whose absence signals the sync stopped running.
+INSERT OR IGNORE INTO email_templates
+    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active, allow_daily_digest) VALUES
+('elm-sync-new-course', 'course.sync.new_course', 'ELM Course Sync — New Course Added',
+ 'Notifies the New Partner ELM Course Monitor function group whenever the ELM sync creates a brand-new catalog course (a partner submission arriving via the PSA Learning System feed) — new courses must never be silent additions.',
+ 'New ELM course in the catalog: {{course_name}} ({{item_code}})',
+ '<h2>New course from the PSA Learning System feed</h2><p>The ELM course sync created a new course in the catalog:</p><p><strong>{{course_name}}</strong><br>Item Code: {{item_code}}<br>Partner: {{partner_name}}</p><p><a href="{{course_url}}">Open the course in LSApp</a></p><p>Sync run: {{sync_time}}</p>',
+ 'New course from the PSA Learning System feed\n\nCourse: {{course_name}}\nItem Code: {{item_code}}\nPartner: {{partner_name}}\n\nOpen the course: {{course_url}}\n\nSync run: {{sync_time}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0, 1),
+('elm-sync-run-summary', 'course.sync.run_completed', 'ELM Course Sync — Run Summary (Heartbeat)',
+ 'Run summary sent to the Telemetry Monitoring function group on EVERY ELM course sync run — its absence is the signal that the sync is not running.',
+ 'ELM course sync ran {{run_date}}: {{new_count}} new / {{updated_count}} updated / {{swept_count}} swept',
+ '<h2>ELM course sync completed</h2><p>Run at <strong>{{sync_time}}</strong> — {{feed_count}} course(s) in the feed.</p><ul><li><strong>{{new_count}}</strong> new</li><li><strong>{{updated_count}}</strong> updated</li><li><strong>{{unchanged_count}}</strong> unchanged</li><li><strong>{{swept_count}}</strong> removed/persisted from the hub</li></ul><p><a href="{{history_url}}">View sync history</a></p>',
+ 'ELM course sync completed\n\nRun at {{sync_time}} — {{feed_count}} course(s) in the feed.\n\nNew: {{new_count}}\nUpdated: {{updated_count}}\nUnchanged: {{unchanged_count}}\nRemoved/persisted: {{swept_count}}\n\nSync history: {{history_url}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0, 0);
+
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',

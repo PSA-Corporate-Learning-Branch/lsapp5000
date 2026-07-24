@@ -318,4 +318,86 @@ class ElmCourseSyncServiceTest extends TestCase
         $this->assertSame(1, (int) $c['hub_published'], 'republished');
         $this->assertSame(1, (int) $c['hub_include_sync'], 'back under sync management');
     }
+
+    // ── Provenance + notifications (#317) ─────────────────────────────
+
+    public function testNewCourseCarriesRequestProvenanceFromSyncBot(): void
+    {
+        $this->assertFalse(
+            (bool) $this->db->query("SELECT id FROM people WHERE idir = 'syncbot'")->fetchColumn(),
+            'precondition: no syncbot in the test DB'
+        );
+
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-NEW', 'Course ID' => '901', 'Course Name' => 'Brand New Course'])]);
+        $this->assertSame(1, $result['stats']['new']);
+
+        $bot = $this->db->query("SELECT id, first_name, last_name FROM people WHERE idir = 'syncbot'")->fetch();
+        $this->assertNotFalse($bot, 'syncbot person is self-created');
+        $this->assertSame('Sync', $bot['first_name']);
+        $this->assertSame('Bot', $bot['last_name']);
+
+        $course = $this->db->query("SELECT requested, requested_by_person_id FROM courses WHERE item_code = 'ITEM-NEW'")->fetch();
+        $this->assertNotEmpty($course['requested'], 'requested timestamp is set');
+        $this->assertSame((int) $bot['id'], (int) $course['requested_by_person_id'], 'requested_by is the sync bot');
+    }
+
+    public function testSyncBotBlankNamesAreBackfilled(): void
+    {
+        $this->db->exec("INSERT INTO people (idir, first_name, last_name, role_level) VALUES ('syncbot', '', '', 0)");
+        $existingId = (int) $this->db->lastInsertId();
+
+        $this->assertSame($existingId, resolveSyncBotPersonId($this->db), 'existing row is reused, never duplicated');
+        $bot = $this->db->query("SELECT first_name, last_name FROM people WHERE id = $existingId")->fetch();
+        $this->assertSame('Sync', $bot['first_name']);
+        $this->assertSame('Bot', $bot['last_name']);
+    }
+
+    public function testRunQueuesNewCourseEmailAndHeartbeat(): void
+    {
+        // Wire both dormant templates to a function group with one member.
+        $this->db->exec("INSERT INTO people (idir, first_name, last_name, email, role_level) VALUES ('monitor1', 'Mon', 'Itor', 'monitor@gov.bc.ca', 0)");
+        $personId = (int) $this->db->lastInsertId();
+        $this->db->exec("INSERT INTO functions (category, name, description) VALUES ('Technology Support', 'Test Monitors', '')");
+        $functionId = (int) $this->db->lastInsertId();
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES ($functionId, $personId)");
+        $this->db->exec("UPDATE email_templates SET recipient_function_id = $functionId, is_active = 1
+                         WHERE slug IN ('elm-sync-new-course', 'elm-sync-run-summary')");
+
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-N1', 'Course ID' => '902', 'Course Name' => 'Notify Me'])]);
+
+        $this->assertSame(1, $result['notifications']['new_course'], 'one new-course email queued');
+        $this->assertSame(1, $result['notifications']['heartbeat'], 'heartbeat queued');
+
+        $subjects = $this->db->query("SELECT subject FROM email_queue ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(2, $subjects);
+        $this->assertStringContainsString('Notify Me', implode(' | ', $subjects));
+        $this->assertStringContainsString('ELM course sync ran', implode(' | ', $subjects));
+    }
+
+    public function testHeartbeatQueuesEvenWhenNothingChanged(): void
+    {
+        $this->db->exec("INSERT INTO people (idir, first_name, last_name, email, role_level) VALUES ('tele1', 'Tele', 'Metry', 'tele@gov.bc.ca', 0)");
+        $personId = (int) $this->db->lastInsertId();
+        $this->db->exec("INSERT INTO functions (category, name, description) VALUES ('Technology Support', 'Telemetry Test', '')");
+        $functionId = (int) $this->db->lastInsertId();
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES ($functionId, $personId)");
+        $this->db->exec("UPDATE email_templates SET recipient_function_id = $functionId, is_active = 1 WHERE slug = 'elm-sync-run-summary'");
+
+        // An empty feed run: no changes, but the heartbeat must still fire —
+        // its absence is the whole signal.
+        $result = $this->runSync([]);
+        $this->assertSame(1, $result['notifications']['heartbeat']);
+        $this->assertSame(0, $result['notifications']['new_course']);
+    }
+
+    public function testNotificationsAreSilentWhileTemplatesAreDormant(): void
+    {
+        // Fresh DB: templates seeded inactive/unwired — a run queues nothing
+        // and, critically, does not fail.
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-N2', 'Course ID' => '903', 'Course Name' => 'Quiet One'])]);
+        $this->assertSame(1, $result['stats']['new']);
+        $this->assertSame(0, $result['notifications']['new_course']);
+        $this->assertSame(0, $result['notifications']['heartbeat']);
+        $this->assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+    }
 }

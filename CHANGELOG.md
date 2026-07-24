@@ -14,6 +14,20 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Fixed
+- **Sync-created courses carry request provenance, and new catalog courses
+  are never silent.** (#317) Courses created by the ELM course sync now
+  record `requested` (the sync run time) and `requested_by_person_id` (the
+  "Sync Bot" person, self-created per environment); admin-created courses
+  record the acting admin as requester and modifier. Two new notifications
+  via the standard email system: an email to the **New Partner ELM Course
+  Monitor** function group whenever the sync adds a brand-new course, and a
+  run-summary heartbeat to **Telemetry Monitoring** on every sync run — if
+  the heartbeat stops arriving, the sync has stopped running. Existing
+  sync-created courses are backfilled by
+  `tools/migrate_elm_sync_provenance.php`, which also creates/wires the
+  function groups and activates the templates.
+
+### Fixed
 - **URL lookup now finds who links to a DEAD location.** (#307) Found live
   on day one: pasting a 404ing URL returned nothing, because inbound links
   could only be found through the target file — which, being dead, had no
