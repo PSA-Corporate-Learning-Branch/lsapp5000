@@ -1863,7 +1863,7 @@ function contentIndexExternalDomains(PDO $db, string $source = ''): array
  *
  * @param array<string,array{scan_root:string, base_url:string}> $sources
  * @param array{page?:int, per_page?:int} $opts
- * @return array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>}
+ * @return array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>, resolved_source?:string, resolved_path?:string}
  */
 function contentIndexUrlLookup(PDO $db, string $url, array $sources, array $opts = []): array
 {

@@ -126,7 +126,7 @@ function linkSearchRepoOccurrences(PDO $mainDb, array $forms, array $opts = []):
  *
  * @param array<string,array{scan_root:string, base_url:string}> $sources
  * @param array{fs_page?:int, repo_page?:int, per_page?:int} $opts
- * @return array{forms:list<string>, fs:array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>}, repos:array{total:int, rows:list<array<string,mixed>>}}
+ * @return array{forms:list<string>, fs:array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>, resolved_source?:string, resolved_path?:string}, repos:array{total:int, rows:list<array<string,mixed>>}}
  */
 function linkSearchLookup(PDO $mainDb, PDO $contentDb, string $url, array $sources, array $opts = []): array
 {
