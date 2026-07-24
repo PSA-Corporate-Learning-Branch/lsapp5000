@@ -19,8 +19,14 @@ ini_set('memory_limit', '-1');
  * Usage:
  *   php tools/repo-index.php                       # Budgeted pass (enumerate if due, index due repos)
  *   php tools/repo-index.php --enumerate           # Force a fresh org enumeration first
- *   php tools/repo-index.php --repo=org/name       # Index one repo only
+ *   php tools/repo-index.php --repo=org/name       # Index one repo only (bypasses scope)
  *   php tools/repo-index.php --full                # Reindex everything, ignoring the pushed_at cursor
+ *   php tools/repo-index.php --scope=all           # Index every repo, not just course-attached/tagged
+ *   php tools/repo-index.php --topic=lsapp-index   # GitHub topic that opts a repo into indexing
+ *
+ * Content indexing is SCOPED by default: only repos referenced by a course
+ * (courses.repository_url) or tagged with the index topic are downloaded.
+ * The daily enumeration still inventories every org repo (metadata only).
  *   php tools/repo-index.php --loop                # Keep going until the worklist drains (manual backfill)
  *   php tools/repo-index.php --batch=10            # Repos per invocation (default 10)
  *   php tools/repo-index.php --max-seconds=40      # Soft time budget (default 40)
@@ -33,6 +39,7 @@ ini_set('memory_limit', '-1');
 $options = getopt('', [
     'enumerate', 'full', 'loop', 'dry-run',
     'repo:', 'batch:', 'max-seconds:', 'max-size:', 'extensions:', 'js-mode:',
+    'scope:', 'topic:',
 ]);
 
 require_once __DIR__ . '/../includes/config.php';
@@ -54,10 +61,14 @@ $runConfig = [
     'batch'       => isset($options['batch']) ? (int)$options['batch'] : 10,
     'max_seconds' => $maxSeconds,
     'js_mode'     => $options['js-mode'] ?? 'links_only',
+    'scope'       => $options['scope'] ?? 'course+topic',
     'logger'      => static function (string $line): void {
         echo $line;
     },
 ];
+if (isset($options['topic'])) {
+    $runConfig['topic'] = (string)$options['topic'];
+}
 if (isset($options['max-size'])) {
     $runConfig['max_size'] = (int)$options['max-size'];
 }

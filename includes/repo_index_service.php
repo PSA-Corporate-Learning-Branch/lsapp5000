@@ -42,6 +42,9 @@ require_once __DIR__ . '/github_client.php';
 /** Zipball larger than this is not indexed (bytes). */
 const REPO_INDEX_MAX_ZIP_BYTES = 262144000;
 
+/** GitHub topic that opts a repo into content indexing (lowercase). */
+const REPO_INDEX_DEFAULT_TOPIC = 'lsapp-index';
+
 /**
  * Fill config defaults.
  *
@@ -71,6 +74,12 @@ function repoIndexNormalizeConfig(array $config): array
     }
 
     return [
+        // Content-indexing scope. 'course+topic' (default): only repos a
+        // course references (courses.repository_url) or repos tagged with
+        // the index topic are downloaded — the org holds many repos with no
+        // course content. 'all' indexes every non-archived repo.
+        'scope'           => ($config['scope'] ?? '') === 'all' ? 'all' : 'course+topic',
+        'topic'           => strtolower(trim((string)($config['topic'] ?? REPO_INDEX_DEFAULT_TOPIC))),
         'extensions'      => array_values(array_unique($extensions)),
         'js_mode'         => $jsMode,
         'max_size'        => isset($config['max_size']) ? max(1024, (int)$config['max_size']) : CONTENT_INDEX_DEFAULT_MAX_SIZE,
@@ -108,8 +117,8 @@ function repoIndexSyncInventory(PDO $db, array $config): array
 
     $nowStr = $config['now']->format('Y-m-d H:i:s');
     $upsert = $db->prepare(
-        'INSERT INTO github_repos (full_name, name, default_branch, visibility, archived, size_kb, pushed_at, enumerated_at)
-         VALUES (:full_name, :name, :default_branch, :visibility, :archived, :size_kb, :pushed_at, :enumerated_at)
+        'INSERT INTO github_repos (full_name, name, default_branch, visibility, archived, size_kb, pushed_at, topics, enumerated_at)
+         VALUES (:full_name, :name, :default_branch, :visibility, :archived, :size_kb, :pushed_at, :topics, :enumerated_at)
          ON CONFLICT(full_name) DO UPDATE SET
              name = excluded.name,
              default_branch = excluded.default_branch,
@@ -117,6 +126,7 @@ function repoIndexSyncInventory(PDO $db, array $config): array
              archived = excluded.archived,
              size_kb = excluded.size_kb,
              pushed_at = excluded.pushed_at,
+             topics = excluded.topics,
              enumerated_at = excluded.enumerated_at'
     );
 
@@ -131,6 +141,11 @@ function repoIndexSyncInventory(PDO $db, array $config): array
             }
             $fullName = (string)$repo['full_name'];
             $seen[$fullName] = true;
+            // Token form ',a,b,' so one topic matches exactly via LIKE '%,x,%'.
+            $topics = array_filter(array_map(
+                static fn ($t): string => strtolower(trim((string)$t)),
+                (array)($repo['topics'] ?? [])
+            ));
             $upsert->execute([
                 ':full_name'      => $fullName,
                 ':name'           => (string)($repo['name'] ?? $fullName),
@@ -139,6 +154,7 @@ function repoIndexSyncInventory(PDO $db, array $config): array
                 ':archived'       => !empty($repo['archived']) ? 1 : 0,
                 ':size_kb'        => (int)($repo['size'] ?? 0),
                 ':pushed_at'      => isset($repo['pushed_at']) ? (string)$repo['pushed_at'] : null,
+                ':topics'         => $topics === [] ? '' : ',' . implode(',', $topics) . ',',
                 ':enumerated_at'  => $nowStr,
             ]);
         }
@@ -167,15 +183,34 @@ function repoIndexSyncInventory(PDO $db, array $config): array
 }
 
 /**
- * Repos due for (re)indexing: never indexed, or pushed since their last
- * index (pushed_at differs from the stored copy), never-indexed first.
+ * Repos referenced by a course (courses.repository_url), as lowercased
+ * owner/name values — one half of the content-indexing scope.
+ *
+ * @return list<string>
+ */
+function repoIndexCourseRepoNames(PDO $db): array
+{
+    $names = [];
+    $stmt = $db->query("SELECT repository_url FROM courses WHERE repository_url IS NOT NULL AND repository_url != ''");
+    while (($url = $stmt->fetchColumn()) !== false) {
+        if (preg_match('#github\.com/([^/\s]+)/([^/\s?\#]+)#i', (string)$url, $m)) {
+            $repo = (string)preg_replace('/\.git$/i', '', $m[2]);
+            $names[strtolower($m[1] . '/' . $repo)] = true;
+        }
+    }
+    return array_keys($names);
+}
+
+/**
+ * Repos due for (re)indexing: in scope, never indexed or pushed since their
+ * last index (pushed_at differs from the stored copy), never-indexed first.
  *
  * @param array<string,mixed> $config normalized config
  * @return list<array<string,mixed>>
  */
 function repoIndexWorklist(PDO $db, array $config, int $limit, ?string $runStartedAt = null): array
 {
-    [$where, $params] = repoIndexWorklistWhere($config, $runStartedAt);
+    [$where, $params] = repoIndexWorklistWhere($config, $runStartedAt, repoIndexCourseRepoNames($db));
     $stmt = $db->prepare(
         "SELECT * FROM github_repos WHERE $where
          ORDER BY (indexed_at IS NULL) DESC, pushed_at DESC, id
@@ -196,26 +231,48 @@ function repoIndexWorklist(PDO $db, array $config, int $limit, ?string $runStart
  */
 function repoIndexWorklistCount(PDO $db, array $config, ?string $runStartedAt = null): int
 {
-    [$where, $params] = repoIndexWorklistWhere($config, $runStartedAt);
+    [$where, $params] = repoIndexWorklistWhere($config, $runStartedAt, repoIndexCourseRepoNames($db));
     $stmt = $db->prepare("SELECT COUNT(*) FROM github_repos WHERE $where");
     $stmt->execute($params);
     return (int)$stmt->fetchColumn();
 }
 
 /**
- * Shared worklist predicate.
+ * Shared worklist predicate. An explicit --repo bypasses the scope filter
+ * (deliberate operator intent); otherwise 'course+topic' scope restricts
+ * content indexing to course-attached or topic-tagged repos.
  *
- * @param array<string,mixed> $config normalized config
+ * @param array<string,mixed> $config      normalized config
+ * @param list<string>        $courseRepos lowercased course-attached full_names
  * @return array{0:string, 1:array<string,mixed>}
  */
-function repoIndexWorklistWhere(array $config, ?string $runStartedAt): array
+function repoIndexWorklistWhere(array $config, ?string $runStartedAt, array $courseRepos = []): array
 {
     $params = [];
     $where = 'exclude_from_index = 0 AND archived = 0';
+
     if ($config['only_repo'] !== null) {
         $where .= ' AND full_name = :only';
         $params[':only'] = $config['only_repo'];
+    } elseif ($config['scope'] === 'course+topic') {
+        $scopeClauses = [];
+        foreach ($courseRepos as $i => $name) {
+            $key = ":scope$i";
+            $scopeClauses[] = $key;
+            $params[$key] = $name;
+        }
+        $inClause = $scopeClauses !== [] ? 'lower(full_name) IN (' . implode(', ', $scopeClauses) . ')' : null;
+        $topicClause = null;
+        if ($config['topic'] !== '') {
+            $topicClause = 'topics LIKE :topic_token';
+            $params[':topic_token'] = '%,' . $config['topic'] . ',%';
+        }
+        $scope = array_values(array_filter([$inClause, $topicClause]));
+        // Nothing qualifies when no course references a repo and no topic is
+        // configured — an empty worklist, not an accidental index-everything.
+        $where .= ' AND (' . ($scope === [] ? '0' : implode(' OR ', $scope)) . ')';
     }
+
     if ($config['full']) {
         $params[':run_started'] = $runStartedAt ?? $config['now']->format('Y-m-d H:i:s');
         $where .= ' AND (indexed_at IS NULL OR indexed_at < :run_started)';

@@ -83,6 +83,9 @@ class RepoIndexServiceTest extends TestCase
             },
             'now' => new DateTimeImmutable('2026-07-23 12:00:00'),
             'max_seconds' => 300,
+            // Engine-mechanics tests run unscoped; scope behaviour has its
+            // own dedicated test below.
+            'scope' => 'all',
         ], $overrides);
     }
 
@@ -288,6 +291,7 @@ class RepoIndexServiceTest extends TestCase
     public function testWorklistSkipsArchivedAndExcludedRepos(): void
     {
         $config = repoIndexNormalizeConfig([
+            'scope' => 'all',
             'lister' => fn (): array => [
                 $this->repoListing(),
                 $this->repoListing(['id' => 2, 'name' => 'b', 'full_name' => 'test/b', 'archived' => true]),
@@ -300,5 +304,37 @@ class RepoIndexServiceTest extends TestCase
         $worklist = repoIndexWorklist($this->db, $config, 10);
         $this->assertCount(1, $worklist);
         $this->assertSame('test/course-a', $worklist[0]['full_name']);
+    }
+
+    public function testScopeRestrictsIndexingToCourseAttachedAndTaggedRepos(): void
+    {
+        // Inventory: one repo a course references, one opted in via the
+        // GitHub topic, one unrelated org repo (tooling, sandboxes, …).
+        $config = repoIndexNormalizeConfig([
+            'lister' => fn (): array => [
+                $this->repoListing(),
+                $this->repoListing(['id' => 2, 'name' => 'tagged', 'full_name' => 'test/tagged', 'topics' => ['LSApp-Index', 'docs']]),
+                $this->repoListing(['id' => 3, 'name' => 'infra', 'full_name' => 'test/infra-tooling']),
+            ],
+        ]);
+        $this->assertSame('course+topic', $config['scope'], 'scoped indexing is the default');
+        repoIndexSyncInventory($this->db, $config);
+
+        // Course attachment via repository_url — casing and .git tolerated.
+        $this->db->exec("INSERT INTO courses (course_id, course_name, repository_url) VALUES ('C-SCOPE', 'Scope Course', 'https://github.com/TEST/Course-A.git')");
+
+        $worklist = repoIndexWorklist($this->db, $config, 10);
+        $names = array_column($worklist, 'full_name');
+        sort($names);
+        $this->assertSame(['test/course-a', 'test/tagged'], $names, 'unrelated org repos are never downloaded');
+        $this->assertSame(2, repoIndexWorklistCount($this->db, $config));
+
+        // An explicit --repo bypasses the scope (deliberate operator intent).
+        $only = repoIndexNormalizeConfig(['only_repo' => 'test/infra-tooling']);
+        $this->assertSame(1, repoIndexWorklistCount($this->db, $only));
+
+        // scope=all remains available.
+        $all = repoIndexNormalizeConfig(['scope' => 'all']);
+        $this->assertSame(3, repoIndexWorklistCount($this->db, $all));
     }
 }

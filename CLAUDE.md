@@ -138,7 +138,7 @@ Standalone directories with own auth/header/footer:
 - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
 - `content_inventory_db.php`: Content inventory database connection
 - `content_index_service.php`: Content index engine — text content + FTS5 + link extraction (byte offsets) for the content inventory; worklist-derived, budgeted, resumable (#307)
-- `repo_index_service.php`: GitHub repo index — enumerates the org into `github_repos` and indexes each repo's text content + links (`repo_files`/`repo_files_fts`/`repo_links`, main DB) from one zipball per repo; reuses the content-index extraction layer so byte offsets and `normalized_target` match the filesystem plane (#307 Phase 3)
+- `repo_index_service.php`: GitHub repo index — enumerates the org into `github_repos` (metadata only) and indexes text content + links (`repo_files`/`repo_files_fts`/`repo_links`, main DB) from one zipball per repo; **content indexing is scoped** to course-attached repos (`courses.repository_url`) plus repos tagged with the `lsapp-index` GitHub topic; reuses the content-index extraction layer so byte offsets and `normalized_target` match the filesystem plane (#307 Phase 3)
 - `secondary_db.php`: Secondary database factory — `getSecondaryDb($name)` for newsletter/content-inventory/surveys databases
 - `session_handler.php`: Session initialization and configuration
 - `sqlite_backup.php`: Database backup utilities

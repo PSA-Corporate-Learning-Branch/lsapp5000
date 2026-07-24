@@ -3375,6 +3375,11 @@ CREATE TABLE IF NOT EXISTS documentation_write_limits (
 -- Org repo inventory — the universe the index worker crawls. The reindex
 -- cursor is EQUALITY of pushed_at against the copy stored at index time
 -- (indexed_pushed_at), never a clock comparison across timezones/formats.
+-- topics holds the repo's GitHub topics in token form (',a,b,') so an exact
+-- topic can be matched with LIKE '%,name,%'. Content indexing is SCOPED:
+-- only course-attached repos (courses.repository_url) and repos tagged with
+-- the index topic are downloaded — the org holds many repos that have
+-- nothing to do with course content.
 CREATE TABLE IF NOT EXISTS github_repos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     full_name TEXT NOT NULL UNIQUE,
@@ -3384,6 +3389,7 @@ CREATE TABLE IF NOT EXISTS github_repos (
     archived INTEGER NOT NULL DEFAULT 0,
     size_kb INTEGER NOT NULL DEFAULT 0,
     pushed_at TEXT,
+    topics TEXT NOT NULL DEFAULT '',
     enumerated_at TEXT NOT NULL,
     indexed_ref TEXT,
     indexed_pushed_at TEXT,
