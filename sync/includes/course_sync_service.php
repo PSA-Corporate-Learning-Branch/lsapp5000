@@ -206,7 +206,12 @@ function notifyCourseSyncRun(PDO $db, array $stats, array $events, int $feedCoun
     $queued = ['new_course' => 0, 'heartbeat' => 0];
     try {
         if (!function_exists('triggerEmailEvent')) {
-            require_once __DIR__ . '/../../includes/email_service.php';
+            // Isolated scope: email_service pulls in db_connection.php, whose
+            // top-level `$db = new PDO(...)` would otherwise CLOBBER this
+            // function's $db parameter (includes execute in the caller's scope).
+            (static function (): void {
+                require_once __DIR__ . '/../../includes/email_service.php';
+            })();
         }
         $courseBase = (function_exists('appOrigin') ? appOrigin() : '')
             . (defined('APP_BASE_PATH') ? APP_BASE_PATH : '');

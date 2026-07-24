@@ -259,3 +259,19 @@ $db->prepare("
 
 echo "$updatedCount class(es) updated.\n";
 echo "Log written to $logFile\n";
+
+// Heartbeat to the Telemetry Monitoring function group (#318): fires on
+// EVERY run — its absence is the signal the enrolment sync stopped running.
+// Never fails the sync.
+require_once __DIR__ . '/includes/enrolment_sync_service.php';
+$exportMtime = @filemtime($csvPath);
+$heartbeat = notifyEnrolmentSyncRun(
+    $db,
+    count($classes),
+    $updatedCount,
+    $exportMtime !== false ? date('Y-m-d H:i:s', $exportMtime) : null,
+    date('Y-m-d H:i:s')
+);
+if ($heartbeat['heartbeat'] > 0) {
+    echo "Heartbeat queued to Telemetry Monitoring.\n";
+}
