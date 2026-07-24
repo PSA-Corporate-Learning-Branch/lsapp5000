@@ -130,13 +130,30 @@ function contentIndexEnsureSchema(PDO $db): void
         is_broken INTEGER,
         byte_offset INTEGER,
         line_number INTEGER,
-        extracted_at TEXT NOT NULL
+        extracted_at TEXT NOT NULL,
+        resolved_source TEXT,
+        resolved_path TEXT
     )");
     $db->exec('CREATE INDEX IF NOT EXISTS idx_file_links_source ON file_links(source_file_id)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_file_links_target ON file_links(target_file_id)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_file_links_normalized ON file_links(normalized_target)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_file_links_broken ON file_links(is_broken) WHERE is_broken = 1');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_file_links_external ON file_links(is_external) WHERE is_external = 1');
+
+    // resolved_source/resolved_path: the CANONICAL identity of an internal
+    // link's target (source key + lowercased source-relative path), stored
+    // even when the target does not exist. This is the pivot that lets the
+    // URL lookup answer "who links to this DEAD location?" and lets the
+    // broken reports group spelling variants of one target. Guarded ALTERs
+    // for tables created before the columns existed.
+    $linkCols = array_column($db->query('PRAGMA table_info(file_links)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if ($linkCols && !in_array('resolved_source', $linkCols, true)) {
+        $db->exec('ALTER TABLE file_links ADD COLUMN resolved_source TEXT');
+    }
+    if ($linkCols && !in_array('resolved_path', $linkCols, true)) {
+        $db->exec('ALTER TABLE file_links ADD COLUMN resolved_path TEXT');
+    }
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_file_links_resolved ON file_links(resolved_source, resolved_path)');
 
     // When the scanner's orphan removal deletes a file that other files link
     // to, the FK sets target_file_id NULL — this trigger re-flags those links
@@ -953,13 +970,17 @@ function contentIndexBaseUrlParts(string $baseUrl): array
  * Root-relative targets outside our base path prefix are outside the
  * inventory entirely and count as external.
  *
+ * The returned resolved_source/resolved_path carry the target's canonical
+ * identity (source key + lowercased source-relative path) for INTERNAL
+ * targets — including broken ones; both are null for external targets.
+ *
  * @param array<string,mixed> $sourceFile files row (full_path, source; id optional)
  * @param array<string,mixed> $config     normalized config (sources registry)
- * @return array{is_external:int, target_file_id:?int, is_broken:?int}
+ * @return array{is_external:int, target_file_id:?int, is_broken:?int, resolved_source:?string, resolved_path:?string}
  */
 function contentIndexResolveTarget(PDO $db, array $sourceFile, string $target, array $config): array
 {
-    $external = ['is_external' => 1, 'target_file_id' => null, 'is_broken' => null];
+    $external = ['is_external' => 1, 'target_file_id' => null, 'is_broken' => null, 'resolved_source' => null, 'resolved_path' => null];
 
     $t = contentIndexNormalizeTarget($target);
     $queryPos = strpos($t, '?');
@@ -973,7 +994,7 @@ function contentIndexResolveTarget(PDO $db, array $sourceFile, string $target, a
 
     // Query-only / fragment-only targets point at the containing document.
     if ($t === '') {
-        return ['is_external' => 0, 'target_file_id' => isset($sourceFile['id']) ? (int)$sourceFile['id'] : null, 'is_broken' => 0];
+        return ['is_external' => 0, 'target_file_id' => isset($sourceFile['id']) ? (int)$sourceFile['id'] : null, 'is_broken' => 0, 'resolved_source' => null, 'resolved_path' => null];
     }
 
     // Absolute and protocol-relative URLs: match host + base path per source.
@@ -1051,15 +1072,18 @@ function contentIndexResolveTarget(PDO $db, array $sourceFile, string $target, a
 /**
  * Look up an inventory-relative path (slash-normalized) in `files`,
  * case-insensitively and separator-agnostically, trying IIS default documents
- * for directory targets.
+ * for directory targets. Always reports the canonical identity it looked
+ * for (resolved_source + lowercased resolved_path) so callers can pivot on
+ * it even when nothing was found.
  *
- * @return array{is_external:int, target_file_id:?int, is_broken:?int}
+ * @return array{is_external:int, target_file_id:?int, is_broken:?int, resolved_source:?string, resolved_path:?string}
  */
 function contentIndexLookupFile(PDO $db, string $sourceKey, string $scanRoot, string $relPath): array
 {
     $rootNorm = rtrim(str_replace('\\', '/', $scanRoot), '/');
     $isDirTarget = $relPath === '' || str_ends_with($relPath, '/');
     $rel = trim($relPath, '/');
+    $canonical = strtolower($rel);
 
     $candidates = [];
     if (!$isDirTarget) {
@@ -1079,10 +1103,12 @@ function contentIndexLookupFile(PDO $db, string $sourceKey, string $scanRoot, st
         ]);
         $id = $stmt->fetchColumn();
         if ($id !== false) {
-            return ['is_external' => 0, 'target_file_id' => (int)$id, 'is_broken' => 0];
+            return ['is_external' => 0, 'target_file_id' => (int)$id, 'is_broken' => 0,
+                'resolved_source' => $sourceKey, 'resolved_path' => $canonical];
         }
     }
-    return ['is_external' => 0, 'target_file_id' => null, 'is_broken' => 1];
+    return ['is_external' => 0, 'target_file_id' => null, 'is_broken' => 1,
+        'resolved_source' => $sourceKey, 'resolved_path' => $canonical];
 }
 
 /**
@@ -1209,8 +1235,8 @@ function contentIndexIndexFile(PDO $db, array $file, array $config, ?int $runId)
 
         $db->prepare('DELETE FROM file_links WHERE source_file_id = ?')->execute([$file['id']]);
         $insertLink = $db->prepare(
-            'INSERT INTO file_links (source_file_id, raw_target, normalized_target, target_file_id, link_type, context, is_external, is_broken, byte_offset, line_number, extracted_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO file_links (source_file_id, raw_target, normalized_target, target_file_id, link_type, context, is_external, is_broken, byte_offset, line_number, extracted_at, resolved_source, resolved_path)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         foreach ($links as $link) {
             if (contentIndexShouldSkipTarget($link['raw_target'])) {
@@ -1234,6 +1260,7 @@ function contentIndexIndexFile(PDO $db, array $file, array $config, ?int $runId)
                 $file['id'], $link['raw_target'], $normalized, $resolved['target_file_id'],
                 $link['link_type'], $link['context'], $resolved['is_external'], $resolved['is_broken'],
                 $link['byte_offset'], $link['line_number'], $nowStr,
+                $resolved['resolved_source'], $resolved['resolved_path'],
             ]);
             $result['links']++;
         }
@@ -1692,28 +1719,34 @@ function contentIndexBrokenKindPredicate(string $kind): string
 
 /**
  * Broken link targets, most-referenced first (the fix-first worklist).
+ * Grouped by the CANONICAL resolved identity when available, so different
+ * spellings of one dead target ('../embc/x.pdf', '/learning/a/embc/x.pdf')
+ * collapse into a single row; unresolved rows group by normalized_target.
  *
- * @return array{total:int, rows:list<array{normalized_target:string, occurrences:int, files:int}>}
+ * @return array{total:int, rows:list<array{normalized_target:string, resolved_source:?string, resolved_path:?string, occurrences:int, files:int}>}
  */
 function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int $offset, string $kind = 'all'): array
 {
     $where = 'WHERE l.is_broken = 1' . contentIndexBrokenKindPredicate($kind)
         . ($source !== '' ? ' AND f.source = :source' : '');
     $params = $source !== '' ? [':source' => $source] : [];
+    $groupKey = "COALESCE(l.resolved_source || '|' || l.resolved_path, l.normalized_target)";
 
     $countStmt = $db->prepare(
-        "SELECT COUNT(DISTINCT l.normalized_target)
+        "SELECT COUNT(DISTINCT $groupKey)
          FROM file_links l JOIN files f ON f.id = l.source_file_id $where"
     );
     $countStmt->execute($params);
     $total = (int)$countStmt->fetchColumn();
 
     $stmt = $db->prepare(
-        "SELECT l.normalized_target, COUNT(*) AS occurrences, COUNT(DISTINCT l.source_file_id) AS files
+        "SELECT MIN(l.normalized_target) AS normalized_target,
+                l.resolved_source, l.resolved_path,
+                COUNT(*) AS occurrences, COUNT(DISTINCT l.source_file_id) AS files
          FROM file_links l JOIN files f ON f.id = l.source_file_id
          $where
-         GROUP BY l.normalized_target
-         ORDER BY occurrences DESC, l.normalized_target
+         GROUP BY $groupKey
+         ORDER BY occurrences DESC, $groupKey
          LIMIT " . max(1, $limit) . ' OFFSET ' . max(0, $offset)
     );
     $stmt->execute($params);
@@ -1722,6 +1755,8 @@ function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int 
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $rows[] = [
             'normalized_target' => (string)$row['normalized_target'],
+            'resolved_source'   => $row['resolved_source'] !== null ? (string)$row['resolved_source'] : null,
+            'resolved_path'     => $row['resolved_path'] !== null ? (string)$row['resolved_path'] : null,
             'occurrences'       => (int)$row['occurrences'],
             'files'             => (int)$row['files'],
         ];
@@ -1730,15 +1765,18 @@ function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int 
 }
 
 /**
- * Flat broken-link occurrences (optionally drilled into one target).
+ * Flat broken-link occurrences (optionally drilled into one target, by
+ * canonical resolved identity or by normalized spelling).
  *
- * @param array{source?:string, target?:string, kind?:string, page?:int, per_page?:int} $opts
+ * @param array{source?:string, target?:string, resolved_source?:string, resolved_path?:string, kind?:string, page?:int, per_page?:int} $opts
  * @return array{total:int, rows:list<array<string,mixed>>}
  */
 function contentIndexBrokenLinks(PDO $db, array $opts): array
 {
     $source = trim($opts['source'] ?? '');
     $target = trim($opts['target'] ?? '');
+    $resolvedSource = trim($opts['resolved_source'] ?? '');
+    $resolvedPath = trim($opts['resolved_path'] ?? '');
     $perPage = max(1, min(200, (int)($opts['per_page'] ?? 50)));
     $offset = (max(1, (int)($opts['page'] ?? 1)) - 1) * $perPage;
 
@@ -1748,7 +1786,11 @@ function contentIndexBrokenLinks(PDO $db, array $opts): array
         $where .= ' AND f.source = :source';
         $params[':source'] = $source;
     }
-    if ($target !== '') {
+    if ($resolvedPath !== '') {
+        $where .= ' AND l.resolved_source = :rsrc AND l.resolved_path = :rpath';
+        $params[':rsrc'] = $resolvedSource;
+        $params[':rpath'] = $resolvedPath;
+    } elseif ($target !== '') {
         $where .= ' AND l.normalized_target = :target';
         $params[':target'] = $target;
     }
@@ -1821,7 +1863,7 @@ function contentIndexExternalDomains(PDO $db, string $source = ''): array
  *
  * @param array<string,array{scan_root:string, base_url:string}> $sources
  * @param array{page?:int, per_page?:int} $opts
- * @return array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>}
+ * @return array{kind:string, file:array<string,mixed>|null, total:int, rows:list<array<string,mixed>>, resolved_source?:string, resolved_path?:string}
  */
 function contentIndexUrlLookup(PDO $db, string $url, array $sources, array $opts = []): array
 {
@@ -1834,8 +1876,12 @@ function contentIndexUrlLookup(PDO $db, string $url, array $sources, array $opts
     }
 
     // Resolve to an inventory file if possible (per source; a synthetic
-    // root-level source file makes bare relative paths resolve too).
+    // root-level source file makes bare relative paths resolve too). Even
+    // when no file exists, keep the canonical identity the URL WOULD have —
+    // that is how inbound links to a DEAD location are found.
     $targetFileId = null;
+    $canonSource = null;
+    $canonPath = null;
     foreach ($sources as $key => $cfg) {
         if ($cfg['scan_root'] === '' || $cfg['base_url'] === '') {
             continue;
@@ -1846,7 +1892,13 @@ function contentIndexUrlLookup(PDO $db, string $url, array $sources, array $opts
         ]);
         if ($resolved['target_file_id'] !== null) {
             $targetFileId = $resolved['target_file_id'];
+            $canonSource = $resolved['resolved_source'];
+            $canonPath = $resolved['resolved_path'];
             break;
+        }
+        if ($canonPath === null && $resolved['resolved_path'] !== null && $resolved['resolved_path'] !== '') {
+            $canonSource = $resolved['resolved_source'];
+            $canonPath = $resolved['resolved_path'];
         }
     }
 
@@ -1855,24 +1907,55 @@ function contentIndexUrlLookup(PDO $db, string $url, array $sources, array $opts
         $fileStmt->execute([$targetFileId]);
         $file = $fileStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-        $countStmt = $db->prepare('SELECT COUNT(*) FROM file_links WHERE target_file_id = ?');
-        $countStmt->execute([$targetFileId]);
+        // target_file_id catches links resolved when indexed; the canonical
+        // identity additionally catches links recorded while the target was
+        // missing and not re-extracted since it came back.
+        $where = 'l.target_file_id = :id OR (l.resolved_source = :rs AND l.resolved_path = :rp)';
+        $params = [':id' => $targetFileId, ':rs' => (string)$canonSource, ':rp' => (string)$canonPath];
+
+        $countStmt = $db->prepare("SELECT COUNT(*) FROM file_links l WHERE $where");
+        $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
 
         $stmt = $db->prepare(
             "SELECT l.raw_target, l.normalized_target, l.link_type, l.context, l.line_number, l.byte_offset, l.is_broken,
                     f.id AS file_id, f.name, f.full_path, f.directory, f.source, f.root_folder
              FROM file_links l JOIN files f ON f.id = l.source_file_id
-             WHERE l.target_file_id = ?
+             WHERE $where
              ORDER BY f.full_path, l.byte_offset
              LIMIT $perPage OFFSET $offset"
         );
-        $stmt->execute([$targetFileId]);
+        $stmt->execute($params);
         $rows = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $rows[] = $row;
         }
         return ['kind' => 'internal', 'file' => $file, 'total' => $total, 'rows' => $rows];
+    }
+
+    // No such file, but the URL maps to a location INSIDE the inventory:
+    // find everyone linking to that dead location via the canonical identity
+    // (the paste-a-404 migration workflow).
+    if ($canonPath !== null) {
+        $countStmt = $db->prepare('SELECT COUNT(*) FROM file_links WHERE resolved_source = ? AND resolved_path = ?');
+        $countStmt->execute([$canonSource, $canonPath]);
+        $total = (int)$countStmt->fetchColumn();
+
+        $stmt = $db->prepare(
+            "SELECT l.raw_target, l.normalized_target, l.link_type, l.context, l.line_number, l.byte_offset, l.is_broken,
+                    f.id AS file_id, f.name, f.full_path, f.directory, f.source, f.root_folder
+             FROM file_links l JOIN files f ON f.id = l.source_file_id
+             WHERE l.resolved_source = ? AND l.resolved_path = ?
+             ORDER BY f.full_path, l.byte_offset
+             LIMIT $perPage OFFSET $offset"
+        );
+        $stmt->execute([$canonSource, $canonPath]);
+        $rows = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rows[] = $row;
+        }
+        return ['kind' => 'missing', 'file' => null, 'total' => $total, 'rows' => $rows,
+            'resolved_source' => (string)$canonSource, 'resolved_path' => (string)$canonPath];
     }
 
     $countStmt = $db->prepare('SELECT COUNT(*) FROM file_links WHERE normalized_target = ?');

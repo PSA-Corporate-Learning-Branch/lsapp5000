@@ -67,8 +67,11 @@ if ($stats['indexed_files'] > 0 || $view === 'lookup') {
         $totalPages = max(1, (int)ceil($targetsResult['total'] / $perPage));
     } elseif ($view === 'occurrences') {
         $kind = in_array($_GET['kind'] ?? '', ['urls', 'files'], true) ? $_GET['kind'] : 'all';
+        $drilled = $target !== '' || trim($_GET['rpath'] ?? '') !== '';
         $occurrencesResult = contentIndexBrokenLinks($liDb, [
-            'source' => $source, 'target' => $target, 'kind' => $target === '' ? $kind : 'all',
+            'source' => $source, 'target' => $target,
+            'resolved_source' => trim($_GET['rsrc'] ?? ''), 'resolved_path' => trim($_GET['rpath'] ?? ''),
+            'kind' => $drilled ? 'all' : $kind,
             'page' => $page, 'per_page' => $perPage,
         ]);
         $totalPages = max(1, (int)ceil($occurrencesResult['total'] / $perPage));
@@ -255,14 +258,27 @@ include __DIR__ . '/../includes/header.php';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($targetsResult['rows'] as $row) : ?>
+                                    <?php foreach ($targetsResult['rows'] as $row) :
+                                        // Drill by canonical identity when resolved (collapses
+                                        // spellings); by normalized spelling otherwise.
+                                        $drill = $row['resolved_path'] !== null
+                                            ? 'rsrc=' . urlencode((string)$row['resolved_source']) . '&amp;rpath=' . urlencode((string)$row['resolved_path'])
+                                            : 'target=' . urlencode($row['normalized_target']);
+                                        ?>
                                     <tr>
-                                        <td class="ps-3 text-break"><code><?= htmlspecialchars($row['normalized_target']) ?></code></td>
+                                        <td class="ps-3 text-break">
+                                            <?php if ($row['resolved_path'] !== null) : ?>
+                                                <code><?= htmlspecialchars((string)$row['resolved_path']) ?></code>
+                                                <span class="badge bg-secondary-subtle text-body-emphasis ms-1"><?= htmlspecialchars((string)$row['resolved_source']) ?></span>
+                                            <?php else : ?>
+                                                <code><?= htmlspecialchars($row['normalized_target']) ?></code>
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="text-end"><?= number_format($row['occurrences']) ?></td>
                                         <td class="text-end"><?= number_format($row['files']) ?></td>
                                         <td class="text-end pe-3">
                                             <a class="btn btn-sm btn-outline-secondary"
-                                               href="<?= $base ?>/content-inventory/links.php?view=occurrences&amp;target=<?= urlencode($row['normalized_target']) ?><?= $sourceQsAmp ?>">
+                                               href="<?= $base ?>/content-inventory/links.php?view=occurrences&amp;<?= $drill ?><?= $sourceQsAmp ?>">
                                                 Where?
                                             </a>
                                         </td>
@@ -279,7 +295,11 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card mt-3">
                     <div class="card-header">
                         <?= number_format($occurrencesResult['total']) ?> occurrence<?= $occurrencesResult['total'] !== 1 ? 's' : '' ?>
-                        <?php if ($target !== '') : ?>
+                        <?php if (trim($_GET['rpath'] ?? '') !== '') : ?>
+                            of <code><?= htmlspecialchars(trim($_GET['rpath'])) ?></code>
+                            <span class="badge bg-secondary-subtle text-body-emphasis"><?= htmlspecialchars(trim($_GET['rsrc'] ?? '')) ?></span>
+                            <a class="ms-2 small" href="<?= $base ?>/content-inventory/links.php?view=occurrences<?= $sourceQsAmp ?>">show all</a>
+                        <?php elseif ($target !== '') : ?>
                             of <code><?= htmlspecialchars($target) ?></code>
                             <a class="ms-2 small" href="<?= $base ?>/content-inventory/links.php?view=occurrences<?= $sourceQsAmp ?>">show all</a>
                         <?php endif; ?>
@@ -359,6 +379,13 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>
                             Resolves to inventory file <code><?= htmlspecialchars((string)$lookupResult['file']['full_path']) ?></code>
                             — inbound links found via resolution, so every spelling is included.
+                        </div>
+                    <?php elseif ($lookupResult['kind'] === 'missing') : ?>
+                        <div class="alert alert-warning mt-3 mb-0">
+                            <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i>
+                            This location is inside the inventory but <strong>no such file exists</strong>
+                            (<code><?= htmlspecialchars((string)($lookupResult['resolved_source'] ?? '')) ?>: <?= htmlspecialchars((string)($lookupResult['resolved_path'] ?? '')) ?></code>)
+                            — showing everything that links to the dead location, any spelling.
                         </div>
                     <?php elseif ($lookupResult['kind'] === 'external') : ?>
                         <div class="alert alert-secondary mt-3 mb-0">

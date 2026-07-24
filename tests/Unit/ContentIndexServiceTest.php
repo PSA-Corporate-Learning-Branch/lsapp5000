@@ -938,6 +938,44 @@ class ContentIndexServiceTest extends TestCase
         $this->assertSame($docId, $resolved['target_file_id']);
     }
 
+    public function testEnsureSchemaUpgradesLegacyFileLinksTable(): void
+    {
+        // Installs created before resolved_source/resolved_path existed must
+        // gain the columns via the guarded ALTERs (CREATE IF NOT EXISTS
+        // cannot add columns to an existing table).
+        $legacyPath = sys_get_temp_dir() . '/content_index_legacy_' . uniqid() . '.db';
+        $legacy = new PDO('sqlite:' . $legacyPath);
+        $legacy->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        try {
+            $legacy->exec('CREATE TABLE files (id INTEGER PRIMARY KEY AUTOINCREMENT, full_path TEXT NOT NULL UNIQUE)');
+            $legacy->exec("CREATE TABLE file_links (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_file_id INTEGER NOT NULL,
+                raw_target TEXT NOT NULL,
+                normalized_target TEXT NOT NULL,
+                target_file_id INTEGER,
+                link_type TEXT NOT NULL,
+                context TEXT,
+                is_external INTEGER NOT NULL DEFAULT 0,
+                is_broken INTEGER,
+                byte_offset INTEGER,
+                line_number INTEGER,
+                extracted_at TEXT NOT NULL
+            )");
+            contentIndexEnsureSchema($legacy);
+            $cols = array_column($legacy->query('PRAGMA table_info(file_links)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            $this->assertContains('resolved_source', $cols);
+            $this->assertContains('resolved_path', $cols);
+        } finally {
+            unset($legacy);
+            foreach ([$legacyPath, $legacyPath . '-wal', $legacyPath . '-shm'] as $f) {
+                if (file_exists($f)) {
+                    @unlink($f);
+                }
+            }
+        }
+    }
+
     public function testProbePrefersSmallestNonEmptyFile(): void
     {
         $emptyPath = $this->writeFile('empty.css', '');

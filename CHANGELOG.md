@@ -13,6 +13,21 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **URL lookup now finds who links to a DEAD location.** (#307) Found live
+  on day one: pasting a 404ing URL returned nothing, because inbound links
+  could only be found through the target file — which, being dead, had no
+  file row — and relative spellings (`../embc/Resources/x.pdf`) never
+  string-match an absolute URL. Every internal link now stores its
+  **canonical resolved identity** (source + normalized target path) at
+  extraction time, even when broken; the lookup resolves the pasted URL to
+  the same identity and matches on it, dead or alive. Bonus: the Dead URLs
+  and Missing files reports now group spelling variants of one target into
+  a single row, with drill-down by canonical identity. Prod: run
+  `tools/migrate_content_inventory_content_index.php` (or let the indexer
+  self-heal), then `php tools/content-index.php --full --loop` to backfill
+  identities onto existing links.
+
 ### Added
 - **Unified link lookup across content and course repos.** (#307 Phase 4 —
   the read-only milestone) The URL lookup in Link Reports now answers "who

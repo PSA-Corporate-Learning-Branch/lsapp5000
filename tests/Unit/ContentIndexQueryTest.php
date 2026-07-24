@@ -290,6 +290,49 @@ class ContentIndexQueryTest extends TestCase
         $this->assertSame(3, $lookup['total']);
     }
 
+    public function testDeadTargetLookupFindsRelativeSpellings(): void
+    {
+        // The 2026-07-24 prod case verbatim: a copied course page links
+        // ../embc/Resources/*.pdf relative to itself; no such files exist.
+        // Pasting the (404ing) absolute URL must still find the page.
+        $this->writeFile(
+            'RL_test/EMBC/index-allan.html',
+            '<a href="../embc/Resources/traveller_screening_process.pdf" download>Traveller Screening Process (pdf)</a>'
+        );
+        $this->scanAndIndex();
+
+        $lookup = contentIndexUrlLookup(
+            $this->db,
+            'https://example.test/learning/RL_test/embc/Resources/traveller_screening_process.pdf',
+            $this->sourcesRegistry()
+        );
+        $this->assertSame('missing', $lookup['kind'], 'a URL inside the inventory with no file is MISSING, not external');
+        $this->assertSame('rl_test/embc/resources/traveller_screening_process.pdf', $lookup['resolved_path']);
+        $this->assertSame(1, $lookup['total'], 'the linking page is found despite the relative spelling');
+        $this->assertSame('index-allan.html', $lookup['rows'][0]['name']);
+        $this->assertSame(1, (int)$lookup['rows'][0]['is_broken']);
+    }
+
+    public function testBrokenTargetsCollapseSpellingsByCanonicalIdentity(): void
+    {
+        // Two spellings of ONE dead target from different directories.
+        $this->writeFile('a.html', '<img src="shared/gone.pdf">');
+        $this->writeFile('sub/b.html', '<img src="../shared/gone.pdf">');
+        $this->scanAndIndex();
+
+        $grouped = contentIndexBrokenLinkTargets($this->db, '', 50, 0, 'files');
+        $this->assertSame(1, $grouped['total'], 'spelling variants collapse into one canonical row');
+        $this->assertSame('shared/gone.pdf', $grouped['rows'][0]['resolved_path']);
+        $this->assertSame(2, $grouped['rows'][0]['occurrences']);
+        $this->assertSame(2, $grouped['rows'][0]['files']);
+
+        // Drill-down by canonical identity returns both occurrences.
+        $drill = contentIndexBrokenLinks($this->db, [
+            'resolved_source' => 'learning', 'resolved_path' => 'shared/gone.pdf',
+        ]);
+        $this->assertSame(2, $drill['total']);
+    }
+
     public function testUrlLookupExternalMatchesNormalizedTarget(): void
     {
         $this->writeFile('out.html', '<a href="https://Elsewhere.test/page#frag">e</a>');
