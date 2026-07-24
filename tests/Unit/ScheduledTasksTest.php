@@ -24,7 +24,7 @@ class ScheduledTasksTest extends TestCase
     public function testScheduledTasksSeedsExpectedCount(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame(21, $count);
+        $this->assertSame(22, $count);
     }
 
     public function testScheduledTasksSeedKeys(): void
@@ -52,6 +52,7 @@ class ScheduledTasksTest extends TestCase
             'open_access_publish',
             'course_repo_conversion',
             'ical_publish',
+            'content_index',
         ];
         $this->assertSame($expected, $keys);
     }
@@ -125,7 +126,7 @@ class ScheduledTasksTest extends TestCase
     public function testWindowsTasksExist(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks WHERE platform = 'windows'")->fetchColumn();
-        $this->assertSame(3, $count);
+        $this->assertSame(4, $count);
     }
 
     // ── isDue() tests ──────────────────────────────────────

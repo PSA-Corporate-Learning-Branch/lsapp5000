@@ -14,6 +14,17 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Content index: full-text + link inventory for production content.** (#307)
+  New content-inventory engine (`includes/content_index_service.php` +
+  `tools/content-index.php`, scheduled task `content_index` every 10 minutes)
+  that reads the text files the scanner has inventoried and stores their
+  content in an FTS5 search index plus every outbound link with its exact
+  byte offset, normalized form, and resolution status (resolved / broken /
+  external, cross-source aware). JS files are links-only by default. Backed
+  by new tables in `content_inventory.db`
+  (`tools/migrate_content_inventory_content_index.php`); search/links UI
+  follows in Phase 2.
+
 - **Published Feeds panel on the sync page.** (#303) The Course Catalog Sync
   tab now shows each of the three published JSON feeds with its last-published
   time and size (read from the publish directory) and a link to its live URL

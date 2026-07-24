@@ -171,6 +171,17 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 21,
         ],
+        'content_index' => [
+            'label' => 'Content Index',
+            // Fires every 10 min and processes a budgeted slice of the content
+            // index worklist (all configured sources); between-backlog firings
+            // are cheap no-ops. Indexing a source is gated inside the engine
+            // on a completed scan run for that source.
+            'command' => [PHP_CLI, $projectRoot . 'tools/content-index.php'],
+            'schedule' => '*/10 * * * *',
+            'platform' => 'windows',
+            'sort_order' => 22,
+        ],
     ];
 }
 
