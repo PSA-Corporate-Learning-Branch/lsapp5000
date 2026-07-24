@@ -153,7 +153,7 @@ $courseFeed = [
     'version' => 'https://jsonfeed.org/version/1',
     'title' => 'BC Gov Corporate Learning Courses',
     'home_page_url' => 'https://learningcentre.gww.gov.bc.ca/learninghub/',
-    'feed_url' => 'https://learn.bcpublicservice.gov.bc.ca/learning-hub/bcps-corporate-learning-courses.json',
+    'feed_url' => 'https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/bcps-corporate-learning-courses.json',
     'items' => $feedItems,
 ];
 
