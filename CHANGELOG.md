@@ -13,6 +13,17 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **Broken links now means dead URLs.** (#307) The Link Reports default view
+  is now **Dead URLs** — links written as web addresses (absolute or
+  root-relative) whose target no longer exists on our sites, the report the
+  feature was always for. Document-relative in-package breakage moved to its
+  own **Missing files** view (package integrity), and unresolved JS/JSON
+  string literals — AMD module IDs and token names inside vendored course
+  players that were flooding the report — are now recorded as unverifiable
+  rather than broken (`tools/migrate_broken_link_semantics.php` re-flags
+  existing rows). The dashboard card headline is the dead-URL count.
+
 ### Added
 - **Content search and link reports in the content inventory.** (#307 Phase 2,
   super-only) New "Search Content" page — ranked full-text search with

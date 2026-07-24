@@ -1133,6 +1133,13 @@ function contentIndexIndexFile(PDO $db, array $file, array $config, ?int $runId)
                 : $link['raw_target'];
             $normalized = contentIndexNormalizeTarget($decoded);
             $resolved = contentIndexResolveTarget($db, $file, $normalized, $config);
+            // JS/JSON string literals are hints, not authored assertions: an
+            // unresolved one is "unverifiable" (NULL), never "broken" — AMD
+            // module IDs and token names in vendored course players would
+            // otherwise flood the broken-link report (#307).
+            if ($resolved['is_broken'] === 1 && $link['context'] === 'js.string') {
+                $resolved['is_broken'] = null;
+            }
             $insertLink->execute([
                 $file['id'], $link['raw_target'], $normalized, $resolved['target_file_id'],
                 $link['link_type'], $link['context'], $resolved['is_external'], $resolved['is_broken'],
@@ -1525,13 +1532,13 @@ function contentIndexSearch(PDO $db, array $opts): array
 /**
  * Headline numbers for the dashboard card and the links page.
  *
- * @return array{indexed_files:int, content_bytes:int, links:int, broken:int, external:int, last_run:array<string,mixed>|null}
+ * @return array{indexed_files:int, content_bytes:int, links:int, broken:int, broken_urls:int, broken_files:int, external:int, last_run:array<string,mixed>|null}
  */
 function contentIndexStats(PDO $db, string $source = ''): array
 {
     $hasIndex = (bool)$db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='file_contents'")->fetchColumn();
     if (!$hasIndex) {
-        return ['indexed_files' => 0, 'content_bytes' => 0, 'links' => 0, 'broken' => 0, 'external' => 0, 'last_run' => null];
+        return ['indexed_files' => 0, 'content_bytes' => 0, 'links' => 0, 'broken' => 0, 'broken_urls' => 0, 'broken_files' => 0, 'external' => 0, 'last_run' => null];
     }
 
     $fileWhere = $source !== '' ? ' WHERE f.source = :source' : '';
@@ -1544,14 +1551,17 @@ function contentIndexStats(PDO $db, string $source = ''): array
     $fcStmt->execute($params);
     [$indexedFiles, $contentBytes] = $fcStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
 
+    $urlShaped = "(l.normalized_target LIKE 'http://%' OR l.normalized_target LIKE 'https://%' OR l.normalized_target LIKE '/%')";
     $linkStmt = $db->prepare(
         "SELECT COUNT(*),
                 COALESCE(SUM(CASE WHEN l.is_broken = 1 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN l.is_broken = 1 AND $urlShaped THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN l.is_broken = 1 AND NOT $urlShaped THEN 1 ELSE 0 END), 0),
                 COALESCE(SUM(l.is_external), 0)
          FROM file_links l JOIN files f ON f.id = l.source_file_id" . $fileWhere
     );
     $linkStmt->execute($params);
-    [$links, $broken, $external] = $linkStmt->fetch(PDO::FETCH_NUM) ?: [0, 0, 0];
+    [$links, $broken, $brokenUrls, $brokenFiles, $external] = $linkStmt->fetch(PDO::FETCH_NUM) ?: [0, 0, 0, 0, 0];
 
     $runSql = 'SELECT * FROM content_index_runs' . ($source !== '' ? ' WHERE source = :source' : '') . ' ORDER BY id DESC LIMIT 1';
     $runStmt = $db->prepare($runSql);
@@ -1563,9 +1573,31 @@ function contentIndexStats(PDO $db, string $source = ''): array
         'content_bytes' => (int)$contentBytes,
         'links'         => (int)$links,
         'broken'        => (int)$broken,
+        'broken_urls'   => (int)$brokenUrls,
+        'broken_files'  => (int)$brokenFiles,
         'external'      => (int)$external,
         'last_run'      => $lastRun,
     ];
+}
+
+/**
+ * SQL fragment narrowing broken-link rows to one kind:
+ *   'urls'  — address-shaped targets (absolute http(s), protocol-relative, or
+ *             root-relative): dead URLs a person authored into content — the
+ *             report most people mean by "broken links"
+ *   'files' — document-relative paths: in-package integrity breakage
+ *   'all'   — no narrowing
+ */
+function contentIndexBrokenKindPredicate(string $kind): string
+{
+    $urlShaped = "(l.normalized_target LIKE 'http://%' OR l.normalized_target LIKE 'https://%' OR l.normalized_target LIKE '/%')";
+    if ($kind === 'urls') {
+        return ' AND ' . $urlShaped;
+    }
+    if ($kind === 'files') {
+        return ' AND NOT ' . $urlShaped;
+    }
+    return '';
 }
 
 /**
@@ -1573,9 +1605,10 @@ function contentIndexStats(PDO $db, string $source = ''): array
  *
  * @return array{total:int, rows:list<array{normalized_target:string, occurrences:int, files:int}>}
  */
-function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int $offset): array
+function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int $offset, string $kind = 'all'): array
 {
-    $where = 'WHERE l.is_broken = 1' . ($source !== '' ? ' AND f.source = :source' : '');
+    $where = 'WHERE l.is_broken = 1' . contentIndexBrokenKindPredicate($kind)
+        . ($source !== '' ? ' AND f.source = :source' : '');
     $params = $source !== '' ? [':source' => $source] : [];
 
     $countStmt = $db->prepare(
@@ -1609,7 +1642,7 @@ function contentIndexBrokenLinkTargets(PDO $db, string $source, int $limit, int 
 /**
  * Flat broken-link occurrences (optionally drilled into one target).
  *
- * @param array{source?:string, target?:string, page?:int, per_page?:int} $opts
+ * @param array{source?:string, target?:string, kind?:string, page?:int, per_page?:int} $opts
  * @return array{total:int, rows:list<array<string,mixed>>}
  */
 function contentIndexBrokenLinks(PDO $db, array $opts): array
@@ -1619,7 +1652,7 @@ function contentIndexBrokenLinks(PDO $db, array $opts): array
     $perPage = max(1, min(200, (int)($opts['per_page'] ?? 50)));
     $offset = (max(1, (int)($opts['page'] ?? 1)) - 1) * $perPage;
 
-    $where = 'WHERE l.is_broken = 1';
+    $where = 'WHERE l.is_broken = 1' . contentIndexBrokenKindPredicate(trim($opts['kind'] ?? 'all'));
     $params = [];
     if ($source !== '') {
         $where .= ' AND f.source = :source';

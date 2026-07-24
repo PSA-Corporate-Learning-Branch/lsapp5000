@@ -19,9 +19,12 @@ $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
 
 // ----- Parameters -----
-$view = $_GET['view'] ?? 'targets';
-if (!in_array($view, ['targets', 'occurrences', 'domains', 'lookup'], true)) {
-    $view = 'targets';
+$view = $_GET['view'] ?? 'urls';
+if ($view === 'targets') {
+    $view = 'urls'; // legacy links
+}
+if (!in_array($view, ['urls', 'files', 'occurrences', 'domains', 'lookup'], true)) {
+    $view = 'urls';
 }
 $source = trim($_GET['source'] ?? '');
 if ($source !== '' && getContentInventorySource($source) === null) {
@@ -35,10 +38,15 @@ $perPage = 50;
 $stats = contentIndexStats($liDb, $source);
 
 $viewLabels = [
-    'targets'     => 'Broken links',
+    'urls'        => 'Dead URLs',
+    'files'       => 'Missing files',
     'occurrences' => 'Broken link occurrences',
     'domains'     => 'External domains',
     'lookup'      => 'URL lookup',
+];
+$viewHints = [
+    'urls'  => 'Links written as addresses — absolute or root-relative URLs — whose target no longer exists on our sites.',
+    'files' => 'Document-relative references inside content packages whose target file is missing (package integrity).',
 ];
 
 // ----- Per-view data -----
@@ -49,12 +57,14 @@ $lookupResult = null;
 $totalPages = 1;
 
 if ($stats['indexed_files'] > 0) {
-    if ($view === 'targets') {
-        $targetsResult = contentIndexBrokenLinkTargets($liDb, $source, $perPage, ($page - 1) * $perPage);
+    if ($view === 'urls' || $view === 'files') {
+        $targetsResult = contentIndexBrokenLinkTargets($liDb, $source, $perPage, ($page - 1) * $perPage, $view);
         $totalPages = max(1, (int)ceil($targetsResult['total'] / $perPage));
     } elseif ($view === 'occurrences') {
+        $kind = in_array($_GET['kind'] ?? '', ['urls', 'files'], true) ? $_GET['kind'] : 'all';
         $occurrencesResult = contentIndexBrokenLinks($liDb, [
-            'source' => $source, 'target' => $target, 'page' => $page, 'per_page' => $perPage,
+            'source' => $source, 'target' => $target, 'kind' => $target === '' ? $kind : 'all',
+            'page' => $page, 'per_page' => $perPage,
         ]);
         $totalPages = max(1, (int)ceil($occurrencesResult['total'] / $perPage));
     } elseif ($view === 'domains') {
@@ -138,7 +148,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="list-group mb-4">
                 <?php
                 $sourceQsAmp = $source !== '' ? '&amp;source=' . urlencode($source) : '';
-                foreach (['targets', 'occurrences', 'domains', 'lookup'] as $v) : ?>
+                foreach (['urls', 'files', 'occurrences', 'domains', 'lookup'] as $v) : ?>
                 <a href="<?= $base ?>/content-inventory/links.php?view=<?= $v ?><?= $sourceQsAmp ?>"
                    class="list-group-item list-group-item-action <?= $view === $v ? 'active' : '' ?>">
                     <?= htmlspecialchars($viewLabels[$v]) ?>
@@ -186,9 +196,13 @@ include __DIR__ . '/../includes/header.php';
                             <h1 class="mb-2"><?= htmlspecialchars($viewLabels[$view]) ?></h1>
                             <p class="text-body-secondary mb-0">
                                 <?= number_format($stats['links']) ?> links extracted
-                                &middot; <?= number_format($stats['broken']) ?> broken
+                                &middot; <?= number_format($stats['broken_urls']) ?> dead URLs
+                                &middot; <?= number_format($stats['broken_files']) ?> missing files
                                 &middot; <?= number_format($stats['external']) ?> external
                             </p>
+                            <?php if (isset($viewHints[$view])) : ?>
+                            <p class="text-body-secondary small mb-0 mt-1"><?= htmlspecialchars($viewHints[$view]) ?></p>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-2">
@@ -206,23 +220,23 @@ include __DIR__ . '/../includes/header.php';
                     the <code>content_index</code> scheduled task has run after a completed scan.
                 </div>
 
-            <?php elseif ($view === 'targets') : ?>
+            <?php elseif ($view === 'urls' || $view === 'files') : ?>
                 <div class="card mt-3">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <span><?= number_format($targetsResult['total']) ?> broken target<?= $targetsResult['total'] !== 1 ? 's' : '' ?>, most-referenced first</span>
+                        <span><?= number_format($targetsResult['total']) ?> <?= $view === 'urls' ? 'dead URL' : 'missing target' ?><?= $targetsResult['total'] !== 1 ? 's' : '' ?>, most-referenced first</span>
                     </div>
                     <div class="card-body p-0">
                         <?php if (empty($targetsResult['rows'])) : ?>
                             <div class="text-center text-body-secondary py-5">
                                 <i class="bi bi-check2-circle fs-1 d-block mb-3" aria-hidden="true"></i>
-                                <p class="mb-0">No broken internal links<?= $source !== '' ? ' in this source' : '' ?>.</p>
+                                <p class="mb-0">No <?= $view === 'urls' ? 'dead URLs' : 'missing in-package files' ?><?= $source !== '' ? ' in this source' : '' ?>.</p>
                             </div>
                         <?php else : ?>
                         <div class="table-responsive">
                             <table class="table table-sm table-hover align-middle mb-0">
                                 <thead>
                                     <tr>
-                                        <th class="ps-3">Missing target</th>
+                                        <th class="ps-3"><?= $view === 'urls' ? 'Dead URL' : 'Missing target' ?></th>
                                         <th class="text-end">Occurrences</th>
                                         <th class="text-end">In files</th>
                                         <th></th>
@@ -372,7 +386,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             <?php endif; ?>
 
-            <?php if ($stats['indexed_files'] > 0 && $totalPages > 1 && in_array($view, ['targets', 'occurrences', 'lookup'], true)) : ?>
+            <?php if ($stats['indexed_files'] > 0 && $totalPages > 1 && in_array($view, ['urls', 'files', 'occurrences', 'lookup'], true)) : ?>
             <nav aria-label="Report pages" class="mt-3">
                 <ul class="pagination">
                     <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">

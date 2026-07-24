@@ -425,13 +425,14 @@ include __DIR__ . '/../includes/header.php';
                                 <div class="small text-body-secondary">Links extracted</div>
                             </div>
                             <div class="col">
-                                <div class="fs-4 fw-bold <?= $ciStats['broken'] > 0 ? 'text-danger-emphasis' : '' ?>"><?= number_format($ciStats['broken']) ?></div>
+                                <div class="fs-4 fw-bold <?= $ciStats['broken_urls'] > 0 ? 'text-danger-emphasis' : '' ?>"><?= number_format($ciStats['broken_urls']) ?></div>
                                 <div class="small text-body-secondary">
-                                    <?php if ($ciStats['broken'] > 0) : ?>
-                                        <a href="<?= $base ?>/content-inventory/links.php?view=targets<?= $source !== '' ? '&amp;source=' . urlencode($source) : '' ?>">Broken links</a>
+                                    <?php if ($ciStats['broken_urls'] > 0) : ?>
+                                        <a href="<?= $base ?>/content-inventory/links.php?view=urls<?= $source !== '' ? '&amp;source=' . urlencode($source) : '' ?>">Dead URLs</a>
                                     <?php else : ?>
-                                        Broken links
+                                        Dead URLs
                                     <?php endif; ?>
+                                    <span class="d-block"><?= number_format($ciStats['broken_files']) ?> missing in-package files</span>
                                 </div>
                             </div>
                             <div class="col">

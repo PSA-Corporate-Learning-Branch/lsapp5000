@@ -220,6 +220,43 @@ class ContentIndexQueryTest extends TestCase
         $this->assertSame(['one.html', 'two.html'], $names);
     }
 
+    public function testDeadUrlsSplitFromMissingFilesAndJsHintsAreNeverBroken(): void
+    {
+        $this->writeFile('page.html', '<a href="/learning/gone.html">dead url</a><img src="missing.png">');
+        $this->writeFile('player.js', "var mod = '../lib/oop'; var tok = 'string.attribute-value.xml';");
+        $this->scanAndIndex();
+
+        // The report split: address-shaped targets vs in-package paths.
+        $urls = contentIndexBrokenLinkTargets($this->db, '', 50, 0, 'urls');
+        $this->assertSame(1, $urls['total']);
+        $this->assertSame('/learning/gone.html', $urls['rows'][0]['normalized_target']);
+
+        $files = contentIndexBrokenLinkTargets($this->db, '', 50, 0, 'files');
+        $this->assertSame(1, $files['total']);
+        $this->assertSame('missing.png', $files['rows'][0]['normalized_target']);
+
+        // JS string literals are hints: unresolved ones are UNVERIFIABLE
+        // (NULL), never broken — module IDs and token names must not flood
+        // the report.
+        $jsRows = $this->db->query(
+            "SELECT raw_target, is_broken FROM file_links WHERE context = 'js.string'"
+        )->fetchAll();
+        $this->assertNotEmpty($jsRows);
+        foreach ($jsRows as $row) {
+            $this->assertNull($row['is_broken'], "js literal '{$row['raw_target']}' must be unverifiable, not broken");
+        }
+
+        $stats = contentIndexStats($this->db);
+        $this->assertSame(1, $stats['broken_urls']);
+        $this->assertSame(1, $stats['broken_files']);
+        $this->assertSame(2, $stats['broken'], 'js hints are excluded from every broken count');
+
+        // Occurrence view honours the kind filter when not target-drilled.
+        $occ = contentIndexBrokenLinks($this->db, ['kind' => 'urls']);
+        $this->assertSame(1, $occ['total']);
+        $this->assertSame('/learning/gone.html', $occ['rows'][0]['raw_target']);
+    }
+
     public function testExternalDomainsAggregateByHost(): void
     {
         $this->writeFile('links.html', '<a href="https://a.test/x">1</a><a href="https://a.test/y">2</a>'
