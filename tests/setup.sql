@@ -869,7 +869,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
     ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
     ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
-    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21);
+    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
+    ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22);
 
 CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

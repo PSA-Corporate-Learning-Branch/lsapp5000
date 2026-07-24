@@ -137,6 +137,7 @@ Standalone directories with own auth/header/footer:
 - `person_service.php`: Admin people operations — `renamePersonIdir()` (super-only IDIR rename, cascades to denormalized references in `courses`, `classes`, `partner_contacts`).
 - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
 - `content_inventory_db.php`: Content inventory database connection
+- `content_index_service.php`: Content index engine — text content + FTS5 + link extraction (byte offsets) for the content inventory; worklist-derived, budgeted, resumable (#307)
 - `secondary_db.php`: Secondary database factory — `getSecondaryDb($name)` for newsletter/content-inventory/surveys databases
 - `session_handler.php`: Session initialization and configuration
 - `sqlite_backup.php`: Database backup utilities
@@ -255,13 +256,14 @@ Separate SQLite database (`newsletters.db`). Key features:
 
 ## Content Inventory
 
-Sub-app (`content-inventory/`) for managing the production `/Learning` folder (48GB, 260k+ files). Own SQLite database (`content_inventory.db`).
+Sub-app (`content-inventory/`) for managing the production content folders — `/Learning` (Intranet) and the NonSSO public folder, ~318k files / ~75GB across both. Own SQLite database (`content_inventory.db`).
 
+- **Multi-source**: `files`, `scan_runs`, and the summary tables carry a `source` column (`learning` | `public`); roots/base URLs live in the `CONTENT_INVENTORY_SOURCES` registry in `config.php` (override in `config.local.php`)
 - **Dashboard**: Summary cards, folder/extension breakdowns, modification/access year tables
 - **File browser**: Filterable, paginated, with breadcrumb drill-down
 - **Soft-delete pipeline**: Flag → Review → Trash (`_trash/YYYY-MM-DD/`) → Purge (30 days)
-- **CLI tools**: `content-folder-scan.php` (nightly scanner), `content-inventory-trash.php`, `content-inventory-purge.php`
-- **Config**: `CONTENT_INVENTORY_SCAN_ROOT`, `CONTENT_INVENTORY_BASE_URL`, `CONTENT_INVENTORY_TRASH_ROOT` in `config.php`
+- **Content index** (#307): `includes/content_index_service.php` + `tools/content-index.php` store text-file content (external-content FTS5, `courses_fts`-form triggers) and outbound links with byte offsets (`file_contents`, `file_contents_fts`, `file_links`, `content_change_log`, `content_index_runs`). JS is links-only by default. No `files`/scanner changes — the worklist is derived (LEFT JOIN + `modified_at` equality vs `mtime_at_index`); indexing is gated on a completed scan run per source. Scheduled task `content_index` (every 10 min, Windows)
+- **CLI tools**: `content-folder-scan.php` (resumable scanner, every 5 min), `content-index.php` (content/link indexer, every 10 min), `content-inventory-trash.php`, `content-inventory-purge.php`
 
 ## Guidance for writing code
 

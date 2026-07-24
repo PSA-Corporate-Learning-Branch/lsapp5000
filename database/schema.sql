@@ -1398,6 +1398,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '*/5 * * * *', 'windows', 8),
     ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
     ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
+    ('sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11),
+    ('sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '0 20 * * *',  'any',     12),
     ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13),
     ('daily_notification_digest','Daily Notification Digest',     'tools/process_daily_notification_digests.php','* * * * *',    'any',     14),
     ('page_feedback_push',       'Page Feedback Push',            'tools/page-feedback-push.php',                '*/5 * * * *', 'any',     15),
@@ -1406,7 +1408,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
     ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
     ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
-    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21);
+    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
+    ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22);
 
 -- Course "convert legacy content folder to GitHub repo" job queue.
 -- Each row is a one-off background job: the course page enqueues it (instant);
