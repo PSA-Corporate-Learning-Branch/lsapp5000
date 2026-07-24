@@ -2951,6 +2951,7 @@ CREATE TABLE IF NOT EXISTS github_repos (
     archived INTEGER NOT NULL DEFAULT 0,
     size_kb INTEGER NOT NULL DEFAULT 0,
     pushed_at TEXT,
+    topics TEXT NOT NULL DEFAULT '',
     enumerated_at TEXT NOT NULL,
     indexed_ref TEXT,
     indexed_pushed_at TEXT,

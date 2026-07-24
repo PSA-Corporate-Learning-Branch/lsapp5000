@@ -67,6 +67,14 @@ if (!$dryRun) {
     // Strip the section-divider comment line that precedes the next section.
     $block = preg_replace('/^-- =+\s*$/m', '', $block) ?? $block;
     $db->exec($block);
+
+    // Installs that created github_repos before the topics column existed
+    // (CREATE IF NOT EXISTS does not add columns to an existing table).
+    $cols = array_column($db->query('PRAGMA table_info(github_repos)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('topics', $cols, true)) {
+        $db->exec("ALTER TABLE github_repos ADD COLUMN topics TEXT NOT NULL DEFAULT ''");
+        echo "  - column: github_repos.topics ... added\n";
+    }
 }
 
 echo "Schema:\n";
