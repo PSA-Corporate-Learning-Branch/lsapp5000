@@ -223,6 +223,8 @@ include __DIR__ . '/../includes/header.php';
                 <li>Size: <?= formatSizeHuman($lastScan['total_size_bytes']) ?></li>
                     <?php if ($lastScan['files_added'] || $lastScan['files_updated'] || $lastScan['files_removed']) : ?>
                 <li class="mt-1"><a href="<?= $base ?>/content-inventory/scan-changes.php?run=<?= (int)$lastScan['id'] ?>"><?= number_format((int)$lastScan['files_added']) ?> added / <?= number_format((int)$lastScan['files_updated']) ?> updated / <?= number_format((int)$lastScan['files_removed']) ?> removed</a></li>
+                    <?php else : ?>
+                <li class="mt-1 fst-italic">no changes detected</li>
                     <?php endif; ?>
                 <?php else : ?>
                 <li class="mb-1">Scanned so far: <?= number_format($lsScanned) ?></li>
@@ -249,6 +251,8 @@ include __DIR__ . '/../includes/header.php';
                     <br><span class="ms-4"><?= number_format($runCount) ?> <?= $runCompleted ? 'files, ' . formatSizeHuman($run['total_size_bytes']) : 'scanned' ?></span>
                     <?php if ($run['files_added'] || $run['files_updated'] || $run['files_removed']) : ?>
                     <br><span class="ms-4"><a href="<?= $base ?>/content-inventory/scan-changes.php?run=<?= (int)$run['id'] ?>"><?= number_format((int)$run['files_added']) ?> added / <?= number_format((int)$run['files_updated']) ?> updated / <?= number_format((int)$run['files_removed']) ?> removed</a></span>
+                    <?php elseif ($runCompleted) : ?>
+                    <br><span class="ms-4 fst-italic">no changes detected</span>
                     <?php endif; ?>
                 </li>
                 <?php endforeach; ?>

@@ -1369,13 +1369,25 @@ function contentIndexProbe(PDO $db, array $config): array
     }
     $params[':source'] = $config['source'];
 
+    // Prefer the smallest NON-empty candidate: a zero-byte file still proves
+    // the ACL check at open(), but an actual content read is stronger proof.
     $stmt = $db->prepare(
         'SELECT full_path FROM files
-         WHERE source = :source AND queue_status IS NULL AND lower(extension) IN (' . implode(', ', $placeholders) . ')
+         WHERE source = :source AND queue_status IS NULL AND size_bytes > 0
+           AND lower(extension) IN (' . implode(', ', $placeholders) . ')
          ORDER BY size_bytes ASC, id LIMIT 1'
     );
     $stmt->execute($params);
     $path = $stmt->fetchColumn();
+    if ($path === false) {
+        $stmt = $db->prepare(
+            'SELECT full_path FROM files
+             WHERE source = :source AND queue_status IS NULL AND lower(extension) IN (' . implode(', ', $placeholders) . ')
+             ORDER BY size_bytes ASC, id LIMIT 1'
+        );
+        $stmt->execute($params);
+        $path = $stmt->fetchColumn();
+    }
     if ($path === false) {
         return ['ok' => false, 'path' => null, 'bytes' => 0, 'ms' => 0.0,
             'error' => "no indexable files recorded for source '{$config['source']}' — run the scanner first"];

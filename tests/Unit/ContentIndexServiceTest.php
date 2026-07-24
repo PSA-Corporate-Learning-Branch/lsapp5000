@@ -908,6 +908,25 @@ class ContentIndexServiceTest extends TestCase
         $this->assertSame($docId, $resolved['target_file_id']);
     }
 
+    public function testProbePrefersSmallestNonEmptyFile(): void
+    {
+        $emptyPath = $this->writeFile('empty.css', '');
+        $tinyPath = $this->writeFile('tiny.css', 'a{}');
+        $this->seedFileRow(['full_path' => $emptyPath, 'directory' => dirname($emptyPath), 'name' => 'empty.css', 'extension' => '.css', 'size_bytes' => 0]);
+        $this->seedFileRow(['full_path' => $tinyPath, 'directory' => dirname($tinyPath), 'name' => 'tiny.css', 'extension' => '.css', 'size_bytes' => 3]);
+
+        $probe = contentIndexProbe($this->db, contentIndexNormalizeConfig($this->indexConfig()));
+        $this->assertTrue($probe['ok']);
+        $this->assertSame($tinyPath, $probe['path'], 'a zero-byte file proves less than a real read');
+        $this->assertSame(3, $probe['bytes']);
+
+        // With ONLY empty candidates, the probe still runs (ACL check at open).
+        $this->db->exec('DELETE FROM files WHERE size_bytes > 0');
+        $probe = contentIndexProbe($this->db, contentIndexNormalizeConfig($this->indexConfig()));
+        $this->assertTrue($probe['ok']);
+        $this->assertSame($emptyPath, $probe['path']);
+    }
+
     public function testOrphanSweepCleansAfterForeignKeysOffDelete(): void
     {
         $this->writeFile('index.html', '<a href="docs/guide.html">g</a><p>sweepable xyzzy</p>');
