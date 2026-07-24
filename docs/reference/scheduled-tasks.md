@@ -113,6 +113,8 @@ scheduled_tasks (
 | `page_feedback_auto_close` | `* * * * *` | Any | Apply the configured feedback-window close time |
 | `open_access_publish` | `*/30 * * * *` | Any | Rebuild code-gated open-access pages |
 | `course_repo_conversion` | `* * * * *` | Any | Process legacy-folder conversions and repo scaffolds |
+| `content_index` | `*/10 * * * *` | Windows | Index content and links of scanned text files (waits for a completed scan per source) |
+| `repo_index` | `*/15 * * * *` | Any | Enumerate org repos daily; index course-attached / `lsapp-index`-tagged repos on push |
 
 ---
 
@@ -211,6 +213,32 @@ Rebuilds the public iCal subscription artifact (`feed-data.json`) from the live 
 **Database:** `course_management.db` (`calendar_tokens`, `classes` — read-only)
 **Config:** `ICAL_PUBLISH_DIR` (where the artifact is written), `ICAL_PUBLIC_URL` (base URL used to build subscription links)
 **See also:** [Calendar and iCalendar Subscriptions](../guides/calendar.md#icalendar-subscriptions) for the full architecture, security model, and deployment recipe.
+
+---
+
+### Content Index
+
+**Key:** `content_index`
+**Script:** `tools/content-index.php`
+**Default schedule:** Every 10 minutes (`*/10 * * * *`), Windows only
+
+Reads the text files the content scanner has inventoried and stores their content (full-text searchable) plus every outbound link with its exact byte offset in `content_inventory.db`. Indexing a source starts only after that source has at least one completed scan run. Budgeted and resumable: each firing processes a slice of the worklist and exits; between-backlog firings are cheap no-ops. Powers Content Inventory → Search Content and Link Reports.
+
+**Database:** `content_inventory.db` (`file_contents`, `file_links`, `content_index_runs`)
+**See also:** [Content Search & Link Reports](../guides/content-search-and-link-reports.md)
+
+---
+
+### GitHub Repo Index
+
+**Key:** `repo_index`
+**Script:** `tools/repo-index.php`
+**Default schedule:** Every 15 minutes (`*/15 * * * *`)
+
+Enumerates the GitHub org's repositories daily (metadata only) and indexes the content and links of repos that are attached to a course (`courses.repository_url`) or tagged with the `lsapp-index` GitHub topic — one zipball download per pushed repo, rate-limit governed. Exits immediately when GitHub is not configured. Feeds the course-repo half of the unified URL lookup.
+
+**Database:** `course_management.db` (`github_repos`, `repo_files`, `repo_links`, `repo_index_runs`)
+**Requires:** GitHub API credentials configured in Settings.
 
 ---
 
@@ -335,6 +363,8 @@ Bundles pending `notification_digest_items` into one bundled email per opted-in 
 | `page_feedback_auto_close` | `tools/page-feedback-auto-close.php` | Disables new feedback when the configured review window closes |
 | `open_access_publish` | `tools/publish_open_access.php` | Rebuilds generated open-access course pages |
 | `course_repo_conversion` | `tools/process_course_repo_conversions.php` | Processes legacy-folder conversions and delivery-model repository scaffolds |
+| `content_index` | `tools/content-index.php` | Indexes scanned text files' content and links into the content inventory DB |
+| `repo_index` | `tools/repo-index.php` | Enumerates org repos and indexes course-attached / tagged repos' content and links |
 
 The iCalendar publisher is documented separately under [Calendar Feed Publisher](#calendar-feed-publisher).
 

@@ -4,8 +4,6 @@ Navigate to **Admin > Taxonomy** to manage the three taxonomies used for course 
 
 ![Taxonomy management page with topics, audiences, and delivery methods](../../screenshots/admin/taxonomy.png)
 
-![Taxonomy management interface detail](../../screenshots/admin/taxonomy-management.png)
-
 The three taxonomies are:
 
 - **Topics** -- subject areas (e.g., "Diversity & Inclusion", "Leadership", "Technology")

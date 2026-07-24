@@ -38,8 +38,6 @@ The sidebar provides filters for:
 
 Navigate to **Course Changes > Create New** to start a new request.
 
-![Create change request form](../screenshots/change-requests/change-request-create.png)
-
 Fill in the following fields:
 
 1. **Course** -- select the course to modify from the dropdown. The course name auto-fills related fields.

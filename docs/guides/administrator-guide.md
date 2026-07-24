@@ -98,7 +98,7 @@ Global search covers courses, people, and classes. See [Global Search](admin/sea
 
 **You need a task walkthrough:** Use a guide under `docs/guides/`.
 
-**You need schema or implementation detail:** Use the [Subsystem Inventory](../reference/subsystem-inventory.md), [API Reference](../reference/api.md), or [Database Schema](../reference/schema.md).
+**You need schema or implementation detail:** Use the [Subsystem Inventory](../reference/subsystem-inventory.md) or [Database Schema](../reference/schema.md).
 
 ## Related
 

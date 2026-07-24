@@ -102,7 +102,7 @@ The security scan (`scripts/security-scan.php`) checks for:
 
 ### Accessibility Testing
 
-axe-core (`scripts/axe-audit.js`) is the accessibility gate. See the [Accessibility Testing Assessment](../assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md) for the wider strategy and roadmap.
+axe-core (`scripts/axe-audit.js`) is the accessibility gate. For the manual checks automation cannot cover, see the [Manual Accessibility Test Plan](manual-accessibility-test-plan.md).
 
 ```bash
 npm run axe                            # full audit (all routes, all 3 modes)

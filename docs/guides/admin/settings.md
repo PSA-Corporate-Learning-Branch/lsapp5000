@@ -13,6 +13,10 @@ The settings hub links to each configuration area:
 - Scheduled Tasks
 - Backup Status
 
+## Site Map & Access Audit
+
+**Settings → Site Map** (`settings/sitemap.php`, super-only) lists every routable page with the access level the code actually enforces — derived live from each page's guard, not from a hand-maintained list. Use it to answer "who can reach this page?" and to spot anything unguarded after adding pages.
+
 ## Scheduled Tasks
 
 The settings area also includes **Scheduled Tasks**, which is the admin UI for the unified background job scheduler. Super users can review task status, enable or disable jobs, adjust schedules, and run tasks manually without editing server cron entries directly.
@@ -44,10 +48,7 @@ The page is intentionally read-mostly. It does **not** expose browser-based rest
 
 It does include a **Run Backup Now** action, which triggers the trusted `sqlite_backup` scheduled task through the same scheduler control path used by the Scheduled Tasks admin UI.
 
-For backup retention, verification, and alert behavior, see:
-
-- [Scheduled Tasks Reference](../../reference/scheduled-tasks.md)
-- [SQLite Backup Specification](../../assessments/operations-and-infrastructure/sqlite-backup-spec-2026-04-09.md)
+For backup retention, verification, and alert behavior, see the [Scheduled Tasks Reference](../../reference/scheduled-tasks.md).
 
 ## Demographic API
 

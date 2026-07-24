@@ -528,32 +528,6 @@ If you add JS:
 - prefer small inline scripts or simple asset files
 - do not introduce frontend complexity unless there is a real payoff
 
-## API Structure
-
-The API uses a similar file-per-resource style rather than a framework router.
-
-Every endpoint starts from:
-
-- [`api/bootstrap.php`](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/api/bootstrap.php#L1)
-
-That file provides:
-
-- JSON response helpers
-- dual auth model
-- CSRF enforcement for session-authenticated writes
-- bearer token support
-- rate limiting helpers
-
-Typical API page shape:
-
-1. include `api/bootstrap.php`
-2. call `apiRequireAuth(...)`
-3. branch on method and `id`
-4. read parameters via `apiParam()` or `apiJsonBody()`
-5. return via `apiSuccess()`, `apiList()`, or `apiError()`
-
-Reference: [`docs/reference/api.md`](../reference/api.md)
-
 ## Sub-Applications
 
 A few parts of the system look like separate apps but still share the same core infrastructure.
@@ -744,7 +718,6 @@ After that, pick one subsystem and follow it end to end.
 
 - [`docs/development/development.md`](./development.md) for setup and tooling
 - [`docs/development/testing.md`](./testing.md) for test workflow
-- [`docs/reference/api.md`](../reference/api.md) for endpoint behavior
 - [`docs/reference/schema.md`](../reference/schema.md) for data model details
 - [`docs/reference/subsystem-inventory.md`](../reference/subsystem-inventory.md) for the system map
 

@@ -24,6 +24,10 @@ The sub-app also ships with a **three-tier course-level auto-scheduler** that le
 
 ---
 
+## Enabling scheduling (feature flag)
+
+The whole scheduling area ships switched **off**. A super user turns it on at **Settings → Scheduling** (`settings/scheduling.php`); until then the navbar link and the course page's Scheduling tab are hidden for everyone except supers, who always see it so they can preview. If colleagues report they "can't see Scheduling", check the flag first.
+
 ## Concepts
 
 ### Terms

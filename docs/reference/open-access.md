@@ -84,4 +84,3 @@ This model is intentionally simple but coarse-grained.
 ## Related
 
 - [Open Access Guide](../guides/open-access.md)
-- [Security Audit](../assessments/security/security-audit-2026-03-26.md)

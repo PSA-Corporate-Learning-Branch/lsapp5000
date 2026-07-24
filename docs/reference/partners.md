@@ -145,4 +145,3 @@ Deletion logic in [partners/index.php](https://github.com/PSA-Corporate-Learning
 
 - [Partners Guide](../guides/partners.md)
 - [Development Partners](development-partners.md)
-- [API Reference](api.md)

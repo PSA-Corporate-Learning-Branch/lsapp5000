@@ -86,4 +86,3 @@ Detail responses include linked courses.
 
 - [Development Partners Guide](../guides/development-partners.md)
 - [Partners](partners.md)
-- [API Reference](api.md)

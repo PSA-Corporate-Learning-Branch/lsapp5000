@@ -1,7 +1,7 @@
 # Course Repo Scaffolding (create a repo from a course model)
 
 LSApp can create a **new private GitHub repository for a course**, seeded with a
-starter template chosen by the course's [model](../specs/course-models-and-repo-scaffolding.md).
+starter template chosen by the course's [model](completion-models.md).
 This is the "from scratch" counterpart to converting a legacy content folder —
 both end with a repo linked to the course that you can then publish as a
 [course site](course-repo-publishing.md).
@@ -12,7 +12,7 @@ both end with a repo linked to the course that you can then publish as a
 - **Service:** `includes/course_repo_scaffold_service.php`
 - **Templates:** `includes/course_templates/`
 - **Related:** [Course Repo Publishing](course-repo-publishing.md) (serves a repo
-  once it exists), [Course models & repo scaffolding spec](../specs/course-models-and-repo-scaffolding.md).
+  once it exists), [Completion Models guide](completion-models.md).
 
 ## What it does
 

@@ -138,7 +138,7 @@ Set under `app_settings` (Settings → GitHub):
 | `page_feedback_github_project_number` | Optional. The integer in the project URL (`/orgs/<owner>/projects/<number>`). |
 | `page_feedback_github_project_node_id` | Auto-populated cache of the resolved project node id. Cleared automatically when owner or number changes. Don't set by hand. |
 
-GitHub authentication uses the same PAT configured for the documentation-hub and other GitHub features (see `reference/api.md` for the auth setup). When the project-add settings are populated, the PAT additionally needs `project` scope (classic) or *Projects: Read and Write* (fine-grained).
+GitHub authentication uses the same PAT configured for the documentation-hub and other GitHub features (set up under **Settings → GitHub** — see the [Application Settings guide](admin/settings.md)). When the project-add settings are populated, the PAT additionally needs `project` scope (classic) or *Projects: Read and Write* (fine-grained).
 
 ### Labels on the issue
 
@@ -193,6 +193,16 @@ The reconcile rule is anchored on `github_synced`:
 **Pagination.** Each connection is queried at `first: 50`. If `pageInfo.hasNextPage` comes back true the reconcile surfaces a warning rather than silently truncating, so a thread with very large fan-in/fan-out fails loud.
 
 **Cross-repo.** Out of scope for v1 — only relationships within the configured `page_feedback_github_repo` participate.
+
+## Feedback window settings
+
+Supers control the intake window at **Settings → Page Feedback** (`settings/page-feedback.php`):
+
+- **Accepting new feedback** — the on/off switch for the drawer.
+- **Auto-close date/time** — set a deadline and the `page_feedback_auto_close` task (runs every minute) flips intake off when it passes.
+- **Closed message** — what visitors see instead of the feedback form while intake is off.
+
+Existing threads stay visible and workable either way; the window only controls new submissions.
 
 ## Disabling without uninstalling
 

@@ -1,3 +1,5 @@
+> **Archived (July 2026).** This REST API was retired — nothing is served at `/api/` any more, and the endpoints below no longer exist. The document is kept for historical reference only. The `api_tokens` and `api_rate_limits` tables remain in the schema as vestiges.
+
 # API Reference
 
 LSApp exposes a REST API at `/api/` for programmatic access to all application data. Every endpoint returns JSON and requires authentication.
