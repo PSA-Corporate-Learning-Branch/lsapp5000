@@ -14,6 +14,12 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Fixed
+- **Registration Link is editable on manually managed PSALS courses.** (#303)
+  The course edit form locked the Registration Link field for every ELM
+  course, but for manually managed ones (`hub_include_sync = 0`) that field
+  is exactly what the HUB feed publishes — so it must be editable. The lock
+  now applies only to sync-managed ELM courses, and the field's help text
+  explains where the link goes when the course is manually managed.
 - **Feed emits the hand-entered Registration Link for manually managed
   courses again.** (#303) The publisher's URL rule compared `hub_include_sync`
   against the legacy string `'no'`, but the column is an integer `0/1` in the
