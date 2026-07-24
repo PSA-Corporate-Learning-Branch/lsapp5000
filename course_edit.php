@@ -798,16 +798,28 @@ include 'includes/header.php';
                                         && $platformVal !== 'PSA Learning System';
                                     $registrationLinkMissing = $registrationLinkRequired && empty($course['registration_link']);
                                     ?>
+                                    <?php
+                                    // The Registration Link stays editable on a manually managed
+                                    // PSALS course (hub_include_sync = 0): the feed publishes this
+                                    // field for those instead of constructing an ELM deep link
+                                    // (e.g. Annual Review links to ELM search results). Sync-managed
+                                    // ELM courses keep the lock — the feed ignores the field there.
+                                    $regLinkLocked = $isElmCourse && $hubManagedBySync;
+                                    ?>
                                     <div class="mb-3">
                                         <label for="registration_link" class="form-label">Registration Link<?= $registrationLinkRequired ? ' <span class="text-danger" title="Required — this platform registers through the link">*</span>' : '' ?></label>
                                         <input type="url" class="form-control<?= $registrationLinkMissing ? ' border-danger border-2' : '' ?>" id="registration_link" name="registration_link" placeholder="https://..."
-                                               value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                               value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $regLinkLocked ? ' disabled' : '' ?>><?php if ($regLinkLocked) :
                                                     ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"><?php
                                                       endif; ?>
                                         <?php if ($registrationLinkMissing) : ?>
                                         <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; learners register through this link, so they can&rsquo;t enrol while it&rsquo;s blank.</div>
                                         <?php endif; ?>
+                                        <?php if ($isElmCourse && !$hubManagedBySync) : ?>
+                                        <div class="form-text">This course is <strong>manually managed</strong>, so the HUB feed publishes this link instead of constructing an ELM deep link &mdash; point it wherever learners should land (e.g. an ELM search-results URL).</div>
+                                        <?php else : ?>
                                         <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); &ldquo;No registration&rdquo; courses need none; otherwise paste the external registration URL.</div>
+                                        <?php endif; ?>
                                     </div>
 
                                     <div class="mb-0">

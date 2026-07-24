@@ -131,7 +131,7 @@ Only a valid ISO date (`YYYY-MM-DD`) in the future gates a course. Empty values,
 
 `HubIncludeSync` marks whether a PSA Learning System course's HUB listing is governed by the sync (`1`) or by an admin (`0`). It affects two things:
 
-1. **The removal sweep.** A course with `hub_published = 1` and `HubIncludeSync = 0` is **manually managed**: Stage 2's sweep leaves it alone even when the processed feed doesn't contain it (logged as "Manually managed (left on Hub)"), and a feed match won't flip it back under sync management. This mirrors the legacy sync, which skipped `HubIncludeSync='no'` courses in its sweep. It exists for courses the processed feed can never carry — for example **Annual Review**, which Stage 1 always drops because ELM's keywords export has no learning-partner keyword (Type ID 1039) for it — but which must stay on the HUB anyway. The "Include in HUB" checkbox on the course edit form is enabled for these courses (it is locked for sync-managed PSALS courses).
+1. **The removal sweep.** A course with `hub_published = 1` and `HubIncludeSync = 0` is **manually managed**: Stage 2's sweep leaves it alone even when the processed feed doesn't contain it (logged as "Manually managed (left on Hub)"), and a feed match won't flip it back under sync management. This mirrors the legacy sync, which skipped `HubIncludeSync='no'` courses in its sweep. It exists for courses the processed feed can never carry — for example **Annual Review**, which Stage 1 always drops because ELM's keywords export has no learning-partner keyword (Type ID 1039) for it — but which must stay on the HUB anyway. The "Include in HUB" checkbox and the **Registration Link** field on the course edit form are enabled for these courses (both are locked for sync-managed PSALS courses) — the published link is whatever the admin enters, so it can point at e.g. an ELM search-results URL.
 2. **The registration URL.** For PSA Learning System courses the publisher normally constructs an ELM deep-link from `ELMCourseID`; when `HubIncludeSync = 0` it falls back to `RegistrationLink` — for manually managed courses the hand-entered link is authoritative. (Other platforms always use `RegistrationLink`.)
 
 Known manually managed rows: "Annual Review" (not carried through Stage 1) and "Fierce Conversations (Restricted to Supervisors)" (ELM URL suppressed; also persistent/retired). For everyday courses managed by Stage 2, `HubIncludeSync` stays `1` while published and is zeroed together with `hub_published` when the sweep removes the course.
@@ -161,6 +161,33 @@ The intent split: **`hub_persistent`** is admin *intent* ("retain this course"),
 Note that `hub_expires_at` is **not** persist-specific — see "Auto-drop date" above. It applies to all courses regardless of persistence.
 
 In practice the persist sub-feature is used by a tiny number of courses (currently two).
+
+## Where the feeds are published (production wiring)
+
+Stage 3 writes three files into **`PUBLISH_DIR`**:
+
+- `bcps-corporate-learning-courses.json` — the course catalog (JSON Feed 1.0)
+- `bcps-corporate-learning-partners.json` — active partners, admin contacts stripped
+- `bcps-development-partners.json` — development partners with contacts
+
+`PUBLISH_DIR` defaults to `storage/publish/` and can be overridden with a `define('PUBLISH_DIR', ...)` in `config.local.php`. Production uses the default.
+
+The public side serves that directory at **`https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/`** via an NTFS directory junction on the NonSSO host:
+
+```
+E:\WebSites\NonSSOLearning\learning-hub\publish  →  E:\WebSites\keplerlms-data\storage\publish
+```
+
+The NonSSO app pool only needs **read** access on the publish folder — the app never writes into the public webroot (that direct-write approach is what broke in the legacy app when app-pool identities changed). This mirrors how the iCal feed is served (`storage/ical-publish` behind its own junction).
+
+The public base URL lives in the **`FEED_PUBLIC_BASE`** constant (`includes/config.php`, overridable in `config.local.php`). It feeds the `feed_url` metadata inside the course feed and the "Published Feeds" links on the sync page — if the serving URL ever moves again, change it there.
+
+Two cautions:
+
+- **Never point the junction (or `PUBLISH_DIR`) at a folder that contains anything but the feeds.** `keplerlms-data\` itself holds `storage\` — the SQLite database, logs, and uploads — and junctioning the webroot there would make the database a downloadable URL.
+- **The feeds lived at `/learning-hub/*.json` (no `/publish/`) until 2026-07-23**, written by the legacy app. Anything still fetching the old path gets a frozen copy of legacy's final publish, not an error — consumers must use the `/publish/` URLs.
+
+The sync page's **Published Feeds** panel shows each feed's last-published time and size (read from `PUBLISH_DIR`) with a link to its live URL — the quickest way to confirm a publish actually landed.
 
 ## Enrolment Sync
 
