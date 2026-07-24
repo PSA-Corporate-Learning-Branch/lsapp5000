@@ -457,6 +457,12 @@ function repoIndexIndexRepo(PDO $db, array $repo, array $config, ?int $runId = n
                         : $link['raw_target'];
                     $normalized = contentIndexNormalizeTarget($decoded);
                     $resolved = repoIndexResolveTarget($normalized, $candidate['path'], $pathSetLower);
+                    // JS/JSON string literals are hints, not authored
+                    // assertions: unresolved ones are unverifiable (NULL),
+                    // never broken — same semantics as the filesystem plane.
+                    if ($resolved['is_broken'] === 1 && $link['context'] === 'js.string') {
+                        $resolved['is_broken'] = null;
+                    }
                     $insertLink->execute([
                         $repoId, $repoFileId, $candidate['path'],
                         $link['raw_target'], $normalized, $link['link_type'], $link['context'],
@@ -472,11 +478,14 @@ function repoIndexIndexRepo(PDO $db, array $repo, array $config, ?int $runId = n
             // set: files added or removed by this index can flip resolution
             // for links living in byte-identical files the hash-skip left
             // untouched above.
-            $reverify = $db->prepare('SELECT id, path, normalized_target, is_broken FROM repo_links WHERE repo_id = ? AND is_external = 0');
+            $reverify = $db->prepare('SELECT id, path, context, normalized_target, is_broken FROM repo_links WHERE repo_id = ? AND is_external = 0');
             $reverify->execute([$repoId]);
             $flip = $db->prepare('UPDATE repo_links SET is_broken = ? WHERE id = ?');
             while ($linkRow = $reverify->fetch(PDO::FETCH_ASSOC)) {
                 $res = repoIndexResolveTarget((string)$linkRow['normalized_target'], (string)$linkRow['path'], $pathSetLower);
+                if ($res['is_broken'] === 1 && $linkRow['context'] === 'js.string') {
+                    $res['is_broken'] = null; // hints stay unverifiable on re-check too
+                }
                 if ($res['is_external'] === 0 && (int)$linkRow['is_broken'] !== (int)$res['is_broken']) {
                     $flip->execute([$res['is_broken'], (int)$linkRow['id']]);
                 }

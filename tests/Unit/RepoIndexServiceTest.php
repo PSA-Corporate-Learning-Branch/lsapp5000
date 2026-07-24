@@ -254,6 +254,37 @@ class RepoIndexServiceTest extends TestCase
         $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM repo_files')->fetchColumn());
     }
 
+    public function testJsHintLiteralsAreUnverifiableNotBrokenAndSurviveReverify(): void
+    {
+        // AMD module IDs / token names in vendored player JS: syntactically
+        // path-like, resolve nowhere, must never count as broken.
+        $files = [
+            'index.html' => '<p>page</p>',
+            'assets/player.js' => "define('m', ['../lib/oop']); var t = 'rparen.doc';",
+        ];
+        $zip = $this->makeZip('test-course-a-abc1234', $files);
+        repoIndexRunOnce($this->db, $this->runConfig($zip, [$this->repoListing()]));
+
+        $rows = $this->db->query("SELECT raw_target, is_broken, is_external FROM repo_links WHERE context = 'js.string' AND is_external = 0")->fetchAll();
+        $this->assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            $this->assertNull($row['is_broken'], "js literal '{$row['raw_target']}' must be unverifiable, not broken");
+        }
+
+        // A later push changes the path set; the byte-identical JS file is
+        // hash-skipped and its retained links pass through the re-verify —
+        // which must not resurrect broken=1 for hints.
+        $files['new.html'] = '<p>new</p>';
+        $zip2 = $this->makeZip('test-course-a-def5678', $files);
+        repoIndexRunOnce($this->db, $this->runConfig($zip2, [$this->repoListing(['pushed_at' => '2026-07-23T09:00:00Z'])], ['enumerate' => true]));
+
+        $rows = $this->db->query("SELECT raw_target, is_broken FROM repo_links WHERE context = 'js.string' AND is_external = 0")->fetchAll();
+        $this->assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            $this->assertNull($row['is_broken'], "re-verify must keep '{$row['raw_target']}' unverifiable");
+        }
+    }
+
     public function testWorklistSkipsArchivedAndExcludedRepos(): void
     {
         $config = repoIndexNormalizeConfig([
