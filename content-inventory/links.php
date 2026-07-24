@@ -9,9 +9,11 @@
  */
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 require_once __DIR__ . '/../includes/content_inventory_service.php';
 require_once __DIR__ . '/../includes/content_index_service.php';
+require_once __DIR__ . '/../includes/link_search_service.php';
 
 requireAuth(true);
 
@@ -54,9 +56,12 @@ $targetsResult = ['total' => 0, 'rows' => []];
 $occurrencesResult = ['total' => 0, 'rows' => []];
 $domains = [];
 $lookupResult = null;
+$repoLookup = ['total' => 0, 'rows' => []];
 $totalPages = 1;
 
-if ($stats['indexed_files'] > 0) {
+// The lookup view works even with an empty filesystem index — the repo
+// plane is independent (#307 Phase 4).
+if ($stats['indexed_files'] > 0 || $view === 'lookup') {
     if ($view === 'urls' || $view === 'files') {
         $targetsResult = contentIndexBrokenLinkTargets($liDb, $source, $perPage, ($page - 1) * $perPage, $view);
         $totalPages = max(1, (int)ceil($targetsResult['total'] / $perPage));
@@ -73,20 +78,27 @@ if ($stats['indexed_files'] > 0) {
         $sourcesRegistry = [];
         foreach (getContentInventorySourceKeys() as $key) {
             $cfg = getContentInventorySource($key);
-            if (($cfg['scan_root'] ?? '') !== '' && ($cfg['base_url'] ?? '') !== '') {
-                $sourcesRegistry[$key] = ['scan_root' => $cfg['scan_root'], 'base_url' => $cfg['base_url']];
+            if (($cfg['base_url'] ?? '') !== '') {
+                $sourcesRegistry[$key] = ['scan_root' => (string)($cfg['scan_root'] ?? ''), 'base_url' => $cfg['base_url']];
             }
         }
-        $lookupResult = contentIndexUrlLookup($liDb, $lookupUrl, $sourcesRegistry, ['page' => $page, 'per_page' => $perPage]);
+        // Unified (#307 Phase 4): filesystem occurrences by resolution, PLUS
+        // course-repo occurrences by normalized-spelling match — one answer
+        // across both planes.
+        $unified = linkSearchLookup($db, $liDb, $lookupUrl, $sourcesRegistry, [
+            'fs_page' => $page, 'repo_page' => max(1, (int)($_GET['rpage'] ?? 1)), 'per_page' => $perPage,
+        ]);
+        $lookupResult = $unified['fs'];
+        $repoLookup = $unified['repos'];
         $totalPages = max(1, (int)ceil($lookupResult['total'] / $perPage));
     }
 }
 
-/** Query string for pagination links (everything except page). */
+/** Query string for pagination links (everything except the page params). */
 function contentLinksQueryString(): string
 {
     $params = $_GET;
-    unset($params['page']);
+    unset($params['page'], $params['rpage']);
     return http_build_query($params);
 }
 
@@ -168,7 +180,7 @@ include __DIR__ . '/../includes/header.php';
                     <input type="text" class="form-control" id="url" name="url"
                            value="<?= htmlspecialchars($lookupUrl) ?>"
                            placeholder="https://… or fin/course/index.html">
-                    <div class="form-text">Finds every file that links to it — any spelling (relative, absolute, default document).</div>
+                    <div class="form-text">Finds every reference across production content AND course repos — any spelling (relative, absolute, default document).</div>
                 </div>
                 <button type="submit" class="btn btn-primary w-100">Find links</button>
             </form>
@@ -213,7 +225,7 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <?php if ($stats['indexed_files'] === 0) : ?>
+            <?php if ($stats['indexed_files'] === 0 && $view !== 'lookup') : ?>
                 <div class="alert alert-info mt-3">
                     <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
                     The content index is empty<?= $source !== '' ? ' for this source' : '' ?> — link reports appear once
@@ -356,12 +368,12 @@ include __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
 
                     <div class="card mt-3">
-                        <div class="card-header"><?= number_format($lookupResult['total']) ?> inbound link<?= $lookupResult['total'] !== 1 ? 's' : '' ?></div>
+                        <div class="card-header"><?= number_format($lookupResult['total']) ?> inbound link<?= $lookupResult['total'] !== 1 ? 's' : '' ?> in production content</div>
                         <div class="card-body p-0">
                             <?php if (empty($lookupResult['rows'])) : ?>
                                 <div class="text-center text-body-secondary py-5">
                                     <i class="bi bi-link-45deg fs-1 d-block mb-3" aria-hidden="true"></i>
-                                    <p class="mb-0">Nothing links to <strong><?= htmlspecialchars($lookupUrl) ?></strong> in the indexed content.</p>
+                                    <p class="mb-0">Nothing links to <strong><?= htmlspecialchars($lookupUrl) ?></strong> in the indexed production content.</p>
                                 </div>
                             <?php else : ?>
                             <div class="table-responsive">
@@ -380,6 +392,51 @@ include __DIR__ . '/../includes/header.php';
                                     </tbody>
                                 </table>
                             </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <!-- Course repos (#307 Phase 4: unified across both planes) -->
+                    <div class="card mt-3">
+                        <div class="card-header"><?= number_format($repoLookup['total']) ?> inbound link<?= $repoLookup['total'] !== 1 ? 's' : '' ?> in course repos</div>
+                        <div class="card-body p-0">
+                            <?php if (empty($repoLookup['rows'])) : ?>
+                                <div class="text-center text-body-secondary py-4">
+                                    <p class="mb-0 small">No course repos link to this URL<span class="text-body-tertiary"> — the repo index covers course-attached and <code>lsapp-index</code>-tagged repos.</span></p>
+                                </div>
+                            <?php else : ?>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th class="ps-3">Repo</th>
+                                            <th>File</th>
+                                            <th>Link as written</th>
+                                            <th>Context</th>
+                                            <th class="text-end">Where</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($repoLookup['rows'] as $row) : ?>
+                                        <tr>
+                                            <td class="ps-3"><span class="badge bg-secondary-subtle text-body-emphasis"><?= htmlspecialchars((string)$row['full_name']) ?></span></td>
+                                            <td class="text-break">
+                                                <a href="<?= htmlspecialchars(linkSearchRepoBlobUrl($row)) ?>" target="_blank" rel="noopener"><?= htmlspecialchars((string)$row['path']) ?></a>
+                                            </td>
+                                            <td class="text-break"><code><?= htmlspecialchars((string)$row['raw_target']) ?></code></td>
+                                            <td class="text-nowrap"><?= htmlspecialchars((string)($row['context'] ?? $row['link_type'])) ?></td>
+                                            <td class="text-end text-nowrap">line <?= (int)$row['line_number'] ?></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                                <?php if ($repoLookup['total'] > count($repoLookup['rows'])) : ?>
+                            <div class="p-2 small text-body-secondary border-top">
+                                Showing <?= count($repoLookup['rows']) ?> of <?= number_format($repoLookup['total']) ?> —
+                                <a href="?<?= contentLinksQueryString() ?>&amp;rpage=<?= max(1, (int)($_GET['rpage'] ?? 1)) + 1 ?>">next page of repo results</a>
+                            </div>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </div>
                     </div>

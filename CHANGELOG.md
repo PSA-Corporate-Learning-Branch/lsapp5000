@@ -13,6 +13,16 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Unified link lookup across content and course repos.** (#307 Phase 4 —
+  the read-only milestone) The URL lookup in Link Reports now answers "who
+  links to this?" across BOTH planes at once: production content
+  (resolution-based, so every spelling of an internal link is found) and
+  the course-repo index (matched against all the URL's spellings — scheme
+  variants, root-relative, protocol-relative). Repo hits deep-link straight
+  to the file and line on GitHub. Works even while one index is still
+  filling.
+
 ### Changed
 - **Broken links now means dead URLs.** (#307) The Link Reports default view
   is now **Dead URLs** — links written as web addresses (absolute or
