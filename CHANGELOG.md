@@ -25,6 +25,17 @@ history and closed PRs.
   existing rows). The dashboard card headline is the dead-URL count.
 
 ### Added
+- **GitHub repo index: org-wide content + link inventory.** (#307 Phase 3)
+  The Git-plane twin of the content index: a scheduled worker
+  (`repo_index`, every 15 minutes) enumerates every repository in the org
+  and indexes each one's text content (FTS-searchable) and outbound links
+  with exact byte offsets from a single zipball per repo — one API call per
+  repo, rate-limit governed. Link targets share the filesystem index's
+  normalization, setting up the Phase 4 unified "who links to this?" search
+  across repos and both content shares. The GitHub HTTP layer now captures
+  response headers (rate limits, pagination, ETags), and Markdown joins the
+  link extractors. Migration: `tools/migrate_github_repo_index.php`.
+
 - **Content search and link reports in the content inventory.** (#307 Phase 2,
   super-only) New "Search Content" page — ranked full-text search with
   highlighted snippets across everything the content index has stored, plus a

@@ -182,6 +182,16 @@ function scheduledTaskRegistry(): array
             'platform' => 'windows',
             'sort_order' => 22,
         ],
+        'repo_index' => [
+            'label' => 'GitHub Repo Index',
+            // Enumerates the org daily (gated inside the engine) and indexes
+            // repos whose pushed_at moved, a budgeted batch per firing.
+            // No-ops quickly when GitHub is not configured or nothing pushed.
+            'command' => [PHP_CLI, $projectRoot . 'tools/repo-index.php'],
+            'schedule' => '*/15 * * * *',
+            'platform' => 'any',
+            'sort_order' => 23,
+        ],
     ];
 }
 

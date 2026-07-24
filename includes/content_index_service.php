@@ -38,7 +38,7 @@
  */
 
 /** Default candidate extensions (Tier-1 text types; leading dot, lowercase). */
-const CONTENT_INDEX_DEFAULT_EXTENSIONS = ['.html', '.htm', '.css', '.xml', '.json', '.txt', '.csv', '.js'];
+const CONTENT_INDEX_DEFAULT_EXTENSIONS = ['.html', '.htm', '.css', '.xml', '.json', '.txt', '.csv', '.js', '.md', '.markdown'];
 
 /** Files larger than this are not indexed (bytes). */
 const CONTENT_INDEX_DEFAULT_MAX_SIZE = 10485760;
@@ -381,8 +381,26 @@ function contentIndexReadFile(string $fullPath, int $maxSize): array
         return $result;
     }
 
+    $classified = contentIndexClassifyBytes($raw);
     $result['raw'] = $raw;
-    $result['hash'] = hash('sha256', $raw);
+    $result['hash'] = $classified['hash'];
+    $result['status'] = $classified['status'];
+    $result['text'] = $classified['text'];
+    $result['encoding'] = $classified['encoding'];
+    return $result;
+}
+
+/**
+ * Classify raw bytes for indexing: binary detection (NUL byte), encoding
+ * detection, UTF-8 conversion, BOM strip, and the authoritative SHA-256 of
+ * the raw bytes. Shared by the filesystem reader and the repo-zipball worker
+ * (which holds entry bytes in memory, never on disk).
+ *
+ * @return array{status:string, text:string, encoding:?string, hash:string}
+ */
+function contentIndexClassifyBytes(string $raw): array
+{
+    $result = ['status' => 'ok', 'text' => '', 'encoding' => null, 'hash' => hash('sha256', $raw)];
 
     if (str_contains($raw, "\0")) {
         $result['status'] = 'binary';
@@ -520,6 +538,11 @@ function contentIndexExtractLinks(string $raw, string $extension, ?string &$erro
         case '.js':
         case '.json':
             $found = contentIndexExtractJsLinks($raw, $error);
+            break;
+        case '.md':
+        case '.markdown':
+            // Markdown can embed raw HTML too — run both extractors and dedup.
+            $found = array_merge(contentIndexExtractMarkdownLinks($raw), contentIndexExtractHtmlLinks($raw, $error));
             break;
         default:
             $found = contentIndexExtractBareUrls($raw);
@@ -766,6 +789,73 @@ function contentIndexExtractJsLinks(string $raw, ?string &$error = null): array
             ];
         }
     }
+    return $links;
+}
+
+/**
+ * Markdown: inline links/images `[text](target)`, reference definitions
+ * `[ref]: target`, and autolinks `<https://…>`. Angle-bracketed inline
+ * targets `[x](<a b>)` are supported; link titles after the target are not
+ * part of the capture.
+ *
+ * @return list<array{raw_target:string, link_type:string, context:string, byte_offset:int, line_number:int}>
+ */
+function contentIndexExtractMarkdownLinks(string $raw): array
+{
+    $links = [];
+
+    // Inline links and images: [text](target "title") / ![alt](target)
+    if (preg_match_all('/!?\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*(?:<([^<>\n]*)>|([^()\s]+(?:\([^()\s]*\))?))/', $raw, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER)) {
+        foreach ($matches as $m) {
+            $group = (isset($m[2]) && $m[2][1] !== -1) ? 2 : 1;
+            if (!isset($m[$group]) || $m[$group][1] === -1 || $m[$group][0] === '') {
+                continue;
+            }
+            $links[] = [
+                'raw_target'  => $m[$group][0],
+                'link_type'   => str_starts_with($m[0][0], '!') ? 'image' : 'link',
+                'context'     => 'md.inline',
+                'byte_offset' => (int)$m[$group][1],
+                'line_number' => 0,
+            ];
+        }
+    }
+
+    // Reference definitions at line start: [ref]: target
+    if (preg_match_all('/^[ \t]{0,3}\[[^\]]+\]:[ \t]*(<[^<>\n]*>|\S+)/m', $raw, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER)) {
+        foreach ($matches as $m) {
+            $target = $m[1][0];
+            $offset = (int)$m[1][1];
+            if (str_starts_with($target, '<')) {
+                $target = trim($target, '<>');
+                $offset++;
+            }
+            if ($target === '') {
+                continue;
+            }
+            $links[] = [
+                'raw_target'  => $target,
+                'link_type'   => 'reference',
+                'context'     => 'md.reference',
+                'byte_offset' => $offset,
+                'line_number' => 0,
+            ];
+        }
+    }
+
+    // Autolinks: <https://example.test/x>
+    if (preg_match_all('#<(https?://[^<>\s]+)>#i', $raw, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER)) {
+        foreach ($matches as $m) {
+            $links[] = [
+                'raw_target'  => $m[1][0],
+                'link_type'   => 'autolink',
+                'context'     => 'md.autolink',
+                'byte_offset' => (int)$m[1][1],
+                'line_number' => 0,
+            ];
+        }
+    }
+
     return $links;
 }
 

@@ -138,6 +138,7 @@ Standalone directories with own auth/header/footer:
 - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
 - `content_inventory_db.php`: Content inventory database connection
 - `content_index_service.php`: Content index engine — text content + FTS5 + link extraction (byte offsets) for the content inventory; worklist-derived, budgeted, resumable (#307)
+- `repo_index_service.php`: GitHub repo index — enumerates the org into `github_repos` and indexes each repo's text content + links (`repo_files`/`repo_files_fts`/`repo_links`, main DB) from one zipball per repo; reuses the content-index extraction layer so byte offsets and `normalized_target` match the filesystem plane (#307 Phase 3)
 - `secondary_db.php`: Secondary database factory — `getSecondaryDb($name)` for newsletter/content-inventory/surveys databases
 - `session_handler.php`: Session initialization and configuration
 - `sqlite_backup.php`: Database backup utilities
@@ -169,6 +170,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process), `scheduling_frequencies` (pattern lookup: weekly/biweekly/monthly), `course_scheduling_notes`
 - **Leave calendar**: `leave_types` (canonical leave definitions, 7 seeded), `leave_entries` (date-range records with half-day portions, `source` = manual|import), `holiday_calendar` (stat holidays, 3 years seeded). `people.flex_schedule` stores per-person EDO pattern (e.g., `fri-odd`).
 - **Learner tracking**: `learners` (BCPS employees taking courses, keyed by BC Gov GUID), `enrollments`, `completions`, `cohorts` (completion_mode: content/attendance/hybrid), `cohort_sessions`, `cohort_enrollments`, `session_attendance`, `cohort_completions`, `scorm_data` (SCORM 1.2 runtime), `facilitators`, `sessions`
+- **GitHub repo index** (#307): `github_repos` (org inventory + `pushed_at`-equality reindex cursor), `repo_files` + `repo_files_fts` (indexed text content), `repo_links` (per-occurrence links with byte offsets, `normalized_target` shared with `file_links`), `repo_index_runs`. Machine-written cache, no audit triggers
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `documentation_write_limits`, `scheduled_tasks`, `course_repo_conversion_jobs` (async legacy-folder→GitHub-repo conversion queue)
 
 ### Directory Structure

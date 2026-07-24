@@ -24,7 +24,7 @@ class ScheduledTasksTest extends TestCase
     public function testScheduledTasksSeedsExpectedCount(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame(22, $count);
+        $this->assertSame(23, $count);
     }
 
     public function testScheduledTasksSeedKeys(): void
@@ -53,6 +53,7 @@ class ScheduledTasksTest extends TestCase
             'course_repo_conversion',
             'ical_publish',
             'content_index',
+            'repo_index',
         ];
         $this->assertSame($expected, $keys);
     }
