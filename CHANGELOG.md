@@ -13,6 +13,13 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Enrolment sync heartbeat.** (#318) The ELM enrolment sync now emails the
+  Telemetry Monitoring function group on every run — classes parsed/updated
+  plus the ELM export file's own timestamp (a stale export is a warning even
+  when the sync runs). Silence means the enrolment sync stopped. Wire-up:
+  `tools/migrate_enrolment_sync_heartbeat.php`.
+
 ### Fixed
 - **Sync-created courses carry request provenance, and new catalog courses
   are never silent.** (#317) Courses created by the ELM course sync now
