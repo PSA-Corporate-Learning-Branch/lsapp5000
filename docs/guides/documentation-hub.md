@@ -202,6 +202,8 @@ When someone **edits an owned page in the hub**, the owner is emailed a short "y
 
 The **Dashboard** button in the hub header opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). The **Unowned pages** card is a coverage worklist — the active pages that have no responsible owner yet.
 
+When you **rename or move** a page, LSApp automatically repoints the inbound links in other pages to the new path (committed per page), so a rename never silently breaks references. **Archiving** a page instead leaves those links in place and just flags the pages that still point at it, since archiving is a winding-down signal rather than a move you'd want silently propagated.
+
 ## Operational Dependency
 
 This subsystem depends on the `github_docs_sync` scheduled task. If the sync has
