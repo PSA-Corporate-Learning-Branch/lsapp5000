@@ -33,11 +33,26 @@ $viewer = $base . '/documentation/github-doc.php?path=';
 
 if ($result['ok']) {
     $verb = $action === 'restore' ? 'Restored to' : 'Archived to';
-    redirectWithFlash(
-        $viewer . urlencode($result['new_path']),
-        "{$verb} {$result['new_path']}.",
-        'success'
-    );
+    $flash = "{$verb} {$result['new_path']}.";
+    $type = 'success';
+
+    // Archiving a page leaves any inbound links pointing at the old path. Flag
+    // the pages that still link to it so the archiver can update them.
+    if ($action === 'archive') {
+        $inbound = findDocumentationInboundLinks($db, $path);
+        if (!empty($inbound)) {
+            $titles = array_map(
+                static fn (array $doc): string => $doc['title'] !== '' ? $doc['title'] : $doc['path'],
+                array_slice($inbound, 0, 5)
+            );
+            $extra = count($inbound) > 5 ? ' and ' . (count($inbound) - 5) . ' more' : '';
+            $flash .= ' Heads up: ' . count($inbound) . ' page(s) still link to it — '
+                . implode(', ', $titles) . $extra . '. You may want to update or remove those links.';
+            $type = 'warning';
+        }
+    }
+
+    redirectWithFlash($viewer . urlencode($result['new_path']), $flash, $type);
 }
 
 $msg = match ($result['error'] ?? '') {

@@ -113,7 +113,6 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Page Feedback](reference/page-feedback.md) | Developers, admins | Schema, scope normalization, GitHub sync internals, CLI tools, API endpoints |
 | [Leave Calendar](reference/leave-calendar.md) | Developers, admins | Leave calendar schema, service functions, import pipeline, flex schedules |
 | [Statement on Accessibility](reference/statement-on-a11y.md) | Everyone | Accessibility principles and WCAG compliance statement |
-| [The Story](reference/the-story.md) | Everyone | How LSApp came to be — paving the cow paths |
 
 ## Assessments and Reports
 

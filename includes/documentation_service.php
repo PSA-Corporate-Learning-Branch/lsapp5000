@@ -775,3 +775,71 @@ function wrapDocScreenshots(string $html): string
 
     return $result ?? $html;
 }
+
+/**
+ * Resolve a relative markdown link from a source doc's directory to a normalized
+ * repo path (collapsing `.`/`..`). A leading slash is treated as repo-root.
+ */
+function documentationResolveRelativePath(string $dir, string $rel): string
+{
+    $rel = str_replace('\\', '/', trim($rel));
+    if ($rel === '') {
+        return '';
+    }
+    $combined = ($rel[0] === '/') ? ltrim($rel, '/') : $dir . '/' . $rel;
+    $stack = [];
+    foreach (explode('/', $combined) as $seg) {
+        if ($seg === '' || $seg === '.') {
+            continue;
+        }
+        if ($seg === '..') {
+            array_pop($stack);
+            continue;
+        }
+        $stack[] = $seg;
+    }
+    return implode('/', $stack);
+}
+
+/**
+ * Find documentation pages whose content contains a relative markdown link that
+ * resolves to $targetPath — used to warn when a page is archived (its inbound
+ * links would otherwise go stale). Scans github_docs.content, which stores the
+ * raw markdown (link rewriting happens only at render time).
+ *
+ * @return list<array{path:string,title:string}>
+ */
+function findDocumentationInboundLinks(PDO $db, string $targetPath): array
+{
+    $targetPath = trim($targetPath);
+    if ($targetPath === '') {
+        return [];
+    }
+    $rows = $db->query('SELECT path, title, content FROM github_docs')->fetchAll(PDO::FETCH_ASSOC);
+
+    $out = [];
+    foreach ($rows as $row) {
+        $sourcePath = (string)$row['path'];
+        $content = (string)($row['content'] ?? '');
+        if ($sourcePath === $targetPath || $content === '') {
+            continue;
+        }
+        if (!preg_match_all('/\[[^\]]*\]\(([^)\s]+)\)/', $content, $matches)) {
+            continue;
+        }
+        $dir = dirname($sourcePath);
+        foreach ($matches[1] as $rawLink) {
+            $link = explode('#', $rawLink, 2)[0];
+            if ($link === '' || preg_match('#^[a-z][a-z0-9+.-]*://#i', $link) === 1
+                || str_starts_with($link, 'mailto:') || !preg_match('/\.md$/i', $link)) {
+                continue;
+            }
+            if (documentationResolveRelativePath($dir, $link) === $targetPath) {
+                $out[] = ['path' => $sourcePath, 'title' => (string)($row['title'] ?? $sourcePath)];
+                break;
+            }
+        }
+    }
+    usort($out, static fn (array $a, array $b): int => strcmp($a['title'], $b['title']));
+    return $out;
+}
