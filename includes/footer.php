@@ -298,6 +298,7 @@ $pageFeedbackCanCreate = canCreatePageFeedback() && $pageFeedbackAcceptingNew;
 <?php endif; ?>
 <script src="<?= $footerBase ?>/assets/js/people-picker.js?v=<?= @filemtime(__DIR__ . '/../assets/js/people-picker.js') ?: '0' ?>" defer></script>
 <script src="<?= $footerBase ?>/assets/js/outcome-picker.js?v=<?= @filemtime(__DIR__ . '/../assets/js/outcome-picker.js') ?: '0' ?>" defer></script>
+<script src="<?= $footerBase ?>/assets/js/doc-picker.js?v=<?= @filemtime(__DIR__ . '/../assets/js/doc-picker.js') ?: '0' ?>" defer></script>
 <?php // Highlights ?hl= search terms in #main-content on any page (no-op without the param). ?>
 <script src="<?= $footerBase ?>/assets/js/search-highlight.js?v=<?= @filemtime(__DIR__ . '/../assets/js/search-highlight.js') ?: '0' ?>" defer></script>
 </body>

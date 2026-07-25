@@ -14,6 +14,7 @@
 require_once __DIR__ . '/github_client.php';
 require_once __DIR__ . '/app_settings.php';
 require_once __DIR__ . '/documentation_bookmark_service.php';
+require_once __DIR__ . '/function_docs_service.php';
 
 const DOC_WRITE_REPO_OWNER = 'PSA-Corporate-Learning-Branch';
 const DOC_WRITE_BRANCH = 'main';
@@ -530,8 +531,9 @@ function renameDocumentationPage(
     $content = (string)($oldRow['content'] ?? '');
     refreshDocumentationRow($db, $newPath, $content, (string)$result['data']['sha']);
     removeDocumentationRow($db, $oldPath);
-    // Carry any user bookmarks across to the new path so they don't go stale.
+    // Carry any user bookmarks and function links across so they don't go stale.
     renameDocumentationBookmarks($db, $oldPath, $newPath);
+    renameFunctionDocumentation($db, $oldPath, $newPath);
     incrementDocumentationRateLimit($db, $user['idir']);
 
     return [

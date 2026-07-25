@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/function_docs_service.php';
 
 requireAuth();
 
@@ -95,6 +96,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header("Location: $base/function-map.php?id=$functionId");
         exit;
+    } elseif ($action === 'add_doc' && isAdmin()) {
+        // Linking docs is curation of the function definition, so it is
+        // admin-only — unlike person/team membership above.
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        $result = addFunctionDocumentation($db, $functionId, (string)($_POST['doc_path'] ?? ''));
+        $message = (string)($result['message'] ?? '');
+        $messageType = $result['ok'] ? 'success' : 'danger';
+        header("Location: $base/function-map.php?id=$functionId" . ($message ? '&msg=' . urlencode($message) . '&mt=' . $messageType : ''));
+        exit;
+    } elseif ($action === 'remove_doc' && isAdmin()) {
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        removeFunctionDocumentation($db, $functionId, (string)($_POST['doc_path'] ?? ''));
+        header("Location: $base/function-map.php?id=$functionId");
+        exit;
     } elseif ($action === 'create_function' && isAdmin()) {
         $category = sanitizeText($_POST['category'] ?? '');
         $name = sanitizeText($_POST['name'] ?? '');
@@ -155,6 +170,7 @@ $selectedId = (int)($_GET['id'] ?? 0);
 $selectedFunction = null;
 $assignedPeople = [];
 $assignedTeams = [];
+$functionDocs = [];
 
 if ($selectedId) {
     $fnStmt = $db->prepare("SELECT * FROM functions WHERE id = ?");
@@ -181,6 +197,9 @@ if ($selectedId) {
         ");
         $teamsStmt->execute([$selectedId]);
         $assignedTeams = $teamsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Documentation pages linked to this function (#328)
+        $functionDocs = listFunctionDocumentation($db, (int)$selectedId);
 
         // Email templates that target this function
         $emailStmt = $db->prepare("
@@ -503,6 +522,62 @@ include 'includes/header.php';
                                 </div>
                                 <button type="submit" class="btn btn-primary">Add</button>
                             </form>
+
+                            <hr>
+
+                            <h3 class="h6 mb-3">Related Documentation <span class="badge text-bg-secondary"><?= count($functionDocs) ?></span></h3>
+
+                            <?php if (empty($functionDocs)) : ?>
+                                <p class="text-body-secondary">No documentation is linked to this function.</p>
+                            <?php else : ?>
+                                <div class="list-group list-group-flush mb-3">
+                                    <?php foreach ($functionDocs as $doc) : ?>
+                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                            <div>
+                                                <?php if ($doc['exists']) : ?>
+                                                    <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($doc['doc_path']) ?>" class="text-decoration-none fw-semibold">
+                                                        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($doc['title']) ?>
+                                                    </a>
+                                                <?php else : ?>
+                                                    <span class="text-body-secondary">
+                                                        <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($doc['title']) ?>
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">unavailable</span>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php if (isAdmin()) : ?>
+                                                <form method="post" class="d-inline">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="action" value="remove_doc">
+                                                    <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                                    <input type="hidden" name="doc_path" value="<?= htmlspecialchars($doc['doc_path']) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Unlink documentation">
+                                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if (isAdmin()) : ?>
+                                <!-- Link documentation form (admin) -->
+                                <form method="post" class="d-flex gap-2 align-items-end">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="add_doc">
+                                    <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                    <div class="flex-grow-1">
+                                        <?= docPickerField($db, [
+                                            'name' => 'doc_path',
+                                            'label' => 'Link a documentation page',
+                                            'placeholder' => 'Search documentation…',
+                                            'exclude' => array_column($functionDocs, 'doc_path'),
+                                        ]) ?>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">Add</button>
+                                </form>
+                            <?php endif; ?>
                         </div>
                     </div>
 
