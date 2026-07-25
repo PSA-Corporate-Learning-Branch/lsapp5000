@@ -968,4 +968,60 @@ class DocumentationServiceTest extends TestCase
         $this->assertStringContainsString('Search &amp; filter', $out);
         $this->assertStringNotContainsString('Search & filter', $out);
     }
+
+    // --- findDocumentationInboundLinks() --------------------------------
+
+    private function seedInboundLinkDocs(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            // The archive target.
+            "('docs/reference/the-story.md', 'the-story.md', 'docs/reference', 'The Story', '# The Story', 't1')," .
+            // Root README links to it with a directory-relative path.
+            "('docs/README.md', 'README.md', 'docs', 'Docs Home', 'See [The Story](reference/the-story.md).', 't2')," .
+            // A guide links to it with a ../ path (and to something else).
+            "('docs/guides/foo.md', 'foo.md', 'docs/guides', 'Foo Guide', 'Read [the story](../reference/the-story.md) and [courses](courses.md).', 't3')," .
+            // Unrelated doc — no link to the target.
+            "('docs/guides/bar.md', 'bar.md', 'docs/guides', 'Bar Guide', 'Nothing relevant here.', 't4')," .
+            // A doc that only references the title as an external URL — must NOT match.
+            "('docs/guides/ext.md', 'ext.md', 'docs/guides', 'Ext', '[story](https://example.com/reference/the-story.md)', 't5')"
+        );
+    }
+
+    public function testFindInboundLinksResolvesRelativePaths(): void
+    {
+        $this->seedInboundLinkDocs();
+        $inbound = findDocumentationInboundLinks($this->db, 'docs/reference/the-story.md');
+        $paths = array_column($inbound, 'path');
+        sort($paths);
+        $this->assertSame(['docs/README.md', 'docs/guides/foo.md'], $paths);
+    }
+
+    public function testFindInboundLinksExcludesExternalAndSelf(): void
+    {
+        $this->seedInboundLinkDocs();
+        $inbound = findDocumentationInboundLinks($this->db, 'docs/reference/the-story.md');
+        $paths = array_column($inbound, 'path');
+        $this->assertNotContains('docs/guides/ext.md', $paths, 'external URL must not match');
+        $this->assertNotContains('docs/reference/the-story.md', $paths, 'target must not match itself');
+        $this->assertNotContains('docs/guides/bar.md', $paths);
+    }
+
+    public function testFindInboundLinksNoneWhenUnreferenced(): void
+    {
+        $this->seedInboundLinkDocs();
+        $this->assertSame([], findDocumentationInboundLinks($this->db, 'docs/guides/bar.md'));
+    }
+
+    public function testResolveRelativePathCollapsesDotSegments(): void
+    {
+        $this->assertSame(
+            'docs/reference/the-story.md',
+            documentationResolveRelativePath('docs/guides', '../reference/the-story.md')
+        );
+        $this->assertSame(
+            'docs/reference/the-story.md',
+            documentationResolveRelativePath('docs', 'reference/the-story.md')
+        );
+    }
 }
