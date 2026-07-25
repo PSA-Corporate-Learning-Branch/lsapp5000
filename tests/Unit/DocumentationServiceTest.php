@@ -909,4 +909,63 @@ class DocumentationServiceTest extends TestCase
         $this->assertNotFalse($newRow);
         $this->assertSame('docs/guides', $newRow['directory']);
     }
+
+    // --- wrapDocScreenshots() -------------------------------------------
+
+    public function testScreenshotWrappedInFigureAndDialog(): void
+    {
+        $html = '<p><img class="img-fluid rounded" src="/documentation/github-image.php?path=docs%2Fscreenshots%2Fpeople%2Fpeople-list.png" alt="People directory" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        $this->assertStringContainsString('<figure class="doc-shot"', $out);
+        $this->assertStringContainsString('<dialog', $out);
+        $this->assertStringContainsString('class="doc-shot__thumb"', $out);
+        $this->assertStringContainsString('<figcaption class="doc-shot__caption">People directory</figcaption>', $out);
+        // The wrapping <p> must be gone (a <figure> inside <p> is invalid HTML).
+        $this->assertStringNotContainsString('<p><figure', $out);
+        $this->assertStringNotContainsString('<p>', $out);
+    }
+
+    public function testThumbnailLinksToFullImageAsNoJsFallback(): void
+    {
+        $src = '/documentation/github-image.php?path=docs%2Fscreenshots%2Fx.png';
+        $html = '<p><img class="img-fluid rounded" src="' . $src . '" alt="X" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        // The thumbnail is a real link to the full image so it works without JS.
+        $this->assertStringContainsString('href="' . $src . '"', $out);
+    }
+
+    public function testNonScreenshotImageUntouched(): void
+    {
+        $html = '<p><img class="img-fluid rounded" src="/documentation/github-image.php?path=docs%2Fdiagrams%2Fflow.png" alt="Flow" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        $this->assertSame($html, $out);
+        $this->assertStringNotContainsString('doc-shot', $out);
+    }
+
+    public function testMultipleScreenshotsGetUniqueDialogIds(): void
+    {
+        $html = '<p><img src="docs/screenshots/a.png" alt="A" /></p>'
+              . "\n<p>Prose between.</p>\n"
+              . '<p><img src="docs/screenshots/b.png" alt="B" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        preg_match_all('/<dialog id="(doc-shot-\d+)"/', $out, $m);
+        $this->assertCount(2, $m[1]);
+        $this->assertSame($m[1], array_unique($m[1]), 'dialog ids must be unique');
+        // Prose paragraph is left alone.
+        $this->assertStringContainsString('<p>Prose between.</p>', $out);
+    }
+
+    public function testAltTextIsEscapedInCaptionAndLabel(): void
+    {
+        $html = '<p><img src="docs/screenshots/x.png" alt="Search &amp; filter" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        // Parsedown-escaped alt is reused as-is; no raw ampersand leaks in.
+        $this->assertStringContainsString('Search &amp; filter', $out);
+        $this->assertStringNotContainsString('Search & filter', $out);
+    }
 }

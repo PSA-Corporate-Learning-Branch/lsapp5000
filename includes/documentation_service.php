@@ -697,3 +697,70 @@ function preflightDocumentationWrite(PDO $db, string $path, array $user): array
 
     return ['ok' => true, 'error' => null, 'message' => null];
 }
+
+/**
+ * Turn standalone screenshot images in rendered doc HTML into thumbnail cards
+ * with a native <dialog> lightbox.
+ *
+ * Only images whose source lives under a screenshots/ path are transformed;
+ * diagrams, inline icons, and other images are left untouched. Each standalone
+ * screenshot paragraph (`<p><img ...></p>`, which is how Parsedown renders an
+ * image on its own line) becomes a centered <figure> card: a ~300px thumbnail
+ * that is itself a link to the full-size image (so it works with no JavaScript)
+ * and a sibling <dialog> holding the full image. The doc page's small
+ * enhancement script opens the dialog on click; without it, the link still
+ * shows the screenshot.
+ *
+ * The wrapping <p> is consumed because a <figure> may not live inside a <p>.
+ * Pure string transform — no DB, unit-tested in DocumentationServiceTest.
+ */
+function wrapDocScreenshots(string $html): string
+{
+    $n = 0;
+    $result = preg_replace_callback(
+        '#<p>\s*<img\b([^>]*?)/?>\s*</p>#',
+        function (array $m) use (&$n): string {
+            $attrs = $m[1];
+            if (!preg_match('/\bsrc="([^"]*)"/', $attrs, $srcMatch)) {
+                return $m[0];
+            }
+            $src = $srcMatch[1];
+            // Only screenshots get the thumbnail/lightbox treatment. The proxy
+            // URL keeps "screenshots" intact (it survives urlencode), and a raw
+            // relative path contains it too.
+            if (strpos($src, 'screenshots') === false) {
+                return $m[0];
+            }
+            $alt = '';
+            if (preg_match('/\balt="([^"]*)"/', $attrs, $altMatch)) {
+                $alt = $altMatch[1];
+            }
+            // $src and $alt are already attribute-escaped by Parsedown; reuse
+            // them verbatim in both attribute and text contexts.
+            $n++;
+            $id = 'doc-shot-' . $n;
+
+            $caption = $alt !== ''
+                ? '<figcaption class="doc-shot__caption">' . $alt . '</figcaption>'
+                : '';
+
+            return '<figure class="doc-shot">'
+                . '<a class="doc-shot__thumb" href="' . $src . '" data-doc-shot="' . $id . '"'
+                . ' aria-label="Enlarge screenshot: ' . $alt . '">'
+                . '<img class="doc-shot__img" src="' . $src . '" alt="' . $alt . '" loading="lazy">'
+                . '<span class="doc-shot__zoom" aria-hidden="true"><i class="bi bi-arrows-fullscreen"></i></span>'
+                . '</a>'
+                . $caption
+                . '<dialog id="' . $id . '" class="doc-lightbox">'
+                . '<form method="dialog" class="doc-lightbox__bar">'
+                . '<button class="doc-lightbox__close" aria-label="Close">&times;</button>'
+                . '</form>'
+                . '<img class="doc-lightbox__img" src="' . $src . '" alt="' . $alt . '">'
+                . '</dialog>'
+                . '</figure>';
+        },
+        $html
+    );
+
+    return $result ?? $html;
+}
