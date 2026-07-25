@@ -720,15 +720,17 @@ if (!empty($person['role'])) {
                             </ul>
                         <?php endif; ?>
                     </div>
+                    <?php endif; ?>
 
-                        <?php $myOwnedDocs = listDocumentationOwnedBy($db, $person['idir']); ?>
-                        <?php if (!empty($myOwnedDocs)) : ?>
+                    <?php // Ownership is public — shown on anyone's profile so people know who is responsible (bookmarks above stay private). ?>
+                    <?php $ownedDocs = listDocumentationOwnedBy($db, $person['idir']); ?>
+                    <?php if (!empty($ownedDocs)) : ?>
                     <div class="card mb-4">
                         <div class="card-header">
-                            <i class="bi bi-person-check me-1" aria-hidden="true"></i>Documentation I own
+                            <i class="bi bi-person-check me-1" aria-hidden="true"></i><?= $viewingOwnProfile ? 'Documentation I own' : 'Documentation owned' ?>
                         </div>
                         <ul class="list-group list-group-flush">
-                            <?php foreach ($myOwnedDocs as $od) : ?>
+                            <?php foreach ($ownedDocs as $od) : ?>
                                 <li class="list-group-item">
                                     <?php if ($od['exists']) : ?>
                                         <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode($od['doc_path']) ?>">
@@ -744,7 +746,6 @@ if (!empty($person['role'])) {
                             <?php endforeach; ?>
                         </ul>
                     </div>
-                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
 

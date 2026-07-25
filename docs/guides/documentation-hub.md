@@ -194,7 +194,7 @@ Any signed-in user can bookmark a documentation page with the **Bookmark** butto
 
 ## Page ownership
 
-A page can have an **owner** — the person responsible for its content, so readers know who to ask. The page header's **Owner** menu shows the current owner and the available actions: any signed-in user can **claim** an unowned page for themselves; the owner or an admin can **release** it; and an **admin can assign or reassign** ownership to any person with the people picker. The owner is also shown in the header's info line so readers know who to ask. A **Documentation I own** card on your profile lists the pages you own.
+A page can have an **owner** — the person responsible for its content, so readers know who to ask. The page header's **Owner** menu shows the current owner and the available actions: any signed-in user can **claim** an unowned page for themselves; the owner or an admin can **release** it; and an **admin can assign or reassign** ownership to any person with the people picker. The owner is also shown in the header's info line so readers know who to ask. Every profile carries a **Documentation owned** card listing the pages that person owns — ownership is public, so anyone can see who is responsible. (Your **Bookmarked docs** card, by contrast, is private to you.)
 
 When someone **edits an owned page in the hub**, the owner is emailed a short "your page was updated" notification (with who edited it and a link to review). The owner is not emailed about their own edits, and the notification respects the daily-digest preference. External edits made directly on GitHub don't trigger it. Ownership follows a page through a rename.
 
