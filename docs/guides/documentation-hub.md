@@ -13,6 +13,7 @@ It is useful when you want to:
 - open rendered markdown pages without leaving LSApp
 - **edit documentation pages in-app and have the changes commit to the repository (admins)**
 - **import `.docx` Word documents as new Markdown pages, including embedded images (admins)**
+- **export any page as a `.docx` Word document for offline editing (any user)**
 - review the change history of any page
 - confirm whether documentation sync is current
 
@@ -24,6 +25,7 @@ It is useful when you want to:
 | View change history (per page) | Any authenticated user |
 | Edit a page | Admin (`role_level >= 1`) **and** documentation writes enabled in settings |
 | Import a Word document | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
+| Export a page to Word | Any authenticated user, with a healthy Pandoc binary |
 
 ## Main Features
 
@@ -156,6 +158,25 @@ binary path and live `pandoc --version` result under **Settings → GitHub →
 Documentation Writes**. See the
 [production deployment guide](../development/production-deployment.md#portable-pandoc-for-word-imports)
 for the no-installer Windows setup.
+
+### Exporting Pages to Word
+
+Anyone who can read a page can download it as a Word document:
+
+1. Open the page in `/documentation/`.
+2. Click the **⋮ More** menu in the page toolbar and choose **Export to Word**.
+
+Pandoc converts the page's stored Markdown to `.docx` using the same portable
+binary and shell-free runner as the import above (reversed: Markdown → Word).
+The page's images are fetched and embedded so the document is self-contained,
+reusing the image proxy's cache. If an image can't be fetched it is left as a
+link rather than failing the whole export.
+
+The export carries an invisible `LSAppDocPath` property recording which page it
+came from. This is the anchor for **round-trip editing** — editing in Word and
+re-uploading to update the *same* page (rather than creating a copy) is the next
+increment on the import side. When Pandoc isn't configured, the action reports a
+clear "Word export is unavailable" message instead of a raw error.
 
 ### Moving or Renaming Pages (Admins)
 

@@ -514,6 +514,10 @@ include __DIR__ . '/../includes/header.php';
                         <a href="<?= htmlspecialchars($githubUrl) ?>" class="list-group-item list-group-item-action" target="_blank" rel="noopener">
                             <i class="bi bi-github me-2" aria-hidden="true"></i>View on GitHub
                         </a>
+                        <a href="<?= $base ?>/documentation/export.php?path=<?= urlencode($path) ?>"
+                           class="list-group-item list-group-item-action" download>
+                            <i class="bi bi-file-earmark-word me-2" aria-hidden="true"></i>Export to Word
+                        </a>
                         <?php if ($canEdit) : ?>
                             <form method="post" action="<?= $base ?>/documentation/archive.php">
                                 <?= csrfField() ?>

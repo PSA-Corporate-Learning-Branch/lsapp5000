@@ -14,6 +14,14 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Export documentation pages to Word.** (#340) Any viewer can download a
+  hub page as a `.docx` from the page's **⋮ More → Export to Word** menu.
+  Pandoc converts the stored Markdown (reusing the Word-import binary and
+  shell-free runner) and embeds the page's images. An invisible marker records
+  which page the file came from, setting up round-trip editing — edit in Word,
+  re-upload to update the same page (the import side lands next). Requires the
+  same `PANDOC_BINARY_PATH` as Word import; degrades to a clear message when
+  Pandoc isn't configured.
 - **Enrolment sync heartbeat.** (#318) The ELM enrolment sync now emails the
   Telemetry Monitoring function group on every run — classes parsed/updated
   plus the ELM export file's own timestamp (a stale export is a warning even
