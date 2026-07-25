@@ -161,6 +161,7 @@ function composeDocumentationCommitMessage(string $action, string $path, array $
         'archive' => 'Archived',
         'restore' => 'Restored',
         'upload' => 'Uploaded',
+        'repoint' => 'Repointed a link in',
         default => 'Modified',
     };
 
@@ -541,12 +542,17 @@ function renameDocumentationPage(
     renameDocumentationOwner($db, $oldPath, $newPath);
     incrementDocumentationRateLimit($db, $user['idir']);
 
+    // Rewrite inbound links in other pages so a rename never leaves them stale.
+    $repoint = repointDocumentationInboundLinks($db, $oldPath, $newPath, $user);
+
     return [
         'ok' => true,
         'sha' => (string)$result['data']['sha'],
         'commit_sha' => (string)$result['data']['commit_sha'],
         'old_path' => $oldPath,
         'new_path' => $newPath,
+        'repointed' => $repoint['repointed'],
+        'repoint_failed' => $repoint['failed'],
     ];
 }
 
@@ -842,4 +848,128 @@ function findDocumentationInboundLinks(PDO $db, string $targetPath): array
     }
     usort($out, static fn (array $a, array $b): int => strcmp($a['title'], $b['title']));
     return $out;
+}
+
+/**
+ * Compute a relative link path from a source doc's directory to a target file.
+ * Inverse of documentationResolveRelativePath(): "docs/guides" + target
+ * "docs/reference/x.md" -> "../reference/x.md".
+ */
+function documentationRelativePath(string $fromDir, string $toPath): string
+{
+    $keep = static fn (string $s): bool => $s !== '' && $s !== '.';
+    $from = array_values(array_filter(explode('/', trim($fromDir, '/')), $keep));
+    $to = array_values(array_filter(explode('/', trim($toPath, '/')), $keep));
+
+    // Common leading segments, never consuming the target's filename (last segment).
+    $common = 0;
+    $max = min(count($from), max(0, count($to) - 1));
+    while ($common < $max && $from[$common] === $to[$common]) {
+        $common++;
+    }
+    $ups = count($from) - $common;
+    $down = array_slice($to, $common);
+    $parts = array_merge(array_fill(0, $ups, '..'), $down);
+    return $parts === [] ? '.' : implode('/', $parts);
+}
+
+/**
+ * Rewrite every markdown link in $content whose target resolves (relative to
+ * $sourceDir) to $oldTarget so it points at $newTarget instead, preserving the
+ * relative form and any #anchor. External URLs and non-doc links are left alone.
+ *
+ * @return array{content:string,changed:bool}
+ */
+function repointDocumentationLinks(string $content, string $sourceDir, string $oldTarget, string $newTarget): array
+{
+    $changed = false;
+    $result = preg_replace_callback(
+        '/(\[[^\]]*\]\()([^)\s]+)(\))/',
+        static function (array $m) use ($sourceDir, $oldTarget, $newTarget, &$changed): string {
+            [$rawPath, $anchor] = array_pad(explode('#', $m[2], 2), 2, null);
+            $link = (string)$rawPath;
+            if ($link === '' || preg_match('#^[a-z][a-z0-9+.-]*://#i', $link) === 1
+                || str_starts_with($link, 'mailto:')) {
+                return $m[0];
+            }
+            if (documentationResolveRelativePath($sourceDir, $link) !== $oldTarget) {
+                return $m[0];
+            }
+            $changed = true;
+            $suffix = $anchor !== null ? '#' . $anchor : '';
+            return $m[1] . documentationRelativePath($sourceDir, $newTarget) . $suffix . $m[3];
+        },
+        $content
+    ) ?? $content;
+
+    return ['content' => $result, 'changed' => $changed];
+}
+
+/**
+ * After a page moves from $oldPath to $newPath, rewrite the inbound links in
+ * every other page to point at the new path and commit each. Fetches each doc
+ * fresh (never overwrites with a stale mirror), respects the per-user write
+ * rate limit, and commits one file per page.
+ *
+ * @param array<string,mixed> $user
+ * @return array{repointed:list<string>,failed:list<array{path:string,reason:string}>}
+ */
+function repointDocumentationInboundLinks(PDO $db, string $oldPath, string $newPath, array $user): array
+{
+    $repointed = [];
+    $failed = [];
+    $inbound = findDocumentationInboundLinks($db, $oldPath);
+    if ($inbound === []) {
+        return ['repointed' => $repointed, 'failed' => $failed];
+    }
+
+    $owner = (string)($user['idir'] ?? '');
+    $repo = getDocumentationWriteRepo();
+    $author = githubResolveCommitAuthor($db, $owner);
+
+    foreach ($inbound as $doc) {
+        $docPath = $doc['path'];
+
+        if (!checkDocumentationRateLimit($db, $owner)['ok']) {
+            $failed[] = ['path' => $docPath, 'reason' => 'rate_limited'];
+            continue;
+        }
+
+        $fresh = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $docPath, DOC_WRITE_BRANCH);
+        if (!$fresh['ok']) {
+            $failed[] = ['path' => $docPath, 'reason' => (string)($fresh['error'] ?? 'fetch_failed')];
+            continue;
+        }
+
+        $rewrite = repointDocumentationLinks(
+            (string)$fresh['data']['content'],
+            dirname($docPath),
+            $oldPath,
+            $newPath
+        );
+        if (!$rewrite['changed']) {
+            continue;
+        }
+
+        $written = githubWriteFile(
+            DOC_WRITE_REPO_OWNER,
+            $repo,
+            $docPath,
+            $rewrite['content'],
+            composeDocumentationCommitMessage('repoint', $docPath, $user),
+            (string)$fresh['data']['sha'],
+            DOC_WRITE_BRANCH,
+            $author
+        );
+        if (!$written['ok']) {
+            $failed[] = ['path' => $docPath, 'reason' => (string)($written['error'] ?? 'write_failed')];
+            continue;
+        }
+
+        refreshDocumentationRow($db, $docPath, $rewrite['content'], (string)$written['data']['sha']);
+        incrementDocumentationRateLimit($db, $owner);
+        $repointed[] = $docPath;
+    }
+
+    return ['repointed' => $repointed, 'failed' => $failed];
 }

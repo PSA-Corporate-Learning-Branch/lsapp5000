@@ -1024,4 +1024,96 @@ class DocumentationServiceTest extends TestCase
             documentationResolveRelativePath('docs', 'reference/the-story.md')
         );
     }
+
+    // --- documentationRelativePath() / repointDocumentationLinks() -------
+
+    public function testRelativePathAcrossSiblingFolders(): void
+    {
+        $this->assertSame(
+            '../reference/new.md',
+            documentationRelativePath('docs/guides', 'docs/reference/new.md')
+        );
+    }
+
+    public function testRelativePathSameFolderAndFromRoot(): void
+    {
+        $this->assertSame('new.md', documentationRelativePath('docs/guides', 'docs/guides/new.md'));
+        $this->assertSame('reference/new.md', documentationRelativePath('docs', 'docs/reference/new.md'));
+    }
+
+    public function testRelativePathIsInverseOfResolve(): void
+    {
+        $fromDir = 'docs/guides';
+        $target = 'docs/reference/renamed.md';
+        $rel = documentationRelativePath($fromDir, $target);
+        $this->assertSame($target, documentationResolveRelativePath($fromDir, $rel));
+    }
+
+    public function testRepointRewritesMatchingLinkAndKeepsAnchor(): void
+    {
+        $content = 'See [the story](../reference/the-story.md#intro) and [courses](courses.md).';
+        $out = repointDocumentationLinks(
+            $content,
+            'docs/guides',
+            'docs/reference/the-story.md',
+            'docs/reference/our-story.md'
+        );
+        $this->assertTrue($out['changed']);
+        $this->assertStringContainsString('[the story](../reference/our-story.md#intro)', $out['content']);
+        // Unrelated link untouched.
+        $this->assertStringContainsString('[courses](courses.md)', $out['content']);
+    }
+
+    public function testRepointLeavesExternalAndNonMatchingLinks(): void
+    {
+        $content = '[ext](https://example.com/reference/the-story.md) [other](../reference/other.md)';
+        $out = repointDocumentationLinks($content, 'docs/guides', 'docs/reference/the-story.md', 'docs/reference/our-story.md');
+        $this->assertFalse($out['changed']);
+        $this->assertSame($content, $out['content']);
+    }
+
+    // --- repointDocumentationInboundLinks() (GitHub-writing orchestrator) -
+
+    public function testRepointInboundLinksRewritesAndCommits(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            "('docs/reference/the-story.md', 'the-story.md', 'docs/reference', 'The Story', '# The Story', 's1')," .
+            "('docs/README.md', 'README.md', 'docs', 'Docs Home', 'See [The Story](reference/the-story.md).', 's2')"
+        );
+        // 1) fresh GET of README returns its content; 2) PUT returns a new sha.
+        $this->installHook([
+            ['status' => 200, 'body' => ['content' => base64_encode('See [The Story](reference/the-story.md).'), 'sha' => 'readmesha']],
+            ['status' => 200, 'body' => ['content' => ['sha' => 'readmesha2', 'html_url' => ''], 'commit' => ['sha' => 'cc', 'html_url' => '']]],
+        ]);
+
+        $result = repointDocumentationInboundLinks(
+            $this->db,
+            'docs/reference/the-story.md',
+            'docs/reference/our-story.md',
+            $this->adminUser()
+        );
+
+        $this->assertSame(['docs/README.md'], $result['repointed']);
+        $this->assertSame([], $result['failed']);
+        $row = $this->db->query("SELECT content, sha FROM github_docs WHERE path = 'docs/README.md'")->fetch();
+        $this->assertStringContainsString('[The Story](reference/our-story.md)', $row['content']);
+        $this->assertSame('readmesha2', $row['sha']);
+    }
+
+    public function testRepointNoInboundIsNoOp(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            "('docs/reference/the-story.md', 'the-story.md', 'docs/reference', 'The Story', '# The Story', 's1')"
+        );
+        $result = repointDocumentationInboundLinks(
+            $this->db,
+            'docs/reference/the-story.md',
+            'docs/reference/our-story.md',
+            $this->adminUser()
+        );
+        $this->assertSame([], $result['repointed']);
+        $this->assertSame([], $result['failed']);
+    }
 }

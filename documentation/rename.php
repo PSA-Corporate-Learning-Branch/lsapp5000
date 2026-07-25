@@ -31,10 +31,21 @@ $result = renameDocumentationPage($db, $oldPath, $newPath, $expectedSha, $user);
 $oldViewer = $base . '/documentation/github-doc.php?path=' . urlencode($oldPath);
 
 if ($result['ok']) {
+    $flash = "Moved to {$newPath}.";
+    $type = 'success';
+    $repointed = count($result['repointed'] ?? []);
+    $repointFailed = count($result['repoint_failed'] ?? []);
+    if ($repointed > 0) {
+        $flash .= " Repointed inbound links in {$repointed} page(s).";
+    }
+    if ($repointFailed > 0) {
+        $flash .= " {$repointFailed} page(s) still link to the old path and could not be updated automatically — check them.";
+        $type = 'warning';
+    }
     redirectWithFlash(
         $base . '/documentation/github-doc.php?path=' . urlencode($newPath),
-        "Moved to {$newPath}.",
-        'success'
+        $flash,
+        $type
     );
 }
 
