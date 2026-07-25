@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Paste from the web as Markdown in the doc editor.** (#343) Pasting content
+  copied from a web page into the documentation editor now converts it to
+  Markdown automatically — server-side via Pandoc (reusing the Word import/export
+  binary), so scripts and styling are stripped and headings/lists/links/tables
+  survive. Plain-text pastes are untouched, and any failure falls back to pasting
+  the plain text, so paste always works. Progressive enhancement on the EasyMDE
+  editor; degrades to a normal textarea with no JS. Requires `PANDOC_BINARY_PATH`.
 - **Export documentation pages to Word.** (#340) Any viewer can download a
   hub page as a `.docx` from the page's **⋮ More → Export to Word** menu.
   Pandoc converts the stored Markdown (reusing the Word-import binary and

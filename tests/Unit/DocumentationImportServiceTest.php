@@ -548,6 +548,68 @@ class DocumentationImportServiceTest extends TestCase
         $this->assertStringContainsString('/docs/guides/exporting.md', $this->capturedRequests[2]['url']);
     }
 
+    public function testConvertsHtmlToMarkdown(): void
+    {
+        $captured = [];
+        $runner = function (array $command, int $timeout) use (&$captured): array {
+            if (in_array('--version', $command, true)) {
+                return ['code' => 0, 'stdout' => "pandoc 3.10.1\n", 'stderr' => '', 'timed_out' => false];
+            }
+            $captured = $command;
+            return ['code' => 0, 'stdout' => "## Heading\n\nSome **bold** text.\n", 'stderr' => '', 'timed_out' => false];
+        };
+
+        $result = convertDocumentationHtmlToMarkdown(
+            '<h2>Heading</h2><p>Some <b>bold</b> text.</p>',
+            $runner,
+            'pandoc'
+        );
+
+        $this->assertTrue($result['ok'], $result['message'] ?? '');
+        $this->assertStringContainsString('## Heading', $result['markdown']);
+        $this->assertContains('--from=html', $captured);
+        $this->assertContains('--to=gfm', $captured);
+        $this->assertContains('--sandbox', $captured);
+    }
+
+    public function testConvertsEmptyHtmlToEmptyMarkdownWithoutRunningPandoc(): void
+    {
+        $called = false;
+        $runner = function (array $command, int $timeout) use (&$called): array {
+            $called = true;
+            return ['code' => 0, 'stdout' => '', 'stderr' => '', 'timed_out' => false];
+        };
+
+        $result = convertDocumentationHtmlToMarkdown('   ', $runner, 'pandoc');
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame('', $result['markdown']);
+        $this->assertFalse($called, 'Empty HTML should not invoke Pandoc.');
+    }
+
+    public function testRejectsOversizeHtmlPaste(): void
+    {
+        $runner = static fn (array $c, int $t): array =>
+            ['code' => 0, 'stdout' => '', 'stderr' => '', 'timed_out' => false];
+        $big = str_repeat('a', DOCUMENTATION_HTML_PASTE_MAX_BYTES + 1);
+
+        $result = convertDocumentationHtmlToMarkdown($big, $runner, 'pandoc');
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('too_large', $result['error']);
+    }
+
+    public function testHtmlConversionReportsPandocUnavailable(): void
+    {
+        $runner = static fn (array $c, int $t): array =>
+            ['code' => -1, 'stdout' => '', 'stderr' => 'no pandoc', 'timed_out' => false];
+
+        $result = convertDocumentationHtmlToMarkdown('<p>hi</p>', $runner, 'pandoc');
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('pandoc_unavailable', $result['error']);
+    }
+
     private function makeMarkedDocx(string $docPath): string
     {
         $path = $this->workRoot . DIRECTORY_SEPARATOR . bin2hex(random_bytes(5)) . '.docx';

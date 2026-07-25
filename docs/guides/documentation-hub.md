@@ -61,6 +61,13 @@ A GitHub Personal Access Token must already be saved on that page; the write tog
 3. Make your changes in the EasyMDE editor.
 4. Click **Save changes**.
 
+**Paste from the web as Markdown.** In the editor, pasting content copied from a
+web page is converted to Markdown automatically (headings, lists, links, tables,
+and emphasis are preserved; images keep their original URLs). Conversion runs
+server-side through Pandoc, the same binary used for Word import/export. Plain
+text pastes are untouched, and if conversion is unavailable the paste falls back
+to the plain text — so paste always does something sensible.
+
 The change commits to GitHub `main` immediately, the local view updates inline, and you're returned to the viewer with a "Page saved." flash. Every commit message is suffixed with `[skip ci]` so doc edits don't trigger a full CI run.
 
 **Commit format**

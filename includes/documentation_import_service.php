@@ -239,6 +239,80 @@ function documentationPandocHealthCheck(?string $binary = null, ?callable $runne
     return ['ok' => true, 'version' => $matches[1], 'output' => $output];
 }
 
+/**
+ * Convert pasted HTML (e.g. copied from a web page) to GitHub-Flavored Markdown
+ * via Pandoc. Pandoc drops scripts, styles, and messy attributes, so the output
+ * is clean Markdown; images stay as their original URLs (not fetched). Reuses
+ * the shell-free runner and the configured binary.
+ *
+ * @param callable(list<string>,int):array{code:int,stdout:string,stderr:string,timed_out:bool}|null $runner
+ * @return array{ok:bool,error?:string,message?:string,markdown?:string}
+ */
+function convertDocumentationHtmlToMarkdown(
+    string $html,
+    ?callable $runner = null,
+    ?string $binary = null
+): array {
+    $binary = $binary ?? PANDOC_BINARY_PATH;
+    $runner = $runner ?? 'documentationImportRunProcess';
+
+    $html = trim($html);
+    if ($html === '') {
+        return ['ok' => true, 'markdown' => ''];
+    }
+    if (strlen($html) > DOCUMENTATION_HTML_PASTE_MAX_BYTES) {
+        return ['ok' => false, 'error' => 'too_large', 'message' => 'The pasted HTML is too large to convert.'];
+    }
+
+    $health = documentationPandocHealthCheck($binary, $runner);
+    if (!$health['ok']) {
+        return [
+            'ok' => false,
+            'error' => 'pandoc_unavailable',
+            'message' => 'HTML paste conversion is unavailable: ' . ($health['message'] ?? 'Pandoc is not configured.'),
+        ];
+    }
+
+    $tmpIn = tempnam(sys_get_temp_dir(), 'lsapp-html-');
+    if ($tmpIn === false || file_put_contents($tmpIn, $html) === false) {
+        if (is_string($tmpIn)) {
+            @unlink($tmpIn);
+        }
+        return ['ok' => false, 'error' => 'storage_failed', 'message' => 'Could not stage the HTML for conversion.'];
+    }
+
+    // --sandbox limits Pandoc's IO to the input file we passed; it never fetches
+    // remote resources, so pasted image URLs are preserved as-is. Markdown is
+    // written to stdout and captured by the runner.
+    $command = [
+        $binary,
+        '--sandbox',
+        '--from=html',
+        '--to=gfm',
+        '--wrap=none',
+        $tmpIn,
+        '+RTS',
+        '-M256M',
+        '-RTS',
+    ];
+    $process = $runner($command, DOCUMENTATION_HTML_PASTE_TIMEOUT_SECONDS);
+    @unlink($tmpIn);
+
+    if (!empty($process['timed_out'])) {
+        return ['ok' => false, 'error' => 'conversion_timeout', 'message' => 'HTML conversion timed out.'];
+    }
+    if ((int)$process['code'] !== 0) {
+        $detail = trim((string)($process['stderr'] ?: $process['stdout']));
+        return [
+            'ok' => false,
+            'error' => 'conversion_failed',
+            'message' => $detail !== '' ? $detail : 'Pandoc could not convert the pasted HTML.',
+        ];
+    }
+
+    return ['ok' => true, 'markdown' => normalizeDocumentationImportMarkdown((string)$process['stdout'])];
+}
+
 function documentationImportRoot(?string $override = null): string
 {
     $root = $override ?? (UPLOADS_DIR . 'docs-conversion');
