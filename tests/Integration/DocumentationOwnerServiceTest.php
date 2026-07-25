@@ -107,4 +107,30 @@ class DocumentationOwnerServiceTest extends TestCase
         $this->assertSame(0, $result['notified']);
         $this->assertSame('no_owner', $result['reason']);
     }
+
+    public function testListOwnedByIsScopedAndAlphabetical(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            "('docs/guides/venues.md', 'venues.md', 'docs/guides', 'Venues', '', 's2')"
+        );
+        claimDocumentationOwner($this->db, 'docs/guides/venues.md', 'OWNER01');
+        claimDocumentationOwner($this->db, 'docs/guides/courses.md', 'OWNER01');
+
+        $owned = listDocumentationOwnedBy($this->db, 'OWNER01');
+        $this->assertSame(['Courses', 'Venues'], array_column($owned, 'title'));
+        $this->assertTrue($owned[0]['exists']);
+        // Another user owns nothing.
+        $this->assertCount(0, listDocumentationOwnedBy($this->db, 'EDITOR1'));
+    }
+
+    public function testListOwnedByFlagsStalePage(): void
+    {
+        claimDocumentationOwner($this->db, 'docs/guides/courses.md', 'OWNER01');
+        $this->db->exec("DELETE FROM github_docs WHERE path = 'docs/guides/courses.md'");
+        $owned = listDocumentationOwnedBy($this->db, 'OWNER01');
+        $this->assertCount(1, $owned);
+        $this->assertFalse($owned[0]['exists']);
+        $this->assertNotSame('', $owned[0]['title']);
+    }
 }

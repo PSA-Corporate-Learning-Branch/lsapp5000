@@ -87,6 +87,51 @@ function releaseDocumentationOwner(PDO $db, string $path): array
 }
 
 /**
+ * Documentation pages a person owns, alphabetical by title. LEFT JOIN
+ * github_docs for the live title; a page removed since it was claimed is
+ * flagged exists=false.
+ *
+ * @return list<array{doc_path:string,title:string,exists:bool,claimed_at:string}>
+ */
+function listDocumentationOwnedBy(PDO $db, string $idir): array
+{
+    $personId = documentationOwnerResolvePersonId($db, $idir);
+    if ($personId === null) {
+        return [];
+    }
+    $stmt = $db->prepare(
+        'SELECT o.doc_path, o.claimed_at, d.title
+         FROM documentation_page_owners o
+         LEFT JOIN github_docs d ON d.path = o.doc_path
+         WHERE o.person_id = ?
+         ORDER BY COALESCE(d.title, o.doc_path) COLLATE NOCASE'
+    );
+    $stmt->execute([$personId]);
+
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $exists = $row['title'] !== null;
+        $out[] = [
+            'doc_path'   => (string)$row['doc_path'],
+            'title'      => $exists
+                ? (string)$row['title']
+                : documentationOwnerTitleFromPath((string)$row['doc_path']),
+            'exists'     => $exists,
+            'claimed_at' => (string)$row['claimed_at'],
+        ];
+    }
+    return $out;
+}
+
+function documentationOwnerTitleFromPath(string $path): string
+{
+    $name = basename($path);
+    $name = preg_replace('/\.md$/i', '', $name) ?? $name;
+    $name = trim(str_replace(['-', '_'], ' ', $name));
+    return $name !== '' ? ucwords($name) : $path;
+}
+
+/**
  * Move ownership from one path to another on a doc rename. If the new path is
  * already owned, the existing owner wins (drop the old row) to respect the PK.
  * Returns the number of rows moved.
