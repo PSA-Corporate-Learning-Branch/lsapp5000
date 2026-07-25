@@ -978,6 +978,15 @@ INSERT OR IGNORE INTO email_templates
  'ELM course sync completed\n\nRun at {{sync_time}} — {{feed_count}} course(s) in the feed.\n\nNew: {{new_count}}\nUpdated: {{updated_count}}\nUnchanged: {{unchanged_count}}\nRemoved/persisted: {{swept_count}}\n\nSync history: {{history_url}}',
  'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0, 0);
 
+-- Documentation page ownership (#330): owner notified on in-app edit
+INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email) VALUES
+('documentation-page-updated', 'documentation.page_updated', 'Documentation Page Updated — Owner Notification',
+ 'Notifies the owner of a documentation page when someone else edits it in the hub.',
+ 'Documentation updated: {{page_title}}',
+ '<h2>A page you own was updated</h2><p><strong>{{editor_name}}</strong> updated the documentation page you own, <strong>{{page_title}}</strong> (<code>{{page_path}}</code>), on {{updated_at}}.</p><p><a href="{{view_url}}">View the page</a> to review the change.</p>',
+ 'A page you own was updated\n\n{{editor_name}} updated the documentation page you own, {{page_title}} ({{page_path}}), on {{updated_at}}.\n\nView the page: {{view_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+
 -- Initial daily-digest allowlist
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -987,7 +996,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-requested-team-notify',
     'page-feedback-closed-submitter',
     'page-feedback-mention',
-    'content-scan-changes'
+    'content-scan-changes',
+    'documentation-page-updated'
 );
 
 -- Email queue — outbound emails pending delivery via CHES
@@ -2988,6 +2998,27 @@ CREATE TABLE IF NOT EXISTS documentation_bookmarks (
     PRIMARY KEY (person_id, doc_path)
 );
 CREATE INDEX IF NOT EXISTS idx_documentation_bookmarks_person ON documentation_bookmarks(person_id, created_at);
+
+CREATE TABLE IF NOT EXISTS documentation_page_owners (
+    doc_path TEXT PRIMARY KEY,
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    claimed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_documentation_page_owners_person ON documentation_page_owners(person_id);
+
+CREATE TRIGGER audit_documentation_page_owners_ins AFTER INSERT ON documentation_page_owners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('documentation_page_owners.inserted', 'documentation_page_owners', NEW.doc_path, 'insert',
+        audit_actor(), audit_ip(),
+        json_object('doc_path', NEW.doc_path, 'person_id', NEW.person_id));
+END;
+
+CREATE TRIGGER audit_documentation_page_owners_del AFTER DELETE ON documentation_page_owners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('documentation_page_owners.deleted', 'documentation_page_owners', OLD.doc_path, 'delete',
+        audit_actor(), audit_ip(),
+        json_object('doc_path', OLD.doc_path, 'person_id', OLD.person_id));
+END;
 
 -- =====================================================
 -- GITHUB REPO INDEX (#307 Phase 3 — Git-plane content + link index)

@@ -5,6 +5,7 @@ require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/vacation_service.php';
 require_once __DIR__ . '/includes/documentation_bookmark_service.php';
+require_once __DIR__ . '/includes/documentation_owner_service.php';
 
 // Require authentication to view person details
 requireAuth();
@@ -719,6 +720,31 @@ if (!empty($person['role'])) {
                             </ul>
                         <?php endif; ?>
                     </div>
+
+                        <?php $myOwnedDocs = listDocumentationOwnedBy($db, $person['idir']); ?>
+                        <?php if (!empty($myOwnedDocs)) : ?>
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <i class="bi bi-person-check me-1" aria-hidden="true"></i>Documentation I own
+                        </div>
+                        <ul class="list-group list-group-flush">
+                            <?php foreach ($myOwnedDocs as $od) : ?>
+                                <li class="list-group-item">
+                                    <?php if ($od['exists']) : ?>
+                                        <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode($od['doc_path']) ?>">
+                                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($od['title']) ?>
+                                        </a>
+                                    <?php else : ?>
+                                        <span class="text-body-secondary">
+                                            <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($od['title']) ?>
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">unavailable</span>
+                                        </span>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
 

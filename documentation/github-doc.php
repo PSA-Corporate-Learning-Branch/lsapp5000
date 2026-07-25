@@ -92,6 +92,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
     );
 }
 
+// Page ownership (any authenticated user can claim an unowned page; the owner
+// or an admin can release). The owner is emailed when the page is edited in-app.
+$pageOwner = getDocumentationOwner($db, $path);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['claim_ownership', 'release_ownership'], true)) {
+    requireCSRFToken();
+    $ownAction = $_POST['action'];
+    $backUrl = $base . '/documentation/github-doc.php?path=' . urlencode($path);
+    if ($ownAction === 'claim_ownership') {
+        $claim = claimDocumentationOwner($db, $path, $bookmarkIdir);
+        redirectWithFlash($backUrl, (string)($claim['message'] ?? 'Done.'), $claim['ok'] ? 'success' : 'danger');
+    }
+    // Release: only the current owner or an admin.
+    $canRelease = $pageOwner !== null
+        && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0);
+    if (!$canRelease) {
+        redirectWithFlash($backUrl, 'You cannot release this page.', 'danger');
+    }
+    releaseDocumentationOwner($db, $path);
+    redirectWithFlash($backUrl, 'Ownership released.', 'success');
+}
+
 // Query from local database mirror
 $doc = null;
 try {
@@ -364,9 +385,31 @@ include __DIR__ . '/../includes/header.php';
                 <?php if ($syncedAt) : ?>
                     &middot; Synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($syncedAt))) ?>
                 <?php endif; ?>
+                <?php if ($pageOwner !== null) : ?>
+                    &middot; <i class="bi bi-person-check" aria-hidden="true"></i> Owner:
+                    <a href="<?= $base ?>/person.php?id=<?= urlencode($pageOwner['idir']) ?>"><?= htmlspecialchars($pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir']) ?></a>
+                <?php endif; ?>
             </span>
             <div class="d-flex gap-2">
                 <?= renderDocBookmarkButton($base, $path, $isBookmarked) ?>
+                <?php $canReleaseOwnership = $pageOwner !== null && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0); ?>
+                <?php if ($pageOwner === null) : ?>
+                    <form method="post" class="d-inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="claim_ownership">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-person-check me-1" aria-hidden="true"></i>Claim ownership
+                        </button>
+                    </form>
+                <?php elseif ($canReleaseOwnership) : ?>
+                    <form method="post" class="d-inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="release_ownership">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-person-dash me-1" aria-hidden="true"></i>Release ownership
+                        </button>
+                    </form>
+                <?php endif; ?>
                 <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
                    class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History

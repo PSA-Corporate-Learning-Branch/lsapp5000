@@ -89,6 +89,7 @@ class NotificationDigestTest extends TestCase
             'course-change-progress',
             'course-requested-team-notify',
             'course-updated-team-notify',
+            'documentation-page-updated',
             'elm-sync-new-course',
             'page-feedback-closed-submitter',
             'page-feedback-mention',

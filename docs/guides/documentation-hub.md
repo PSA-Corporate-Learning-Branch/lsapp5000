@@ -192,6 +192,12 @@ A successful delete:
 
 Any signed-in user can bookmark a documentation page with the **Bookmark** button in the page header. Bookmarks are personal — you only ever see your own — and they show up in two places: a **Bookmarked docs** card on your profile, and an optional **Bookmarked docs** dashboard widget. If a bookmarked page is later renamed, the bookmark follows it; if the page is deleted, it shows as unavailable so you can drop it.
 
+## Page ownership
+
+A page can have an **owner** — the person responsible for its content, so readers know who to ask. The page header shows **Claim ownership** on an unowned page (any signed-in user can claim it), and once claimed it shows **Owner: [Name]**. The owner, or an admin, can **Release** it. A **Documentation I own** card on your profile lists the pages you own.
+
+When someone **edits an owned page in the hub**, the owner is emailed a short "your page was updated" notification (with who edited it and a link to review). The owner is not emailed about their own edits, and the notification respects the daily-digest preference. External edits made directly on GitHub don't trigger it. Ownership follows a page through a rename.
+
 ## Operational Dependency
 
 This subsystem depends on the `github_docs_sync` scheduled task. If the sync has
