@@ -13,10 +13,10 @@ The flow is:
 1. An event occurs (e.g., a new partner request)
 2. The code calls `triggerEmailEvent()` with the event name and context data
 3. The system finds all active templates for that event
-4. For each template, it resolves recipients, renders the subject and body with placeholder values, and sends via CHES
-5. The result (sent, failed, or skipped) is logged to `email_log`
+4. For each template, it resolves recipients and renders the subject and body with placeholder values
+5. Each recipient is queued into `email_queue` (logged `queued`) or staged into the daily digest (logged `deferred`); if no recipients resolve, it is logged `skipped`. The queue is sent asynchronously by the `email_queue` scheduled task
 
-Emails never block the action that triggered them. If CHES is down or not configured, the email is logged as "skipped" and the original action completes normally.
+Emails never block the action that triggered them. Sending is asynchronous, so if CHES is down or not configured the queued mail simply stays `pending` and is retried on the next run — it is not lost. (`skipped` at trigger time means no recipients resolved, not that CHES was down.)
 
 ## Detailed Guides
 
@@ -39,7 +39,7 @@ The email system is documented in detail across individual pages, one per functi
 |-----------|-------------|
 | [Architecture](../reference/email/architecture.md) | Trigger flow, key files, recipient resolution, delivery modes |
 | [CHES Client](../reference/email/ches-client.md) | OAuth2 client details, configuration options, key functions |
-| [Template Catalog](../reference/email/template-catalog.md) | All 31 templates — slugs, events, recipients, placeholder tokens, trigger locations |
+| [Template Catalog](../reference/email/template-catalog.md) | All notification templates (45 seeded in `database/schema.sql`) — slugs, events, recipients, placeholder tokens |
 | [Daily Digest Internals](../reference/email/daily-digest-internals.md) | Routing logic, processor behavior, staging table schema |
 | [Email Schema](../reference/email/schema.md) | All email-related database tables — templates, log, queue, digest items |
 | [Adding New Events](../reference/email/adding-events.md) | Step-by-step guide to wiring up new email event triggers |

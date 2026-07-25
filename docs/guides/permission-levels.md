@@ -7,12 +7,12 @@ The application uses a three-tier role-based access control (RBAC) system. Permi
 | Level | Name | Description |
 |-------|------|-------------|
 | 0 | **User** | Any authenticated staff member. Can browse, search, view all content, edit own profile, submit course requests, add notes, and create resource reviews. |
-| 1 | **Admin** | Operational management. Everything a User can do, plus: edit courses, classes, people profiles, taxonomy, teams, partners, newsletters, email templates, links, function assignments, and view the audit log. Can approve/deny access requests and run people audits. |
-| 2 | **Super** | System administration. Everything an Admin can do, plus: manage application settings (API credentials, CHES email), saved queries (direct SQL), data sync, content inventory, and permission levels. Can grant/revoke Admin and Super access. |
+| 1 | **Admin** | Operational management. Everything a User can do, plus: edit courses, classes, people profiles, taxonomy, teams, newsletters, email templates, links, function assignments, and view the audit log. Can approve/deny access requests, run data sync, and refresh people individually from the directory. |
+| 2 | **Super** | System administration. Everything an Admin can do, plus: manage application settings (API credentials, CHES email), saved queries (direct SQL), partner management, batch people audits, and permission levels. Can grant/revoke Admin and Super access. |
 
 ## Visual Indicators
 
-- **Header badge**: Super users see a red "Super" badge next to their name. Admins see an amber "Admin" badge. Regular users see no badge.
+- **Header badge**: Super and Admin users see a neutral badge next to their name ("Super" or "Admin"); regular users see no badge.
 - **People directory**: The sortable "Access" column shows role badges for each person.
 - **Admin dropdown**: The Admin menu in the navigation bar is visible to Admins and Supers.
 
@@ -20,7 +20,7 @@ The application uses a three-tier role-based access control (RBAC) system. Permi
 
 Only Super users can change permission levels. Navigate to a person's profile, click **Edit Profile**, and use the **Permission Level** dropdown at the bottom of the form.
 
-Changing a permission level takes effect on the user's next page load (the session refreshes automatically).
+Because role level is cached in the session, a change takes effect the next time that user's session is rebuilt — on their next sign-in.
 
 ## What Each Level Can Access
 
@@ -36,16 +36,15 @@ Changing a permission level takes effect on the user's next page load (the sessi
 - Link Manager
 - Newsletter management (create, edit, send, import, templates)
 - Email Templates
-- Partner management (create, edit, delete)
+- Data Sync (course & enrolment sync)
 
 ### Super-level pages (level 2 only)
 - Application Settings (API credentials, CHES email)
 - Saved Queries (direct SQL execution)
-- Data Sync (course & enrolment sync)
-- Content Inventory
+- Partner management (create, approve, reject, edit, delete)
+- Content Inventory approvals (any user can browse; deletion approvals are Super-only)
 - Permission Level editing on profiles
 - IDIR rename on profiles
-- Database tools
 
 ## Related
 

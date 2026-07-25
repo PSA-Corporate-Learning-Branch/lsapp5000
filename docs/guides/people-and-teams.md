@@ -43,7 +43,7 @@ To change a person's access level, open their profile, click **Edit**, and set t
 
 ### Batch Audit
 
-Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
+Supers see an **Audit Batch** button in the page header (it renders for Admins too, but the batch only runs for Supers). Clicking it runs a rate-limited batch of the people audit from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
 
 ## Person Profiles
 
@@ -60,7 +60,7 @@ The profile page shows:
 - **Job title and classification** (from the demographic API)
 - **Team assignment** and organizational hierarchy (program, division, branch)
 - **Email and phone**
-- **IDIR and GUID** (visible to superadmins)
+- **IDIR** (shown to any authenticated viewer) and **GUID** (shown to Admins and up)
 - **Associated courses** -- courses where this person is listed as instructor, developer, or other role
 - **Associated classes** -- upcoming and recent classes
 - **Open change requests** -- change requests assigned to this person
@@ -70,7 +70,7 @@ The profile page shows:
 
 ### Refreshing a Profile
 
-On any person's profile page, click **Refresh from Directory** to query the demographic API and update their name, email, title, phone, branch, and team assignment. This is available to all authenticated users, not just superadmins.
+On any person's profile page, click **Refresh from Directory** to query the demographic API and update their name, email, title, branch, and team assignment. This is available to all authenticated users, not just superadmins.
 
 If the person is not found in the API, their profile is flagged with a `not_found` warning. The flag is automatically cleared if a subsequent refresh finds them.
 
@@ -96,7 +96,7 @@ Editable fields include:
 Superadmins only. When the directory changes a person's IDIR (rare but it happens), the **Rename IDIR** panel at the bottom of the edit page applies the rename across the application in one transaction:
 
 - `people.IDIR` is updated by surrogate `id`
-- Denormalized references in `courses` (`CourseOwner`, `RequestedBy`), `classes` (`RequestedBy`, `Shipper`), and `partner_contacts.idir` (only rows linked by `person_id`) are updated to the new IDIR
+- `partner_contacts.idir` is updated for rows linked by `person_id`. Course and class person references are now `*_person_id` FKs, so they are rename-immune — no `courses` or `classes` update is needed
 - An audit row (`action = rename_idir`) is written with the old and new values
 - Audit history (`audit_log.actor` and similar historical attribution columns) is intentionally **not** rewritten — past actions remain attributed to the IDIR that performed them
 
@@ -140,7 +140,7 @@ Each team card shows:
 - Member count
 - A grid of profile avatars (photos or initials)
 - Hovering an avatar shows the person's name and job title
-- Directors have a star indicator
+- Directors get a green badge with their director title, plus featured placement
 
 Click a team card to see its full member list.
 
@@ -172,13 +172,13 @@ This means:
 - New people or those transferring from other teams get assigned to Leaders, not a sub-team
 - A person on Coaching whose branch changes to something other than "Corp Learning - People Leaders" will be moved to the new matching team
 
-### Managing Teams (Superadmin)
+### Managing Teams (Admin)
 
 Navigate to **Admin > Manage Teams** to manage team definitions.
 
 ![Teams admin page for creating and editing teams](../screenshots/teams/teams-admin.png)
 
-From this page, superadmins can:
+From this page, admins can:
 
 - **View** all teams with their member counts
 - **Add** a new team with name, description, branch mapping, and parent team
@@ -203,7 +203,7 @@ Functions are grouped by category in the sidebar. Each function can have multipl
 - Click a function to see who is assigned
 - **Assign people** using the IDIR lookup field
 - **Remove assignments** by clicking the remove button next to a person's name
-- **Create, edit, and delete** function definitions (superadmin only)
+- **Create, edit, and delete** function definitions (admin only)
 
 ### Functions and Email Routing
 
@@ -211,16 +211,15 @@ Functions are used for role-based email notifications. When an event triggers an
 
 ## People Audit
 
-The people audit system periodically checks people records against the PSA employee directory to keep profiles current. It updates name, email, title, phone, branch, and team assignment, and flags records that are no longer found in the directory.
+The people audit system periodically checks people records against the PSA employee directory to keep profiles current. It updates name, email, title, branch, and team assignment, and flags records that are no longer found in the directory.
 
 ### What Gets Updated
 
 | Field | Source |
 |-------|--------|
 | Name | API `name` field (formatted from "Last,First" to "First Last") |
-| Email | Constructed from name (`First.Last@gov.bc.ca`) |
+| Email | The API's `email` field (falls back to constructing `First.Last@gov.bc.ca` from the name only when the record has no email) |
 | Title | API `position_title` |
-| Phone | API `phone` |
 | Branch | API `level3_branch` (stored on people record) |
 | Team (Role) | Resolved from branch via team mapping |
 
@@ -240,7 +239,7 @@ People not found in the API are flagged with `not_found`. The flag is automatica
 
 ## Cross-References
 
-- Team membership is displayed on the [Dashboard](analytics-and-reports.md)
+- Team membership is displayed on the [Dashboard](dashboard.md)
 - People are linked to courses on the [Course Detail](courses.md) page
 - The demographic API is configured in [Application Settings](admin/settings.md)
 - Newsletter subscriber audit (a related but separate process) is covered in [Newsletter Emailer](newsletter-emailer.md)

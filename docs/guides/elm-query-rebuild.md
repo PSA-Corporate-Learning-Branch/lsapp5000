@@ -20,13 +20,13 @@ If you've come back to this with the goal of starting Phase 1, skim this section
 
 **Don't skip Phase 3.** Validation against the current intermediate CSV is the only way you'll catch a join that quietly fans rows.
 
-**Related app-side cleanups** that are independent of this query work and should not be blocked on Query Manager access: see `docs/guides/elm-sync-cleanup.md` (the eight issues identified in the same analysis that produced this guide).
+**Related app-side cleanups** identified in the same analysis (HTML-encoded course names, a dead whitelist, partner-code maps, silent audience drops) have since largely shipped in `sync/process.php` — see Phase 4 for status.
 
 ---
 
 This guide walks through rebuilding the `GBC_ATWORK_CATALOG` (and optionally `GBC_ATWORK_CATALOG_KEYWORDS`) public queries in PeopleSoft Query Manager — the visual builder at **Reporting Tools > Query > Query Manager** — to match the slimmer, single-CSV target described in the redesign analysis. It is written for someone who has Query Manager access and the existing query open, but does not have direct SQL paste access.
 
-> **Why we're doing this.** The current query has four self-joins of `PS_LM_CI_TBL` (one of them — alias `J` — entirely unused), a 32-branch ministry CASE that the app never reads, three duration columns the app overwrites with the literal string `Not Listed`, an activity COUNT joined through `PS_LM_ACT` whose result is also unused, and a tautology (`(X = 1016) OR (X <> 1016)`) in the keywords variant. Removing those is mostly a deletion exercise; the bigger win is folding the keyword opt-in (Keyword Type ID `1039`) into a SQL `EXISTS` so courses without a Learning Partner keyword never leave ELM.
+> **Why we're doing this.** The current query has four self-joins of `PS_LM_CI_TBL` (one of them — alias `J` — entirely unused), a 32-branch ministry CASE that the app never reads, three duration columns the app no longer carries at all (the `Not Listed` placeholder now survives only in the legacy-parity `sync/process-similar.php`), an activity COUNT joined through `PS_LM_ACT` whose result is also unused, and a tautology (`(X = 1016) OR (X <> 1016)`) in the keywords variant. Removing those is mostly a deletion exercise; the bigger win is folding the keyword opt-in (Keyword Type ID `1039`) into a SQL `EXISTS` so courses without a Learning Partner keyword never leave ELM.
 
 ---
 
@@ -108,7 +108,7 @@ This is the 32-branch CASE producing column 13 of the SELECT. The downstream app
 
 ### 1.4 Delete the duration fields and the activity COUNT
 
-The duration trio (`K.LM_DURN_DAYS`, `K.LM_DURN_HRS`, `K.LM_DURN_MINS`) and `COUNT(DISTINCT K.LM_ACT_CD)` all live on the `PS_LM_ACT` join via alias K. The app overwrites duration with `'Not Listed'` (`sync/process.php:246`) and never reads the count.
+The duration trio (`K.LM_DURN_DAYS`, `K.LM_DURN_HRS`, `K.LM_DURN_MINS`) and `COUNT(DISTINCT K.LM_ACT_CD)` all live on the `PS_LM_ACT` join via alias K. The current `sync/process.php` builds a 15-column intermediate row with no duration column at all, and never reads the count — so these ELM fields are dead weight.
 
 1. **Fields tab** — uncheck (or delete) the four columns: `LM_DURN_DAYS`, `LM_DURN_HRS`, `LM_DURN_MINS`, and the COUNT field.
 2. **Query tab** — uncheck any K fields still selected.
@@ -159,7 +159,7 @@ The Quest community has good notes on this; Oracle's official walkthrough is at 
         AND LM_KWRD_TYPE_ID = 1039
    )
    ```
-10. **Run** the query. The row count should drop to roughly the count of opted-in courses (i.e., the number of rows the current `process.php` actually keeps after its in-app filter on line 153 of `sync/process.php`).
+10. **Run** the query. The row count should drop to roughly the count of opted-in courses (i.e., the number of rows the current `process.php` actually keeps after its partner-keyword opt-in gate (`if ($partnerKey === '') continue;`, around `sync/process.php:217`)).
 
 ### 2.2 Replace the excluded-categories block with `NOT EXISTS`
 
@@ -223,7 +223,7 @@ Same pattern as 2.3 but returning the partner key string:
 
 ### 2.5 Aggregate categories into one column (preserving Short Name dispatch)
 
-`process.php:163-186` dispatches each category by the `Short Name` field — `Audience`, `Group`, `Topic`, or default. To keep that working after consolidation, emit the long+short name pair on a single row:
+`sync/process.php` dispatches each category by the `Short Name` field (the switch is around lines 248-265) — `Audience`, `Group`, `Topic`, or default. To keep that working after consolidation, emit the long+short name pair on a single row:
 
 ```sql
 (SELECT LISTAGG(C.LM_CS_LONG_NM || '::' || C.LM_CS_SHRT_NM, '|')
@@ -274,7 +274,7 @@ Once V2 is verified:
    - The new keywords column separator (`|`).
    - The new categories column format (`long::short|long::short`) if you went with 2.5.
 2. Stage 1 changes are minimal: `mergeKeywords` is gone; `mergeCourses` becomes a single-pass loop because there's now one row per course.
-3. The app-side cleanups identified in the prior analysis (HTML-encoded course names, dead `Excluded Managers` whitelist, divergent partner-code maps, silent audience drops) should land in the same PR as the new ingest path — they're all tied together.
+3. The app-side cleanups identified in the prior analysis have **already shipped** in `sync/process.php`: course names pass through as plain text, the Learner Group whitelist no longer contains `Excluded Managers`, partner codes resolve via `resolvePartnerAlias()`, and dropped audiences now emit warnings. No further work needed here.
 4. Update `docs/guides/data-sync.md` to reflect the new single-CSV flow.
 
 ---

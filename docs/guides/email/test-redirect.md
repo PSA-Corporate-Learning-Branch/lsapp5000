@@ -7,7 +7,7 @@ The **Test Redirect** tab (`Settings > Email Notifications > Test Redirect`) div
 When active, every outbound email — both automatic notifications and newsletter sends — is redirected:
 
 - **Delivery** goes only to the addresses in the redirect list
-- **Subject line** is prefixed with `[TEST → original@recipient.ca]` so you can see who would have received it
+- **Subject line** is prefixed with `[TEST -> original@recipient.ca]` (an ASCII arrow) so you can see who would have received it
 - **Email log** still records the original recipients (not the redirect addresses) so you can verify routing logic
 - **Template rendering** is unchanged — placeholders, formatting, and body content are identical to a real send
 
@@ -54,4 +54,4 @@ Or via environment variable:
 CHES_REDIRECT_EMAILS=tester@gov.bc.ca,dev@gov.bc.ca
 ```
 
-The `config.local.php` / environment variable takes precedence over the database setting.
+The database setting (`app_settings` `email_redirect`) is read first; the `CHES_REDIRECT_EMAILS` constant and environment variable are fallbacks.

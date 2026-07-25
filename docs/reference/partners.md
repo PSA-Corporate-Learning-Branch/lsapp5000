@@ -26,8 +26,8 @@ It is distinct from [Development Partners](development-partners.md), which track
 ## Access Model
 
 - any authenticated user can view active partner records
-- admin-level users can approve, reject, create, update, and delete
-- non-admin users do not see requested or rejected partner records in normal partner listing flows
+- super users can approve, reject, create, update, and delete (all mutating actions and the courses/requests tabs are `isSuperUser()`-gated)
+- non-super users do not see requested or rejected partner records in normal partner listing flows
 
 ## Core Data
 
@@ -35,7 +35,7 @@ Main tables involved:
 
 - `partners`
 - `partner_contacts`
-- `courses` via `LearningHubPartner`
+- `courses` via `learninghub_partner_id`
 
 ### `partners`
 
@@ -49,10 +49,11 @@ Important fields used by the UI and APIs:
 - `employee_facing_contact`
 - `status`
 
-Observed statuses:
+Statuses (`CHECK` constraint, `schema.sql`):
 
 - `requested`
 - `active`
+- `inactive`
 - `rejected`
 
 ### `partner_contacts`
@@ -89,27 +90,11 @@ The same subsystem also handles review of partner-submitted courses.
 
 Approving a partner-submitted course:
 
-- sets `courses.Status` to `Active`
+- sets `courses.status` to `Active`
 - loads the linked partner and contacts
 - triggers `partner.course_approved`
 
 Rejecting a submitted course returns it to `Draft`.
-
-## API Surface
-
-The REST endpoint is [api/partners.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/api/partners.php#L1).
-
-Supported methods:
-
-- `GET /api/partners.php`
-- `GET /api/partners.php?id=X`
-- `PUT/PATCH /api/partners.php?id=X`
-
-Behavior notes:
-
-- non-admin callers only see active partners in list/detail flows
-- single-partner responses include embedded contacts
-- update operations allow edits to core partner fields only
 
 ## Related Email Events
 
@@ -127,12 +112,12 @@ See:
 
 ## Deletion Rules
 
-A partner cannot be deleted while courses still reference it through `courses.LearningHubPartner`.
+A partner cannot be deleted while courses still reference it through `courses.learninghub_partner_id`.
 
-Deletion logic in [partners/index.php](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/main/partners/index.php#L1):
+Deletion is handled by `deletePartner()` in `includes/partner_service.php`:
 
-- checks linked course count
-- deletes partner contacts first
+- checks the linked course count and refuses if any remain
+- removes `partner_aliases`, then `partner_contacts`
 - deletes the partner record last
 
 ## Security / Permission Notes

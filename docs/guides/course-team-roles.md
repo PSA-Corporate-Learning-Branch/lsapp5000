@@ -60,7 +60,7 @@ These are the only two roles whose absence triggers an alert. The list is hard-c
 
 ### On the dashboard (`course_roles.php`)
 
-Navigate to **Course Team Roles** from the main "Colleagues" menu (or via the footer) for a branch-wide view of who holds which roles.
+Navigate to **Course Team Roles** from the **Courses** menu for a branch-wide view of who holds which roles.
 
 The dashboard has three drill-down modes:
 
@@ -76,7 +76,7 @@ A person's profile lists every course they're a member of, grouped by role, plus
 
 ### Editing the role catalog (`course_team_roles_admin.php`)
 
-Admins (`role_level >= 1`) can edit the catalog at **Colleagues → Course Team Roles** (admin link) or directly at `/course_team_roles_admin.php`. The page lets you:
+Admins (`role_level >= 1`) can edit the catalog from the **Admin** menu or directly at `/course_team_roles_admin.php`. The page lets you:
 
 - Add a new role with a name, description, and importance.
 - Rename a role — the rename is **cascaded** into `courses_people` so every existing assignment moves with the new name. (This is why the Scheduler role should not be renamed: it survives technically, but everything else that knows about "Scheduler" by string will break.)
@@ -90,7 +90,7 @@ Admins (`role_level >= 1`) can edit the catalog at **Colleagues → Course Team 
 
 On `course.php`, expand **Add team member**, type or pick the person's IDIR, choose a role from the dropdown, and submit. The role dropdown lists the catalog in `sort_order`, with required roles flagged by `*`.
 
-Adding writes a row to `courses_people` with the start `Date = today` and `ended_at = NULL` (active). Adding the same person to the same role is a no-op (`INSERT OR IGNORE` on the composite primary key).
+Adding writes a row to `courses_people` with the start `date` = today and `ended_at = NULL` (active). Adding the same person to the same active role is prevented by the `idx_courses_people_one_active` unique partial index (the primary key includes `date`, so it alone would admit a duplicate on a different day).
 
 ### Retiring (soft remove)
 
@@ -111,7 +111,7 @@ Retiring is preferred over deletion in normal operation.
 
 ### Changes are audited
 
-Inserts, updates, and deletes on both `courses_people` and `course_team_roles` are captured by triggers in `database/schema.sql` and surface in the [audit log](admin/audit-log.md). The trigger on `courses_people` keys the audit row by `CourseID || ':' || IDIR`, so a person's full team history on a given course is one filter away.
+Inserts, updates, and deletes on both `courses_people` and `course_team_roles` are captured by triggers in `database/schema.sql` and surface in the [audit log](admin/audit-log.md). The trigger on `courses_people` keys the audit row by `course_id || ':' || person_id` (the numeric `people.id`), so filter the audit log by that composite key, not by IDIR.
 
 ## Data model
 
@@ -125,20 +125,20 @@ CREATE TABLE course_team_roles (
 );
 
 CREATE TABLE courses_people (
-    CourseID TEXT,
-    Role TEXT,             -- the role name from course_team_roles.name
-    IDIR TEXT,             -- the person.IDIR
-    Date TEXT,             -- start date (YYYY-MM-DD)
+    course_id TEXT,
+    role TEXT,             -- the role name from course_team_roles.name
+    person_id INTEGER NOT NULL REFERENCES people(id),
+    date TEXT,             -- start date (YYYY-MM-DD)
     ended_at TEXT,         -- NULL = active; non-NULL = retired
-    PRIMARY KEY (CourseID, IDIR, Role, Date),
-    FOREIGN KEY (CourseID) REFERENCES courses(CourseID),
-    FOREIGN KEY (IDIR) REFERENCES people(IDIR)
+    PRIMARY KEY (course_id, person_id, role, date),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
 );
-CREATE INDEX idx_courses_people_active
-    ON courses_people(CourseID, Role) WHERE ended_at IS NULL;
+-- Only one active (ended_at IS NULL) row per person+role+course:
+CREATE UNIQUE INDEX idx_courses_people_one_active
+    ON courses_people(course_id, person_id, role) WHERE ended_at IS NULL;
 ```
 
-Note that **`courses_people.Role` is not a foreign key** to `course_team_roles.name`. It's a soft reference — historical rows continue to display even if their role is no longer in the catalog. Renaming a role updates the live values; deleting a role leaves orphan rows pointing at a name that no longer exists.
+Note that **`courses_people.role` is not a foreign key** to `course_team_roles.name`. It's a soft reference — historical rows continue to display even if their role is no longer in the catalog. Renaming a role updates the live values; deleting a role leaves orphan rows pointing at a name that no longer exists.
 
 The composite primary key includes `Date`, so the same person can be re-added to the same role on a later date without colliding with their historical assignment. This is intentional: it lets a single course tell a multi-year story like "Jordan was the Steward 2019-2021, then again from 2024".
 

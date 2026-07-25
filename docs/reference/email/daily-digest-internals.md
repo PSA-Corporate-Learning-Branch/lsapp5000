@@ -19,8 +19,8 @@ Mixed recipient sets on a single event split correctly: digest-opted staff get a
 |----------|---------|
 | `findActivePersonByEmail($db, $email)` | Looks up exactly one active person by email. Returns the person row or `null` if zero or multiple matches. |
 | `resolveDeliveryMode($db, $template, $recipientEmail)` | Applies the 4-step decision above. Returns `'instant'` or `'digest'`. |
-| `stageDigestItem($db, $person, $template, $context, $renderedSubject, $renderedBodyHtml, $renderedBodyText)` | Inserts a row into `notification_digest_items` with `status = 'pending'` and `digest_date` set to today. |
-| `processDailyDigests($db, $force)` | The main processor — bundles pending items per person and queues one email each. |
+| `stageDigestItem($db, $person, $template, $subject, $bodyText, $bodyHtml, $context)` | Inserts a row into `notification_digest_items` with `status = 'pending'` and `digest_date` set to today. |
+| `processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false)` | The main processor — bundles pending items per person and queues one email each. The clock/`--force` gate lives in the CLI tool `tools/process_daily_notification_digests.php`, not this function. |
 
 ## Processor Behavior
 
@@ -38,7 +38,7 @@ Pass `--force` to bypass the time gate. This is what the **Run Digest Processor 
 
 When the processor runs:
 
-1. Finds distinct opted-in people who have `status = 'pending'` items for the target date
+1. Finds distinct opted-in people who have `status = 'pending'` items with `digest_date <= ` the target date (so items missed on earlier days are swept up)
 2. For each person, groups their pending items by `event_trigger`
 3. For each event group, renders HTML and plain text digest entries with links drawn from each item's `context_json` (checks these keys in order: `view_url`, `course_url`, `admin_url`, `review_url`, `schedule_url`, `profile_url`)
 4. Renders the `daily-notification-digest` template with:
@@ -52,7 +52,7 @@ When the processor runs:
 
 ### Failure handling
 
-If processing fails for a person, their items are marked `status = 'failed'` with `last_error` set. Failed items are re-attempted on the next run.
+If processing fails for a person, their items are marked `status = 'failed'` with `last_error` set. The processor only selects `status = 'pending'`, so failed items are **not** retried automatically — re-sending requires resetting their status to `pending`.
 
 ## Schema
 
@@ -63,7 +63,7 @@ Staging table for opted-in daily digest recipients.
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | INTEGER PK | Auto-increment |
-| `person_idir` | TEXT | FK to `people.IDIR` — the opted-in recipient |
+| `person_id` | INTEGER NOT NULL | FK to `people(id)` — the opted-in recipient |
 | `recipient_email` | TEXT | Email as originally resolved |
 | `template_id` | INTEGER | FK to `email_templates.id` |
 | `template_slug` | TEXT | Template slug for readability |
@@ -88,4 +88,5 @@ This table has no audit triggers (high-volume churn, self-auditing via `status`/
 | `tools/migrate_notification_digest_add_preference.php` | Adds `people.email_notification_mode`, rebuilds people audit triggers |
 | `tools/migrate_notification_digest_add_template_flag.php` | Adds `email_templates.allow_daily_digest`, expands `email_log.status` CHECK to include `deferred`, seeds the initial allowlist |
 | `tools/migrate_notification_digest_items_table.php` | Creates `notification_digest_items` with indexes |
+| `tools/migrate_notification_digest_items_person_id.php` | Re-keys the staging table from `person_idir` to `person_id` |
 | `tools/migrate_notification_digest_template.php` | Seeds the `daily-notification-digest` template and registers the scheduled task |

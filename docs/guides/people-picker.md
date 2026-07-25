@@ -30,6 +30,11 @@ search (which is client-side over the rendered options — no search endpoint).
 | `placeholder` | `Type a name…` | combobox placeholder |
 | `required` | `false` | visible `*`; native `required` on the no-JS select (only when not `allow_external`) |
 | `submit_label` | `Add` | text of the Add / no-JS submit button |
+| `auto_submit` | `true` | submit as soon as a person is chosen |
+| `show_submit` | `true` | render the submit button (turn off when embedded in a larger form) |
+| `selected` | — | pre-selected `people.id` |
+| `id_suffix` | — | disambiguate element IDs when several pickers share a page |
+| `label_sr_only` | `false` | visually hide the label (keep it for screen readers) |
 
 ## Adopting it on a new page (the recipe)
 

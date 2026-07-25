@@ -122,13 +122,13 @@ Flagged people appear with a warning badge on `person.php` and in the People dir
 
 All three entry points use the same logic — the same `resolveTeamFromBranch()` function and the same UPDATE statement pattern.
 
-### CLI Tool (Cron)
+### CLI Tool (unified scheduler)
 
 ```bash
 php tools/people-audit.php
 ```
 
-Designed for daily cron. Processes a batch of stale records (default: 10 people per run, 1.5s delay between API calls). Prioritizes never-audited records, then oldest-audited.
+Runs under the unified task scheduler as the `people_audit` task (`0 6 * * *`), not an individual crontab (`subscriber_audit` runs `0 * * * *`). Processes a batch of stale records (default: 10 people per run, 1.5s delay between API calls). Prioritizes never-audited records, then oldest-audited.
 
 | Flag | Default | Description |
 |------|---------|-------------|

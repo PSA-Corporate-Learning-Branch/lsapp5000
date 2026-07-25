@@ -23,7 +23,7 @@ When a course has a model with a starter template (`simple`, `advanced`,
 2. Commit the model's starter template — a `README.md` composed from the course's
    own data, a styled, accessible `index.php` landing page, a shared base
    `styles.css`, and a shared **Lighthouse accessibility** workflow
-   (`.github/workflows/lighthouse.yml`, ~90% a11y gate).
+   (`.github/workflows/lighthouse.yml`). The 0.9 accessibility score is advisory, not a gate — it never blocks a content update; treat a sub-90% score as a to-do.
 3. Write the repo URL back to the course and pre-fill its publish target from the
    model default, so it's ready to publish as a course site.
 4. Email the requester when it finishes (or fails).

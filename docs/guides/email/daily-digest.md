@@ -33,7 +33,7 @@ The **Send Time** setting controls when the daily digest is assembled and queued
 
 The **Run Digest Processor Now** button bypasses the send-time gate and immediately:
 
-1. Finds all opted-in people with pending staged items for today
+1. Finds all opted-in people with pending staged items dated on or before the target date (so items staged late on an earlier day are never stranded — not just today's)
 2. Groups each person's items by event type
 3. Renders one bundled email per person with links back into LSApp
 4. Queues the bundled emails for CHES delivery
@@ -43,7 +43,7 @@ This is useful for testing without waiting for the scheduled time. The button's 
 
 ## Which Templates Are Digest-Eligible
 
-Out of the box, five internal FYI-style templates are digest-eligible:
+Out of the box, nine internal FYI-style templates are digest-eligible:
 
 - `course-change-comment`
 - `course-change-progress`

@@ -37,7 +37,7 @@ triggerEmailEvent('course.change.reopened', [
     'course_name'     => $courseName,
     'category'        => $category,
     'submitter_email' => $userEmail,
-    'view_url'        => APP_BASE_PATH . '/course-changes/view.php?id=' . $changeId,
+    'view_url'        => absoluteUrl('/course-changes/view.php?id=' . $changeId), // email links must be absolute (#246/#248)
 ]);
 ```
 

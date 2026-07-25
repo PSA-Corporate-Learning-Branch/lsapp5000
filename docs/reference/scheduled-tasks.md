@@ -376,7 +376,7 @@ Tasks are added through code, not the admin UI.
 
 1. Create the CLI tool in `tools/` following the existing pattern (`enforceCliOnly()`, `--dry-run` support, output to stdout)
 2. Add the task definition to `scheduledTaskRegistry()` in `includes/scheduler.php`
-3. Add or update the seeded row in `tests/setup.sql`
+3. Add or update the seeded row in **both** `database/schema.sql` (the canonical seed that fresh installs rely on) and `tests/setup.sql`
 4. Update the scheduler tests in `tests/Unit/ScheduledTasksTest.php`
 5. If existing deployments need the row inserted immediately rather than waiting for scheduler sync, update the migration or run a one-time data fix
 
@@ -441,4 +441,4 @@ The scheduler supports standard 5-field cron expressions: `minute hour day-of-mo
 | `0 4 * * 0` | Sunday at 4:00 |
 | `0 0 1 * *` | First of the month at midnight |
 
-Supported syntax: `*` (any), `N` (exact value), `*/N` (step/interval).
+Supported syntax: `*` (any), `N` (exact value), `*/N` (step/interval), `N-M` (range), `N-M/S` (stepped range), and comma lists (e.g. `0 8 * * 1-5` runs at 08:00 on weekdays).

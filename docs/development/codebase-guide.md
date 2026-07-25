@@ -397,7 +397,7 @@ As a rule:
 The normal pattern is:
 
 ```php
-$stmt = $db->prepare('SELECT * FROM people WHERE IDIR = ?');
+$stmt = $db->prepare('SELECT * FROM people WHERE idir = ?');
 $stmt->execute([$idir]);
 $person = $stmt->fetch();
 ```
@@ -405,7 +405,7 @@ $person = $stmt->fetch();
 Or named parameters:
 
 ```php
-$stmt = $db->prepare('SELECT * FROM courses WHERE CourseID = :id');
+$stmt = $db->prepare('SELECT * FROM courses WHERE course_id = :id');
 $stmt->execute([':id' => $courseId]);
 ```
 

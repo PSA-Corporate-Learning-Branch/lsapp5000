@@ -1,6 +1,6 @@
 # Email Template Catalog
 
-All 34 notification templates seeded in `database/schema.sql`. Each is editable via the admin UI at `Settings > Email Notifications > Email Templates`.
+The notification templates seeded in `database/schema.sql` (45 as of this writing — the seed block is canonical; this page can lag). Each is editable via the admin UI at `Settings > Email Notifications > Email Templates`.
 
 ## Partner Lifecycle
 
@@ -137,11 +137,15 @@ All 34 notification templates seeded in `database/schema.sql`. Each is editable 
 
 These templates have `allow_daily_digest = 1` by default:
 
+- `content-scan-changes`
+- `course-change-closed`
 - `course-change-comment`
 - `course-change-progress`
-- `course-change-closed`
-- `course-updated-team-notify`
 - `course-requested-team-notify`
+- `course-updated-team-notify`
+- `elm-sync-new-course`
+- `page-feedback-closed-submitter`
+- `page-feedback-mention`
 
 Toggle on any template via the [template editor](../../guides/email/templates.md).
 
@@ -155,7 +159,7 @@ Toggle on any template via the [template editor](../../guides/email/templates.md
 | `partner.contact_approved` | `partners/index.php` |
 | `partner.course_submitted` | `learninghub/partners/dashboard.php` |
 | `partner.course_approved` | `partners/index.php` |
-| `account.created` | `onboarding.php`, `people.php` |
+| `account.created` | `onboarding.php`, `people.php`, `includes/person_service.php` (admin Add Person) |
 | `account.requested` | `onboarding.php` |
 | `course.requested` | `course_request.php` |
 | `course.requested.team` | `course_request.php` |

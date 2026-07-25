@@ -57,7 +57,6 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Global Search](guides/admin/search.md) | Full-text search across courses, people, and classes |
 | [Onboarding](guides/admin/onboarding.md) | New user onboarding and access requests |
 | [Permission Levels](guides/permission-levels.md) | User, Admin, and Super access tiers |
-| [Analytics and Reports](guides/analytics-and-reports.md) | Dashboard, presentation analytics, Kepler, Snowplow |
 | [Kepler / LMS Notes](guides/kepler.md) | Legacy/Kepler-specific operational notes and context |
 | [Snowplow Guide](guides/snowplow.md) | Snowplow event tracking and analytics notes |
 | [Survey Migration Guide](guides/survey-migration-guide.md) | Survey migration process and considerations |
