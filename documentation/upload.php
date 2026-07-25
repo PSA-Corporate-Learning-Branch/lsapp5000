@@ -1,0 +1,280 @@
+<?php
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/db_connection.php';
+require_once __DIR__ . '/../includes/Parsedown.php';
+require_once __DIR__ . '/../includes/documentation_import_service.php';
+
+requireAuth(1);
+
+$base = APP_BASE_PATH;
+if (!isDocumentationWriteEnabled()) {
+    redirectWithFlash(
+        $base . '/documentation/',
+        'Documentation writes are currently disabled.',
+        'danger'
+    );
+}
+
+$authenticatedIdir = getAuthenticatedUser() ?: 'unknown';
+$sessionUser = getCurrentUser() ?? [];
+$user = [
+    'idir' => $authenticatedIdir,
+    'displayName' => $sessionUser['Name'] ?? $authenticatedIdir,
+    'role_level' => getUserRoleLevel(),
+];
+
+$existingDirs = $db->query(
+    "SELECT DISTINCT directory FROM github_docs ORDER BY directory"
+)->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('docs', $existingDirs, true)) {
+    array_unshift($existingDirs, 'docs');
+}
+
+$requestedDir = trim((string)($_GET['dir'] ?? 'docs'));
+if (!in_array($requestedDir, $existingDirs, true)) {
+    $requestedDir = 'docs';
+}
+
+$health = documentationPandocHealthCheck();
+$formError = '';
+$import = null;
+$formFolder = $requestedDir;
+$formNewFolder = '';
+$formFilename = '';
+$formTitle = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+    $action = (string)($_POST['action'] ?? '');
+
+    if ($action === 'convert') {
+        if (!$health['ok']) {
+            $formError = 'Pandoc is unavailable: ' . ($health['message'] ?? 'health check failed');
+        } else {
+            $created = createDocumentationImport(
+                $_FILES['docx_file'] ?? [],
+                $authenticatedIdir
+            );
+            if ($created['ok']) {
+                $import = $created;
+                $formTitle = (string)$created['title'];
+                $formFilename = slugifyDocumentationFilename($formTitle);
+            } else {
+                $formError = (string)($created['message'] ?? 'The Word document could not be converted.');
+            }
+        }
+    } elseif ($action === 'commit') {
+        $importId = trim((string)($_POST['import_id'] ?? ''));
+        $formFolder = trim((string)($_POST['folder'] ?? 'docs'));
+        $formNewFolder = trim((string)($_POST['new_folder'] ?? ''));
+        $formFilename = trim((string)($_POST['filename'] ?? ''));
+        $formTitle = trim((string)($_POST['title'] ?? ''));
+        $folder = $formFolder === '__new__' ? $formNewFolder : $formFolder;
+
+        $committed = commitDocumentationImport(
+            $db,
+            $importId,
+            $folder,
+            $formFilename,
+            $formTitle,
+            $user
+        );
+        if ($committed['ok']) {
+            redirectWithFlash(
+                $base . '/documentation/github-doc.php?path=' . urlencode($committed['path']),
+                'Word document imported.',
+                'success'
+            );
+        }
+
+        $formError = match ($committed['error'] ?? '') {
+            'already_exists' => 'A page already exists at that path.',
+            'media_collision' => (string)($committed['message'] ?? 'An extracted image already exists.'),
+            'rate_limited' => (string)($committed['message'] ?? 'Hourly write limit reached.'),
+            'partial_import' => (string)($committed['message'] ?? 'The import only partially completed.'),
+            'expired' => 'This preview expired. Upload the Word document again.',
+            'forbidden' => 'You cannot commit an import created by another user.',
+            default => (string)($committed['message'] ?? 'The document could not be committed.'),
+        };
+        $loaded = loadDocumentationImport($importId, $authenticatedIdir);
+        if ($loaded['ok']) {
+            $import = $loaded;
+        }
+    } else {
+        $formError = 'Invalid import action.';
+    }
+}
+
+$previewHtml = '';
+if (is_array($import) && ($import['ok'] ?? false) === true) {
+    $previewMarkdown = documentationImportPreviewMarkdown(
+        (string)$import['markdown'],
+        (string)$import['id'],
+        $import['media'],
+        $base
+    );
+    $parsedown = new Parsedown();
+    $parsedown->setSafeMode(true);
+    $previewHtml = $parsedown->text($previewMarkdown);
+    $previewHtml = str_replace('<table>', '<table class="table table-sm table-bordered">', $previewHtml);
+    $previewHtml = str_replace('<img ', '<img class="img-fluid rounded" ', $previewHtml);
+}
+
+$page_title = $import ? 'Review Word import' : 'Import Word document';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="<?= $base ?>/documentation/">Documentation</a></li>
+            <li class="breadcrumb-item active">Import Word</li>
+        </ol>
+    </nav>
+
+    <?php if ($formError !== '') : ?>
+        <div class="alert alert-danger" role="alert"><?= htmlspecialchars($formError) ?></div>
+    <?php endif; ?>
+
+    <?php if ($import === null) : ?>
+        <div class="card">
+            <div class="card-header">
+                <h1 class="h5 mb-0">Import a Word document</h1>
+            </div>
+            <div class="card-body">
+                <?php if ($health['ok']) : ?>
+                    <div class="alert alert-success py-2" role="status">
+                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                        Pandoc <?= htmlspecialchars((string)$health['version']) ?> is ready.
+                    </div>
+                <?php else : ?>
+                    <div class="alert alert-danger" role="alert">
+                        <strong>Pandoc is unavailable.</strong>
+                        <?= htmlspecialchars((string)($health['message'] ?? 'Check the configured binary path.')) ?>
+                    </div>
+                <?php endif; ?>
+
+                <p class="text-body-secondary">
+                    Upload a modern Word <code>.docx</code> file. It will be converted to
+                    Markdown with embedded images extracted for review before anything is
+                    committed to GitHub.
+                </p>
+
+                <form method="post" enctype="multipart/form-data"
+                      action="<?= $base ?>/documentation/upload.php?dir=<?= urlencode($requestedDir) ?>">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="convert">
+                    <div class="mb-3">
+                        <label for="docx_file" class="form-label">Word document</label>
+                        <input type="file" class="form-control" id="docx_file" name="docx_file"
+                               accept=".docx" required>
+                        <div class="form-text">DOCX only, maximum 10 MB.</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" <?= !$health['ok'] ? 'disabled' : '' ?>>
+                            <i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>Convert and preview
+                        </button>
+                        <a href="<?= $base ?>/documentation/" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php else : ?>
+        <?php
+        $mediaCount = count($import['media']);
+        $mediaLabel = $mediaCount . ' extracted image' . ($mediaCount === 1 ? '' : 's');
+        ?>
+        <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+                <h1 class="h4 mb-1">Review converted document</h1>
+                <p class="text-body-secondary mb-0">
+                    <?= htmlspecialchars((string)$import['source_name']) ?>
+                    &middot; <?= $mediaLabel ?>
+                </p>
+            </div>
+            <a href="<?= $base ?>/documentation/upload.php?dir=<?= urlencode($formFolder) ?>"
+               class="btn btn-sm btn-outline-secondary">Start over</a>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header"><h2 class="h6 mb-0">Markdown preview</h2></div>
+                    <div class="card-body markdown-body">
+                        <?= $previewHtml ?>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header"><h2 class="h6 mb-0">Create documentation page</h2></div>
+                    <div class="card-body">
+                        <form method="post" action="<?= $base ?>/documentation/upload.php">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="commit">
+                            <input type="hidden" name="import_id" value="<?= htmlspecialchars((string)$import['id']) ?>">
+
+                            <div class="mb-3">
+                                <label for="folder" class="form-label">Folder</label>
+                                <select class="form-select" id="folder" name="folder">
+                                    <?php foreach ($existingDirs as $dir) : ?>
+                                        <option value="<?= htmlspecialchars($dir) ?>"
+                                                <?= $formFolder === $dir ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($dir) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                    <option value="__new__" <?= $formFolder === '__new__' ? 'selected' : '' ?>>
+                                        New folder…
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="new_folder" class="form-label">New folder path</label>
+                                <input type="text" class="form-control" id="new_folder" name="new_folder"
+                                       placeholder="docs/new-folder"
+                                       value="<?= htmlspecialchars($formNewFolder) ?>">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="title" class="form-label">Page title</label>
+                                <input type="text" class="form-control" id="title" name="title"
+                                       value="<?= htmlspecialchars($formTitle) ?>" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="filename" class="form-label">Filename</label>
+                                <input type="text" class="form-control" id="filename" name="filename"
+                                       value="<?= htmlspecialchars($formFilename) ?>" required>
+                                <div class="form-text"><code>.md</code> is appended if needed.</div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                Commit page and images
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <?php if ($mediaCount > 0) : ?>
+                    <div class="card mt-3">
+                        <div class="card-header"><h2 class="h6 mb-0"><?= $mediaLabel ?></h2></div>
+                        <ul class="list-group list-group-flush small">
+                            <?php foreach ($import['media'] as $media) : ?>
+                                <li class="list-group-item d-flex justify-content-between gap-2">
+                                    <code class="text-break"><?= htmlspecialchars((string)$media['relative_path']) ?></code>
+                                    <span class="text-body-secondary text-nowrap">
+                                        <?= number_format((int)$media['size'] / 1024, 1) ?> KB
+                                    </span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    <?php endif; ?>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>

@@ -74,6 +74,9 @@ class ConfigTest extends TestCase
         $this->assertTrue(defined('SYNC_DIR'));
         $this->assertTrue(defined('SYNC_LOGS_DIR'));
         $this->assertTrue(defined('UPLOADS_DIR'));
+        $this->assertTrue(defined('PANDOC_BINARY_PATH'));
+        $this->assertTrue(defined('DOCUMENTATION_IMPORT_MAX_BYTES'));
+        $this->assertTrue(defined('DOCUMENTATION_IMPORT_TIMEOUT_SECONDS'));
         $this->assertTrue(defined('IMPORT_DATA_DIR'));
     }
 

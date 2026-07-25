@@ -7,7 +7,7 @@ Step-by-step guide for deploying lsapp5000 to the KEPLER Windows/IIS production 
 ## 1. Prerequisites
 
 - Windows Server with IIS and PHP 8.4+
-- PHP extensions: `pdo_sqlite`, `sodium`, `mbstring`
+- PHP extensions: `pdo_sqlite`, `sodium`, `mbstring`, `zip`
 - Write access to a data directory outside the web root (e.g., `D:\inetpub\data\lsapp\`)
 - Windows Authentication enabled in IIS for the main app
 - The legacy CSV/JSON seed data files in `legacy-data/`
@@ -39,6 +39,10 @@ Place in the application root alongside `index.php`:
 <?php
 // Storage — MUST be outside web root
 define('STORAGE_DIR', 'D:\\inetpub\\data\\lsapp\\');
+
+// Portable Pandoc executable used only for Word-to-Markdown imports.
+// Keep the versioned tool directory outside the web root.
+define('PANDOC_BINARY_PATH', 'E:/LSAppTools/pandoc/pandoc-3.10.1/pandoc.exe');
 
 // Public URL for generating absolute links (emails, feeds)
 define('APP_PUBLIC_URL', 'https://your-internal-domain.gov.bc.ca');
@@ -73,6 +77,77 @@ define('CONTENT_INVENTORY_SOURCES', [
 ]);
 ```
 
+### Portable Pandoc for Word Imports
+
+The documentation mini-CMS can import `.docx` files and convert them to Markdown.
+On Windows Server 2016, use Pandoc's official `windows-x86_64.zip` release rather
+than its MSI. The official Windows instructions explicitly support unzipping the
+binaries into any directory. This route does not register an installer, update
+machine or user `PATH`, install a Windows service, or add shared DLLs.
+
+Pandoc 3.10.1 is the current release as of July 24, 2026. For a later deployment,
+check the [official Pandoc releases](https://github.com/jgm/pandoc/releases/latest)
+and change the version deliberately rather than downloading an unpinned asset.
+
+Run these commands from PowerShell. They only create a versioned tools directory
+and a ZIP in the current administrator's temporary directory:
+
+```powershell
+$PandocVersion = "3.10.1"
+$PandocTools = "E:\LSAppTools\pandoc"
+$PandocArchive = Join-Path $env:TEMP "pandoc-$PandocVersion-windows-x86_64.zip"
+$PandocUrl = "https://github.com/jgm/pandoc/releases/download/$PandocVersion/pandoc-$PandocVersion-windows-x86_64.zip"
+
+# GitHub requires TLS 1.2. This affects this PowerShell process only.
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+New-Item -ItemType Directory -Force -Path $PandocTools
+Invoke-WebRequest -Uri $PandocUrl -OutFile $PandocArchive -UseBasicParsing
+Get-FileHash -Path $PandocArchive -Algorithm SHA256
+Expand-Archive -LiteralPath $PandocArchive -DestinationPath $PandocTools
+
+$PandocExe = Join-Path $PandocTools "pandoc-$PandocVersion\pandoc.exe"
+& $PandocExe --version
+```
+
+Compare the `Get-FileHash` result with the SHA-256 shown beside the ZIP asset on
+that version's official GitHub release before expanding it. If production cannot
+download from GitHub, perform the download and hash verification on an approved
+workstation, then transfer the unchanged ZIP and continue at `Expand-Archive`.
+
+The IIS application-pool identity needs read and execute access to this isolated
+folder. If it does not inherit that permission already, grant only `RX`:
+
+```powershell
+icacls "E:\LSAppTools\pandoc" /grant "IIS AppPool\YourAppPoolName:(OI)(CI)RX"
+```
+
+Point LSApp directly to the executable in `config.local.php`, as shown in the
+example above. Do not add Pandoc to `PATH`:
+
+```php
+define('PANDOC_BINARY_PATH', 'E:/LSAppTools/pandoc/pandoc-3.10.1/pandoc.exe');
+```
+
+Then visit **Settings → GitHub → Documentation Writes** as a super user. The
+**Word document imports** status runs that exact executable with `--version` and
+shows either the detected version or the failure. No machine reboot is required.
+An application-pool recycle may be needed only if PHP OPcache is retaining the
+old `config.local.php`.
+
+For an upgrade, extract the next release beside the old directory, verify it,
+change the one constant, and leave the old directory in place until the health
+check and a representative Word import pass. Rollback is the inverse: point the
+constant back to the previous version. This side-by-side arrangement is why the
+portable route does not require a server snapshot for Pandoc itself (subject to
+the organization's normal change policy).
+
+LSApp invokes Pandoc with an argument array instead of a command shell, enables
+Pandoc's sandbox, and applies upload, expanded-ZIP, media-count, memory, and time
+limits. Conversion working files live below
+`<STORAGE_DIR>\uploads\docs-conversion\`, are private to the importing admin, and
+expire after two hours.
+
 ---
 
 ## 4. Create Storage Directories
@@ -87,6 +162,7 @@ New-Item -ItemType Directory -Force -Path `
     "$root\sync\logs", `
     "$root\uploads", `
     "$root\uploads\course-changes", `
+    "$root\uploads\docs-conversion", `
     "$root\uploads\profile-images", `
     "$root\cache\github", `
     "$root\publish"

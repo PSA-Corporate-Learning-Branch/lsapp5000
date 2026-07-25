@@ -199,10 +199,16 @@ include __DIR__ . '/../includes/header.php';
     <div class="d-flex justify-content-between align-items-start mb-2">
         <h1 class="mb-0">Documentation<?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h1>
         <?php if ($canCreateDocs) : ?>
-            <a href="<?= $base ?>/documentation/new.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
-               class="btn btn-sm btn-primary">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New page
-            </a>
+            <div class="d-flex gap-2">
+                <a href="<?= $base ?>/documentation/upload.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
+                   class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-file-earmark-word me-1" aria-hidden="true"></i>Import Word
+                </a>
+                <a href="<?= $base ?>/documentation/new.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
+                   class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New page
+                </a>
+            </div>
         <?php endif; ?>
     </div>
     <p class="text-body-secondary mb-4">

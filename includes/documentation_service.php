@@ -157,6 +157,7 @@ function composeDocumentationCommitMessage(string $action, string $path, array $
         'rename' => 'Renamed',
         'archive' => 'Archived',
         'restore' => 'Restored',
+        'upload' => 'Uploaded',
         default => 'Modified',
     };
 
