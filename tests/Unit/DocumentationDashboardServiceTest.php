@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+
+class DocumentationDashboardServiceTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        require_once __DIR__ . '/../../includes/documentation_dashboard_service.php';
+
+        // People (owners / bookmarkers).
+        $this->db->exec("INSERT INTO people (id, idir, name) VALUES (900, 'ALICE', 'Alice A')");
+        $this->db->exec("INSERT INTO people (id, idir, name) VALUES (901, 'BOB', 'Bob B')");
+
+        // github_docs: three active pages (two folders) + one archived.
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at) VALUES " .
+            "('docs/guides/courses.md', 'courses.md', 'docs/guides', 'Courses', '', 's1', '2026-07-01 09:00:00')," .
+            "('docs/guides/venues.md', 'venues.md', 'docs/guides', 'Venues', '', 's2', '2026-07-20 09:00:00')," .
+            "('docs/reference/schema.md', 'schema.md', 'docs/reference', 'Schema', '', 's3', '2026-07-10 09:00:00')," .
+            "('docs/archive/old.md', 'old.md', 'docs/archive', 'Old', '', 's4', '2026-07-25 09:00:00')"
+        );
+
+        // Owners: Alice owns 2 active, Bob owns 1.
+        $this->db->exec("INSERT INTO documentation_page_owners (doc_path, person_id, claimed_at) VALUES ('docs/guides/courses.md', 900, '2026-07-21 10:00:00')");
+        $this->db->exec("INSERT INTO documentation_page_owners (doc_path, person_id, claimed_at) VALUES ('docs/guides/venues.md', 900, '2026-07-22 10:00:00')");
+        $this->db->exec("INSERT INTO documentation_page_owners (doc_path, person_id, claimed_at) VALUES ('docs/reference/schema.md', 901, '2026-07-23 10:00:00')");
+
+        // Bookmarks: courses bookmarked twice, schema once.
+        $this->db->exec("INSERT INTO documentation_bookmarks (person_id, doc_path) VALUES (900, 'docs/guides/courses.md')");
+        $this->db->exec("INSERT INTO documentation_bookmarks (person_id, doc_path) VALUES (901, 'docs/guides/courses.md')");
+        $this->db->exec("INSERT INTO documentation_bookmarks (person_id, doc_path) VALUES (901, 'docs/reference/schema.md')");
+
+        // One function link.
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (700, 'Ops', 'Sync coordinator')");
+        $this->db->exec("INSERT INTO functions_documentation (function_id, doc_path) VALUES (700, 'docs/guides/courses.md')");
+    }
+
+    public function testStats(): void
+    {
+        $stats = documentationDashboardStats($this->db);
+        $this->assertSame(3, $stats['total'], 'active pages only');
+        $this->assertSame(2, $stats['folders']);
+        $this->assertSame(3, $stats['owned']);
+        $this->assertSame(0, $stats['unowned']);
+        $this->assertSame(3, $stats['bookmarks']);
+        $this->assertSame(1, $stats['function_linked']);
+        $this->assertSame(1, $stats['archived']);
+    }
+
+    public function testStatsCountsUnowned(): void
+    {
+        $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES ('docs/guides/orphan.md', 'orphan.md', 'docs/guides', 'Orphan', '', 's9')");
+        $stats = documentationDashboardStats($this->db);
+        $this->assertSame(4, $stats['total']);
+        $this->assertSame(1, $stats['unowned']);
+    }
+
+    public function testRecentlyUpdatedNewestFirstExcludesArchive(): void
+    {
+        $recent = documentationDashboardRecentlyUpdated($this->db, 10);
+        $titles = array_column($recent, 'title');
+        // Venues (Jul 20) > Schema (Jul 10) > Courses (Jul 01); archive excluded.
+        $this->assertSame(['Venues', 'Schema', 'Courses'], $titles);
+    }
+
+    public function testStalestOldestFirst(): void
+    {
+        $stale = documentationDashboardStalest($this->db, 10);
+        $this->assertSame('Courses', $stale[0]['title']);
+    }
+
+    public function testRecentClaimsNewestFirst(): void
+    {
+        $claims = documentationDashboardRecentClaims($this->db, 10);
+        $this->assertSame('docs/reference/schema.md', $claims[0]['doc_path']);
+        $this->assertSame('Bob B', $claims[0]['owner_name']);
+    }
+
+    public function testOwnersLeaderboard(): void
+    {
+        $board = documentationDashboardOwnersLeaderboard($this->db, 10);
+        $this->assertSame('Alice A', $board[0]['name']);
+        $this->assertSame(2, $board[0]['count']);
+        $this->assertSame('Bob B', $board[1]['name']);
+        $this->assertSame(1, $board[1]['count']);
+    }
+
+    public function testUnownedPagesExcludesOwnedAndArchive(): void
+    {
+        $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES ('docs/guides/orphan.md', 'orphan.md', 'docs/guides', 'Orphan', '', 's9')");
+        $unowned = documentationDashboardUnownedPages($this->db, 50);
+        $this->assertSame(['docs/guides/orphan.md'], array_column($unowned, 'path'));
+    }
+
+    public function testMostBookmarked(): void
+    {
+        $top = documentationDashboardMostBookmarked($this->db, 10);
+        $this->assertSame('docs/guides/courses.md', $top[0]['doc_path']);
+        $this->assertSame(2, $top[0]['count']);
+    }
+
+    public function testByFolderExcludesArchive(): void
+    {
+        $folders = documentationDashboardByFolder($this->db);
+        $byDir = [];
+        foreach ($folders as $f) {
+            $byDir[$f['directory']] = $f['count'];
+        }
+        $this->assertSame(['docs/guides' => 2, 'docs/reference' => 1], $byDir);
+    }
+}

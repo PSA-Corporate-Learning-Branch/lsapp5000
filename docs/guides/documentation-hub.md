@@ -198,6 +198,10 @@ A page can have an **owner** — the person responsible for its content, so read
 
 When someone **edits an owned page in the hub**, the owner is emailed a short "your page was updated" notification (with who edited it and a link to review). The owner is not emailed about their own edits, and the notification respects the daily-digest preference. External edits made directly on GitHub don't trigger it. Ownership follows a page through a rename.
 
+## Documentation Dashboard
+
+The **Dashboard** button in the hub header opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). The **Unowned pages** card is a coverage worklist — the active pages that have no responsible owner yet.
+
 ## Operational Dependency
 
 This subsystem depends on the `github_docs_sync` scheduled task. If the sync has

@@ -198,8 +198,11 @@ include __DIR__ . '/../includes/header.php';
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-start mb-2">
         <h1 class="mb-0">Documentation<?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h1>
-        <?php if ($canCreateDocs) : ?>
-            <div class="d-flex gap-2">
+        <div class="d-flex gap-2">
+            <a href="<?= $base ?>/documentation/dashboard.php" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard
+            </a>
+            <?php if ($canCreateDocs) : ?>
                 <a href="<?= $base ?>/documentation/upload.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
                    class="btn btn-sm btn-outline-primary">
                     <i class="bi bi-file-earmark-word me-1" aria-hidden="true"></i>Import Word
@@ -208,8 +211,8 @@ include __DIR__ . '/../includes/header.php';
                    class="btn btn-sm btn-primary">
                     <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New page
                 </a>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
+        </div>
     </div>
     <p class="text-body-secondary mb-4">
         <?php if ($docCount > 0) : ?>

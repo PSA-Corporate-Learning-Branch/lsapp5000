@@ -1,0 +1,172 @@
+<?php
+
+/**
+ * Read-only query layer for the Documentation Dashboard (#332).
+ *
+ * All figures are for *active* pages — archived pages (under docs/archive/) are
+ * excluded from the activity/coverage widgets and reported only as a stat.
+ * github_docs.synced_at is a reliable last-real-change timestamp: the bulk sync
+ * skips unchanged files by sha, so it moves only when content actually changes.
+ */
+
+require_once __DIR__ . '/config.php';
+
+const DOC_DASHBOARD_ACTIVE = "path NOT LIKE 'docs/archive/%'";
+
+/**
+ * @return array{total:int,folders:int,owned:int,unowned:int,bookmarks:int,function_linked:int,archived:int}
+ */
+function documentationDashboardStats(PDO $db): array
+{
+    $active = DOC_DASHBOARD_ACTIVE;
+    $one = static fn (string $sql): int => (int)$db->query($sql)->fetchColumn();
+
+    $total = $one("SELECT COUNT(*) FROM github_docs WHERE $active");
+    $owned = $one(
+        "SELECT COUNT(*) FROM documentation_page_owners o
+         JOIN github_docs d ON d.path = o.doc_path WHERE d.$active"
+    );
+
+    return [
+        'total'           => $total,
+        'folders'         => $one("SELECT COUNT(DISTINCT directory) FROM github_docs WHERE $active"),
+        'owned'           => $owned,
+        'unowned'         => max(0, $total - $owned),
+        'bookmarks'       => $one('SELECT COUNT(*) FROM documentation_bookmarks'),
+        'function_linked' => $one('SELECT COUNT(DISTINCT doc_path) FROM functions_documentation'),
+        'archived'        => $one("SELECT COUNT(*) FROM github_docs WHERE path LIKE 'docs/archive/%'"),
+    ];
+}
+
+/**
+ * @return list<array{path:string,title:string,directory:string,synced_at:string}>
+ */
+function documentationDashboardRecentlyUpdated(PDO $db, int $limit = 10): array
+{
+    $stmt = $db->prepare(
+        "SELECT path, title, directory, synced_at FROM github_docs
+         WHERE " . DOC_DASHBOARD_ACTIVE . "
+         ORDER BY synced_at DESC, path ASC LIMIT ?"
+    );
+    $stmt->execute([$limit]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * @return list<array{path:string,title:string,synced_at:string}>
+ */
+function documentationDashboardStalest(PDO $db, int $limit = 10): array
+{
+    $stmt = $db->prepare(
+        "SELECT path, title, synced_at FROM github_docs
+         WHERE " . DOC_DASHBOARD_ACTIVE . "
+         ORDER BY synced_at ASC, path ASC LIMIT ?"
+    );
+    $stmt->execute([$limit]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * @return list<array{doc_path:string,title:string,owner_name:string,owner_idir:string,claimed_at:string}>
+ */
+function documentationDashboardRecentClaims(PDO $db, int $limit = 10): array
+{
+    $stmt = $db->prepare(
+        'SELECT o.doc_path, o.claimed_at, p.idir AS owner_idir,
+                COALESCE(p.name, p.idir) AS owner_name, d.title
+         FROM documentation_page_owners o
+         JOIN people p ON p.id = o.person_id
+         LEFT JOIN github_docs d ON d.path = o.doc_path
+         ORDER BY o.claimed_at DESC, o.doc_path ASC LIMIT ?'
+    );
+    $stmt->execute([$limit]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $out[] = [
+            'doc_path'    => (string)$row['doc_path'],
+            'title'       => $row['title'] !== null ? (string)$row['title'] : (string)$row['doc_path'],
+            'owner_name'  => (string)$row['owner_name'],
+            'owner_idir'  => (string)$row['owner_idir'],
+            'claimed_at'  => (string)$row['claimed_at'],
+        ];
+    }
+    return $out;
+}
+
+/**
+ * @return list<array{idir:string,name:string,count:int}>
+ */
+function documentationDashboardOwnersLeaderboard(PDO $db, int $limit = 15): array
+{
+    $stmt = $db->prepare(
+        'SELECT p.idir, COALESCE(p.name, p.idir) AS name, COUNT(*) AS cnt
+         FROM documentation_page_owners o
+         JOIN people p ON p.id = o.person_id
+         GROUP BY o.person_id
+         ORDER BY cnt DESC, name ASC LIMIT ?'
+    );
+    $stmt->execute([$limit]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $out[] = ['idir' => (string)$row['idir'], 'name' => (string)$row['name'], 'count' => (int)$row['cnt']];
+    }
+    return $out;
+}
+
+/**
+ * Active pages with no owner — the coverage worklist.
+ *
+ * @return list<array{path:string,title:string,directory:string}>
+ */
+function documentationDashboardUnownedPages(PDO $db, int $limit = 100): array
+{
+    $stmt = $db->prepare(
+        "SELECT d.path, d.title, d.directory FROM github_docs d
+         LEFT JOIN documentation_page_owners o ON o.doc_path = d.path
+         WHERE o.doc_path IS NULL AND d." . DOC_DASHBOARD_ACTIVE . "
+         ORDER BY d.title COLLATE NOCASE LIMIT ?"
+    );
+    $stmt->execute([$limit]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * @return list<array{doc_path:string,title:string,count:int}>
+ */
+function documentationDashboardMostBookmarked(PDO $db, int $limit = 10): array
+{
+    $stmt = $db->prepare(
+        'SELECT b.doc_path, COUNT(*) AS cnt, d.title
+         FROM documentation_bookmarks b
+         LEFT JOIN github_docs d ON d.path = b.doc_path
+         GROUP BY b.doc_path
+         ORDER BY cnt DESC, b.doc_path ASC LIMIT ?'
+    );
+    $stmt->execute([$limit]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $out[] = [
+            'doc_path' => (string)$row['doc_path'],
+            'title'    => $row['title'] !== null ? (string)$row['title'] : (string)$row['doc_path'],
+            'count'    => (int)$row['cnt'],
+        ];
+    }
+    return $out;
+}
+
+/**
+ * @return list<array{directory:string,count:int}>
+ */
+function documentationDashboardByFolder(PDO $db): array
+{
+    $rows = $db->query(
+        "SELECT directory, COUNT(*) AS cnt FROM github_docs
+         WHERE " . DOC_DASHBOARD_ACTIVE . "
+         GROUP BY directory ORDER BY cnt DESC, directory ASC"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    $out = [];
+    foreach ($rows as $row) {
+        $out[] = ['directory' => (string)$row['directory'], 'count' => (int)$row['cnt']];
+    }
+    return $out;
+}
