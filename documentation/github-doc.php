@@ -367,7 +367,9 @@ include __DIR__ . '/../includes/header.php';
 /* Header toolbar popovers (native Popover API — light-dismiss, no JS). Neutralise
    the UA popover padding/inset and anchor under the trigger where supported;
    elsewhere they fall back to the centred popover default, still fully usable. */
-.doc-toolbar-pop { padding: 0; min-width: 17rem; max-width: 24rem; }
+/* overflow: visible so the assign people-picker's absolutely-positioned results
+   list can drop below the popover instead of being clipped by its edge. */
+.doc-toolbar-pop { padding: 0; min-width: 17rem; max-width: 24rem; overflow: visible; }
 .doc-toolbar-pop .list-group-item { border-left: 0; border-right: 0; }
 @supports (anchor-name: --a) {
     #docOwnerBtn { anchor-name: --doc-owner; }
