@@ -72,24 +72,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $formTitle = trim((string)($_POST['title'] ?? ''));
         $folder = $formFolder === '__new__' ? $formNewFolder : $formFolder;
 
+        // Round-trip: update the source page in place when the user chose to.
+        $updatePath = null;
+        if ((string)($_POST['mode'] ?? 'create') === 'update') {
+            $updatePath = trim((string)($_POST['update_path'] ?? '')) ?: null;
+        }
+
         $committed = commitDocumentationImport(
             $db,
             $importId,
             $folder,
             $formFilename,
             $formTitle,
-            $user
+            $user,
+            null,
+            $updatePath
         );
         if ($committed['ok']) {
+            $wasUpdate = ($committed['mode'] ?? '') === 'update';
             redirectWithFlash(
                 $base . '/documentation/github-doc.php?path=' . urlencode($committed['path']),
-                'Word document imported.',
+                $wasUpdate ? 'Page updated from Word.' : 'Word document imported.',
                 'success'
             );
         }
 
         $formError = match ($committed['error'] ?? '') {
             'already_exists' => 'A page already exists at that path.',
+            'update_target_missing' => (string)($committed['message']
+                ?? 'The page this document updates no longer exists.'),
             'media_collision' => (string)($committed['message'] ?? 'An extracted image already exists.'),
             'rate_limited' => (string)($committed['message'] ?? 'Hourly write limit reached.'),
             'partial_import' => (string)($committed['message'] ?? 'The import only partially completed.'),
@@ -103,6 +114,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } else {
         $formError = 'Invalid import action.';
+    }
+}
+
+// If this upload came from an exported page (carries a marker) and that page
+// still exists, offer to update it in place rather than only creating a copy.
+$roundTripPath = null;
+if (is_array($import) && !empty($import['source_path'])) {
+    $candidate = (string)$import['source_path'];
+    $exists = $db->prepare('SELECT 1 FROM github_docs WHERE path = ?');
+    $exists->execute([$candidate]);
+    if ($exists->fetchColumn() !== false) {
+        $roundTripPath = $candidate;
     }
 }
 
@@ -208,12 +231,42 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <div class="col-lg-4">
                 <div class="card">
-                    <div class="card-header"><h2 class="h6 mb-0">Create documentation page</h2></div>
+                    <div class="card-header"><h2 class="h6 mb-0">
+                        <?= $roundTripPath !== null ? 'Save documentation page' : 'Create documentation page' ?>
+                    </h2></div>
                     <div class="card-body">
                         <form method="post" action="<?= $base ?>/documentation/upload.php">
                             <?= csrfField() ?>
                             <input type="hidden" name="action" value="commit">
                             <input type="hidden" name="import_id" value="<?= htmlspecialchars((string)$import['id']) ?>">
+
+                            <?php if ($roundTripPath !== null) : ?>
+                                <fieldset class="mb-3">
+                                    <legend class="form-label h6">This came from a hub page</legend>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="mode"
+                                               id="mode_update" value="update" checked>
+                                        <label class="form-check-label" for="mode_update">
+                                            Update <code class="text-break"><?= htmlspecialchars($roundTripPath) ?></code> in place
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="mode"
+                                               id="mode_create" value="create">
+                                        <label class="form-check-label" for="mode_create">
+                                            Create a new page instead
+                                        </label>
+                                    </div>
+                                    <input type="hidden" name="update_path"
+                                           value="<?= htmlspecialchars($roundTripPath) ?>">
+                                    <p class="form-text mb-0">
+                                        Updating keeps the page's owner, bookmarks, and function links. The
+                                        folder and filename below are only used when creating a new page.
+                                    </p>
+                                </fieldset>
+                            <?php else : ?>
+                                <input type="hidden" name="mode" value="create">
+                            <?php endif; ?>
 
                             <div class="mb-3">
                                 <label for="folder" class="form-label">Folder</label>
@@ -251,7 +304,7 @@ include __DIR__ . '/../includes/header.php';
                             </div>
 
                             <button type="submit" class="btn btn-primary w-100">
-                                Commit page and images
+                                <?= $roundTripPath !== null ? 'Save page and images' : 'Commit page and images' ?>
                             </button>
                         </form>
                     </div>
