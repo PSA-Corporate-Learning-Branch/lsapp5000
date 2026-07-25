@@ -44,6 +44,17 @@ $formNewFolder = '';
 $formFilename = '';
 $formTitle = '';
 
+// Explicit round-trip target from the per-page "Update from Word" entry. It rides
+// through the convert POST via a hidden field. Validated to a real page or ignored.
+$updateTarget = trim((string)($_GET['update'] ?? $_POST['update_target'] ?? ''));
+if ($updateTarget !== '') {
+    $targetCheck = $db->prepare('SELECT 1 FROM github_docs WHERE path = ?');
+    $targetCheck->execute([$updateTarget]);
+    if ($targetCheck->fetchColumn() === false) {
+        $updateTarget = '';
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = (string)($_POST['action'] ?? '');
@@ -72,11 +83,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $formTitle = trim((string)($_POST['title'] ?? ''));
         $folder = $formFolder === '__new__' ? $formNewFolder : $formFolder;
 
-        // Round-trip: update the source page in place when the user chose to.
-        $updatePath = null;
-        if ((string)($_POST['mode'] ?? 'create') === 'update') {
-            $updatePath = trim((string)($_POST['update_path'] ?? '')) ?: null;
-        }
+        // Round-trip: update the target page in place when the user chose to.
+        // $updateTarget is the validated page carried through by the hidden field.
+        $updatePath = ((string)($_POST['mode'] ?? 'create') === 'update' && $updateTarget !== '')
+            ? $updateTarget
+            : null;
 
         $committed = commitDocumentationImport(
             $db,
@@ -117,10 +128,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// If this upload came from an exported page (carries a marker) and that page
-// still exists, offer to update it in place rather than only creating a copy.
+// Offer to update a page in place rather than only creating a copy. An explicit
+// per-page target ("Update from Word") wins; otherwise fall back to the marker
+// carried by a file exported from a page. $updateTarget is already validated.
 $roundTripPath = null;
-if (is_array($import) && !empty($import['source_path'])) {
+if ($updateTarget !== '') {
+    $roundTripPath = $updateTarget;
+} elseif (is_array($import) && !empty($import['source_path'])) {
     $candidate = (string)$import['source_path'];
     $exists = $db->prepare('SELECT 1 FROM github_docs WHERE path = ?');
     $exists->execute([$candidate]);
@@ -178,16 +192,35 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 <?php endif; ?>
 
+                <?php if ($updateTarget !== '') : ?>
+                    <div class="alert alert-info py-2" role="status">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+                        Updating <code><?= htmlspecialchars($updateTarget) ?></code>. Upload the edited
+                        Word file and you'll review the changes before they replace the page.
+                    </div>
+                <?php endif; ?>
+
                 <p class="text-body-secondary">
                     Upload a modern Word <code>.docx</code> file. It will be converted to
                     Markdown with embedded images extracted for review before anything is
                     committed to GitHub.
                 </p>
 
+                <?php if ($updateTarget === '') : ?>
+                    <p class="text-body-secondary">
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                        Uploading a Word file you exported from a page? After converting you'll be
+                        able to <strong>update that page in place</strong> instead of creating a copy.
+                    </p>
+                <?php endif; ?>
+
                 <form method="post" enctype="multipart/form-data"
                       action="<?= $base ?>/documentation/upload.php?dir=<?= urlencode($requestedDir) ?>">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="convert">
+                    <?php if ($updateTarget !== '') : ?>
+                        <input type="hidden" name="update_target" value="<?= htmlspecialchars($updateTarget) ?>">
+                    <?php endif; ?>
                     <div class="mb-3">
                         <label for="docx_file" class="form-label">Word document</label>
                         <input type="file" class="form-control" id="docx_file" name="docx_file"
@@ -257,7 +290,7 @@ include __DIR__ . '/../includes/header.php';
                                             Create a new page instead
                                         </label>
                                     </div>
-                                    <input type="hidden" name="update_path"
+                                    <input type="hidden" name="update_target"
                                            value="<?= htmlspecialchars($roundTripPath) ?>">
                                     <p class="form-text mb-0">
                                         Updating keeps the page's owner, bookmarks, and function links. The

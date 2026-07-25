@@ -519,6 +519,12 @@ include __DIR__ . '/../includes/header.php';
                             <i class="bi bi-file-earmark-word me-2" aria-hidden="true"></i>Export to Word
                         </a>
                         <?php if ($canEdit) : ?>
+                            <a href="<?= $base ?>/documentation/upload.php?update=<?= urlencode($path) ?>"
+                               class="list-group-item list-group-item-action">
+                                <i class="bi bi-file-earmark-arrow-up me-2" aria-hidden="true"></i>Update from Word
+                            </a>
+                        <?php endif; ?>
+                        <?php if ($canEdit) : ?>
                             <form method="post" action="<?= $base ?>/documentation/archive.php">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">

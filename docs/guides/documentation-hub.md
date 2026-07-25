@@ -26,6 +26,7 @@ It is useful when you want to:
 | Edit a page | Admin (`role_level >= 1`) **and** documentation writes enabled in settings |
 | Import a Word document | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
 | Export a page to Word | Any authenticated user, with a healthy Pandoc binary |
+| Update a page from Word | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
 
 ## Main Features
 
@@ -139,13 +140,14 @@ The preview is private to the admin who created it and expires after two hours.
 Successful imports and failed conversions clean up their working files. Abandoned
 previews are pruned during later imports.
 
-**Round-trip updates.** If the uploaded `.docx` was exported from a hub page (it
-carries the invisible `LSAppDocPath` marker), the review screen offers to
-**update that page in place** instead of creating a new one. Updating writes to
-the existing path, so the page keeps its owner, bookmarks, and function links,
-and the owner is notified just as with an in-app edit. Images that already exist
-(same content) are skipped; changed images are added. You can always choose
-*Create a new page instead*.
+**Round-trip updates.** There are two ways in: from the page itself, **⋮ More →
+Update from Word** (pre-targets that page), or by uploading a file you exported
+through the normal **Import Word** — if the `.docx` carries the invisible
+`LSAppDocPath` marker, the review screen offers to **update that page in place**.
+Either way, updating writes to the existing path, so the page keeps its owner,
+bookmarks, and function links, and the owner is notified just as with an in-app
+edit. Images that already exist (same content) are skipped; changed images are
+added. You can always choose *Create a new page instead*.
 
 Important limits and behaviour:
 

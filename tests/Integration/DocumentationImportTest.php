@@ -74,6 +74,57 @@ class DocumentationImportTest extends TestCase
         $this->assertStringContainsString('accept=".docx"', $response['body']);
     }
 
+    public function testUpdateFromWordLandingTargetsTheChosenPage(): void
+    {
+        $response = $this->requestPage(
+            'documentation/upload.php',
+            ['update' => 'docs/guides/existing.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            [],
+            $this->environment()
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Updating', $response['body']);
+        $this->assertStringContainsString('docs/guides/existing.md', $response['body']);
+        // The target rides through the convert POST so the preview can offer "update".
+        $this->assertStringContainsString('name="update_target"', $response['body']);
+    }
+
+    public function testWordImportLandingAdvertisesRoundTrip(): void
+    {
+        $response = $this->requestPage(
+            'documentation/upload.php',
+            [],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            [],
+            $this->environment()
+        );
+
+        $this->assertPageRenders($response);
+        // Discoverability: plain import hints that exported files can update in place.
+        $this->assertStringContainsString('update that page in place', $response['body']);
+    }
+
+    public function testUpdateFromWordIgnoresUnknownTarget(): void
+    {
+        $response = $this->requestPage(
+            'documentation/upload.php',
+            ['update' => 'docs/guides/nope.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            [],
+            $this->environment()
+        );
+
+        $this->assertPageRenders($response);
+        // Unknown target is ignored — no hidden field, falls back to the generic hint.
+        $this->assertStringNotContainsString('name="update_target"', $response['body']);
+        $this->assertStringContainsString('update that page in place', $response['body']);
+    }
+
     public function testMissingPandocDisablesConversionForm(): void
     {
         $environment = $this->environment();
