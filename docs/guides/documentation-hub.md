@@ -188,6 +188,10 @@ A successful delete:
 
 **There is no in-app undo.** The page can be restored via GitHub's UI by reverting the delete commit, but nothing in LSApp can recover it.
 
+## Bookmarks
+
+Any signed-in user can bookmark a documentation page with the **Bookmark** button in the page header. Bookmarks are personal — you only ever see your own — and they show up in two places: a **Bookmarked docs** card on your profile, and an optional **Bookmarked docs** dashboard widget. If a bookmarked page is later renamed, the bookmark follows it; if the page is deleted, it shows as unavailable so you can drop it.
+
 ## Operational Dependency
 
 This subsystem depends on the `github_docs_sync` scheduled task. If the sync has

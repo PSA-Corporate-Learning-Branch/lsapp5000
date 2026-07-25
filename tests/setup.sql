@@ -2959,6 +2959,14 @@ CREATE TABLE IF NOT EXISTS documentation_write_limits (
     PRIMARY KEY (idir, bucket_hour)
 );
 
+CREATE TABLE IF NOT EXISTS documentation_bookmarks (
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    doc_path TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (person_id, doc_path)
+);
+CREATE INDEX IF NOT EXISTS idx_documentation_bookmarks_person ON documentation_bookmarks(person_id, created_at);
+
 -- =====================================================
 -- GITHUB REPO INDEX (#307 Phase 3 — Git-plane content + link index)
 -- Machine-written cache rebuilt from the GitHub API (like github_docs):
