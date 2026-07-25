@@ -77,6 +77,36 @@ function claimDocumentationOwner(PDO $db, string $path, string $idir): array
 }
 
 /**
+ * Admin action: set (or reassign) a page's owner to a specific person,
+ * overriding any current owner. A reassignment produces a release audit row
+ * for the old owner and a claim row for the new one.
+ *
+ * @return array{ok:bool,error?:string,message?:string}
+ */
+function assignDocumentationOwner(PDO $db, string $path, int $personId): array
+{
+    $path = trim($path);
+    if ($path === '') {
+        return ['ok' => false, 'error' => 'invalid_path', 'message' => 'A documentation page is required.'];
+    }
+    $check = $db->prepare('SELECT 1 FROM people WHERE id = ?');
+    $check->execute([$personId]);
+    if ($check->fetchColumn() === false) {
+        return ['ok' => false, 'error' => 'unknown_user', 'message' => 'Person not found.'];
+    }
+    $existing = getDocumentationOwner($db, $path);
+    if ($existing !== null && $existing['person_id'] === $personId) {
+        return ['ok' => true, 'message' => 'That person already owns this page.'];
+    }
+    if ($existing !== null) {
+        $db->prepare('DELETE FROM documentation_page_owners WHERE doc_path = ?')->execute([$path]);
+    }
+    $db->prepare('INSERT INTO documentation_page_owners (doc_path, person_id) VALUES (?, ?)')
+        ->execute([$path, $personId]);
+    return ['ok' => true, 'message' => 'Owner assigned.'];
+}
+
+/**
  * @return array{ok:bool,message?:string}
  */
 function releaseDocumentationOwner(PDO $db, string $path): array

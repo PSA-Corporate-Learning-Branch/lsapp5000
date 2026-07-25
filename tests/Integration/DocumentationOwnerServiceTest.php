@@ -133,4 +133,46 @@ class DocumentationOwnerServiceTest extends TestCase
         $this->assertFalse($owned[0]['exists']);
         $this->assertNotSame('', $owned[0]['title']);
     }
+
+    public function testAssignSetsOwnerOnUnownedPage(): void
+    {
+        $result = assignDocumentationOwner($this->db, 'docs/guides/courses.md', 800);
+        $this->assertTrue($result['ok']);
+        $this->assertSame('OWNER01', getDocumentationOwner($this->db, 'docs/guides/courses.md')['idir']);
+    }
+
+    public function testAssignReassignsAndAuditsBoth(): void
+    {
+        claimDocumentationOwner($this->db, 'docs/guides/courses.md', 'OWNER01');
+        $result = assignDocumentationOwner($this->db, 'docs/guides/courses.md', 801);
+        $this->assertTrue($result['ok']);
+        $this->assertSame('EDITOR1', getDocumentationOwner($this->db, 'docs/guides/courses.md')['idir']);
+        // A reassignment is a release of the old owner + a claim by the new one.
+        $events = $this->db->query(
+            "SELECT event_type FROM audit_log WHERE entity_type = 'documentation_page_owners' ORDER BY id"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertSame(
+            [
+                'documentation_page_owners.inserted', // original claim
+                'documentation_page_owners.deleted',  // release on reassign
+                'documentation_page_owners.inserted', // new owner
+            ],
+            $events
+        );
+    }
+
+    public function testAssignToSamePersonIsNoOp(): void
+    {
+        claimDocumentationOwner($this->db, 'docs/guides/courses.md', 'OWNER01');
+        $result = assignDocumentationOwner($this->db, 'docs/guides/courses.md', 800);
+        $this->assertTrue($result['ok']);
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM documentation_page_owners")->fetchColumn());
+    }
+
+    public function testAssignRejectsUnknownPerson(): void
+    {
+        $result = assignDocumentationOwner($this->db, 'docs/guides/courses.md', 99999);
+        $this->assertFalse($result['ok']);
+        $this->assertSame('unknown_user', $result['error']);
+    }
 }

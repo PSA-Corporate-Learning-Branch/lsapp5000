@@ -95,15 +95,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
 // Page ownership (any authenticated user can claim an unowned page; the owner
 // or an admin can release). The owner is emailed when the page is edited in-app.
 $pageOwner = getDocumentationOwner($db, $path);
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['claim_ownership', 'release_ownership'], true)) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['claim_ownership', 'release_ownership', 'assign_ownership'], true)) {
     requireCSRFToken();
     $ownAction = $_POST['action'];
     $backUrl = $base . '/documentation/github-doc.php?path=' . urlencode($path);
+
     if ($ownAction === 'claim_ownership') {
         $claim = claimDocumentationOwner($db, $path, $bookmarkIdir);
         redirectWithFlash($backUrl, (string)($claim['message'] ?? 'Done.'), $claim['ok'] ? 'success' : 'danger');
     }
-    // Release: only the current owner or an admin.
+
+    if ($ownAction === 'assign_ownership') {
+        // Admin-only: set (or reassign) the owner to any person.
+        if (!$isAdmin) {
+            redirectWithFlash($backUrl, 'Only admins can assign ownership.', 'danger');
+        }
+        $assignId = resolvePersonId($db, trim((string)($_POST['owner_id'] ?? '')));
+        if ($assignId === null) {
+            redirectWithFlash($backUrl, 'Choose a person to assign.', 'danger');
+        }
+        $assign = assignDocumentationOwner($db, $path, $assignId);
+        redirectWithFlash($backUrl, (string)($assign['message'] ?? 'Done.'), $assign['ok'] ? 'success' : 'danger');
+    }
+
+    // release_ownership: only the current owner or an admin.
     $canRelease = $pageOwner !== null
         && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0);
     if (!$canRelease) {
@@ -348,6 +363,30 @@ include __DIR__ . '/../includes/header.php';
     border-radius: 0.5rem;
     box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
 }
+
+/* Header toolbar popovers (native Popover API — light-dismiss, no JS). Neutralise
+   the UA popover padding/inset and anchor under the trigger where supported;
+   elsewhere they fall back to the centred popover default, still fully usable. */
+/* overflow: visible so the assign people-picker's absolutely-positioned results
+   list can drop below the popover instead of being clipped by its edge. */
+.doc-toolbar-pop { padding: 0; min-width: 17rem; max-width: 24rem; overflow: visible; }
+.doc-toolbar-pop .list-group-item { border-left: 0; border-right: 0; }
+@supports (anchor-name: --a) {
+    #docOwnerBtn { anchor-name: --doc-owner; }
+    #docOwnerPopover {
+        position-anchor: --doc-owner;
+        margin: 0; inset: auto;
+        top: calc(anchor(bottom) + 0.375rem);
+        right: anchor(right);
+    }
+    #docMoreBtn { anchor-name: --doc-more; }
+    #docMorePopover {
+        position-anchor: --doc-more;
+        margin: 0; inset: auto;
+        top: calc(anchor(bottom) + 0.375rem);
+        right: anchor(right);
+    }
+}
 </style>
 
 <div class="container py-4">
@@ -390,51 +429,107 @@ include __DIR__ . '/../includes/header.php';
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($pageOwner['idir']) ?>"><?= htmlspecialchars($pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir']) ?></a>
                 <?php endif; ?>
             </span>
-            <div class="d-flex gap-2">
+            <?php
+            $canReleaseOwnership = $pageOwner !== null && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0);
+            $canManageOwnership = $pageOwner === null || $canReleaseOwnership || $isAdmin;
+            ?>
+            <div class="d-flex gap-2 flex-wrap justify-content-end">
                 <?= renderDocBookmarkButton($base, $path, $isBookmarked) ?>
-                <?php $canReleaseOwnership = $pageOwner !== null && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0); ?>
-                <?php if ($pageOwner === null) : ?>
-                    <form method="post" class="d-inline">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="claim_ownership">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-person-check me-1" aria-hidden="true"></i>Claim ownership
-                        </button>
-                    </form>
-                <?php elseif ($canReleaseOwnership) : ?>
-                    <form method="post" class="d-inline">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="release_ownership">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-person-dash me-1" aria-hidden="true"></i>Release ownership
-                        </button>
-                    </form>
-                <?php endif; ?>
-                <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
-                   class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
-                </a>
+
                 <?php if ($canEdit) : ?>
                     <a href="<?= htmlspecialchars($editUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
-                       class="btn btn-sm btn-outline-primary">
+                       class="btn btn-sm btn-outline-primary text-nowrap">
                         <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                     </a>
-                    <form method="post" action="<?= $base ?>/documentation/archive.php" class="d-inline">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
-                        <input type="hidden" name="action" value="<?= $isArchived ? 'restore' : 'archive' ?>">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">
-                            <?php if ($isArchived) : ?>
-                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore
-                            <?php else : ?>
-                                <i class="bi bi-archive me-1" aria-hidden="true"></i>Archive
-                            <?php endif; ?>
-                        </button>
-                    </form>
                 <?php endif; ?>
-                <a href="<?= htmlspecialchars($githubUrl) ?>" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">
-                    <i class="bi bi-github me-1" aria-hidden="true"></i>View on GitHub
-                </a>
+
+                <?php // Ownership: claim / release / (admin) assign, consolidated into one native popover. ?>
+                <?php if ($canManageOwnership) : ?>
+                    <button type="button" popovertarget="docOwnerPopover" id="docOwnerBtn" class="btn btn-sm btn-outline-secondary text-nowrap">
+                        <i class="bi bi-person-gear me-1" aria-hidden="true"></i>Owner
+                    </button>
+                    <div id="docOwnerPopover" popover class="doc-toolbar-pop bg-body text-body border rounded shadow text-start">
+                        <div class="p-3">
+                            <div class="small text-body-secondary mb-2">
+                                <?php if ($pageOwner !== null) : ?>
+                                    Current owner: <strong><?= htmlspecialchars($pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir']) ?></strong>
+                                <?php else : ?>
+                                    This page has no owner yet.
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($pageOwner === null) : ?>
+                                <form method="post" class="mb-2">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="claim_ownership">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                        <i class="bi bi-person-check me-1" aria-hidden="true"></i>Claim it for myself
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ($canReleaseOwnership) : ?>
+                                <form method="post" class="mb-2">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="release_ownership">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                        <i class="bi bi-person-dash me-1" aria-hidden="true"></i>Release ownership
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ($isAdmin) : ?>
+                                <form method="post" class="pt-1">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="assign_ownership">
+                                    <label class="form-label small mb-1"><?= $pageOwner !== null ? 'Reassign to' : 'Assign to' ?></label>
+                                    <div class="d-flex gap-2 align-items-end">
+                                        <div class="flex-grow-1">
+                                            <?= peoplePickerField($db, [
+                                                'name' => 'owner_id',
+                                                'scope' => 'active',
+                                                'label' => 'Assign owner',
+                                                'placeholder' => 'Search people…',
+                                                'required' => true,
+                                                'auto_submit' => false,
+                                                'show_submit' => false,
+                                                'label_sr_only' => true,
+                                            ]) ?>
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-primary">Assign</button>
+                                    </div>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php // Secondary actions in a native "More" popover to keep the toolbar legible. ?>
+                <button type="button" popovertarget="docMorePopover" id="docMoreBtn" class="btn btn-sm btn-outline-secondary" aria-label="More actions">
+                    <i class="bi bi-three-dots" aria-hidden="true"></i>
+                </button>
+                <div id="docMorePopover" popover class="doc-toolbar-pop bg-body text-body border rounded shadow text-start">
+                    <div class="list-group list-group-flush">
+                        <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
+                           class="list-group-item list-group-item-action">
+                            <i class="bi bi-clock-history me-2" aria-hidden="true"></i>History
+                        </a>
+                        <a href="<?= htmlspecialchars($githubUrl) ?>" class="list-group-item list-group-item-action" target="_blank" rel="noopener">
+                            <i class="bi bi-github me-2" aria-hidden="true"></i>View on GitHub
+                        </a>
+                        <?php if ($canEdit) : ?>
+                            <form method="post" action="<?= $base ?>/documentation/archive.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
+                                <input type="hidden" name="action" value="<?= $isArchived ? 'restore' : 'archive' ?>">
+                                <button type="submit" class="list-group-item list-group-item-action border-0 w-100 text-start">
+                                    <?php if ($isArchived) : ?>
+                                        <i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>Restore
+                                    <?php else : ?>
+                                        <i class="bi bi-archive me-2" aria-hidden="true"></i>Archive
+                                    <?php endif; ?>
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </div>
             </div>
         </div>
         <div class="card-body">
