@@ -83,8 +83,9 @@ The following have been reviewed and accepted as intended behavior:
    - Threat model: an intranet of named, accountable BC Gov employees — not anonymous actors. Self-service stewardship is a product goal.
    - Risk: Low / by-design. See the 2026-06-05 audit §3.0 for the full design-intent re-triage.
 
-2. **`exec()` / `proc_open()` in import & sync paths** (`settings/data-import.php`, `sync/index.php`).
-   - Hardcoded PHP scripts/flags; `escapeshellarg` / array-arg `proc_open` (no shell); super-gated + CSRF-protected.
+2. **`exec()` / `proc_open()` in import & sync paths** (`settings/data-import.php`, `sync/index.php`, `includes/documentation_import_service.php`).
+   - Hardcoded PHP scripts/flags; `escapeshellarg` / array-arg `proc_open` (no shell); super/admin-gated + CSRF-protected.
+   - The Word importer additionally validates the DOCX package and expansion size, invokes only `PANDOC_BINARY_PATH` with fixed conversion flags and `--sandbox`, and enforces process time and memory limits.
    - Risk: Low.
 
 3. **Dynamic SQL in CLI migration/admin scripts** (`tools/migrate_*.php`).

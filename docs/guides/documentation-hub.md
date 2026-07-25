@@ -12,6 +12,7 @@ It is useful when you want to:
 - browse docs by folder
 - open rendered markdown pages without leaving LSApp
 - **edit documentation pages in-app and have the changes commit to the repository (admins)**
+- **import `.docx` Word documents as new Markdown pages, including embedded images (admins)**
 - review the change history of any page
 - confirm whether documentation sync is current
 
@@ -22,6 +23,7 @@ It is useful when you want to:
 | Browse, search, view rendered pages | Any authenticated user |
 | View change history (per page) | Any authenticated user |
 | Edit a page | Admin (`role_level >= 1`) **and** documentation writes enabled in settings |
+| Import a Word document | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
 
 ## Main Features
 
@@ -114,6 +116,47 @@ The button passes the currently-browsed folder via `?dir=`, so creating a new pa
 
 The created page is searchable immediately — no waiting for the sync cron, thanks to the FTS-sync triggers added in this phase.
 
+### Importing Word Documents (Admins)
+
+Admins can create a new page from a modern Word document:
+
+1. Open the target folder in `/documentation/`.
+2. Click **Import Word** beside **New page**.
+3. Select a `.docx` file up to 10 MB and click **Convert and preview**.
+4. Review the rendered Markdown and extracted-image count.
+5. Choose the target folder, page title, and filename.
+6. Click **Commit page and images**.
+
+The upload is converted locally by Pandoc; LSApp does not send the Word document
+to an external conversion service. Embedded PNG, JPEG, GIF, and WebP images are
+extracted into the page's `media/` folder with deterministic, content-hashed
+filenames. The page and each image are then committed to GitHub `main` using the
+same documentation write integration as the editor.
+
+The preview is private to the admin who created it and expires after two hours.
+Successful imports and failed conversions clean up their working files. Abandoned
+previews are pruned during later imports.
+
+Important limits and behaviour:
+
+- Legacy `.doc` files are not accepted; save them as `.docx` first.
+- LSApp validates the ZIP package as a real DOCX before running Pandoc and rejects
+  compressed packages that expand beyond the safety limit.
+- Conversion has a 60-second timeout and a memory ceiling.
+- A fresh GitHub check is made for the page and every extracted image before any
+  write. Imports never overwrite existing files.
+- Each image and the Markdown page count as separate writes against the hourly
+  documentation limit.
+- Word layout is not a one-to-one match for Markdown. Review tables, callouts,
+  captions, and complex formatting in the preview and edit the new page afterward
+  if it needs cleanup.
+
+If the import form says Pandoc is unavailable, a super user can see the configured
+binary path and live `pandoc --version` result under **Settings → GitHub →
+Documentation Writes**. See the
+[production deployment guide](../development/production-deployment.md#portable-pandoc-for-word-imports)
+for the no-installer Windows setup.
+
 ### Moving or Renaming Pages (Admins)
 
 The edit form has a **Move or rename this page** `<details>` reveal below the save row. Expand it, type a new path (e.g. change folder, change filename, or both), and click Move/rename.
@@ -147,7 +190,10 @@ A successful delete:
 
 ## Operational Dependency
 
-This subsystem depends on the `github_docs_sync` scheduled task. If the sync has not run, the documentation browser will have limited or no mirrored content.
+This subsystem depends on the `github_docs_sync` scheduled task. If the sync has
+not run, the documentation browser will have limited or no mirrored content.
+Word imports additionally require a working Pandoc executable configured through
+`PANDOC_BINARY_PATH`; ordinary documentation browsing and editing do not.
 
 ## What It Is Not
 
@@ -194,6 +240,18 @@ GitHub returned a 422 with a specific reason in the message. Common causes:
 - The repository name in settings is wrong.
 - The PAT doesn't have write permission on the configured repo.
 - The path or filename has characters GitHub doesn't accept (the in-app validator allows letters, numbers, `.`, `_`, `-` only).
+
+### "Pandoc is unavailable" on Word import
+
+Open **Settings → GitHub → Documentation Writes** as a super user. The Word
+document imports status shows the exact configured executable and the health-check
+failure. On Windows, confirm that:
+
+- `PANDOC_BINARY_PATH` points directly to `pandoc.exe`, not just its folder.
+- The file still exists after a side-by-side version upgrade.
+- The IIS application-pool identity has read and execute permission on the portable
+  Pandoc folder.
+- AppLocker or antivirus has not blocked the new executable.
 
 ## Related
 
