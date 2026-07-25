@@ -3,8 +3,35 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
 require_once __DIR__ . '/../includes/documentation_service.php';
+require_once __DIR__ . '/../includes/documentation_bookmark_service.php';
 
 requireAuth();
+
+/**
+ * Render the bookmark toggle as a self-contained form, reused for the initial
+ * page render and the htmx swap response so both stay in sync.
+ */
+function renderDocBookmarkButton(string $base, string $path, bool $bookmarked): string
+{
+    $action = htmlspecialchars($base . '/documentation/github-doc.php?path=' . urlencode($path));
+    $icon = $bookmarked ? 'bi-bookmark-fill' : 'bi-bookmark';
+    $cls = $bookmarked ? 'btn-primary' : 'btn-outline-secondary';
+    $label = $bookmarked ? 'Bookmarked' : 'Bookmark';
+    $aria = $bookmarked ? 'Remove bookmark' : 'Add bookmark';
+    ob_start();
+    ?>
+    <form method="post" action="<?= $action ?>" class="d-inline" id="doc-bookmark-form"
+          hx-post="<?= $action ?>" hx-target="#doc-bookmark-form" hx-swap="outerHTML">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="toggle_bookmark">
+        <button type="submit" class="btn btn-sm <?= $cls ?>"
+                aria-label="<?= $aria ?>" aria-pressed="<?= $bookmarked ? 'true' : 'false' ?>">
+            <i class="bi <?= $icon ?> me-1" aria-hidden="true"></i><?= $label ?>
+        </button>
+    </form>
+    <?php
+    return (string)ob_get_clean();
+}
 
 $base = APP_BASE_PATH;
 $owner = 'PSA-Corporate-Learning-Branch';
@@ -43,6 +70,26 @@ $path = normalizeDocPath($path);
 if (!$path || !str_ends_with($path, '.md') || !str_starts_with($path, 'docs/')) {
     header('Location: ' . $base . '/documentation/');
     exit;
+}
+
+// Bookmark toggle (any authenticated user). Runs before the doc loads — a toggle
+// needs only the path. htmx swaps just the button; no-JS does a PRG round-trip.
+$bookmarkIdir = getAuthenticatedUser() ?: '';
+$isBookmarked = isDocumentationBookmarked($db, $bookmarkIdir, $path);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_bookmark') {
+    requireCSRFToken();
+    $toggle = toggleDocumentationBookmark($db, $bookmarkIdir, $path);
+    $isBookmarked = $toggle['bookmarked'] ?? $isBookmarked;
+    if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+        header('Content-Type: text/html; charset=utf-8');
+        echo renderDocBookmarkButton($base, $path, $isBookmarked);
+        exit;
+    }
+    redirectWithFlash(
+        $base . '/documentation/github-doc.php?path=' . urlencode($path),
+        $isBookmarked ? 'Added to your bookmarks.' : 'Removed from your bookmarks.',
+        'success'
+    );
 }
 
 // Query from local database mirror
@@ -319,6 +366,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             </span>
             <div class="d-flex gap-2">
+                <?= renderDocBookmarkButton($base, $path, $isBookmarked) ?>
                 <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
                    class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History

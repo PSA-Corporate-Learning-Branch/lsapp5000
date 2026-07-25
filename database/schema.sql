@@ -3392,6 +3392,18 @@ CREATE TABLE IF NOT EXISTS documentation_write_limits (
     PRIMARY KEY (idir, bucket_hour)
 );
 
+-- Per-user documentation bookmarks. Personal-preference data (like
+-- people.dashboard_widgets), so no audit triggers. doc_path is a soft
+-- reference to github_docs.path — resilient to re-syncs; a doc rename
+-- cascades to these rows via renameDocumentationBookmarks().
+CREATE TABLE IF NOT EXISTS documentation_bookmarks (
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    doc_path TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (person_id, doc_path)
+);
+CREATE INDEX IF NOT EXISTS idx_documentation_bookmarks_person ON documentation_bookmarks(person_id, created_at);
+
 -- =====================================================
 -- GITHUB REPO INDEX (#307 Phase 3 — Git-plane content + link index)
 -- Machine-written cache rebuilt from the GitHub API (like github_docs):

@@ -162,6 +162,12 @@ function dashboardWidgetRegistry(): array
             'description' => 'Managed links to the platforms, support, and communications channels.',
             'added'       => '2026-07-15',
         ],
+        'doc-bookmarks' => [
+            'title'       => 'Bookmarked docs',
+            'width'       => 6,
+            'description' => 'Documentation pages you have bookmarked.',
+            'added'       => '2026-07-25',
+        ],
     ];
 }
 

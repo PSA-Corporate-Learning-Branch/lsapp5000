@@ -4,6 +4,7 @@ $page_title = 'Person Profile';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/vacation_service.php';
+require_once __DIR__ . '/includes/documentation_bookmark_service.php';
 
 // Require authentication to view person details
 requireAuth();
@@ -686,6 +687,39 @@ if (!empty($person['role'])) {
                         </div>
                         <?php endif; ?>
                     </div>
+
+                    <?php if ($viewingOwnProfile) :
+                        $myBookmarks = listDocumentationBookmarks($db, $person['idir']);
+                        ?>
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>Bookmarked docs
+                        </div>
+                        <?php if (empty($myBookmarks)) : ?>
+                            <div class="card-body text-body-secondary small">
+                                No bookmarks yet. Open a <a href="<?= APP_BASE_PATH ?>/documentation/">documentation</a>
+                                page and choose <strong>Bookmark</strong> to pin it here.
+                            </div>
+                        <?php else : ?>
+                            <ul class="list-group list-group-flush">
+                                <?php foreach ($myBookmarks as $bm) : ?>
+                                    <li class="list-group-item">
+                                        <?php if ($bm['exists']) : ?>
+                                            <a href="<?= APP_BASE_PATH ?>/documentation/github-doc.php?path=<?= urlencode($bm['doc_path']) ?>">
+                                                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($bm['title']) ?>
+                                            </a>
+                                        <?php else : ?>
+                                            <span class="text-body-secondary">
+                                                <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($bm['title']) ?>
+                                                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">unavailable</span>
+                                            </span>
+                                        <?php endif; ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Tables Column -->
