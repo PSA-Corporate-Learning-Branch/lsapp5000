@@ -392,6 +392,49 @@ function peoplePickerField(PDO $db, array $opts): string
 }
 
 /**
+ * Searchable documentation-page picker, mirroring peoplePickerField(): a native
+ * <select> of all mirrored docs (the no-JS fallback) wrapped in a <doc-picker>
+ * element that assets/js/doc-picker.js upgrades into a filterable combobox.
+ * Submits the chosen github_docs.path as the field named by $opts['name'].
+ *
+ * @param array{name?:string,label?:string,placeholder?:string,submit_label?:string,exclude?:list<string>} $opts
+ */
+function docPickerField(PDO $db, array $opts): string
+{
+    $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
+    $name = (string)($opts['name'] ?? 'doc_path');
+    $label = (string)($opts['label'] ?? 'Documentation page');
+    $placeholder = (string)($opts['placeholder'] ?? 'Search documentation…');
+    $submitLabel = (string)($opts['submit_label'] ?? 'Add');
+    $exclude = array_map('strval', (array)($opts['exclude'] ?? []));
+    $excludeSet = array_flip($exclude);
+    $selectId = 'doc-picker-' . substr(md5($name . '|' . implode(',', $exclude)), 0, 8);
+
+    $rows = $db->query('SELECT path, title FROM github_docs ORDER BY title COLLATE NOCASE')
+        ->fetchAll(PDO::FETCH_ASSOC);
+
+    $html = '<doc-picker class="doc-picker d-block" data-placeholder="' . $e($placeholder) . '">';
+    $html .= '<label class="form-label visually-hidden" for="' . $selectId . '">' . $e($label) . '</label>';
+    $html .= '<div class="input-group input-group-sm">';
+    $html .= '<select name="' . $e($name) . '" id="' . $selectId . '" class="form-select" aria-label="' . $e($label) . '" required>';
+    $html .= '<option value="">Choose a documentation page…</option>';
+    foreach ($rows as $row) {
+        $path = (string)$row['path'];
+        if (isset($excludeSet[$path])) {
+            continue;
+        }
+        // Include the path (docs/ stripped) so the combobox filters on filename too.
+        $rel = preg_replace('#^docs/#', '', $path) ?? $path;
+        $optLabel = (string)$row['title'] . ' — ' . $rel;
+        $html .= '<option value="' . $e($path) . '">' . $e($optLabel) . '</option>';
+    }
+    $html .= '</select>';
+    $html .= '<button type="submit" class="btn btn-outline-success">' . $e($submitLabel) . '</button>';
+    $html .= '</div></doc-picker>';
+    return $html;
+}
+
+/**
  * Render a multi-person picker: a set of embedded people-picker rows plus an
  * "add another" control, for assigning several staff to one thing (e.g. a class's
  * facilitators). Each row submits `{name}[]` carrying a people.id; resolve the

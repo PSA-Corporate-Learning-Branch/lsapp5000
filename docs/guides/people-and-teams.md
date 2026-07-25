@@ -205,6 +205,10 @@ Functions are grouped by category in the sidebar. Each function can have multipl
 - **Remove assignments** by clicking the remove button next to a person's name
 - **Create, edit, and delete** function definitions (admin only)
 
+### Related Documentation
+
+A function can point at one or more documentation pages, so anyone viewing it can find the docs that govern its work. Each selected function shows a **Related Documentation** list; admins link pages with a searchable picker (type to filter the docs mirror, then Add) and unlink them with the ✕. Linking is admin-only, and if a linked page is later renamed the link follows it.
+
 ### Functions and Email Routing
 
 Functions are used for role-based email notifications. When an event triggers an email (such as a new partner request), the system can route the notification to everyone assigned to a specific function rather than to named individuals. This means email routing updates automatically when function assignments change. See [Auto Email System](auto-email-system.md) for more on how email templates use function groups.
