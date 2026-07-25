@@ -125,6 +125,9 @@ $html = $parsedown->text($content);
 $html = str_replace('<table>', '<table class="table table-sm table-bordered">', $html);
 $html = str_replace('<img ', '<img class="img-fluid rounded" ', $html);
 
+// Screenshots → thumbnail cards with a native <dialog> lightbox
+$html = wrapDocScreenshots($html);
+
 // Convert mermaid code blocks to mermaid divs for client-side rendering
 $html = preg_replace(
     '#<pre><code class="language-mermaid">(.*?)</code></pre>#s',
@@ -160,6 +163,123 @@ include __DIR__ . '/../includes/header.php';
 .markdown-body .table { margin-bottom: 1rem; }
 .markdown-body .table th { background: var(--bs-tertiary-bg); }
 .markdown-body img { max-width: 100%; margin: 0.5rem 0; }
+
+/* Screenshot thumbnail cards — floated so text wraps alongside them */
+.markdown-body .doc-shot {
+    float: right;
+    width: 240px;
+    margin: 0.35rem 0 0.9rem 1.5rem;
+    text-align: center;
+}
+/* A new section should start clear of a floated screenshot, never wedged beside it */
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 { clear: right; }
+/* On narrow screens the float would strangle the text column — center it as a block instead */
+@media (max-width: 640px) {
+    .markdown-body .doc-shot { float: none; width: auto; max-width: 240px; margin: 1.25rem auto; }
+}
+.doc-shot__thumb {
+    display: block;
+    position: relative;
+    padding: 0.5rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.doc-shot__thumb:hover,
+.doc-shot__thumb:focus-visible {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+    outline: none;
+}
+.markdown-body .doc-shot__img {
+    display: block;
+    width: 100%;
+    max-width: 220px;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 0.375rem;
+}
+.doc-shot__zoom {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.375rem;
+    font-size: 0.85rem;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.doc-shot__thumb:hover .doc-shot__zoom,
+.doc-shot__thumb:focus-visible .doc-shot__zoom {
+    opacity: 0.95;
+}
+.doc-shot__caption {
+    margin-top: 0.5rem;
+    font-size: 0.825rem;
+    font-style: italic;
+    color: var(--bs-secondary-color);
+}
+
+/* Native <dialog> lightbox — no Bootstrap modal involved */
+.doc-lightbox {
+    max-width: min(92vw, 1200px);
+    max-height: 90vh;
+    padding: 0;
+    border: none;
+    border-radius: 0.5rem;
+    background: transparent;
+    overflow: visible;
+}
+.doc-lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.72);
+}
+.doc-lightbox__bar {
+    position: absolute;
+    top: -0.85rem;
+    right: -0.85rem;
+    margin: 0;
+    z-index: 1;
+}
+.doc-lightbox__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    font-size: 1.4rem;
+    line-height: 1;
+    color: var(--bs-body-color);
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 50%;
+    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+.doc-lightbox__close:hover,
+.doc-lightbox__close:focus-visible { color: var(--bs-primary); }
+.doc-lightbox__img {
+    display: block;
+    max-width: min(92vw, 1200px);
+    max-height: 90vh;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0.5rem;
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
+}
 </style>
 
 <div class="container py-4">
@@ -238,6 +358,30 @@ include __DIR__ . '/../includes/header.php';
 <script src="<?= $base ?>/assets/vendor/mermaid/mermaid.min.js"></script>
 <script>
 mermaid.initialize({ startOnLoad: true, theme: document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'default' });
+</script>
+<?php endif; ?>
+<?php if (str_contains($html, 'doc-shot__thumb')) : ?>
+<script>
+// Screenshot lightbox. JavaScript is needed only to OPEN a native <dialog> as a
+// modal — showModal() has no HTML-only trigger. This is progressive enhancement:
+// each thumbnail is a plain link to the full-size image, so with JS disabled (or
+// on a browser without <dialog>) clicking still shows the screenshot.
+document.querySelectorAll('.doc-shot__thumb').forEach(function (link) {
+    var dlg = link.closest('.doc-shot').querySelector('dialog');
+    if (!dlg || typeof dlg.showModal !== 'function') {
+        return; // no <dialog> support → the href fallback handles it
+    }
+    link.addEventListener('click', function (event) {
+        event.preventDefault();
+        dlg.showModal();
+    });
+    // Click on the backdrop (outside the image) closes the dialog.
+    dlg.addEventListener('click', function (event) {
+        if (event.target === dlg) {
+            dlg.close();
+        }
+    });
+});
 </script>
 <?php endif; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
