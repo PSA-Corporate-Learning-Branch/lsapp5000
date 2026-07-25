@@ -29,6 +29,7 @@ class DocumentationImportServiceTest extends TestCase
         if (is_file($service)) {
             require_once $service;
         }
+        require_once __DIR__ . '/../../includes/documentation_export_service.php';
 
         $this->workRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR
             . 'lsapp-doc-import-' . bin2hex(random_bytes(8));
@@ -393,6 +394,190 @@ class DocumentationImportServiceTest extends TestCase
         $usage = checkDocumentationRateLimit($this->db, 'IDIR\\TEST001');
         $this->assertSame(2, $usage['used']);
         $this->assertDirectoryDoesNotExist($this->workRoot . DIRECTORY_SEPARATOR . $import['id']);
+    }
+
+    public function testCreateImportCapturesRoundTripMarker(): void
+    {
+        $docx = $this->makeMarkedDocx('docs/guides/exporting.md');
+        $runner = function (array $command, int $timeout): array {
+            file_put_contents($this->commandOption($command, '--output='), "# Exporting Guide\n\nBody.\n");
+            return ['code' => 0, 'stdout' => '', 'stderr' => '', 'timed_out' => false];
+        };
+
+        $result = createDocumentationImport(
+            $this->uploadFor($docx, 'Exporting Guide.docx'),
+            'IDIR\\TEST001',
+            $this->workRoot,
+            'E:/LSAppTools/pandoc/pandoc.exe',
+            $runner
+        );
+
+        $this->assertTrue($result['ok'], $result['message'] ?? '');
+        $this->assertSame('docs/guides/exporting.md', $result['source_path']);
+
+        $loaded = loadDocumentationImport($result['id'], 'IDIR\\TEST001', $this->workRoot);
+        $this->assertSame('docs/guides/exporting.md', $loaded['source_path']);
+    }
+
+    public function testCreateImportWithoutMarkerHasNullSourcePath(): void
+    {
+        $docx = $this->makeDocx();
+        $runner = function (array $command, int $timeout): array {
+            file_put_contents($this->commandOption($command, '--output='), "# Guide\n\nBody.\n");
+            return ['code' => 0, 'stdout' => '', 'stderr' => '', 'timed_out' => false];
+        };
+
+        $result = createDocumentationImport(
+            $this->uploadFor($docx, 'Plain.docx'),
+            'IDIR\\TEST001',
+            $this->workRoot,
+            'E:/LSAppTools/pandoc/pandoc.exe',
+            $runner
+        );
+
+        $this->assertTrue($result['ok'], $result['message'] ?? '');
+        $this->assertNull($result['source_path']);
+    }
+
+    public function testCommitUpdatesExistingPageInPlaceWhenGivenAnUpdatePath(): void
+    {
+        $import = $this->makeCompletedImport("# Exporting Guide\n\nEdited in Word.\n", [], 'IDIR\\TEST001');
+        $this->installHook([
+            // Page existence GET → the live page and its sha.
+            ['status' => 200, 'body' => ['content' => base64_encode('# old'), 'sha' => 'OLDSHA']],
+            // Page PUT (update) → new sha.
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'NEWSHA', 'html_url' => ''],
+                'commit' => ['sha' => 'COMMIT1', 'html_url' => ''],
+            ]],
+        ]);
+
+        $result = commitDocumentationImport(
+            $this->db,
+            $import['id'],
+            '',
+            '',
+            'Exporting Guide',
+            ['idir' => 'IDIR\\TEST001', 'displayName' => 'Tester', 'role_level' => 1],
+            $this->workRoot,
+            'docs/guides/exporting.md'
+        );
+
+        $this->assertTrue($result['ok'], $result['message'] ?? '');
+        $this->assertSame('update', $result['mode']);
+        $this->assertSame('docs/guides/exporting.md', $result['path']);
+        $this->assertCount(2, $this->capturedRequests);
+
+        // The PUT carried the existing sha (update, not create) and an "update" message.
+        $put = $this->capturedRequests[1];
+        $this->assertSame('PUT', $put['method']);
+        $putBody = json_decode((string)$put['body'], true);
+        $this->assertSame('OLDSHA', $putBody['sha'] ?? null);
+        $this->assertStringContainsString(
+            'docs: update docs/guides/exporting.md',
+            (string)($putBody['message'] ?? '')
+        );
+
+        $row = $this->db->query(
+            "SELECT content, sha FROM github_docs WHERE path = 'docs/guides/exporting.md'"
+        )->fetch();
+        $this->assertNotFalse($row);
+        $this->assertStringContainsString('Edited in Word.', $row['content']);
+        $this->assertSame('NEWSHA', $row['sha']);
+    }
+
+    public function testCommitReportsMissingTargetWhenUpdatePageIsGone(): void
+    {
+        $import = $this->makeCompletedImport("# Guide\n", [], 'IDIR\\TEST001');
+        $this->installHook([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+        ]);
+
+        $result = commitDocumentationImport(
+            $this->db,
+            $import['id'],
+            '',
+            '',
+            'Guide',
+            ['idir' => 'IDIR\\TEST001', 'displayName' => 'Tester', 'role_level' => 1],
+            $this->workRoot,
+            'docs/guides/gone.md'
+        );
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('update_target_missing', $result['error']);
+    }
+
+    public function testUpdateSkipsMediaThatAlreadyExists(): void
+    {
+        $png = $this->minimalPng();
+        $import = $this->makeCompletedImport(
+            "# Exporting Guide\n\n![Process](media/media/image1.png)\n",
+            ['media/media/image1.png' => $png],
+            'IDIR\\TEST001'
+        );
+        $this->installHook([
+            // Media GET → already exists (same content-hash name) → skipped, not re-uploaded.
+            ['status' => 200, 'body' => ['content' => base64_encode($png), 'sha' => 'MEDIASHA']],
+            // Page GET → exists.
+            ['status' => 200, 'body' => ['content' => base64_encode('# old'), 'sha' => 'OLDSHA']],
+            // Page PUT → ok.
+            ['status' => 200, 'body' => [
+                'content' => ['sha' => 'NEWSHA', 'html_url' => ''],
+                'commit' => ['sha' => 'C', 'html_url' => ''],
+            ]],
+        ]);
+
+        $result = commitDocumentationImport(
+            $this->db,
+            $import['id'],
+            '',
+            '',
+            'Exporting Guide',
+            ['idir' => 'IDIR\\TEST001', 'displayName' => 'Tester', 'role_level' => 1],
+            $this->workRoot,
+            'docs/guides/exporting.md'
+        );
+
+        $this->assertTrue($result['ok'], $result['message'] ?? '');
+        $this->assertSame('update', $result['mode']);
+        $this->assertSame([], $result['media_paths']);
+        // media GET, page GET, page PUT — no media PUT.
+        $this->assertCount(3, $this->capturedRequests);
+        $this->assertSame('PUT', $this->capturedRequests[2]['method']);
+        $this->assertStringContainsString('/docs/guides/exporting.md', $this->capturedRequests[2]['url']);
+    }
+
+    private function makeMarkedDocx(string $docPath): string
+    {
+        $path = $this->workRoot . DIRECTORY_SEPARATOR . bin2hex(random_bytes(5)) . '.docx';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" '
+            . 'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" '
+            . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            . 'Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . '<w:body><w:p><w:r><w:t>Guide</w:t></w:r></w:p></w:body></w:document>'
+        );
+        $zip->close();
+        $this->assertTrue(documentationExportInjectPathMarker($path, $docPath));
+        return $path;
     }
 
     /**

@@ -26,6 +26,7 @@ It is useful when you want to:
 | Edit a page | Admin (`role_level >= 1`) **and** documentation writes enabled in settings |
 | Import a Word document | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
 | Export a page to Word | Any authenticated user, with a healthy Pandoc binary |
+| Update a page from Word | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
 
 ## Main Features
 
@@ -139,6 +140,15 @@ The preview is private to the admin who created it and expires after two hours.
 Successful imports and failed conversions clean up their working files. Abandoned
 previews are pruned during later imports.
 
+**Round-trip updates.** There are two ways in: from the page itself, **⋮ More →
+Update from Word** (pre-targets that page), or by uploading a file you exported
+through the normal **Import Word** — if the `.docx` carries the invisible
+`LSAppDocPath` marker, the review screen offers to **update that page in place**.
+Either way, updating writes to the existing path, so the page keeps its owner,
+bookmarks, and function links, and the owner is notified just as with an in-app
+edit. Images that already exist (same content) are skipped; changed images are
+added. You can always choose *Create a new page instead*.
+
 Important limits and behaviour:
 
 - Legacy `.doc` files are not accepted; save them as `.docx` first.
@@ -173,10 +183,11 @@ reusing the image proxy's cache. If an image can't be fetched it is left as a
 link rather than failing the whole export.
 
 The export carries an invisible `LSAppDocPath` property recording which page it
-came from. This is the anchor for **round-trip editing** — editing in Word and
-re-uploading to update the *same* page (rather than creating a copy) is the next
-increment on the import side. When Pandoc isn't configured, the action reports a
-clear "Word export is unavailable" message instead of a raw error.
+came from. This is the anchor for **round-trip editing**: when you re-upload the
+file through Word import, the review screen offers to **update that same page in
+place** rather than creating a copy (see the import section above). When Pandoc
+isn't configured, the action reports a clear "Word export is unavailable" message
+instead of a raw error.
 
 ### Moving or Renaming Pages (Admins)
 

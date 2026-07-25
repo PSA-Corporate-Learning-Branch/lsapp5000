@@ -18,10 +18,13 @@ history and closed PRs.
   hub page as a `.docx` from the page's **⋮ More → Export to Word** menu.
   Pandoc converts the stored Markdown (reusing the Word-import binary and
   shell-free runner) and embeds the page's images. An invisible marker records
-  which page the file came from, setting up round-trip editing — edit in Word,
-  re-upload to update the same page (the import side lands next). Requires the
-  same `PANDOC_BINARY_PATH` as Word import; degrades to a clear message when
-  Pandoc isn't configured.
+  which page the file came from, completing round-trip editing: edit in Word,
+  then either use **⋮ More → Update from Word** on the page or re-upload through
+  Import Word to **update the same page in place** — the review screen offers
+  Update vs. Create, and because the path is unchanged the page keeps its owner,
+  bookmarks, and function links (the owner is notified as with any edit).
+  Requires the same `PANDOC_BINARY_PATH` as Word import; degrades to a clear
+  message when Pandoc isn't configured.
 - **Enrolment sync heartbeat.** (#318) The ELM enrolment sync now emails the
   Telemetry Monitoring function group on every run — classes parsed/updated
   plus the ELM export file's own timestamp (a stale export is a warning even

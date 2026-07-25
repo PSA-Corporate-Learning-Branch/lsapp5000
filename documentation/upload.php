@@ -44,6 +44,17 @@ $formNewFolder = '';
 $formFilename = '';
 $formTitle = '';
 
+// Explicit round-trip target from the per-page "Update from Word" entry. It rides
+// through the convert POST via a hidden field. Validated to a real page or ignored.
+$updateTarget = trim((string)($_GET['update'] ?? $_POST['update_target'] ?? ''));
+if ($updateTarget !== '') {
+    $targetCheck = $db->prepare('SELECT 1 FROM github_docs WHERE path = ?');
+    $targetCheck->execute([$updateTarget]);
+    if ($targetCheck->fetchColumn() === false) {
+        $updateTarget = '';
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = (string)($_POST['action'] ?? '');
@@ -72,24 +83,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $formTitle = trim((string)($_POST['title'] ?? ''));
         $folder = $formFolder === '__new__' ? $formNewFolder : $formFolder;
 
+        // Round-trip: update the target page in place when the user chose to.
+        // $updateTarget is the validated page carried through by the hidden field.
+        $updatePath = ((string)($_POST['mode'] ?? 'create') === 'update' && $updateTarget !== '')
+            ? $updateTarget
+            : null;
+
         $committed = commitDocumentationImport(
             $db,
             $importId,
             $folder,
             $formFilename,
             $formTitle,
-            $user
+            $user,
+            null,
+            $updatePath
         );
         if ($committed['ok']) {
+            $wasUpdate = ($committed['mode'] ?? '') === 'update';
             redirectWithFlash(
                 $base . '/documentation/github-doc.php?path=' . urlencode($committed['path']),
-                'Word document imported.',
+                $wasUpdate ? 'Page updated from Word.' : 'Word document imported.',
                 'success'
             );
         }
 
         $formError = match ($committed['error'] ?? '') {
             'already_exists' => 'A page already exists at that path.',
+            'update_target_missing' => (string)($committed['message']
+                ?? 'The page this document updates no longer exists.'),
             'media_collision' => (string)($committed['message'] ?? 'An extracted image already exists.'),
             'rate_limited' => (string)($committed['message'] ?? 'Hourly write limit reached.'),
             'partial_import' => (string)($committed['message'] ?? 'The import only partially completed.'),
@@ -103,6 +125,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } else {
         $formError = 'Invalid import action.';
+    }
+}
+
+// Offer to update a page in place rather than only creating a copy. An explicit
+// per-page target ("Update from Word") wins; otherwise fall back to the marker
+// carried by a file exported from a page. $updateTarget is already validated.
+$roundTripPath = null;
+if ($updateTarget !== '') {
+    $roundTripPath = $updateTarget;
+} elseif (is_array($import) && !empty($import['source_path'])) {
+    $candidate = (string)$import['source_path'];
+    $exists = $db->prepare('SELECT 1 FROM github_docs WHERE path = ?');
+    $exists->execute([$candidate]);
+    if ($exists->fetchColumn() !== false) {
+        $roundTripPath = $candidate;
     }
 }
 
@@ -155,16 +192,35 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 <?php endif; ?>
 
+                <?php if ($updateTarget !== '') : ?>
+                    <div class="alert alert-info py-2" role="status">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+                        Updating <code><?= htmlspecialchars($updateTarget) ?></code>. Upload the edited
+                        Word file and you'll review the changes before they replace the page.
+                    </div>
+                <?php endif; ?>
+
                 <p class="text-body-secondary">
                     Upload a modern Word <code>.docx</code> file. It will be converted to
                     Markdown with embedded images extracted for review before anything is
                     committed to GitHub.
                 </p>
 
+                <?php if ($updateTarget === '') : ?>
+                    <p class="text-body-secondary">
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                        Uploading a Word file you exported from a page? After converting you'll be
+                        able to <strong>update that page in place</strong> instead of creating a copy.
+                    </p>
+                <?php endif; ?>
+
                 <form method="post" enctype="multipart/form-data"
                       action="<?= $base ?>/documentation/upload.php?dir=<?= urlencode($requestedDir) ?>">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="convert">
+                    <?php if ($updateTarget !== '') : ?>
+                        <input type="hidden" name="update_target" value="<?= htmlspecialchars($updateTarget) ?>">
+                    <?php endif; ?>
                     <div class="mb-3">
                         <label for="docx_file" class="form-label">Word document</label>
                         <input type="file" class="form-control" id="docx_file" name="docx_file"
@@ -208,12 +264,42 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <div class="col-lg-4">
                 <div class="card">
-                    <div class="card-header"><h2 class="h6 mb-0">Create documentation page</h2></div>
+                    <div class="card-header"><h2 class="h6 mb-0">
+                        <?= $roundTripPath !== null ? 'Save documentation page' : 'Create documentation page' ?>
+                    </h2></div>
                     <div class="card-body">
                         <form method="post" action="<?= $base ?>/documentation/upload.php">
                             <?= csrfField() ?>
                             <input type="hidden" name="action" value="commit">
                             <input type="hidden" name="import_id" value="<?= htmlspecialchars((string)$import['id']) ?>">
+
+                            <?php if ($roundTripPath !== null) : ?>
+                                <fieldset class="mb-3">
+                                    <legend class="form-label h6">This came from a hub page</legend>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="mode"
+                                               id="mode_update" value="update" checked>
+                                        <label class="form-check-label" for="mode_update">
+                                            Update <code class="text-break"><?= htmlspecialchars($roundTripPath) ?></code> in place
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="mode"
+                                               id="mode_create" value="create">
+                                        <label class="form-check-label" for="mode_create">
+                                            Create a new page instead
+                                        </label>
+                                    </div>
+                                    <input type="hidden" name="update_target"
+                                           value="<?= htmlspecialchars($roundTripPath) ?>">
+                                    <p class="form-text mb-0">
+                                        Updating keeps the page's owner, bookmarks, and function links. The
+                                        folder and filename below are only used when creating a new page.
+                                    </p>
+                                </fieldset>
+                            <?php else : ?>
+                                <input type="hidden" name="mode" value="create">
+                            <?php endif; ?>
 
                             <div class="mb-3">
                                 <label for="folder" class="form-label">Folder</label>
@@ -251,7 +337,7 @@ include __DIR__ . '/../includes/header.php';
                             </div>
 
                             <button type="submit" class="btn btn-primary w-100">
-                                Commit page and images
+                                <?= $roundTripPath !== null ? 'Save page and images' : 'Commit page and images' ?>
                             </button>
                         </form>
                     </div>

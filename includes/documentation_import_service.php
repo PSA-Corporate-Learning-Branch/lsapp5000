@@ -308,6 +308,17 @@ function createDocumentationImport(
         documentationImportRemoveTree($directory);
         return $converted;
     }
+
+    // Round-trip anchor: if this .docx was exported from a hub page it carries
+    // an LSAppDocPath marker naming its source page. Read it before the source
+    // is unlinked so a re-upload can offer to update that page in place.
+    $sourcePath = null;
+    require_once __DIR__ . '/documentation_export_service.php';
+    $marker = documentationExportReadPathMarker($source);
+    if (is_string($marker) && $marker !== '') {
+        $sourcePath = $marker;
+    }
+
     if (is_file($source) && !@unlink($source)) {
         documentationImportRemoveTree($directory);
         return [
@@ -326,6 +337,7 @@ function createDocumentationImport(
         'source_name' => $sourceName,
         'created_at' => time(),
         'title' => $title,
+        'source_path' => $sourcePath,
         'media' => array_map(
             static fn (array $item): array => [
                 'relative_path' => $item['relative_path'],
@@ -350,6 +362,7 @@ function createDocumentationImport(
         'id' => $id,
         'title' => $title,
         'source_name' => $sourceName,
+        'source_path' => $sourcePath,
         'markdown' => $converted['markdown'],
         'media' => $converted['media'],
     ];
@@ -585,6 +598,9 @@ function loadDocumentationImport(string $id, string $owner, ?string $rootOverrid
         $media[] = array_merge($item, ['absolute_path' => $absolute]);
     }
 
+    $sourcePath = $metadata['source_path'] ?? null;
+    $sourcePath = (is_string($sourcePath) && $sourcePath !== '') ? $sourcePath : null;
+
     return [
         'ok' => true,
         'id' => $id,
@@ -592,6 +608,7 @@ function loadDocumentationImport(string $id, string $owner, ?string $rootOverrid
         'source_name' => (string)($metadata['source_name'] ?? 'document.docx'),
         'created_at' => (int)$metadata['created_at'],
         'title' => (string)($metadata['title'] ?? ''),
+        'source_path' => $sourcePath,
         'markdown' => $markdown,
         'media' => $media,
     ];
@@ -742,6 +759,12 @@ function documentationImportPreviewMarkdown(
 /**
  * Commit a converted import to GitHub after the owner has reviewed it.
  *
+ * When $updatePath is given (round-trip re-upload of an exported page) the
+ * import updates that existing page in place — writing with its current sha,
+ * skipping media that already exists, and notifying the page owner — instead
+ * of creating a new page. The path is unchanged, so ownership, bookmarks, and
+ * function links all persist.
+ *
  * @param array<string,mixed> $user
  * @return array<string,mixed>
  */
@@ -752,7 +775,8 @@ function commitDocumentationImport(
     string $filename,
     string $title,
     array $user,
-    ?string $rootOverride = null
+    ?string $rootOverride = null,
+    ?string $updatePath = null
 ): array {
     $owner = trim((string)($user['idir'] ?? ''));
     $import = loadDocumentationImport($id, $owner, $rootOverride);
@@ -760,15 +784,27 @@ function commitDocumentationImport(
         return $import;
     }
 
-    $folder = trim($folder, '/');
-    $filename = trim(basename($filename));
-    if ($filename !== '' && !str_ends_with(strtolower($filename), '.md')) {
-        $filename .= '.md';
+    // Update mode: the round-trip marker (or an explicit choice) pins the target
+    // page, so its own folder/filename win over the create-form fields.
+    $isUpdate = is_string($updatePath) && trim($updatePath) !== '';
+    if ($isUpdate) {
+        $path = trim((string)$updatePath, '/');
+        $folder = trim(dirname($path), '/');
+        if ($folder === '.') {
+            $folder = '';
+        }
+        $filename = basename($path);
+    } else {
+        $folder = trim($folder, '/');
+        $filename = trim(basename($filename));
+        if ($filename !== '' && !str_ends_with(strtolower($filename), '.md')) {
+            $filename .= '.md';
+        }
+        if ($filename === '') {
+            $filename = slugifyDocumentationFilename($title !== '' ? $title : $import['title']);
+        }
+        $path = $folder . '/' . $filename;
     }
-    if ($filename === '') {
-        $filename = slugifyDocumentationFilename($title !== '' ? $title : $import['title']);
-    }
-    $path = $folder . '/' . $filename;
 
     $preflight = preflightDocumentationWrite($db, $path, $user);
     if (!$preflight['ok']) {
@@ -798,6 +834,7 @@ function commitDocumentationImport(
     }
 
     $repo = getDocumentationWriteRepo();
+    $mediaToUpload = [];
     foreach ($rewritten['files'] as $mediaFile) {
         $existing = githubGetFileFresh(
             DOC_WRITE_REPO_OWNER,
@@ -806,28 +843,49 @@ function commitDocumentationImport(
             DOC_WRITE_BRANCH
         );
         if ($existing['ok']) {
-            return [
-                'ok' => false,
-                'error' => 'media_collision',
-                'message' => 'An image already exists at ' . $mediaFile['repo_path'] . '.',
-            ];
+            if (!$isUpdate) {
+                return [
+                    'ok' => false,
+                    'error' => 'media_collision',
+                    'message' => 'An image already exists at ' . $mediaFile['repo_path'] . '.',
+                ];
+            }
+            // Update: media filenames are content-hashed, so an existing name is
+            // already the same bytes — skip the re-upload.
+            continue;
         }
         if (($existing['error'] ?? '') !== 'not_found') {
             return $existing;
         }
+        $mediaToUpload[] = $mediaFile;
     }
 
     $existingPage = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $path, DOC_WRITE_BRANCH);
-    if ($existingPage['ok']) {
-        return ['ok' => false, 'error' => 'already_exists', 'message' => 'A page already exists at that path.'];
-    }
-    if (($existingPage['error'] ?? '') !== 'not_found') {
-        return $existingPage;
+    $expectedSha = null;
+    if ($isUpdate) {
+        if (!$existingPage['ok']) {
+            if (($existingPage['error'] ?? '') === 'not_found') {
+                return [
+                    'ok' => false,
+                    'error' => 'update_target_missing',
+                    'message' => 'The page this document came from no longer exists: ' . $path,
+                ];
+            }
+            return $existingPage;
+        }
+        $expectedSha = (string)$existingPage['data']['sha'];
+    } else {
+        if ($existingPage['ok']) {
+            return ['ok' => false, 'error' => 'already_exists', 'message' => 'A page already exists at that path.'];
+        }
+        if (($existingPage['error'] ?? '') !== 'not_found') {
+            return $existingPage;
+        }
     }
 
     $author = githubResolveCommitAuthor($db, $owner);
     $committedMedia = [];
-    foreach ($rewritten['files'] as $mediaFile) {
+    foreach ($mediaToUpload as $mediaFile) {
         $bytes = file_get_contents($mediaFile['source_path']);
         if ($bytes === false) {
             return [
@@ -862,14 +920,14 @@ function commitDocumentationImport(
     }
 
     $markdown = applyDocumentationImportTitle((string)$rewritten['markdown'], $title);
-    $message = composeDocumentationCommitMessage('create', $path, $user);
+    $message = composeDocumentationCommitMessage($isUpdate ? 'update' : 'create', $path, $user);
     $created = githubWriteFile(
         DOC_WRITE_REPO_OWNER,
         $repo,
         $path,
         $markdown,
         $message,
-        null,
+        $expectedSha,
         DOC_WRITE_BRANCH,
         $author
     );
@@ -877,7 +935,9 @@ function commitDocumentationImport(
         return [
             'ok' => false,
             'error' => 'partial_import',
-            'message' => 'Images were committed, but the Markdown page could not be created.',
+            'message' => $isUpdate
+                ? 'Images were committed, but the page could not be updated.'
+                : 'Images were committed, but the Markdown page could not be created.',
             'cause' => $created,
             'committed_media' => $committedMedia,
         ];
@@ -885,11 +945,19 @@ function commitDocumentationImport(
 
     refreshDocumentationRow($db, $path, $markdown, (string)$created['data']['sha']);
     incrementDocumentationRateLimit($db, $owner);
+
+    // An update is an edit of an owned page — notify the owner as the editor
+    // save path does (no-op when unowned or self-edit).
+    if ($isUpdate) {
+        notifyDocumentationOwnerOfUpdate($db, $path, $owner);
+    }
+
     documentationImportRemoveTree((string)$import['directory']);
 
     return [
         'ok' => true,
         'path' => $path,
+        'mode' => $isUpdate ? 'update' : 'create',
         'sha' => (string)$created['data']['sha'],
         'commit_sha' => (string)$created['data']['commit_sha'],
         'media_paths' => $committedMedia,
