@@ -84,7 +84,7 @@ Writes are capped per user, per hour (default 30). If you hit the ceiling you'll
 
 ### Page Change History
 
-Every change to a documentation page (whether from the in-app editor or the hourly sync from GitHub) writes a row to the audit log.
+Every change to a documentation page (whether from the in-app editor or the scheduled GitHub sync (every 6 hours)) writes a row to the audit log.
 
 **To see the history of a page:**
 
@@ -198,5 +198,5 @@ GitHub returned a 422 with a specific reason in the message. Common causes:
 ## Related
 
 - [Scheduled Tasks](../reference/scheduled-tasks.md)
-- [Analytics and Reports](analytics-and-reports.md)
+- [Dashboard](dashboard.md)
 - [Documentation Index](../README.md)

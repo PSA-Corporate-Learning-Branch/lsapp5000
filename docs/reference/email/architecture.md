@@ -40,7 +40,7 @@ For each template:
 
 | Type | Resolution |
 |------|-----------|
-| `function` | All active people assigned to the function specified by `recipient_function_id` |
+| `function` | Every `functions_people` member of `recipient_function_id` with a non-empty email (no active/status filter, unlike the superusers path) |
 | `superusers` | All active people with `role_level >= 2` who have an email address |
 | `submitter` | Single address from `$context['submitter_email']` |
 | `dynamic` | Array of addresses passed as the `$dynamicRecipients` argument |
@@ -74,7 +74,7 @@ When `getEmailRedirectList()` returns a non-empty list (from `app_settings.email
 ## Related
 
 - [CHES Client](ches-client.md) — OAuth2 client details and configuration
-- [Template Catalog](template-catalog.md) — all 31 templates with events and placeholders
+- [Template Catalog](template-catalog.md) — the notification templates (45 seeded) with events and placeholders
 - [Daily Digest Internals](daily-digest-internals.md) — routing logic and processor behavior
 - [Schema](schema.md) — all email-related database tables
 - [Adding Events](adding-events.md) — how to create new email events

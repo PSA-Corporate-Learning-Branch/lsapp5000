@@ -24,7 +24,7 @@ In order to host a video on Kepler, you'll need a few things. This is more work 
 
 1. Upload your video and caption files to an appropriate folder depending on your use-case.
 2. View the file(s) directly in your browser so you know you've got the right link(s).
-3. Use the embed code tool in the LSApp documentation hub to generate your embed code.
+3. Copy the embed code (iframe) from the video provider and paste it into your page. There is no in-app embed-code generator.
 4. Paste the embed code into an HTML page (hosted on Kepler/NIK or elsewhere).
 
 ## Embed Code Format

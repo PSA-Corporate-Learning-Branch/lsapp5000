@@ -4,7 +4,7 @@ Database tables supporting the email notification system. All tables live in the
 
 ## `email_templates`
 
-Editable notification templates, 31 seeded by `database/schema.sql`.
+Editable notification templates, 45 seeded by `database/schema.sql` (the canonical source — this count has drifted before, so trust the seed block).
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -55,21 +55,19 @@ Async email delivery queue, processed by `tools/process_email_queue.php`.
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | INTEGER PK | Auto-increment |
-| `to_addresses` | TEXT | JSON array of recipient email addresses |
+| `recipient_email` | TEXT | One row per recipient |
+| `recipient_name` | TEXT | Display name |
 | `subject` | TEXT | Rendered subject |
-| `body_html` | TEXT | Rendered HTML body |
 | `body_text` | TEXT | Rendered plain text body |
-| `from_email` | TEXT | Sender address |
-| `template_slug` | TEXT | Template slug for tracking |
-| `event_trigger` | TEXT | Originating event |
-| `context_json` | TEXT | Placeholder context |
+| `body_html` | TEXT | Rendered HTML body |
 | `status` | TEXT | `pending`, `sent`, `failed` |
-| `attempts` | INTEGER | Number of send attempts (max 3) |
-| `error_message` | TEXT | Last error |
+| `attempts` | INTEGER | Number of send attempts |
+| `max_attempts` | INTEGER | Retry ceiling |
+| `last_error` | TEXT | Last error |
 | `ches_tx_id` | TEXT | CHES transaction ID |
-| `sent_by` | TEXT | Triggering user's IDIR |
+| `context_json` | TEXT | Placeholder context |
 | `created_at` | TEXT | Queue timestamp |
-| `processed_at` | TEXT | Last processing timestamp |
+| `sent_at` | TEXT | When the send succeeded |
 
 ## `notification_digest_items`
 

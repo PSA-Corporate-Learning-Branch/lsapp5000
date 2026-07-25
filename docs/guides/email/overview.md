@@ -11,10 +11,10 @@ Both systems deliver email through the BC Government's Common Hosted Email Servi
 1. An event occurs (e.g., a new partner request)
 2. The code calls `triggerEmailEvent()` with the event name and context data
 3. The system finds all active templates for that event
-4. For each template, it resolves recipients, renders the subject and body with placeholder values, and sends via CHES
-5. The result (sent, failed, or skipped) is logged to `email_log`
+4. For each template, it resolves recipients and renders the subject and body with placeholder values
+5. Each recipient is queued into `email_queue` (logged `queued`) or staged into the daily digest (logged `deferred`); the queue sends asynchronously
 
-Emails never block the action that triggered them. If CHES is down or not configured, the email is logged as "skipped" and the original action completes normally.
+Emails never block the action that triggered them. Because sending is asynchronous, CHES being down at trigger time cannot skip a message — queued mail waits as `pending` and retries. `skipped` is logged only when no recipients resolve.
 
 ## The Settings Panel
 

@@ -1,6 +1,6 @@
-# Curriculum Manager
+# Catalog Manager
 
-The Curriculum Manager is an admin-only, read-only dashboard for finding catalog gaps and operational work. Open **Courses > Curriculum Manager**.
+The Catalog Manager is an admin-only, read-only dashboard for finding catalog gaps and operational work. Open **Courses > Catalog Manager**.
 
 ## Overview
 

@@ -12,7 +12,7 @@ Use this guide to find LSApp features, understand access levels, and open the ri
 - email notifications, daily digests, and newsletters.
 - surveys, saved queries, search, and analytics.
 - content inventory, documentation, and page feedback.
-- settings, scheduled tasks, backups, audit logs, and API access.
+- settings, scheduled tasks, backups, audit logs, and integration credentials (demographic API, GitHub, CHES).
 
 ## Access Levels
 
@@ -37,13 +37,13 @@ See [Classes](classes.md), [Calendar and iCalendar Subscriptions](calendar.md), 
 ### Courses
 
 - **Catalog**: browse, filter, export, view, and edit courses
-- **Curriculum Manager**: review catalog gaps and operational workload; admin-only
+- **Catalog Manager**: review catalog gaps and operational workload; admin-only
 - **Surveys**: configure CHEFS forms, sync responses, and view reports
 - **Course Team Roles**: review role assignments and coverage
 - **Change Requests**: create and process governed course changes
 - **Change Request Guidance**: review current workflow instructions
 
-See [Courses](courses.md), [Curriculum Manager](curriculum-manager.md), [Surveys](surveys.md), [Course Team Roles](course-team-roles.md), and [Change Requests](change-requests.md).
+See [Courses](courses.md), [Catalog Manager](curriculum-manager.md), [Surveys](surveys.md), [Course Team Roles](course-team-roles.md), and [Change Requests](change-requests.md).
 
 ### Colleagues
 
@@ -62,11 +62,10 @@ See [People and Teams](people-and-teams.md), [Partners](partners.md), and [Devel
 - **Emailer**: manage newsletters and campaigns
 - **Page Feedback**: triage pinned feedback and GitHub-synced issues
 - **Resource Reviews**: assess learning resources against BCPS principles
-- **Taxonomy**: manage topics, audiences, delivery methods, and platforms
-- **Completion Models**: manage how courses are completed and repository templates
+- **Taxonomy**: manage topics, audiences, delivery methods, platforms, learning outcomes, completion models, hosting platforms, course technologies, link types, and relationship types
 - **Venues**: maintain class locations
 
-See [Documentation Hub](documentation-hub.md), [Content Inventory](content-inventory.md), [Newsletter Emailer](newsletter-emailer.md), [Page Feedback](page-feedback.md), [Resource Reviews](resource-reviews.md), and [Completion Models](completion-models.md).
+See [Documentation Hub](documentation-hub.md), [Content Inventory](content-inventory.md), [Newsletter Emailer](newsletter-emailer.md), [Page Feedback](page-feedback.md), [Resource Reviews](resource-reviews.md), and [Completion Models](completion-models.md) (a Taxonomy tab).
 
 ### Admin
 
@@ -84,7 +83,7 @@ Global search covers courses, people, and classes. See [Global Search](admin/sea
 |------|-------|
 | Approve access or change a permission level | [Onboarding](admin/onboarding.md), [Permission Levels](permission-levels.md) |
 | Refresh people or maintain teams and functions | [People and Teams](people-and-teams.md) |
-| Review curriculum gaps and workload | [Curriculum Manager](curriculum-manager.md) |
+| Review catalog gaps and workload | [Catalog Manager](curriculum-manager.md) |
 | Edit, publish, or scaffold a course | [Courses](courses.md), [Course Repo Publishing](course-repo-publishing.md), [Course Repo Scaffolding](course-repo-scaffolding.md) |
 | Process course requests or changes | [Courses](courses.md), [Change Requests](change-requests.md) |
 | Manage partners or public access | [Partners](partners.md), [Development Partners](development-partners.md), [Open Access](open-access.md) |
@@ -94,11 +93,11 @@ Global search covers courses, people, and classes. See [Global Search](admin/sea
 
 ## Troubleshooting
 
-**A page is missing:** Check your access level. Page Feedback also depends on its feature setting, and some operational tools are admin- or super-only.
+**A page is missing:** Check your access level — some operational tools are admin- or super-only. (Page Feedback is visible to any signed-in user; its feature setting only toggles GitHub Issues sync, not visibility.)
 
 **You need a task walkthrough:** Use a guide under `docs/guides/`.
 
-**You need schema or implementation detail:** Use the [Subsystem Inventory](../reference/subsystem-inventory.md), [API Reference](../reference/api.md), or [Database Schema](../reference/schema.md).
+**You need schema or implementation detail:** Use the [Subsystem Inventory](../reference/subsystem-inventory.md) or [Database Schema](../reference/schema.md).
 
 ## Related
 

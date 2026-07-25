@@ -4,7 +4,7 @@ The CHES client (`includes/ches_client.php`) handles OAuth2 authentication and e
 
 ## Configuration
 
-CHES can be configured through the admin UI (`Settings > Email Notifications > CHES Email`) or through code-level configuration. Code-level config takes precedence.
+CHES can be configured through the admin UI (`Settings > Email Notifications > CHES Email`) or through code. The admin UI (`app_settings`) is checked **first**, then `config.local.php` constants, then environment variables.
 
 ### Via config.local.php
 
@@ -31,9 +31,9 @@ Stored in the `app_settings` table. The client secret is encrypted with libsodiu
 
 ### `getCHESClient(): ?CHESClient`
 
-Factory function. Returns a configured `CHESClient` instance, or `null` if credentials are not configured. Checks code-level constants first, then falls back to `app_settings`.
+Factory function. Returns a configured `CHESClient` instance, or `null` if credentials are not configured. Checks `app_settings` first, then `config.local.php` constants, then environment variables.
 
-### `sendEmail(array $params): array`
+### `CHESClient::sendEmail(array $to, string $subject, string $bodyText, string $bodyHtml = '', string $fromEmail = ''): array`
 
 Sends an email via the CHES `/email` endpoint.
 
@@ -58,4 +58,4 @@ The client requests a token from the Keycloak token endpoint using the `client_c
 
 ## Rate Limiting
 
-CHES enforces a rate limit of 30 emails per minute. The email queue processor (`tools/process_email_queue.php`) respects this by pausing between sends when approaching the limit.
+CHES enforces a rate limit of 30 emails per minute. There is no in-process pause: the queue processor sends at most a batch of 30 per run (`--batch=30`) and the scheduler fires it once per minute, which keeps sends under the limit.

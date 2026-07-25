@@ -1,9 +1,13 @@
 # Course Models & Repo Scaffolding — Production Deployment Run Book
 
+> **Historical run book (PR #190 era).** Everything below has since shipped —
+> completion models, the `courses` rebuild, and repo scaffolding are all in
+> production. Keep this for the migration/rollback detail; it is no longer a
+> pending-work checklist.
+
 First-time production rollout of the course-models feature (completion models +
-GitHub repo scaffolding), Phases A + B + C. Nothing in here is in production yet.
-It covers the database migrations, one operational GitHub-token change, and the
-code deploy.
+GitHub repo scaffolding), Phases A + B + C. It covers the database migrations,
+one operational GitHub-token change, and the code deploy.
 
 > ⚠️ The riskiest step is the **`courses` table rebuild** in
 > `migrate_completion_model_taxonomies.php` (it drops and recreates the triggers +
@@ -149,4 +153,4 @@ sqlite3 "$STORAGE_DIR/course_management.db" \
   (including the Advanced row's `repo_template`) directly from the schema.
 
 See also: the [Course Repo Scaffolding guide](course-repo-scaffolding.md) and the
-[implementation spec](../specs/course-models-and-repo-scaffolding.md).
+[Completion Models guide](completion-models.md).

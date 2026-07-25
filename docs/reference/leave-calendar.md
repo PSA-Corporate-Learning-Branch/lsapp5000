@@ -25,7 +25,7 @@ Core leave records. One row per leave period per person.
 | Column | Type | Notes |
 |--------|------|-------|
 | id | INTEGER | **PK**, auto-increment |
-| person_idir | TEXT | FK to `people.IDIR` |
+| person_id | INTEGER | **NOT NULL**, FK to `people(id)` |
 | leave_type_id | INTEGER | FK to `leave_types.id` |
 | start_date | TEXT | `Y-m-d` format |
 | end_date | TEXT | `Y-m-d` format (same as start_date for single-day) |
@@ -33,11 +33,11 @@ Core leave records. One row per leave period per person.
 | end_portion | TEXT | `full`, `am`, or `pm` — portion of the end day |
 | notes | TEXT | Optional free-text |
 | source | TEXT | `manual` (entered in app) or `import` (from spreadsheet) |
-| created_by | TEXT | FK to `people.IDIR` — who created the entry |
+| created_by_id | INTEGER | FK to `people(id)` — who created the entry |
 | created_at | TEXT | Auto-set to `datetime('now', 'localtime')` |
 | updated_at | TEXT | Set on update |
 
-**Indexes**: `person_idir`, `(start_date, end_date)`, `leave_type_id`
+**Indexes**: `person_id`, `created_by_id`, `(start_date, end_date)`, `leave_type_id`
 
 **Overlap prevention**: The service layer rejects entries that overlap with existing entries for the same person (checked via date range intersection query).
 
@@ -107,6 +107,28 @@ All business logic is in `includes/vacation_service.php`. Functions follow the s
 | `getPeopleFlexSchedules` | `(PDO): array` | All branch-team people with flex data |
 | `getEdoLeaveType` | `(PDO): ?array` | Fetches the EDO leave type record for rendering |
 
+### Leave Type & Access Functions
+
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `getLeaveTypes` | `(PDO): array` | All leave-type records |
+| `getLeaveType` | `(PDO, int): ?array` | A single leave type |
+| `updateLeaveType` | `(PDO, int, array): array` | Admin edit of a leave type |
+| `canViewTeamCalendar` | `(PDO, string): bool` | Whether the viewer may see the team calendar |
+| `contrastTextColor` | `(string): string` | Readable text colour for a leave-type swatch |
+
+### Weekly Digest Functions
+
+Used by `tools/send_leave_digest.php`:
+
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `buildWeeklyDigestData` | `(PDO, string): array` | Assembles the week's team leave for the digest |
+| `renderDigestHtml` | `(array): string` | HTML digest body |
+| `renderDigestText` | `(array): string` | Plain-text digest body |
+
+This catalog is representative, not exhaustive — `includes/vacation_service.php` is the source of truth.
+
 ### Holiday Functions
 
 | Function | Signature | Notes |
@@ -152,6 +174,8 @@ The team calendar (`timeoff/index.php`) renders every leave entry — and auto-d
 | `tools/migrate_vacation.php` | Creates leave_types, leave_entries, holiday_calendar tables with indexes, seed data, and audit triggers |
 | `tools/migrate_flex_schedule.php` | Adds `flex_schedule` column to people, rebuilds people audit triggers, removes ETO type, clears imported EDO entries |
 | `tools/migrate_add_annual_vacation_days.php` | Adds `annual_vacation_days` column (default 20) to people and reinstalls the people audit triggers from the canonical schema |
+| `tools/migrate_leave_entries_person_id.php` | Re-keys `leave_entries` from `person_idir`/`created_by` to integer `person_id`/`created_by_id` FKs |
+| `tools/migrate_phase4_leave_entries.php` | Later `leave_entries` structural migration |
 
 All are idempotent (safe to re-run).
 

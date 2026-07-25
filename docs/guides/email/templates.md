@@ -1,6 +1,6 @@
 # Email Templates
 
-The **Email Templates** tab (`Settings > Email Notifications > Email Templates`) manages the notification templates that the system uses when events occur. There are 31 seeded templates covering partner workflows, onboarding, course changes, scheduling, and leave notifications.
+The **Email Templates** tab (`Settings > Email Notifications > Email Templates`) manages the notification templates that the system uses when events occur. There are 45 seeded templates covering partner workflows, onboarding, course changes, scheduling, and leave notifications.
 
 ## Template List
 
@@ -65,7 +65,7 @@ When "Function group" is selected, the **Function Group** dropdown becomes requi
 
 Templates use `{{placeholder}}` syntax in the subject and body fields. Available placeholders depend on the event trigger. The reference panel on the right side of the editor lists common placeholders.
 
-See the [Template Catalog](../../reference/email/template-catalog.md) for the complete list of all 31 templates, their events, recipient types, and available placeholder tokens.
+See the [Template Catalog](../../reference/email/template-catalog.md) for the complete list of templates, their events, recipient types, and available placeholder tokens.
 
 ## Template Repair
 
@@ -73,6 +73,6 @@ When the templates tab loads, it runs `repairDefaultEmailTemplates()` which ensu
 
 ## Related
 
-- [Template Catalog](../../reference/email/template-catalog.md) — full reference of all 31 templates with slugs, events, recipients, and placeholders
+- [Template Catalog](../../reference/email/template-catalog.md) — full reference of the templates with slugs, events, recipients, and placeholders
 - [Adding New Events](../../reference/email/adding-events.md) — how to create new email events and templates
 - [Daily Digest](daily-digest.md) — the digest-eligible flag and opt-in behavior

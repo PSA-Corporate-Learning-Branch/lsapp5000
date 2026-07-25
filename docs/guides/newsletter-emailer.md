@@ -114,7 +114,6 @@ The compose page uses the standard sidebar layout:
 
 **Sidebar** contains:
 - **Subscriber count** and **estimated sending time** as widget cards
-![Subscriber count and estimated sending time widget cards](../screenshots/email/newsletter-send-subscribers.png)
 - **Template** selector — choose a newsletter HTML template
 - **Attachment** — optionally attach a saved query's CSV output (with parameter fields if the query requires them)
 - **Schedule** controls — send date/time, repeat frequency, day, and time for scheduled/recurring sends
@@ -142,8 +141,6 @@ Review the preview carefully. Once you are satisfied, click **Send Newsletter No
 
 When composing, you can attach the results of a saved query as a CSV file:
 
-![Saved query CSV attachment controls in the compose sidebar](../screenshots/email/newsletter-send-attachment.png)
-
 1. Select a saved query from the **Attachment** dropdown in the sidebar
 2. If the query has parameters, fill them in (the parameter fields appear below the dropdown)
 3. The query runs at send time for fresh data
@@ -154,8 +151,6 @@ This is useful for attaching reports, data extracts, or distribution lists along
 ### Scheduling a Send
 
 Instead of sending immediately, you can schedule a newsletter for future delivery using the **Schedule** section in the sidebar:
-
-![Schedule controls for setting send date, repeat frequency, and time](../screenshots/email/newsletter-send-schedule.png)
 
 1. Set the **Send Date & Time** — when the email should go out
 2. Optionally set a **Repeat** frequency (weekly, biweekly, monthly) with a day and time for recurring sends

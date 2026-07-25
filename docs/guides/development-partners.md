@@ -15,7 +15,7 @@ This is separate from [Partners](partners.md), which is the corporate partner ap
 ## Access
 
 - browse: authenticated users
-- create, edit, delete: admin-level actions
+- create, edit: admin actions; **delete is Super-only** (via the shared delete harness, registry `min_role` 2)
 
 ## Common Tasks
 
@@ -38,7 +38,7 @@ You can update:
 
 ### Delete a partner
 
-A development partner cannot be deleted while it is still linked to courses. Remove the course links first, then delete the record.
+Deleting a development partner is not blocked by course links — the `courses_development_partners` rows cascade away on delete (the courses themselves are untouched).
 
 ## Relationship to Courses
 

@@ -43,7 +43,9 @@ define('STORAGE_DIR', 'D:\\inetpub\\data\\lsapp\\');
 // Public URL for generating absolute links (emails, feeds)
 define('APP_PUBLIC_URL', 'https://your-internal-domain.gov.bc.ca');
 
-// Published JSON feeds (symlinked across app pools)
+// Published JSON feed. Defaults to <STORAGE_DIR>publish/ if unset; the
+// NonSSO host serves it via a directory junction (see the cutover notes).
+// Only override if you are not using the default storage-relative path.
 define('PUBLISH_DIR', 'E:/WebSites/lsapp-data/');
 
 // Open access public URL (external-facing domain)
@@ -98,8 +100,8 @@ icacls $root /grant "IIS AppPool\YourAppPoolName:(OI)(CI)F"
 ## 5. Initial Database Setup
 
 ```bash
-# From the application root:
-php scripts/setup.sh
+# From the application root (bash script; needs a bash shell):
+./scripts/setup.sh
 ```
 
 Or manually:
@@ -118,68 +120,11 @@ php tools/setup_fts.php
 
 ---
 
-## 6. Run Migrations
+## 6. Migrations
 
-Run all migration scripts. They are idempotent — safe to run multiple times. Order matters for the first group; the rest are independent.
+**A fresh install does not run migrations.** `scripts/setup.sh` builds the database from `database/schema.sql`, which already reflects every migration that has ever landed — running the individual `migrate_*.php` scripts against a fresh database is unnecessary and, for the destructive ones, wrong.
 
-```bash
-# Core (run in order)
-php tools/migrate_audit_log.php
-php tools/migrate_people_audit_columns.php
-php tools/migrate_people_org_columns.php
-php tools/migrate_people_jobcode.php
-php tools/migrate_people_names.php
-php tools/migrate_people_guid.php
-php tools/migrate_people_preferred_name.php
-php tools/migrate_profile_image.php
-php tools/migrate_team_branches.php
-php tools/migrate_team_description.php
-php tools/migrate_taxonomy_descriptions.php
-php tools/migrate_taxonomy_triggers.php
-php tools/migrate_normalize_lookups.php
-php tools/migrate_update_audit_triggers.php
-
-# Features (independent)
-php tools/migrate_access_requests.php
-php tools/migrate_email_tables.php
-php tools/migrate_onboarding_email_templates.php
-php tools/migrate_onboarding_emails_v2.php
-php tools/migrate_change_request_github.php
-php tools/migrate_course_change_summary.php
-php tools/migrate_course_change_emails.php
-php tools/migrate_legacy_content_folder.php
-php tools/migrate_legacy_content_source.php
-php tools/migrate_audit_triggers_categories_timeline.php
-php tools/migrate_resource_reviews.php
-php tools/migrate_saved_queries.php
-php tools/migrate_api_tokens.php
-php tools/migrate_courses_links.php
-php tools/migrate_courses_notes.php
-php tools/migrate_existing_links.php
-php tools/migrate_functions_teams.php
-php tools/migrate_github_fields.php
-php tools/migrate_platforms_taxonomy.php
-php tools/migrate_contractor_org.php
-php tools/migrate_course_team_roles.php
-php tools/migrate_links.php
-php tools/migrate_role_level.php
-php tools/migrate_course_repo_publish.php   # course GitHub repo publishing (see section 8)
-php tools/migrate_calendar_tokens.php        # iCal subscription tokens + audit triggers (see section 9)
-php tools/migrate_normalize_class_times.php  # one-time: normalize legacy class start/end times to HH:MM
-
-# Separate databases
-php tools/migrate_newsletter_db.php
-php tools/migrate_newsletter_templates.php
-php tools/migrate_newsletter_type.php
-php tools/migrate_newsletter_subscriber_audit.php
-php tools/migrate_scheduled_campaigns.php
-php tools/migrate_learning_inventory.php
-php tools/migrate_learning_inventory_deletion_queue.php
-php tools/migrate_content_inventory_source.php
-
-# Open access code
-php tools/migrate_open_access_code.php
-```
+Migrations are only for **upgrading an existing database** on a later deploy. For that procedure — finding which migrations are new since your last deploy via git and running them in commit order — see the [Migration Runbook](migrations.md).
 
 ---
 
@@ -493,5 +438,5 @@ DB. Between passes the 5-minute firings are cheap no-ops.
 
 - **Database backups**: Schedule regular copies of `course_management.db`, `newsletters.db`, and `content_inventory.db`
 - **Log rotation**: Logs in `sync/logs/` grow indefinitely — set up periodic archival
-- **Sync**: Course/enrolment sync from ELM is triggered manually via `/lsapp/sync/` or automated via the 3x daily schedule (see sync dashboard)
-- **Code updates**: `git pull` on the server, then run any new `migrate_*.php` scripts
+- **Sync**: Course/enrolment sync from ELM is triggered manually from `/lsapp/sync/`. There is no ELM sync task in the scheduler registry — it is operator-run, and the Telemetry Monitoring email heartbeat signals whether a run happened
+- **Code updates**: `git pull` on the server, then run any new migrations for an existing DB (see the [Migration Runbook](migrations.md))

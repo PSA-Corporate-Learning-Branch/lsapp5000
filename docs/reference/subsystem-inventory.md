@@ -22,7 +22,9 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 | `people_audit` | 6 AM daily | any | Reconcile people records against PSA demographic API |
 | `github_docs_sync` | Every 6 hours | any | Mirror markdown docs from GitHub into `github_docs` |
 | `unassigned_reminder` | Monday 9 AM | any | Email leadership about unassigned course change requests |
-| `content_folder_scan` | 2 AM daily | windows | Scan production content folders into content inventory DB |
+| `content_folder_scan` | Every 5 minutes (fresh pass gated to ~2 AM) | windows | Scan production content folders into content inventory DB |
+| `content_index` | Every 10 minutes | windows | Index scanned text files' content and links (search + dead-URL reports) |
+| `repo_index` | Every 15 minutes | any | Enumerate org repos; index course-attached / `lsapp-index`-tagged repos |
 | `content_inventory_trash` | 3 AM daily | windows | Move approved deletion queue items to trash staging |
 | `content_inventory_purge` | 4 AM Sunday | windows | Permanently delete old trash items |
 | `sqlite_backup` | 1:15 AM daily | any | Create verified SQLite backups |
@@ -154,5 +156,4 @@ These are not subdirectories but matter operationally:
 
 - [Administrator Guide](../guides/administrator-guide.md)
 - [Scheduled Tasks](scheduled-tasks.md)
-- [API Reference](api.md)
 - [Database Schema](schema.md)
