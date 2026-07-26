@@ -286,7 +286,9 @@ include __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
-.markdown-body { font-size: 0.95rem; line-height: 1.7; }
+/* Cap the reading measure so prose doesn't sprawl on wide/4K screens (#365).
+   The card header/toolbar stays full-width; only the rendered content is capped. */
+.markdown-body { font-size: 0.95rem; line-height: 1.7; max-width: 48rem; }
 .markdown-body h1 { font-size: 1.75rem; margin-top: 2rem; margin-bottom: 0.75rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--bs-border-color); }
 .markdown-body h2 { font-size: 1.4rem; margin-top: 1.75rem; margin-bottom: 0.6rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--bs-border-color); }
 .markdown-body h3 { font-size: 1.15rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }
@@ -303,6 +305,9 @@ include __DIR__ . '/../includes/header.php';
 .markdown-body hr { margin: 1.5rem 0; }
 .markdown-body .table { margin-bottom: 1rem; }
 .markdown-body .table th { background: var(--bs-tertiary-bg); }
+/* A wide table scrolls within the capped column rather than forcing the whole
+   page to scroll sideways (#365). */
+.markdown-body table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin-bottom: 1rem; }
 .markdown-body img { max-width: 100%; margin: 0.5rem 0; }
 
 /* Screenshot thumbnail cards — floated so text wraps alongside them */
