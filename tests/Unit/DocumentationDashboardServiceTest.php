@@ -170,4 +170,65 @@ class DocumentationDashboardServiceTest extends TestCase
         }
         $this->assertSame(['docs/guides' => 2, 'docs/reference' => 1], $byDir);
     }
+
+    // --- Progressive-disclosure section registry + loaders (#357) ---
+
+    public function testSectionsRegistryHasTheFourSections(): void
+    {
+        $sections = documentationDashboardSections();
+
+        $this->assertSame(['overview', 'ownership', 'activity', 'linkages'], array_keys($sections));
+        foreach ($sections as $section) {
+            $this->assertArrayHasKey('label', $section);
+            $this->assertArrayHasKey('icon', $section);
+            $this->assertArrayHasKey('description', $section);
+        }
+    }
+
+    public function testLoadSectionOverviewReturnsFoldersOnly(): void
+    {
+        $data = documentationDashboardLoadSection($this->db, 'overview');
+
+        $this->assertArrayHasKey('byFolder', $data);
+        // Overview does not carry the heavier per-section datasets.
+        $this->assertArrayNotHasKey('owners', $data);
+        $this->assertArrayNotHasKey('docsByFunction', $data);
+    }
+
+    public function testLoadSectionOwnershipReturnsOwnerDatasetsOnly(): void
+    {
+        $data = documentationDashboardLoadSection($this->db, 'ownership');
+
+        $this->assertArrayHasKey('owners', $data);
+        $this->assertArrayHasKey('claims', $data);
+        $this->assertArrayHasKey('unowned', $data);
+        // It must NOT pull the activity or linkage datasets.
+        $this->assertArrayNotHasKey('recentlyUpdated', $data);
+        $this->assertArrayNotHasKey('docsByFunction', $data);
+    }
+
+    public function testLoadSectionActivityReturnsActivityDatasetsOnly(): void
+    {
+        $data = documentationDashboardLoadSection($this->db, 'activity');
+
+        $this->assertArrayHasKey('recentlyUpdated', $data);
+        $this->assertArrayHasKey('stalest', $data);
+        $this->assertArrayHasKey('mostBookmarked', $data);
+        $this->assertArrayNotHasKey('owners', $data);
+    }
+
+    public function testLoadSectionLinkagesReturnsLinkageDatasetsOnly(): void
+    {
+        $data = documentationDashboardLoadSection($this->db, 'linkages');
+
+        $this->assertArrayHasKey('docsByFunction', $data);
+        $this->assertArrayHasKey('functionsWithoutDocs', $data);
+        $this->assertArrayHasKey('docsByTeam', $data);
+        $this->assertArrayNotHasKey('owners', $data);
+    }
+
+    public function testLoadSectionUnknownReturnsEmpty(): void
+    {
+        $this->assertSame([], documentationDashboardLoadSection($this->db, 'bogus'));
+    }
 }

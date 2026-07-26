@@ -260,3 +260,72 @@ function documentationDashboardDocsByTeam(PDO $db): array
         $rows
     );
 }
+
+/**
+ * Progressive-disclosure section registry (#357) — pure, DB-free. The docs
+ * dashboard renders one section at a time; these keys drive the ?section= route,
+ * the sidebar nav, and the per-section loader below.
+ *
+ * @return array<string,array{label:string,icon:string,description:string}>
+ */
+function documentationDashboardSections(): array
+{
+    return [
+        'overview' => [
+            'label' => 'Overview',
+            'icon' => 'bi-speedometer2',
+            'description' => 'Totals at a glance and how pages spread across folders.',
+        ],
+        'ownership' => [
+            'label' => 'Ownership',
+            'icon' => 'bi-person-check',
+            'description' => 'Who owns what, recent claims, and the pages still needing an owner.',
+        ],
+        'activity' => [
+            'label' => 'Activity',
+            'icon' => 'bi-clock-history',
+            'description' => 'Freshly updated pages, the stalest ones, and what readers bookmark most.',
+        ],
+        'linkages' => [
+            'label' => 'Linkages',
+            'icon' => 'bi-diagram-3',
+            'description' => 'How docs connect to org functions and teams, and where coverage is thin.',
+        ],
+    ];
+}
+
+/**
+ * Load only the datasets the given section renders (#357), so the dashboard never
+ * runs all of the per-widget queries for a single view. The Overview stat tiles
+ * come from documentationDashboardStats(), loaded separately as they also feed the
+ * nav badges. Returns [] for an unrecognised section.
+ *
+ * @return array<string,mixed>
+ */
+function documentationDashboardLoadSection(PDO $db, string $section): array
+{
+    switch ($section) {
+        case 'overview':
+            return ['byFolder' => documentationDashboardByFolder($db)];
+        case 'ownership':
+            return [
+                'owners' => documentationDashboardOwnersLeaderboard($db, 15),
+                'claims' => documentationDashboardRecentClaims($db, 10),
+                'unowned' => documentationDashboardUnownedPages($db, 100),
+            ];
+        case 'activity':
+            return [
+                'recentlyUpdated' => documentationDashboardRecentlyUpdated($db, 10),
+                'stalest' => documentationDashboardStalest($db, 10),
+                'mostBookmarked' => documentationDashboardMostBookmarked($db, 10),
+            ];
+        case 'linkages':
+            return [
+                'docsByFunction' => documentationDashboardDocsByFunction($db),
+                'functionsWithoutDocs' => documentationDashboardFunctionsWithoutDocs($db),
+                'docsByTeam' => documentationDashboardDocsByTeam($db),
+            ];
+        default:
+            return [];
+    }
+}

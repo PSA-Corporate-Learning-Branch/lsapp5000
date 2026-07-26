@@ -288,7 +288,14 @@ When someone **edits an owned page in the hub**, the owner is emailed a short "y
 
 ## Documentation Dashboard
 
-The **Dashboard** link in the documentation sidebar opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). It also surfaces the **function and team linkages**: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team). The **Unowned pages** and **Functions without docs** cards are coverage worklists — the active pages with no owner, and the functions with no linked docs, respectively.
+The **Dashboard** link in the documentation sidebar opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It's a **progressive-disclosure** view — a left section nav, one section shown at a time, so you're never scrolling a wall of panels — and only the selected section's queries run:
+
+- **Overview** — the totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived) and a per-folder breakdown.
+- **Ownership** — an owners leaderboard, recent ownership claims, and the **Unowned pages** worklist (active pages with no owner; its count also rides along as a nav badge).
+- **Activity** — recently updated pages, the ones longest since updated, and the most-bookmarked pages.
+- **Linkages** — the function and team linkages: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team).
+
+Switching sections swaps the panel in place (htmx) and keeps the URL in sync; with no JavaScript each nav item is a plain link that loads the section as a full page.
 
 When you **rename or move** a page, LSApp automatically repoints the inbound links in other pages to the new path (committed per page), so a rename never silently breaks references. **Archiving** a page instead leaves those links in place and just flags the pages that still point at it, since archiving is a winding-down signal rather than a move you'd want silently propagated.
 
