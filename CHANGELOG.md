@@ -13,6 +13,21 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Changed
+- **Archived docs are fully hidden in-app.** (#349) Once a page is archived
+  (moved under `docs/archive/`) it no longer appears in search, the folder browser,
+  the page picker, or documentation sections — the `docs/archive` folder isn't
+  shown, and navigating to it redirects to the docs home. An archived page is
+  reachable only by its direct link (which still shows **Restore**) or on GitHub.
+  This fixes archived pages leaking into the page picker. The documentation
+  **landing is also rebuilt** and no longer dumps the hand-maintained
+  `docs/README.md`: curated team/**Everyone** sections stay expanded (with a
+  **Your bookmarks** widget beside "For your team" when you have any), while the
+  doc **folders** (Guides, Development, Reference, …) become **collapsed** sections
+  listing all their pages — everything one click away without a wall of links
+  (native `<details>`, works with no JavaScript). The README still lives in the
+  repo and opens via its direct link.
+
 ### Added
 - **Team-scoped documentation sections.** (#344) Admins can group doc pages into
   ordered **sections** and scope each to teams at `/documentation/sections.php`

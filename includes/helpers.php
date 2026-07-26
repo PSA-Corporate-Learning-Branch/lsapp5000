@@ -410,8 +410,10 @@ function docPickerField(PDO $db, array $opts): string
     $excludeSet = array_flip($exclude);
     $selectId = 'doc-picker-' . substr(md5($name . '|' . implode(',', $exclude)), 0, 8);
 
-    $rows = $db->query('SELECT path, title FROM github_docs ORDER BY title COLLATE NOCASE')
-        ->fetchAll(PDO::FETCH_ASSOC);
+    // Archived pages (docs/archive/…) are invisible in-app — never offer them.
+    $rows = $db->query(
+        "SELECT path, title FROM github_docs WHERE path NOT LIKE 'docs/archive/%' ORDER BY title COLLATE NOCASE"
+    )->fetchAll(PDO::FETCH_ASSOC);
 
     $html = '<doc-picker class="doc-picker d-block" data-placeholder="' . $e($placeholder) . '">';
     $html .= '<label class="form-label visually-hidden" for="' . $selectId . '">' . $e($label) . '</label>';

@@ -33,7 +33,12 @@ It is useful when you want to:
 
 ### Root View
 
-The root view loads the rendered `docs/README.md` content when synced docs are available.
+The root view is **generated**, not a rendered README: it shows the viewer's
+curated sections (expanded) beside a personal **Your bookmarks** widget, then a
+collapsed **Browse the docs** outline of every folder and its pages (see
+[Sections](#sections-admins) below for the full layout). `docs/README.md` is no
+longer dumped on the landing — it still lives in the repo and opens like any
+other page via its direct link.
 
 ### Search
 
@@ -213,7 +218,7 @@ Stale-but-worth-keeping pages can be **archived** instead of deleted. The page v
 
 When you view a page that's already archived, the button becomes **Restore** (and an "Archived" badge appears in the header). Restoring strips the `docs/archive/` prefix so the page returns to exactly where it came from.
 
-**Search de-emphasis:** archived pages are hidden from the main results list. They're queried separately and surface behind a **"N archived results"** `<details>` disclosure below the active results — collapsed by default, or auto-expanded when there are no active matches. In the directory browser, the archive folder sorts last and shows a distinct archive icon. "Archived" is derived purely from the `docs/archive/` path prefix, so it needs no schema, flags, or extra sync bookkeeping.
+**Invisible in-app.** Once archived, a page is removed from *everywhere* in the app — it never appears in search, the folder browser (the `docs/archive` folder is not shown, and navigating to it redirects to the docs home), the page picker, or documentation sections. As far as the app is concerned an archived page lives only on GitHub. The one exception is its **direct viewer link**: opening it still shows the "Archived" badge and the **Restore** button, so restoring is one click (the archive action's flash hands you that URL). "Archived" is derived purely from the `docs/archive/` path prefix, so it needs no schema, flags, or extra sync bookkeeping.
 
 ### Deleting Pages (Admins)
 
@@ -239,9 +244,14 @@ rolls up `teams.parent_team_id`, so a Coaching member also sees Leaders sections
 
 Scoping is **surfacing, not access control** — every page stays viewable and
 searchable by any authenticated user regardless of section. On the documentation
-landing, each viewer sees the sections relevant to them featured up front,
-grouped as **For your team** (team-scoped sections) and **Everyone** (global
-sections); the folder browser remains below as the browse-everything fallback.
+landing, curated sections come first and are **expanded** — grouped as **For your
+team** (team-scoped) and **Everyone** (global). When you have bookmarks, **For
+your team** sits in a two-column layout beside a **Your bookmarks** widget.
+Below them, **Browse the docs** lists each top-level docs folder (Guides,
+Development, Reference, …) as a **collapsed** section containing all of that
+folder's pages, with the page count in each summary — so everything is one click
+away without a wall of links. (Each section is a native `<details>`, so the whole
+landing works with no JavaScript.)
 
 ## Bookmarks
 
