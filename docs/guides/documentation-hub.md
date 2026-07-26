@@ -258,8 +258,11 @@ landing works with no JavaScript.)
 
 Every doc page also shows its linkages as badges in the page header: the
 **functions** it supports and the **sections** it belongs to (team-scoped sections
-are flagged). This is a read-only view — editing the links from the page is
-planned separately.
+are flagged). Admins can add or remove those links right from the page via the
+**Links** button in the toolbar (a popover with a **type-ahead picker** and remove
+chips for functions and sections alike) — no need to visit the function map or the
+sections admin. The picker is a progressive enhancement: with JS off it falls back
+to a plain dropdown.
 
 ## Bookmarks
 

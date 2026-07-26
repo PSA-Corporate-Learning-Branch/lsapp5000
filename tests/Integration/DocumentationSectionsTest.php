@@ -208,6 +208,96 @@ class DocumentationSectionsTest extends TestCase
         $this->assertStringContainsString('Handbook', $response['body']);
     }
 
+    public function testAdminAddsAndRemovesFunctionFromPage(): void
+    {
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (620, 'Ops', 'Onboarding')");
+        $post = fn (array $extra): array => array_merge(['csrf_token' => 'valid-csrf'], $extra);
+
+        $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            $post(['action' => 'add_function', 'function_id' => '620']),
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            [],
+            'POST'
+        );
+        $this->assertNotFalse(
+            $this->db->query("SELECT 1 FROM functions_documentation WHERE function_id = 620 AND doc_path = 'docs/guides/x.md'")->fetchColumn()
+        );
+
+        $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            $post(['action' => 'remove_function', 'function_id' => '620']),
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            [],
+            'POST'
+        );
+        $this->assertSame(
+            0,
+            (int)$this->db->query("SELECT COUNT(*) FROM functions_documentation WHERE function_id = 620")->fetchColumn()
+        );
+    }
+
+    public function testAdminAddsToSectionFromPage(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        $sec = createDocumentationSection($this->db, 'Handbook')['id'];
+
+        $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_section', 'section_id' => (string)$sec],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            [],
+            'POST'
+        );
+
+        $this->assertSame(
+            ['docs/guides/x.md'],
+            array_column(getDocumentationSectionPages($this->db, $sec), 'path')
+        );
+    }
+
+    public function testNonAdminCannotAssignFromPage(): void
+    {
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (621, 'Ops', 'Nope')");
+
+        $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_function', 'function_id' => '621'],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf'],
+            [],
+            'POST'
+        );
+
+        $this->assertSame(
+            0,
+            (int)$this->db->query("SELECT COUNT(*) FROM functions_documentation WHERE function_id = 621")->fetchColumn()
+        );
+    }
+
+    public function testLinksPopoverShownForAdmin(): void
+    {
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (622, 'Ops', 'Something')");
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('docLinksPopover', $response['body']);
+        $this->assertStringContainsString('Add a function', $response['body']);
+    }
+
     public function testAdminCreatesSection(): void
     {
         $this->requestPage(

@@ -29,6 +29,12 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Assign a doc page to functions & sections from the page.** (#350) Admins can
+  now manage a page's function links and section membership directly from the doc
+  page — a **Links** popover in the toolbar with a type-ahead add picker (a
+  `<combo-picker>` progressive enhancement over a native select) and remove chips
+  for each. The header badges (#352) show the current linkages; this makes them
+  editable in place, no trip to the function map or sections admin required.
 - **Landing: browse docs by function.** (#352) The documentation landing has a new
   collapsed **By function** group (beside "Browse the docs") listing docs grouped
   by the function they support — another way in beyond team and folder. This
