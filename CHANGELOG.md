@@ -14,6 +14,14 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Documentation dashboard is now progressive-disclosure.** (#357) The dashboard
+  no longer renders a dozen panels in one wall. It has a left **section nav** —
+  **Overview** (totals + pages-by-folder), **Ownership** (owners, recent claims,
+  unowned worklist), **Activity** (recently updated, stalest, most bookmarked), and
+  **Linkages** (docs by function, functions-without-docs, docs by team) — and only
+  the selected section's queries run (down from eleven per view). Switching sections
+  swaps the panel in place via htmx with the URL kept in sync, and falls back to a
+  full page load with no JavaScript. The Unowned count rides along as a nav badge.
 - **Documentation hub now uses the standard app sidebar.** (#356) The docs landing,
   every rendered doc page, and the **Sections** admin carry the same left
   **sidebar** as the rest of the app, holding **search**, your **Your bookmarks**
