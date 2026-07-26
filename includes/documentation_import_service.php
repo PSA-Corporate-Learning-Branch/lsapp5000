@@ -264,6 +264,16 @@ function convertDocumentationHtmlToMarkdown(
         return ['ok' => false, 'error' => 'too_large', 'message' => 'The pasted HTML is too large to convert.'];
     }
 
+    // Strip presentational cruft (divs, spans, classes, inline styles, scripts,
+    // column groups) first. Web HTML is full of wrappers Pandoc can only
+    // represent as raw HTML, which the doc renderer (Parsedown safe mode) then
+    // escapes into visible tags. Cleaning to semantic HTML lets Pandoc produce
+    // real Markdown — including proper pipe tables.
+    $html = documentationSanitizePastedHtml($html);
+    if (trim($html) === '') {
+        return ['ok' => true, 'markdown' => ''];
+    }
+
     $health = documentationPandocHealthCheck($binary, $runner);
     if (!$health['ok']) {
         return [
@@ -284,11 +294,13 @@ function convertDocumentationHtmlToMarkdown(
     // --sandbox limits Pandoc's IO to the input file we passed; it never fetches
     // remote resources, so pasted image URLs are preserved as-is. Markdown is
     // written to stdout and captured by the runner.
+    // -raw_html drops any HTML Pandoc still can't express as Markdown after the
+    // clean-up, so nothing leaks through as escaped tags on the saved page.
     $command = [
         $binary,
         '--sandbox',
         '--from=html',
-        '--to=gfm',
+        '--to=gfm-raw_html',
         '--wrap=none',
         $tmpIn,
         '+RTS',
@@ -311,6 +323,187 @@ function convertDocumentationHtmlToMarkdown(
     }
 
     return ['ok' => true, 'markdown' => normalizeDocumentationImportMarkdown((string)$process['stdout'])];
+}
+
+/**
+ * Reduce pasted HTML to semantic markup Pandoc can turn into clean Markdown:
+ * unwrap layout containers (div/span/etc.) keeping their text, drop scripts and
+ * form controls, strip every attribute except link/image targets, and neutralise
+ * unsafe URLs. Unknown/custom tags unwrap by default (allowlist of kept tags).
+ */
+function documentationSanitizePastedHtml(string $html): string
+{
+    $html = trim($html);
+    if ($html === '') {
+        return '';
+    }
+
+    $doc = new DOMDocument('1.0', 'UTF-8');
+    $previous = libxml_use_internal_errors(true);
+    // The XML encoding hint keeps multibyte text intact; the body wrapper gives
+    // a single subtree to serialise back from.
+    $loaded = $doc->loadHTML(
+        '<?xml encoding="UTF-8"?><html><body>' . $html . '</body></html>',
+        LIBXML_NONET
+    );
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    if (!$loaded) {
+        return '';
+    }
+
+    $body = $doc->getElementsByTagName('body')->item(0);
+    if (!$body instanceof DOMElement) {
+        return '';
+    }
+
+    documentationSanitizeHtmlChildren($body);
+
+    $out = '';
+    foreach (iterator_to_array($body->childNodes) as $child) {
+        $fragment = $doc->saveHTML($child);
+        if (is_string($fragment)) {
+            $out .= $fragment;
+        }
+    }
+    return trim($out);
+}
+
+/**
+ * Recursively clean an element's children in place (depth-first).
+ */
+function documentationSanitizeHtmlChildren(DOMElement $parent): void
+{
+    static $keep = null;
+    static $remove = null;
+    static $block = null;
+    static $attributes = null;
+    if ($keep === null) {
+        $keep = array_fill_keys([
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr', 'a', 'img',
+            'strong', 'b', 'em', 'i', 'u', 's', 'del', 'ins', 'code', 'pre',
+            'blockquote', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot',
+            'tr', 'th', 'td', 'caption', 'dl', 'dt', 'dd', 'sub', 'sup', 'mark',
+            'small', 'abbr', 'cite', 'q', 'kbd', 'samp', 'var',
+        ], true);
+        $remove = array_fill_keys([
+            'script', 'style', 'head', 'title', 'meta', 'link', 'noscript',
+            'iframe', 'object', 'embed', 'svg', 'canvas', 'video', 'audio',
+            'source', 'track', 'input', 'select', 'textarea', 'option',
+            'colgroup', 'col', 'base', 'applet',
+        ], true);
+        // Unwrapped block containers of inline content become paragraphs so
+        // stacked containers (e.g. metric cards) don't run together.
+        $block = array_fill_keys([
+            'div', 'section', 'article', 'header', 'footer', 'nav', 'aside',
+            'main', 'figure', 'figcaption', 'form', 'fieldset', 'address',
+            'details', 'summary', 'center', 'hgroup', 'dialog',
+        ], true);
+        $attributes = ['a' => ['href' => true], 'img' => ['src' => true, 'alt' => true]];
+    }
+
+    foreach (iterator_to_array($parent->childNodes) as $node) {
+        if ($node instanceof DOMComment) {
+            $parent->removeChild($node);
+            continue;
+        }
+        if (!($node instanceof DOMElement)) {
+            continue; // keep text nodes verbatim
+        }
+
+        $tag = strtolower($node->tagName);
+        if (isset($remove[$tag])) {
+            $parent->removeChild($node);
+            continue;
+        }
+
+        documentationSanitizeHtmlChildren($node);
+
+        if (!isset($keep[$tag])) {
+            if (isset($block[$tag]) && !documentationSanitizeHasBlockChild($node)) {
+                if (documentationSanitizeIsEmptyNode($node)) {
+                    // Emptied container (e.g. a decorative bar with no text) → drop.
+                    $parent->removeChild($node);
+                } else {
+                    // Block container of inline content → a paragraph, so it stays
+                    // visually separated from its siblings after conversion.
+                    $paragraph = $node->ownerDocument->createElement('p');
+                    while ($node->firstChild !== null) {
+                        $paragraph->appendChild($node->firstChild);
+                    }
+                    $parent->replaceChild($paragraph, $node);
+                }
+            } else {
+                // Inline wrapper, or a block that holds other blocks: promote the
+                // cleaned children in place and drop the tag.
+                while ($node->firstChild !== null) {
+                    $parent->insertBefore($node->firstChild, $node);
+                }
+                $parent->removeChild($node);
+            }
+            continue;
+        }
+
+        $allowed = $attributes[$tag] ?? [];
+        foreach (iterator_to_array($node->attributes) as $attribute) {
+            $name = strtolower($attribute->name);
+            if (!isset($allowed[$name])) {
+                $node->removeAttribute($attribute->name);
+                continue;
+            }
+            $allowData = ($name === 'src');
+            if (documentationSanitizeIsUnsafeUrl($attribute->value, $allowData)) {
+                $node->removeAttribute($attribute->name);
+            }
+        }
+    }
+}
+
+function documentationSanitizeIsUnsafeUrl(string $url, bool $allowData): bool
+{
+    if (preg_match('~^\s*(?:javascript|vbscript)\s*:~i', $url) === 1) {
+        return true;
+    }
+    if (!$allowData && preg_match('~^\s*data\s*:~i', $url) === 1) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * True if a node has a direct child that is block-level — meaning it can't be
+ * safely wrapped in a <p> (which may only contain inline content).
+ */
+function documentationSanitizeHasBlockChild(DOMElement $node): bool
+{
+    static $blockChild = null;
+    if ($blockChild === null) {
+        $blockChild = array_fill_keys([
+            'p', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
+            'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'h1', 'h2', 'h3', 'h4', 'h5',
+            'h6', 'blockquote', 'pre', 'hr', 'figure',
+        ], true);
+    }
+    foreach ($node->childNodes as $child) {
+        if ($child instanceof DOMElement && isset($blockChild[strtolower($child->tagName)])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * True if a node carries no meaningful content — no element children (an <img>
+ * or <br> counts as content) and no non-whitespace text.
+ */
+function documentationSanitizeIsEmptyNode(DOMElement $node): bool
+{
+    foreach ($node->childNodes as $child) {
+        if ($child instanceof DOMElement) {
+            return false;
+        }
+    }
+    return trim($node->textContent) === '';
 }
 
 function documentationImportRoot(?string $override = null): string

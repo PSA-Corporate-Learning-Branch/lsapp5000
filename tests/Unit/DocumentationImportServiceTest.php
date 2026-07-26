@@ -568,8 +568,51 @@ class DocumentationImportServiceTest extends TestCase
         $this->assertTrue($result['ok'], $result['message'] ?? '');
         $this->assertStringContainsString('## Heading', $result['markdown']);
         $this->assertContains('--from=html', $captured);
-        $this->assertContains('--to=gfm', $captured);
+        $this->assertContains('--to=gfm-raw_html', $captured);
         $this->assertContains('--sandbox', $captured);
+    }
+
+    public function testSanitizePastedHtmlUnwrapsLayoutAndStripsAttributes(): void
+    {
+        $html = '<div class="metric"><span class="value">84</span> <span>Rows</span></div>';
+        $out = documentationSanitizePastedHtml($html);
+
+        $this->assertStringNotContainsString('<div', $out);
+        $this->assertStringNotContainsString('<span', $out);
+        $this->assertStringNotContainsString('class=', $out);
+        $this->assertStringContainsString('84', $out);
+        $this->assertStringContainsString('Rows', $out);
+    }
+
+    public function testSanitizePastedHtmlKeepsTablesAndLinksButDropsPresentation(): void
+    {
+        $html = '<table class="score-table"><colgroup><col style="width:33%"/></colgroup>'
+            . '<tr><th>Area</th></tr>'
+            . '<tr><td><div class="bar"><span style="width:90%"></span></div>Deep</td></tr></table>'
+            . '<a href="https://x.test" class="link">go</a>';
+        $out = documentationSanitizePastedHtml($html);
+
+        $this->assertStringContainsString('<table>', $out);
+        $this->assertStringContainsString('<th>Area</th>', $out);
+        $this->assertStringContainsString('Deep', $out);
+        $this->assertStringNotContainsString('colgroup', $out);
+        $this->assertStringNotContainsString('class=', $out);
+        $this->assertStringNotContainsString('style=', $out);
+        $this->assertStringContainsString('href="https://x.test"', $out);
+    }
+
+    public function testSanitizePastedHtmlRemovesScriptsAndUnsafeUrls(): void
+    {
+        $html = '<p>hi</p><script>alert(1)</script>'
+            . '<a href="javascript:alert(1)">x</a>'
+            . '<img src="vbscript:foo" alt="bad">';
+        $out = documentationSanitizePastedHtml($html);
+
+        $this->assertStringNotContainsString('<script', $out);
+        $this->assertStringNotContainsString('alert(1)', $out);
+        $this->assertStringNotContainsString('javascript:', $out);
+        $this->assertStringNotContainsString('vbscript:', $out);
+        $this->assertStringContainsString('hi', $out);
     }
 
     public function testConvertsEmptyHtmlToEmptyMarkdownWithoutRunningPandoc(): void
