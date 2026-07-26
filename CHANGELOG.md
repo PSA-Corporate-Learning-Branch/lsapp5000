@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Team-scoped documentation sections.** (#344) Admins can group doc pages into
+  ordered **sections** and scope each to teams at `/documentation/sections.php`
+  (**Sections** in the docs toolbar). The documentation landing then **features
+  those sections up front for each viewer** — a section with no teams shows to
+  everyone; a team-scoped section shows to that team and its sub-teams
+  (`teams.parent_team_id` roll-up), grouped as "For your team" and "Everyone".
+  Scoping is *surfacing*, not access control — every page stays viewable and
+  searchable by anyone regardless of section. Migration:
+  `tools/migrate_doc_sections.php`.
 - **Paste from the web as Markdown in the doc editor.** (#343) Pasting content
   copied from a web page into the documentation editor now converts it to
   Markdown automatically — server-side via Pandoc (reusing the Word import/export
