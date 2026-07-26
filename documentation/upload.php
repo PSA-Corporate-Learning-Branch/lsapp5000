@@ -24,25 +24,24 @@ $user = [
     'role_level' => getUserRoleLevel(),
 ];
 
-$existingDirs = $db->query(
-    "SELECT DISTINCT directory FROM github_docs ORDER BY directory"
-)->fetchAll(PDO::FETCH_COLUMN);
-if (!in_array('docs', $existingDirs, true)) {
-    array_unshift($existingDirs, 'docs');
-}
-
-$requestedDir = trim((string)($_GET['dir'] ?? 'docs'));
-if (!in_array($requestedDir, $existingDirs, true)) {
-    $requestedDir = 'docs';
-}
+// Doc "type" choices (#367): type is the physical-folder axis, chosen at import.
+$docTypes = documentationDocTypes();
 
 $health = documentationPandocHealthCheck();
 $formError = '';
 $import = null;
-$formFolder = $requestedDir;
-$formNewFolder = '';
 $formFilename = '';
 $formTitle = '';
+
+// Default the type from ?dir (its top-level folder), else the first type.
+$formType = '';
+$dirParam = trim((string)($_GET['dir'] ?? ''));
+if (str_starts_with($dirParam, 'docs/')) {
+    $formType = explode('/', substr($dirParam, strlen('docs/')))[0];
+}
+if (!isset($docTypes[$formType])) {
+    $formType = (string)array_key_first($docTypes);
+}
 
 // Explicit round-trip target from the per-page "Update from Word" entry. It rides
 // through the convert POST via a hidden field. Validated to a real page or ignored.
@@ -77,11 +76,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'commit') {
         $importId = trim((string)($_POST['import_id'] ?? ''));
-        $formFolder = trim((string)($_POST['folder'] ?? 'docs'));
-        $formNewFolder = trim((string)($_POST['new_folder'] ?? ''));
+        $type = trim((string)($_POST['type'] ?? ''));
+        $formType = isset($docTypes[$type]) ? $type : $formType;
         $formFilename = trim((string)($_POST['filename'] ?? ''));
         $formTitle = trim((string)($_POST['title'] ?? ''));
-        $folder = $formFolder === '__new__' ? $formNewFolder : $formFolder;
+        // Type derives the create-mode folder; an unknown type falls back to
+        // general, never bare root (#367). In update mode the folder is ignored.
+        $folder = 'docs/' . (isset($docTypes[$type]) ? $type : 'general');
 
         // Round-trip: update the target page in place when the user chose to.
         // $updateTarget is the validated page carried through by the hidden field.
@@ -215,7 +216,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
 
                 <form method="post" enctype="multipart/form-data"
-                      action="<?= $base ?>/documentation/upload.php?dir=<?= urlencode($requestedDir) ?>">
+                      action="<?= $base ?>/documentation/upload.php?dir=docs/<?= urlencode($formType) ?>">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="convert">
                     <?php if ($updateTarget !== '') : ?>
@@ -249,7 +250,7 @@ include __DIR__ . '/../includes/header.php';
                     &middot; <?= $mediaLabel ?>
                 </p>
             </div>
-            <a href="<?= $base ?>/documentation/upload.php?dir=<?= urlencode($formFolder) ?>"
+            <a href="<?= $base ?>/documentation/upload.php?dir=docs/<?= urlencode($formType) ?>"
                class="btn btn-sm btn-outline-secondary">Start over</a>
         </div>
 
@@ -302,25 +303,19 @@ include __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
 
                             <div class="mb-3">
-                                <label for="folder" class="form-label">Folder</label>
-                                <select class="form-select" id="folder" name="folder">
-                                    <?php foreach ($existingDirs as $dir) : ?>
-                                        <option value="<?= htmlspecialchars($dir) ?>"
-                                                <?= $formFolder === $dir ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($dir) ?>
+                                <label for="type" class="form-label">Type</label>
+                                <select class="form-select" id="type" name="type" required>
+                                    <?php foreach ($docTypes as $slug => $label) : ?>
+                                        <option value="<?= htmlspecialchars($slug) ?>"
+                                                <?= $formType === $slug ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($label) ?>
                                         </option>
                                     <?php endforeach; ?>
-                                    <option value="__new__" <?= $formFolder === '__new__' ? 'selected' : '' ?>>
-                                        New folder…
-                                    </option>
                                 </select>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="new_folder" class="form-label">New folder path</label>
-                                <input type="text" class="form-control" id="new_folder" name="new_folder"
-                                       placeholder="docs/new-folder"
-                                       value="<?= htmlspecialchars($formNewFolder) ?>">
+                                <div class="form-text">
+                                    Files the page under <code>docs/&lt;type&gt;/</code>. Functions, teams,
+                                    and sections organise it in the app.
+                                </div>
                             </div>
 
                             <div class="mb-3">

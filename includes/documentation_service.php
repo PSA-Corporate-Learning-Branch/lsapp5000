@@ -138,6 +138,52 @@ function validateDocumentationPath(string $path): array
     return ['ok' => true, 'error' => null];
 }
 
+/**
+ * Documentation "type" registry (#367 Phase 1). Type is the single physical-folder
+ * axis for a doc — one per doc, mapping to its top-level folder under docs/. It's
+ * chosen at create time; the many-to-many function/team/section links are separate,
+ * app-side labels that never move the file. Seeded from the existing top-level
+ * folders; extend here (or promote to a table) as new types are needed.
+ *
+ * @return array<string,string> folder slug => human label, in display order
+ */
+function documentationDocTypes(): array
+{
+    return [
+        'guides' => 'Guide',
+        'reference' => 'Reference',
+        'development' => 'Development',
+        'general' => 'General',
+    ];
+}
+
+/**
+ * Build the storage path for a new doc of the given type: docs/<type>/<filename>.
+ * An unknown or empty type falls back to docs/general/ — never the bare docs/ root
+ * (#367). The filename is used as-is (callers slugify/append .md first).
+ */
+function documentationPathForType(string $typeSlug, string $filename): string
+{
+    $slug = isset(documentationDocTypes()[$typeSlug]) ? $typeSlug : 'general';
+    return 'docs/' . $slug . '/' . ltrim($filename, '/');
+}
+
+/**
+ * The type slug a doc path belongs to — its top-level folder under docs/. A
+ * root-level doc (docs/foo.md) or a non-docs path maps to 'general'. The returned
+ * slug is the raw folder and may not be a registered type (e.g. a legacy folder);
+ * callers that need a label should check documentationDocTypes() (#367).
+ */
+function documentationTypeFromPath(string $path): string
+{
+    if (!str_starts_with($path, 'docs/')) {
+        return 'general';
+    }
+    $rest = substr($path, strlen('docs/'));
+    $slash = strpos($rest, '/');
+    return $slash === false ? 'general' : substr($rest, 0, $slash);
+}
+
 /* -------------------------------------------------------------------- */
 /* Commit message                                                       */
 /* -------------------------------------------------------------------- */

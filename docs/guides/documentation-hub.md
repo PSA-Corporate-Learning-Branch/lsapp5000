@@ -133,12 +133,12 @@ The History link is visible to all authenticated users — read-only audit, even
 
 From the directory browser at `/documentation/`, admins see a **New page** button next to the page title. Clicking it opens a form with:
 
-- **Folder** — a dropdown of every existing folder under `docs/`, with a **New folder…** option at the bottom for creating a new one. Selecting that reveals a separate text field for the new folder path.
+- **Type** — a dropdown of doc types (Guide, Reference, Development, General). The type *is* the physical folder: the page is filed under `docs/<type>/`. You no longer pick a raw folder — functions, teams, and sections organise the page inside the app (set them from the page's **Links**). An unrecognised type falls back to `docs/general/`, never the bare `docs/` root.
 - **Title** — required. Becomes the first `#` heading of the page if your body doesn't have one.
 - **Filename** — optional. If left blank, it's auto-derived from the title (`Statement on A11Y` → `statement-on-a11y.md`). The `.md` suffix is appended automatically.
 - **Body** — Markdown, EasyMDE-backed. May start with its own `# Heading` — if it does, the title-as-heading is not prepended.
 
-The button passes the currently-browsed folder via `?dir=`, so creating a new page from inside `docs/guides` pre-selects that folder.
+The button passes the currently-browsed folder via `?dir=`, so creating a new page from inside `docs/guides` pre-selects the matching **type**.
 
 **Validation:**
 
@@ -156,7 +156,7 @@ Admins can create a new page from a modern Word document:
 2. Click **Import Word** beside **New page**.
 3. Select a `.docx` file up to 10 MB and click **Convert and preview**.
 4. Review the rendered Markdown and extracted-image count.
-5. Choose the target folder, page title, and filename.
+5. Choose the **type** (which files it under `docs/<type>/`), page title, and filename.
 6. Click **Commit page and images**.
 
 The upload is converted locally by Pandoc; LSApp does not send the Word document

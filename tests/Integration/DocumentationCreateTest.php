@@ -49,7 +49,7 @@ class DocumentationCreateTest extends TestCase
         $this->assertSame(403, $response['status']);
     }
 
-    public function testAdminGetsFormWithFolderDropdown(): void
+    public function testAdminGetsFormWithTypeDropdown(): void
     {
         $this->setWriteMode('direct-to-main');
         $response = $this->requestPage(
@@ -60,8 +60,13 @@ class DocumentationCreateTest extends TestCase
         );
 
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('docs/guides', $response['body']);
-        $this->assertStringContainsString('value="__new__"', $response['body']);
+        // Type dropdown (#367) — the folder is derived from the type, and the old
+        // free-form "New folder…" option is gone.
+        $this->assertStringContainsString('name="type"', $response['body']);
+        $this->assertStringContainsString('value="guides"', $response['body']);
+        $this->assertStringContainsString('value="reference"', $response['body']);
+        $this->assertStringContainsString('value="general"', $response['body']);
+        $this->assertStringNotContainsString('value="__new__"', $response['body']);
         // The doc-create markdown editor specifically — not the bare
         // `data-easymde` attribute, which now also appears via the
         // page-feedback modal present on every page.
@@ -70,7 +75,7 @@ class DocumentationCreateTest extends TestCase
         $this->assertStringContainsString('data-easymde-html-paste=', $response['body']);
     }
 
-    public function testDirQueryParamPreFillsFolder(): void
+    public function testDirQueryParamPreFillsType(): void
     {
         $this->setWriteMode('direct-to-main');
         $response = $this->requestPage(
@@ -80,15 +85,14 @@ class DocumentationCreateTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
-        // The selected option should appear; we look for the substring
-        // 'value="docs/guides" selected'.
+        // ?dir maps to its top-level folder → the matching type is pre-selected.
         $this->assertMatchesRegularExpression(
-            '/value="docs\/guides"\s+selected/',
+            '/value="guides"\s+selected/',
             $response['body']
         );
     }
 
-    public function testDirQueryParamWithInvalidPathFallsBackToDocs(): void
+    public function testDirQueryParamWithUnknownFolderFallsBackToDefaultType(): void
     {
         $this->setWriteMode('direct-to-main');
         $response = $this->requestPage(
@@ -98,8 +102,9 @@ class DocumentationCreateTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002']
         );
 
+        // A non-docs / unknown dir falls back to the first type (Guide).
         $this->assertMatchesRegularExpression(
-            '/value="docs"\s+selected/',
+            '/value="guides"\s+selected/',
             $response['body']
         );
     }
@@ -123,7 +128,7 @@ class DocumentationCreateTest extends TestCase
             [],
             [
                 'csrf_token' => 'valid-csrf',
-                'folder' => 'docs/guides',
+                'type' => 'guides',
                 'filename' => 'fresh-page.md',
                 'title' => 'Fresh Page',
                 'body' => 'New body content.',
@@ -169,7 +174,7 @@ class DocumentationCreateTest extends TestCase
             [],
             [
                 'csrf_token' => 'valid-csrf',
-                'folder' => 'docs/guides',
+                'type' => 'guides',
                 'filename' => '',
                 'title' => 'My Brand New Guide',
                 'body' => '',
@@ -201,7 +206,7 @@ class DocumentationCreateTest extends TestCase
             [],
             [
                 'csrf_token' => 'valid-csrf',
-                'folder' => 'docs/guides',
+                'type' => 'guides',
                 'filename' => 'preheaded.md',
                 'title' => 'Ignored',
                 'body' => "# Already has heading\n\nBody.",
@@ -235,7 +240,7 @@ class DocumentationCreateTest extends TestCase
             [],
             [
                 'csrf_token' => 'valid-csrf',
-                'folder' => 'docs/guides',
+                'type' => 'guides',
                 'filename' => 'leave-calendar.md',
                 'title' => 'Override',
                 'body' => 'My body',
@@ -260,7 +265,7 @@ class DocumentationCreateTest extends TestCase
             [],
             [
                 'csrf_token' => 'wrong-token',
-                'folder' => 'docs/guides',
+                'type' => 'guides',
                 'filename' => 'foo.md',
                 'title' => 'Foo',
                 'body' => 'body',
@@ -286,7 +291,7 @@ class DocumentationCreateTest extends TestCase
         $this->assertStringContainsString('disabled', $response['session']['_flash']['message'] ?? '');
     }
 
-    public function testNewFolderOptionUsesNewFolderField(): void
+    public function testTypeDeterminesTheFolder(): void
     {
         $this->setWriteMode('direct-to-main');
         $env = $this->githubQueueEnv([
@@ -302,8 +307,7 @@ class DocumentationCreateTest extends TestCase
             [],
             [
                 'csrf_token' => 'valid-csrf',
-                'folder' => '__new__',
-                'new_folder' => 'docs/brand-new-folder',
+                'type' => 'reference',
                 'filename' => 'first-page.md',
                 'title' => 'First Page',
                 'body' => '',
@@ -313,8 +317,44 @@ class DocumentationCreateTest extends TestCase
             $env
         );
 
+        // The chosen type files the page under docs/<type>/.
         $row = $this->db->query(
-            "SELECT path FROM github_docs WHERE path = 'docs/brand-new-folder/first-page.md'"
+            "SELECT path FROM github_docs WHERE path = 'docs/reference/first-page.md'"
+        )->fetch();
+        $this->assertNotFalse($row);
+    }
+
+    public function testUnknownTypeFallsBackToTheGeneralFolder(): void
+    {
+        // The type <select> is `required` with valid options, so this is the
+        // defensive path: an unknown/crafted type files under docs/general/,
+        // never the bare docs/ root (#367).
+        $this->setWriteMode('direct-to-main');
+        $env = $this->githubQueueEnv([
+            ['status' => 404, 'body' => ['message' => 'Not Found']],
+            ['status' => 201, 'body' => [
+                'content' => ['sha' => 's', 'html_url' => ''],
+                'commit' => ['sha' => 'c', 'html_url' => ''],
+            ]],
+        ]);
+
+        $this->requestPage(
+            'documentation/new.php',
+            [],
+            [
+                'csrf_token' => 'valid-csrf',
+                'type' => 'bogus',
+                'filename' => 'x.md',
+                'title' => 'X',
+                'body' => '',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $env
+        );
+
+        $row = $this->db->query(
+            "SELECT path FROM github_docs WHERE path = 'docs/general/x.md'"
         )->fetch();
         $this->assertNotFalse($row);
     }
