@@ -288,12 +288,12 @@ When someone **edits an owned page in the hub**, the owner is emailed a short "y
 
 ## Documentation Dashboard
 
-The **Dashboard** link in the documentation sidebar opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It's a **progressive-disclosure** view — a left section nav, one section shown at a time, so you're never scrolling a wall of panels — and only the selected section's queries run:
+The **Dashboard** link in the documentation sidebar opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It carries the **same sidebar as the rest of the hub** (search, menu, bookmarks) with its section nav folded in, and it's a **progressive-disclosure** view — one section shown at a time, so you're never scrolling a wall of panels — and only the selected section's queries run:
 
 - **Overview** — the totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived) and a per-folder breakdown.
 - **Ownership** — an owners leaderboard, recent ownership claims, and the **Unowned pages** worklist (active pages with no owner; its count also rides along as a nav badge).
 - **Activity** — recently updated pages, the ones longest since updated, and the most-bookmarked pages.
-- **Linkages** — the function and team linkages: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team).
+- **Linkages** — the function and team linkages: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team). The function and team **names are links** — functions to the function map, teams to their card on the teams page.
 
 Switching sections swaps the panel in place (htmx) and keeps the URL in sync; with no JavaScript each nav item is a plain link that loads the section as a full page.
 

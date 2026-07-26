@@ -255,7 +255,7 @@ $renderMain = static function () use ($sections, $activeSection, $stats, $data, 
                                     <?php endif; ?>
                                     <details class="list-group-item">
                                         <summary style="cursor: pointer;">
-                                            <?= htmlspecialchars($fn['name']) ?>
+                                            <a href="<?= $base ?>/function-map.php?id=<?= (int)$fn['id'] ?>"><?= htmlspecialchars($fn['name']) ?></a>
                                             <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= count($fn['docs']) ?></span>
                                         </summary>
                                         <ul class="list-unstyled small mt-1 mb-0 ms-3">
@@ -285,8 +285,8 @@ $renderMain = static function () use ($sections, $activeSection, $stats, $data, 
                             <ul class="list-group list-group-flush" style="max-height: 24rem; overflow-y: auto;">
                                 <?php foreach ($functionsWithoutDocs as $fn) : ?>
                                     <li class="list-group-item d-flex justify-content-between gap-2">
-                                        <span><?= htmlspecialchars($fn['name']) ?></span>
-                                        <span class="text-body-secondary small"><?= htmlspecialchars($fn['category']) ?></span>
+                                        <a href="<?= $base ?>/function-map.php?id=<?= (int)$fn['id'] ?>" class="text-truncate"><?= htmlspecialchars($fn['name']) ?></a>
+                                        <span class="text-body-secondary small text-nowrap"><?= htmlspecialchars($fn['category']) ?></span>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
@@ -304,7 +304,7 @@ $renderMain = static function () use ($sections, $activeSection, $stats, $data, 
                             <ul class="list-group list-group-flush" style="max-height: 24rem; overflow-y: auto;">
                                 <?php foreach ($docsByTeam as $team) : ?>
                                     <li class="list-group-item d-flex justify-content-between gap-2">
-                                        <span><?= htmlspecialchars($team['team_name']) ?></span>
+                                        <a href="<?= $base ?>/teams.php#team-<?= htmlspecialchars($team['team_id']) ?>"><?= htmlspecialchars($team['team_name']) ?></a>
                                         <span class="text-body-secondary small text-nowrap">
                                             <?= (int)$team['section_count'] ?> section<?= (int)$team['section_count'] === 1 ? '' : 's' ?>
                                             &middot; <?= (int)$team['doc_count'] ?> doc<?= (int)$team['doc_count'] === 1 ? '' : 's' ?>
@@ -329,35 +329,28 @@ if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
     exit;
 }
 
+// Reuse the shared docs sidebar so the dashboard matches the rest of the sub-app
+// (#361): the section nav rides in its $sidebarExtra slot, and the Dashboard menu
+// item is highlighted. _sidebar.php also pulls in the toggle script.
+$sidebarActive = 'dashboard';
+$sidebarExtra = static function () use ($renderNav): void {
+    ?>
+    <div class="small fw-semibold text-body-secondary text-uppercase mb-2">Dashboard</div>
+    <?php
+    $renderNav(false);
+};
+
 $page_title = 'Documentation Dashboard';
 include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="container-fluid">
     <div class="row gx-0">
-        <aside class="app-sidebar col-md-3 bg-body-tertiary border-end" id="docsDashSidebar">
-            <div class="app-sidebar-inner p-4">
-                <h2 class="h5 mb-3">Dashboard</h2>
-                <?php $renderNav(false); ?>
-
-                <h2 class="h6 mb-3">Documentation</h2>
-                <div class="list-group list-group-flush small">
-                    <a href="<?= $base ?>/documentation/" class="list-group-item list-group-item-action bg-transparent px-0">
-                        <i class="bi bi-house-door me-2" aria-hidden="true"></i>Documentation home
-                    </a>
-                    <?php if (isAdmin()) : ?>
-                        <a href="<?= $base ?>/documentation/sections.php" class="list-group-item list-group-item-action bg-transparent px-0">
-                            <i class="bi bi-collection me-2" aria-hidden="true"></i>Sections
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </aside>
-
+        <?php include __DIR__ . '/_sidebar.php'; ?>
         <main class="col p-3 p-md-4">
             <div class="d-flex align-items-center gap-2 mb-3">
                 <button class="btn btn-outline-secondary app-sidebar-toggle" type="button"
-                        data-sidebar-target="#docsDashSidebar" aria-expanded="true" aria-controls="docsDashSidebar"
+                        data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
                         aria-label="Toggle sidebar">
                     <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                 </button>
@@ -377,5 +370,4 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php include __DIR__ . '/_sidebar_toggle.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

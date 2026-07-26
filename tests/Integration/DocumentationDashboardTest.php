@@ -28,8 +28,12 @@ class DocumentationDashboardTest extends TestCase
         $response = $this->dash();
 
         $this->assertPageRenders($response);
+        // The dashboard reuses the shared docs sidebar (#361) — same search box and
+        // menu as every other docs page — with the section nav folded in.
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('name="q"', $response['body']);
+        $this->assertStringContainsString('role="search"', $response['body']);
         // The progressive-disclosure section nav is present with all four sections.
-        $this->assertStringContainsString('id="docsDashSidebar"', $response['body']);
         $this->assertStringContainsString('Ownership', $response['body']);
         $this->assertStringContainsString('Linkages', $response['body']);
         // Overview shows the stat tiles + the folder breakdown...
@@ -69,6 +73,29 @@ class DocumentationDashboardTest extends TestCase
         $this->assertStringContainsString('Docs by team', $response['body']);
     }
 
+    public function testLinkageNamesLinkToTheirPages(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        // A function with an active linked doc (700), a doc-less function (702), and a
+        // team-scoped section — so all three linkage cards have a name to link.
+        $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at) VALUES ('docs/guides/x.md','x.md','docs/guides','Guide X','','s','2026-07-01 09:00:00')");
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (700, 'Ops', 'Sync coordinator')");
+        $this->db->exec("INSERT INTO functions_documentation (function_id, doc_path) VALUES (700, 'docs/guides/x.md')");
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (702, 'Gov', 'Privacy')");
+        $sec = createDocumentationSection($this->db, 'Ops Handbook')['id'];
+        addDocumentationSectionPage($this->db, $sec, 'docs/guides/x.md');
+        setDocumentationSectionTeams($this->db, $sec, ['Operations']);
+
+        $response = $this->dash(['section' => 'linkages']);
+
+        $this->assertPageRenders($response);
+        // The function with docs and the coverage-gap function both link to the map.
+        $this->assertStringContainsString('function-map.php?id=700', $response['body']);
+        $this->assertStringContainsString('function-map.php?id=702', $response['body']);
+        // The team links to its card on the teams page.
+        $this->assertStringContainsString('teams.php#team-Operations', $response['body']);
+    }
+
     public function testUnknownSectionFallsBackToOverview(): void
     {
         $response = $this->dash(['section' => 'bogus']);
@@ -90,7 +117,7 @@ class DocumentationDashboardTest extends TestCase
         $this->assertStringContainsString('id="dashboard-main"', $response['body']);
         $this->assertStringContainsString('Unowned pages', $response['body']);
         // ...but the full-page chrome (the sidebar aside) is not re-sent.
-        $this->assertStringNotContainsString('id="docsDashSidebar"', $response['body']);
+        $this->assertStringNotContainsString('id="docsSidebar"', $response['body']);
         // The nav active-state is kept in sync out of band.
         $this->assertStringContainsString('hx-swap-oob', $response['body']);
     }
