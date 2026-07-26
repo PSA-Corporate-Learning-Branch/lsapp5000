@@ -16,6 +16,9 @@ $unowned = documentationDashboardUnownedPages($db, 100);
 $mostBookmarked = documentationDashboardMostBookmarked($db, 10);
 $stalest = documentationDashboardStalest($db, 10);
 $byFolder = documentationDashboardByFolder($db);
+$docsByFunction = documentationDashboardDocsByFunction($db);
+$functionsWithoutDocs = documentationDashboardFunctionsWithoutDocs($db);
+$docsByTeam = documentationDashboardDocsByTeam($db);
 
 $docLink = static function (string $path) use ($base): string {
     return $base . '/documentation/github-doc.php?path=' . urlencode($path);
@@ -197,6 +200,83 @@ include __DIR__ . '/../includes/header.php';
                             <li class="list-group-item d-flex justify-content-between gap-2">
                                 <a href="<?= $base ?>/documentation/?dir=<?= urlencode($row['directory']) ?>" class="text-truncate"><code><?= htmlspecialchars($row['directory']) ?></code></a>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= (int)$row['count'] ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Docs by function -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Docs by function</div>
+                <?php if (empty($docsByFunction)) : ?>
+                    <div class="card-body text-body-secondary small">No documentation is linked to a function yet.</div>
+                <?php else : ?>
+                    <div class="list-group list-group-flush" style="max-height: 22rem; overflow-y: auto;">
+                        <?php $lastCat = null; ?>
+                        <?php foreach ($docsByFunction as $fn) : ?>
+                            <?php if ($fn['category'] !== $lastCat) : ?>
+                                <?php $lastCat = $fn['category']; ?>
+                                <div class="list-group-item bg-body-secondary fw-semibold small text-uppercase"><?= htmlspecialchars($fn['category']) ?></div>
+                            <?php endif; ?>
+                            <details class="list-group-item">
+                                <summary style="cursor: pointer;">
+                                    <?= htmlspecialchars($fn['name']) ?>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= count($fn['docs']) ?></span>
+                                </summary>
+                                <ul class="list-unstyled small mt-1 mb-0 ms-3">
+                                    <?php foreach ($fn['docs'] as $doc) : ?>
+                                        <li><a href="<?= $docLink($doc['path']) ?>"><?= htmlspecialchars($doc['title']) ?></a></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </details>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Functions without docs (coverage gap) -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Functions without docs
+                    <?php if (!empty($functionsWithoutDocs)) : ?>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1"><?= count($functionsWithoutDocs) ?></span>
+                    <?php endif; ?>
+                </div>
+                <?php if (empty($functionsWithoutDocs)) : ?>
+                    <div class="card-body text-success-emphasis small">Every function has at least one linked doc.</div>
+                <?php else : ?>
+                    <ul class="list-group list-group-flush" style="max-height: 22rem; overflow-y: auto;">
+                        <?php foreach ($functionsWithoutDocs as $fn) : ?>
+                            <li class="list-group-item d-flex justify-content-between gap-2">
+                                <span><?= htmlspecialchars($fn['name']) ?></span>
+                                <span class="text-body-secondary small"><?= htmlspecialchars($fn['category']) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Docs by team -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-people me-1" aria-hidden="true"></i>Docs by team</div>
+                <?php if (empty($docsByTeam)) : ?>
+                    <div class="card-body text-body-secondary small">No sections are scoped to a team yet.</div>
+                <?php else : ?>
+                    <ul class="list-group list-group-flush" style="max-height: 22rem; overflow-y: auto;">
+                        <?php foreach ($docsByTeam as $team) : ?>
+                            <li class="list-group-item d-flex justify-content-between gap-2">
+                                <span><?= htmlspecialchars($team['team_name']) ?></span>
+                                <span class="text-body-secondary small text-nowrap">
+                                    <?= (int)$team['section_count'] ?> section<?= (int)$team['section_count'] === 1 ? '' : 's' ?>
+                                    &middot; <?= (int)$team['doc_count'] ?> doc<?= (int)$team['doc_count'] === 1 ? '' : 's' ?>
+                                </span>
                             </li>
                         <?php endforeach; ?>
                     </ul>

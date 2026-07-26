@@ -39,6 +39,64 @@ class DocumentationDashboardServiceTest extends TestCase
         $this->db->exec("INSERT INTO functions_documentation (function_id, doc_path) VALUES (700, 'docs/guides/courses.md')");
     }
 
+    public function testDocsByFunctionListsActiveDocsPerFunction(): void
+    {
+        $result = documentationDashboardDocsByFunction($this->db);
+
+        $this->assertCount(1, $result);
+        $this->assertSame('Sync coordinator', $result[0]['name']);
+        $this->assertSame('Ops', $result[0]['category']);
+        $this->assertSame(['docs/guides/courses.md'], array_column($result[0]['docs'], 'path'));
+    }
+
+    public function testDocsByFunctionExcludesArchivedOnlyAndDoclessFunctions(): void
+    {
+        // 701 links only an archived doc; 702 has no docs. Neither should appear.
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (701, 'Ops', 'Archivist')");
+        $this->db->exec("INSERT INTO functions_documentation (function_id, doc_path) VALUES (701, 'docs/archive/old.md')");
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (702, 'Gov', 'Privacy')");
+
+        $names = array_column(documentationDashboardDocsByFunction($this->db), 'name');
+
+        $this->assertContains('Sync coordinator', $names);
+        $this->assertNotContains('Archivist', $names);
+        $this->assertNotContains('Privacy', $names);
+    }
+
+    public function testFunctionsWithoutDocsIsACoverageGap(): void
+    {
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (701, 'Ops', 'Archivist')");
+        $this->db->exec("INSERT INTO functions_documentation (function_id, doc_path) VALUES (701, 'docs/archive/old.md')");
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (702, 'Gov', 'Privacy')");
+
+        $names = array_column(documentationDashboardFunctionsWithoutDocs($this->db), 'name');
+
+        // 700 has an active doc → not a gap; 701 (archived-only) and 702 (none) are.
+        $this->assertNotContains('Sync coordinator', $names);
+        $this->assertContains('Archivist', $names);
+        $this->assertContains('Privacy', $names);
+    }
+
+    public function testDocsByTeamCountsSectionsAndActiveDocs(): void
+    {
+        $this->db->exec("INSERT OR IGNORE INTO teams (id, name, is_branch, sort_order) VALUES ('T_OPS', 'Ops Team', 1, 1)");
+        $this->db->exec("INSERT INTO doc_sections (id, name, sort_order) VALUES (500, 'Runbooks', 1)");
+        $this->db->exec("INSERT INTO doc_section_teams (section_id, team_id) VALUES (500, 'T_OPS')");
+        $this->db->exec(
+            "INSERT INTO doc_section_pages (section_id, doc_path, sort_order) VALUES
+                (500, 'docs/guides/courses.md', 0),
+                (500, 'docs/reference/schema.md', 1),
+                (500, 'docs/archive/old.md', 2)"
+        );
+
+        $result = documentationDashboardDocsByTeam($this->db);
+
+        $this->assertCount(1, $result);
+        $this->assertSame('T_OPS', $result[0]['team_id']);
+        $this->assertSame(1, $result[0]['section_count']);
+        $this->assertSame(2, $result[0]['doc_count']); // archived page excluded
+    }
+
     public function testStats(): void
     {
         $stats = documentationDashboardStats($this->db);
