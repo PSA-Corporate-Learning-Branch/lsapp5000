@@ -127,3 +127,41 @@ function renameFunctionDocumentation(PDO $db, string $oldPath, string $newPath):
     $move->execute([$newPath, $oldPath]);
     return $move->rowCount();
 }
+
+/**
+ * The functions a person is assigned to (via functions_people) that have at least
+ * one active linked doc, each with those docs (archived excluded). Functions with
+ * no active doc are omitted entirely. Ordered by category then name; docs by title.
+ * Powers the docs landing's "Your functions" column (#363).
+ *
+ * @return array<int,array{id:int,category:string,name:string,docs:array<int,array{path:string,title:string}>}>
+ */
+function listPersonFunctionsWithDocs(PDO $db, int $personId): array
+{
+    $stmt = $db->prepare(
+        "SELECT f.id, f.category, f.name, gd.path AS doc_path, gd.title AS doc_title
+         FROM functions f
+         JOIN functions_people fp ON fp.function_id = f.id AND fp.person_id = :pid
+         JOIN functions_documentation fd ON fd.function_id = f.id
+         JOIN github_docs gd ON gd.path = fd.doc_path
+         WHERE gd.path NOT LIKE 'docs/archive/%'
+         ORDER BY f.category, f.name, gd.title"
+    );
+    $stmt->execute([':pid' => $personId]);
+
+    $functions = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $id = (int)$row['id'];
+        if (!isset($functions[$id])) {
+            $functions[$id] = [
+                'id' => $id,
+                'category' => (string)$row['category'],
+                'name' => (string)$row['name'],
+                'docs' => [],
+            ];
+        }
+        $functions[$id]['docs'][] = ['path' => (string)$row['doc_path'], 'title' => (string)$row['doc_title']];
+    }
+
+    return array_values($functions);
+}

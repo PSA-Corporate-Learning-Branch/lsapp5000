@@ -132,6 +132,26 @@ class DocumentationSectionsTest extends TestCase
         $this->assertStringNotContainsString('Your bookmarks', $response['body']);
     }
 
+    public function testLandingShowsViewerFunctionsColumn(): void
+    {
+        require_once __DIR__ . '/../../includes/function_docs_service.php';
+        // A function assigned to the viewer (TEST001), with a linked active doc (#363).
+        $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at) VALUES ('docs/guides/fx.md','fx.md','docs/guides','Function Doc','','sfx','2026-07-01 09:00:00')");
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (750, 'Ops', 'Release Coordinator')");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) SELECT 750, id FROM people WHERE idir = 'TEST001'");
+        addFunctionDocumentation($this->db, 750, 'docs/guides/fx.md');
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertPageRenders($response);
+        // The viewer's functions column appears, listing the function and its doc.
+        $this->assertStringContainsString('Your functions', $response['body']);
+        $this->assertStringContainsString('Release Coordinator', $response['body']);
+        $this->assertStringContainsString('Function Doc', $response['body']);
+        // The function name links to the function map.
+        $this->assertStringContainsString('function-map.php?id=750', $response['body']);
+    }
+
     public function testArchivedDocExcludedFromSearch(): void
     {
         $this->db->exec(

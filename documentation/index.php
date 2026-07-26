@@ -56,6 +56,17 @@ if ($isRoot && $q === '' && $docCount > 0) {
 // Name the "For your team" heading after the viewer's actual team when known.
 $teamHeading = $viewerTeamName !== null ? 'For ' . $viewerTeamName : 'For your team';
 
+// The functions the viewer is assigned to, each with its active docs (#363) —
+// surfaced in a second column beside the team sections on the landing.
+$viewerFunctions = [];
+if ($isRoot && $q === '' && $docCount > 0) {
+    require_once __DIR__ . '/../includes/function_docs_service.php';
+    $viewerPersonId = (int)(getCurrentUser()['id'] ?? 0);
+    if ($viewerPersonId > 0) {
+        $viewerFunctions = listPersonFunctionsWithDocs($db, $viewerPersonId);
+    }
+}
+
 // Folder outline for the root landing (#349): every active page grouped by its
 // top-level docs/ folder, shown as collapsed sections so all pages are reachable
 // without a wall of links. Archived pages and the root README are excluded.
@@ -291,7 +302,7 @@ include __DIR__ . '/../includes/header.php';
         </a>
             <?php endif; ?>
 
-            <?php if ($isRoot && (!empty($viewerSections) || !empty($folderSections) || !empty($functionGroups))) : ?>
+            <?php if ($isRoot && (!empty($viewerSections) || !empty($viewerFunctions) || !empty($folderSections) || !empty($functionGroups))) : ?>
         <!-- Curated sections (expanded) + folder outline (collapsed) — #344/#349 -->
                 <?php
                 // One <details> per section. Curated sections open; folders collapsed
@@ -321,12 +332,44 @@ include __DIR__ . '/../includes/header.php';
                 $teamSections = array_values(array_filter($viewerSections, static fn ($s) => $s['team_scoped']));
                 $globalSections = array_values(array_filter($viewerSections, static fn ($s) => !$s['team_scoped']));
     ?>
-                <?php if ($teamSections !== []) : ?>
+                <?php if ($teamSections !== [] || $viewerFunctions !== []) : ?>
         <h2 class="h5 mb-2"><?= htmlspecialchars($teamHeading) ?></h2>
-        <div class="mb-4">
-                    <?php foreach ($teamSections as $s) : ?>
-                        <?= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true) ?>
-                    <?php endforeach; ?>
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+                    <?php if ($teamSections !== []) : ?>
+                        <?php foreach ($teamSections as $s) : ?>
+                            <?= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true) ?>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                <p class="text-body-secondary small mb-0">No sections are featured for your team yet.</p>
+                    <?php endif; ?>
+            </div>
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Your functions</div>
+                    <?php if ($viewerFunctions === []) : ?>
+                        <div class="card-body text-body-secondary small">None of your functions have docs yet.</div>
+                    <?php else : ?>
+                        <div class="list-group list-group-flush">
+                            <?php foreach ($viewerFunctions as $vf) : ?>
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <a href="<?= $base ?>/function-map.php?id=<?= (int)$vf['id'] ?>" class="fw-semibold"><?= htmlspecialchars($vf['name']) ?></a>
+                                        <span class="text-body-secondary small text-nowrap"><?= htmlspecialchars($vf['category']) ?></span>
+                                    </div>
+                                    <ul class="list-unstyled small mt-1 mb-0 ms-3">
+                                        <?php foreach ($vf['docs'] as $vfDoc) : ?>
+                                            <li>
+                                                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($vfDoc['path']) ?>"><?= htmlspecialchars($vfDoc['title']) ?></a>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
                 <?php endif; ?>
                 <?php if ($globalSections !== []) : ?>
@@ -396,7 +439,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
             <?php endif; ?>
 
-            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($functionGroups)) : ?>
+            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($viewerFunctions) && empty($functionGroups)) : ?>
         <div class="text-center text-body-secondary py-5">
             <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
             <p class="mb-0">No documents in this directory.</p>

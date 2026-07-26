@@ -53,6 +53,13 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Docs landing: your functions and their docs.** (#363) The **For [Team]**
+  section on the documentation landing is now a two-column layout — the team's
+  featured sections on the left, and a new **Your functions** panel on the right
+  listing the functions you're assigned to (via the org function map) that have
+  documentation, with each one's linked docs. Function names link to the function
+  map; docs open in the viewer. Archived docs are excluded, and functions with no
+  docs yet are omitted.
 - **Assign a doc page to functions & sections from the page.** (#350) Admins can
   now manage a page's function links and section membership directly from the doc
   page — a **Links** popover in the toolbar with a type-ahead add picker (a

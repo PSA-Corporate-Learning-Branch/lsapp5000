@@ -45,9 +45,12 @@ simply stays open. The Word-import and new-page forms remain full-width.
 
 ### Root View
 
-The root view is **generated**, not a rendered README: it shows the viewer's
-curated sections (expanded), then a collapsed **Browse the docs** outline of every
-folder and its pages, plus a **By function** group (see
+The root view is **generated**, not a rendered README. At the top, the **For
+[Team]** area is a two-column layout: the viewer's curated team sections (expanded)
+on the left, and a **Your functions** panel on the right listing the functions the
+viewer is assigned to (via the org function map), each with its linked docs.
+Below that come the global **Everyone** sections, a collapsed **Browse the docs**
+outline of every folder and its pages, and a **By function** group (see
 [Sections](#sections-admins) below for the full layout). `docs/README.md` is no
 longer dumped on the landing — it still lives in the repo and opens like any
 other page via its direct link.
