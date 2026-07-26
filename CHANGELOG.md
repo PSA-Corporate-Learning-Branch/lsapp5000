@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Documentation dashboard feels like the rest of the hub.** (#361) The dashboard
+  now uses the same left sidebar as every other docs page — search box, menu, and
+  bookmarks — with its section nav folded in, instead of a bespoke one. The docs
+  sidebar menu picks up the `list-group` "navlist" styling (with an active-item
+  highlight), and on the **Linkages** section the function and team names are now
+  clickable — functions link to the function map, teams to their card on the teams
+  page.
 - **Documentation dashboard is now progressive-disclosure.** (#357) The dashboard
   no longer renders a dozen panels in one wall. It has a left **section nav** —
   **Overview** (totals + pages-by-folder), **Ownership** (owners, recent claims,

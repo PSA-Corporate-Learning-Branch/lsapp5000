@@ -77,6 +77,22 @@ class DocumentationDashboardServiceTest extends TestCase
         $this->assertContains('Privacy', $names);
     }
 
+    public function testFunctionsWithoutDocsIncludesFunctionId(): void
+    {
+        // The id lets the dashboard link each coverage-gap function to the function map.
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (702, 'Gov', 'Privacy')");
+
+        $privacy = null;
+        foreach (documentationDashboardFunctionsWithoutDocs($this->db) as $row) {
+            if ($row['name'] === 'Privacy') {
+                $privacy = $row;
+                break;
+            }
+        }
+        $this->assertNotNull($privacy);
+        $this->assertSame(702, $privacy['id']);
+    }
+
     public function testDocsByTeamCountsSectionsAndActiveDocs(): void
     {
         $this->db->exec("INSERT OR IGNORE INTO teams (id, name, is_branch, sort_order) VALUES ('T_OPS', 'Ops Team', 1, 1)");

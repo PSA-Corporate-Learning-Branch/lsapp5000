@@ -209,12 +209,12 @@ function documentationDashboardDocsByFunction(PDO $db): array
  * Functions with no active linked doc — a coverage worklist mirroring the
  * unowned-pages card. Ordered by category then name.
  *
- * @return array<int,array{category:string,name:string}>
+ * @return array<int,array{id:int,category:string,name:string}>
  */
 function documentationDashboardFunctionsWithoutDocs(PDO $db): array
 {
     $rows = $db->query(
-        "SELECT f.category, f.name
+        "SELECT f.id, f.category, f.name
          FROM functions f
          WHERE NOT EXISTS (
              SELECT 1 FROM functions_documentation fd
@@ -225,7 +225,7 @@ function documentationDashboardFunctionsWithoutDocs(PDO $db): array
     )->fetchAll(PDO::FETCH_ASSOC);
 
     return array_map(
-        static fn (array $r): array => ['category' => (string)$r['category'], 'name' => (string)$r['name']],
+        static fn (array $r): array => ['id' => (int)$r['id'], 'category' => (string)$r['category'], 'name' => (string)$r['name']],
         $rows
     );
 }
