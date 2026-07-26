@@ -14,6 +14,10 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Docs viewer caps the reading width.** (#365) Rendered documentation content no
+  longer stretches the full width of the column — it's capped at a comfortable
+  prose measure so text stays readable on wide/4K screens. Wide tables scroll
+  within the column; the page header and toolbar are unaffected.
 - **Documentation dashboard feels like the rest of the hub.** (#361) The dashboard
   now uses the same left sidebar as every other docs page — search box, menu, and
   bookmarks — with its section nav folded in, instead of a bespoke one. The docs
