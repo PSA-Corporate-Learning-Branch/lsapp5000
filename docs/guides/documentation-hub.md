@@ -244,8 +244,10 @@ rolls up `teams.parent_team_id`, so a Coaching member also sees Leaders sections
 
 Scoping is **surfacing, not access control** — every page stays viewable and
 searchable by any authenticated user regardless of section. On the documentation
-landing, curated sections come first and are **expanded** — grouped as **For your
-team** (team-scoped) and **Everyone** (global). When you have bookmarks, **For
+landing, curated sections come first and are **expanded** — grouped under a
+heading named after the viewer's team (e.g. **For Operations & Technology**, or
+**For your team** when the team isn't known) for team-scoped sections, and
+**Everyone** for global ones. When you have bookmarks, **For
 your team** sits in a two-column layout beside a **Your bookmarks** widget.
 Below them, **Browse the docs** lists each top-level docs folder (Guides,
 Development, Reference, …) as a **collapsed** section containing all of that
