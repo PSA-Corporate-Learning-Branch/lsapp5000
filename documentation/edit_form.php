@@ -76,7 +76,13 @@ $bcCumulative = '';
                     <label for="doc_content" class="form-label visually-hidden">Markdown</label>
                     <textarea id="doc_content" name="content" class="form-control"
                               rows="24" data-easymde
-                              data-easymde-min-height="500px"><?= htmlspecialchars($upstreamContent) ?></textarea>
+                              data-easymde-min-height="500px"
+                              data-easymde-html-paste="<?= $base ?>/documentation/convert-html.php"
+                              data-easymde-csrf="<?= htmlspecialchars(generateCSRFToken()) ?>"><?= htmlspecialchars($upstreamContent) ?></textarea>
+                    <div class="form-text">
+                        <i class="bi bi-clipboard-plus me-1" aria-hidden="true"></i>
+                        Paste content copied from a web page and it will be converted to Markdown automatically.
+                    </div>
                 </div>
 
                 <div class="d-flex gap-2">

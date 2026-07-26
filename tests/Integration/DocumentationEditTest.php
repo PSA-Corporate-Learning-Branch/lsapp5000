@@ -159,6 +159,8 @@ class DocumentationEditTest extends TestCase
         $this->assertStringContainsString('id="doc_content"', $response['body']);
         $this->assertStringContainsString('value="upstreamsha999"', $response['body']);
         $this->assertStringContainsString('Fresh content from GitHub.', $response['body']);
+        // Paste-to-Markdown is wired on the edit editor (#343).
+        $this->assertStringContainsString('data-easymde-html-paste=', $response['body']);
     }
 
     public function testEditFormShowsStaleBannerWhenUpstreamDiffersFromCache(): void

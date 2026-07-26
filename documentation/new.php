@@ -195,7 +195,13 @@ include __DIR__ . '/../includes/header.php';
                 <div class="mb-3">
                     <label for="body" class="form-label">Body (Markdown)</label>
                     <textarea id="body" name="body" class="form-control" rows="18"
-                              data-easymde data-easymde-min-height="400px"><?= htmlspecialchars($formBody) ?></textarea>
+                              data-easymde data-easymde-min-height="400px"
+                              data-easymde-html-paste="<?= $base ?>/documentation/convert-html.php"
+                              data-easymde-csrf="<?= htmlspecialchars(generateCSRFToken()) ?>"><?= htmlspecialchars($formBody) ?></textarea>
+                    <div class="form-text">
+                        <i class="bi bi-clipboard-plus me-1" aria-hidden="true"></i>
+                        Paste content copied from a web page and it will be converted to Markdown automatically.
+                    </div>
                 </div>
 
                 <div class="d-flex gap-2">

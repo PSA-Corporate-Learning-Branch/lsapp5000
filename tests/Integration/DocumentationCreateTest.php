@@ -66,6 +66,8 @@ class DocumentationCreateTest extends TestCase
         // `data-easymde` attribute, which now also appears via the
         // page-feedback modal present on every page.
         $this->assertStringContainsString('id="body" name="body"', $response['body']);
+        // Paste-to-Markdown is wired on the create editor too (#343), not just edit.
+        $this->assertStringContainsString('data-easymde-html-paste=', $response['body']);
     }
 
     public function testDirQueryParamPreFillsFolder(): void

@@ -275,6 +275,40 @@ class DocumentationImportTest extends TestCase
         );
     }
 
+    public function testConvertHtmlEndpointRequiresAdmin(): void
+    {
+        $response = $this->requestPage(
+            'documentation/convert-html.php',
+            [],
+            ['csrf_token' => 'valid-csrf', 'html' => '<p>hi</p>'],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf'],
+            $this->environment(),
+            'POST'
+        );
+
+        $this->assertSame(403, $response['status']);
+    }
+
+    public function testConvertHtmlEndpointReturnsMarkdown(): void
+    {
+        $response = $this->requestPage(
+            'documentation/convert-html.php',
+            [],
+            ['csrf_token' => 'valid-csrf', 'html' => '<h2>Heading</h2><p>Some <b>bold</b>.</p>'],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf'],
+            $this->environment(),
+            'POST'
+        );
+
+        $this->assertSame(200, $response['status']);
+        $data = json_decode($response['body'], true);
+        $this->assertIsArray($data);
+        $this->assertArrayHasKey('markdown', $data);
+        $this->assertStringContainsString('## Converted heading', $data['markdown']);
+    }
+
     /**
      * @return array<string,string>
      */
@@ -347,6 +381,10 @@ class DocumentationImportTest extends TestCase
 <?php
 if (in_array('--version', $argv, true)) {
     echo "pandoc 3.10.1\nFeatures: +server +lua\n";
+    exit(0);
+}
+if (in_array('--from=html', $argv, true)) {
+    echo "## Converted heading\n\nConverted **paste** body.\n";
     exit(0);
 }
 $output = '';
