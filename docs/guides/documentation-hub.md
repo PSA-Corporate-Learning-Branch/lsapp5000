@@ -9,7 +9,7 @@ The Documentation Hub is a searchable, GitHub-synced viewer for the repository's
 It is useful when you want to:
 
 - search documentation from inside the app
-- browse docs by folder
+- browse docs by function, team, or type
 - open rendered markdown pages without leaving LSApp
 - **edit documentation pages in-app and have the changes commit to the repository (admins)**
 - **import `.docx` Word documents as new Markdown pages, including embedded images (admins)**
@@ -48,12 +48,13 @@ simply stays open. The Word-import and new-page forms remain full-width.
 The root view is **generated**, not a rendered README. At the top, the **For
 [Team]** area is a two-column layout: the viewer's curated team sections (expanded)
 on the left, and a **Your functions** panel on the right listing the functions the
-viewer is assigned to (via the org function map), each with its linked docs.
-Below that come the global **Everyone** sections, a collapsed **Browse the docs**
-outline of every folder and its pages, and a **By function** group (see
-[Sections](#sections-admins) below for the full layout). `docs/README.md` is no
-longer dumped on the landing — it still lives in the repo and opens like any
-other page via its direct link.
+viewer is assigned to (via the org function map), each with its linked docs. Below
+that come the global **Everyone** sections and the **label-driven browse**: a
+**By function** group, an **Unfiled** bucket (pages not yet linked to a function,
+team, or section — a nudge to organise them), and a collapsed **Browse by type**
+facet (Guide / Reference / Development / …) that replaces the old raw-folder
+outline. `docs/README.md` is no longer dumped on the landing — it still lives in
+the repo and opens like any other page via its direct link.
 
 ### Search
 
@@ -264,12 +265,14 @@ landing, curated sections come first and are **expanded** — grouped under a
 heading named after the viewer's team (e.g. **For Operations & Technology**, or
 **For your team** when the team isn't known) for team-scoped sections, and
 **Everyone** for global ones. (Your bookmarks live in the sidebar now, not beside
-these sections.) Below them, **Browse the docs** lists each top-level docs folder (Guides,
-Development, Reference, …) as a **collapsed** section containing all of that
-folder's pages, with the page count in each summary — so everything is one click
-away without a wall of links. A **By function** group does the same grouped by the
-function each doc supports. (Each section is a native `<details>`, so the whole
-landing works with no JavaScript.)
+these sections.) Below them comes the **label-driven browse** — a **By function**
+group, an **Unfiled** bucket (pages with no function, team, or section — a nudge to
+organise them), and a **Browse by type** facet that lists each doc **type** (Guide,
+Reference, Development, …) as a **collapsed** section of all its pages, with a page
+count in each summary. Browse-by-type replaces the old raw-folder outline: it groups
+by the same top-level folders but shows the type **label**, not the folder slug.
+(Each section is a native `<details>`, so the whole landing works with no
+JavaScript.)
 
 Every doc page also shows its linkages as badges in the page header: the
 **functions** it supports and the **sections** it belongs to (team-scoped sections

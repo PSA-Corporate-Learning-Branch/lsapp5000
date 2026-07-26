@@ -247,4 +247,19 @@ class DocumentationDashboardServiceTest extends TestCase
     {
         $this->assertSame([], documentationDashboardLoadSection($this->db, 'bogus'));
     }
+
+    public function testUnfiledPagesExcludesLabelledArchivedAndReadme(): void
+    {
+        // From setUp: courses.md is function-linked (700). Section venues.md, and add
+        // a README — both must be excluded, leaving only the unlabelled schema.md.
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        $sec = createDocumentationSection($this->db, 'Handbook')['id'];
+        addDocumentationSectionPage($this->db, $sec, 'docs/guides/venues.md');
+        $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES ('docs/README.md','README.md','docs','Readme','','sr')");
+
+        $unfiled = array_column(documentationUnfiledPages($this->db), 'path');
+
+        // courses=function-linked, venues=sectioned, old.md=archived, README=excluded.
+        $this->assertSame(['docs/reference/schema.md'], $unfiled);
+    }
 }

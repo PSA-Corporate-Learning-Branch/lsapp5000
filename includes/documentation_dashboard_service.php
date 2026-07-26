@@ -262,6 +262,32 @@ function documentationDashboardDocsByTeam(PDO $db): array
 }
 
 /**
+ * Active docs with no app-side label — not linked to any function and in no section
+ * (so in no team either, since team scope is via sections). These are the landing's
+ * "Unfiled" bucket (#367 Phase 2): reachable, but a nudge to organise them. Archived
+ * pages and the root README are excluded. Ordered by title.
+ *
+ * @return array<int,array{path:string,title:string}>
+ */
+function documentationUnfiledPages(PDO $db): array
+{
+    $rows = $db->query(
+        "SELECT gd.path, gd.title
+         FROM github_docs gd
+         WHERE gd.path NOT LIKE 'docs/archive/%'
+           AND gd.path != 'docs/README.md'
+           AND NOT EXISTS (SELECT 1 FROM functions_documentation fd WHERE fd.doc_path = gd.path)
+           AND NOT EXISTS (SELECT 1 FROM doc_section_pages sp WHERE sp.doc_path = gd.path)
+         ORDER BY gd.title COLLATE NOCASE"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    return array_map(
+        static fn (array $r): array => ['path' => (string)$r['path'], 'title' => (string)$r['title']],
+        $rows
+    );
+}
+
+/**
  * Progressive-disclosure section registry (#357) — pure, DB-free. The docs
  * dashboard renders one section at a time; these keys drive the ?section= route,
  * the sidebar nav, and the per-section loader below.

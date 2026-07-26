@@ -75,7 +75,7 @@ class DocumentationSectionsTest extends TestCase
         $this->assertStringNotContainsString('Operations Only', $response['body']);
     }
 
-    public function testLandingExpandsCuratedSectionsAndCollapsesFolders(): void
+    public function testLandingExpandsCuratedSectionsAndCollapsesTypeBrowse(): void
     {
         require_once __DIR__ . '/../../includes/documentation_section_service.php';
         // A curated (global) section; its page also lives in the docs/guides folder.
@@ -87,9 +87,31 @@ class DocumentationSectionsTest extends TestCase
         $this->assertPageRenders($response);
         // Curated sections are expanded (details open).
         $this->assertStringContainsString('<details class="border rounded mb-2 bg-body-tertiary" open>', $response['body']);
-        // The folder outline is collapsed (details without open) under "Browse the docs".
-        $this->assertStringContainsString('Browse the docs', $response['body']);
+        // The raw-folder "Browse the docs" outline is retired (#367 Phase 2), replaced
+        // by a collapsed "Browse by type" facet using the type label (Guide, not guides).
+        $this->assertStringNotContainsString('Browse the docs', $response['body']);
+        $this->assertStringContainsString('Browse by type', $response['body']);
         $this->assertStringContainsString('<details class="border rounded mb-2 bg-body-tertiary">', $response['body']);
+    }
+
+    public function testLandingShowsUnfiledBucketAndTypeLabel(): void
+    {
+        // A reference-type doc (its label "Reference" is distinct from any title) with
+        // no function/section — so it lands in Unfiled and under the Reference type.
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at)
+             VALUES ('docs/reference/api.md', 'api.md', 'docs/reference', 'API Notes', '', 'sref', '2026-07-25 00:00:00')"
+        );
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        // Unfiled bucket lists the unlabelled pages (setUp's Guide X + this API doc).
+        $this->assertStringContainsString('Unfiled', $response['body']);
+        $this->assertStringContainsString('API Notes', $response['body']);
+        // Browse-by-type groups by the registry label (Reference), not the folder slug.
+        $this->assertStringContainsString('Browse by type', $response['body']);
+        $this->assertStringContainsString('Reference', $response['body']);
     }
 
     public function testBookmarksWidgetShowsActiveButNotArchived(): void
