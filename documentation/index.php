@@ -79,6 +79,16 @@ if ($isRoot && $docCount > 0) {
     }
 }
 
+// Team-aware sections featured on the root landing (#344). Surfacing only:
+// getDocumentationSectionsForViewer returns global sections plus those scoped to
+// the viewer's team (people.role) and its ancestors. Nothing is hidden elsewhere.
+$viewerSections = [];
+if ($isRoot && $q === '' && $docCount > 0) {
+    require_once __DIR__ . '/../includes/documentation_section_service.php';
+    $viewerTeamId = (getCurrentUser()['role'] ?? '') !== '' ? (string)getCurrentUser()['role'] : null;
+    $viewerSections = getDocumentationSectionsForViewer($db, $viewerTeamId);
+}
+
 // --- Search mode ---
 // Active and archived matches are queried separately so archived docs (tucked
 // under docs/archive/) never crowd active results out of the result limit —
@@ -202,6 +212,11 @@ include __DIR__ . '/../includes/header.php';
             <a href="<?= $base ?>/documentation/dashboard.php" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard
             </a>
+            <?php if (isAdmin()) : ?>
+                <a href="<?= $base ?>/documentation/sections.php" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-collection me-1" aria-hidden="true"></i>Sections
+                </a>
+            <?php endif; ?>
             <?php if ($canCreateDocs) : ?>
                 <a href="<?= $base ?>/documentation/upload.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
                    class="btn btn-sm btn-outline-primary">
@@ -339,6 +354,47 @@ include __DIR__ . '/../includes/header.php';
         <a href="<?= $backUrl ?>" class="btn btn-sm btn-outline-secondary mb-3">
             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back
         </a>
+            <?php endif; ?>
+
+            <?php if ($isRoot && !empty($viewerSections)) : ?>
+        <!-- Team-aware featured sections (#344) -->
+                <?php
+                $teamSections = array_values(array_filter($viewerSections, static fn ($s) => $s['team_scoped']));
+                $globalSections = array_values(array_filter($viewerSections, static fn ($s) => !$s['team_scoped']));
+                $renderDocSectionGroup = static function (array $group, string $heading) use ($base): string {
+                    if ($group === []) {
+                        return '';
+                    }
+                    ob_start(); ?>
+        <h2 class="h5 mb-3"><?= htmlspecialchars($heading) ?></h2>
+        <div class="row g-3 mb-4">
+                    <?php foreach ($group as $section) : ?>
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h3 class="h6 mb-1"><?= htmlspecialchars($section['name']) ?></h3>
+                        <?php if ($section['description'] !== '') : ?>
+                            <p class="text-body-secondary small mb-2"><?= htmlspecialchars($section['description']) ?></p>
+                        <?php endif; ?>
+                        <ul class="list-unstyled mb-0">
+                            <?php foreach ($section['pages'] as $page) : ?>
+                            <li class="mb-1">
+                                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($page['path']) ?>">
+                                    <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($page['title']) ?>
+                                </a>
+                            </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+                    <?php endforeach; ?>
+        </div>
+                    <?php return (string)ob_get_clean();
+                };
+                echo $renderDocSectionGroup($teamSections, 'For your team');
+                echo $renderDocSectionGroup($globalSections, 'Everyone');
+    ?>
             <?php endif; ?>
 
         <!-- Subdirectories -->

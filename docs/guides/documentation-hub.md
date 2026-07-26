@@ -27,6 +27,7 @@ It is useful when you want to:
 | Import a Word document | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
 | Export a page to Word | Any authenticated user, with a healthy Pandoc binary |
 | Update a page from Word | Admin (`role_level >= 1`), documentation writes enabled, and a healthy Pandoc binary |
+| Manage documentation sections | Admin (`role_level >= 1`) |
 
 ## Main Features
 
@@ -226,6 +227,21 @@ A successful delete:
 - Redirects you back to `/documentation/` with a success flash.
 
 **There is no in-app undo.** The page can be restored via GitHub's UI by reverting the delete commit, but nothing in LSApp can recover it.
+
+## Sections (Admins)
+
+Admins can group documentation pages into **sections** and scope each to teams, via
+**Sections** in the documentation toolbar (`/documentation/sections.php`). Each
+section has a name, an ordered list of pages (added with the page picker), and an
+optional set of teams. A section with **no teams** is global (everyone); a section
+scoped to a team is featured to members of that team **and its sub-teams** (scope
+rolls up `teams.parent_team_id`, so a Coaching member also sees Leaders sections).
+
+Scoping is **surfacing, not access control** — every page stays viewable and
+searchable by any authenticated user regardless of section. On the documentation
+landing, each viewer sees the sections relevant to them featured up front,
+grouped as **For your team** (team-scoped sections) and **Everyone** (global
+sections); the folder browser remains below as the browse-everything fallback.
 
 ## Bookmarks
 

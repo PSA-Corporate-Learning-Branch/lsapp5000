@@ -3020,6 +3020,49 @@ CREATE TRIGGER audit_documentation_page_owners_del AFTER DELETE ON documentation
         json_object('doc_path', OLD.doc_path, 'person_id', OLD.person_id));
 END;
 
+-- Documentation sections (#344) — see database/schema.sql for notes.
+CREATE TABLE IF NOT EXISTS doc_sections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS doc_section_pages (
+    section_id INTEGER NOT NULL REFERENCES doc_sections(id) ON DELETE CASCADE,
+    doc_path TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (section_id, doc_path)
+);
+CREATE INDEX IF NOT EXISTS idx_doc_section_pages_path ON doc_section_pages(doc_path);
+
+CREATE TABLE IF NOT EXISTS doc_section_teams (
+    section_id INTEGER NOT NULL REFERENCES doc_sections(id) ON DELETE CASCADE,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    PRIMARY KEY (section_id, team_id)
+);
+CREATE INDEX IF NOT EXISTS idx_doc_section_teams_team ON doc_section_teams(team_id);
+
+CREATE TRIGGER audit_doc_sections_ins AFTER INSERT ON doc_sections BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('doc_sections.inserted', 'doc_sections', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'sort_order', NEW.sort_order));
+END;
+
+CREATE TRIGGER audit_doc_sections_upd AFTER UPDATE ON doc_sections BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('doc_sections.updated', 'doc_sections', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'sort_order', NEW.sort_order));
+END;
+
+CREATE TRIGGER audit_doc_sections_del AFTER DELETE ON doc_sections BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('doc_sections.deleted', 'doc_sections', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
 -- =====================================================
 -- GITHUB REPO INDEX (#307 Phase 3 — Git-plane content + link index)
 -- Machine-written cache rebuilt from the GitHub API (like github_docs):

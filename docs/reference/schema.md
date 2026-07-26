@@ -2,7 +2,7 @@
 
 > This page is generated from `database/schema.sql` by `tools/gen_schema_doc.php`. Do not edit it by hand — re-run the generator after a schema change. `database/schema.sql` is the canonical source.
 
-The application uses SQLite. The main database holds 88 tables plus 3 FTS5 search tables. Audit triggers (`audit_*`) mirror row changes into `audit_log`; they are numerous and generated alongside the tables, so they are not enumerated here — see the `CREATE TRIGGER audit_*` statements in `database/schema.sql`.
+The application uses SQLite. The main database holds 94 tables plus 3 FTS5 search tables. Audit triggers (`audit_*`) mirror row changes into `audit_log`; they are numerous and generated alongside the tables, so they are not enumerated here — see the `CREATE TRIGGER audit_*` statements in `database/schema.sql`.
 
 ## Table groups
 
@@ -22,6 +22,7 @@ The application uses SQLite. The main database holds 88 tables plus 3 FTS5 searc
 - **GitHub repo index** — `github_repos`, `repo_files`, `repo_index_runs`, `repo_links`
 - **Documentation & tasks** — `course_repo_conversion_jobs`, `documentation_write_limits`, `github_docs`, `scheduled_tasks`
 - **Other domains** — `resource_reviews`, `saved_queries`
+- **Other tables** — `doc_section_pages`, `doc_section_teams`, `doc_sections`, `documentation_bookmarks`, `documentation_page_owners`, `functions_documentation`
 
 ## Core
 
@@ -1739,6 +1740,66 @@ The application uses SQLite. The main database holds 88 tables plus 3 FTS5 searc
 | `updated_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
 
 **Indexes:** `idx_saved_queries_name`
+
+## Other tables
+
+### `doc_section_pages`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `section_id` | INTEGER | NOT NULL |  | PK → doc_sections(id) |
+| `doc_path` | TEXT | NOT NULL |  | PK |
+| `sort_order` | INTEGER | NOT NULL | `0` |  |
+
+**Indexes:** `idx_doc_section_pages_path`
+
+### `doc_section_teams`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `section_id` | INTEGER | NOT NULL |  | PK → doc_sections(id) |
+| `team_id` | TEXT | NOT NULL |  | PK → teams(id) |
+
+**Indexes:** `idx_doc_section_teams_team`
+
+### `doc_sections`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | INTEGER |  |  | PK |
+| `name` | TEXT | NOT NULL |  |  |
+| `description` | TEXT |  |  |  |
+| `sort_order` | INTEGER | NOT NULL | `0` |  |
+| `created_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
+| `updated_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
+
+### `documentation_bookmarks`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `person_id` | INTEGER | NOT NULL |  | PK → people(id) |
+| `doc_path` | TEXT | NOT NULL |  | PK |
+| `created_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
+
+**Indexes:** `idx_documentation_bookmarks_person`
+
+### `documentation_page_owners`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `doc_path` | TEXT |  |  | PK |
+| `person_id` | INTEGER | NOT NULL |  | → people(id) |
+| `claimed_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
+
+**Indexes:** `idx_documentation_page_owners_person`
+
+### `functions_documentation`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `function_id` | INTEGER | NOT NULL |  | PK → functions(id) |
+| `doc_path` | TEXT | NOT NULL |  | PK |
+| `added_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
 
 ## Full-text search tables
 
