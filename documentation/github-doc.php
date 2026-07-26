@@ -128,6 +128,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     redirectWithFlash($backUrl, 'Ownership released.', 'success');
 }
 
+// Function / section linkage management from the page (#350, admin-only).
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+    && in_array($_POST['action'] ?? '', ['add_function', 'remove_function', 'add_section', 'remove_section'], true)
+) {
+    requireCSRFToken();
+    $backUrl = $base . '/documentation/github-doc.php?path=' . urlencode($path);
+    if (!$isAdmin) {
+        redirectWithFlash($backUrl, 'Only admins can manage links.', 'danger');
+    }
+    require_once __DIR__ . '/../includes/function_docs_service.php';
+    require_once __DIR__ . '/../includes/documentation_section_service.php';
+    $linkAction = (string)$_POST['action'];
+
+    if ($linkAction === 'add_function') {
+        $result = addFunctionDocumentation($db, (int)($_POST['function_id'] ?? 0), $path);
+        redirectWithFlash($backUrl, (string)($result['message'] ?? 'Function linked.'), $result['ok'] ? 'success' : 'danger');
+    }
+    if ($linkAction === 'remove_function') {
+        removeFunctionDocumentation($db, (int)($_POST['function_id'] ?? 0), $path);
+        redirectWithFlash($backUrl, 'Function link removed.', 'success');
+    }
+    if ($linkAction === 'add_section') {
+        addDocumentationSectionPage($db, (int)($_POST['section_id'] ?? 0), $path);
+        redirectWithFlash($backUrl, 'Added to section.', 'success');
+    }
+    removeDocumentationSectionPage($db, (int)($_POST['section_id'] ?? 0), $path);
+    redirectWithFlash($backUrl, 'Removed from section.', 'success');
+}
+
 // Query from local database mirror
 $doc = null;
 try {
@@ -176,6 +206,27 @@ require_once __DIR__ . '/../includes/function_docs_service.php';
 require_once __DIR__ . '/../includes/documentation_section_service.php';
 $pageFunctions = listDocumentationFunctions($db, $path);
 $pageSections = listDocumentationSectionsForPage($db, $path);
+
+// Admins can manage those links from the page (#350) — load the pickers' options,
+// minus what is already linked.
+$addableFunctions = [];
+$addableSections = [];
+if ($isAdmin) {
+    $linkedFnIds = array_flip(array_map('intval', array_column($pageFunctions, 'id')));
+    $allFunctions = $db->query('SELECT id, category, name FROM functions ORDER BY category, name')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($allFunctions as $fn) {
+        if (!isset($linkedFnIds[(int)$fn['id']])) {
+            $addableFunctions[] = $fn;
+        }
+    }
+    $linkedSecIds = array_flip(array_map('intval', array_column($pageSections, 'id')));
+    $allSections = $db->query('SELECT id, name FROM doc_sections ORDER BY sort_order, name')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($allSections as $sec) {
+        if (!isset($linkedSecIds[(int)$sec['id']])) {
+            $addableSections[] = $sec;
+        }
+    }
+}
 
 // Rewrite relative paths before Parsedown processes the markdown
 $dirPath = dirname($path);
@@ -393,6 +444,13 @@ include __DIR__ . '/../includes/header.php';
         top: calc(anchor(bottom) + 0.375rem);
         right: anchor(right);
     }
+    #docLinksBtn { anchor-name: --doc-links; }
+    #docLinksPopover {
+        position-anchor: --doc-links;
+        margin: 0; inset: auto;
+        top: calc(anchor(bottom) + 0.375rem);
+        right: anchor(right);
+    }
 }
 </style>
 
@@ -522,6 +580,88 @@ include __DIR__ . '/../includes/header.php';
                                         <button type="submit" class="btn btn-sm btn-primary">Assign</button>
                                     </div>
                                 </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php // Function / section links (admin) — assign from the page, #350. ?>
+                <?php if ($isAdmin) : ?>
+                    <button type="button" popovertarget="docLinksPopover" id="docLinksBtn" class="btn btn-sm btn-outline-secondary text-nowrap">
+                        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Links
+                    </button>
+                    <div id="docLinksPopover" popover class="doc-toolbar-pop bg-body text-body border rounded shadow text-start">
+                        <div class="p-3">
+                            <div class="small fw-semibold mb-1">Functions</div>
+                            <?php if ($pageFunctions !== []) : ?>
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <?php foreach ($pageFunctions as $fn) : ?>
+                                        <form method="post" class="d-inline">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="remove_function">
+                                            <input type="hidden" name="function_id" value="<?= (int)$fn['id'] ?>">
+                                            <button type="submit" class="btn btn-sm py-0 bg-info-subtle text-info-emphasis border border-info-subtle"
+                                                    aria-label="Remove function <?= htmlspecialchars($fn['name']) ?>">
+                                                <?= htmlspecialchars($fn['name']) ?> <i class="bi bi-x" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($addableFunctions !== []) : ?>
+                                <form method="post" class="mb-3">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="add_function">
+                                    <combo-picker class="d-block" data-placeholder="Search functions…" data-empty-text="No matching functions.">
+                                        <div class="input-group input-group-sm">
+                                            <select name="function_id" class="form-select" required aria-label="Add a function">
+                                                <option value="">Add a function…</option>
+                                                <?php foreach ($addableFunctions as $fn) : ?>
+                                                    <option value="<?= (int)$fn['id'] ?>"><?= htmlspecialchars($fn['category'] . ' · ' . $fn['name']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-success">Add</button>
+                                        </div>
+                                    </combo-picker>
+                                </form>
+                            <?php else : ?>
+                                <p class="small text-body-secondary mb-3">All functions are linked.</p>
+                            <?php endif; ?>
+
+                            <div class="small fw-semibold mb-1">Sections</div>
+                            <?php if ($pageSections !== []) : ?>
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <?php foreach ($pageSections as $sec) : ?>
+                                        <form method="post" class="d-inline">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="remove_section">
+                                            <input type="hidden" name="section_id" value="<?= (int)$sec['id'] ?>">
+                                            <button type="submit" class="btn btn-sm py-0 bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
+                                                    aria-label="Remove from section <?= htmlspecialchars($sec['name']) ?>">
+                                                <?= htmlspecialchars($sec['name']) ?> <i class="bi bi-x" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($addableSections !== []) : ?>
+                                <form method="post">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="add_section">
+                                    <combo-picker class="d-block" data-placeholder="Search sections…" data-empty-text="No matching sections.">
+                                        <div class="input-group input-group-sm">
+                                            <select name="section_id" class="form-select" required aria-label="Add to a section">
+                                                <option value="">Add to a section…</option>
+                                                <?php foreach ($addableSections as $sec) : ?>
+                                                    <option value="<?= (int)$sec['id'] ?>"><?= htmlspecialchars($sec['name']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-success">Add</button>
+                                        </div>
+                                    </combo-picker>
+                                </form>
+                            <?php elseif ($pageSections === []) : ?>
+                                <p class="small text-body-secondary mb-0">No sections exist yet — create them under <strong>Sections</strong>.</p>
                             <?php endif; ?>
                         </div>
                     </div>
