@@ -110,4 +110,37 @@ class FunctionDocsServiceTest extends TestCase
         $paths = array_column(listFunctionDocumentation($this->db, 700), 'doc_path');
         $this->assertSame(['docs/guides/elm-sync.md'], $paths);
     }
+
+    public function testListPersonFunctionsWithDocs(): void
+    {
+        $this->db->exec("INSERT INTO people (id, idir, name) VALUES (900, 'ALICE', 'Alice')");
+        // Alice is assigned to 700 (which has a doc) and 701 (no docs yet).
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (700, 900)");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (701, 900)");
+        addFunctionDocumentation($this->db, 700, 'docs/guides/data-sync.md');
+
+        $result = listPersonFunctionsWithDocs($this->db, 900);
+
+        // Only the function that actually has a doc is returned; 701 (no docs) is omitted.
+        $this->assertSame(['Sync coordinator'], array_column($result, 'name'));
+        $this->assertSame(['docs/guides/data-sync.md'], array_column($result[0]['docs'], 'path'));
+        $this->assertSame('Data Sync', $result[0]['docs'][0]['title']);
+    }
+
+    public function testListPersonFunctionsExcludesArchivedDocsAndOtherPeople(): void
+    {
+        $this->db->exec("INSERT INTO people (id, idir, name) VALUES (900, 'ALICE', 'Alice')");
+        $this->db->exec("INSERT INTO people (id, idir, name) VALUES (901, 'BOB', 'Bob')");
+        $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES ('docs/archive/old.md','old.md','docs/archive','Old','','s9')");
+        // Alice → 700, linked only to an archived doc. Bob → 701 (should not appear).
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (700, 900)");
+        $this->db->exec("INSERT INTO functions_people (function_id, person_id) VALUES (701, 901)");
+        addFunctionDocumentation($this->db, 700, 'docs/archive/old.md');
+
+        $result = listPersonFunctionsWithDocs($this->db, 900);
+
+        // 700 has only an archived doc (excluded) → no active docs, so it drops out;
+        // 701 belongs to Bob. Nothing to show.
+        $this->assertSame([], $result);
+    }
 }
