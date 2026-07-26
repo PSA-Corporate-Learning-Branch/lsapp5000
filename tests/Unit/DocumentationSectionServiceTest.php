@@ -165,6 +165,22 @@ class DocumentationSectionServiceTest extends TestCase
         $this->assertSame(['docs/a.md'], array_column(getDocumentationSectionPages($this->db, $id), 'path'));
     }
 
+    public function testListSectionsForPageWithTeamScope(): void
+    {
+        $global = createDocumentationSection($this->db, 'Global')['id'];
+        addDocumentationSectionPage($this->db, $global, 'docs/a.md');
+        $team = createDocumentationSection($this->db, 'Team')['id'];
+        addDocumentationSectionPage($this->db, $team, 'docs/a.md');
+        setDocumentationSectionTeams($this->db, $team, ['T_LEAD']);
+
+        $byName = array_column(listDocumentationSectionsForPage($this->db, 'docs/a.md'), 'team_scoped', 'name');
+
+        $this->assertArrayHasKey('Global', $byName);
+        $this->assertArrayHasKey('Team', $byName);
+        $this->assertFalse($byName['Global']);
+        $this->assertTrue($byName['Team']);
+    }
+
     public function testDocPickerExcludesArchivedPages(): void
     {
         $this->db->exec(

@@ -255,6 +255,11 @@ folder's pages, with the page count in each summary — so everything is one cli
 away without a wall of links. (Each section is a native `<details>`, so the whole
 landing works with no JavaScript.)
 
+Every doc page also shows its linkages as badges in the page header: the
+**functions** it supports and the **sections** it belongs to (team-scoped sections
+are flagged). This is a read-only view — editing the links from the page is
+planned separately.
+
 ## Bookmarks
 
 Any signed-in user can bookmark a documentation page with the **Bookmark** button in the page header. Bookmarks are personal — you only ever see your own — and they show up in two places: a **Bookmarked docs** card on your profile, and an optional **Bookmarked docs** dashboard widget. If a bookmarked page is later renamed, the bookmark follows it; if the page is deleted, it shows as unavailable so you can drop it.

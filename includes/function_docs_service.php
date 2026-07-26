@@ -70,6 +70,32 @@ function listFunctionDocumentation(PDO $db, int $functionId): array
     return $out;
 }
 
+/**
+ * The functions a documentation page is linked to (reverse of
+ * listFunctionDocumentation), ordered by category then name.
+ *
+ * @return list<array{id:int,category:string,name:string}>
+ */
+function listDocumentationFunctions(PDO $db, string $path): array
+{
+    $stmt = $db->prepare(
+        'SELECT f.id, f.category, f.name
+         FROM functions_documentation fd
+         JOIN functions f ON f.id = fd.function_id
+         WHERE fd.doc_path = ?
+         ORDER BY f.category, f.name'
+    );
+    $stmt->execute([$path]);
+    return array_map(
+        static fn (array $r): array => [
+            'id' => (int)$r['id'],
+            'category' => (string)$r['category'],
+            'name' => (string)$r['name'],
+        ],
+        $stmt->fetchAll(PDO::FETCH_ASSOC)
+    );
+}
+
 function functionDocTitleFromPath(string $path): string
 {
     $name = basename($path);

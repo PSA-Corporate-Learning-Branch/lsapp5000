@@ -20,6 +20,17 @@ class FunctionDocsServiceTest extends TestCase
         );
     }
 
+    public function testListDocumentationFunctions(): void
+    {
+        addFunctionDocumentation($this->db, 700, 'docs/guides/data-sync.md');
+        addFunctionDocumentation($this->db, 701, 'docs/guides/data-sync.md');
+
+        $result = listDocumentationFunctions($this->db, 'docs/guides/data-sync.md');
+
+        // Ordered by category then name.
+        $this->assertSame(['Facilities contact', 'Sync coordinator'], array_column($result, 'name'));
+    }
+
     public function testAddThenList(): void
     {
         $result = addFunctionDocumentation($this->db, 700, 'docs/guides/data-sync.md');

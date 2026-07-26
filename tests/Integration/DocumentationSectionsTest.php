@@ -171,6 +171,30 @@ class DocumentationSectionsTest extends TestCase
         $this->assertContains($response['status'], [302, 303]);
     }
 
+    public function testDocPageShowsFunctionAndSectionBadges(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        require_once __DIR__ . '/../../includes/function_docs_service.php';
+
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (600, 'Ops', 'Coordinating')");
+        addFunctionDocumentation($this->db, 600, 'docs/guides/x.md');
+        $sec = createDocumentationSection($this->db, 'Handbook')['id'];
+        addDocumentationSectionPage($this->db, $sec, 'docs/guides/x.md');
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Functions:', $response['body']);
+        $this->assertStringContainsString('Coordinating', $response['body']);
+        $this->assertStringContainsString('Sections:', $response['body']);
+        $this->assertStringContainsString('Handbook', $response['body']);
+    }
+
     public function testAdminCreatesSection(): void
     {
         $this->requestPage(
