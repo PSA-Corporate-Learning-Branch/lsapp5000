@@ -31,18 +31,31 @@ It is useful when you want to:
 
 ## Main Features
 
+### Layout and Sidebar
+
+The documentation hub uses the same left **sidebar** as the rest of the app. On
+the landing, every rendered page, and the **Sections** admin, the sidebar holds
+the **search** box, the hub menu (**Documentation home**, **Dashboard**, and — for
+admins — **Sections**, **Import Word**, and **New page**), and your personal **Your
+bookmarks** list (archived pages are excluded). The **page editor** shows a
+different sidebar: a **Page settings** panel with the **Move or rename** and
+**Delete** controls, plus a **Back to viewer** link. The sidebar collapses on
+narrow screens via the toggle button beside the page heading; with no JavaScript it
+simply stays open. The Word-import and new-page forms remain full-width.
+
 ### Root View
 
 The root view is **generated**, not a rendered README: it shows the viewer's
-curated sections (expanded) beside a personal **Your bookmarks** widget, then a
-collapsed **Browse the docs** outline of every folder and its pages (see
+curated sections (expanded), then a collapsed **Browse the docs** outline of every
+folder and its pages, plus a **By function** group (see
 [Sections](#sections-admins) below for the full layout). `docs/README.md` is no
 longer dumped on the landing — it still lives in the repo and opens like any
 other page via its direct link.
 
 ### Search
 
-Search uses the `github_docs` mirror and FTS-backed search results, not a live filesystem scan of local markdown files.
+Search uses the `github_docs` mirror and FTS-backed search results, not a live
+filesystem scan of local markdown files. The search box lives in the sidebar.
 
 ### Directory Browsing
 
@@ -204,7 +217,7 @@ instead of a raw error.
 
 ### Moving or Renaming Pages (Admins)
 
-The edit form has a **Move or rename this page** `<details>` reveal below the save row. Expand it, type a new path (e.g. change folder, change filename, or both), and click Move/rename.
+The editor's **Page settings** sidebar has a **Move or rename this page** `<details>` reveal. Expand it, type a new path (e.g. change folder, change filename, or both), and click Move/rename.
 
 GitHub records this as a **create at the new path + delete at the old path** — two separate commits — and the in-app history mirrors that with two audit rows. The original page is gone from the local mirror immediately; the new path renders the same content on its own viewer URL.
 
@@ -222,7 +235,7 @@ When you view a page that's already archived, the button becomes **Restore** (an
 
 ### Deleting Pages (Admins)
 
-The edit form has a **Delete this page** `<details>` reveal below the rename block. Expand it, then click "Yes, delete `<path>`". Two-step intent — opening the reveal, then clicking the destructive button — replaces the JS confirm() popup that this codebase otherwise wouldn't allow.
+The editor's **Page settings** sidebar has a **Delete this page** `<details>` reveal below the rename block. Expand it, then click "Yes, delete `<path>`". Two-step intent — opening the reveal, then clicking the destructive button — replaces the JS confirm() popup that this codebase otherwise wouldn't allow.
 
 A successful delete:
 
@@ -236,7 +249,7 @@ A successful delete:
 ## Sections (Admins)
 
 Admins can group documentation pages into **sections** and scope each to teams, via
-**Sections** in the documentation toolbar (`/documentation/sections.php`). Each
+**Sections** in the documentation sidebar (`/documentation/sections.php`). Each
 section has a name, an ordered list of pages (added with the page picker), and an
 optional set of teams. A section with **no teams** is global (everyone); a section
 scoped to a team is featured to members of that team **and its sub-teams** (scope
@@ -247,9 +260,8 @@ searchable by any authenticated user regardless of section. On the documentation
 landing, curated sections come first and are **expanded** — grouped under a
 heading named after the viewer's team (e.g. **For Operations & Technology**, or
 **For your team** when the team isn't known) for team-scoped sections, and
-**Everyone** for global ones. When you have bookmarks, **For
-your team** sits in a two-column layout beside a **Your bookmarks** widget.
-Below them, **Browse the docs** lists each top-level docs folder (Guides,
+**Everyone** for global ones. (Your bookmarks live in the sidebar now, not beside
+these sections.) Below them, **Browse the docs** lists each top-level docs folder (Guides,
 Development, Reference, …) as a **collapsed** section containing all of that
 folder's pages, with the page count in each summary — so everything is one click
 away without a wall of links. A **By function** group does the same grouped by the
@@ -276,7 +288,7 @@ When someone **edits an owned page in the hub**, the owner is emailed a short "y
 
 ## Documentation Dashboard
 
-The **Dashboard** button in the hub header opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). It also surfaces the **function and team linkages**: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team). The **Unowned pages** and **Functions without docs** cards are coverage worklists — the active pages with no owner, and the functions with no linked docs, respectively.
+The **Dashboard** link in the documentation sidebar opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). It also surfaces the **function and team linkages**: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team). The **Unowned pages** and **Functions without docs** cards are coverage worklists — the active pages with no owner, and the functions with no linked docs, respectively.
 
 When you **rename or move** a page, LSApp automatically repoints the inbound links in other pages to the new path (committed per page), so a rename never silently breaks references. **Archiving** a page instead leaves those links in place and just flags the pages that still point at it, since archiving is a winding-down signal rather than a move you'd want silently propagated.
 

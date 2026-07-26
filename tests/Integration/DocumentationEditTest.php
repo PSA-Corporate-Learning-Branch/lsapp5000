@@ -163,6 +163,46 @@ class DocumentationEditTest extends TestCase
         $this->assertStringContainsString('data-easymde-html-paste=', $response['body']);
     }
 
+    public function testEditModeMovesPageSettingsToSidebar(): void
+    {
+        $this->setWriteMode('direct-to-main');
+        $upstream = "# Upstream version\n\nFresh content from GitHub.";
+        $env = $this->githubQueueEnv([
+            ['status' => 200, 'body' => [
+                'content' => base64_encode($upstream),
+                'sha' => 'upstreamsha999',
+                'size' => strlen($upstream),
+            ]],
+        ]);
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/leave-calendar.md', 'edit' => '1'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            [],
+            $env
+        );
+
+        $this->assertPageRenders($response);
+        // Edit mode now carries a dedicated sidebar (#356) holding the page-settings
+        // actions — the move/rename and delete controls moved out of the card body.
+        $this->assertStringContainsString('id="docsEditSidebar"', $response['body']);
+        $this->assertStringContainsString('Move or rename this page', $response['body']);
+        $this->assertStringContainsString('Delete this page', $response['body']);
+        // Both actions still post to their handlers.
+        $this->assertStringContainsString('/documentation/rename.php', $response['body']);
+        $this->assertStringContainsString('/documentation/delete.php', $response['body']);
+        // The move/rename control sits inside the sidebar, ahead of the editor card.
+        $sidebarPos = strpos($response['body'], 'id="docsEditSidebar"');
+        $editorPos = strpos($response['body'], 'id="doc_content"');
+        $renamePos = strpos($response['body'], 'Move or rename this page');
+        $this->assertNotFalse($sidebarPos);
+        $this->assertNotFalse($editorPos);
+        $this->assertGreaterThan($sidebarPos, $renamePos);
+        $this->assertLessThan($editorPos, $renamePos);
+    }
+
     public function testEditFormShowsStaleBannerWhenUpstreamDiffersFromCache(): void
     {
         $this->setWriteMode('direct-to-main');

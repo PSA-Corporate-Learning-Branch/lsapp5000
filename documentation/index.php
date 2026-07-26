@@ -80,17 +80,6 @@ if ($isRoot && $q === '' && $docCount > 0) {
     }
 }
 
-// The viewer's own bookmarks power a side widget beside "For your team" (#349).
-// Archived bookmarks are excluded, matching the archived-invisible invariant.
-$landingBookmarks = [];
-if ($isRoot && $q === '' && $docCount > 0) {
-    require_once __DIR__ . '/../includes/documentation_bookmark_service.php';
-    foreach (listDocumentationBookmarks($db, getAuthenticatedUser() ?: '') as $bm) {
-        if (!str_starts_with((string)$bm['doc_path'], 'docs/archive/')) {
-            $landingBookmarks[] = $bm;
-        }
-    }
-}
 
 // Docs grouped by the function they support (#352) — a "By function" browse group
 // beside the folders. Only functions with an active doc appear (archived excluded).
@@ -192,68 +181,39 @@ if (!$isRoot && $q === '') {
 }
 
 require_once __DIR__ . '/../includes/documentation_service.php';
-$canCreateDocs = isAdmin() && isDocumentationWriteEnabled();
 
 $page_title = 'Documentation';
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-start mb-2">
-        <h1 class="mb-0">Documentation<?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h1>
-        <div class="d-flex gap-2">
-            <a href="<?= $base ?>/documentation/dashboard.php" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard
-            </a>
-            <?php if (isAdmin()) : ?>
-                <a href="<?= $base ?>/documentation/sections.php" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-collection me-1" aria-hidden="true"></i>Sections
-                </a>
-            <?php endif; ?>
-            <?php if ($canCreateDocs) : ?>
-                <a href="<?= $base ?>/documentation/upload.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
-                   class="btn btn-sm btn-outline-primary">
-                    <i class="bi bi-file-earmark-word me-1" aria-hidden="true"></i>Import Word
-                </a>
-                <a href="<?= $base ?>/documentation/new.php<?= $currentDir !== 'docs' ? '?dir=' . urlencode($currentDir) : '' ?>"
-                   class="btn btn-sm btn-primary">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New page
-                </a>
-            <?php endif; ?>
-        </div>
-    </div>
-    <p class="text-body-secondary mb-4">
-        <?php if ($docCount > 0) : ?>
-            From the <a href="https://github.com/<?= $owner ?>/<?= $repo ?>/tree/main/docs" target="_blank" rel="noopener"><code>docs/</code></a> directory on GitHub.
-            <?= $docCount ?> document<?= $docCount !== 1 ? 's' : '' ?> indexed.
-            <?php if ($lastSynced) : ?>
-                <span class="small">&middot; Last synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($lastSynced))) ?></span>
-            <?php endif; ?>
-        <?php else : ?>
-            Guides and reference material for the Corporate Learning Branch tools and systems.
-        <?php endif; ?>
-    </p>
+<div class="container-fluid">
+    <div class="row gx-0">
+        <?php include __DIR__ . '/_sidebar.php'; ?>
+        <div class="col p-3 p-md-4">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <button class="btn btn-outline-secondary app-sidebar-toggle" type="button"
+                        data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
+                        aria-label="Toggle sidebar">
+                    <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                </button>
+                <h1 class="mb-0">Documentation<?= docInfoIcon('docs/guides/documentation-hub.md', 'About the Documentation Hub') ?></h1>
+            </div>
+            <p class="text-body-secondary mb-4">
+                <?php if ($docCount > 0) : ?>
+                    From the <a href="https://github.com/<?= $owner ?>/<?= $repo ?>/tree/main/docs" target="_blank" rel="noopener"><code>docs/</code></a> directory on GitHub.
+                    <?= $docCount ?> document<?= $docCount !== 1 ? 's' : '' ?> indexed.
+                    <?php if ($lastSynced) : ?>
+                        <span class="small">&middot; Last synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($lastSynced))) ?></span>
+                    <?php endif; ?>
+                <?php else : ?>
+                    Guides and reference material for the Corporate Learning Branch tools and systems.
+                <?php endif; ?>
+                <?php if ($q !== '' && strlen($q) < 2) : ?>
+                    <span class="text-warning">· Search requires at least 2 characters.</span>
+                <?php endif; ?>
+            </p>
 
     <?php if ($docCount > 0) : ?>
-    <!-- Search -->
-    <form method="get" class="mb-4">
-        <div class="input-group">
-            <input type="search" name="q" class="form-control"
-                   placeholder="Search documentation&hellip;"
-                   value="<?= htmlspecialchars($q) ?>"
-                   aria-label="Search documentation">
-            <button class="btn btn-outline-primary" type="submit">
-                <i class="bi bi-search" aria-hidden="true"></i> Search
-            </button>
-            <?php if ($q !== '') : ?>
-                <a href="<?= $base ?>/documentation/" class="btn btn-outline-secondary">Clear</a>
-            <?php endif; ?>
-        </div>
-        <?php if ($q !== '' && strlen($q) < 2) : ?>
-            <div class="form-text text-warning">Search requires at least 2 characters.</div>
-        <?php endif; ?>
-    </form>
-
         <?php if ($q !== '') : ?>
         <!-- Search Results -->
             <?php
@@ -331,7 +291,7 @@ include __DIR__ . '/../includes/header.php';
         </a>
             <?php endif; ?>
 
-            <?php if ($isRoot && (!empty($viewerSections) || !empty($folderSections) || !empty($landingBookmarks) || !empty($functionGroups))) : ?>
+            <?php if ($isRoot && (!empty($viewerSections) || !empty($folderSections) || !empty($functionGroups))) : ?>
         <!-- Curated sections (expanded) + folder outline (collapsed) — #344/#349 -->
                 <?php
                 // One <details> per section. Curated sections open; folders collapsed
@@ -358,54 +318,16 @@ include __DIR__ . '/../includes/header.php';
             </details>
                     <?php return (string)ob_get_clean();
                 };
-                // Bookmarks side-widget (only when the viewer has non-archived bookmarks).
-                $renderBookmarkWidget = static function (array $bookmarks) use ($base): string {
-                    if ($bookmarks === []) {
-                        return '';
-                    }
-                    ob_start(); ?>
-            <div class="card">
-                <div class="card-header"><i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>Your bookmarks</div>
-                <ul class="list-group list-group-flush">
-                    <?php foreach ($bookmarks as $bm) : ?>
-                    <li class="list-group-item">
-                        <?php if ($bm['exists']) : ?>
-                        <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($bm['doc_path']) ?>">
-                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($bm['title']) ?>
-                        </a>
-                        <?php else : ?>
-                        <span class="text-body-secondary">
-                            <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($bm['title']) ?>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">unavailable</span>
-                        </span>
-                        <?php endif; ?>
-                    </li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
-                    <?php return (string)ob_get_clean();
-                };
                 $teamSections = array_values(array_filter($viewerSections, static fn ($s) => $s['team_scoped']));
                 $globalSections = array_values(array_filter($viewerSections, static fn ($s) => !$s['team_scoped']));
-                $teamHtml = '';
-    foreach ($teamSections as $s) {
-        $teamHtml .= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true);
-    }
-                $bookmarkWidget = $renderBookmarkWidget($landingBookmarks);
     ?>
-                <?php if ($bookmarkWidget !== '') : ?>
-        <div class="row g-4 mb-2">
-            <div class="col-lg-8">
-                    <?php if ($teamHtml !== '') : ?>
-                <h2 class="h5 mb-2"><?= htmlspecialchars($teamHeading) ?></h2>
-                <div class="mb-3"><?= $teamHtml ?></div>
-                    <?php endif; ?>
-            </div>
-            <div class="col-lg-4"><?= $bookmarkWidget ?></div>
-        </div>
-                <?php elseif ($teamHtml !== '') : ?>
+                <?php if ($teamSections !== []) : ?>
         <h2 class="h5 mb-2"><?= htmlspecialchars($teamHeading) ?></h2>
-        <div class="mb-4"><?= $teamHtml ?></div>
+        <div class="mb-4">
+                    <?php foreach ($teamSections as $s) : ?>
+                        <?= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true) ?>
+                    <?php endforeach; ?>
+        </div>
                 <?php endif; ?>
                 <?php if ($globalSections !== []) : ?>
         <h2 class="h5 mb-2">Everyone</h2>
@@ -474,7 +396,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
             <?php endif; ?>
 
-            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($landingBookmarks) && empty($functionGroups)) : ?>
+            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($functionGroups)) : ?>
         <div class="text-center text-body-secondary py-5">
             <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
             <p class="mb-0">No documents in this directory.</p>
@@ -494,6 +416,8 @@ include __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </div>
     <?php endif; ?>
+        </div>
+    </div>
 </div>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

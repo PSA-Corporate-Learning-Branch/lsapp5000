@@ -88,7 +88,15 @@ $page_title = 'Documentation Sections';
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container py-4">
+<div class="container-fluid">
+    <div class="row gx-0">
+        <?php include __DIR__ . '/_sidebar.php'; ?>
+        <div class="col p-3 p-md-4">
+            <button class="btn btn-outline-secondary app-sidebar-toggle mb-3" type="button"
+                    data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
+                    aria-label="Toggle sidebar">
+                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+            </button>
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/documentation/">Documentation</a></li>
@@ -289,6 +297,8 @@ include __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </div>
     </div>
-</div>
+        </div><!-- /.col -->
+    </div><!-- /.row -->
+</div><!-- /.container-fluid -->
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
