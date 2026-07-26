@@ -108,12 +108,13 @@ function reorderDocumentationSections(PDO $db, array $orderedIds): void
  */
 function getDocumentationSectionPages(PDO $db, int $sectionId): array
 {
+    // Archived pages (docs/archive/…) are invisible in-app; never feature them.
     $stmt = $db->prepare(
-        'SELECT sp.doc_path AS path, gd.title AS title
+        "SELECT sp.doc_path AS path, gd.title AS title
          FROM doc_section_pages sp
          JOIN github_docs gd ON gd.path = sp.doc_path
-         WHERE sp.section_id = ?
-         ORDER BY sp.sort_order, gd.title'
+         WHERE sp.section_id = ? AND gd.path NOT LIKE 'docs/archive/%'
+         ORDER BY sp.sort_order, gd.title"
     );
     $stmt->execute([$sectionId]);
     /** @var array<int,array{path:string,title:string}> $rows */

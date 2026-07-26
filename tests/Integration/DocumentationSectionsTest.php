@@ -72,6 +72,105 @@ class DocumentationSectionsTest extends TestCase
         $this->assertStringNotContainsString('Operations Only', $response['body']);
     }
 
+    public function testLandingExpandsCuratedSectionsAndCollapsesFolders(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        // A curated (global) section; its page also lives in the docs/guides folder.
+        $id = createDocumentationSection($this->db, 'Getting Started')['id'];
+        addDocumentationSectionPage($this->db, $id, 'docs/guides/x.md');
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        // Curated sections are expanded (details open).
+        $this->assertStringContainsString('<details class="border rounded mb-2 bg-body-tertiary" open>', $response['body']);
+        // The folder outline is collapsed (details without open) under "Browse the docs".
+        $this->assertStringContainsString('Browse the docs', $response['body']);
+        $this->assertStringContainsString('<details class="border rounded mb-2 bg-body-tertiary">', $response['body']);
+    }
+
+    public function testBookmarksWidgetShowsActiveButNotArchived(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_bookmark_service.php';
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/archive/old.md', 'old.md', 'docs/archive', 'Archived Bookmark', '# x', 'sha', 4, '2026-07-25 00:00:00')"
+        );
+        addDocumentationBookmark($this->db, 'TEST002', 'docs/guides/x.md');
+        addDocumentationBookmark($this->db, 'TEST002', 'docs/archive/old.md');
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Your bookmarks', $response['body']);
+        // Archived bookmarks are excluded from the widget, per the invariant.
+        $this->assertStringNotContainsString('Archived Bookmark', $response['body']);
+    }
+
+    public function testReadmeNotRenderedOnLanding(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/README.md', 'README.md', 'docs', 'Docs Home', 'WELCOME_BLURB_XYZ', 'sha', 20, '2026-07-25 00:00:00')"
+        );
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        // The generated landing replaced the README dump — its body isn't shown.
+        $this->assertStringNotContainsString('WELCOME_BLURB_XYZ', $response['body']);
+    }
+
+    public function testBookmarksWidgetHiddenWithoutBookmarks(): void
+    {
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        $this->assertStringNotContainsString('Your bookmarks', $response['body']);
+    }
+
+    public function testArchivedDocExcludedFromSearch(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at) VALUES
+                ('docs/guides/plan.md', 'plan.md', 'docs/guides', 'Active Plan', 'Active Plan content', 'sha', 20, '2026-07-25 00:00:00'),
+                ('docs/archive/secret.md', 'secret.md', 'docs/archive', 'Secret Plan', 'Secret Plan content', 'sha', 20, '2026-07-25 00:00:00')"
+        );
+
+        $response = $this->requestPage('documentation/index.php', ['q' => 'Plan'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Active Plan', $response['body']);
+        $this->assertStringNotContainsString('Secret Plan', $response['body']);
+    }
+
+    public function testArchivedDocExcludedFromFolderOutline(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/archive/old.md', 'old.md', 'docs/archive', 'Archived Runbook', '# x', 'sha', 4, '2026-07-25 00:00:00')"
+        );
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        // The archive folder and its pages never appear in the landing outline.
+        $this->assertStringNotContainsString('Archived Runbook', $response['body']);
+        $this->assertStringNotContainsString('?dir=docs/archive', $response['body']);
+    }
+
+    public function testBrowsingIntoArchiveRedirects(): void
+    {
+        $response = $this->requestPage(
+            'documentation/index.php',
+            ['dir' => 'docs/archive'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertContains($response['status'], [302, 303]);
+    }
+
     public function testAdminCreatesSection(): void
     {
         $this->requestPage(

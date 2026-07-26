@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
-require_once __DIR__ . '/../includes/Parsedown.php';
 
 requireAuth();
 
@@ -9,32 +8,18 @@ $base = APP_BASE_PATH;
 $owner = 'PSA-Corporate-Learning-Branch';
 $repo = 'lsapp5000';
 
-function normalizeDocPath(string $path): string
-{
-    $segments = preg_split('#/+#', trim($path, '/')) ?: [];
-    $normalized = [];
-
-    foreach ($segments as $segment) {
-        if ($segment === '' || $segment === '.') {
-            continue;
-        }
-        if ($segment === '..') {
-            if (!empty($normalized)) {
-                array_pop($normalized);
-            }
-            continue;
-        }
-        $normalized[] = $segment;
-    }
-
-    return implode('/', $normalized);
-}
-
 // Current directory (default: docs root)
 $dir = trim($_GET['dir'] ?? '');
 $q = trim($_GET['q'] ?? '');
 $isRoot = ($dir === '' || $dir === 'docs');
 $currentDir = $dir ?: 'docs';
+
+// Archived material is invisible in-app — don't let the folder browser descend
+// into docs/archive/. (Individual archived pages remain reachable by direct link
+// so they can be restored.)
+if ($currentDir === 'docs/archive' || str_starts_with($currentDir, 'docs/archive/')) {
+    redirectWithFlash(APP_BASE_PATH . '/documentation/', 'Archived pages are only available on GitHub.', 'info');
+}
 
 // Check if github_docs table exists and has data
 $docCount = 0;
@@ -50,35 +35,6 @@ if ($docCount > 0) {
     $lastSynced = $db->query("SELECT MAX(synced_at) FROM github_docs")->fetchColumn();
 }
 
-// Fetch README.md for root view
-$readmeHtml = '';
-if ($isRoot && $docCount > 0) {
-    $readmeStmt = $db->prepare("SELECT content FROM github_docs WHERE path = 'docs/README.md'");
-    $readmeStmt->execute();
-    $readmeContent = $readmeStmt->fetchColumn();
-    if ($readmeContent) {
-        // Rewrite relative .md links to doc viewer
-        $readmeContent = preg_replace_callback(
-            '/\[([^\]]*)\]\((?!https?:\/\/)([^)]*\.md(?:#[^)]*)?)\)/',
-            function ($matches) use ($base) {
-                $linkTarget = $matches[2];
-                $anchor = '';
-                if (str_contains($linkTarget, '#')) {
-                    [$linkTarget, $anchor] = explode('#', $linkTarget, 2);
-                    $anchor = '#' . $anchor;
-                }
-                $docPath = normalizeDocPath('docs/' . ltrim($linkTarget, './'));
-                return '[' . $matches[1] . '](' . $base . '/documentation/github-doc.php?path=' . urlencode($docPath) . $anchor . ')';
-            },
-            $readmeContent
-        );
-        $parsedown = new Parsedown();
-        $parsedown->setSafeMode(true);
-        $readmeHtml = $parsedown->text($readmeContent);
-        $readmeHtml = str_replace('<table>', '<table class="table table-sm table-bordered">', $readmeHtml);
-    }
-}
-
 // Team-aware sections featured on the root landing (#344). Surfacing only:
 // getDocumentationSectionsForViewer returns global sections plus those scoped to
 // the viewer's team (people.role) and its ancestors. Nothing is hidden elsewhere.
@@ -89,41 +45,63 @@ if ($isRoot && $q === '' && $docCount > 0) {
     $viewerSections = getDocumentationSectionsForViewer($db, $viewerTeamId);
 }
 
+// Folder outline for the root landing (#349): every active page grouped by its
+// top-level docs/ folder, shown as collapsed sections so all pages are reachable
+// without a wall of links. Archived pages and the root README are excluded.
+$folderSections = [];
+if ($isRoot && $q === '' && $docCount > 0) {
+    $rows = $db->query(
+        "SELECT path, title, directory FROM github_docs
+         WHERE path NOT LIKE 'docs/archive/%' AND path != 'docs/README.md'
+         ORDER BY title COLLATE NOCASE"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    $grouped = [];
+    foreach ($rows as $row) {
+        if ($row['directory'] === 'docs') {
+            continue; // root-level pages are listed on their own below
+        }
+        $top = explode('/', substr((string)$row['directory'], strlen('docs/')))[0];
+        $grouped[$top][] = ['path' => (string)$row['path'], 'title' => (string)$row['title']];
+    }
+    ksort($grouped);
+    foreach ($grouped as $folder => $pages) {
+        $folderSections[] = ['name' => ucwords(str_replace(['-', '_'], ' ', $folder)), 'pages' => $pages];
+    }
+}
+
+// The viewer's own bookmarks power a side widget beside "For your team" (#349).
+// Archived bookmarks are excluded, matching the archived-invisible invariant.
+$landingBookmarks = [];
+if ($isRoot && $q === '' && $docCount > 0) {
+    require_once __DIR__ . '/../includes/documentation_bookmark_service.php';
+    foreach (listDocumentationBookmarks($db, getAuthenticatedUser() ?: '') as $bm) {
+        if (!str_starts_with((string)$bm['doc_path'], 'docs/archive/')) {
+            $landingBookmarks[] = $bm;
+        }
+    }
+}
+
 // --- Search mode ---
-// Active and archived matches are queried separately so archived docs (tucked
-// under docs/archive/) never crowd active results out of the result limit —
-// they surface only behind a disclosure below the active list.
+// Archived pages (docs/archive/…) are invisible in-app, so search never returns
+// them — once archived, a page is only reachable on GitHub.
 $searchResults = [];
-$archivedResults = [];
 if ($q !== '' && strlen($q) >= 2 && $docCount > 0) {
     $ftsSafe = preg_replace('/[+\-*(){}[\]^~<>:;!@#$%&|\\\\\/]/', ' ', $q);
     $ftsQuery = '"' . str_replace('"', '""', trim(preg_replace('/\s+/', ' ', $ftsSafe))) . '"';
     $selectCols = "gd.path, gd.name, gd.directory, gd.title, gd.size,
                    snippet(github_docs_fts, 2, '<mark>', '</mark>', '&hellip;', 40) AS snippet,
                    bm25(github_docs_fts) AS rank";
-    $archiveFilter = "(gd.directory = 'docs/archive' OR gd.directory LIKE 'docs/archive/%')";
     try {
         $stmt = $db->prepare("
             SELECT $selectCols
             FROM github_docs_fts fts
             JOIN github_docs gd ON gd.path = fts.path
-            WHERE github_docs_fts MATCH :q AND NOT $archiveFilter
+            WHERE github_docs_fts MATCH :q AND gd.path NOT LIKE 'docs/archive/%'
             ORDER BY rank
             LIMIT 30
         ");
         $stmt->execute([':q' => $ftsQuery]);
         $searchResults = $stmt->fetchAll();
-
-        $stmt = $db->prepare("
-            SELECT $selectCols
-            FROM github_docs_fts fts
-            JOIN github_docs gd ON gd.path = fts.path
-            WHERE github_docs_fts MATCH :q AND $archiveFilter
-            ORDER BY rank
-            LIMIT 30
-        ");
-        $stmt->execute([':q' => $ftsQuery]);
-        $archivedResults = $stmt->fetchAll();
     } catch (PDOException $e) {
         // FTS table may not exist
     }
@@ -141,6 +119,7 @@ if ($q === '' && $docCount > 0) {
         FROM github_docs
         WHERE directory LIKE :prefix
           AND directory != :currentDir
+          AND directory NOT LIKE 'docs/archive%'
         GROUP BY directory
         ORDER BY directory
     ");
@@ -162,13 +141,8 @@ if ($q === '' && $docCount > 0) {
         $subdirs[] = ['directory' => $dirPath, 'label' => basename($dirPath), 'file_count' => $count];
     }
 
-    // Keep the archive folder at the end of the listing so active material
-    // reads first; everything else stays alphabetical.
-    usort($subdirs, function ($a, $b) {
-        $aArch = $a['directory'] === 'docs/archive' ? 1 : 0;
-        $bArch = $b['directory'] === 'docs/archive' ? 1 : 0;
-        return $aArch <=> $bArch ?: strcmp($a['label'], $b['label']);
-    });
+    // Alphabetical by folder name (the archive folder is excluded above).
+    usort($subdirs, static fn ($a, $b) => strcmp($a['label'], $b['label']));
 
     // Get files in the current directory
     $stmt = $db->prepare("
@@ -265,10 +239,8 @@ include __DIR__ . '/../includes/header.php';
         <!-- Search Results -->
             <?php
             $activeCount = count($searchResults);
-            $archivedCount = count($archivedResults);
 
-            // Render one result row. Shared by the active list and the archived
-            // disclosure so both stay identical.
+            // Render one result row.
             $renderDocResult = function (array $result) use ($base, $q) {
                 $dirLabel = $result['directory'] === 'docs' ? '' : str_replace('docs/', '', $result['directory']);
                 ob_start(); ?>
@@ -294,8 +266,6 @@ include __DIR__ . '/../includes/header.php';
         <h2 class="h5 mb-3">
             <?php if ($activeCount > 0) : ?>
                 <?= $activeCount ?> result<?= $activeCount !== 1 ? 's' : '' ?> for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
-            <?php elseif ($archivedCount > 0) : ?>
-                No active results for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
             <?php else : ?>
                 No results for &ldquo;<?= htmlspecialchars($q) ?>&rdquo;
             <?php endif; ?>
@@ -307,20 +277,6 @@ include __DIR__ . '/../includes/header.php';
                     <?= $renderDocResult($result) ?>
                 <?php endforeach; ?>
         </div>
-            <?php endif; ?>
-
-            <?php if ($archivedCount > 0) : ?>
-        <details class="mb-4"<?= $activeCount === 0 ? ' open' : '' ?>>
-            <summary class="text-body-secondary mb-2" style="cursor: pointer;">
-                <i class="bi bi-archive me-1" aria-hidden="true"></i>
-                <?= $archivedCount ?> archived result<?= $archivedCount !== 1 ? 's' : '' ?>
-            </summary>
-            <div class="list-group">
-                <?php foreach ($archivedResults as $result) : ?>
-                    <?= $renderDocResult($result) ?>
-                <?php endforeach; ?>
-            </div>
-        </details>
             <?php endif; ?>
 
         <?php else : ?>
@@ -356,58 +312,110 @@ include __DIR__ . '/../includes/header.php';
         </a>
             <?php endif; ?>
 
-            <?php if ($isRoot && !empty($viewerSections)) : ?>
-        <!-- Team-aware featured sections (#344) -->
+            <?php if ($isRoot && (!empty($viewerSections) || !empty($folderSections) || !empty($landingBookmarks))) : ?>
+        <!-- Curated sections (expanded) + folder outline (collapsed) — #344/#349 -->
                 <?php
-                $teamSections = array_values(array_filter($viewerSections, static fn ($s) => $s['team_scoped']));
-                $globalSections = array_values(array_filter($viewerSections, static fn ($s) => !$s['team_scoped']));
-                $renderDocSectionGroup = static function (array $group, string $heading) use ($base): string {
-                    if ($group === []) {
+                // One <details> per section. Curated sections open; folders collapsed
+                // so all pages stay reachable without a wall of links.
+                $renderDocDetails = static function (string $name, array $pages, string $description, bool $open) use ($base): string {
+                    ob_start(); ?>
+            <details class="border rounded mb-2 bg-body-tertiary"<?= $open ? ' open' : '' ?>>
+                <summary class="p-2 fw-semibold" style="cursor: pointer;">
+                    <?= htmlspecialchars($name) ?>
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1"><?= count($pages) ?> page<?= count($pages) === 1 ? '' : 's' ?></span>
+                    <?php if ($description !== '') : ?>
+                    <span class="text-body-secondary small fw-normal ms-1"><?= htmlspecialchars($description) ?></span>
+                    <?php endif; ?>
+                </summary>
+                <ul class="list-group list-group-flush border-top">
+                    <?php foreach ($pages as $page) : ?>
+                    <li class="list-group-item bg-transparent">
+                        <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($page['path']) ?>">
+                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($page['title']) ?>
+                        </a>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+                    <?php return (string)ob_get_clean();
+                };
+                // Bookmarks side-widget (only when the viewer has non-archived bookmarks).
+                $renderBookmarkWidget = static function (array $bookmarks) use ($base): string {
+                    if ($bookmarks === []) {
                         return '';
                     }
                     ob_start(); ?>
-        <h2 class="h5 mb-3"><?= htmlspecialchars($heading) ?></h2>
-        <div class="row g-3 mb-4">
-                    <?php foreach ($group as $section) : ?>
-            <div class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h3 class="h6 mb-1"><?= htmlspecialchars($section['name']) ?></h3>
-                        <?php if ($section['description'] !== '') : ?>
-                            <p class="text-body-secondary small mb-2"><?= htmlspecialchars($section['description']) ?></p>
+            <div class="card">
+                <div class="card-header"><i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>Your bookmarks</div>
+                <ul class="list-group list-group-flush">
+                    <?php foreach ($bookmarks as $bm) : ?>
+                    <li class="list-group-item">
+                        <?php if ($bm['exists']) : ?>
+                        <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($bm['doc_path']) ?>">
+                            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($bm['title']) ?>
+                        </a>
+                        <?php else : ?>
+                        <span class="text-body-secondary">
+                            <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($bm['title']) ?>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">unavailable</span>
+                        </span>
                         <?php endif; ?>
-                        <ul class="list-unstyled mb-0">
-                            <?php foreach ($section['pages'] as $page) : ?>
-                            <li class="mb-1">
-                                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($page['path']) ?>">
-                                    <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($page['title']) ?>
-                                </a>
-                            </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+                    </li>
                     <?php endforeach; ?>
-        </div>
+                </ul>
+            </div>
                     <?php return (string)ob_get_clean();
                 };
-                echo $renderDocSectionGroup($teamSections, 'For your team');
-                echo $renderDocSectionGroup($globalSections, 'Everyone');
+                $teamSections = array_values(array_filter($viewerSections, static fn ($s) => $s['team_scoped']));
+                $globalSections = array_values(array_filter($viewerSections, static fn ($s) => !$s['team_scoped']));
+                $teamHtml = '';
+    foreach ($teamSections as $s) {
+        $teamHtml .= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true);
+    }
+                $bookmarkWidget = $renderBookmarkWidget($landingBookmarks);
     ?>
+                <?php if ($bookmarkWidget !== '') : ?>
+        <div class="row g-4 mb-2">
+            <div class="col-lg-8">
+                    <?php if ($teamHtml !== '') : ?>
+                <h2 class="h5 mb-2">For your team</h2>
+                <div class="mb-3"><?= $teamHtml ?></div>
+                    <?php endif; ?>
+            </div>
+            <div class="col-lg-4"><?= $bookmarkWidget ?></div>
+        </div>
+                <?php elseif ($teamHtml !== '') : ?>
+        <h2 class="h5 mb-2">For your team</h2>
+        <div class="mb-4"><?= $teamHtml ?></div>
+                <?php endif; ?>
+                <?php if ($globalSections !== []) : ?>
+        <h2 class="h5 mb-2">Everyone</h2>
+        <div class="mb-4">
+                    <?php foreach ($globalSections as $s) : ?>
+                        <?= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true) ?>
+                    <?php endforeach; ?>
+        </div>
+                <?php endif; ?>
+                <?php if ($folderSections !== []) : ?>
+        <h2 class="h5 mb-2">Browse the docs</h2>
+        <div class="mb-4">
+                    <?php foreach ($folderSections as $folder) : ?>
+                        <?= $renderDocDetails($folder['name'], $folder['pages'], '', false) ?>
+                    <?php endforeach; ?>
+        </div>
+                <?php endif; ?>
             <?php endif; ?>
 
-        <!-- Subdirectories -->
-            <?php if (!empty($subdirs)) : ?>
+        <!-- Subdirectories (only when browsing into a folder; the root uses the
+             folder outline above) -->
+            <?php if (!$isRoot && !empty($subdirs)) : ?>
         <div class="row g-3 mb-4">
-                <?php foreach ($subdirs as $sub) :
-                    $subIsArchive = $sub['directory'] === 'docs/archive';
-                    ?>
+                <?php foreach ($subdirs as $sub) : ?>
             <div class="col-sm-6 col-md-4 col-lg-3">
                 <a href="<?= $base ?>/documentation/?dir=<?= urlencode($sub['directory']) ?>"
-                   class="card h-100 text-decoration-none border-0 <?= $subIsArchive ? 'bg-body-secondary' : 'bg-body-tertiary' ?>">
+                   class="card h-100 text-decoration-none border-0 bg-body-tertiary">
                     <div class="card-body d-flex align-items-center">
-                        <i class="bi <?= $subIsArchive ? 'bi-archive-fill text-body-secondary' : 'bi-folder-fill text-warning' ?> me-2 fs-5" aria-hidden="true"></i>
+                        <i class="bi bi-folder-fill text-warning me-2 fs-5" aria-hidden="true"></i>
                         <div>
                             <div class="fw-semibold text-body"><?= htmlspecialchars(ucwords(str_replace(['-', '_'], ' ', $sub['label']))) ?></div>
                             <small class="text-body-secondary"><?= $sub['file_count'] ?> doc<?= $sub['file_count'] !== 1 ? 's' : '' ?></small>
@@ -439,13 +447,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
             <?php endif; ?>
 
-            <?php if ($isRoot && $readmeHtml) : ?>
-        <div class="markdown-body mt-4">
-                <?= $readmeHtml ?>
-        </div>
-            <?php endif; ?>
-
-            <?php if (empty($subdirs) && empty($displayFiles) && !$readmeHtml) : ?>
+            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($landingBookmarks)) : ?>
         <div class="text-center text-body-secondary py-5">
             <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
             <p class="mb-0">No documents in this directory.</p>
@@ -466,25 +468,5 @@ include __DIR__ . '/../includes/header.php';
     </div>
     <?php endif; ?>
 </div>
-
-<?php if ($readmeHtml) : ?>
-<style>
-.markdown-body { font-size: 0.95rem; line-height: 1.7; }
-.markdown-body h1 { font-size: 1.75rem; margin-top: 2rem; margin-bottom: 0.75rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--bs-border-color); }
-.markdown-body h2 { font-size: 1.4rem; margin-top: 1.75rem; margin-bottom: 0.6rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--bs-border-color); }
-.markdown-body h3 { font-size: 1.15rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }
-.markdown-body h1:first-child { margin-top: 0; }
-.markdown-body p { margin-bottom: 0.75rem; }
-.markdown-body pre { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: 0.375rem; padding: 1rem; overflow-x: auto; font-size: 0.85rem; margin-bottom: 1rem; }
-.markdown-body code { background: var(--bs-tertiary-bg); padding: 0.15rem 0.35rem; border-radius: 0.25rem; font-size: 0.875em; }
-.markdown-body pre code { background: none; padding: 0; font-size: inherit; }
-.markdown-body blockquote { border-left: 4px solid var(--bs-primary); padding: 0.5rem 1rem; margin: 1rem 0; background: var(--bs-tertiary-bg); border-radius: 0 0.375rem 0.375rem 0; }
-.markdown-body blockquote p:last-child { margin-bottom: 0; }
-.markdown-body ul, .markdown-body ol { padding-left: 1.5rem; margin-bottom: 0.75rem; }
-.markdown-body li { margin-bottom: 0.25rem; }
-.markdown-body hr { margin: 1.5rem 0; }
-.markdown-body .table th { background: var(--bs-tertiary-bg); }
-</style>
-<?php endif; ?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

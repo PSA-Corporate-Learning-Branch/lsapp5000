@@ -151,6 +151,34 @@ class DocumentationSectionServiceTest extends TestCase
         $this->assertSame(['Everyone', 'Leaders'], $all);
     }
 
+    public function testSectionPagesExcludeArchived(): void
+    {
+        $id = createDocumentationSection($this->db, 'Ops')['id'];
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/archive/old.md', 'old.md', 'docs/archive', 'Old Doc', '# x', 'sha', 4, '2026-07-25 00:00:00')"
+        );
+        addDocumentationSectionPage($this->db, $id, 'docs/a.md');
+        addDocumentationSectionPage($this->db, $id, 'docs/archive/old.md');
+
+        // Archived pages are invisible in-app — never featured, even if referenced.
+        $this->assertSame(['docs/a.md'], array_column(getDocumentationSectionPages($this->db, $id), 'path'));
+    }
+
+    public function testDocPickerExcludesArchivedPages(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/archive/old.md', 'old.md', 'docs/archive', 'Old Archived', '# x', 'sha', 4, '2026-07-25 00:00:00')"
+        );
+
+        $html = docPickerField($this->db, ['name' => 'doc_path']);
+
+        $this->assertStringContainsString('docs/a.md', $html);
+        $this->assertStringNotContainsString('docs/archive/old.md', $html);
+        $this->assertStringNotContainsString('Old Archived', $html);
+    }
+
     public function testViewerExcludesEmptySections(): void
     {
         $empty = createDocumentationSection($this->db, 'Empty')['id'];
