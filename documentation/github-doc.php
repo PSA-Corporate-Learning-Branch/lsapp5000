@@ -170,6 +170,13 @@ $title = $doc['title'];
 $docDirectory = $doc['directory'];
 $syncedAt = $doc['synced_at'];
 
+// Linkage badges (#352): the functions this page supports and the sections it is
+// in. Read-only here — editing them from the page is #350.
+require_once __DIR__ . '/../includes/function_docs_service.php';
+require_once __DIR__ . '/../includes/documentation_section_service.php';
+$pageFunctions = listDocumentationFunctions($db, $path);
+$pageSections = listDocumentationSectionsForPage($db, $path);
+
 // Rewrite relative paths before Parsedown processes the markdown
 $dirPath = dirname($path);
 
@@ -427,6 +434,25 @@ include __DIR__ . '/../includes/header.php';
                 <?php if ($pageOwner !== null) : ?>
                     &middot; <i class="bi bi-person-check" aria-hidden="true"></i> Owner:
                     <a href="<?= $base ?>/person.php?id=<?= urlencode($pageOwner['idir']) ?>"><?= htmlspecialchars($pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir']) ?></a>
+                <?php endif; ?>
+                <?php if ($pageFunctions !== [] || $pageSections !== []) : ?>
+                    <br>
+                    <?php if ($pageFunctions !== []) : ?>
+                        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Functions:
+                        <?php foreach ($pageFunctions as $fn) : ?>
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><?= htmlspecialchars($fn['name']) ?></span>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    <?php if ($pageSections !== []) : ?>
+                        <i class="bi bi-collection ms-2 me-1" aria-hidden="true"></i>Sections:
+                        <?php foreach ($pageSections as $sec) : ?>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
+                                <?= htmlspecialchars($sec['name']) ?><?php if ($sec['team_scoped']) :
+                                    ?> <i class="bi bi-people" title="Team-scoped" aria-hidden="true"></i><?php
+                                endif; ?>
+                            </span>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </span>
             <?php

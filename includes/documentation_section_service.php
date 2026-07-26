@@ -163,6 +163,33 @@ function removeDocumentationSectionPage(PDO $db, int $sectionId, string $path): 
 }
 
 /**
+ * The sections that contain a given page, with whether each is team-scoped.
+ * Ordered by section sort order. Powers the doc-page linkage badges.
+ *
+ * @return array<int,array{id:int,name:string,team_scoped:bool}>
+ */
+function listDocumentationSectionsForPage(PDO $db, string $path): array
+{
+    $stmt = $db->prepare(
+        'SELECT s.id, s.name,
+                EXISTS (SELECT 1 FROM doc_section_teams st WHERE st.section_id = s.id) AS team_scoped
+         FROM doc_section_pages sp
+         JOIN doc_sections s ON s.id = sp.section_id
+         WHERE sp.doc_path = ?
+         ORDER BY s.sort_order, s.name'
+    );
+    $stmt->execute([$path]);
+    return array_map(
+        static fn (array $r): array => [
+            'id' => (int)$r['id'],
+            'name' => (string)$r['name'],
+            'team_scoped' => (bool)$r['team_scoped'],
+        ],
+        $stmt->fetchAll(PDO::FETCH_ASSOC)
+    );
+}
+
+/**
  * @return array<int,string> team ids the section is scoped to (empty = global)
  */
 function getDocumentationSectionTeams(PDO $db, int $sectionId): array

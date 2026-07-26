@@ -29,6 +29,11 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Doc pages show their function & section linkages.** (#352) Each documentation
+  page now displays, in its header, the **functions** it supports and the
+  **sections** it belongs to as badges (team-scoped sections are flagged) — a
+  read-only view of the linkages right where you read the page. Editing them from
+  the page is #350.
 - **Documentation dashboard: function & team coverage.** (#352) The docs
   dashboard now surfaces the function and team linkages beyond a lone count:
   **Docs by function** (functions grouped by category, each expandable to its
