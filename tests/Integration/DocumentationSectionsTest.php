@@ -171,6 +171,19 @@ class DocumentationSectionsTest extends TestCase
         $this->assertContains($response['status'], [302, 303]);
     }
 
+    public function testLandingShowsByFunctionGroup(): void
+    {
+        require_once __DIR__ . '/../../includes/function_docs_service.php';
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (610, 'Ops', 'Scheduling')");
+        addFunctionDocumentation($this->db, 610, 'docs/guides/x.md');
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('By function', $response['body']);
+        $this->assertStringContainsString('Scheduling', $response['body']);
+    }
+
     public function testDocPageShowsFunctionAndSectionBadges(): void
     {
         require_once __DIR__ . '/../../includes/documentation_section_service.php';

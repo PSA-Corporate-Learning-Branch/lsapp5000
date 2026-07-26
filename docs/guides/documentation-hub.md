@@ -252,7 +252,8 @@ your team** sits in a two-column layout beside a **Your bookmarks** widget.
 Below them, **Browse the docs** lists each top-level docs folder (Guides,
 Development, Reference, …) as a **collapsed** section containing all of that
 folder's pages, with the page count in each summary — so everything is one click
-away without a wall of links. (Each section is a native `<details>`, so the whole
+away without a wall of links. A **By function** group does the same grouped by the
+function each doc supports. (Each section is a native `<details>`, so the whole
 landing works with no JavaScript.)
 
 Every doc page also shows its linkages as badges in the page header: the

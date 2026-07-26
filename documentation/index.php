@@ -92,6 +92,14 @@ if ($isRoot && $q === '' && $docCount > 0) {
     }
 }
 
+// Docs grouped by the function they support (#352) — a "By function" browse group
+// beside the folders. Only functions with an active doc appear (archived excluded).
+$functionGroups = [];
+if ($isRoot && $q === '' && $docCount > 0) {
+    require_once __DIR__ . '/../includes/documentation_dashboard_service.php';
+    $functionGroups = documentationDashboardDocsByFunction($db);
+}
+
 // --- Search mode ---
 // Archived pages (docs/archive/…) are invisible in-app, so search never returns
 // them — once archived, a page is only reachable on GitHub.
@@ -323,7 +331,7 @@ include __DIR__ . '/../includes/header.php';
         </a>
             <?php endif; ?>
 
-            <?php if ($isRoot && (!empty($viewerSections) || !empty($folderSections) || !empty($landingBookmarks))) : ?>
+            <?php if ($isRoot && (!empty($viewerSections) || !empty($folderSections) || !empty($landingBookmarks) || !empty($functionGroups))) : ?>
         <!-- Curated sections (expanded) + folder outline (collapsed) — #344/#349 -->
                 <?php
                 // One <details> per section. Curated sections open; folders collapsed
@@ -415,6 +423,14 @@ include __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
         </div>
                 <?php endif; ?>
+                <?php if ($functionGroups !== []) : ?>
+        <h2 class="h5 mb-2">By function</h2>
+        <div class="mb-4">
+                    <?php foreach ($functionGroups as $fn) : ?>
+                        <?= $renderDocDetails($fn['name'], $fn['docs'], '', false) ?>
+                    <?php endforeach; ?>
+        </div>
+                <?php endif; ?>
             <?php endif; ?>
 
         <!-- Subdirectories (only when browsing into a folder; the root uses the
@@ -458,7 +474,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
             <?php endif; ?>
 
-            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($landingBookmarks)) : ?>
+            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($landingBookmarks) && empty($functionGroups)) : ?>
         <div class="text-center text-body-secondary py-5">
             <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
             <p class="mb-0">No documents in this directory.</p>
