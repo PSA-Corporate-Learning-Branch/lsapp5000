@@ -29,6 +29,11 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Landing: browse docs by function.** (#352) The documentation landing has a new
+  collapsed **By function** group (beside "Browse the docs") listing docs grouped
+  by the function they support — another way in beyond team and folder. This
+  completes the #352 pass surfacing the function/team linkages (dashboard widgets,
+  page badges, and now the landing).
 - **Doc pages show their function & section linkages.** (#352) Each documentation
   page now displays, in its header, the **functions** it supports and the
   **sections** it belongs to as badges (team-scoped sections are flagged) — a
