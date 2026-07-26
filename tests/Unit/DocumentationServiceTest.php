@@ -1116,4 +1116,37 @@ class DocumentationServiceTest extends TestCase
         $this->assertSame([], $result['repointed']);
         $this->assertSame([], $result['failed']);
     }
+
+    // --- Doc "type" registry + path derivation (#367 Phase 1) ---
+
+    public function testDocTypesRegistryHasTheSeededTypes(): void
+    {
+        $types = documentationDocTypes();
+
+        $this->assertSame(['guides', 'reference', 'development', 'general'], array_keys($types));
+        $this->assertSame('Guide', $types['guides']);
+        $this->assertSame('General', $types['general']);
+    }
+
+    public function testPathForTypeBuildsUnderTheTypeFolder(): void
+    {
+        $this->assertSame('docs/guides/my-page.md', documentationPathForType('guides', 'my-page.md'));
+        $this->assertSame('docs/reference/api.md', documentationPathForType('reference', 'api.md'));
+    }
+
+    public function testPathForTypeFallsBackToGeneralNeverRoot(): void
+    {
+        // Unknown or empty type must land in docs/general/, never bare docs/.
+        $this->assertSame('docs/general/x.md', documentationPathForType('bogus', 'x.md'));
+        $this->assertSame('docs/general/x.md', documentationPathForType('', 'x.md'));
+    }
+
+    public function testTypeFromPathReturnsTopLevelFolderOrGeneral(): void
+    {
+        $this->assertSame('guides', documentationTypeFromPath('docs/guides/x.md'));
+        $this->assertSame('reference', documentationTypeFromPath('docs/reference/sub/x.md'));
+        // Root-level and non-docs paths are "general".
+        $this->assertSame('general', documentationTypeFromPath('docs/README.md'));
+        $this->assertSame('general', documentationTypeFromPath('elsewhere/x.md'));
+    }
 }

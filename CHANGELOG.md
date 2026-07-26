@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **New docs are filed by "type", not a raw folder.** (#367, Phase 1) Creating a
+  page or importing a Word document now asks for a **type** — Guide, Reference,
+  Development, or General — instead of a folder. The type *is* the physical folder
+  (`docs/<type>/`); functions, teams, and sections do the in-app organising. The old
+  free-form folder picker (and "New folder…") is gone, and an unrecognised type
+  falls back to `docs/general/`, never the bare `docs/` root. Existing pages already
+  carry their type in their path, so nothing moves.
 - **Docs viewer caps the reading width.** (#365) Rendered documentation content no
   longer stretches the full width of the column — it's capped at a comfortable
   prose measure so text stays readable on wide/4K screens. Wide tables scroll

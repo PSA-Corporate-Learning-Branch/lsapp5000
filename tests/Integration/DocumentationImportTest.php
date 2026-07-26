@@ -159,7 +159,9 @@ class DocumentationImportTest extends TestCase
             '/name="import_id" value="[a-f0-9]{32}"/',
             $response['body']
         );
-        $this->assertStringContainsString('value="docs/guides"', $response['body']);
+        // The commit form offers the type dropdown (folder derived from type, #367).
+        $this->assertStringContainsString('name="type"', $response['body']);
+        $this->assertStringContainsString('value="guides"', $response['body']);
     }
 
     public function testPreviewMediaEndpointServesOnlyOwnersImage(): void
@@ -217,8 +219,7 @@ class DocumentationImportTest extends TestCase
                 'csrf_token' => 'valid-csrf',
                 'action' => 'commit',
                 'import_id' => $id,
-                'folder' => 'docs/guides',
-                'new_folder' => '',
+                'type' => 'guides',
                 'filename' => 'word-import.md',
                 'title' => 'Word Import',
             ],
