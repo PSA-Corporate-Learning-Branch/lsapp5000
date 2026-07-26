@@ -14,6 +14,15 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Documentation hub now uses the standard app sidebar.** (#356) The docs landing,
+  every rendered doc page, and the **Sections** admin carry the same left
+  **sidebar** as the rest of the app, holding **search**, your **Your bookmarks**
+  list (archived pages excluded), and the hub menu — **Documentation home**,
+  **Dashboard**, and (for admins) **Sections**, **Import Word**, and **New page**.
+  The old top toolbar and the bookmarks widget beside "For your team" are gone. In
+  the **page editor**, the **Move or rename** and **Delete** controls now live in a
+  dedicated sidebar (decluttering the editor). The sidebar collapses on narrow
+  screens via the toggle button and stays open with no JavaScript.
 - **Archived docs are fully hidden in-app.** (#349) Once a page is archived
   (moved under `docs/archive/`) it no longer appears in search, the folder browser,
   the page picker, or documentation sections — the `docs/archive` folder isn't

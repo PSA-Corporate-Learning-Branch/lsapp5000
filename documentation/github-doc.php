@@ -454,7 +454,20 @@ include __DIR__ . '/../includes/header.php';
 }
 </style>
 
-<div class="container py-4">
+<div class="container-fluid">
+    <div class="row gx-0">
+        <?php
+        // Shared docs-hub sidebar (#356) — search + menu + bookmarks. A doc page has
+        // no active search term, so the box renders empty.
+        $q = '';
+        include __DIR__ . '/_sidebar.php';
+        ?>
+        <div class="col p-3 p-md-4">
+            <button class="btn btn-outline-secondary app-sidebar-toggle mb-3" type="button"
+                    data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
+                    aria-label="Toggle sidebar">
+                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+            </button>
     <?php
     // Build breadcrumb linking back to directory browser
     $bcSegments = explode('/', $docDirectory);
@@ -714,7 +727,9 @@ include __DIR__ . '/../includes/header.php';
             </div>
         </div>
     </div>
-</div>
+        </div><!-- /.col -->
+    </div><!-- /.row -->
+</div><!-- /.container-fluid -->
 
 <?php if (str_contains($html, 'class="mermaid"')) : ?>
 <script src="<?= $base ?>/assets/vendor/mermaid/mermaid.min.js"></script>

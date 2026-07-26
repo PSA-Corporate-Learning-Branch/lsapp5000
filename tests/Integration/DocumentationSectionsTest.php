@@ -40,6 +40,9 @@ class DocumentationSectionsTest extends TestCase
         $this->assertPageRenders($response);
         $this->assertStringContainsString('Documentation sections', $response['body']);
         $this->assertStringContainsString('New section', $response['body']);
+        // The sections admin carries the standard docs sidebar (#356).
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('/documentation/dashboard.php', $response['body']);
     }
 
     public function testLandingFeaturesGlobalSectionButNotOtherTeams(): void
@@ -318,5 +321,45 @@ class DocumentationSectionsTest extends TestCase
         $row = $this->db->query("SELECT name, description FROM doc_sections WHERE name = 'Onboarding'")->fetch();
         $this->assertNotFalse($row, 'The section should have been created.');
         $this->assertSame('Start here', $row['description']);
+    }
+
+    public function testSidebarRendersOnLanding(): void
+    {
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        // The standard app-sidebar is present with search and the hub menu (#356).
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('name="q"', $response['body']);
+        $this->assertStringContainsString('/documentation/dashboard.php', $response['body']);
+        // Admins get the Sections management link.
+        $this->assertStringContainsString('/documentation/sections.php', $response['body']);
+    }
+
+    public function testSidebarRendersOnDocPage(): void
+    {
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        // Doc pages carry the same sidebar as the rest of the app (#356).
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('/documentation/dashboard.php', $response['body']);
+    }
+
+    public function testSidebarMenuGatedForNonAdmin(): void
+    {
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertPageRenders($response);
+        // Everyone gets the sidebar with search + Dashboard...
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('/documentation/dashboard.php', $response['body']);
+        // ...but the admin-only Sections management link is withheld.
+        $this->assertStringNotContainsString('/documentation/sections.php', $response['body']);
     }
 }
