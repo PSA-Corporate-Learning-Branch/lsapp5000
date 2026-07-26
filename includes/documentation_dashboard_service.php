@@ -170,3 +170,93 @@ function documentationDashboardByFolder(PDO $db): array
     }
     return $out;
 }
+
+/**
+ * Functions that have at least one active (existing, non-archived) linked doc,
+ * with those docs — ordered by category then function name. Powers the
+ * "Docs by function" coverage card.
+ *
+ * @return array<int,array{id:int,category:string,name:string,docs:array<int,array{path:string,title:string}>}>
+ */
+function documentationDashboardDocsByFunction(PDO $db): array
+{
+    $rows = $db->query(
+        "SELECT f.id, f.category, f.name, gd.path AS doc_path, gd.title AS doc_title
+         FROM functions f
+         JOIN functions_documentation fd ON fd.function_id = f.id
+         JOIN github_docs gd ON gd.path = fd.doc_path
+         WHERE gd.path NOT LIKE 'docs/archive/%'
+         ORDER BY f.category, f.name, gd.title COLLATE NOCASE"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $byFunction = [];
+    foreach ($rows as $row) {
+        $id = (int)$row['id'];
+        if (!isset($byFunction[$id])) {
+            $byFunction[$id] = [
+                'id' => $id,
+                'category' => (string)$row['category'],
+                'name' => (string)$row['name'],
+                'docs' => [],
+            ];
+        }
+        $byFunction[$id]['docs'][] = ['path' => (string)$row['doc_path'], 'title' => (string)$row['doc_title']];
+    }
+    return array_values($byFunction);
+}
+
+/**
+ * Functions with no active linked doc — a coverage worklist mirroring the
+ * unowned-pages card. Ordered by category then name.
+ *
+ * @return array<int,array{category:string,name:string}>
+ */
+function documentationDashboardFunctionsWithoutDocs(PDO $db): array
+{
+    $rows = $db->query(
+        "SELECT f.category, f.name
+         FROM functions f
+         WHERE NOT EXISTS (
+             SELECT 1 FROM functions_documentation fd
+             JOIN github_docs gd ON gd.path = fd.doc_path
+             WHERE fd.function_id = f.id AND gd.path NOT LIKE 'docs/archive/%'
+         )
+         ORDER BY f.category, f.name"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    return array_map(
+        static fn (array $r): array => ['category' => (string)$r['category'], 'name' => (string)$r['name']],
+        $rows
+    );
+}
+
+/**
+ * Each team scoped to at least one documentation section, with its section count
+ * and distinct active-doc count (via section→team). Ordered by doc count desc.
+ *
+ * @return array<int,array{team_id:string,team_name:string,section_count:int,doc_count:int}>
+ */
+function documentationDashboardDocsByTeam(PDO $db): array
+{
+    $rows = $db->query(
+        "SELECT t.id AS team_id, t.name AS team_name,
+                COUNT(DISTINCT st.section_id) AS section_count,
+                COUNT(DISTINCT CASE WHEN gd.path NOT LIKE 'docs/archive/%' THEN sp.doc_path END) AS doc_count
+         FROM doc_section_teams st
+         JOIN teams t ON t.id = st.team_id
+         LEFT JOIN doc_section_pages sp ON sp.section_id = st.section_id
+         LEFT JOIN github_docs gd ON gd.path = sp.doc_path
+         GROUP BY t.id
+         ORDER BY doc_count DESC, t.name"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    return array_map(
+        static fn (array $r): array => [
+            'team_id' => (string)$r['team_id'],
+            'team_name' => (string)$r['team_name'],
+            'section_count' => (int)$r['section_count'],
+            'doc_count' => (int)$r['doc_count'],
+        ],
+        $rows
+    );
+}

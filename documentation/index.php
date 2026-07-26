@@ -39,11 +39,22 @@ if ($docCount > 0) {
 // getDocumentationSectionsForViewer returns global sections plus those scoped to
 // the viewer's team (people.role) and its ancestors. Nothing is hidden elsewhere.
 $viewerSections = [];
+$viewerTeamName = null;
 if ($isRoot && $q === '' && $docCount > 0) {
     require_once __DIR__ . '/../includes/documentation_section_service.php';
     $viewerTeamId = (getCurrentUser()['role'] ?? '') !== '' ? (string)getCurrentUser()['role'] : null;
     $viewerSections = getDocumentationSectionsForViewer($db, $viewerTeamId);
+    if ($viewerTeamId !== null) {
+        $teamNameStmt = $db->prepare('SELECT name FROM teams WHERE id = ?');
+        $teamNameStmt->execute([$viewerTeamId]);
+        $foundTeamName = $teamNameStmt->fetchColumn();
+        if ($foundTeamName !== false) {
+            $viewerTeamName = (string)$foundTeamName;
+        }
+    }
 }
+// Name the "For your team" heading after the viewer's actual team when known.
+$teamHeading = $viewerTeamName !== null ? 'For ' . $viewerTeamName : 'For your team';
 
 // Folder outline for the root landing (#349): every active page grouped by its
 // top-level docs/ folder, shown as collapsed sections so all pages are reachable
@@ -378,14 +389,14 @@ include __DIR__ . '/../includes/header.php';
         <div class="row g-4 mb-2">
             <div class="col-lg-8">
                     <?php if ($teamHtml !== '') : ?>
-                <h2 class="h5 mb-2">For your team</h2>
+                <h2 class="h5 mb-2"><?= htmlspecialchars($teamHeading) ?></h2>
                 <div class="mb-3"><?= $teamHtml ?></div>
                     <?php endif; ?>
             </div>
             <div class="col-lg-4"><?= $bookmarkWidget ?></div>
         </div>
                 <?php elseif ($teamHtml !== '') : ?>
-        <h2 class="h5 mb-2">For your team</h2>
+        <h2 class="h5 mb-2"><?= htmlspecialchars($teamHeading) ?></h2>
         <div class="mb-4"><?= $teamHtml ?></div>
                 <?php endif; ?>
                 <?php if ($globalSections !== []) : ?>

@@ -29,6 +29,12 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Documentation dashboard: function & team coverage.** (#352) The docs
+  dashboard now surfaces the function and team linkages beyond a lone count:
+  **Docs by function** (functions grouped by category, each expandable to its
+  linked docs), **Functions without docs** (a coverage worklist mirroring
+  Unowned pages), and **Docs by team** (section and doc counts scoped per team).
+  Archived docs are excluded throughout.
 - **Team-scoped documentation sections.** (#344) Admins can group doc pages into
   ordered **sections** and scope each to teams at `/documentation/sections.php`
   (**Sections** in the docs toolbar). The documentation landing then **features

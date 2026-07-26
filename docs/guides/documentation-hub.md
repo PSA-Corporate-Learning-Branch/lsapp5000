@@ -244,8 +244,10 @@ rolls up `teams.parent_team_id`, so a Coaching member also sees Leaders sections
 
 Scoping is **surfacing, not access control** — every page stays viewable and
 searchable by any authenticated user regardless of section. On the documentation
-landing, curated sections come first and are **expanded** — grouped as **For your
-team** (team-scoped) and **Everyone** (global). When you have bookmarks, **For
+landing, curated sections come first and are **expanded** — grouped under a
+heading named after the viewer's team (e.g. **For Operations & Technology**, or
+**For your team** when the team isn't known) for team-scoped sections, and
+**Everyone** for global ones. When you have bookmarks, **For
 your team** sits in a two-column layout beside a **Your bookmarks** widget.
 Below them, **Browse the docs** lists each top-level docs folder (Guides,
 Development, Reference, …) as a **collapsed** section containing all of that
@@ -265,7 +267,7 @@ When someone **edits an owned page in the hub**, the owner is emailed a short "y
 
 ## Documentation Dashboard
 
-The **Dashboard** button in the hub header opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). The **Unowned pages** card is a coverage worklist — the active pages that have no responsible owner yet.
+The **Dashboard** button in the hub header opens a read-only overview at `documentation/dashboard.php` (any signed-in user). It shows recently updated pages, recent ownership claims, an owners leaderboard, the most-bookmarked pages, pages longest since updated, a per-folder breakdown, and a set of totals (pages, folders, owned vs. unowned, bookmarks, function-linked, archived). It also surfaces the **function and team linkages**: **Docs by function** (functions grouped by category, each expandable to its linked docs), **Functions without docs** (a coverage worklist), and **Docs by team** (sections and docs scoped per team). The **Unowned pages** and **Functions without docs** cards are coverage worklists — the active pages with no owner, and the functions with no linked docs, respectively.
 
 When you **rename or move** a page, LSApp automatically repoints the inbound links in other pages to the new path (committed per page), so a rename never silently breaks references. **Archiving** a page instead leaves those links in place and just flags the pages that still point at it, since archiving is a winding-down signal rather than a move you'd want silently propagated.
 
