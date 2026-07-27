@@ -12,13 +12,13 @@ Historically a course was a loose bag of metadata with no agreed shape. The comp
 
 The seeded models form a spectrum from "not yet classified" through to fully public reference content:
 
-| Model                       | What it means                                                                                                             |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| **Undefined**               | This course has not had its completion model defined. This is the default for any unclassified course (slug `undefined`). |
-| **Simple / Self-paced**     | Self-paced content; the learner self-certifies completion.                                                                |
-| **Advanced / Requirements** | Self-paced with completion requirements (quiz, SCORM, or H5P).                                                            |
-| **Cohort / Facilitated**    | Facilitated group learning; attendance-based completion.                                                                  |
-| **Resource / Public**       | Public reference content; no authentication, enrolment, or tracking.                                                      |
+| Model | What it means |
+|----|----|
+| **Undefined** | This course has not had its completion model defined. This is the default for any unclassified course (slug `undefined`). |
+| **Simple / Self-paced** | Self-paced content; the learner self-certifies completion. |
+| **Advanced / Requirements** | Self-paced with completion requirements (quiz, SCORM, or H5P). |
+| **Cohort / Facilitated** | Facilitated group learning; attendance-based completion. |
+| **Resource / Public** | Public reference content; no authentication, enrolment, or tracking. |
 
 Behind each model is a set of **capability flags** (enrolment, completion tracking, cohorts, public access) and **defaults** (completion mode, publish target, repo template). Application code reads these flags to choose behaviour — adding a model that needs genuinely new behaviour is still a code change.
 
@@ -47,7 +47,3 @@ On the **Completion Models** tab (`taxonomy.php?tab=completion_models`):
 - A model that is in use **cannot be deleted**. Deactivate it instead: it stops being offered as a choice without breaking the courses already on it.
 
 See also: [Course repo scaffolding](course-repo-scaffolding.md).
-
-# A Test Change
-
- Scottish fold siberian yet cheetah so siberian. Mouser abyssinian for cheetah yet cougar panther. Tomcat ragdoll but thai for thai. Cheetah ragdoll. Leopard lynx. Cougar jaguar or bobcat but kitty so savannah and mouser. Panther scottish fold yet abyssinian birman. Kitty lion or norwegian forest birman. Donskoy mouser ocicat so havana brown. Cornish rex tom. Sphynx scottish fold but balinese or ocicat yet grimalkin or tom. Turkish angora jaguar. Panther ocicat, grimalkin. Ocelot bombay, and malkin. Cornish rex donskoy. Himalayan siamese.
