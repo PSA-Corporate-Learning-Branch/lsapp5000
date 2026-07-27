@@ -256,6 +256,30 @@ class DocumentationSectionsTest extends TestCase
         $this->assertStringContainsString('function-map.php?id=600', $response['body']);
         $this->assertStringContainsString('Handbook', $response['body']);
         $this->assertStringNotContainsString('Functions:', $response['body']);
+        // The page's type is shown too (#370) — x.md lives in docs/guides → "Guide".
+        $this->assertStringContainsString('>Type</span>', $response['body']);
+    }
+
+    public function testDocPageShowsTypeWhenUnfiled(): void
+    {
+        // A page with no function/section still shows its Type (from its path).
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at)
+             VALUES ('docs/reference/api.md', 'api.md', 'docs/reference', 'API Notes', '', 'sref', '2026-07-25 00:00:00')"
+        );
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/reference/api.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('>Type</span>', $response['body']);
+        $this->assertStringContainsString('Reference', $response['body']);
+        // No function/section → the Unfiled hint sits below the Type.
+        $this->assertStringContainsString('Unfiled — not yet linked', $response['body']);
     }
 
     public function testDocViewerHeaderMovesContextToSidebar(): void
