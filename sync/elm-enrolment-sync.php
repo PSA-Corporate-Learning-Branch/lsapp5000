@@ -177,52 +177,50 @@ foreach ($classes as $elmClass) {
         FROM classes WHERE item_code = ?
     ");
     $stmt->execute([$elmClass['ItemCode']]);
-    $dbClass = $stmt->fetch();
+    $dbClasses = $stmt->fetchAll();
 
-    if (!$dbClass) {
-        continue;
-    }
+    foreach ($dbClasses as $dbClass) {
+        // Check if anything actually changed
+        if (
+            (int)$dbClass['enrolled'] === $elmEnrolled
+            && (int)$dbClass['reserved_seats'] === $elmClass['Reserved']
+            && (int)$dbClass['pending_approval'] === $elmClass['Pending']
+            && (int)$dbClass['waitlisted'] === $elmClass['Waitlisted']
+            && (int)$dbClass['dropped'] === $elmClass['Dropped']
+        ) {
+            continue;
+        }
 
-    // Check if anything actually changed
-    if (
-        (int)$dbClass['enrolled'] === $elmEnrolled
-        && (int)$dbClass['reserved_seats'] === $elmClass['Reserved']
-        && (int)$dbClass['pending_approval'] === $elmClass['Pending']
-        && (int)$dbClass['waitlisted'] === $elmClass['Waitlisted']
-        && (int)$dbClass['dropped'] === $elmClass['Dropped']
-    ) {
-        continue;
-    }
+        // Build change description
+        $changes = [];
+        if ((int)$dbClass['enrolled'] !== $elmEnrolled) {
+            $changes[] = "Enrolled: {$dbClass['enrolled']} → {$elmEnrolled}";
+        }
+        if ((int)$dbClass['reserved_seats'] !== $elmClass['Reserved']) {
+            $changes[] = "Reserved: {$dbClass['reserved_seats']} → {$elmClass['Reserved']}";
+        }
+        if ((int)$dbClass['pending_approval'] !== $elmClass['Pending']) {
+            $changes[] = "Pending: {$dbClass['pending_approval']} → {$elmClass['Pending']}";
+        }
+        if ((int)$dbClass['waitlisted'] !== $elmClass['Waitlisted']) {
+            $changes[] = "Waitlist: {$dbClass['waitlisted']} → {$elmClass['Waitlisted']}";
+        }
+        if ((int)$dbClass['dropped'] !== $elmClass['Dropped']) {
+            $changes[] = "Dropped: {$dbClass['dropped']} → {$elmClass['Dropped']}";
+        }
 
-    // Build change description
-    $changes = [];
-    if ((int)$dbClass['enrolled'] !== $elmEnrolled) {
-        $changes[] = "Enrolled: {$dbClass['enrolled']} → {$elmEnrolled}";
-    }
-    if ((int)$dbClass['reserved_seats'] !== $elmClass['Reserved']) {
-        $changes[] = "Reserved: {$dbClass['reserved_seats']} → {$elmClass['Reserved']}";
-    }
-    if ((int)$dbClass['pending_approval'] !== $elmClass['Pending']) {
-        $changes[] = "Pending: {$dbClass['pending_approval']} → {$elmClass['Pending']}";
-    }
-    if ((int)$dbClass['waitlisted'] !== $elmClass['Waitlisted']) {
-        $changes[] = "Waitlist: {$dbClass['waitlisted']} → {$elmClass['Waitlisted']}";
-    }
-    if ((int)$dbClass['dropped'] !== $elmClass['Dropped']) {
-        $changes[] = "Dropped: {$dbClass['dropped']} → {$elmClass['Dropped']}";
-    }
+        $updateStmt->execute([
+            $elmEnrolled,
+            $elmClass['Reserved'],
+            $elmClass['Pending'],
+            $elmClass['Waitlisted'],
+            $elmClass['Dropped'],
+            $dbClass['class_id'],
+        ]);
 
-    $updateStmt->execute([
-        $elmEnrolled,
-        $elmClass['Reserved'],
-        $elmClass['Pending'],
-        $elmClass['Waitlisted'],
-        $elmClass['Dropped'],
-        $dbClass['class_id'],
-    ]);
-
-    $updatedCount++;
-    $logLines[] = "Updated {$dbClass['course_name']} ({$elmClass['ItemCode']}): " . implode(', ', $changes);
+        $updatedCount++;
+        $logLines[] = "Updated {$dbClass['course_name']} ({$elmClass['ItemCode']}): " . implode(', ', $changes);
+    }
 }
 
 // ── Write log file ─────────────────────────────────────────────────────
