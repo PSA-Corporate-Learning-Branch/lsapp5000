@@ -14,6 +14,10 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Docs landing: the Unfiled bucket is grouped by type.** (#372) Rather than one
+  long flat list, unfiled pages (no function, team, or section) are now grouped by
+  their **type** (Guide / Reference / …) as collapsed sections, matching the
+  Browse-by-type facet — since every page already has a type from its path.
 - **Docs viewer header redesigned.** (#370) A documentation page now leads with what
   it *is* — its **Section**, **Team**, and **Function** as plain labelled text at the
   top (Section + Team inline above Function; functions link to the function map, teams

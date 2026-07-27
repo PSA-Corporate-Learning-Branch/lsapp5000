@@ -207,6 +207,8 @@ require_once __DIR__ . '/../includes/documentation_section_service.php';
 $pageFunctions = listDocumentationFunctions($db, $path);
 $pageSections = listDocumentationSectionsForPage($db, $path);
 $pageTeams = listDocumentationTeamsForPage($db, $path);
+$pageType = documentationTypeFromPath($path);
+$pageTypeLabel = documentationDocTypes()[$pageType] ?? ucwords(str_replace(['-', '_'], ' ', $pageType));
 
 // Admins can manage those links from the page (#350) — load the pickers' options,
 // minus what is already linked.
@@ -676,6 +678,11 @@ $q = ''; // a doc page has no active search term
                     <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
                 </button>
                 <div class="flex-grow-1">
+                    <?php // Type is always present (every doc has one), shown first (#370). ?>
+                    <div class="mb-1">
+                        <span class="text-body-secondary text-uppercase small fw-semibold me-1">Type</span>
+                        <span class="fw-medium"><?= htmlspecialchars($pageTypeLabel) ?></span>
+                    </div>
                     <?php if ($pageFunctions !== [] || $pageSections !== []) : ?>
                         <?php // Section + Team inline, above the function (#370). ?>
                         <?php if ($pageSections !== []) : ?>

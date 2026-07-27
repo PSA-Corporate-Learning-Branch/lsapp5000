@@ -1149,4 +1149,25 @@ class DocumentationServiceTest extends TestCase
         $this->assertSame('general', documentationTypeFromPath('docs/README.md'));
         $this->assertSame('general', documentationTypeFromPath('elsewhere/x.md'));
     }
+
+    public function testGroupByTypeOrdersRegistryThenAlpha(): void
+    {
+        $groups = documentationGroupByType([
+            ['path' => 'docs/reference/a.md', 'title' => 'A'],
+            ['path' => 'docs/guides/b.md', 'title' => 'B'],
+            ['path' => 'docs/zebra/c.md', 'title' => 'C'],   // unknown folder → after the registry, A–Z
+            ['path' => 'docs/readme.md', 'title' => 'R'],    // root-level → General
+        ]);
+
+        // Registry order first (Guide, Reference, General — Development absent),
+        // then the unknown folder labelled from its slug.
+        $this->assertSame(['Guide', 'Reference', 'General', 'Zebra'], array_column($groups, 'name'));
+
+        $byName = [];
+        foreach ($groups as $g) {
+            $byName[$g['name']] = array_column($g['pages'], 'path');
+        }
+        $this->assertSame(['docs/guides/b.md'], $byName['Guide']);
+        $this->assertSame(['docs/readme.md'], $byName['General']);
+    }
 }

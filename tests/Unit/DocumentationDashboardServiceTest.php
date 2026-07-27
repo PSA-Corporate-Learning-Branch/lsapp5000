@@ -262,4 +262,33 @@ class DocumentationDashboardServiceTest extends TestCase
         // courses=function-linked, venues=sectioned, old.md=archived, README=excluded.
         $this->assertSame(['docs/reference/schema.md'], $unfiled);
     }
+
+    public function testDocsWithLinkagesFlattensSectionsTeamsAndFunctions(): void
+    {
+        // Give courses.md a team-scoped section (team from the seeded 'Operations')
+        // on top of its function link (700 from setUp). schema.md stays unlabelled.
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        $sec = createDocumentationSection($this->db, 'Handbook')['id'];
+        addDocumentationSectionPage($this->db, $sec, 'docs/guides/courses.md');
+        setDocumentationSectionTeams($this->db, $sec, ['Operations']);
+
+        $byPath = [];
+        foreach (documentationDocsWithLinkages($this->db) as $r) {
+            $byPath[$r['path']] = $r;
+        }
+
+        // Archived + README excluded; the three active pages are present.
+        $this->assertArrayHasKey('docs/guides/courses.md', $byPath);
+        $this->assertArrayNotHasKey('docs/archive/old.md', $byPath);
+
+        // courses.md carries its section, its section's team, and its function.
+        $this->assertSame(['Handbook'], $byPath['docs/guides/courses.md']['sections']);
+        $this->assertSame(['Operations & Technology'], $byPath['docs/guides/courses.md']['teams']);
+        $this->assertSame(['Sync coordinator'], $byPath['docs/guides/courses.md']['functions']);
+
+        // An unlabelled page returns empty linkage lists (its cells render as —).
+        $this->assertSame([], $byPath['docs/reference/schema.md']['sections']);
+        $this->assertSame([], $byPath['docs/reference/schema.md']['teams']);
+        $this->assertSame([], $byPath['docs/reference/schema.md']['functions']);
+    }
 }

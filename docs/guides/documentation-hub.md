@@ -52,7 +52,7 @@ on the left, and a **Your functions** panel on the right listing the functions t
 viewer is assigned to (via the org function map), each with its linked docs. Below
 that come the global **Everyone** sections and the **label-driven browse**: a
 **By function** group, an **Unfiled** bucket (pages not yet linked to a function,
-team, or section — a nudge to organise them), and a collapsed **Browse by type**
+team, or section — a nudge to organise them, grouped by type), and a collapsed **Browse by type**
 facet (Guide / Reference / Development / …) that replaces the old raw-folder
 outline. `docs/README.md` is no longer dumped on the landing — it still lives in
 the repo and opens like any other page via its direct link.
@@ -268,7 +268,7 @@ heading named after the viewer's team (e.g. **For Operations & Technology**, or
 **Everyone** for global ones. (Your bookmarks live in the sidebar now, not beside
 these sections.) Below them comes the **label-driven browse** — a **By function**
 group, an **Unfiled** bucket (pages with no function, team, or section — a nudge to
-organise them), and a **Browse by type** facet that lists each doc **type** (Guide,
+organise them, themselves grouped by type), and a **Browse by type** facet that lists each doc **type** (Guide,
 Reference, Development, …) as a **collapsed** section of all its pages, with a page
 count in each summary. Browse-by-type replaces the old raw-folder outline: it groups
 by the same top-level folders but shows the type **label**, not the folder slug.

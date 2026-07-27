@@ -288,6 +288,70 @@ function documentationUnfiledPages(PDO $db): array
 }
 
 /**
+ * Every active doc with its app-side linkages flattened for the landing's
+ * "Browse by type" sortable table (#372): the section names, team names (via
+ * section→team), and function names it carries, each as a sorted list of distinct
+ * names. Archived pages and the root README are excluded; ordered by title. Group
+ * the result with documentationGroupByType() to split it per type — the linkage
+ * fields ride through and become the table's Section/Team and Function columns.
+ *
+ * @return list<array{path:string,title:string,sections:list<string>,teams:list<string>,functions:list<string>}>
+ */
+function documentationDocsWithLinkages(PDO $db): array
+{
+    // Distinct names are concatenated with a unit-separator (char(31)) rather than
+    // a comma so a name containing a comma can't split into phantom entries. Each
+    // list is sorted for stable display; the joined string is also the sort key.
+    $rows = $db->query(
+        "SELECT gd.path, gd.title,
+            (SELECT GROUP_CONCAT(name, char(31)) FROM (
+                SELECT DISTINCT s.name AS name
+                FROM doc_section_pages sp JOIN doc_sections s ON s.id = sp.section_id
+                WHERE sp.doc_path = gd.path
+            )) AS sections,
+            (SELECT GROUP_CONCAT(name, char(31)) FROM (
+                SELECT DISTINCT t.name AS name
+                FROM doc_section_pages sp
+                JOIN doc_section_teams st ON st.section_id = sp.section_id
+                JOIN teams t ON t.id = st.team_id
+                WHERE sp.doc_path = gd.path
+            )) AS teams,
+            (SELECT GROUP_CONCAT(name, char(31)) FROM (
+                SELECT DISTINCT f.name AS name
+                FROM functions_documentation fd JOIN functions f ON f.id = fd.function_id
+                WHERE fd.doc_path = gd.path
+            )) AS functions
+         FROM github_docs gd
+         WHERE gd.path NOT LIKE 'docs/archive/%'
+           AND gd.path != 'docs/README.md'
+         ORDER BY gd.title COLLATE NOCASE"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $split = static function ($csv): array {
+        if (!is_string($csv) || $csv === '') {
+            return [];
+        }
+        $parts = array_values(array_filter(
+            array_map('trim', explode("\x1f", $csv)),
+            static fn (string $v): bool => $v !== ''
+        ));
+        sort($parts, SORT_NATURAL | SORT_FLAG_CASE);
+        return $parts;
+    };
+
+    return array_map(
+        static fn (array $r): array => [
+            'path' => (string)$r['path'],
+            'title' => (string)$r['title'],
+            'sections' => $split($r['sections'] ?? null),
+            'teams' => $split($r['teams'] ?? null),
+            'functions' => $split($r['functions'] ?? null),
+        ],
+        $rows
+    );
+}
+
+/**
  * Progressive-disclosure section registry (#357) — pure, DB-free. The docs
  * dashboard renders one section at a time; these keys drive the ?section= route,
  * the sidebar nav, and the per-section loader below.

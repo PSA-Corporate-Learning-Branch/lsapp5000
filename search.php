@@ -33,31 +33,11 @@ function highlightTerms(string $text, string $query): string
     return $highlighted ?? $safe;
 }
 
-/**
- * Build a URL text-fragment directive so clicking a result also scrolls to and
- * highlights the search terms on the destination page — the browser-native
- * "scroll to text" feature (e.g. course.php?id=5#:~:text=briw). Each
- * whitespace-separated token becomes its own text= directive. Returns '' when empty.
- *
- * Note: browsers highlight only the first, whole-word match of each term, so this
- * complements — rather than replaces — the in-row <mark> highlighting above.
- */
-function buildTextFragment(string $query): string
-{
-    $tokens = preg_split('/\s+/', trim($query), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    if (!$tokens) {
-        return '';
-    }
-    // Encode per RFC 3986, then also escape '-', which is reserved (prefix-/-suffix)
-    // inside the fragment directive. rawurlencode already handles ',' and '&'.
-    $directives = array_map(
-        static fn (string $t): string => 'text=' . str_replace('-', '%2D', rawurlencode($t)),
-        $tokens
-    );
-    return '#:~:' . implode('&', $directives);
-}
-
-$textFragment = buildTextFragment($q);
+// Result links carry only `&hl=<terms>`; the shared search-highlight.js on the
+// destination page scrolls to and highlights every occurrence (including inside
+// longer words) and offers a dismiss control. We deliberately no longer emit a
+// native URL text-fragment (#:~:text=) — it highlighted only the first whole-word
+// match and couldn't be turned off.
 
 $resultLimit = 8;
 $resultFetchCap = 500; // fetch up to this many per category so totals/"View all" reflect reality
@@ -437,7 +417,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['people'], 0, $resultLimit) as $person) : ?>
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
@@ -495,7 +475,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['courses'], 0, $resultLimit) as $course) : ?>
-                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/course.php?id=<?= urlencode($course['course_id']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
@@ -541,7 +521,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['partners'], 0, $resultLimit) as $partner) : ?>
-                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$partner['id'] ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$partner['id'] ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <strong><?= highlightTerms($partner['name'], $q) ?></strong>
@@ -566,7 +546,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['partner_contacts'], 0, $resultLimit) as $contact) : ?>
-                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$contact['partner_id'] ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$contact['partner_id'] ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
@@ -597,7 +577,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['change_requests'], 0, $resultLimit) as $cr) : ?>
-                        <a href="<?= $base ?>/course-changes/view.php?id=<?= urlencode((string)$cr['changeid']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/course-changes/view.php?id=<?= urlencode((string)$cr['changeid']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
@@ -634,7 +614,7 @@ require_once 'includes/header.php';
                                 : $base . '/course-changes/index.php?categories%5B%5D=' . urlencode((string)$guidance['category']);
                             $guidancePreview = $guidance['summary'] ?: $guidance['guidance'];
                             ?>
-                        <a href="<?= $guidanceUrl ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $guidanceUrl ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
@@ -665,7 +645,7 @@ require_once 'includes/header.php';
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['venues'], 0, $resultLimit) as $venue) : ?>
-                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['venue_id']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['venue_id']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
                                 <strong><?= highlightTerms($venue['venue_name'], $q) ?></strong>
@@ -695,7 +675,7 @@ require_once 'includes/header.php';
                         <?php foreach (array_slice($results['docs'], 0, $resultLimit) as $doc) :
                             $docDirLabel = $doc['directory'] === 'docs' ? '' : str_replace('docs/', '', $doc['directory']);
                             ?>
-                        <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($doc['path']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?><?= $textFragment ?>"
+                        <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($doc['path']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
