@@ -202,4 +202,27 @@ class DocumentationSectionServiceTest extends TestCase
 
         $this->assertSame([], getDocumentationSectionsForViewer($this->db, 'T_GOV'));
     }
+
+    public function testListTeamsForPageUnionsSectionScopesAndDedupes(): void
+    {
+        // a.md is in a section scoped to Leaders + Coaching, and a global section.
+        $scoped = createDocumentationSection($this->db, 'Leadership')['id'];
+        addDocumentationSectionPage($this->db, $scoped, 'docs/a.md');
+        setDocumentationSectionTeams($this->db, $scoped, ['T_LEAD', 'T_COACH']);
+        $global = createDocumentationSection($this->db, 'Everyone Stuff')['id'];
+        addDocumentationSectionPage($this->db, $global, 'docs/a.md');
+
+        $teams = array_column(listDocumentationTeamsForPage($this->db, 'docs/a.md'), 'name');
+
+        // The team-scoped section's teams (ordered by name); the global one adds none.
+        $this->assertSame(['Coaching', 'Leaders'], $teams);
+    }
+
+    public function testListTeamsForPageEmptyForGlobalOnly(): void
+    {
+        $global = createDocumentationSection($this->db, 'Global')['id'];
+        addDocumentationSectionPage($this->db, $global, 'docs/b.md');
+
+        $this->assertSame([], listDocumentationTeamsForPage($this->db, 'docs/b.md'));
+    }
 }

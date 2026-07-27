@@ -205,6 +205,9 @@ if (!$isRoot && $q === '') {
 
 require_once __DIR__ . '/../includes/documentation_service.php';
 
+// Highlight "Documentation home" only on the actual landing — a search is its own
+// state, so no menu item stays selected while showing results (#370).
+$sidebarActive = $q === '' ? 'home' : '';
 $page_title = 'Documentation';
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -350,7 +353,8 @@ include __DIR__ . '/../includes/header.php';
             <div class="col-lg-6">
                     <?php if ($teamSections !== []) : ?>
                         <?php foreach ($teamSections as $s) : ?>
-                            <?= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], true) ?>
+                            <?php // Open by default, but collapse a long section (>3 pages) so it isn't a wall (#370). ?>
+                            <?= $renderDocDetails($s['name'], $s['pages'], (string)$s['description'], count($s['pages']) <= 3) ?>
                         <?php endforeach; ?>
                     <?php else : ?>
                 <p class="text-body-secondary small mb-0">No sections are featured for your team yet.</p>

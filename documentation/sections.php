@@ -84,6 +84,7 @@ $selectedPages = $selected ? getDocumentationSectionPages($db, $selectedId) : []
 $selectedTeamIds = $selected ? getDocumentationSectionTeams($db, $selectedId) : [];
 $selectedTeamSet = array_flip($selectedTeamIds);
 
+$sidebarActive = 'sections';
 $page_title = 'Documentation Sections';
 include __DIR__ . '/../includes/header.php';
 ?>

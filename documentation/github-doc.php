@@ -206,6 +206,7 @@ require_once __DIR__ . '/../includes/function_docs_service.php';
 require_once __DIR__ . '/../includes/documentation_section_service.php';
 $pageFunctions = listDocumentationFunctions($db, $path);
 $pageSections = listDocumentationSectionsForPage($db, $path);
+$pageTeams = listDocumentationTeamsForPage($db, $path);
 
 // Admins can manage those links from the page (#350) — load the pickers' options,
 // minus what is already linked.
@@ -426,315 +427,306 @@ include __DIR__ . '/../includes/header.php';
     border-radius: 0.5rem;
     box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
 }
-
-/* Header toolbar popovers (native Popover API — light-dismiss, no JS). Neutralise
-   the UA popover padding/inset and anchor under the trigger where supported;
-   elsewhere they fall back to the centred popover default, still fully usable. */
-/* overflow: visible so the assign people-picker's absolutely-positioned results
-   list can drop below the popover instead of being clipped by its edge. */
-.doc-toolbar-pop { padding: 0; min-width: 17rem; max-width: 24rem; overflow: visible; }
-.doc-toolbar-pop .list-group-item { border-left: 0; border-right: 0; }
-@supports (anchor-name: --a) {
-    #docOwnerBtn { anchor-name: --doc-owner; }
-    #docOwnerPopover {
-        position-anchor: --doc-owner;
-        margin: 0; inset: auto;
-        top: calc(anchor(bottom) + 0.375rem);
-        right: anchor(right);
-    }
-    #docMoreBtn { anchor-name: --doc-more; }
-    #docMorePopover {
-        position-anchor: --doc-more;
-        margin: 0; inset: auto;
-        top: calc(anchor(bottom) + 0.375rem);
-        right: anchor(right);
-    }
-    #docLinksBtn { anchor-name: --doc-links; }
-    #docLinksPopover {
-        position-anchor: --doc-links;
-        margin: 0; inset: auto;
-        top: calc(anchor(bottom) + 0.375rem);
-        right: anchor(right);
-    }
-}
 </style>
 
-<div class="container-fluid">
-    <div class="row gx-0">
-        <?php
-        // Shared docs-hub sidebar (#356) — search + menu + bookmarks. A doc page has
-        // no active search term, so the box renders empty.
-        $q = '';
-        include __DIR__ . '/_sidebar.php';
-        ?>
-        <div class="col p-3 p-md-4">
-            <button class="btn btn-outline-secondary app-sidebar-toggle mb-3" type="button"
-                    data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
-                    aria-label="Toggle sidebar">
-                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
-            </button>
-    <?php
-    // Build breadcrumb linking back to directory browser
-    $bcSegments = explode('/', $docDirectory);
-    $bcCumulative = '';
-    ?>
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= $base ?>/documentation/">Documentation</a></li>
-            <?php foreach ($bcSegments as $i => $seg) :
-                $bcCumulative .= ($bcCumulative !== '' ? '/' : '') . $seg;
-                if ($i === 0 && $seg === 'docs') {
-                    continue; // skip root 'docs' — that's the Documentation link above
-                }
-                ?>
-                <li class="breadcrumb-item">
-                    <a href="<?= $base ?>/documentation/?dir=<?= urlencode($bcCumulative) ?>"><?= htmlspecialchars(ucwords(str_replace(['-', '_'], ' ', $seg))) ?></a>
-                </li>
-            <?php endforeach; ?>
-            <li class="breadcrumb-item active"><?= htmlspecialchars($title) ?></li>
-        </ol>
-    </nav>
-
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="text-body-secondary small">
-                <code><?= htmlspecialchars($path) ?></code>
+<?php
+// Doc "page context" for the shared sidebar (#370): the path, sync/owner details,
+// and the management actions (Edit / Owner / Links / More) that follow. Captured to
+// a string so it rides the sidebar's $sidebarExtra slot. Bookmark and the (now
+// prominent) functions/sections stay in the main content.
+$canReleaseOwnership = $pageOwner !== null && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0);
+$canManageOwnership = $pageOwner === null || $canReleaseOwnership || $isAdmin;
+$syncedTs = $syncedAt ? strtotime($syncedAt) : false;
+ob_start();
+?>
+        <?php if ($isArchived || $syncedTs !== false) : ?>
+            <div class="small text-body-secondary mb-3">
                 <?php if ($isArchived) : ?>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle me-1">
                         <i class="bi bi-archive me-1" aria-hidden="true"></i>Archived
                     </span>
                 <?php endif; ?>
-                <?php if ($syncedAt) : ?>
-                    &middot; Synced <?= htmlspecialchars(date('M j, Y g:ia', strtotime($syncedAt))) ?>
+                <?php if ($syncedTs !== false) : ?>
+                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Synced <?= htmlspecialchars(date('M j', $syncedTs)) ?>, '<?= htmlspecialchars(date('y g:ia', $syncedTs)) ?>
                 <?php endif; ?>
-                <?php if ($pageOwner !== null) : ?>
-                    &middot; <i class="bi bi-person-check" aria-hidden="true"></i> Owner:
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($pageOwner['idir']) ?>"><?= htmlspecialchars($pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir']) ?></a>
-                <?php endif; ?>
-                <?php if ($pageFunctions !== [] || $pageSections !== []) : ?>
-                    <br>
-                    <?php if ($pageFunctions !== []) : ?>
-                        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Functions:
-                        <?php foreach ($pageFunctions as $fn) : ?>
-                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><?= htmlspecialchars($fn['name']) ?></span>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    <?php if ($pageSections !== []) : ?>
-                        <i class="bi bi-collection ms-2 me-1" aria-hidden="true"></i>Sections:
-                        <?php foreach ($pageSections as $sec) : ?>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
-                                <?= htmlspecialchars($sec['name']) ?><?php if ($sec['team_scoped']) :
-                                    ?> <i class="bi bi-people" title="Team-scoped" aria-hidden="true"></i><?php
-                                endif; ?>
-                            </span>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                <?php endif; ?>
-            </span>
-            <?php
-            $canReleaseOwnership = $pageOwner !== null && ($isAdmin || strcasecmp($pageOwner['idir'], $bookmarkIdir) === 0);
-            $canManageOwnership = $pageOwner === null || $canReleaseOwnership || $isAdmin;
-            ?>
-            <div class="d-flex gap-2 flex-wrap justify-content-end">
-                <?= renderDocBookmarkButton($base, $path, $isBookmarked) ?>
-
-                <?php if ($canEdit) : ?>
-                    <a href="<?= htmlspecialchars($editUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
-                       class="btn btn-sm btn-outline-primary text-nowrap">
-                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
-                    </a>
-                <?php endif; ?>
-
-                <?php // Ownership: claim / release / (admin) assign, consolidated into one native popover. ?>
-                <?php if ($canManageOwnership) : ?>
-                    <button type="button" popovertarget="docOwnerPopover" id="docOwnerBtn" class="btn btn-sm btn-outline-secondary text-nowrap">
-                        <i class="bi bi-person-gear me-1" aria-hidden="true"></i>Owner
-                    </button>
-                    <div id="docOwnerPopover" popover class="doc-toolbar-pop bg-body text-body border rounded shadow text-start">
-                        <div class="p-3">
-                            <div class="small text-body-secondary mb-2">
-                                <?php if ($pageOwner !== null) : ?>
-                                    Current owner: <strong><?= htmlspecialchars($pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir']) ?></strong>
-                                <?php else : ?>
-                                    This page has no owner yet.
-                                <?php endif; ?>
-                            </div>
-                            <?php if ($pageOwner === null) : ?>
-                                <form method="post" class="mb-2">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="claim_ownership">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
-                                        <i class="bi bi-person-check me-1" aria-hidden="true"></i>Claim it for myself
-                                    </button>
-                                </form>
-                            <?php endif; ?>
-                            <?php if ($canReleaseOwnership) : ?>
-                                <form method="post" class="mb-2">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="release_ownership">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">
-                                        <i class="bi bi-person-dash me-1" aria-hidden="true"></i>Release ownership
-                                    </button>
-                                </form>
-                            <?php endif; ?>
-                            <?php if ($isAdmin) : ?>
-                                <form method="post" class="pt-1">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="assign_ownership">
-                                    <label class="form-label small mb-1"><?= $pageOwner !== null ? 'Reassign to' : 'Assign to' ?></label>
-                                    <div class="d-flex gap-2 align-items-end">
-                                        <div class="flex-grow-1">
-                                            <?= peoplePickerField($db, [
-                                                'name' => 'owner_id',
-                                                'scope' => 'active',
-                                                'label' => 'Assign owner',
-                                                'placeholder' => 'Search people…',
-                                                'required' => true,
-                                                'auto_submit' => false,
-                                                'show_submit' => false,
-                                                'label_sr_only' => true,
-                                            ]) ?>
-                                        </div>
-                                        <button type="submit" class="btn btn-sm btn-primary">Assign</button>
-                                    </div>
-                                </form>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                <?php endif; ?>
-
-                <?php // Function / section links (admin) — assign from the page, #350. ?>
-                <?php if ($isAdmin) : ?>
-                    <button type="button" popovertarget="docLinksPopover" id="docLinksBtn" class="btn btn-sm btn-outline-secondary text-nowrap">
-                        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Links
-                    </button>
-                    <div id="docLinksPopover" popover class="doc-toolbar-pop bg-body text-body border rounded shadow text-start">
-                        <div class="p-3">
-                            <div class="small fw-semibold mb-1">Functions</div>
-                            <?php if ($pageFunctions !== []) : ?>
-                                <div class="d-flex flex-wrap gap-1 mb-2">
-                                    <?php foreach ($pageFunctions as $fn) : ?>
-                                        <form method="post" class="d-inline">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="remove_function">
-                                            <input type="hidden" name="function_id" value="<?= (int)$fn['id'] ?>">
-                                            <button type="submit" class="btn btn-sm py-0 bg-info-subtle text-info-emphasis border border-info-subtle"
-                                                    aria-label="Remove function <?= htmlspecialchars($fn['name']) ?>">
-                                                <?= htmlspecialchars($fn['name']) ?> <i class="bi bi-x" aria-hidden="true"></i>
-                                            </button>
-                                        </form>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                            <?php if ($addableFunctions !== []) : ?>
-                                <form method="post" class="mb-3">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="add_function">
-                                    <combo-picker class="d-block" data-placeholder="Search functions…" data-empty-text="No matching functions.">
-                                        <div class="input-group input-group-sm">
-                                            <select name="function_id" class="form-select" required aria-label="Add a function">
-                                                <option value="">Add a function…</option>
-                                                <?php foreach ($addableFunctions as $fn) : ?>
-                                                    <option value="<?= (int)$fn['id'] ?>"><?= htmlspecialchars($fn['category'] . ' · ' . $fn['name']) ?></option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <button type="submit" class="btn btn-outline-success">Add</button>
-                                        </div>
-                                    </combo-picker>
-                                </form>
-                            <?php else : ?>
-                                <p class="small text-body-secondary mb-3">All functions are linked.</p>
-                            <?php endif; ?>
-
-                            <div class="small fw-semibold mb-1">Sections</div>
-                            <?php if ($pageSections !== []) : ?>
-                                <div class="d-flex flex-wrap gap-1 mb-2">
-                                    <?php foreach ($pageSections as $sec) : ?>
-                                        <form method="post" class="d-inline">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="remove_section">
-                                            <input type="hidden" name="section_id" value="<?= (int)$sec['id'] ?>">
-                                            <button type="submit" class="btn btn-sm py-0 bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
-                                                    aria-label="Remove from section <?= htmlspecialchars($sec['name']) ?>">
-                                                <?= htmlspecialchars($sec['name']) ?> <i class="bi bi-x" aria-hidden="true"></i>
-                                            </button>
-                                        </form>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                            <?php if ($addableSections !== []) : ?>
-                                <form method="post">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="add_section">
-                                    <combo-picker class="d-block" data-placeholder="Search sections…" data-empty-text="No matching sections.">
-                                        <div class="input-group input-group-sm">
-                                            <select name="section_id" class="form-select" required aria-label="Add to a section">
-                                                <option value="">Add to a section…</option>
-                                                <?php foreach ($addableSections as $sec) : ?>
-                                                    <option value="<?= (int)$sec['id'] ?>"><?= htmlspecialchars($sec['name']) ?></option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <button type="submit" class="btn btn-outline-success">Add</button>
-                                        </div>
-                                    </combo-picker>
-                                </form>
-                            <?php elseif ($pageSections === []) : ?>
-                                <p class="small text-body-secondary mb-0">No sections exist yet — create them under <strong>Sections</strong>.</p>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                <?php endif; ?>
-
-                <?php // Secondary actions in a native "More" popover to keep the toolbar legible. ?>
-                <button type="button" popovertarget="docMorePopover" id="docMoreBtn" class="btn btn-sm btn-outline-secondary" aria-label="More actions">
-                    <i class="bi bi-three-dots" aria-hidden="true"></i>
-                </button>
-                <div id="docMorePopover" popover class="doc-toolbar-pop bg-body text-body border rounded shadow text-start">
-                    <div class="list-group list-group-flush">
-                        <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
-                           class="list-group-item list-group-item-action">
-                            <i class="bi bi-clock-history me-2" aria-hidden="true"></i>History
-                        </a>
-                        <a href="<?= htmlspecialchars($githubUrl) ?>" class="list-group-item list-group-item-action" target="_blank" rel="noopener">
-                            <i class="bi bi-github me-2" aria-hidden="true"></i>View on GitHub
-                        </a>
-                        <a href="<?= $base ?>/documentation/export.php?path=<?= urlencode($path) ?>"
-                           class="list-group-item list-group-item-action" download>
-                            <i class="bi bi-file-earmark-word me-2" aria-hidden="true"></i>Export to Word
-                        </a>
-                        <?php if ($canEdit) : ?>
-                            <a href="<?= $base ?>/documentation/upload.php?update=<?= urlencode($path) ?>"
-                               class="list-group-item list-group-item-action">
-                                <i class="bi bi-file-earmark-arrow-up me-2" aria-hidden="true"></i>Update from Word
-                            </a>
+            </div>
+        <?php endif; ?>
+        <?php // Owner — shown and managed inline, demarked in a padded panel (#370). ?>
+        <div class="bg-body rounded border p-2 mb-3">
+        <div class="small fw-semibold text-body-secondary text-uppercase mb-2">Owner</div>
+        <div class="small">
+            <?php if ($pageOwner !== null) :
+                $ownerName = $pageOwner['name'] !== '' ? $pageOwner['name'] : $pageOwner['idir'];
+                $ownerHasEmail = $pageOwner['email'] !== '' && $pageOwner['email'] !== 'unknown@gov.bc.ca';
+                ?>
+                <?php // Person card + popover — same layout as partner_view.php. ?>
+                <button class="list-group-item list-group-item-action d-flex align-items-center gap-2 w-100 bg-tertiary-subtle rounded border px-2 py-2 mb-2"
+                        type="button" interestfor="pop-doc-owner" popovertarget="pop-doc-owner">
+                    <span class="flex-shrink-0">
+                        <?php if (!empty($pageOwner['profile_image'])) : ?>
+                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($pageOwner['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
+                        <?php else : ?>
+                            <?= profilePlaceholder($ownerName, 36) ?>
                         <?php endif; ?>
-                        <?php if ($canEdit) : ?>
-                            <form method="post" action="<?= $base ?>/documentation/archive.php">
+                    </span>
+                    <span class="flex-grow-1 text-start" style="min-width: 0;">
+                        <span class="fw-semibold d-block text-truncate"><?= htmlspecialchars($ownerName) ?></span>
+                        <?php if ($pageOwner['title'] !== '') : ?>
+                            <span class="text-body-secondary d-block text-truncate"><?= htmlspecialchars($pageOwner['title']) ?></span>
+                        <?php endif; ?>
+                    </span>
+                    <i class="bi bi-info-circle ms-auto" aria-hidden="true"></i>
+                </button>
+                <div popover id="pop-doc-owner" class="doc-help-pop" style="min-width: 250px;">
+                    <div class="d-flex flex-column">
+                        <span class="mx-auto"><?= profilePlaceholder($ownerName, 50) ?></span>
+                        <div class="fw-semibold d-block text-truncate mx-auto"><?= htmlspecialchars($ownerName) ?></div>
+                        <?php if ($pageOwner['title'] !== '') : ?>
+                            <div class="text-body-secondary text-truncate mx-auto"><?= htmlspecialchars($pageOwner['title']) ?></div>
+                        <?php endif; ?>
+                        <div class="list-group mt-2">
+                            <a class="list-group-item list-group-item-action text-primary-emphasis" href="<?= $base ?>/person.php?id=<?= urlencode($pageOwner['idir']) ?>"><i class="bi bi-person-vcard pe-2"></i>View Profile</a>
+                            <?php if ($ownerHasEmail) : ?>
+                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="mailto:<?= htmlspecialchars($pageOwner['email']) ?>"><i class="bi bi-envelope pe-2"></i>Email</a>
+                                <a class="list-group-item list-group-item-action text-primary-emphasis" href="https://teams.microsoft.com/l/chat/0/0?users=<?= urlencode($pageOwner['email']) ?>" target="_blank" rel="noopener"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php else : ?>
+                <div class="mb-2 text-body-secondary">No owner yet.</div>
+            <?php endif; ?>
+            <?php if ($pageOwner === null) : ?>
+                <form method="post" class="mb-2">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="claim_ownership">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                        <i class="bi bi-person-check me-1" aria-hidden="true"></i>Claim it for myself
+                    </button>
+                </form>
+            <?php endif; ?>
+            <?php if ($canReleaseOwnership) : ?>
+                <form method="post" class="mb-2">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="release_ownership">
+                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                        <i class="bi bi-person-dash me-1" aria-hidden="true"></i>Release ownership
+                    </button>
+                </form>
+            <?php endif; ?>
+            <?php if ($isAdmin) : ?>
+                <form method="post">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="assign_ownership">
+                    <label class="form-label small mb-1"><?= $pageOwner !== null ? 'Reassign to' : 'Assign to' ?></label>
+                    <?= peoplePickerField($db, [
+                        'name' => 'owner_id',
+                        'scope' => 'active',
+                        'label' => 'Assign owner',
+                        'placeholder' => 'Search people…',
+                        'required' => true,
+                        'auto_submit' => false,
+                        'show_submit' => false,
+                        'label_sr_only' => true,
+                    ]) ?>
+                    <button type="submit" class="btn btn-sm btn-primary w-100 mt-2">Assign</button>
+                </form>
+            <?php endif; ?>
+        </div>
+        </div><?php // /.owner panel ?>
+
+        <?php // Function / section links (admin) — shown inline (#370, was #350's popover). ?>
+        <?php if ($isAdmin) : ?>
+            <div class="bg-body rounded border p-2 mb-3">
+            <div class="small fw-semibold text-body-secondary text-uppercase mb-2">Links</div>
+            <div class="small">
+                <div class="bg-body-tertiary rounded p-2 mb-2">
+                <div class="fw-semibold mb-1">Functions</div>
+                <?php if ($pageFunctions !== []) : ?>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        <?php foreach ($pageFunctions as $fn) : ?>
+                            <form method="post" class="d-inline">
                                 <?= csrfField() ?>
-                                <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
-                                <input type="hidden" name="action" value="<?= $isArchived ? 'restore' : 'archive' ?>">
-                                <button type="submit" class="list-group-item list-group-item-action border-0 w-100 text-start">
-                                    <?php if ($isArchived) : ?>
-                                        <i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>Restore
-                                    <?php else : ?>
-                                        <i class="bi bi-archive me-2" aria-hidden="true"></i>Archive
-                                    <?php endif; ?>
+                                <input type="hidden" name="action" value="remove_function">
+                                <input type="hidden" name="function_id" value="<?= (int)$fn['id'] ?>">
+                                <button type="submit" class="btn btn-sm py-0 bg-info-subtle text-info-emphasis border border-info-subtle"
+                                        aria-label="Remove function <?= htmlspecialchars($fn['name']) ?>">
+                                    <?= htmlspecialchars($fn['name']) ?> <i class="bi bi-x" aria-hidden="true"></i>
                                 </button>
                             </form>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <?php if ($addableFunctions !== []) : ?>
+                    <form method="post" class="mb-3">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="add_function">
+                        <combo-picker class="d-block" data-placeholder="Search functions…" data-empty-text="No matching functions.">
+                            <div class="input-group input-group-sm">
+                                <select name="function_id" class="form-select" required aria-label="Add a function">
+                                    <option value="">Add a function…</option>
+                                    <?php foreach ($addableFunctions as $fn) : ?>
+                                        <option value="<?= (int)$fn['id'] ?>"><?= htmlspecialchars($fn['category'] . ' · ' . $fn['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-outline-success">Add</button>
+                            </div>
+                        </combo-picker>
+                    </form>
+                <?php else : ?>
+                    <p class="small text-body-secondary mb-0">All functions are linked.</p>
+                <?php endif; ?>
+                </div><?php // /.functions sub-card ?>
+                <div class="bg-body-tertiary rounded p-2">
+                <div class="fw-semibold mb-1">Sections</div>
+                <?php if ($pageSections !== []) : ?>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        <?php foreach ($pageSections as $sec) : ?>
+                            <form method="post" class="d-inline">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="remove_section">
+                                <input type="hidden" name="section_id" value="<?= (int)$sec['id'] ?>">
+                                <button type="submit" class="btn btn-sm py-0 bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
+                                        aria-label="Remove from section <?= htmlspecialchars($sec['name']) ?>">
+                                    <?= htmlspecialchars($sec['name']) ?> <i class="bi bi-x" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <?php if ($addableSections !== []) : ?>
+                    <form method="post">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="add_section">
+                        <combo-picker class="d-block" data-placeholder="Search sections…" data-empty-text="No matching sections.">
+                            <div class="input-group input-group-sm">
+                                <select name="section_id" class="form-select" required aria-label="Add to a section">
+                                    <option value="">Add to a section…</option>
+                                    <?php foreach ($addableSections as $sec) : ?>
+                                        <option value="<?= (int)$sec['id'] ?>"><?= htmlspecialchars($sec['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-outline-success">Add</button>
+                            </div>
+                        </combo-picker>
+                    </form>
+                <?php elseif ($pageSections === []) : ?>
+                    <p class="small text-body-secondary mb-0">No sections exist yet — create them under <strong>Sections</strong>.</p>
+                <?php endif; ?>
+                </div><?php // /.sections sub-card ?>
+            </div>
+            </div><?php // /.links panel ?>
+        <?php endif; ?>
+
+        <?php // Actions — a list-group menu matching the main sidebar menu. ?>
+        <div class="small fw-semibold text-body-secondary text-uppercase mb-1">Actions</div>
+        <div class="list-group mb-2">
+            <?php if ($canEdit) : ?>
+                <a href="<?= htmlspecialchars($editUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
+                   class="list-group-item list-group-item-action">
+                    <i class="bi bi-pencil me-2" aria-hidden="true"></i>Edit
+                </a>
+            <?php endif; ?>
+            <a href="<?= htmlspecialchars($auditUrl) ?>" <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request ?>
+               class="list-group-item list-group-item-action">
+                <i class="bi bi-clock-history me-2" aria-hidden="true"></i>History
+            </a>
+            <a href="<?= htmlspecialchars($githubUrl) ?>" class="list-group-item list-group-item-action" target="_blank" rel="noopener">
+                <i class="bi bi-github me-2" aria-hidden="true"></i>View on GitHub
+            </a>
+            <a href="<?= $base ?>/documentation/export.php?path=<?= urlencode($path) ?>"
+               class="list-group-item list-group-item-action" download>
+                <i class="bi bi-file-earmark-word me-2" aria-hidden="true"></i>Export to Word
+            </a>
+            <?php if ($canEdit) : ?>
+                <a href="<?= $base ?>/documentation/upload.php?update=<?= urlencode($path) ?>"
+                   class="list-group-item list-group-item-action">
+                    <i class="bi bi-file-earmark-arrow-up me-2" aria-hidden="true"></i>Update from Word
+                </a>
+                <form method="post" action="<?= $base ?>/documentation/archive.php">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="path" value="<?= htmlspecialchars($path) ?>">
+                    <input type="hidden" name="action" value="<?= $isArchived ? 'restore' : 'archive' ?>">
+                    <button type="submit" class="list-group-item list-group-item-action border-0 w-100 text-start">
+                        <?php if ($isArchived) : ?>
+                            <i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>Restore
+                        <?php else : ?>
+                            <i class="bi bi-archive me-2" aria-hidden="true"></i>Archive
                         <?php endif; ?>
+                    </button>
+                </form>
+            <?php endif; ?>
+        </div>
+<?php
+$docSidebarExtra = (string)ob_get_clean();
+$sidebarExtra = static function () use ($docSidebarExtra): void {
+    echo $docSidebarExtra;
+};
+$q = ''; // a doc page has no active search term
+?>
+
+<div class="container-fluid">
+    <div class="row gx-0">
+        <?php include __DIR__ . '/_sidebar.php'; ?>
+        <div class="col p-3 p-md-4">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <button class="btn btn-sm btn-outline-secondary app-sidebar-toggle flex-shrink-0" type="button"
+                        data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
+                        aria-label="Toggle sidebar">
+                    <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+                </button>
+                <div class="flex-grow-1">
+                    <?php if ($pageFunctions !== [] || $pageSections !== []) : ?>
+                        <?php // Section + Team inline, above the function (#370). ?>
+                        <?php if ($pageSections !== []) : ?>
+                            <div class="mb-1 d-flex flex-wrap gap-3">
+                                <span>
+                                    <span class="text-body-secondary text-uppercase small fw-semibold me-1">Section</span>
+                                    <span class="fw-medium"><?php foreach ($pageSections as $i => $sec) :
+                                        ?><?= $i > 0 ? ', ' : '' ?><?= htmlspecialchars($sec['name']) ?><?php
+                                                            endforeach; ?></span>
+                                </span>
+                                <span>
+                                    <span class="text-body-secondary text-uppercase small fw-semibold me-1">Team</span>
+                                    <span class="fw-medium"><?php if ($pageTeams !== []) :
+                                        foreach ($pageTeams as $i => $team) :
+                                            ?><?= $i > 0 ? ', ' : '' ?><a class="text-decoration-none" href="<?= $base ?>/teams.php#team-<?= htmlspecialchars($team['id']) ?>"><?= htmlspecialchars($team['name']) ?></a><?php
+                                        endforeach;
+                                                            else :
+                                                                ?>Everyone<?php
+                                                            endif; ?></span>
+                                </span>
+                            </div>
+                        <?php endif; ?>
+                        <?php if ($pageFunctions !== []) : ?>
+                            <div>
+                                <span class="text-body-secondary text-uppercase small fw-semibold me-1">Function</span>
+                                <span class="fw-medium"><?php foreach ($pageFunctions as $i => $fn) :
+                                    ?><?= $i > 0 ? ', ' : '' ?><a class="text-decoration-none" href="<?= $base ?>/function-map.php?id=<?= (int)$fn['id'] ?>"><?= htmlspecialchars($fn['name']) ?></a><?php
+                                                        endforeach; ?></span>
+                            </div>
+                        <?php endif; ?>
+                    <?php else : ?>
+                        <span class="text-body-secondary small">Unfiled — not yet linked to a function or team<?php if ($isAdmin) :
+                            ?> · use <strong>Links</strong> in the sidebar<?php
+                                                                                                              endif; ?></span>
+                    <?php endif; ?>
+                </div>
+                <div class="text-nowrap flex-shrink-0">
+                    <?= renderDocBookmarkButton($base, $path, $isBookmarked) ?>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="markdown-body">
+                        <?= $html ?>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="card-body">
-            <div class="markdown-body">
-                <?= $html ?>
-            </div>
-        </div>
     </div>
-        </div><!-- /.col -->
-    </div><!-- /.row -->
-</div><!-- /.container-fluid -->
+</div>
 
 <?php if (str_contains($html, 'class="mermaid"')) : ?>
 <script src="<?= $base ?>/assets/vendor/mermaid/mermaid.min.js"></script>
