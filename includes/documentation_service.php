@@ -190,8 +190,13 @@ function documentationTypeFromPath(string $path): string
  * group is ['name' => label, 'pages' => rows]. Powers both the landing's
  * "Browse by type" facet and its type-grouped "Unfiled" bucket (#367/#372).
  *
- * @param array<int,array{path:string,title:string}> $rows
- * @return array<int,array{name:string,pages:array<int,array{path:string,title:string}>}>
+ * Generic over the row shape: whatever extra fields the caller passes on each row
+ * (e.g. the linkage columns of documentationDocsWithLinkages()) are preserved on
+ * the grouped pages, so the "Browse by type" table can read them.
+ *
+ * @template T of array{path:string}
+ * @param array<int,T> $rows
+ * @return list<array{name:string,pages:list<T>}>
  */
 function documentationGroupByType(array $rows): array
 {

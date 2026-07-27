@@ -71,8 +71,11 @@ class DocumentationSectionsTest extends TestCase
         // Global section is featured for everyone.
         $this->assertStringContainsString('Getting Started', $response['body']);
         $this->assertStringContainsString('Guide X', $response['body']);
-        // TEST002 is not on the Operations team, so that section is not featured.
-        $this->assertStringNotContainsString('Operations Only', $response['body']);
+        // TEST002 is not on the Operations team, so that section is not *featured* —
+        // it must not render as a collapsible section card. It may still surface as a
+        // plain label in the browse-everything "Browse by type" table (nothing is
+        // hidden elsewhere, #372), so match the featured-summary form specifically.
+        $this->assertDoesNotMatchRegularExpression('/<summary[^>]*>\s*Operations Only/', $response['body']);
     }
 
     public function testLandingExpandsCuratedSectionsAndCollapsesTypeBrowse(): void
@@ -114,6 +117,49 @@ class DocumentationSectionsTest extends TestCase
         // Browse-by-type groups by the registry label (Reference), not the folder slug.
         $this->assertStringContainsString('Browse by type', $response['body']);
         $this->assertStringContainsString('Reference', $response['body']);
+    }
+
+    public function testBrowseByTypeRendersSortableTableWithLinkages(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        require_once __DIR__ . '/../../includes/function_docs_service.php';
+
+        // Guide X gains a team-scoped section and a linked function so the
+        // Browse-by-type table can populate all three columns (#372).
+        $sec = createDocumentationSection($this->db, 'Runbooks')['id'];
+        addDocumentationSectionPage($this->db, $sec, 'docs/guides/x.md');
+        setDocumentationSectionTeams($this->db, $sec, ['Operations']);
+        $this->db->exec("INSERT INTO functions (id, category, name) VALUES (760, 'Ops', 'Incident Response')");
+        addFunctionDocumentation($this->db, 760, 'docs/guides/x.md');
+
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        // The Browse-by-type body is a sortable table with the three columns (#372).
+        $this->assertStringContainsString('Browse by type', $response['body']);
+        $this->assertStringContainsString('data-sortable', $response['body']);
+        $this->assertStringContainsString('data-sort-key="name"', $response['body']);
+        $this->assertStringContainsString('data-sort-key="context"', $response['body']);
+        $this->assertStringContainsString('data-sort-key="function"', $response['body']);
+        // Guide X's row carries its section, its section's team, and its function.
+        $this->assertStringContainsString('Runbooks', $response['body']);
+        $this->assertStringContainsString('Operations &amp; Technology', $response['body']);
+        $this->assertStringContainsString('Incident Response', $response['body']);
+    }
+
+    public function testSearchResultsRenderAsCards(): void
+    {
+        // A search hit renders as its own card, not a run-together list-group item (#372).
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha, size, synced_at)
+             VALUES ('docs/guides/searchme.md', 'searchme.md', 'docs/guides', 'Findable Guide', 'a unique needle phrase', 'shs', 20, '2026-07-25 00:00:00')"
+        );
+
+        $response = $this->requestPage('documentation/index.php', ['q' => 'needle'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Findable Guide', $response['body']);
+        $this->assertStringContainsString('card doc-search-result', $response['body']);
     }
 
     public function testBookmarksWidgetShowsActiveButNotArchived(): void
