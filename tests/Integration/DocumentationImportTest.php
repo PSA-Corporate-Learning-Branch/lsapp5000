@@ -70,6 +70,10 @@ class DocumentationImportTest extends TestCase
         $this->assertPageRenders($response);
         $this->assertStringContainsString('Import a Word document', $response['body']);
         $this->assertStringContainsString('Pandoc 3.10.1 is ready', $response['body']);
+        // The Word-import page carries the shared docs sidebar (#370), with its
+        // "Import Word" menu item highlighted as the current page.
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('upload.php" class="list-group-item list-group-item-action active"', $response['body']);
         $this->assertStringContainsString('enctype="multipart/form-data"', $response['body']);
         $this->assertStringContainsString('accept=".docx"', $response['body']);
     }

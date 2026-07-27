@@ -60,6 +60,10 @@ class DocumentationCreateTest extends TestCase
         );
 
         $this->assertPageRenders($response);
+        // The New-page form carries the shared docs sidebar (#370), with its
+        // "New page" menu item highlighted as the current page.
+        $this->assertStringContainsString('id="docsSidebar"', $response['body']);
+        $this->assertStringContainsString('new.php" class="list-group-item list-group-item-action active"', $response['body']);
         // Type dropdown (#367) — the folder is derived from the type, and the old
         // free-form "New folder…" option is gone.
         $this->assertStringContainsString('name="type"', $response['body']);

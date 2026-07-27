@@ -190,6 +190,30 @@ function listDocumentationSectionsForPage(PDO $db, string $path): array
 }
 
 /**
+ * The distinct teams a page is tied to — the union of the team scopes across every
+ * section the page belongs to. A page in only global sections returns []. Ordered
+ * by team name. Powers the doc-page header's "Team" line (#370).
+ *
+ * @return array<int,array{id:string,name:string}>
+ */
+function listDocumentationTeamsForPage(PDO $db, string $path): array
+{
+    $stmt = $db->prepare(
+        'SELECT DISTINCT t.id, t.name
+         FROM doc_section_pages sp
+         JOIN doc_section_teams st ON st.section_id = sp.section_id
+         JOIN teams t ON t.id = st.team_id
+         WHERE sp.doc_path = ?
+         ORDER BY t.name COLLATE NOCASE'
+    );
+    $stmt->execute([$path]);
+    return array_map(
+        static fn (array $r): array => ['id' => (string)$r['id'], 'name' => (string)$r['name']],
+        $stmt->fetchAll(PDO::FETCH_ASSOC)
+    );
+}
+
+/**
  * @return array<int,string> team ids the section is scoped to (empty = global)
  */
 function getDocumentationSectionTeams(PDO $db, int $sectionId): array

@@ -33,15 +33,16 @@ It is useful when you want to:
 
 ### Layout and Sidebar
 
-The documentation hub uses the same left **sidebar** as the rest of the app. On
-the landing, every rendered page, and the **Sections** admin, the sidebar holds
-the **search** box, the hub menu (**Documentation home**, **Dashboard**, and — for
-admins — **Sections**, **Import Word**, and **New page**), and your personal **Your
-bookmarks** list (archived pages are excluded). The **page editor** shows a
-different sidebar: a **Page settings** panel with the **Move or rename** and
-**Delete** controls, plus a **Back to viewer** link. The sidebar collapses on
-narrow screens via the toggle button beside the page heading; with no JavaScript it
-simply stays open. The Word-import and new-page forms remain full-width.
+The documentation hub uses the same left **sidebar** across the app — the landing,
+every rendered page, the **Sections** admin, the **Dashboard**, and the **Import
+Word** and **New page** forms. It holds the **search** box, the hub menu
+(**Documentation home**, **Dashboard**, and — for admins — **Sections**, **Import
+Word**, and **New page**, with the current page's item highlighted), and a
+collapsible **Your bookmarks** card under the menu (archived pages excluded). The
+**page editor** shows a different sidebar: a **Page settings** panel with the **Move
+or rename** and **Delete** controls, plus a **Back to viewer** link. The sidebar
+collapses on narrow screens via the toggle button beside the page heading; with no
+JavaScript it simply stays open.
 
 ### Root View
 
@@ -80,7 +81,7 @@ A GitHub Personal Access Token must already be saved on that page; the write tog
 **To edit a page:**
 
 1. Open the page in the viewer.
-2. Click the **Edit** button in the page header.
+2. Click the **Edit** button in the page's sidebar.
 3. Make your changes in the EasyMDE editor.
 4. Click **Save changes**.
 
@@ -124,7 +125,7 @@ Every change to a documentation page (whether from the in-app editor or the sche
 **To see the history of a page:**
 
 1. Open the page in the viewer.
-2. Click **History** in the page header.
+2. Click **History** in the sidebar's **Actions** menu.
 
 You'll land on the audit log filtered to `entity_type = github_docs` and `entity_id = <path>`. You can see every change in chronological order, with the actor's IDIR (or `cli` for sync-driven updates) and the SHA-to-SHA diff in each row.
 
@@ -204,7 +205,7 @@ for the no-installer Windows setup.
 Anyone who can read a page can download it as a Word document:
 
 1. Open the page in `/documentation/`.
-2. Click the **⋮ More** menu in the page toolbar and choose **Export to Word**.
+2. Click the **Actions** menu in the page's sidebar and choose **Export to Word**.
 
 Pandoc converts the page's stored Markdown to `.docx` using the same portable
 binary and shell-free runner as the import above (reversed: Markdown → Word).
@@ -233,7 +234,7 @@ GitHub records this as a **create at the new path + delete at the old path** —
 
 Stale-but-worth-keeping pages can be **archived** instead of deleted. The page viewer has an **Archive** button in its header (next to Edit/History); clicking it moves the file under `docs/archive/`, preserving its sub-path (`docs/guides/foo.md` → `docs/archive/guides/foo.md`). Archiving is just a move — the same create-at-new + delete-at-old machinery as rename, so the content stays fully versioned in GitHub and browsable. No SHA is entered by hand; the handler reads the current SHA from GitHub itself.
 
-When you view a page that's already archived, the button becomes **Restore** (and an "Archived" badge appears in the header). Restoring strips the `docs/archive/` prefix so the page returns to exactly where it came from.
+When you view a page that's already archived, the button becomes **Restore** (and an "Archived" badge appears in the page's sidebar). Restoring strips the `docs/archive/` prefix so the page returns to exactly where it came from.
 
 **Invisible in-app.** Once archived, a page is removed from *everywhere* in the app — it never appears in search, the folder browser (the `docs/archive` folder is not shown, and navigating to it redirects to the docs home), the page picker, or documentation sections. As far as the app is concerned an archived page lives only on GitHub. The one exception is its **direct viewer link**: opening it still shows the "Archived" badge and the **Restore** button, so restoring is one click (the archive action's flash hands you that URL). "Archived" is derived purely from the `docs/archive/` path prefix, so it needs no schema, flags, or extra sync bookkeeping.
 
@@ -274,13 +275,15 @@ by the same top-level folders but shows the type **label**, not the folder slug.
 (Each section is a native `<details>`, so the whole landing works with no
 JavaScript.)
 
-Every doc page also shows its linkages as badges in the page header: the
-**functions** it supports and the **sections** it belongs to (team-scoped sections
-are flagged). Admins can add or remove those links right from the page via the
-**Links** button in the toolbar (a popover with a **type-ahead picker** and remove
-chips for functions and sections alike) — no need to visit the function map or the
-sections admin. The picker is a progressive enhancement: with JS off it falls back
-to a plain dropdown.
+Every doc page shows its linkages **prominently at the top** (#370), in place of a
+folder breadcrumb: **Section** and **Team** on one line (the sections the page
+belongs to, and the team(s) those sections are scoped to — each team linking to its
+team page, or **Everyone** for a global section), with **Function** below (each
+linking to the function map). A page with no linkages shows an **Unfiled** hint
+instead. Admins manage the links **inline in the page's sidebar** under **Links** —
+a type-ahead picker plus remove chips for functions and sections alike, no trip to
+the function map or the sections admin. The picker is a progressive enhancement:
+with JS off it falls back to a plain dropdown.
 
 ## Bookmarks
 
@@ -288,7 +291,7 @@ Any signed-in user can bookmark a documentation page with the **Bookmark** butto
 
 ## Page ownership
 
-A page can have an **owner** — the person responsible for its content, so readers know who to ask. The page header's **Owner** menu shows the current owner and the available actions: any signed-in user can **claim** an unowned page for themselves; the owner or an admin can **release** it; and an **admin can assign or reassign** ownership to any person with the people picker. The owner is also shown in the header's info line so readers know who to ask. Every profile carries a **Documentation owned** card listing the pages that person owns — ownership is public, so anyone can see who is responsible. (Your **Bookmarked docs** card, by contrast, is private to you.)
+A page can have an **owner** — the person responsible for its content, so readers know who to ask. The **Owner** panel in the page's sidebar shows the current owner (to every reader) and offers the actions inline: any signed-in user can **claim** an unowned page for themselves; the owner or an admin can **release** it; and an **admin can assign or reassign** ownership to any person with the people picker. Every profile carries a **Documentation owned** card listing the pages that person owns — ownership is public, so anyone can see who is responsible. (Your **Bookmarked docs** card, by contrast, is private to you.)
 
 When someone **edits an owned page in the hub**, the owner is emailed a short "your page was updated" notification (with who edited it and a link to review). The owner is not emailed about their own edits, and the notification respects the daily-digest preference. External edits made directly on GitHub don't trigger it. Ownership follows a page through a rename.
 

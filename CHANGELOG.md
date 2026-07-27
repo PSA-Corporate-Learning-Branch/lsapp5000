@@ -14,6 +14,21 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Docs viewer header redesigned.** (#370) A documentation page now leads with what
+  it *is* — its **Section**, **Team**, and **Function** as plain labelled text at the
+  top (Section + Team inline above Function; functions link to the function map, teams
+  to their team page, and a section's Team resolves from its team scope) — replacing
+  the breadcrumb trail so the underlying type folders stay out of the way. Everything
+  else moves into the sidebar, inline (no popovers): an **Owner** panel (a person card
+  with a hover popover for View Profile / Email / Teams, plus claim/release/assign),
+  a **Links** panel (function & section management, each in its own sub-card), and an
+  **Actions** menu (Edit / History / GitHub / Export / Update / Archive). **Bookmark**
+  stays with the content, and the sync date is abbreviated (`Jul 25, '26`).
+- **Docs sidebar consistency.** (#370) The Import Word and New page screens now carry
+  the same sidebar as the rest of the hub, and the current page's menu item is
+  highlighted (search results highlight nothing — searching is its own state). **Your
+  bookmarks** move up under the main menu as a collapsible **card**. On the landing, a
+  **For [Team]** section with more than three pages starts collapsed.
 - **Docs landing browses by labels, not raw folders.** (#367, Phase 2) The landing's
   "Browse the docs" folder tree is retired. Pages are now surfaced by their app-side
   labels — team sections, **By function**, and a new **Unfiled** bucket (pages not

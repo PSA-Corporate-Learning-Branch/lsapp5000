@@ -247,10 +247,53 @@ class DocumentationSectionsTest extends TestCase
         );
 
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('Functions:', $response['body']);
+        // Functions & sections are surfaced prominently in the header (#370) — the
+        // old "Functions:" / "Sections:" labels are gone; the names carry it, and the
+        // function name links to the function map.
         $this->assertStringContainsString('Coordinating', $response['body']);
-        $this->assertStringContainsString('Sections:', $response['body']);
+        $this->assertStringContainsString('function-map.php?id=600', $response['body']);
         $this->assertStringContainsString('Handbook', $response['body']);
+        $this->assertStringNotContainsString('Functions:', $response['body']);
+    }
+
+    public function testDocViewerHeaderMovesContextToSidebar(): void
+    {
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        // Sync + the Actions menu live in the sidebar now (#370)...
+        $this->assertStringContainsString('Actions', $response['body']);
+        // ...with the year abbreviated (setUp seeds x.md synced 2026-07-25)...
+        $this->assertStringContainsString("'26", $response['body']);
+        // ...the folder-revealing breadcrumb is gone...
+        $this->assertStringNotContainsString('aria-label="breadcrumb"', $response['body']);
+        // ...and Bookmark stays in the main content.
+        $this->assertStringContainsString('doc-bookmark-form', $response['body']);
+    }
+
+    public function testDocPageHeaderShowsTeamFromSectionScope(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        // A section scoped to the Operations team; the page joins it.
+        $sec = createDocumentationSection($this->db, 'Ops Handbook')['id'];
+        addDocumentationSectionPage($this->db, $sec, 'docs/guides/x.md');
+        setDocumentationSectionTeams($this->db, $sec, ['Operations']);
+
+        $response = $this->requestPage(
+            'documentation/github-doc.php',
+            ['path' => 'docs/guides/x.md'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST002']
+        );
+
+        $this->assertPageRenders($response);
+        // The header's Team line resolves the section's team scope and links to it (#370).
+        $this->assertStringContainsString('teams.php#team-Operations', $response['body']);
     }
 
     public function testAdminAddsAndRemovesFunctionFromPage(): void
@@ -327,7 +370,7 @@ class DocumentationSectionsTest extends TestCase
         );
     }
 
-    public function testLinksPopoverShownForAdmin(): void
+    public function testLinksSectionShownInlineForAdmin(): void
     {
         $this->db->exec("INSERT INTO functions (id, category, name) VALUES (622, 'Ops', 'Something')");
 
@@ -339,7 +382,8 @@ class DocumentationSectionsTest extends TestCase
         );
 
         $this->assertPageRenders($response);
-        $this->assertStringContainsString('docLinksPopover', $response['body']);
+        // Links management is now inline in the sidebar, not a popover (#370).
+        $this->assertStringNotContainsString('docLinksPopover', $response['body']);
         $this->assertStringContainsString('Add a function', $response['body']);
     }
 
@@ -403,5 +447,54 @@ class DocumentationSectionsTest extends TestCase
         $this->assertStringContainsString('/documentation/dashboard.php', $response['body']);
         // ...but the admin-only Sections management link is withheld.
         $this->assertStringNotContainsString('/documentation/sections.php', $response['body']);
+    }
+
+    public function testHomeNavHighlightsOnlyWhenNotSearching(): void
+    {
+        // Landing (no query) → Documentation home is the active menu item.
+        $landing = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($landing);
+        $this->assertStringContainsString('/documentation/" class="list-group-item list-group-item-action active"', $landing['body']);
+
+        // Searching is its own state (#370) → no menu item stays active.
+        $search = $this->requestPage('documentation/index.php', ['q' => 'guide'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($search);
+        $this->assertStringNotContainsString('list-group-item-action active', $search['body']);
+    }
+
+    public function testLongTeamSectionCollapsedByDefault(): void
+    {
+        require_once __DIR__ . '/../../includes/documentation_section_service.php';
+        // 4 docs for a big section (>3) and 2 for a small one (<=3).
+        foreach (range(1, 4) as $i) {
+            $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at) VALUES ('docs/guides/big$i.md', 'big$i.md', 'docs/guides', 'Big Doc $i', '', 'sb$i', '2026-07-25 00:00:00')");
+        }
+        foreach (range(1, 2) as $i) {
+            $this->db->exec("INSERT INTO github_docs (path, name, directory, title, content, sha, synced_at) VALUES ('docs/guides/small$i.md', 'small$i.md', 'docs/guides', 'Small Doc $i', '', 'ss$i', '2026-07-25 00:00:00')");
+        }
+        $big = createDocumentationSection($this->db, 'Big Ops')['id'];
+        foreach (range(1, 4) as $i) {
+            addDocumentationSectionPage($this->db, $big, "docs/guides/big$i.md");
+        }
+        setDocumentationSectionTeams($this->db, $big, ['Operations']);
+        $small = createDocumentationSection($this->db, 'Small Ops')['id'];
+        foreach (range(1, 2) as $i) {
+            addDocumentationSectionPage($this->db, $small, "docs/guides/small$i.md");
+        }
+        setDocumentationSectionTeams($this->db, $small, ['Operations']);
+
+        // TEST003's Role is Operations, so both sections appear under "For …".
+        $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST003']);
+        $this->assertPageRenders($response);
+
+        // >3 pages → collapsed (no `open`); <=3 → open (#370).
+        $this->assertMatchesRegularExpression(
+            '/<details class="border rounded mb-2 bg-body-tertiary">\s*<summary[^>]*>\s*Big Ops/',
+            $response['body']
+        );
+        $this->assertMatchesRegularExpression(
+            '/<details class="border rounded mb-2 bg-body-tertiary" open>\s*<summary[^>]*>\s*Small Ops/',
+            $response['body']
+        );
     }
 }

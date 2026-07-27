@@ -8,9 +8,10 @@
  *
  * Self-contained: it derives $base and admin state from the canonical helpers, so
  * the only scope contract is $db (PDO). Optional: $q (current search term, to
- * pre-fill the box), $sidebarActive ('home'|'dashboard'|'sections' to highlight a
- * menu item), and $sidebarExtra (a callable rendered below the menu — the
- * dashboard uses it for its section nav, so the menu keeps a consistent place).
+ * pre-fill the box), $sidebarActive ('home'|'dashboard'|'sections'|'import'|'new'
+ * to highlight the current menu item), and $sidebarExtra (a callable rendered below
+ * the menu — the dashboard uses it for its section nav, the viewer for page
+ * context, so the menu keeps a consistent place).
  */
 
 require_once __DIR__ . '/../includes/documentation_bookmark_service.php';
@@ -54,40 +55,43 @@ foreach (listDocumentationBookmarks($db, getAuthenticatedUser() ?: '') as $sideb
                 </a>
             <?php endif; ?>
             <?php if ($sidebarCanCreate) : ?>
-                <a href="<?= $base ?>/documentation/upload.php" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/documentation/upload.php" class="list-group-item list-group-item-action<?= ($sidebarActive ?? '') === 'import' ? ' active' : '' ?>">
                     <i class="bi bi-file-earmark-word me-2" aria-hidden="true"></i>Import Word
                 </a>
-                <a href="<?= $base ?>/documentation/new.php" class="list-group-item list-group-item-action">
+                <a href="<?= $base ?>/documentation/new.php" class="list-group-item list-group-item-action<?= ($sidebarActive ?? '') === 'new' ? ' active' : '' ?>">
                     <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>New page
                 </a>
             <?php endif; ?>
         </div>
 
-        <?php // Optional slot — the dashboard drops its section nav in here, kept BELOW
-              // the main menu so that menu stays in the same place on every page (#361). ?>
-        <?php if (isset($sidebarExtra) && is_callable($sidebarExtra)) : ?>
-            <?php $sidebarExtra(); ?>
-        <?php endif; ?>
-
+        <?php // Your bookmarks — a collapsible card under the main menu (#370). ?>
         <?php if ($sidebarBookmarks !== []) : ?>
-            <div class="small fw-semibold mb-2">
-                <i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>Your bookmarks
-            </div>
-            <ul class="list-unstyled small mb-0">
-                <?php foreach ($sidebarBookmarks as $sidebarBm) : ?>
-                    <li class="mb-1 text-truncate">
+            <details class="card mb-4">
+                <summary class="card-header small fw-semibold" style="cursor: pointer;">
+                    <i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>Your bookmarks
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1"><?= count($sidebarBookmarks) ?></span>
+                </summary>
+                <div class="list-group list-group-flush small">
+                    <?php foreach ($sidebarBookmarks as $sidebarBm) : ?>
                         <?php if ($sidebarBm['exists']) : ?>
-                            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($sidebarBm['doc_path']) ?>">
-                                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($sidebarBm['title']) ?>
+                            <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($sidebarBm['doc_path']) ?>"
+                               class="list-group-item list-group-item-action py-2 text-truncate">
+                                <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i><?= htmlspecialchars($sidebarBm['title']) ?>
                             </a>
                         <?php else : ?>
-                            <span class="text-body-secondary">
-                                <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($sidebarBm['title']) ?>
+                            <span class="list-group-item py-2 text-truncate text-body-secondary" title="No longer available">
+                                <i class="bi bi-file-earmark-x me-2" aria-hidden="true"></i><?= htmlspecialchars($sidebarBm['title']) ?>
                             </span>
                         <?php endif; ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+                    <?php endforeach; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
+        <?php // Optional slot — the dashboard's section nav or the doc viewer's page
+              // context ride here, below the menu + bookmarks (#361/#370). ?>
+        <?php if (isset($sidebarExtra) && is_callable($sidebarExtra)) : ?>
+            <?php $sidebarExtra(); ?>
         <?php endif; ?>
     </div>
 </aside>

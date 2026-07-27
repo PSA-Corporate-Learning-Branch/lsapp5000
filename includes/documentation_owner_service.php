@@ -27,12 +27,12 @@ function documentationOwnerResolvePersonId(PDO $db, string $idir): ?int
 }
 
 /**
- * @return array{person_id:int,idir:string,name:string,email:string,claimed_at:string}|null
+ * @return array{person_id:int,idir:string,name:string,email:string,title:string,profile_image:?string,claimed_at:string}|null
  */
 function getDocumentationOwner(PDO $db, string $path): ?array
 {
     $stmt = $db->prepare(
-        'SELECT o.person_id, o.claimed_at, p.idir, p.name, p.email
+        'SELECT o.person_id, o.claimed_at, p.idir, p.name, p.email, p.title, p.profile_image
          FROM documentation_page_owners o
          JOIN people p ON p.id = o.person_id
          WHERE o.doc_path = ?'
@@ -43,11 +43,13 @@ function getDocumentationOwner(PDO $db, string $path): ?array
         return null;
     }
     return [
-        'person_id'  => (int)$row['person_id'],
-        'idir'       => (string)$row['idir'],
-        'name'       => (string)($row['name'] ?? ''),
-        'email'      => (string)($row['email'] ?? ''),
-        'claimed_at' => (string)$row['claimed_at'],
+        'person_id'     => (int)$row['person_id'],
+        'idir'          => (string)$row['idir'],
+        'name'          => (string)($row['name'] ?? ''),
+        'email'         => (string)($row['email'] ?? ''),
+        'title'         => (string)($row['title'] ?? ''),
+        'profile_image' => $row['profile_image'] ?? null,
+        'claimed_at'    => (string)$row['claimed_at'],
     ];
 }
 
