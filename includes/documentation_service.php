@@ -184,6 +184,41 @@ function documentationTypeFromPath(string $path): string
     return $slash === false ? 'general' : substr($rest, 0, $slash);
 }
 
+/**
+ * Group doc rows by their type (top-level folder), labelled from the type registry.
+ * Registry types come first in registry order; any other folders follow A–Z. Each
+ * group is ['name' => label, 'pages' => rows]. Powers both the landing's
+ * "Browse by type" facet and its type-grouped "Unfiled" bucket (#367/#372).
+ *
+ * @param array<int,array{path:string,title:string}> $rows
+ * @return array<int,array{name:string,pages:array<int,array{path:string,title:string}>}>
+ */
+function documentationGroupByType(array $rows): array
+{
+    $labels = documentationDocTypes();
+    $grouped = [];
+    foreach ($rows as $row) {
+        $grouped[documentationTypeFromPath((string)$row['path'])][] = $row;
+    }
+    // Registry types first (registry order), then any leftover folders A–Z.
+    $ordered = [];
+    foreach (array_keys($labels) as $slug) {
+        if (isset($grouped[$slug])) {
+            $ordered[$slug] = $grouped[$slug];
+            unset($grouped[$slug]);
+        }
+    }
+    ksort($grouped);
+    $out = [];
+    foreach ($ordered + $grouped as $type => $pages) {
+        $out[] = [
+            'name' => $labels[$type] ?? ucwords(str_replace(['-', '_'], ' ', (string)$type)),
+            'pages' => $pages,
+        ];
+    }
+    return $out;
+}
+
 /* -------------------------------------------------------------------- */
 /* Commit message                                                       */
 /* -------------------------------------------------------------------- */

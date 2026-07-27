@@ -74,30 +74,15 @@ if ($isRoot && $q === '' && $docCount > 0) {
 $typeSections = [];
 if ($isRoot && $q === '' && $docCount > 0) {
     require_once __DIR__ . '/../includes/documentation_service.php';
-    $docTypeLabels = documentationDocTypes();
     $rows = $db->query(
         "SELECT path, title FROM github_docs
          WHERE path NOT LIKE 'docs/archive/%' AND path != 'docs/README.md'
          ORDER BY title COLLATE NOCASE"
     )->fetchAll(PDO::FETCH_ASSOC);
-    $grouped = [];
-    foreach ($rows as $row) {
-        $grouped[documentationTypeFromPath((string)$row['path'])][] =
-            ['path' => (string)$row['path'], 'title' => (string)$row['title']];
-    }
-    // Registry types first (in registry order), then any leftover folders A–Z.
-    $orderedTypes = [];
-    foreach (array_keys($docTypeLabels) as $slug) {
-        if (isset($grouped[$slug])) {
-            $orderedTypes[$slug] = $grouped[$slug];
-            unset($grouped[$slug]);
-        }
-    }
-    ksort($grouped);
-    foreach ($orderedTypes + $grouped as $type => $pages) {
-        $label = $docTypeLabels[$type] ?? ucwords(str_replace(['-', '_'], ' ', (string)$type));
-        $typeSections[] = ['name' => $label, 'pages' => $pages];
-    }
+    $typeSections = documentationGroupByType(array_map(
+        static fn (array $r): array => ['path' => (string)$r['path'], 'title' => (string)$r['title']],
+        $rows
+    ));
 }
 
 
@@ -404,20 +389,22 @@ include __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
         </div>
                 <?php endif; ?>
-                <?php if ($unfiledPages !== []) : ?>
-        <h2 class="h5 mb-2">Unfiled</h2>
-        <p class="text-body-secondary small mb-2">
-            Not yet linked to a function, team, or section. Open one and use its <strong>Links</strong> to organise it.
-        </p>
-        <div class="mb-4">
-                        <?= $renderDocDetails('Unfiled pages', $unfiledPages, '', false) ?>
-        </div>
-                <?php endif; ?>
                 <?php if ($typeSections !== []) : ?>
         <h2 class="h5 mb-2">Browse by type</h2>
         <div class="mb-4">
                     <?php foreach ($typeSections as $type) : ?>
                         <?= $renderDocDetails($type['name'], $type['pages'], '', false) ?>
+                    <?php endforeach; ?>
+        </div>
+                <?php endif; ?>
+                <?php if ($unfiledPages !== []) : ?>
+        <h2 class="h5 mb-2">Unfiled</h2>
+        <p class="text-body-secondary small mb-2">
+            Not yet linked to a function, team, or section — grouped by type. Open one and use its <strong>Links</strong> to organise it.
+        </p>
+        <div class="mb-4">
+                    <?php foreach (documentationGroupByType($unfiledPages) as $unfiledGroup) : ?>
+                        <?= $renderDocDetails($unfiledGroup['name'], $unfiledGroup['pages'], '', false) ?>
                     <?php endforeach; ?>
         </div>
                 <?php endif; ?>

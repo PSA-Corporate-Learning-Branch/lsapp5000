@@ -106,8 +106,10 @@ class DocumentationSectionsTest extends TestCase
         $response = $this->requestPage('documentation/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
 
         $this->assertPageRenders($response);
-        // Unfiled bucket lists the unlabelled pages (setUp's Guide X + this API doc).
+        // Unfiled bucket lists the unlabelled pages (setUp's Guide X + this API doc),
+        // now grouped by type rather than one flat list (#372).
         $this->assertStringContainsString('Unfiled', $response['body']);
+        $this->assertStringContainsString('grouped by type', $response['body']);
         $this->assertStringContainsString('API Notes', $response['body']);
         // Browse-by-type groups by the registry label (Reference), not the folder slug.
         $this->assertStringContainsString('Browse by type', $response['body']);
