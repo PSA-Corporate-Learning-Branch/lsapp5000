@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Changed
+- **Docs landing browses by labels, not raw folders.** (#367, Phase 2) The landing's
+  "Browse the docs" folder tree is retired. Pages are now surfaced by their app-side
+  labels — team sections, **By function**, and a new **Unfiled** bucket (pages not
+  yet linked to a function, team, or section — a nudge to organise them via the
+  page's Links). The folder tree is reborn as a clean **Browse by type** facet
+  (Guide / Reference / Development / …) using the type labels instead of raw folder
+  names.
 - **New docs are filed by "type", not a raw folder.** (#367, Phase 1) Creating a
   page or importing a Word document now asks for a **type** — Guide, Reference,
   Development, or General — instead of a folder. The type *is* the physical folder

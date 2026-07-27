@@ -67,37 +67,49 @@ if ($isRoot && $q === '' && $docCount > 0) {
     }
 }
 
-// Folder outline for the root landing (#349): every active page grouped by its
-// top-level docs/ folder, shown as collapsed sections so all pages are reachable
-// without a wall of links. Archived pages and the root README are excluded.
-$folderSections = [];
+// "Browse by type" for the root landing (#367 Phase 2): every active page grouped
+// by its type (its top-level docs/ folder), labelled from the type registry and
+// shown as collapsed sections. Replaces the old raw-folder "Browse the docs"
+// outline. Archived pages and the root README are excluded.
+$typeSections = [];
 if ($isRoot && $q === '' && $docCount > 0) {
+    require_once __DIR__ . '/../includes/documentation_service.php';
+    $docTypeLabels = documentationDocTypes();
     $rows = $db->query(
-        "SELECT path, title, directory FROM github_docs
+        "SELECT path, title FROM github_docs
          WHERE path NOT LIKE 'docs/archive/%' AND path != 'docs/README.md'
          ORDER BY title COLLATE NOCASE"
     )->fetchAll(PDO::FETCH_ASSOC);
     $grouped = [];
     foreach ($rows as $row) {
-        if ($row['directory'] === 'docs') {
-            continue; // root-level pages are listed on their own below
+        $grouped[documentationTypeFromPath((string)$row['path'])][] =
+            ['path' => (string)$row['path'], 'title' => (string)$row['title']];
+    }
+    // Registry types first (in registry order), then any leftover folders A–Z.
+    $orderedTypes = [];
+    foreach (array_keys($docTypeLabels) as $slug) {
+        if (isset($grouped[$slug])) {
+            $orderedTypes[$slug] = $grouped[$slug];
+            unset($grouped[$slug]);
         }
-        $top = explode('/', substr((string)$row['directory'], strlen('docs/')))[0];
-        $grouped[$top][] = ['path' => (string)$row['path'], 'title' => (string)$row['title']];
     }
     ksort($grouped);
-    foreach ($grouped as $folder => $pages) {
-        $folderSections[] = ['name' => ucwords(str_replace(['-', '_'], ' ', $folder)), 'pages' => $pages];
+    foreach ($orderedTypes + $grouped as $type => $pages) {
+        $label = $docTypeLabels[$type] ?? ucwords(str_replace(['-', '_'], ' ', (string)$type));
+        $typeSections[] = ['name' => $label, 'pages' => $pages];
     }
 }
 
 
-// Docs grouped by the function they support (#352) — a "By function" browse group
-// beside the folders. Only functions with an active doc appear (archived excluded).
+// Docs grouped by the function they support (#352) — a "By function" browse group.
+// Only functions with an active doc appear (archived excluded). Plus the "Unfiled"
+// bucket (#367 Phase 2): active docs with no function, section, or team label.
 $functionGroups = [];
+$unfiledPages = [];
 if ($isRoot && $q === '' && $docCount > 0) {
     require_once __DIR__ . '/../includes/documentation_dashboard_service.php';
     $functionGroups = documentationDashboardDocsByFunction($db);
+    $unfiledPages = documentationUnfiledPages($db);
 }
 
 // --- Search mode ---
@@ -302,8 +314,8 @@ include __DIR__ . '/../includes/header.php';
         </a>
             <?php endif; ?>
 
-            <?php if ($isRoot && (!empty($viewerSections) || !empty($viewerFunctions) || !empty($folderSections) || !empty($functionGroups))) : ?>
-        <!-- Curated sections (expanded) + folder outline (collapsed) — #344/#349 -->
+            <?php if ($isRoot && (!empty($viewerSections) || !empty($viewerFunctions) || !empty($functionGroups) || !empty($unfiledPages) || !empty($typeSections))) : ?>
+        <!-- Curated sections (expanded) + label-driven browse + Browse-by-type (collapsed) — #344/#349/#367 -->
                 <?php
                 // One <details> per section. Curated sections open; folders collapsed
                 // so all pages stay reachable without a wall of links.
@@ -380,19 +392,28 @@ include __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
         </div>
                 <?php endif; ?>
-                <?php if ($folderSections !== []) : ?>
-        <h2 class="h5 mb-2">Browse the docs</h2>
-        <div class="mb-4">
-                    <?php foreach ($folderSections as $folder) : ?>
-                        <?= $renderDocDetails($folder['name'], $folder['pages'], '', false) ?>
-                    <?php endforeach; ?>
-        </div>
-                <?php endif; ?>
                 <?php if ($functionGroups !== []) : ?>
         <h2 class="h5 mb-2">By function</h2>
         <div class="mb-4">
                     <?php foreach ($functionGroups as $fn) : ?>
                         <?= $renderDocDetails($fn['name'], $fn['docs'], '', false) ?>
+                    <?php endforeach; ?>
+        </div>
+                <?php endif; ?>
+                <?php if ($unfiledPages !== []) : ?>
+        <h2 class="h5 mb-2">Unfiled</h2>
+        <p class="text-body-secondary small mb-2">
+            Not yet linked to a function, team, or section. Open one and use its <strong>Links</strong> to organise it.
+        </p>
+        <div class="mb-4">
+                        <?= $renderDocDetails('Unfiled pages', $unfiledPages, '', false) ?>
+        </div>
+                <?php endif; ?>
+                <?php if ($typeSections !== []) : ?>
+        <h2 class="h5 mb-2">Browse by type</h2>
+        <div class="mb-4">
+                    <?php foreach ($typeSections as $type) : ?>
+                        <?= $renderDocDetails($type['name'], $type['pages'], '', false) ?>
                     <?php endforeach; ?>
         </div>
                 <?php endif; ?>
@@ -439,7 +460,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
             <?php endif; ?>
 
-            <?php if (empty($subdirs) && empty($displayFiles) && empty($folderSections) && empty($viewerSections) && empty($viewerFunctions) && empty($functionGroups)) : ?>
+            <?php if (empty($subdirs) && empty($displayFiles) && empty($typeSections) && empty($viewerSections) && empty($viewerFunctions) && empty($unfiledPages) && empty($functionGroups)) : ?>
         <div class="text-center text-body-secondary py-5">
             <i class="bi bi-folder2-open fs-1 d-block mb-3" aria-hidden="true"></i>
             <p class="mb-0">No documents in this directory.</p>
