@@ -215,9 +215,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                 </span>
                                 <div class="flex-grow-1" style="min-width: 0;">
-                                    <div class="fw-semibold text-secondary small d-block text-start text-truncate"><?= htmlspecialchars($prevName) ?></div>
+                                    <div class="fw-semibold text-secondary-emphasis text-decoration-line-through small d-block text-start text-truncate"><?= htmlspecialchars($prevName) ?></div>
                                     <?php if ($prevTitle) : ?>
-                                        <div class="text-secondary small text-start text-truncate"><?= htmlspecialchars($prevTitle) ?></div>
+                                        <div class="text-secondary-emphasis text-decoration-line-through small text-start text-truncate"><?= htmlspecialchars($prevTitle) ?></div>
                                     <?php endif; ?>
                                 </div>
                                 <div class="ms-auto me-2">
@@ -442,7 +442,7 @@ include __DIR__ . '/../includes/header.php';
                         
                     </div> <!-- /row -->
 
-                    <div class="mb-3 p-3 bg-body-tertiary-subtle rounded">
+                    <div class="mb-3 p-3 border border-secondary-subtle rounded">
                         <?= $parsedown->text((string)$request['description']) ?>
                     </div>
 
@@ -455,11 +455,14 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     <?php endif; ?>
 
-                    <div class="row mt-4">
+                </div> <!-- /card body -->
+
+                <div class="card-footer">
+                    <div class="row">
                         <div class="col-md-6">
                             <?php if ($request['date_created']) : ?>
-                                <div class="mb-2">
-                                    <strong class="text-body-secondary">Created:</strong><br>
+                                <div class="text-body-secondary my-1">
+                                    Created 
                                     <?= date('F j, Y g:i A', $request['date_created']) ?>
                                     <?php $requestedNameShort = displayName(personFromPrefix($request, 'created_by_'), 'short'); ?>
                                     <?php if ($requestedNameShort) : ?>
@@ -471,8 +474,8 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="col-md-6">
                             <?php if ($request['date_modified']) : ?>
-                                <div class="mb-2">
-                                    <strong class="text-body-secondary">Last Modified:</strong><br>
+                                <div class="text-body-secondary my-1">
+                                    Last Modified 
                                     <?= date('F j, Y g:i A', $request['date_modified']) ?>
                                     <?php $ModifiedNameShort = displayName(personFromPrefix($request, 'modified_by_'), 'short'); ?>
                                     <?php if ($ModifiedNameShort) : ?>
@@ -482,8 +485,8 @@ include __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         </div>
                     </div>
-
                 </div>
+
             </div>
 
             <!-- Links Section -->
