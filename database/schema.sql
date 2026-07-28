@@ -1034,6 +1034,63 @@ CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id)
 CREATE INDEX IF NOT EXISTS idx_course_changes_created_at ON course_changes(created_at);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
 
+-- ELM enrolment feed snapshot (#375). The full GBC_CURRENT_COURSE_INFO export
+-- landed verbatim on every enrolment sync — one row per offering (item code)
+-- per run. Captures EVERY offering, including external partner offerings that
+-- have no matching class row, and ALL enrollment-status buckets, so downstream
+-- reports (the weekly partner-stats saved query) can include data the classes
+-- table never holds. The enrolment sync still updates matched classes; this is
+-- the faithful landing zone it stopped discarding. Machine-written cache — NO
+-- audit triggers (like github_repos/repo_files). See docs/guides/data-sync.md.
+CREATE TABLE IF NOT EXISTS elm_course_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_run_id INTEGER NOT NULL,          -- provenance: which enrolment run landed this
+    captured_at TEXT NOT NULL,             -- "as of" timestamp
+    item_code TEXT NOT NULL,               -- offering code, verbatim (e.g. ITEM-2804-4)
+    course_item_code TEXT,                 -- derived course code (ITEM-2804) for the courses join
+    course_name TEXT,
+    start_date TEXT,                       -- feed values landed verbatim (no ingest cleanup)
+    end_date TEXT,
+    type TEXT,
+    facility TEXT,
+    city TEXT,
+    class_status TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    enrolled INTEGER DEFAULT 0,
+    reserved_seats INTEGER DEFAULT 0,
+    pending_approval INTEGER DEFAULT 0,
+    waitlisted INTEGER DEFAULT 0,
+    dropped INTEGER DEFAULT 0,
+    denied INTEGER DEFAULT 0,
+    completed INTEGER DEFAULT 0,
+    not_completed INTEGER DEFAULT 0,
+    in_progress INTEGER DEFAULT 0,
+    planned INTEGER DEFAULT 0,
+    waived INTEGER DEFAULT 0,
+    enroll_date TEXT,
+    drop_date TEXT,
+    reminder_date TEXT,
+    last_waitlist_date TEXT,
+    raw_json TEXT,                          -- verbatim source rows: fidelity + schema-drift insurance
+    FOREIGN KEY (sync_run_id) REFERENCES sync_runs(sync_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_run ON elm_course_stats(sync_run_id);
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_item ON elm_course_stats(item_code);
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_course_item ON elm_course_stats(course_item_code);
+
+-- Convenience read surface: offerings from the most recent COMPLETED enrolment
+-- run. The weekly partner-stats saved query reads this so it needs no run-picking
+-- logic; LEFT JOIN courses on course_item_code for partner/platform attribution.
+CREATE VIEW IF NOT EXISTS elm_course_stats_latest AS
+SELECT s.*
+FROM elm_course_stats s
+WHERE s.sync_run_id = (
+    SELECT MAX(sync_id) FROM sync_runs
+    WHERE sync_type = 'enrolment' AND status = 'completed'
+);
+
 -- Application settings (key-value store)
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,

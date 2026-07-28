@@ -205,13 +205,24 @@ The enrolment sync updates class-level numbers from a separate ELM query.
 
 Classes are matched by Item Code (the ELM class identifier). For each matched class, the following numbers are updated:
 
-- **Enrolled** -- confirmed registrations
+- **Enrolled** -- confirmed registrations (ELM's Enrolled + In-Progress, combined)
 - **Reserved** -- reserved seats
 - **Pending Approval** -- registrations awaiting manager approval
 - **Waitlisted** -- overflow waitlist
 - **Dropped** -- cancelled registrations
 
-Classes that exist in the CSV but not in the database are silently skipped (a bare `continue` — nothing is written to the log for them); they may belong to courses not yet synced. Classes in the database that are not in the CSV are left unchanged.
+Classes in the database that are not in the CSV are left unchanged. Offerings that exist in the CSV but not in the database (for example, external partner offerings that are not managed as LSApp classes) update no class row -- but they are **not** discarded: every offering is captured in the enrolment feed snapshot (below).
+
+### Enrolment feed snapshot (`elm_course_stats`)
+
+Every enrolment sync also lands the **entire** `GBC_CURRENT_COURSE_INFO` export -- one row per offering, all eleven enrollment-status buckets (including Denied, Completed, Not Completed, In-Progress, Planned, Waived), and the descriptive columns -- into the `elm_course_stats` table, tagged with the sync run and a `captured_at` "as of" timestamp. This is a machine-written cache (no audit triggers); history is kept per run.
+
+The point is to stop discarding data at ingest: the enrolment sync now *lands the full feed* and *separately* updates matched classes. Anything the `classes` table can't hold -- external offerings, the extra status buckets -- survives here for reporting.
+
+- **`elm_course_stats_latest`** is a view returning only the most recent completed enrolment run, so a report needs no run-picking logic.
+- To attribute an offering to a course/partner, `LEFT JOIN courses ON courses.item_code = elm_course_stats.course_item_code` (the offering code minus its trailing `-N`), then `LEFT JOIN partners`. External offerings simply don't match and show unenriched.
+
+**Weekly partner stats.** The weekly partner enrolment report is a scheduled newsletter campaign with a saved-query Excel attachment, evaluated fresh at send time against `elm_course_stats_latest`. Because it evaluates at send time, **run the enrolment sync before the weekly campaign goes out** -- the ELM export is a manual upload (there is no API to schedule against), so a stale or skipped sync means stale numbers. Include the snapshot's `captured_at` as a column so the attachment carries its own vintage.
 
 ## Sync History
 
