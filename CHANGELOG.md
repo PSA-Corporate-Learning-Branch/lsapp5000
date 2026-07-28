@@ -13,6 +13,19 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Weekly stats update was missing external partner offerings.** (#375) The
+  enrolment sync matched each ELM offering to an LSApp class and updated its
+  numbers, discarding everything that didn't match — so partner offerings with
+  no LSApp class (and six of the eleven enrollment-status buckets) never reached
+  the weekly partner stats report. The sync now **lands the full
+  `GBC_CURRENT_COURSE_INFO` export** into a new `elm_course_stats` snapshot every
+  run (every offering, every status bucket, tagged with the run and an "as of"
+  timestamp) *in addition to* updating matched classes. Point the weekly
+  partner-stats saved query at the `elm_course_stats_latest` view (LEFT JOIN
+  `courses`/`partners` for attribution) and external offerings reappear. Run the
+  enrolment sync before the weekly campaign so the numbers are fresh.
+
 ### Changed
 - **Docs landing: the Unfiled bucket is grouped by type.** (#372) Rather than one
   long flat list, unfiled pages (no function, team, or section) are now grouped by

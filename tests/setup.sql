@@ -592,6 +592,54 @@ CREATE INDEX IF NOT EXISTS idx_course_changes_course_id ON course_changes(course
 CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
 
+-- ELM enrolment feed snapshot (#375): full GBC_CURRENT_COURSE_INFO landed per
+-- run, every offering + all status buckets. Machine-written cache, no triggers.
+CREATE TABLE IF NOT EXISTS elm_course_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_run_id INTEGER NOT NULL,
+    captured_at TEXT NOT NULL,
+    item_code TEXT NOT NULL,
+    course_item_code TEXT,
+    course_name TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    type TEXT,
+    facility TEXT,
+    city TEXT,
+    class_status TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    enrolled INTEGER DEFAULT 0,
+    reserved_seats INTEGER DEFAULT 0,
+    pending_approval INTEGER DEFAULT 0,
+    waitlisted INTEGER DEFAULT 0,
+    dropped INTEGER DEFAULT 0,
+    denied INTEGER DEFAULT 0,
+    completed INTEGER DEFAULT 0,
+    not_completed INTEGER DEFAULT 0,
+    in_progress INTEGER DEFAULT 0,
+    planned INTEGER DEFAULT 0,
+    waived INTEGER DEFAULT 0,
+    enroll_date TEXT,
+    drop_date TEXT,
+    reminder_date TEXT,
+    last_waitlist_date TEXT,
+    raw_json TEXT,
+    FOREIGN KEY (sync_run_id) REFERENCES sync_runs(sync_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_run ON elm_course_stats(sync_run_id);
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_item ON elm_course_stats(item_code);
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_course_item ON elm_course_stats(course_item_code);
+
+CREATE VIEW IF NOT EXISTS elm_course_stats_latest AS
+SELECT s.*
+FROM elm_course_stats s
+WHERE s.sync_run_id = (
+    SELECT MAX(sync_id) FROM sync_runs
+    WHERE sync_type = 'enrolment' AND status = 'completed'
+);
+
 -- Application settings (key-value store)
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,

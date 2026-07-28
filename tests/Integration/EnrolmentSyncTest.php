@@ -84,6 +84,118 @@ class EnrolmentSyncTest extends TestCase
         $this->assertStringContainsString('1 class(es) updated.', $output);
     }
 
+    public function testLandsEveryOfferingIncludingExternalWithAllStatusBuckets(): void
+    {
+        // Only the first offering exists as an LSApp class; the second is an
+        // external partner offering with no matching class row.
+        $this->db->prepare("
+            INSERT INTO classes (class_id, course_name, item_code, enrolled)
+            VALUES ('CLS-1', 'Our course', 'ITEM-100-1', 0)
+        ")->execute();
+
+        $this->writeFullElmCsv([
+            [
+                'course_name' => 'Our course', 'item_code' => 'ITEM-100-1',
+                'start_date' => '2026/08/11', 'type' => 'Webinar', 'facility' => 'Teams',
+                'class_status' => 'Active', 'min_enroll' => 5, 'max_enroll' => 100,
+                'reserved' => 0, 'city' => 'Victoria',
+                'statuses' => [
+                    'Enrolled' => 20, 'In-Progress' => 2, 'Pending Approval' => 3,
+                    'Waitlisted' => 1, 'Dropped' => 4, 'Denied' => 1, 'Completed' => 5,
+                    'Not Completed' => 2, 'Planned' => 1, 'Waived' => 1,
+                ],
+            ],
+            [
+                'course_name' => 'Partner-run course', 'item_code' => 'ITEM-777-9',
+                'start_date' => '2026/09/01', 'type' => 'Classroom', 'facility' => 'Nanaimo Campus',
+                'class_status' => 'Active', 'min_enroll' => 8, 'max_enroll' => 40,
+                'reserved' => 2, 'city' => 'Nanaimo',
+                'statuses' => [
+                    'Enrolled' => 8, 'Denied' => 2, 'Completed' => 1, 'Waived' => 3,
+                ],
+            ],
+        ]);
+
+        ['exitCode' => $exitCode, 'output' => $output] = $this->runSync();
+        $this->assertSame(0, $exitCode, $output);
+
+        // Matched class still updated (Enrolled + In-Progress folded together).
+        $enrolled = $this->db->query("SELECT enrolled FROM classes WHERE class_id = 'CLS-1'")
+            ->fetchColumn();
+        $this->assertSame(22, (int) $enrolled);
+
+        // Both offerings landed in the snapshot — external included.
+        $snapshot = $this->db->query("
+            SELECT item_code, course_item_code, course_name, start_date, type, city,
+                   min_enroll, max_enroll, enrolled, reserved_seats, pending_approval,
+                   waitlisted, dropped, denied, completed, not_completed, in_progress,
+                   planned, waived
+            FROM elm_course_stats ORDER BY item_code
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(2, $snapshot);
+
+        $external = $snapshot[1];
+        $this->assertSame('ITEM-777-9', $external['item_code']);
+        $this->assertSame('ITEM-777', $external['course_item_code']);
+        $this->assertSame('Partner-run course', $external['course_name']);
+        $this->assertSame('2026/09/01', $external['start_date']);
+        $this->assertSame('Nanaimo', $external['city']);
+        $this->assertSame(8, (int) $external['enrolled']);
+        $this->assertSame(2, (int) $external['reserved_seats']);
+        $this->assertSame(2, (int) $external['denied']);
+        $this->assertSame(1, (int) $external['completed']);
+        $this->assertSame(3, (int) $external['waived']);
+
+        // The matched offering captured the buckets the classes table can't hold.
+        $matched = $snapshot[0];
+        $this->assertSame('ITEM-100', $matched['course_item_code']);
+        $this->assertSame(1, (int) $matched['denied']);
+        $this->assertSame(5, (int) $matched['completed']);
+        $this->assertSame(2, (int) $matched['not_completed']);
+        $this->assertSame(2, (int) $matched['in_progress']);
+        $this->assertSame(1, (int) $matched['planned']);
+    }
+
+    public function testLatestViewReturnsOnlyTheMostRecentRun(): void
+    {
+        $this->writeFullElmCsv([[
+            'course_name' => 'Course A', 'item_code' => 'ITEM-100-1',
+            'class_status' => 'Active', 'reserved' => 0,
+            'statuses' => ['Enrolled' => 5],
+        ]]);
+        $this->runSync();
+
+        $this->writeFullElmCsv([
+            [
+                'course_name' => 'Course A', 'item_code' => 'ITEM-100-1',
+                'class_status' => 'Active', 'reserved' => 0,
+                'statuses' => ['Enrolled' => 9],
+            ],
+            [
+                'course_name' => 'Course B', 'item_code' => 'ITEM-200-1',
+                'class_status' => 'Active', 'reserved' => 0,
+                'statuses' => ['Enrolled' => 3],
+            ],
+        ]);
+        $this->runSync();
+
+        // History is kept across runs...
+        $total = (int) $this->db->query("SELECT COUNT(*) FROM elm_course_stats")->fetchColumn();
+        $this->assertSame(3, $total);
+
+        // ...but the latest view shows only the second run.
+        $latest = $this->db->query("
+            SELECT item_code, enrolled FROM elm_course_stats_latest ORDER BY item_code
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertSame([
+            ['item_code' => 'ITEM-100-1', 'enrolled' => 9],
+            ['item_code' => 'ITEM-200-1', 'enrolled' => 3],
+        ], array_map(
+            static fn (array $r): array => ['item_code' => $r['item_code'], 'enrolled' => (int) $r['enrolled']],
+            $latest
+        ));
+    }
+
     /**
      * @param array<int, array{0:string, 1:string, 2:string, 3:string, 4:int, 5:int}> $rows
      */
@@ -105,6 +217,46 @@ class EnrolmentSyncTest extends TestCase
                 $courseName, $itemCode, '', '', '', '', $status, '', '',
                 $enrolmentStatus, $reserved, $count,
             ], ',', '"', '');
+        }
+
+        fclose($file);
+    }
+
+    /**
+     * Write a full-fidelity GBC_CURRENT_COURSE_INFO fixture: one CSV row per
+     * (offering, enrollment status), mirroring the real ELM export layout
+     * (17 columns). Each offering is an assoc array with a `statuses` map.
+     *
+     * @param array<int, array<string, mixed>> $offerings
+     */
+    private function writeFullElmCsv(array $offerings): void
+    {
+        $path = $this->storageDir . '/sync/GBC_CURRENT_COURSE_INFO.csv';
+        $file = fopen($path, 'wb');
+        if ($file === false) {
+            throw new \RuntimeException('Failed to create ELM CSV fixture');
+        }
+
+        fputcsv($file, [
+            'Course Name', 'Class', 'Start Date', 'End Date', 'Type', 'Facility',
+            'Class Status', 'Min Enroll', 'Max Enroll', 'Enrollment Status',
+            'Reserved Seats', 'No. Learners', 'Enroll Date', 'Drop Date',
+            'Reminder Date', 'Last Wtlst Date', 'City',
+        ], ',', '"', '');
+
+        foreach ($offerings as $o) {
+            foreach (($o['statuses'] ?? []) as $status => $count) {
+                fputcsv($file, [
+                    $o['course_name'] ?? '', $o['item_code'] ?? '',
+                    $o['start_date'] ?? '', $o['end_date'] ?? '', $o['type'] ?? '',
+                    $o['facility'] ?? '', $o['class_status'] ?? '',
+                    $o['min_enroll'] ?? '', $o['max_enroll'] ?? '',
+                    $status, $o['reserved'] ?? 0, $count,
+                    $o['enroll_date'] ?? '', $o['drop_date'] ?? '',
+                    $o['reminder_date'] ?? '', $o['last_waitlist_date'] ?? '',
+                    $o['city'] ?? '',
+                ], ',', '"', '');
+            }
         }
 
         fclose($file);

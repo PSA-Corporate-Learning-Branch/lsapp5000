@@ -45,3 +45,6 @@ content_inventory.db
 nik_inventory.csv
 tests/test_database.db
 tests/tmp/
+
+# Stray ELM query exports dropped in the repo root (real data — belongs in storage/sync/)
+/GBC_*.csv
