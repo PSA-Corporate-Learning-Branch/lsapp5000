@@ -248,6 +248,44 @@ class PageRenderingTest extends TestCase
         $this->assertStringNotContainsString('GBC_ROSTER_EXPANDED', $html);
     }
 
+    public function testCoursePageShowsPreWorkAndPostWorkLinks(): void
+    {
+        // #381: pre_work/post_work survived migration but never rendered.
+        $this->db->exec("UPDATE courses SET pre_work = 'https://example.gov.bc.ca/prep', post_work = 'https://example.gov.bc.ca/followup' WHERE course_id = 'COURSE001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+
+        $this->assertStringContainsString('>Pre-work</h2>', $html);
+        $this->assertStringContainsString('https://example.gov.bc.ca/prep', $html);
+        $this->assertStringContainsString('https://example.gov.bc.ca/followup', $html);
+    }
+
+    public function testCoursePageHidesCourseworkCardWhenEmpty(): void
+    {
+        $this->db->exec("UPDATE courses SET pre_work = NULL, post_work = NULL WHERE course_id = 'COURSE001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+
+        $this->assertStringNotContainsString('>Pre-work</h2>', $html);
+    }
+
+    public function testCoursePageSkipsNonUrlPreWork(): void
+    {
+        // Imported junk (e.g. "none", "N/A") is not a link and must not render as text.
+        $this->db->exec("UPDATE courses SET pre_work = 'none', post_work = 'N/A' WHERE course_id = 'COURSE001'");
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001']);
+
+        $this->assertStringNotContainsString('>Pre-work</h2>', $html);
+    }
+
+    public function testClassPageShowsPreWorkLinkFromCourse(): void
+    {
+        // class.php surfaces the course's pre_work so facilitators/participants see it.
+        $this->db->exec("UPDATE courses SET pre_work = 'https://example.gov.bc.ca/prep' WHERE course_id = 'COURSE001'");
+        $html = $this->renderPage('class.php', ['id' => 'CLASS001']);
+
+        $this->assertStringContainsString('https://example.gov.bc.ca/prep', $html);
+        $this->assertStringContainsString('>Pre-work', $html);
+    }
+
     public function testAdminClassPageRendersFacilitatorPicker(): void
     {
         // #108: the people picker renders inside the admin-only assignment forms.

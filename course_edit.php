@@ -61,6 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'end_time' => trim($_POST['end_time'] ?? ''),
         'hub_include' => $_POST['hub_include'] ?? '',
         'registration_link' => trim($_POST['registration_link'] ?? ''),
+        'pre_work' => trim($_POST['pre_work'] ?? ''),
+        'post_work' => trim($_POST['post_work'] ?? ''),
         'repository_url' => trim($_POST['repository_url'] ?? ''),
         'repo_publish_target' => trim($_POST['repo_publish_target'] ?? ''),
         'legacy_content_folder' => trim($_POST['legacy_content_folder'] ?? ''),
@@ -902,6 +904,32 @@ include 'includes/header.php';
                                                 <label for="end_time" class="form-label">End Time</label>
                                                 <input type="time" class="form-control" id="end_time" name="end_time" 
                                                        value="<?= htmlspecialchars($course['end_time'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Pre-work / Post-work Card -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header">
+                                    <h2 class="h5 mb-0">Pre-work &amp; Post-work</h2>
+                                </div>
+                                <div class="card-body">
+                                    <p class="form-text small mt-0 mb-3">Links to material learners complete before (pre-work) or after (post-work) the course. Leave blank if none.</p>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3 mb-md-0">
+                                                <label for="pre_work" class="form-label">Pre-work URL</label>
+                                                <input type="url" class="form-control" id="pre_work" name="pre_work" placeholder="https://..."
+                                                       value="<?= htmlspecialchars($course['pre_work'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-0">
+                                                <label for="post_work" class="form-label">Post-work URL</label>
+                                                <input type="url" class="form-control" id="post_work" name="post_work" placeholder="https://..."
+                                                       value="<?= htmlspecialchars($course['post_work'] ?? '') ?>">
                                             </div>
                                         </div>
                                     </div>

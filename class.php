@@ -133,6 +133,8 @@ $classStmt = $db->prepare("
         c.course_short,
         c.course_description,
         c.prerequisites,
+        c.pre_work,
+        c.post_work,
         c.class_days,
         c.start_time AS course_start_time,
         c.end_time AS course_end_time,
@@ -711,14 +713,22 @@ include 'includes/header.php';
                                 <div class="fs-6 mt-2">
                                     <?= htmlspecialchars($class['times'] ?? ($class['start_time'] . ' - ' . $class['end_time'])) ?>
                                 </div>
-                                <?php if ($class['webinar_link'] || $surveyFormUrl) : ?>
+                                <?php
+                                // A single action row: webinar / evaluation / pre-work / post-work.
+                                // Pre/post-work (courses.pre_work/post_work) are stored as URLs; render
+                                // only the ones that are real links — imported junk ("none", "N/A",
+                                // "TBD") is skipped, never shown as text.
+                                $preWorkUrl  = isSafeExternalUrl(trim((string)($class['pre_work']  ?? ''))) ? trim((string)$class['pre_work'])  : '';
+                                $postWorkUrl = isSafeExternalUrl(trim((string)($class['post_work'] ?? ''))) ? trim((string)$class['post_work']) : '';
+                                ?>
+                                <?php if ($class['webinar_link'] || $surveyFormUrl || $preWorkUrl || $postWorkUrl) : ?>
                                 <div class="mt-3 d-flex flex-wrap gap-2">
                                     <?php if ($class['webinar_link']) : ?>
                                     <a href="<?= htmlspecialchars($class['webinar_link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
                                         <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
                                     </a>
                                     <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['webinar_link']) ?>" aria-label="Copy webinar link">
-                                        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy Link
+                                        <i class="bi bi-clipboard me-1" aria-hidden="true" title="Copy Link"></i>
                                     </button>
                                     <?php endif; ?>
                                     <?php if ($surveyFormUrl) : ?>
@@ -726,8 +736,18 @@ include 'includes/header.php';
                                         <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Evaluation Form
                                     </a>
                                     <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($surveyFormUrl) ?>" aria-label="Copy survey form link">
-                                        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy
+                                        <i class="bi bi-clipboard me-1" aria-hidden="true" title="Copy Link"></i>
                                     </button>
+                                    <?php endif; ?>
+                                    <?php if ($preWorkUrl) : ?>
+                                    <a href="<?= htmlspecialchars($preWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                        <i class="bi bi-journal-arrow-up me-1" aria-hidden="true"></i>Pre-work
+                                    </a>
+                                    <?php endif; ?>
+                                    <?php if ($postWorkUrl) : ?>
+                                    <a href="<?= htmlspecialchars($postWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                        <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Post-work
+                                    </a>
                                     <?php endif; ?>
                                 </div>
                                 <?php endif; ?>

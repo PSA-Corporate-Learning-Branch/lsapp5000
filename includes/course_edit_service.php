@@ -23,6 +23,14 @@ function validateCourseForm(array $data): array
     $max = (int)($data['max_enroll'] ?? 0);
     $errors = array_merge($errors, validateIntRange($min, $max, 'Minimum enrollment', 'Maximum enrollment'));
 
+    // Pre-work / post-work are material links — must be valid URLs when provided.
+    foreach (['pre_work' => 'Pre-work URL', 'post_work' => 'Post-work URL'] as $cwField => $cwLabel) {
+        $cwVal = trim((string)($data[$cwField] ?? ''));
+        if ($cwVal !== '' && validateUrl($cwVal) === null) {
+            $errors[] = "$cwLabel must be a valid http(s) URL.";
+        }
+    }
+
     // A course can't go Active before its effective date.
     if (($data['status'] ?? '') === 'Active') {
         $pending = pendingEffectiveDate($data['effective_date'] ?? '');
@@ -220,6 +228,8 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
         ':end_time' => $data['end_time'] ?: null,
         ':hub_published' => !empty($data['hub_include']) ? 1 : 0,
         ':registration_link' => $data['registration_link'] ?: null,
+        ':pre_work' => ($data['pre_work'] ?? '') ?: null,
+        ':post_work' => ($data['post_work'] ?? '') ?: null,
         ':repository_url' => $repositoryUrl,
         ':repo_publish_target' => $publishTarget,
         ':legacy_content_folder' => $data['legacy_content_folder'] ?: null,
@@ -274,6 +284,8 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 end_time = :end_time,
                 hub_published = :hub_published,
                 registration_link = :registration_link,
+                pre_work = :pre_work,
+                post_work = :post_work,
                 repository_url = :repository_url,
                 repo_publish_target = :repo_publish_target,
                 legacy_content_folder = :legacy_content_folder,
@@ -305,7 +317,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 course_id, status, effective_date, course_name, course_short, item_code, course_description, course_abstract,
                 topic_id, audience_id, delivery_method_id,
                 keywords, platform, min_enroll, max_enroll, class_days,
-                start_time, end_time, hub_published, registration_link,
+                start_time, end_time, hub_published, registration_link, pre_work, post_work,
                 repository_url, repo_publish_target, legacy_content_folder, legacy_content_source,
                 hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                 learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
@@ -315,7 +327,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 :course_id, :status, :effective_date, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,
                 :keywords, :platform, :min_enroll, :max_enroll, :class_days,
-                :start_time, :end_time, :hub_published, :registration_link,
+                :start_time, :end_time, :hub_published, :registration_link, :pre_work, :post_work,
                 :repository_url, :repo_publish_target, :legacy_content_folder, :legacy_content_source,
                 :hub_expires_at, :open_access_optin, :course_name_slug, :chefs_form_id,
                 :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_state, :hub_persist_message,
