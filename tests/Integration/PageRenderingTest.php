@@ -225,6 +225,29 @@ class PageRenderingTest extends TestCase
         $this->assertEmpty($response['body']);
     }
 
+    public function testClassPageShowsElmRosterLinkToFacilitatorWhenInElm(): void
+    {
+        // Port of the legacy "Expanded Roster Query" footer link, now class-aware.
+        // Deep-links into ELM's PUBLIC.GBC_ROSTER_EXPANDED with BIND1 pre-filling the
+        // class's item code. Rendered as the default user (TEST001, role_level 0
+        // facilitator) to pin the "visible to every authenticated user" decision.
+        $this->db->exec("UPDATE classes SET item_code = 'ABC-123' WHERE class_id = 'CLASS001'");
+        $html = $this->renderPage('class.php', ['id' => 'CLASS001']);
+
+        $this->assertStringContainsString('PUBLIC.GBC_ROSTER_EXPANDED', $html);
+        $this->assertStringContainsString('BIND1=ABC-123', $html);
+        $this->assertStringContainsString('Class roster in ELM', $html);
+    }
+
+    public function testClassPageHidesElmRosterLinkBeforeClassIsInElm(): void
+    {
+        // No ELM item code yet → no roster exists in ELM → link is hidden.
+        $this->db->exec("UPDATE classes SET item_code = NULL WHERE class_id = 'CLASS001'");
+        $html = $this->renderPage('class.php', ['id' => 'CLASS001']);
+
+        $this->assertStringNotContainsString('GBC_ROSTER_EXPANDED', $html);
+    }
+
     public function testAdminClassPageRendersFacilitatorPicker(): void
     {
         // #108: the people picker renders inside the admin-only assignment forms.

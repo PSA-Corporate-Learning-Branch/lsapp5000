@@ -283,6 +283,18 @@ if (!empty($class['chefs_form_id'])) {
         . '&classCode=' . urlencode($class['item_code'] ?? $classId);
 }
 
+// Class-aware port of the legacy "Expanded Roster Query" footer link
+// (templates/footer.php in lsapp-legacy). Deep-links into ELM's PeopleSoft
+// public query PUBLIC.GBC_ROSTER_EXPANDED, with BIND1 pre-filling this class's
+// ELM item code so the query runs for this class. The facilitator downloads the
+// roster from ELM itself (ELM login gates access). Only meaningful once the
+// class has been processed into ELM and has an item code.
+$rosterElmUrl = null;
+if (!empty($class['item_code'])) {
+    $rosterElmUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM_17/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL=PUBLIC.GBC_ROSTER_EXPANDED'
+        . '&BIND1=' . urlencode($class['item_code']);
+}
+
 // Progress styling based on enrollment
 $progressClass = 'bg-primary';
 $enrollment = ($class['enrolled'] ?? 0) + ($class['reserved_seats'] ?? 0);
@@ -355,6 +367,18 @@ include 'includes/header.php';
                             <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Class&hellip;
                         </a>
                     <?php endif; ?>
+                </div>
+                <?php endif; ?>
+                <?php // Expanded Roster Query — visible to every authenticated user (facilitators
+                      // are usually role_level 0), matching the legacy all-staff canAccess() gate.
+                      // Shown only once the class is in ELM (has an item code). ?>
+                <?php if ($rosterElmUrl !== null) : ?>
+                <div class="d-grid gap-2 mb-3">
+                    <a href="<?= htmlspecialchars($rosterElmUrl) ?>" target="_blank" rel="noopener"
+                       class="btn btn-outline-secondary"
+                       title="Opens the ELM Expanded Roster Query for this class">
+                        <i class="bi bi-people me-1" aria-hidden="true"></i>Class roster in ELM<i class="bi bi-box-arrow-up-right ms-1 small" aria-hidden="true"></i>
+                    </a>
                 </div>
                 <?php endif; ?>
                 <?php if ($statusPanel !== null) : ?>
