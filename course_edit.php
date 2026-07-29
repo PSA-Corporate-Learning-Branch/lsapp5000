@@ -97,8 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $courseId = saveCourse($db, $formData, $courseId ?: null, getAuthenticatedUser());
             $success = true;
 
-            // Send course.updated email notifications (updates only, not new courses)
-            if ($courseId && $isUpdate) {
+            // Send course.updated email notifications (updates only, not new courses),
+            // unless a super chose to save quietly. The isSuperUser() in the flag means a
+            // non-super can't suppress team notifications by hand-POSTing the field.
+            $suppressEmails = isSuperUser() && !empty($_POST['suppress_notifications']);
+            if ($courseId && $isUpdate && !$suppressEmails) {
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
                     $currentUser = getAuthenticatedUser();
@@ -125,6 +128,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ];
                     triggerEmailEvent('course.updated', $context, $teamEmails);
                 }
+            } elseif ($courseId && $isUpdate && $suppressEmails) {
+                // Quiet save (super only): send nothing, but leave an accountability trail.
+                require_once __DIR__ . '/includes/audit_service.php';
+                appAuditEvent('course', (string)$courseId, 'notifications_suppressed', [
+                    'course_name' => $formData['course_name'],
+                    'suppressed_by' => getAuthenticatedUser(),
+                ]);
             }
         } catch (PDOException $e) {
             if ($db->inTransaction()) {
@@ -939,6 +949,17 @@ include 'includes/header.php';
                     <!-- Submit Section -->
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center">
+                            <?php // Quiet-save: supers can update without emailing the course team (#383). ?>
+                            <?php if ($courseId && isSuperUser()) : ?>
+                            <div class="form-check d-inline-flex align-items-center gap-2 mb-3">
+                                <input class="form-check-input mt-0" type="checkbox" value="1" id="suppress_notifications" name="suppress_notifications">
+                                <label class="form-check-label small text-body-secondary" for="suppress_notifications">
+                                    Save quietly &mdash; don&rsquo;t email the course team
+                                    <span class="badge text-bg-danger ms-1">Super</span>
+                                </label>
+                            </div>
+                            <div class="w-100"></div>
+                            <?php endif; ?>
                             <button type="submit" class="btn btn-primary btn-lg me-3">
                                 <?= $courseId ? 'Update Course' : 'Create Course' ?>
                             </button>
