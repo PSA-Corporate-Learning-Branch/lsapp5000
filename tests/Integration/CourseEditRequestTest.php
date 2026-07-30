@@ -297,4 +297,87 @@ class CourseEditRequestTest extends TestCase
         $this->assertMatchesRegularExpression('/<input type="hidden" name="item_code" value="KEEP-ITEM"/', $response['body']);
         $this->assertMatchesRegularExpression('/<input type="hidden" name="elm_course_id" value="KEEP-CID"/', $response['body']);
     }
+
+    // ── #383: super-only "save without emailing the team" ─────────────────
+
+    /** Minimal valid update POST body (Draft avoids activation-config checks). */
+    private function updatePost(array $overrides = []): array
+    {
+        return array_merge([
+            'csrf_token' => 'valid-csrf',
+            'course_name' => 'Quiet Edit Course',
+            'course_short' => 'QEC',
+            'status' => 'Draft',
+        ], $overrides);
+    }
+
+    private function courseUpdatedEmailCount(): int
+    {
+        return (int)$this->db->query(
+            "SELECT COUNT(*) FROM email_log WHERE event_trigger = 'course.updated'"
+        )->fetchColumn();
+    }
+
+    private function suppressionAuditCount(): int
+    {
+        return (int)$this->db->query(
+            "SELECT COUNT(*) FROM audit_log
+             WHERE entity_type = 'course' AND entity_id = 'COURSE001' AND action = 'notifications_suppressed'"
+        )->fetchColumn();
+    }
+
+    /** The checkbox renders for a super editing an existing course. */
+    public function testSuppressCheckboxRendersForSuperOnUpdate(): void
+    {
+        $response = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('name="suppress_notifications"', $response['body']);
+    }
+
+    /** A super ticking the box saves without any course.updated email, and it's audited. */
+    public function testSuperSuppressesCourseUpdateEmails(): void
+    {
+        $before = $this->courseUpdatedEmailCount();
+        $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            $this->updatePost(['suppress_notifications' => '1']),
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertSame($before, $this->courseUpdatedEmailCount(), 'no course.updated emails when a super suppresses');
+        $this->assertGreaterThan(0, $this->suppressionAuditCount(), 'the quiet save leaves an audit trail');
+    }
+
+    /** Without the box, the normal course.updated notification still goes out. */
+    public function testCourseUpdateEmailsSentByDefault(): void
+    {
+        $before = $this->courseUpdatedEmailCount();
+        $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            $this->updatePost(),
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertGreaterThan($before, $this->courseUpdatedEmailCount(), 'default edit still notifies the team');
+        $this->assertSame(0, $this->suppressionAuditCount(), 'no suppression audit when not suppressed');
+    }
+
+    /** A non-super (admin) cannot suppress by POSTing the flag — email still sent, not audited. */
+    public function testNonSuperCannotSuppress(): void
+    {
+        // TEST001 is role_level 0 by default; make them an admin (can edit) but not super.
+        $this->db->exec("UPDATE people SET role_level = 1, Super = '0' WHERE IDIR = 'TEST001'");
+        $before = $this->courseUpdatedEmailCount();
+        $this->requestPage(
+            'course_edit.php',
+            ['id' => 'COURSE001'],
+            $this->updatePost(['suppress_notifications' => '1']),
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertGreaterThan($before, $this->courseUpdatedEmailCount(), 'flag ignored for non-super — email still sent');
+        $this->assertSame(0, $this->suppressionAuditCount(), 'no suppression audit for a non-super');
+    }
 }

@@ -30,22 +30,18 @@ Multiple templates can share an event trigger (e.g., one confirmation to the sub
 
 Call `triggerEmailEvent()` at the appropriate point:
 
-```php
-require_once __DIR__ . '/includes/email_service.php';
+    require_once __DIR__ . '/includes/email_service.php';
 
-triggerEmailEvent('course.change.reopened', [
-    'course_name'     => $courseName,
-    'category'        => $category,
-    'submitter_email' => $userEmail,
-    'view_url'        => absoluteUrl('/course-changes/view.php?id=' . $changeId), // email links must be absolute (#246/#248)
-]);
-```
+    triggerEmailEvent('course.change.reopened', [
+        'course_name'     => $courseName,
+        'category'        => $category,
+        'submitter_email' => $userEmail,
+        'view_url'        => absoluteUrl('/course-changes/view.php?id=' . $changeId), // email links must be absolute (#246/#248)
+    ]);
 
 For dynamic recipients, pass the third argument:
 
-```php
-triggerEmailEvent('scheduling.assignment_declined', $context, [$facilitatorEmail]);
-```
+    triggerEmailEvent('scheduling.assignment_declined', $context, [$facilitatorEmail]);
 
 The context array keys become the `{{placeholder}}` tokens available in the template.
 
@@ -73,3 +69,4 @@ For existing databases, create a migration in `tools/` that inserts the new temp
 - [ ] Placeholder reference panel updated in template editor
 - [ ] Tested with email redirect active
 - [ ] Verified in email log after triggering the event
+- [ ] Testing 5678

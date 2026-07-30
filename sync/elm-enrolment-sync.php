@@ -17,6 +17,7 @@ enforceCliOnly();
  */
 
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/includes/enrolment_sync_service.php';
 
 $csvPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
 
@@ -52,66 +53,19 @@ rewind($f);
 // Pop headers
 fgetcsv($f, 0, ',', '"', '');
 
-$classes = [];
-$currentCode = null;
-$current = null;
-
+// Read every data row, then collapse to one record per offering — capturing
+// ALL descriptive fields and ALL status buckets (the service owns the layout).
+// Nothing is filtered at ingest; that is a downstream (read-side) concern (#375).
+$rawRows = [];
 while ($row = fgetcsv($f, 0, ',', '"', '')) {
-    $code = $row[1] ?? '';
-    if (!$code) {
-        continue;
-    }
-
-    // New class code — save the previous one
-    if ($code !== $currentCode) {
-        if ($current !== null) {
-            $classes[$currentCode] = $current;
-        }
-        $current = [
-            'CourseName'  => $row[0] ?? '',
-            'ItemCode'    => $code,
-            'Status'      => $row[6] ?? '',
-            'Enrolled'    => 0,
-            'Reserved'    => (int)($row[10] ?? 0),
-            'Pending'     => 0,
-            'Waitlisted'  => 0,
-            'Dropped'     => 0,
-            'InProgress'  => 0,
-        ];
-        $currentCode = $code;
-    }
-
-    // Accumulate enrollment numbers by status
-    $enrollmentStatus = $row[9] ?? '';
-    $count = (int)($row[11] ?? 0);
-
-    switch ($enrollmentStatus) {
-        case 'Enrolled':
-            $current['Enrolled'] = $count;
-            break;
-        case 'Pending Approval':
-            $current['Pending'] = $count;
-            break;
-        case 'Waitlisted':
-            $current['Waitlisted'] = $count;
-            break;
-        case 'Dropped':
-            $current['Dropped'] = $count;
-            break;
-        case 'In-Progress':
-            $current['InProgress'] = $count;
-            break;
-    }
-}
-
-// Don't forget the last class
-if ($current !== null) {
-    $classes[$currentCode] = $current;
+    $rawRows[] = $row;
 }
 
 fclose($f);
 
-echo "Parsed " . count($classes) . " classes from ELM export.\n";
+$offerings = elmCollapseEnrolmentRows($rawRows);
+
+echo "Parsed " . count($offerings) . " offerings from ELM export.\n";
 
 // ── Stage 2: Match by ItemCode and update the database ─────────────────
 
@@ -155,8 +109,18 @@ $db->exec('PRAGMA foreign_keys = ON');
 $db->prepare("
     INSERT INTO sync_runs (sync_type, started_at, status, classes_parsed)
     VALUES ('enrolment', datetime('now', 'localtime'), 'running', ?)
-")->execute([count($classes)]);
+")->execute([count($offerings)]);
 $syncRunId = $db->lastInsertId();
+
+// Land the full feed verbatim — every offering, every status bucket (#375).
+// This is the primary new job: the snapshot is the faithful landing zone the
+// old match-and-discard sync never kept. External partner offerings included.
+// The weekly partner-stats saved query reads elm_course_stats_latest.
+$capturedAt = date('Y-m-d H:i:s');
+$db->beginTransaction();
+$snapshotCount = elmPersistSnapshot($db, (int) $syncRunId, $capturedAt, $offerings);
+$db->commit();
+echo "$snapshotCount offering(s) captured to elm_course_stats.\n";
 
 $updateStmt = $db->prepare("
     UPDATE classes
@@ -167,26 +131,26 @@ $updateStmt = $db->prepare("
 $updatedCount = 0;
 $logLines = [];
 
-foreach ($classes as $elmClass) {
+foreach ($offerings as $elmClass) {
     // ELM combines Enrolled + In-Progress (same as legacy)
-    $elmEnrolled = $elmClass['Enrolled'] + $elmClass['InProgress'];
+    $elmEnrolled = $elmClass['enrolled'] + $elmClass['in_progress'];
 
     // Find matching class by item_code
     $stmt = $db->prepare("
         SELECT class_id, course_name, enrolled, reserved_seats, pending_approval, waitlisted, dropped
         FROM classes WHERE item_code = ?
     ");
-    $stmt->execute([$elmClass['ItemCode']]);
+    $stmt->execute([$elmClass['item_code']]);
     $dbClasses = $stmt->fetchAll();
 
     foreach ($dbClasses as $dbClass) {
         // Check if anything actually changed
         if (
             (int)$dbClass['enrolled'] === $elmEnrolled
-            && (int)$dbClass['reserved_seats'] === $elmClass['Reserved']
-            && (int)$dbClass['pending_approval'] === $elmClass['Pending']
-            && (int)$dbClass['waitlisted'] === $elmClass['Waitlisted']
-            && (int)$dbClass['dropped'] === $elmClass['Dropped']
+            && (int)$dbClass['reserved_seats'] === $elmClass['reserved_seats']
+            && (int)$dbClass['pending_approval'] === $elmClass['pending_approval']
+            && (int)$dbClass['waitlisted'] === $elmClass['waitlisted']
+            && (int)$dbClass['dropped'] === $elmClass['dropped']
         ) {
             continue;
         }
@@ -196,30 +160,30 @@ foreach ($classes as $elmClass) {
         if ((int)$dbClass['enrolled'] !== $elmEnrolled) {
             $changes[] = "Enrolled: {$dbClass['enrolled']} → {$elmEnrolled}";
         }
-        if ((int)$dbClass['reserved_seats'] !== $elmClass['Reserved']) {
-            $changes[] = "Reserved: {$dbClass['reserved_seats']} → {$elmClass['Reserved']}";
+        if ((int)$dbClass['reserved_seats'] !== $elmClass['reserved_seats']) {
+            $changes[] = "Reserved: {$dbClass['reserved_seats']} → {$elmClass['reserved_seats']}";
         }
-        if ((int)$dbClass['pending_approval'] !== $elmClass['Pending']) {
-            $changes[] = "Pending: {$dbClass['pending_approval']} → {$elmClass['Pending']}";
+        if ((int)$dbClass['pending_approval'] !== $elmClass['pending_approval']) {
+            $changes[] = "Pending: {$dbClass['pending_approval']} → {$elmClass['pending_approval']}";
         }
-        if ((int)$dbClass['waitlisted'] !== $elmClass['Waitlisted']) {
-            $changes[] = "Waitlist: {$dbClass['waitlisted']} → {$elmClass['Waitlisted']}";
+        if ((int)$dbClass['waitlisted'] !== $elmClass['waitlisted']) {
+            $changes[] = "Waitlist: {$dbClass['waitlisted']} → {$elmClass['waitlisted']}";
         }
-        if ((int)$dbClass['dropped'] !== $elmClass['Dropped']) {
-            $changes[] = "Dropped: {$dbClass['dropped']} → {$elmClass['Dropped']}";
+        if ((int)$dbClass['dropped'] !== $elmClass['dropped']) {
+            $changes[] = "Dropped: {$dbClass['dropped']} → {$elmClass['dropped']}";
         }
 
         $updateStmt->execute([
             $elmEnrolled,
-            $elmClass['Reserved'],
-            $elmClass['Pending'],
-            $elmClass['Waitlisted'],
-            $elmClass['Dropped'],
+            $elmClass['reserved_seats'],
+            $elmClass['pending_approval'],
+            $elmClass['waitlisted'],
+            $elmClass['dropped'],
             $dbClass['class_id'],
         ]);
 
         $updatedCount++;
-        $logLines[] = "Updated {$dbClass['course_name']} ({$elmClass['ItemCode']}): " . implode(', ', $changes);
+        $logLines[] = "Updated {$dbClass['course_name']} ({$elmClass['item_code']}): " . implode(', ', $changes);
     }
 }
 
@@ -233,7 +197,7 @@ if (!is_dir($logDir)) {
 $logFile = $logDir . 'enrolment_sync_' . date('Y-m-d_His') . '.txt';
 $logContent = "ELM Enrolment Sync — " . date('Y-m-d H:i:s') . "\n";
 $logContent .= str_repeat('=', 60) . "\n";
-$logContent .= "Classes in ELM export: " . count($classes) . "\n";
+$logContent .= "Offerings in ELM export: " . count($offerings) . " (captured to elm_course_stats)\n";
 $logContent .= "Classes updated: $updatedCount\n";
 $logContent .= str_repeat('-', 60) . "\n\n";
 
@@ -261,11 +225,10 @@ echo "Log written to $logFile\n";
 // Heartbeat to the Telemetry Monitoring function group (#318): fires on
 // EVERY run — its absence is the signal the enrolment sync stopped running.
 // Never fails the sync.
-require_once __DIR__ . '/includes/enrolment_sync_service.php';
 $exportMtime = @filemtime($csvPath);
 $heartbeat = notifyEnrolmentSyncRun(
     $db,
-    count($classes),
+    count($offerings),
     $updatedCount,
     $exportMtime !== false ? date('Y-m-d H:i:s', $exportMtime) : null,
     date('Y-m-d H:i:s')

@@ -2017,6 +2017,30 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     </div>
                     <?php endif; ?>
 
+                    <!-- Pre-work / Post-work: material links (courses.pre_work/post_work),
+                         stored as URLs. Only real links render — imported junk is skipped. -->
+                    <?php
+                    $preWorkUrl  = isSafeExternalUrl(trim((string)($course['pre_work']  ?? ''))) ? trim((string)$course['pre_work'])  : '';
+                    $postWorkUrl = isSafeExternalUrl(trim((string)($course['post_work'] ?? ''))) ? trim((string)$course['post_work']) : '';
+                    ?>
+                    <?php if ($preWorkUrl || $postWorkUrl) : ?>
+                    <div class="card mb-3">
+                        <div class="card-header"><h2 class="h6 mb-0">Pre-work</h2></div>
+                        <div class="card-body d-flex flex-wrap gap-2">
+                            <?php if ($preWorkUrl) : ?>
+                            <a href="<?= htmlspecialchars($preWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+                                <i class="bi bi-journal-arrow-up me-1" aria-hidden="true"></i>Pre-work
+                            </a>
+                            <?php endif; ?>
+                            <?php if ($postWorkUrl) : ?>
+                            <a href="<?= htmlspecialchars($postWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+                                <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Post-work
+                            </a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
                     <!-- Keywords -->
                     <?php if ($course['keywords']) : ?>
                     <div class="card mb-3">
