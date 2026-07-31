@@ -10,26 +10,41 @@ require_once __DIR__ . '/auth.php';
 $base = APP_BASE_PATH;
 
 /**
- * Create person popover
+ * Create person popover contact card.
  * 
- * @param string $id    value from the activating element's popovertarget attribute
- * @param string $name  person's full name, having been passed through displayName if required fields are available
- * @param string $title *optional* person's title if available
- * @param string $email *optional* person's email if available
- * @param string $idir  *optional* the person's idir if they exist in the people table so we can link to their profile
+ * The card will include links to email and teams message, and if they exist in the people table, a link to their profile.
+ * Teams message will only be shown for @gov emails.
+ * 
+ * @param string $id            value from the activating element's popovertarget attribute
+ * @param string $name          person's full name, having been passed through displayName if required fields are available
+ * @param string $title         *optional* person's title if available
+ * @param string $email         *optional* person's email if available
+ * @param string $idir          *optional* the person's idir if they exist in the people table so we can link to their profile
+ * @param string $profileImage  *optional* person's profile image from people table
+ * 
+ * @return string $html         creates the popover html for the contact card and ties to the profile's interestfor & popovertarget attributes
  */
-function createPersonPopover($id, $name, $title = '', $email = '', $idir = '') {
-    
+function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $profileImage = '') {
+    global $base;
     $popName = htmlspecialchars($name);
     $popTitle = htmlspecialchars($title);
     $popEmail = htmlspecialchars($email);
+    $popMessage = $email && str_contains($email, '@gov.bc.ca') ? htmlspecialchars($email) : '';
     $popIdir = urlencode($idir);
-    $profilePlaceholder = profilePlaceholder($popName, 50);
+    if ($profileImage) {
+        $popImage = <<<HTML
+            <img src="$base/profile-image.php?id=$idir" 
+            alt="" class="rounded-circle" width="50" height="50" style="object-fit: cover;">
+        HTML;
+    }
+    else {
+        $popImage = profilePlaceholder($popName, 50);
+    }
 
     $html = <<<HTML
     <div popover id="pop-$id" class="doc-help-pop" style="min-width: 250px;">
         <div class="d-flex flex-column">
-            <span class="mx-auto">$profilePlaceholder</span>
+            <span class="mx-auto">$popImage</span>
             <div class="fw-semibold d-block text-truncate mx-auto">$popName</div>
             <div class="text-dark-emphasis text-truncate mx-auto">$popTitle</div>
             <div class="list-group mt-2">
@@ -46,8 +61,13 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '') {
         $html .= <<<HTML
             <a class="list-group-item list-group-item-action text-primary-emphasis" 
             href="mailto:$popEmail"><i class="bi bi-envelope pe-2"></i>Email</a>
+        HTML;
+    }
+
+    if ($popMessage) {
+        $html .= <<<HTML
             <a class="list-group-item list-group-item-action text-primary-emphasis" 
-            href="https://teams.microsoft.com/l/chat/0/0?users=$popEmail"
+            href="https://teams.microsoft.com/l/chat/0/0?users=$popMessage"
             target="_blank" rel="noopener"><i class="bi bi-chat-left pe-2"></i>Teams Message</a>
         HTML;
     }
@@ -58,7 +78,22 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '') {
 
 }
 
-function createPersonProfile($personId, $personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '') {
+/**
+ * Create person profile card with a popover contact card if email or idir provided
+ * 
+ * Note: idir should only be provided from the people table as it's used to link to their profile
+ * 
+ * @param string $personId          a unique person identifier
+ * @param string $personName        person's full name, having been passed through displayName if required fields are available 
+ * @param string $personTitle       *optional* person's title if available
+ * @param string $personEmail       *optional* person's email if available
+ * @param string $personIdir        *optional* the person's idir if they exist in the people table so we can link to their profile
+ * @param string $personProfileImage *optional* person's profile image from people table
+ * 
+ * @return string $html             creates the person profile html, with contact popover if fields included
+ */
+function createPersonProfile($personId, $personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additional = '') {
+    global $base;
     $id = $personId;
     $name = htmlspecialchars($personName);
     $title = htmlspecialchars($personTitle);
@@ -73,12 +108,14 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     // Opening tag
     if ($email || $idir) {
         $html .= <<<HTML
-            <button class="$contactClass list-group-item-action align-middle" 
+            <button class="$contactClass list-group-item-action" 
             type="button" interestfor="pop-$id" popovertarget="pop-$id">
         HTML;
     }
     else {
-        $html .= '<span class="$contactClass">';
+        $html .= <<<HTML
+            <span class="$contactClass">
+        HTML;
     }
 
     // Profile image
@@ -94,10 +131,17 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     }
     $html .= '</span>';
 
+    if ($email || $idir) {
+        $infoIcon = '<span class="text-secondary" style="font-size: smaller;"><i class="bi bi-info-circle"></i></span>';
+    }
+    else {
+        $infoIcon = '';
+    }
+
     // Name and title
     $html .= <<<HTML
         <div class="flex-grow-1" style="min-width: 0;">
-            <div class="fw-semibold small d-block text-truncate">$name</div>
+            <div class="fw-semibold small d-block text-truncate">$name $infoIcon</div>
     HTML;
     if ($title) {
         $html .= <<<HTML
@@ -106,11 +150,10 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     }
     $html .= '</div>';
 
-    // Info icon
-    if ($email || $idir) {
+    if ($additional) {
         $html .= <<<HTML
             <div class="ms-auto me-2">
-                <i class="bi bi-info-circle"></i>
+                $additional
             </div>
         HTML;
     }
@@ -118,7 +161,7 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     // Closing tag
     if ($email || $idir) {
         $html .= '</button>';
-        $html .= createPersonPopover($id, $personName, $personTitle, $personEmail, $personIdir);
+        $html .= createPersonPopover($id, $personName, $personTitle, $personEmail, $personIdir, $personProfileImage);
     }
     else {
         $html .= '</span>';
