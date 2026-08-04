@@ -31,11 +31,11 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
     $popName = htmlspecialchars($name);
     $popTitle = htmlspecialchars($title);
     $popEmail = htmlspecialchars($email);
-    $popMessage = $email && str_contains($email, '@gov.bc.ca') ? htmlspecialchars($email) : '';
+    $popMessage = $email && str_ends_with($email, '@gov.bc.ca') ? htmlspecialchars($email) : '';
     $popIdir = urlencode($idir);
     if ($profileImage) {
         $popImage = <<<HTML
-            <img src="$base/profile-image.php?id=$idir" 
+            <img src="$base/profile-image.php?id=$popIdir" 
             alt="" class="rounded-circle" width="50" height="50" style="object-fit: cover;">
         HTML;
     } else {
