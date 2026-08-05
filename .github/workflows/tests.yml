@@ -46,7 +46,13 @@ jobs:
       with:
         php-version: '8.4'
         extensions: pdo, pdo_sqlite, sqlite3
-        coverage: xdebug
+        # PCOV, not Xdebug: coverage instrumentation dominates this job (389s of
+        # a 414s run measured on #388), and Xdebug is the slowest driver by a
+        # wide margin. PCOV only does *line* coverage — which is all we consume
+        # (no <coverage> branch/path config in phpunit.xml, and Clover/Codecov
+        # here is line-based). Switch back to xdebug if branch coverage is ever
+        # wanted, and expect the job to roughly triple.
+        coverage: pcov
 
     - name: Check PHP Version
       run: php -v
@@ -63,7 +69,10 @@ jobs:
         touch tests/test_database.db
 
     - name: Run tests with coverage
-      run: vendor/bin/phpunit --testdox --coverage-text --coverage-clover coverage.xml
+      # --coverage-text dropped: nobody reads a 700-line coverage table in a log,
+      # and it costs report-building time on every run. Codecov consumes the
+      # Clover file, which is the artifact that actually gets used.
+      run: vendor/bin/phpunit --testdox --coverage-clover coverage.xml -d memory_limit=1G
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v4
