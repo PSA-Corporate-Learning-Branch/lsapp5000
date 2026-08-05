@@ -85,7 +85,6 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  *
  * Note: idir should only be provided from the people table as it's used to link to their profile
  *
- * @param string $personId          a unique person identifier
  * @param string $personName        person's full name, having been passed through displayName if required fields are available
  * @param string $personTitle       *optional* person's title if available
  * @param string $personEmail       *optional* person's email if available
@@ -95,18 +94,17 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  *
  * @return string $html             creates the person profile html, with contact popover if fields included
  */
-function createPersonProfile($personId, $personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additional = '')
-{
-    global $base, $profileCounter;
-    $id = $personId . '-' . $profileCounter;
-    $profileCounter++;
+function createPersonProfile($personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additional = '')
+{   
+    global $base; 
+    static $profileCounter = 0;
+    $id = $profileCounter++;
     $name = htmlspecialchars($personName);
     $title = htmlspecialchars($personTitle);
-    $email = htmlspecialchars($personEmail);
+    $email = filter_var($personEmail, FILTER_VALIDATE_EMAIL) ? trim((string)$personEmail) : '';
     $idir = urlencode($personIdir);
     $image = $personProfileImage;
 
-    $contactClass = 'list-group-item d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1 align-items-center gap-2';
 
     $html = <<<HTML
         <div class="list-group-item list-group-item-action d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1">
@@ -157,7 +155,7 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     // Closing tag
     if ($email || $idir) {
         $html .= '</button>';
-        $html .= createPersonPopover($id, $personName, $personTitle, $personEmail, $personIdir, $personProfileImage);
+        $html .= createPersonPopover($id, $personName, $personTitle, $email, $personIdir, $personProfileImage);
     } else {
         $html .= '</span>';
     }

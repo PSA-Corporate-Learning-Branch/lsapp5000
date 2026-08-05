@@ -164,7 +164,6 @@ include 'includes/header.php';
                             ?>
 
                             <?= createPersonProfile(
-                                $contact['id'],
                                 $contactName,
                                 $contactTitle,
                                 $contactEmail,
