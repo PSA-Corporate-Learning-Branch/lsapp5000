@@ -42,16 +42,28 @@ php tools/dev_scheduler.php
 DEV_USER="IDIR\otheruser" php -S localhost:8383 dev_router.php
 ```
 
-### Pre-Push CI (Local-First)
+### CI (Tiered)
 
-This project runs **all CI checks locally** before push, via `composer ci` (lint + PHPStan + security + PHPUnit). The `.githooks/pre-push` hook runs this automatically.
+Checks are tiered by speed — each tier is fast enough not to be worth skipping, and slow work runs where nobody waits on it.
+
+| Tier | When | What | Budget |
+|------|------|------|--------|
+| 1 | `git commit` | PSR-12 on staged files | ~1s |
+| 2 | `git push` | `composer ci:fast` (lint + PHPStan + security + audit triggers + **Unit** suite) | ~2 min |
+| 3 | PR into `main`, and push to `main` | `composer ci` (adds the **Integration** suite) | ~7 min, Actions |
+| 4 | Daily 12:00 UTC | axe-core + keyboard + Pa11y a11y audit; opens an issue on failure | ~7 min, Actions |
 
 ```bash
 git config core.hooksPath .githooks   # one-time per clone (setup.sh does this for new clones)
-composer ci                           # the whole bundle (~6–8 min cold)
+composer ci:fast                      # the pre-push gate (~2 min cold)
+composer ci                           # everything (~3.5 min cold)
 ```
 
-GitHub Actions runs the same checks only on **pushes to `main`** as a backstop — not on PRs. Never push without `composer ci` passing first. See [docs/development/ci-cd.md](docs/development/ci-cd.md) for the full model and rationale.
+**Governing rule:** a check that outgrows its tier's budget moves up a tier — don't make the tier slower. A gate long enough to be worth bypassing has stopped protecting anything.
+
+**Tests default to in-memory SQLite.** A test that opens the DB by path (subprocess page rendering, CLI tools, a second PDO handle) must set `protected bool $usesFileDatabase = true;` — `dbPath()` throws with instructions otherwise. This is the difference between a ~4 min suite and an ~86 min one on WSL2 (#387).
+
+See [docs/development/ci-cd.md](docs/development/ci-cd.md) for the full model and rationale.
 
 ## Architecture
 

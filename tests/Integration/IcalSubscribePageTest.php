@@ -15,6 +15,9 @@ use App\Tests\TestCase;
  */
 class IcalSubscribePageTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $publishDir;
 
     protected function setUp(): void

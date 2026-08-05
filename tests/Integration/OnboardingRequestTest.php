@@ -6,6 +6,9 @@ use App\Tests\TestCase;
 
 class OnboardingRequestTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     public function testInvalidCsrfBlocksOnboardingPostBeforeRequestCreation(): void
     {
         $response = $this->requestPage(

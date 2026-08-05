@@ -1,18 +1,28 @@
 name: Security
 
-# Local-first CI: backstop for `composer security`. Weekly cron catches
-# newly-disclosed CVEs against pinned dependencies even when no code changes.
-# Developers run `composer ci` locally before pushing.
+# Tier 3 of the CI ladder: security scan, gating every PR into main, plus a
+# weekly cron for CVEs disclosed against unchanged dependencies.
 on:
-  # Push-trigger temporarily disabled to conserve Actions minutes.
-  # Re-enable by uncommenting when the billing cycle resets.
-  # The weekly cron and manual dispatch remain active.
-  # push:
-  #   branches: [ main ]
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'scripts/security-scan.php'
+      - '.github/workflows/security.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'scripts/security-scan.php'
+      - '.github/workflows/security.yml'
   schedule:
-    # Run weekly on Monday at 9am UTC
+    # Weekly on Monday 9am UTC — catches newly-disclosed CVEs against
+    # pinned dependencies even when no code has changed.
     - cron: '0 9 * * 1'
-  # Allow manual trigger
   workflow_dispatch:
 
 concurrency:

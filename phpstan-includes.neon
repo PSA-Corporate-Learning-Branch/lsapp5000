@@ -23,8 +23,6 @@ parameters:
         # Third-party markdown library — not our code to maintain.
         - includes/Parsedown.php
     reportUnmatchedIgnoredErrors: false
-    parallel:
-        maximumNumberOfProcesses: 1
 
     ignoreErrors:
         # $db is the global PDO handle defined in db_connection.php, pulled in via include.

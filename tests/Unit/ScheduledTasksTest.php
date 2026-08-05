@@ -7,6 +7,9 @@ use DateTimeImmutable;
 
 class ScheduledTasksTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     protected function setUp(): void
     {
         parent::setUp();

@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 #
-# Local-first CI guard.
+# Tier 2 of the CI ladder: the pre-push gate. Should be ~2 min.
 #
-# Runs the same checks GitHub Actions used to run on every PR. Because we
-# only run CI on main pushes now, this hook is what keeps main green —
-# if a check fails here, the push is aborted before it leaves your laptop.
+# Runs `composer ci:fast` — everything in the full bundle except the
+# Integration suite (page rendering, subprocesses, file-backed fixtures),
+# which the PR workflow covers. The budget is deliberate: a gate long enough
+# to be worth bypassing is a gate that stops protecting anything.
+#
+# Full suite:  composer ci          (also runs on every PR)
+# A11y:        composer a11y        (also runs daily on Actions)
+#
+# See docs/development/ci-cd.md for the whole ladder.
 #
 # Install once per clone:   git config core.hooksPath .githooks
 # Bypass (rare, you sure?): git push --no-verify
@@ -26,16 +32,17 @@ if [ "$all_deletes" = "1" ]; then
     exit 0
 fi
 
-echo "→ Local-first CI: running composer ci before push…"
-echo "  (lint + phpstan + security + tests; ~6–8 min on a cold cache)"
+echo "→ Pre-push checks: composer ci:fast…"
+echo "  (lint + phpstan + security + unit tests; ~2 min)"
+echo "  Integration tests and axe run on the PR — see docs/development/ci-cd.md"
 echo ""
 
-if ! composer ci; then
+if ! composer ci:fast; then
     echo ""
-    echo "✗ composer ci FAILED — push aborted."
+    echo "✗ composer ci:fast FAILED — push aborted."
     echo "  Fix the failures above, or pass --no-verify to bypass (last resort)."
     exit 1
 fi
 
 echo ""
-echo "✓ composer ci passed. Pushing."
+echo "✓ Pre-push checks passed. Pushing."

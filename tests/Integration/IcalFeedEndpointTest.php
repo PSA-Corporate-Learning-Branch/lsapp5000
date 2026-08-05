@@ -14,6 +14,9 @@ use App\Tests\TestCase;
  */
 class IcalFeedEndpointTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $token;
     private int $tokenId;
     private string $publishDir;

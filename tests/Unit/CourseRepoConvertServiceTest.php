@@ -13,6 +13,9 @@ use PDO;
  */
 class CourseRepoConvertServiceTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $scanRoot;
     private string $workspace;
 

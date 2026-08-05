@@ -17,6 +17,9 @@ use App\Tests\TestCase;
  */
 class EditButtonPlacementTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private const SUPER = ['REMOTE_USER' => 'IDIR\\TEST002'];
 
     protected function setUp(): void

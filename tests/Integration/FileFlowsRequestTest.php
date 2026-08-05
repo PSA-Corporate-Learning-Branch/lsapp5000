@@ -7,6 +7,9 @@ use PDO;
 
 class FileFlowsRequestTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private array $cleanupPaths = [];
 
     protected function setUp(): void
