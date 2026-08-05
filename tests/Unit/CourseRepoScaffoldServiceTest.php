@@ -506,7 +506,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
         $puts = [];
         $GLOBALS['__github_http_hook'] = $this->happyHook('https://github.com/org/test-course', $puts);
 
-        $spy = new class ('sqlite:' . $this->dbPath) extends \PDO {
+        $spy = new class ('sqlite:' . $this->dbPath()) extends \PDO {
             /** @var string[] */
             public array $prepared = [];
             public function prepare(string $query, array $options = []): \PDOStatement|false
@@ -565,7 +565,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
 
         // A second connection writes mid-flight (during the create POST) to advance
         // the WAL past any snapshot the orchestrator connection is holding.
-        $other = new \PDO('sqlite:' . $this->dbPath);
+        $other = new \PDO('sqlite:' . $this->dbPath());
         $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $other->exec('PRAGMA busy_timeout = 3000');
 
@@ -588,7 +588,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
         };
 
         // Injected finalize connection that records the SQL it prepares.
-        $spy = new class ('sqlite:' . $this->dbPath) extends \PDO {
+        $spy = new class ('sqlite:' . $this->dbPath()) extends \PDO {
             /** @var string[] */
             public array $prepared = [];
             public function prepare(string $query, array $options = []): \PDOStatement|false
@@ -636,7 +636,7 @@ class CourseRepoScaffoldServiceTest extends TestCase
 
         // A second connection to the same file that writes mid-flight (during the
         // create call) to advance the WAL and expose any pinned read snapshot.
-        $other = new \PDO('sqlite:' . $this->dbPath);
+        $other = new \PDO('sqlite:' . $this->dbPath());
         $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $other->exec('PRAGMA busy_timeout = 3000');
 

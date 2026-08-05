@@ -297,7 +297,7 @@ class SavedQueriesTest extends TestCase
     {
         $this->loadFixture('basic_data.sql');
 
-        $roDb = new \PDO('sqlite:' . $this->dbPath);
+        $roDb = new \PDO('sqlite:' . $this->dbPath());
         $roDb->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $roDb->exec('PRAGMA query_only = ON');
 

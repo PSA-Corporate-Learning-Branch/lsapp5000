@@ -275,7 +275,7 @@ class EnrolmentSyncTest extends TestCase
             dirname(__DIR__, 2) . '/sync/elm-enrolment-sync.php',
         ];
         $environment = array_merge($_ENV, [
-            'DATABASE_PATH' => $this->dbPath,
+            'DATABASE_PATH' => $this->dbPath(),
             'STORAGE_DIR' => $this->storageDir,
             'LSAPP_A11Y_TEST_MODE' => '1',
         ]);
