@@ -12,9 +12,17 @@ name: axe-core Accessibility Audit
 # `composer a11y` runs the same audit locally as a last resort.
 on:
   schedule:
-    # Daily at 12:00 UTC — 04:00 PST / 05:00 PDT in America/Vancouver, so the
-    # result is waiting before the working day starts either side of DST.
-    - cron: '0 12 * * *'
+    # Daily at 16:05 UTC = 09:05 in America/Vancouver, inside working hours so
+    # a failure gets noticed the same day rather than ageing overnight.
+    #
+    # BC is on permanent UTC-7 (no DST), so this does not drift seasonally —
+    # tzdata 2026c labels the post-2026 offset "MST", which is just how it
+    # spells a fixed -7. GitHub cron is always UTC regardless.
+    #
+    # Offset off the hour on purpose: scheduled runs queue with everyone
+    # else's and the top of the hour is the worst of it. This does not make
+    # the run punctual (5-15 min drift is normal) but it competes less.
+    - cron: '5 16 * * *'
   # Also on main pushes that touch user-facing code, so a regression is
   # attributable to the change that caused it rather than found a day later.
   push:
