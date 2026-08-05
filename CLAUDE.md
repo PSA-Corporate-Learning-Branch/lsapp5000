@@ -94,7 +94,7 @@ Standalone directories with own auth/header/footer:
 - `content-inventory/`: Production /Learning folder inventory and soft-delete pipeline (separate SQLite: `content_inventory.db`)
 - `queries/`: Saved SQL query editor/runner with CSV export (superadmin, read-only PDO connection)
 - `links/`: Footer link manager — hierarchical categories with CRUD admin
-- `documentation/`: Documentation hub — GitHub docs mirror with FTS search, Parsedown rendering, image proxy. Admins (`role_level >= 1`) can edit pages in-app via EasyMDE when `documentation_write_mode = direct-to-main`; saves commit straight to `main` with `[skip ci]` and an audit row. See [Documentation Hub guide](docs/guides/documentation-hub.md).
+- `documentation/`: Documentation hub — GitHub docs mirror with FTS search, Parsedown rendering, image proxy. Admins (`role_level >= 1`) can edit pages in-app via EasyMDE or import `.docx` files through a private Pandoc preview when `documentation_write_mode = direct-to-main`; saves commit straight to `main` with `[skip ci]` and an audit row. See [Documentation Hub guide](docs/guides/documentation-hub.md).
 - `openaccess/`: Public course pages gated by shared access codes
 - `partners/`: Partner approval workflow with email notifications
 - `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md). **Hidden behind a feature flag**: the whole sub-app, its navbar link, and the course-page Scheduling tab are gated by `scheduling_enabled` (`app_settings`, default off) via `includes/scheduling_gate.php`; super users can preview while it is off. Toggle at `/settings/scheduling.php` (super only).
@@ -137,6 +137,9 @@ Standalone directories with own auth/header/footer:
 - `person_service.php`: Admin people operations — `renamePersonIdir()` (super-only IDIR rename, cascades to denormalized references in `courses`, `classes`, `partner_contacts`).
 - `XlsxWriter.php` / `XlsxSheet.php`: Zero-dependency XLSX export
 - `content_inventory_db.php`: Content inventory database connection
+- `content_index_service.php`: Content index engine — text content + FTS5 + link extraction (byte offsets) for the content inventory; worklist-derived, budgeted, resumable (#307)
+- `link_search_service.php`: Unified link search (#307 Phase 4) — merges `file_links` (content DB, resolution-based) + `repo_links` (main DB, normalized-spelling match) over two PDO handles; powers the URL-lookup view in `content-inventory/links.php`
+- `repo_index_service.php`: GitHub repo index — enumerates the org into `github_repos` (metadata only) and indexes text content + links (`repo_files`/`repo_files_fts`/`repo_links`, main DB) from one zipball per repo; **content indexing is scoped** to course-attached repos (`courses.repository_url`) plus repos tagged with the `lsapp-index` GitHub topic; reuses the content-index extraction layer so byte offsets and `normalized_target` match the filesystem plane (#307 Phase 3)
 - `secondary_db.php`: Secondary database factory — `getSecondaryDb($name)` for newsletter/content-inventory/surveys databases
 - `session_handler.php`: Session initialization and configuration
 - `sqlite_backup.php`: Database backup utilities
@@ -163,11 +166,12 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Footer links**: `link_categories` (hierarchical with `parent_id`), `links`
 - **Access/settings/API**: `access_requests`, `app_settings` (encrypted), `api_tokens`, `api_rate_limits`, `calendar_tokens` (per-user revocable iCal feed tokens, sha256-hashed, with `scope`/`revoked_at`/`expires_at`)
 - **Sync/audit**: `sync_runs`, `course_changes`, `audit_log` (auto-populated by triggers)
-- **Email**: `email_templates` (38 seeded, `{{placeholder}}` tokens, `allow_daily_digest` flag per template), `email_log` (adds `deferred` status for staged digest items), `email_queue`, `notification_digest_items` (per-person-per-day staging for opt-in daily digests). `people.email_notification_mode` (`instant` | `daily_digest`) selects routing.
+- **Email**: `email_templates` (45 seeded, `{{placeholder}}` tokens, `allow_daily_digest` flag per template), `email_log` (adds `deferred` status for staged digest items), `email_queue`, `notification_digest_items` (per-person-per-day staging for opt-in daily digests). `people.email_notification_mode` (`instant` | `daily_digest`) selects routing.
 - **Page feedback**: `page_feedback_threads` (pinned notes on documentation pages with GitHub Issues sync), `page_feedback_comments` (thread replies, local or from GitHub), `page_feedback_comment_mentions` (@-mention tracking with notification status), `page_feedback_attachments` (file uploads on threads/comments), `page_feedback_relationships` (parent/blocks links between threads), `page_feedback_sync_runs`
 - **Scheduling**: `scheduling_terms` (lifecycle: draft→open→finalized→submitted), `scheduling_classes` (tentative sessions with `series_id` for recurrence), `scheduling_assignments` (facilitator/tech/onboard confirm/decline with `tech_type`, `tech_hours`), `course_scheduling_config` (course-level scheduling preferences: frequency, tech support rules, webinar platform, facilitator signup process), `scheduling_frequencies` (pattern lookup: weekly/biweekly/monthly), `course_scheduling_notes`
 - **Leave calendar**: `leave_types` (canonical leave definitions, 7 seeded), `leave_entries` (date-range records with half-day portions, `source` = manual|import), `holiday_calendar` (stat holidays, 3 years seeded). `people.flex_schedule` stores per-person EDO pattern (e.g., `fri-odd`).
 - **Learner tracking**: `learners` (BCPS employees taking courses, keyed by BC Gov GUID), `enrollments`, `completions`, `cohorts` (completion_mode: content/attendance/hybrid), `cohort_sessions`, `cohort_enrollments`, `session_attendance`, `cohort_completions`, `scorm_data` (SCORM 1.2 runtime), `facilitators`, `sessions`
+- **GitHub repo index** (#307): `github_repos` (org inventory + `pushed_at`-equality reindex cursor), `repo_files` + `repo_files_fts` (indexed text content), `repo_links` (per-occurrence links with byte offsets, `normalized_target` shared with `file_links`), `repo_index_runs`. Machine-written cache, no audit triggers
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `documentation_write_limits`, `scheduled_tasks`, `course_repo_conversion_jobs` (async legacy-folder→GitHub-repo conversion queue)
 
 ### Directory Structure
@@ -211,7 +215,7 @@ Reconciles people records against the PSA demographic API (`Datamart_ELM_peoples
 
 **Entry points**: CLI tool (`tools/people-audit.php`, batch with rate limiting), batch button on `people.php` (super), single refresh on `person.php` (all users).
 
-**Syncs**: Name, Email, Title, Phone, `level3_branch`, team assignment. Contractors (`contractor_org` set) are skipped.
+**Syncs**: Name, Email, Title, `level3_branch`, team assignment. (Phone is **not** synced — no audit `UPDATE` writes it.) Contractors (`contractor_org` set) are skipped.
 
 **EMPL_STATUS**: `A` = active (clear flag), `P` = on hold (no flag), other = flagged as `empl_status_<value>`. Not found = `audit_flag = 'not_found'`. Logic in `resolveEmplStatus()` in `includes/demographic_client.php`.
 
@@ -234,7 +238,7 @@ People assigned to teams via `people.Role` → `teams.id`. The `teams.level3_bra
 
 Templated emails sent via CHES (Common Hosted Email Service). Key functions: `triggerEmailEvent()` for inline sends, `queueEmail()` for async delivery with retry.
 
-- **Templates**: 38 seeded in `schema.sql`, editable via `/settings/email-notifications.php?tab=templates`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `course.repo.converted`, `course.repo.conversion_failed`, `course.repo.scaffolded`, `course.repo.scaffold_failed`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
+- **Templates**: 45 seeded in `schema.sql`, editable via `/settings/email-notifications.php?tab=templates`. Events: `partner.requested`, `partner.approved`, `partner.course_submitted`, `partner.course_approved`, `partner.contact_requested`, `partner.contact_approved`, `account.*`, `course.requested.*`, `course.change.*`, `course.repo.converted`, `course.repo.conversion_failed`, `course.repo.scaffolded`, `course.repo.scaffold_failed`, `scheduling.*`, `leave.weekly_digest`, `notifications.daily_digest`
 - **Queue**: `tools/process_email_queue.php` processes pending emails, retries up to 3 times, respects CHES rate limits (30/min)
 - **Daily digest**: Opted-in recipients (`people.email_notification_mode = 'daily_digest'`) receive one bundled email per day. `triggerEmailEvent()` stages eligible items into `notification_digest_items` instead of `email_queue`; `tools/process_daily_notification_digests.php` (registered in the scheduler, runs every minute) bundles each person's pending items into one `email_queue` row when the clock matches `app_settings.digest_send_time` (default `16:30`). Template opt-in via `email_templates.allow_daily_digest`.
 - **Config**: One settings hub at `/settings/email-notifications.php` (super only) with tabs for CHES credentials, test redirect, daily digest, templates, and the email log.
@@ -255,13 +259,15 @@ Separate SQLite database (`newsletters.db`). Key features:
 
 ## Content Inventory
 
-Sub-app (`content-inventory/`) for managing the production `/Learning` folder (48GB, 260k+ files). Own SQLite database (`content_inventory.db`).
+Sub-app (`content-inventory/`) for managing the production content folders — `/Learning` (Intranet) and the NonSSO public folder, ~318k files / ~75GB across both. Own SQLite database (`content_inventory.db`).
 
+- **Multi-source**: `files`, `scan_runs`, and the summary tables carry a `source` column (`learning` | `public`); roots/base URLs live in the `CONTENT_INVENTORY_SOURCES` registry in `config.php` (override in `config.local.php`)
 - **Dashboard**: Summary cards, folder/extension breakdowns, modification/access year tables
 - **File browser**: Filterable, paginated, with breadcrumb drill-down
 - **Soft-delete pipeline**: Flag → Review → Trash (`_trash/YYYY-MM-DD/`) → Purge (30 days)
-- **CLI tools**: `content-folder-scan.php` (nightly scanner), `content-inventory-trash.php`, `content-inventory-purge.php`
-- **Config**: `CONTENT_INVENTORY_SCAN_ROOT`, `CONTENT_INVENTORY_BASE_URL`, `CONTENT_INVENTORY_TRASH_ROOT` in `config.php`
+- **Content index** (#307): `includes/content_index_service.php` + `tools/content-index.php` store text-file content (external-content FTS5, `courses_fts`-form triggers) and outbound links with byte offsets (`file_contents`, `file_contents_fts`, `file_links`, `content_change_log`, `content_index_runs`). JS is links-only by default. No `files`/scanner changes — the worklist is derived (LEFT JOIN + `modified_at` equality vs `mtime_at_index`); indexing is gated on a completed scan run per source. Scheduled task `content_index` (every 10 min, Windows)
+- **Content search + link reports** (#307 Phase 2, super-only): `content-inventory/search.php` (ranked FTS with snippets + case-sensitive exact mode) and `content-inventory/links.php` (broken links grouped by target with drill-down, external domains, "who links to this URL?" lookup via resolution so every spelling is found). Query layer lives in `content_index_service.php` (`contentIndexSearch`, `contentIndexStats`, `contentIndexBrokenLink*`, `contentIndexExternalDomains`, `contentIndexUrlLookup`); dashboard shows a Content Index card
+- **CLI tools**: `content-folder-scan.php` (resumable scanner, every 5 min), `content-index.php` (content/link indexer, every 10 min), `content-inventory-trash.php`, `content-inventory-purge.php`
 
 ## Guidance for writing code
 

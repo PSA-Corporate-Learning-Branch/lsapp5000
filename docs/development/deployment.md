@@ -289,8 +289,8 @@ echo "<?php define('STORAGE_DIR', '/var/www/data/lsapp/');" > /var/www/lsapp/con
 ### Initialize Database
 
 ```bash
-sqlite3 /var/www/data/lsapp/course_management.db < /var/www/lsapp/schema.sql
-php /var/www/lsapp/clean_and_import.php
+sqlite3 /var/www/data/lsapp/course_management.db < /var/www/lsapp/database/schema.sql
+php /var/www/lsapp/tools/clean_and_import.php   # or just run ./scripts/setup.sh
 ```
 
 ## Nginx Deployment
@@ -325,7 +325,7 @@ server {
 
 ## Sub-Applications
 
-The system includes two sub-applications served outside the main `/lsapp/` path:
+The application is organized into many sub-application directories (audit, content-inventory, course-changes, documentation, feedback, learninghub, links, newsletters, openaccess, partners, partners-development, queries, resource-review, scheduling, settings, surveys, sync, timeoff, and more). Two are partner/public-facing:
 
 | Path | Directory | Description |
 |------|-----------|-------------|

@@ -202,12 +202,12 @@ For example, before building a course approval workflow, write:
 public function testApprovingPartnerCourseSetsStatusToActive(): void
 {
     // Insert a requested course
-    $this->db->exec("INSERT INTO courses (CourseID, Status, LearningHubPartner) VALUES ('C1', 'Request', 1)");
+    $this->db->exec("INSERT INTO courses (course_id, status, learninghub_partner_id) VALUES ('C1', 'Requested', 1)");
 
     // Simulate approval
-    $this->db->exec("UPDATE courses SET Status = 'Active' WHERE CourseID = 'C1' AND Status IN ('Request', 'Requested')");
+    $this->db->exec("UPDATE courses SET status = 'Active' WHERE course_id = 'C1' AND status = 'Requested'");
 
-    $status = $this->db->query("SELECT Status FROM courses WHERE CourseID = 'C1'")->fetchColumn();
+    $status = $this->db->query("SELECT status FROM courses WHERE course_id = 'C1'")->fetchColumn();
     $this->assertSame('Active', $status);
 }
 ```

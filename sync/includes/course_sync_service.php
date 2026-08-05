@@ -161,6 +161,7 @@ function runCourseSync(PDO $db, array $feedRows, array $opts = []): array
             $syncId,
             $now,
             ++$insertCounter,
+            $syncBotId ??= resolveSyncBotPersonId($db),
             $stats,
             $events
         );
@@ -172,12 +173,90 @@ function runCourseSync(PDO $db, array $feedRows, array $opts = []): array
         sweepMissingCourse($db, $sweepSet[$courseId], $syncId, $now, $stats, $events);
     }
 
+    // Standard notifications: one email per brand-new catalog course plus the
+    // every-run heartbeat. Dormant templates until wired; never fails the sync.
+    $notifications = notifyCourseSyncRun($db, $stats, $events, count($feedRows), $now);
+
     return [
-        'stats'      => $stats,
-        'events'     => $events,
-        'collisions' => $collisions,
-        'conflicts'  => $conflicts,
+        'stats'         => $stats,
+        'events'        => $events,
+        'collisions'    => $collisions,
+        'conflicts'     => $conflicts,
+        'notifications' => $notifications,
     ];
+}
+
+/**
+ * Queue the standard notifications for a completed sync run: one email per
+ * brand-new course (event `course.sync.new_course` → "New Partner ELM Course
+ * Monitor" function group) and one run summary on EVERY run
+ * (`course.sync.run_completed` → "Telemetry Monitoring" — its absence is the
+ * signal that the sync stopped running). Both templates are seeded dormant
+ * and wired/activated by tools/migrate_elm_sync_provenance.php.
+ *
+ * Notification plumbing must never fail the sync: any throwable is logged
+ * and swallowed.
+ *
+ * @param array<string, int> $stats
+ * @param list<array<string, mixed>> $events
+ * @return array{new_course:int, heartbeat:int}
+ */
+function notifyCourseSyncRun(PDO $db, array $stats, array $events, int $feedCount, string $now): array
+{
+    $queued = ['new_course' => 0, 'heartbeat' => 0];
+    try {
+        if (!function_exists('triggerEmailEvent')) {
+            // Isolated scope: email_service pulls in db_connection.php, whose
+            // top-level `$db = new PDO(...)` would otherwise CLOBBER this
+            // function's $db parameter (includes execute in the caller's scope).
+            (static function (): void {
+                require_once __DIR__ . '/../../includes/email_service.php';
+            })();
+        }
+        $courseBase = (function_exists('appOrigin') ? appOrigin() : '')
+            . (defined('APP_BASE_PATH') ? APP_BASE_PATH : '');
+
+        $sweptCount = 0;
+        foreach ($events as $event) {
+            $type = (string) ($event['type'] ?? '');
+            if (in_array($type, ['removed_from_hub', 'persisted_inactive'], true)) {
+                $sweptCount++;
+            }
+            if ($type !== 'new') {
+                continue;
+            }
+            $results = triggerEmailEvent('course.sync.new_course', [
+                'course_name'  => (string) ($event['course_name'] ?? ''),
+                'item_code'    => (string) ($event['item_code'] ?? ''),
+                'partner_name' => (string) ($event['partner_name'] ?? '') !== '' ? (string) $event['partner_name'] : '(none given)',
+                'course_id'    => (string) ($event['course_id'] ?? ''),
+                'course_url'   => $courseBase . '/course.php?id=' . urlencode((string) ($event['course_id'] ?? '')),
+                'sync_time'    => $now,
+            ], [], $db);
+            foreach ($results as $result) {
+                $queued['new_course'] += (int) ($result['queued'] ?? 0);
+            }
+        }
+
+        $results = triggerEmailEvent('course.sync.run_completed', [
+            'run_date'        => substr($now, 0, 10),
+            'sync_time'       => $now,
+            'feed_count'      => number_format($feedCount),
+            'new_count'       => number_format((int) ($stats['new'] ?? 0)),
+            'updated_count'   => number_format((int) ($stats['updated'] ?? 0)),
+            'unchanged_count' => number_format((int) ($stats['unchanged'] ?? 0)),
+            'swept_count'     => number_format($sweptCount),
+            'history_url'     => $courseBase . '/sync/history.php',
+        ], [], $db);
+        foreach ($results as $result) {
+            $queued['heartbeat'] += (int) ($result['queued'] ?? 0);
+        }
+    } catch (Throwable $e) {
+        if (function_exists('app_log')) {
+            app_log('warning', 'Course sync notifications failed', ['error' => $e->getMessage()]);
+        }
+    }
+    return $queued;
 }
 
 /**
@@ -379,7 +458,34 @@ function applyMatchedCourse(
 }
 
 /**
- * Insert a brand-new course from the feed, writing BOTH identity columns.
+ * Resolve the sync's bot identity — the person row that owns request
+ * provenance for courses the sync creates (nobody "requested" them in-app;
+ * they arrived from the PSA Learning System feed). Resolved by IDIR, never a
+ * hardcoded id; self-creates the row where an environment lacks it and
+ * backfills a display name onto a legacy blank row so the course page shows
+ * "Sync Bot" rather than nothing.
+ */
+function resolveSyncBotPersonId(PDO $db): int
+{
+    $stmt = $db->prepare("SELECT id, first_name, last_name FROM people WHERE idir = 'syncbot' COLLATE NOCASE LIMIT 1");
+    $stmt->execute();
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row !== false) {
+        if (trim((string) $row['first_name']) === '' && trim((string) $row['last_name']) === '') {
+            $db->prepare("UPDATE people SET first_name = 'Sync', last_name = 'Bot' WHERE id = ?")
+               ->execute([(int) $row['id']]);
+        }
+        return (int) $row['id'];
+    }
+    $db->prepare("INSERT INTO people (idir, first_name, last_name, role_level) VALUES ('syncbot', 'Sync', 'Bot', 0)")
+       ->execute();
+    return (int) $db->lastInsertId();
+}
+
+/**
+ * Insert a brand-new course from the feed, writing BOTH identity columns and
+ * request provenance (requested = sync run time, requested_by = the sync bot)
+ * so the course page never shows a provenance-less catalog entry (#317).
  *
  * @param array<string, string> $row
  * @param array<string, int> $audienceIds
@@ -399,6 +505,7 @@ function insertNewCourse(
     int|string|null $syncId,
     string $now,
     int $counter,
+    ?int $syncBotId,
     array &$stats,
     array &$events
 ): void {
@@ -413,12 +520,12 @@ function insertNewCourse(
             course_id, item_code, elm_course_id, status, course_name, course_description,
             delivery_method_id, keywords, audience_id, topic_id, learninghub_partner_id,
             modified_at, hub_published, course_name_slug, hub_include_sync,
-            registration_link, platform
+            registration_link, platform, requested, requested_by_person_id
         ) VALUES (
             :course_id, :item_code, :elm_course_id, 'Active', :course_name, :course_description,
             :delivery_method_id, :keywords, :audience_id, :topic_id, :partner,
             :modified, 1, :slug, 1,
-            :registration_link, 'PSA Learning System'
+            :registration_link, 'PSA Learning System', :requested, :requested_by
         )
     ");
     $stmt->execute([
@@ -435,13 +542,15 @@ function insertNewCourse(
         ':modified'           => $now,
         ':slug'               => generateSlug((string) ($row['Course Name'] ?? '')),
         ':registration_link'  => (string) ($row['Link to ELM Search'] ?? ''),
+        ':requested'          => $now,
+        ':requested_by'       => $syncBotId,
     ]);
 
     $stats['new']++;
     if ($syncId !== null) {
         logCourseChange($db, $syncId, $courseId, $feedElmId, $name, 'new', null, null, null, 'New course from PSA Learning System feed');
     }
-    $events[] = ['type' => 'new', 'course_id' => $courseId, 'item_code' => $feedItemCode, 'elm_course_id' => $feedElmId, 'course_name' => $name];
+    $events[] = ['type' => 'new', 'course_id' => $courseId, 'item_code' => $feedItemCode, 'elm_course_id' => $feedElmId, 'course_name' => $name, 'partner_name' => $partnerName];
 }
 
 /**

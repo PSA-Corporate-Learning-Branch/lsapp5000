@@ -197,6 +197,7 @@ class DashboardWidgetsTest extends TestCase
             'top-stewards',
             'top-developers',
             'external-resources',
+            'doc-bookmarks',
         ], array_keys(dashboardWidgetRegistry()));
     }
 

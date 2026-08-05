@@ -422,6 +422,58 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <!-- Published Feeds -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Published Feeds</h2>
+                </div>
+                <div class="card-body p-0">
+                    <?php
+                    $publishedFeeds = [
+                        'bcps-corporate-learning-courses.json' => 'Course catalog',
+                        'bcps-corporate-learning-partners.json' => 'Learning partners',
+                        'bcps-development-partners.json' => 'Development partners',
+                    ];
+                    ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead class="table-dark-subtle">
+                                <tr>
+                                    <th scope="col">Feed</th>
+                                    <th scope="col">Last Published</th>
+                                    <th scope="col">Size</th>
+                                    <th scope="col">Live URL</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($publishedFeeds as $feedFile => $feedLabel) : ?>
+                                    <?php $feedPath = PUBLISH_DIR . $feedFile; ?>
+                                <tr>
+                                    <td><?= htmlspecialchars($feedLabel) ?><br>
+                                        <code class="small text-body-secondary"><?= htmlspecialchars($feedFile) ?></code></td>
+                                    <?php if (file_exists($feedPath)) : ?>
+                                    <td><?= date('M j, Y H:i', (int) filemtime($feedPath)) ?></td>
+                                    <td><?= formatBytes((int) filesize($feedPath)) ?></td>
+                                    <?php else : ?>
+                                    <td colspan="2"><span class="badge bg-secondary-subtle text-body-emphasis">Not yet published</span></td>
+                                    <?php endif; ?>
+                                    <td>
+                                        <a href="<?= htmlspecialchars(FEED_PUBLIC_BASE . $feedFile) ?>" target="_blank" rel="noopener">
+                                            View live feed <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="form-text px-3 py-2 mb-0">
+                        Written to <code><?= htmlspecialchars(PUBLISH_DIR) ?></code> by Stage 3; the live URLs serve that
+                        directory. If a feed date looks stale after a sync, run <strong>Publish Feeds</strong> under Manual Processing.
+                    </div>
+                </div>
+            </div>
+
             <!-- Manual Processing Workflow (collapsed) -->
             <div class="card mt-3">
                 <div class="card-header p-0">

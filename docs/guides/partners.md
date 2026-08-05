@@ -17,13 +17,13 @@ This area is distinct from [Development Partners](development-partners.md), whic
 ## Access
 
 - browse partner records and partner view pages: authenticated users
-- approve, reject, create, edit, delete: admin-level actions
+- approve, reject, create, edit, delete: **Super-only** actions (the page sets `$isAdmin = isSuperUser()`)
 
 ## Key Pages
 
 | Page | Purpose |
 |------|---------|
-| `/partners/` | Admin list with tabs: Partners, Course Submissions, Requests |
+| `/partners/` | Super list with four tabs: Partners, Aliases, Course Submissions, Requests |
 | `/partners/?edit=<id>` | Edit partner details, manage contacts |
 | `/partners/?create` | Create a new partner (with optional primary contact) |
 | `/partner_view.php?id=<id>` | Public-facing partner detail: courses grouped by platform, contacts, links |
@@ -108,10 +108,10 @@ On `course.php`, courses belonging to an external partner (not PSA Corporate Lea
 |-------|-----------|------|
 | `partner.requested` | Team notify + submitter confirmation | Self-service partner request submitted |
 | `partner.approved` | Team notify + welcome to contacts | Admin approves a partner |
-| `partner.contact_requested` | Team notify (function 35) + requester confirmation | Contact access request submitted |
-| `partner.contact_approved` | Team notify (function 35) + welcome to requester | Admin approves a contact request |
-| `partner.course_submitted` | Team notify (function 35) + submitter confirmation | Partner submits course for review |
-| `partner.course_approved` | Team notify (function 35) + partner notification | Admin approves a partner course |
+| `partner.contact_requested` | Team notify (function **Corporate Learning Partnership Management**) + requester confirmation | Contact access request submitted |
+| `partner.contact_approved` | Team notify (function **Corporate Learning Partnership Management**) + welcome to requester | Admin approves a contact request |
+| `partner.course_submitted` | Team notify (function **Corporate Learning Partnership Management**) + submitter confirmation | Partner submits course for review |
+| `partner.course_approved` | Team notify (function **Corporate Learning Partnership Management**) + partner notification | Admin approves a partner course |
 
 ## Troubleshooting
 

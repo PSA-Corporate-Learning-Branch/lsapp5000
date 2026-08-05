@@ -1,69 +1,31 @@
 # Link Manager
 
-This guide covers the **Link Manager** at `/links/`.
+The Link Manager at `/links/` is admin CRUD for the links shown in the **External resources** dashboard widget. (These links used to render in the site footer; that moved to the dashboard widget in #266.) Users see them only if they have the External resources widget in their dashboard layout.
 
-## What It Is For
+**Access:** Admin (`role_level >= 1`). Reached via **Admin → Link Manager**.
 
-The Link Manager maintains curated categories and links used for branch-facing navigation and footer-style reference lists.
+## Structure
 
-It supports:
+Links are organized as a shallow hierarchy:
 
-- top-level categories
-- child categories
-- ordered links within categories
-- category and link CRUD
+- **Top-level categories** — the headings.
+- **Child categories** (optional) — a category can nest under another via `link_categories.parent_id`.
+- **Links** — a title and URL, assigned to a category.
 
-## Access
+Categories and the links within them each have an explicit display order, set with up/down controls rather than sorted alphabetically.
 
-Admin-level and above.
+## Tasks
 
-## Common Tasks
-
-### Create a category
-
-1. Open `/links/`
-2. Add a top-level or child category
-3. Save
-
-### Reorder categories
-
-Use the up/down controls in the category list to adjust display order.
-
-### Add a link
-
-1. Select a category
-2. Add a title and URL
-3. Save
-
-### Edit or delete a link
-
-Open the category, then use the row-level actions beside the link entry.
-
-## Content Model
-
-The Link Manager is hierarchical:
-
-- top-level categories
-- optional child categories
-- links assigned to a category
-
-When viewing a category, its child category links can also be surfaced together for management.
-
-## Troubleshooting
-
-### A link is not appearing where expected
-
-Check:
-
-- category selection
-- category ordering
-- whether the link was saved under a child category instead of the top-level group
-
-### Category order looks wrong
-
-Use the move up/down controls rather than assuming alphabetical display.
+| Task | How |
+|------|-----|
+| Add a category | Add a top-level category, or pick a parent to nest it |
+| Rename or delete a category | Row actions in the category list |
+| Add a link | Select its category, enter a title and URL |
+| Edit or delete a link | Row actions beside the link |
+| Reorder | Up/down controls on the category or link |
 
 ## Related
 
 - [Admin and Settings](admin-and-settings.md)
-- [Permission Levels](permission-levels.md)
+- [Dashboard](dashboard.md) — where the External resources widget appears
+- [Links Reference](../reference/links.md)

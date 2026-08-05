@@ -144,9 +144,25 @@ Add to `config.local.php` on the production server:
 
 ```php
 <?php
-define('CONTENT_INVENTORY_SCAN_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning');
-define('CONTENT_INVENTORY_TRASH_ROOT', 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/_trash');
+// The inventory is multi-source. Each source has its own scan root,
+// public base URL, and trash root.
+define('CONTENT_INVENTORY_SOURCES', [
+    'learning' => [
+        'label'      => 'Learning (Intranet)',
+        'scan_root'  => 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning',
+        'base_url'   => 'https://gww.bcpublicservice.gov.bc.ca/learning/',
+        'trash_root' => 'E:\\Learning\\_trash',
+    ],
+    'public' => [
+        'label'      => 'Public (NonSSO)',
+        'scan_root'  => 'E:/WebSites/NonSSOLearning',
+        'base_url'   => 'https://learn.bcpublicservice.gov.bc.ca/',
+        'trash_root' => 'E:\\NonSSOLearning\\_trash',
+    ],
+]);
 ```
+
+The old flat `CONTENT_INVENTORY_SCAN_ROOT` / `CONTENT_INVENTORY_TRASH_ROOT` constants no longer exist — they were replaced by this per-source registry.
 
 ### 5. Set up the scanner (unified task scheduler)
 
@@ -160,7 +176,7 @@ The scanner is **resumable**: each invocation processes directories for up to `-
 
 ## Dashboard
 
-The dashboard is accessible from the **Admin** menu (superadmin only) at `/lsapp/content-inventory/`.
+The dashboard is reached from the **More** menu at `/lsapp/content-inventory/`. Any authenticated user can browse it (`requireAuth(false)`); course-folder assignment is admin-level, and only deletion-queue approvals are super-only.
 
 ### Summary view
 
@@ -325,9 +341,7 @@ All constants are defined in `includes/config.php` and can be overridden in `con
 | Constant | Default | Description |
 |----------|---------|-------------|
 | `CONTENT_INVENTORY_DB_PATH` | `storage/content_inventory.db` | Path to the SQLite database |
-| `CONTENT_INVENTORY_SCAN_ROOT` | *(empty)* | Filesystem path to scan — must be set in production |
-| `CONTENT_INVENTORY_BASE_URL` | `https://gww.bcpublicservice.gov.bc.ca/learning/` | Public URL prefix for generating file links |
-| `CONTENT_INVENTORY_TRASH_ROOT` | *(empty)* | Filesystem path for the trash staging folder — must be set before using the trash mover |
+| `CONTENT_INVENTORY_SOURCES` | two sources (`learning`, `public`), scan roots empty | Registry of content folders to inventory — each source carries its own `label`, `scan_root`, `base_url`, and `trash_root`. The `files`/`scan_runs` tables carry a `source` column so the two folders coexist |
 
 ## CSV Export
 

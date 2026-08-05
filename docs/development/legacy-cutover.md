@@ -53,8 +53,8 @@ muscle memory now.
 ## T-1 day (Thursday): final dry-run
 
 - [ ] Pull latest legacy CSV/JSON dump (whatever the nightly does).
-- [ ] Run `./scripts/setup.sh --force` (or the cutover script — see
-      below) into a scratch storage dir locally.
+- [ ] Run `./scripts/cutover-import.sh --confirm` (see below) into a
+      scratch storage dir locally.
 - [ ] Run `php tools/verify-import.php`. Expect **PASS**.
 - [ ] Spot-check 5 random courses, 5 classes, 5 people in the local app
       browser. Looking for: dates parse, names render, images load,
@@ -124,7 +124,9 @@ On your laptop:
 - [ ] **Preserve carefully** these tables from the pre-cutover backup
       (they contain testing-period data created in lsapp5000):
   - [ ] `audit_log`
-  - [ ] `page_feedback`
+  - [ ] `page_feedback_threads`, `page_feedback_comments`,
+        `page_feedback_comment_mentions`, `page_feedback_attachments`,
+        `page_feedback_relationships`, `page_feedback_sync_runs`
   - [ ] `saved_queries`
   - [ ] `app_settings` — DO NOT overwrite, contains encrypted CHES
         creds, etc. (Or re-apply settings from settings UI post-cutover.)
@@ -164,7 +166,7 @@ work day.
 - [ ] Confirm scheduled tasks are running (`/settings/scheduler.php`).
       No alarms in the run history.
 - [ ] Confirm CHES email send works (trigger a test from
-      `/emails/`).
+      `/settings/email-notifications.php`, super only).
 - [ ] Update any banner messages or "this is the new system" notices.
 
 ## Monday 08:00 — open
@@ -179,16 +181,16 @@ work day.
 
 ## Cutover script
 
-Distinct from `scripts/setup.sh` — that script runs ~25 historical
-migration scripts that are no-ops on a fresh schema (the columns they
-add are already in `database/schema.sql`). For the cutover, we want a
-boring, single-purpose script:
+Distinct from `scripts/setup.sh` — that script runs the historical
+migration scripts, which are no-ops on a fresh schema (the columns they
+add are already in `database/schema.sql`). For the cutover, use the
+boring, single-purpose `scripts/cutover-import.sh`:
 
 ```
-scripts/cutover-import.sh
+./scripts/cutover-import.sh --confirm
 ```
 
-It should:
+It does exactly this:
 
 1. Refuse to run if `--confirm` is not passed.
 2. Back up the existing DB to `course_management.db.cutover-backup-<ts>`.

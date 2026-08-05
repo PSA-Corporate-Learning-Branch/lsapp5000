@@ -20,7 +20,7 @@ To access Kepler via file explorer, map one of these network paths:
 
 Write access is controlled via the security group **`PSA_w_ELM_prod_C`**.
 
-> The current list of people with Kepler access and designated iStore submitters can be found by searching the People directory for staff with the Kepler access flag.
+> The `people.kepler` and `people.istore` columns exist in the schema, but no page currently displays, filters, or searches them — the data is stored, not yet surfaced in the UI.
 
 ## Requesting Access
 

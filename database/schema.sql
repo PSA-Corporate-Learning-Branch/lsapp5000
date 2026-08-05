@@ -540,6 +540,17 @@ CREATE TABLE functions_teams (
     FOREIGN KEY (team_id) REFERENCES teams(id)
 );
 
+-- Documentation pages linked to a function (#328). Mirrors functions_people /
+-- functions_teams (and is audited like them). doc_path is a soft reference to
+-- github_docs.path; a doc rename cascades via renameFunctionDocumentation().
+CREATE TABLE functions_documentation (
+    function_id INTEGER NOT NULL,
+    doc_path TEXT NOT NULL,
+    added_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (function_id, doc_path),
+    FOREIGN KEY (function_id) REFERENCES functions(id) ON DELETE CASCADE
+);
+
 -- Platforms table
 CREATE TABLE platforms (
     id TEXT PRIMARY KEY,
@@ -1023,6 +1034,63 @@ CREATE INDEX IF NOT EXISTS idx_course_changes_sync_id ON course_changes(sync_id)
 CREATE INDEX IF NOT EXISTS idx_course_changes_created_at ON course_changes(created_at);
 CREATE INDEX IF NOT EXISTS idx_sync_runs_started_at ON sync_runs(started_at);
 
+-- ELM enrolment feed snapshot (#375). The full GBC_CURRENT_COURSE_INFO export
+-- landed verbatim on every enrolment sync — one row per offering (item code)
+-- per run. Captures EVERY offering, including external partner offerings that
+-- have no matching class row, and ALL enrollment-status buckets, so downstream
+-- reports (the weekly partner-stats saved query) can include data the classes
+-- table never holds. The enrolment sync still updates matched classes; this is
+-- the faithful landing zone it stopped discarding. Machine-written cache — NO
+-- audit triggers (like github_repos/repo_files). See docs/guides/data-sync.md.
+CREATE TABLE IF NOT EXISTS elm_course_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sync_run_id INTEGER NOT NULL,          -- provenance: which enrolment run landed this
+    captured_at TEXT NOT NULL,             -- "as of" timestamp
+    item_code TEXT NOT NULL,               -- offering code, verbatim (e.g. ITEM-2804-4)
+    course_item_code TEXT,                 -- derived course code (ITEM-2804) for the courses join
+    course_name TEXT,
+    start_date TEXT,                       -- feed values landed verbatim (no ingest cleanup)
+    end_date TEXT,
+    type TEXT,
+    facility TEXT,
+    city TEXT,
+    class_status TEXT,
+    min_enroll INTEGER,
+    max_enroll INTEGER,
+    enrolled INTEGER DEFAULT 0,
+    reserved_seats INTEGER DEFAULT 0,
+    pending_approval INTEGER DEFAULT 0,
+    waitlisted INTEGER DEFAULT 0,
+    dropped INTEGER DEFAULT 0,
+    denied INTEGER DEFAULT 0,
+    completed INTEGER DEFAULT 0,
+    not_completed INTEGER DEFAULT 0,
+    in_progress INTEGER DEFAULT 0,
+    planned INTEGER DEFAULT 0,
+    waived INTEGER DEFAULT 0,
+    enroll_date TEXT,
+    drop_date TEXT,
+    reminder_date TEXT,
+    last_waitlist_date TEXT,
+    raw_json TEXT,                          -- verbatim source rows: fidelity + schema-drift insurance
+    FOREIGN KEY (sync_run_id) REFERENCES sync_runs(sync_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_run ON elm_course_stats(sync_run_id);
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_item ON elm_course_stats(item_code);
+CREATE INDEX IF NOT EXISTS idx_elm_course_stats_course_item ON elm_course_stats(course_item_code);
+
+-- Convenience read surface: offerings from the most recent COMPLETED enrolment
+-- run. The weekly partner-stats saved query reads this so it needs no run-picking
+-- logic; LEFT JOIN courses on course_item_code for partner/platform attribution.
+CREATE VIEW IF NOT EXISTS elm_course_stats_latest AS
+SELECT s.*
+FROM elm_course_stats s
+WHERE s.sync_run_id = (
+    SELECT MAX(sync_id) FROM sync_runs
+    WHERE sync_type = 'enrolment' AND status = 'completed'
+);
+
 -- Application settings (key-value store)
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
@@ -1398,6 +1466,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('content_folder_scan',      'Content Folder Scan',           'tools/content-folder-scan.php',               '*/5 * * * *', 'windows', 8),
     ('content_inventory_trash',  'Content Inventory Trash Mover', 'tools/content-inventory-trash.php',           '0 3 * * *',   'windows', 9),
     ('content_inventory_purge',  'Content Inventory Purge',       'tools/content-inventory-purge.php --days=30', '0 4 * * 0',   'windows', 10),
+    ('sqlite_backup',            'SQLite Backup',                 'tools/sqlite-backup.php',                     '15 1 * * *',  'any',     11),
+    ('sqlite_backup_health',     'SQLite Backup Health Monitor',  'tools/sqlite-backup-health.php',              '0 20 * * *',  'any',     12),
     ('leave_digest',             'Weekly Leave Digest',           'tools/send_leave_digest.php',                 '0 7 * * 1',   'any',     13),
     ('daily_notification_digest','Daily Notification Digest',     'tools/process_daily_notification_digests.php','* * * * *',    'any',     14),
     ('page_feedback_push',       'Page Feedback Push',            'tools/page-feedback-push.php',                '*/5 * * * *', 'any',     15),
@@ -1406,7 +1476,9 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('page_feedback_auto_close', 'Page Feedback Auto-Close',      'tools/page-feedback-auto-close.php',          '* * * * *',   'any',     18),
     ('open_access_publish',      'Open Access Publisher',         'tools/publish_open_access.php',               '*/30 * * * *','any',     19),
     ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
-    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21);
+    ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
+    ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22),
+    ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23);
 
 -- Course "convert legacy content folder to GitHub repo" job queue.
 -- Each row is a one-off background job: the course page enqueues it (instant);
@@ -1715,6 +1787,13 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
  'Course repository creation failed\n\nCreating the repository {{repo_name}} for {{course_name}} did not complete.\n\nReason: {{error_message}}\n\nYou can retry from the course page: {{course_url}}',
  'submitter', 'Corporate.Learning.NoReply@gov.bc.ca'),
 
+('documentation-page-updated', 'documentation.page_updated', 'Documentation Page Updated — Owner Notification',
+ 'Notifies the owner of a documentation page when someone else edits it in the hub.',
+ 'Documentation updated: {{page_title}}',
+ '<h2>A page you own was updated</h2><p><strong>{{editor_name}}</strong> updated the documentation page you own, <strong>{{page_title}}</strong> (<code>{{page_path}}</code>), on {{updated_at}}.</p><p><a href="{{view_url}}">View the page</a> to review the change.</p>',
+ 'A page you own was updated\n\n{{editor_name}} updated the documentation page you own, {{page_title}} ({{page_path}}), on {{updated_at}}.\n\nView the page: {{view_url}}',
+ 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+
 -- ELM course sync alert
 ('course-sync-duplicate-detected', 'course.sync.duplicate_detected', 'ELM Course Sync — Duplicate Detected',
  'Alerts superusers when the ELM course sync finds a feed course that matches an existing LSApp course by name but not by Item Code, so no duplicate is created.',
@@ -1755,6 +1834,32 @@ INSERT OR IGNORE INTO email_templates
  'Filesystem changes detected\n\nThe {{run_date}} content scan of {{source_label}} recorded {{added_count}} added, {{updated_count}} updated, and {{removed_count}} removed file(s).\n\n{{top_folders_text}}\nView the full change report: {{report_url}}',
  'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0);
 
+-- ELM course sync notifications (#317). Both seeded DORMANT (inactive, no
+-- function group wired) — tools/migrate_elm_sync_provenance.php resolves the
+-- function groups by name, wires recipient_function_id, and activates them.
+-- The run summary is deliberately NOT digest-eligible: it is a heartbeat
+-- whose absence signals the sync stopped running.
+INSERT OR IGNORE INTO email_templates
+    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, recipient_function_id, from_email, is_active, allow_daily_digest) VALUES
+('elm-sync-new-course', 'course.sync.new_course', 'ELM Course Sync — New Course Added',
+ 'Notifies the New Partner ELM Course Monitor function group whenever the ELM sync creates a brand-new catalog course (a partner submission arriving via the PSA Learning System feed) — new courses must never be silent additions.',
+ 'New ELM course in the catalog: {{course_name}} ({{item_code}})',
+ '<h2>New course from the PSA Learning System feed</h2><p>The ELM course sync created a new course in the catalog:</p><p><strong>{{course_name}}</strong><br>Item Code: {{item_code}}<br>Partner: {{partner_name}}</p><p><a href="{{course_url}}">Open the course in LSApp</a></p><p>Sync run: {{sync_time}}</p>',
+ 'New course from the PSA Learning System feed\n\nCourse: {{course_name}}\nItem Code: {{item_code}}\nPartner: {{partner_name}}\n\nOpen the course: {{course_url}}\n\nSync run: {{sync_time}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0, 1),
+('elm-enrolment-sync-heartbeat', 'enrolment.sync.run_completed', 'ELM Enrolment Sync — Run Summary (Heartbeat)',
+ 'Run summary sent to the Telemetry Monitoring function group on EVERY ELM enrolment sync run — its absence is the signal that the enrolment sync is not running. Includes the export file''s own timestamp: a stale export is a warning even when the sync runs.',
+ 'ELM enrolment sync ran {{run_date}}: {{classes_updated}} of {{classes_parsed}} classes updated',
+ '<h2>ELM enrolment sync completed</h2><p>Run at <strong>{{sync_time}}</strong>.</p><ul><li><strong>{{classes_parsed}}</strong> class(es) in the ELM export</li><li><strong>{{classes_updated}}</strong> updated with new enrolment numbers</li><li>Export file dated <strong>{{export_modified_at}}</strong></li></ul><p><a href="{{history_url}}">View the enrolment sync tab</a></p>',
+ 'ELM enrolment sync completed\n\nRun at {{sync_time}}.\n\nClasses in export: {{classes_parsed}}\nClasses updated: {{classes_updated}}\nExport file dated: {{export_modified_at}}\n\nEnrolment sync tab: {{history_url}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0, 0),
+('elm-sync-run-summary', 'course.sync.run_completed', 'ELM Course Sync — Run Summary (Heartbeat)',
+ 'Run summary sent to the Telemetry Monitoring function group on EVERY ELM course sync run — its absence is the signal that the sync is not running.',
+ 'ELM course sync ran {{run_date}}: {{new_count}} new / {{updated_count}} updated / {{swept_count}} swept',
+ '<h2>ELM course sync completed</h2><p>Run at <strong>{{sync_time}}</strong> — {{feed_count}} course(s) in the feed.</p><ul><li><strong>{{new_count}}</strong> new</li><li><strong>{{updated_count}}</strong> updated</li><li><strong>{{unchanged_count}}</strong> unchanged</li><li><strong>{{swept_count}}</strong> removed/persisted from the hub</li></ul><p><a href="{{history_url}}">View sync history</a></p>',
+ 'ELM course sync completed\n\nRun at {{sync_time}} — {{feed_count}} course(s) in the feed.\n\nNew: {{new_count}}\nUpdated: {{updated_count}}\nUnchanged: {{unchanged_count}}\nRemoved/persisted: {{swept_count}}\n\nSync history: {{history_url}}',
+ 'function', NULL, 'Corporate.Learning.NoReply@gov.bc.ca', 0, 0);
+
 -- Initial daily-digest allowlist: low-risk internal FYI templates only
 UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-change-comment',
@@ -1764,7 +1869,8 @@ UPDATE email_templates SET allow_daily_digest = 1 WHERE slug IN (
     'course-requested-team-notify',
     'page-feedback-closed-submitter',
     'page-feedback-mention',
-    'content-scan-changes'
+    'content-scan-changes',
+    'documentation-page-updated'
 );
 
 -- =====================================================
@@ -2691,6 +2797,20 @@ CREATE TRIGGER audit_functions_teams_del AFTER DELETE ON functions_teams BEGIN
         json_object('function_id', OLD.function_id, 'team_id', OLD.team_id));
 END;
 
+CREATE TRIGGER audit_functions_documentation_ins AFTER INSERT ON functions_documentation BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions_documentation.inserted', 'functions_documentation',
+        CAST(NEW.function_id AS TEXT) || ':' || NEW.doc_path, 'insert', audit_actor(), audit_ip(),
+        json_object('function_id', NEW.function_id, 'doc_path', NEW.doc_path));
+END;
+
+CREATE TRIGGER audit_functions_documentation_del AFTER DELETE ON functions_documentation BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('functions_documentation.deleted', 'functions_documentation',
+        CAST(OLD.function_id AS TEXT) || ':' || OLD.doc_path, 'delete', audit_actor(), audit_ip(),
+        json_object('function_id', OLD.function_id, 'doc_path', OLD.doc_path));
+END;
+
 -- teams
 CREATE TRIGGER audit_teams_ins AFTER INSERT ON teams BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
@@ -3360,6 +3480,205 @@ CREATE TABLE IF NOT EXISTS documentation_write_limits (
     bucket_hour TEXT NOT NULL,
     write_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (idir, bucket_hour)
+);
+
+-- Per-user documentation bookmarks. Personal-preference data (like
+-- people.dashboard_widgets), so no audit triggers. doc_path is a soft
+-- reference to github_docs.path — resilient to re-syncs; a doc rename
+-- cascades to these rows via renameDocumentationBookmarks().
+CREATE TABLE IF NOT EXISTS documentation_bookmarks (
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    doc_path TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (person_id, doc_path)
+);
+CREATE INDEX IF NOT EXISTS idx_documentation_bookmarks_person ON documentation_bookmarks(person_id, created_at);
+
+-- Documentation page ownership (#330). One owner per page so readers know who
+-- is responsible; the owner is emailed when the page is edited in-app. doc_path
+-- is a soft reference to github_docs.path (a doc rename cascades). Audited
+-- because claiming is an accountability action.
+CREATE TABLE IF NOT EXISTS documentation_page_owners (
+    doc_path TEXT PRIMARY KEY,
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    claimed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_documentation_page_owners_person ON documentation_page_owners(person_id);
+
+CREATE TRIGGER audit_documentation_page_owners_ins AFTER INSERT ON documentation_page_owners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('documentation_page_owners.inserted', 'documentation_page_owners', NEW.doc_path, 'insert',
+        audit_actor(), audit_ip(),
+        json_object('doc_path', NEW.doc_path, 'person_id', NEW.person_id));
+END;
+
+CREATE TRIGGER audit_documentation_page_owners_del AFTER DELETE ON documentation_page_owners BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('documentation_page_owners.deleted', 'documentation_page_owners', OLD.doc_path, 'delete',
+        audit_actor(), audit_ip(),
+        json_object('doc_path', OLD.doc_path, 'person_id', OLD.person_id));
+END;
+
+-- Documentation sections (#344). Admin-curated, ordered groups of doc pages
+-- surfaced on the landing and optionally scoped to teams. Scoping is *surfacing*,
+-- not access control: pages stay viewable and searchable by any authenticated
+-- user. A section with no team rows is global (shown to everyone); team match
+-- rolls up teams.parent_team_id (a Coaching member also sees Leaders sections).
+-- doc_path is a soft reference to github_docs.path.
+CREATE TABLE IF NOT EXISTS doc_sections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS doc_section_pages (
+    section_id INTEGER NOT NULL REFERENCES doc_sections(id) ON DELETE CASCADE,
+    doc_path TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (section_id, doc_path)
+);
+CREATE INDEX IF NOT EXISTS idx_doc_section_pages_path ON doc_section_pages(doc_path);
+
+CREATE TABLE IF NOT EXISTS doc_section_teams (
+    section_id INTEGER NOT NULL REFERENCES doc_sections(id) ON DELETE CASCADE,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    PRIMARY KEY (section_id, team_id)
+);
+CREATE INDEX IF NOT EXISTS idx_doc_section_teams_team ON doc_section_teams(team_id);
+
+-- doc_sections is admin-managed config → audited like the taxonomies.
+CREATE TRIGGER audit_doc_sections_ins AFTER INSERT ON doc_sections BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('doc_sections.inserted', 'doc_sections', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'sort_order', NEW.sort_order));
+END;
+
+CREATE TRIGGER audit_doc_sections_upd AFTER UPDATE ON doc_sections BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('doc_sections.updated', 'doc_sections', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        json_object('id', NEW.id, 'name', NEW.name, 'description', NEW.description, 'sort_order', NEW.sort_order));
+END;
+
+CREATE TRIGGER audit_doc_sections_del AFTER DELETE ON doc_sections BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('doc_sections.deleted', 'doc_sections', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('id', OLD.id, 'name', OLD.name));
+END;
+
+-- =====================================================
+-- GITHUB REPO INDEX (#307 Phase 3 — Git-plane content + link index)
+-- Machine-written cache rebuilt from the GitHub API (like github_docs):
+-- no audit triggers. See includes/repo_index_service.php.
+-- =====================================================
+
+-- Org repo inventory — the universe the index worker crawls. The reindex
+-- cursor is EQUALITY of pushed_at against the copy stored at index time
+-- (indexed_pushed_at), never a clock comparison across timezones/formats.
+-- topics holds the repo's GitHub topics in token form (',a,b,') so an exact
+-- topic can be matched with LIKE '%,name,%'. Content indexing is SCOPED:
+-- only course-attached repos (courses.repository_url) and repos tagged with
+-- the index topic are downloaded — the org holds many repos that have
+-- nothing to do with course content.
+CREATE TABLE IF NOT EXISTS github_repos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    default_branch TEXT,
+    visibility TEXT,
+    archived INTEGER NOT NULL DEFAULT 0,
+    size_kb INTEGER NOT NULL DEFAULT 0,
+    pushed_at TEXT,
+    topics TEXT NOT NULL DEFAULT '',
+    enumerated_at TEXT NOT NULL,
+    indexed_ref TEXT,
+    indexed_pushed_at TEXT,
+    indexed_at TEXT,
+    index_error TEXT,
+    exclude_from_index INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS repo_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id INTEGER NOT NULL REFERENCES github_repos(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    name TEXT NOT NULL,
+    extension TEXT,
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    content TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL DEFAULT '',
+    encoding TEXT,
+    indexed_at TEXT NOT NULL,
+    UNIQUE (repo_id, path)
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS repo_files_fts USING fts5(
+    repo_id UNINDEXED,
+    name,
+    content,
+    content='repo_files',
+    content_rowid='id',
+    tokenize='porter unicode61'
+);
+
+-- External-content FTS sync triggers in the courses_fts 'delete'-command
+-- form. UPDATE trigger fires only for name/content so bookkeeping updates
+-- cause no FTS churn.
+CREATE TRIGGER IF NOT EXISTS repo_files_fts_insert AFTER INSERT ON repo_files BEGIN
+    INSERT INTO repo_files_fts(rowid, repo_id, name, content)
+    VALUES (new.id, new.repo_id, new.name, new.content);
+END;
+CREATE TRIGGER IF NOT EXISTS repo_files_fts_update AFTER UPDATE OF name, content ON repo_files BEGIN
+    INSERT INTO repo_files_fts(repo_files_fts, rowid, repo_id, name, content)
+    VALUES ('delete', old.id, old.repo_id, old.name, old.content);
+    INSERT INTO repo_files_fts(rowid, repo_id, name, content)
+    VALUES (new.id, new.repo_id, new.name, new.content);
+END;
+CREATE TRIGGER IF NOT EXISTS repo_files_fts_delete AFTER DELETE ON repo_files BEGIN
+    INSERT INTO repo_files_fts(repo_files_fts, rowid, repo_id, name, content)
+    VALUES ('delete', old.id, old.repo_id, old.name, old.content);
+END;
+
+-- Per-occurrence link index: exact byte offsets into the file as stored in
+-- the repo, normalized targets shared with the filesystem plane's
+-- file_links.normalized_target (same normalization function).
+CREATE TABLE IF NOT EXISTS repo_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id INTEGER NOT NULL REFERENCES github_repos(id) ON DELETE CASCADE,
+    repo_file_id INTEGER NOT NULL REFERENCES repo_files(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    raw_target TEXT NOT NULL,
+    normalized_target TEXT NOT NULL,
+    link_type TEXT NOT NULL,
+    context TEXT,
+    is_external INTEGER NOT NULL DEFAULT 0,
+    is_broken INTEGER,
+    byte_offset INTEGER,
+    line_number INTEGER,
+    extracted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_repo_links_repo ON repo_links(repo_id);
+CREATE INDEX IF NOT EXISTS idx_repo_links_file ON repo_links(repo_file_id);
+CREATE INDEX IF NOT EXISTS idx_repo_links_normalized ON repo_links(normalized_target);
+CREATE INDEX IF NOT EXISTS idx_repo_links_broken ON repo_links(is_broken) WHERE is_broken = 1;
+CREATE INDEX IF NOT EXISTS idx_repo_links_external ON repo_links(is_external) WHERE is_external = 1;
+
+-- Index worker invocation history.
+CREATE TABLE IF NOT EXISTS repo_index_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_type TEXT NOT NULL DEFAULT 'incremental',
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    repos_enumerated INTEGER NOT NULL DEFAULT 0,
+    repos_indexed INTEGER NOT NULL DEFAULT 0,
+    repos_failed INTEGER NOT NULL DEFAULT 0,
+    files_indexed INTEGER NOT NULL DEFAULT 0,
+    links_extracted INTEGER NOT NULL DEFAULT 0,
+    worklist_remaining INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'running',
+    error_message TEXT
 );
 
 -- =====================================================

@@ -82,6 +82,7 @@ function githubLoadHttpHookFromEnvIfNeeded(): void
         return [
             'status' => (int)($resp['status'] ?? 0),
             'body' => $val,
+            'headers' => is_array($resp['headers'] ?? null) ? $resp['headers'] : [],
             'curl_errno' => (int)($resp['curl_errno'] ?? 0),
         ];
     };
@@ -91,10 +92,14 @@ function githubLoadHttpHookFromEnvIfNeeded(): void
  * Low-level HTTP for the GitHub API. Returns the raw status and decoded body
  * regardless of success/failure so callers can map status codes themselves.
  *
+ * Response headers are captured (lowercased names) and returned in the
+ * envelope — rate-limit governance, Link pagination, and conditional requests
+ * all depend on them (#307 Phase 3 keystone).
+ *
  * @param string     $method   GET|POST|PUT|PATCH|DELETE
  * @param string     $endpoint e.g. '/repos/owner/repo/contents/path'
  * @param array|null $body     Request body to JSON-encode, or null
- * @return array ['status' => int, 'body' => array|null, 'transport_error' => bool]
+ * @return array ['status' => int, 'body' => array|null, 'headers' => array<string,string>, 'transport_error' => bool]
  */
 function githubApiRequestRaw(string $method, string $endpoint, ?array $body = null): array
 {
@@ -103,7 +108,7 @@ function githubApiRequestRaw(string $method, string $endpoint, ?array $body = nu
 
     $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
     if (!$config) {
-        return ['status' => 0, 'body' => null, 'transport_error' => true, 'not_configured' => true];
+        return ['status' => 0, 'body' => null, 'headers' => [], 'transport_error' => true, 'not_configured' => true];
     }
 
     $url = 'https://api.github.com' . $endpoint;
@@ -118,11 +123,15 @@ function githubApiRequestRaw(string $method, string $endpoint, ?array $body = nu
         $headers[] = 'Content-Type: application/json';
     }
 
+    $responseHeaders = [];
     if ($hookInstalled) {
         $hookResult = ($GLOBALS['__github_http_hook'])($method, $url, $headers, $jsonBody);
         $status = (int)($hookResult['status'] ?? 0);
         $rawBody = $hookResult['body'] ?? false;
         $curlErr = (int)($hookResult['curl_errno'] ?? 0);
+        foreach ((array)($hookResult['headers'] ?? []) as $name => $value) {
+            $responseHeaders[strtolower((string)$name)] = (string)$value;
+        }
     } else {
         $ch = curl_init($url);
         $opts = [
@@ -130,6 +139,19 @@ function githubApiRequestRaw(string $method, string $endpoint, ?array $body = nu
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_TIMEOUT => 15,
+            // Collect response headers; reset on each status line so that
+            // after a redirect only the FINAL response's headers remain.
+            CURLOPT_HEADERFUNCTION => function ($ch, string $line) use (&$responseHeaders): int {
+                $trimmed = trim($line);
+                if ($trimmed !== '') {
+                    if (str_starts_with($trimmed, 'HTTP/')) {
+                        $responseHeaders = [];
+                    } elseif (($pos = strpos($trimmed, ':')) !== false) {
+                        $responseHeaders[strtolower(substr($trimmed, 0, $pos))] = trim(substr($trimmed, $pos + 1));
+                    }
+                }
+                return strlen($line);
+            },
         ];
         if ($jsonBody !== null) {
             $opts[CURLOPT_POSTFIELDS] = $jsonBody;
@@ -142,11 +164,152 @@ function githubApiRequestRaw(string $method, string $endpoint, ?array $body = nu
     }
 
     if ($curlErr !== 0 || $rawBody === false) {
-        return ['status' => $status, 'body' => null, 'transport_error' => true];
+        return ['status' => $status, 'body' => null, 'headers' => $responseHeaders, 'transport_error' => true];
     }
 
     $decoded = is_string($rawBody) ? json_decode($rawBody, true) : null;
-    return ['status' => $status, 'body' => is_array($decoded) ? $decoded : null, 'transport_error' => false];
+    return ['status' => $status, 'body' => is_array($decoded) ? $decoded : null, 'headers' => $responseHeaders, 'transport_error' => false];
+}
+
+/**
+ * Parse an RFC 5988 Link header into its pagination rels.
+ *
+ * @return array{next:?string, prev:?string, first:?string, last:?string}
+ */
+function githubParseLinkHeader(?string $link): array
+{
+    $rels = ['next' => null, 'prev' => null, 'first' => null, 'last' => null];
+    if ($link === null || $link === '') {
+        return $rels;
+    }
+    foreach (explode(',', $link) as $part) {
+        if (preg_match('/<([^>]+)>\s*;\s*rel="?([a-z]+)"?/i', trim($part), $m)) {
+            $rel = strtolower($m[2]);
+            if (array_key_exists($rel, $rels)) {
+                $rels[$rel] = $m[1];
+            }
+        }
+    }
+    return $rels;
+}
+
+/**
+ * Extract the rate-limit signals from captured response headers.
+ *
+ * @param array<string,string> $headers lowercased response headers
+ * @return array{remaining:?int, reset:?int, retry_after:?int}
+ */
+function githubRateLimitFromHeaders(array $headers): array
+{
+    return [
+        'remaining'   => isset($headers['x-ratelimit-remaining']) ? (int)$headers['x-ratelimit-remaining'] : null,
+        'reset'       => isset($headers['x-ratelimit-reset']) ? (int)$headers['x-ratelimit-reset'] : null,
+        'retry_after' => isset($headers['retry-after']) ? (int)$headers['retry-after'] : null,
+    ];
+}
+
+/**
+ * How long a polite client should wait before its next request. 0 = go.
+ *
+ * Retry-After always wins (GitHub's secondary-limit signal). Otherwise, once
+ * the remaining quota dips to the reserve, wait out the reset window — the
+ * reserve keeps headroom for interactive features that share the PAT.
+ *
+ * @param array{remaining:?int, reset:?int, retry_after:?int} $rate
+ */
+function githubRateLimitDelaySeconds(array $rate, int $reserve = 100, ?int $now = null): int
+{
+    $now ??= time();
+    if ($rate['retry_after'] !== null) {
+        return max(1, $rate['retry_after']);
+    }
+    if ($rate['remaining'] === null || $rate['remaining'] > $reserve) {
+        return 0;
+    }
+    if ($rate['reset'] !== null && $rate['reset'] > $now) {
+        return ($rate['reset'] - $now) + 5;
+    }
+    return 60;
+}
+
+/**
+ * Whether a response is a RATE-LIMIT rejection, as opposed to a permissions
+ * 403 — retrying a permissions failure forever would mask a real problem.
+ *
+ * @param array<string,string> $headers lowercased response headers
+ */
+function githubIsRateLimitedResponse(int $status, array $headers): bool
+{
+    if ($status === 429) {
+        return true;
+    }
+    if ($status !== 403) {
+        return false;
+    }
+    if (isset($headers['retry-after'])) {
+        return true;
+    }
+    return isset($headers['x-ratelimit-remaining']) && (int)$headers['x-ratelimit-remaining'] === 0;
+}
+
+/**
+ * List every repository in the configured org, following Link pagination.
+ *
+ * Returns the raw repo objects GitHub sends (the caller maps the fields it
+ * stores), or null when ANY page fails — a partial enumeration must never be
+ * treated as the full universe, or the inventory sync would wrongly remove
+ * the repos on the missing pages.
+ *
+ * @return list<array<string,mixed>>|null
+ */
+function githubListOrgRepos(int $perPage = 100, int $maxPages = 50): ?array
+{
+    githubLoadHttpHookFromEnvIfNeeded();
+    $hookInstalled = isset($GLOBALS['__github_http_hook']) && is_callable($GLOBALS['__github_http_hook']);
+    $config = $hookInstalled ? ['token' => 'test', 'org' => 'test'] : getGitHubConfig();
+    if (!$config) {
+        return null;
+    }
+
+    $endpoint = '/orgs/' . rawurlencode($config['org']) . '/repos?type=all&per_page=' . max(1, min(100, $perPage));
+    $repos = [];
+
+    for ($page = 0; $page < max(1, $maxPages); $page++) {
+        $result = githubApiRequestRaw('GET', $endpoint);
+        if ($result['status'] !== 200 || !is_array($result['body'])) {
+            app_log('error', 'GitHub org repo listing failed', ['status' => $result['status'], 'page' => $page + 1]);
+            return null;
+        }
+        foreach ($result['body'] as $repo) {
+            if (is_array($repo)) {
+                $repos[] = $repo;
+            }
+        }
+
+        $next = githubParseLinkHeader($result['headers']['link'] ?? null)['next'];
+        if ($next === null) {
+            return $repos;
+        }
+        if (!str_starts_with($next, 'https://api.github.com/')) {
+            app_log('error', 'GitHub org repo listing: unexpected Link target', ['next' => $next]);
+            return null;
+        }
+        $endpoint = substr($next, strlen('https://api.github.com'));
+
+        // Stay polite between pages; a long wait mid-enumeration means the
+        // quota is gone — bail and let the next scheduled run redo it.
+        $delay = githubRateLimitDelaySeconds(githubRateLimitFromHeaders($result['headers']), 50);
+        if ($delay > 60) {
+            app_log('warning', 'GitHub org repo listing: rate limited mid-enumeration; aborting', ['delay' => $delay]);
+            return null;
+        }
+        if ($delay > 0) {
+            sleep($delay);
+        }
+    }
+
+    app_log('error', 'GitHub org repo listing: page cap reached', ['max_pages' => $maxPages]);
+    return null;
 }
 
 /**

@@ -14,6 +14,267 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Fixed
+- **Weekly stats update was missing external partner offerings.** (#375) The
+  enrolment sync matched each ELM offering to an LSApp class and updated its
+  numbers, discarding everything that didn't match — so partner offerings with
+  no LSApp class (and six of the eleven enrollment-status buckets) never reached
+  the weekly partner stats report. The sync now **lands the full
+  `GBC_CURRENT_COURSE_INFO` export** into a new `elm_course_stats` snapshot every
+  run (every offering, every status bucket, tagged with the run and an "as of"
+  timestamp) *in addition to* updating matched classes. Point the weekly
+  partner-stats saved query at the `elm_course_stats_latest` view (LEFT JOIN
+  `courses`/`partners` for attribution) and external offerings reappear. Run the
+  enrolment sync before the weekly campaign so the numbers are fresh.
+
+### Changed
+- **Docs landing: the Unfiled bucket is grouped by type.** (#372) Rather than one
+  long flat list, unfiled pages (no function, team, or section) are now grouped by
+  their **type** (Guide / Reference / …) as collapsed sections, matching the
+  Browse-by-type facet — since every page already has a type from its path.
+- **Docs viewer header redesigned.** (#370) A documentation page now leads with what
+  it *is* — its **Section**, **Team**, and **Function** as plain labelled text at the
+  top (Section + Team inline above Function; functions link to the function map, teams
+  to their team page, and a section's Team resolves from its team scope) — replacing
+  the breadcrumb trail so the underlying type folders stay out of the way. Everything
+  else moves into the sidebar, inline (no popovers): an **Owner** panel (a person card
+  with a hover popover for View Profile / Email / Teams, plus claim/release/assign),
+  a **Links** panel (function & section management, each in its own sub-card), and an
+  **Actions** menu (Edit / History / GitHub / Export / Update / Archive). **Bookmark**
+  stays with the content, and the sync date is abbreviated (`Jul 25, '26`).
+- **Docs sidebar consistency.** (#370) The Import Word and New page screens now carry
+  the same sidebar as the rest of the hub, and the current page's menu item is
+  highlighted (search results highlight nothing — searching is its own state). **Your
+  bookmarks** move up under the main menu as a collapsible **card**. On the landing, a
+  **For [Team]** section with more than three pages starts collapsed.
+- **Docs landing browses by labels, not raw folders.** (#367, Phase 2) The landing's
+  "Browse the docs" folder tree is retired. Pages are now surfaced by their app-side
+  labels — team sections, **By function**, and a new **Unfiled** bucket (pages not
+  yet linked to a function, team, or section — a nudge to organise them via the
+  page's Links). The folder tree is reborn as a clean **Browse by type** facet
+  (Guide / Reference / Development / …) using the type labels instead of raw folder
+  names.
+- **New docs are filed by "type", not a raw folder.** (#367, Phase 1) Creating a
+  page or importing a Word document now asks for a **type** — Guide, Reference,
+  Development, or General — instead of a folder. The type *is* the physical folder
+  (`docs/<type>/`); functions, teams, and sections do the in-app organising. The old
+  free-form folder picker (and "New folder…") is gone, and an unrecognised type
+  falls back to `docs/general/`, never the bare `docs/` root. Existing pages already
+  carry their type in their path, so nothing moves.
+- **Docs viewer caps the reading width.** (#365) Rendered documentation content no
+  longer stretches the full width of the column — it's capped at a comfortable
+  prose measure so text stays readable on wide/4K screens. Wide tables scroll
+  within the column; the page header and toolbar are unaffected.
+- **Documentation dashboard feels like the rest of the hub.** (#361) The dashboard
+  now uses the same left sidebar as every other docs page — search box, menu, and
+  bookmarks — with its section nav folded in, instead of a bespoke one. The docs
+  sidebar menu picks up the `list-group` "navlist" styling (with an active-item
+  highlight), and on the **Linkages** section the function and team names are now
+  clickable — functions link to the function map, teams to their card on the teams
+  page.
+- **Documentation dashboard is now progressive-disclosure.** (#357) The dashboard
+  no longer renders a dozen panels in one wall. It has a left **section nav** —
+  **Overview** (totals + pages-by-folder), **Ownership** (owners, recent claims,
+  unowned worklist), **Activity** (recently updated, stalest, most bookmarked), and
+  **Linkages** (docs by function, functions-without-docs, docs by team) — and only
+  the selected section's queries run (down from eleven per view). Switching sections
+  swaps the panel in place via htmx with the URL kept in sync, and falls back to a
+  full page load with no JavaScript. The Unowned count rides along as a nav badge.
+- **Documentation hub now uses the standard app sidebar.** (#356) The docs landing,
+  every rendered doc page, and the **Sections** admin carry the same left
+  **sidebar** as the rest of the app, holding **search**, your **Your bookmarks**
+  list (archived pages excluded), and the hub menu — **Documentation home**,
+  **Dashboard**, and (for admins) **Sections**, **Import Word**, and **New page**.
+  The old top toolbar and the bookmarks widget beside "For your team" are gone. In
+  the **page editor**, the **Move or rename** and **Delete** controls now live in a
+  dedicated sidebar (decluttering the editor). The sidebar collapses on narrow
+  screens via the toggle button and stays open with no JavaScript.
+- **Archived docs are fully hidden in-app.** (#349) Once a page is archived
+  (moved under `docs/archive/`) it no longer appears in search, the folder browser,
+  the page picker, or documentation sections — the `docs/archive` folder isn't
+  shown, and navigating to it redirects to the docs home. An archived page is
+  reachable only by its direct link (which still shows **Restore**) or on GitHub.
+  This fixes archived pages leaking into the page picker. The documentation
+  **landing is also rebuilt** and no longer dumps the hand-maintained
+  `docs/README.md`: curated team/**Everyone** sections stay expanded (with a
+  **Your bookmarks** widget beside "For your team" when you have any), while the
+  doc **folders** (Guides, Development, Reference, …) become **collapsed** sections
+  listing all their pages — everything one click away without a wall of links
+  (native `<details>`, works with no JavaScript). The README still lives in the
+  repo and opens via its direct link.
+
+### Added
+- **Docs landing: your functions and their docs.** (#363) The **For [Team]**
+  section on the documentation landing is now a two-column layout — the team's
+  featured sections on the left, and a new **Your functions** panel on the right
+  listing the functions you're assigned to (via the org function map) that have
+  documentation, with each one's linked docs. Function names link to the function
+  map; docs open in the viewer. Archived docs are excluded, and functions with no
+  docs yet are omitted.
+- **Assign a doc page to functions & sections from the page.** (#350) Admins can
+  now manage a page's function links and section membership directly from the doc
+  page — a **Links** popover in the toolbar with a type-ahead add picker (a
+  `<combo-picker>` progressive enhancement over a native select) and remove chips
+  for each. The header badges (#352) show the current linkages; this makes them
+  editable in place, no trip to the function map or sections admin required.
+- **Landing: browse docs by function.** (#352) The documentation landing has a new
+  collapsed **By function** group (beside "Browse the docs") listing docs grouped
+  by the function they support — another way in beyond team and folder. This
+  completes the #352 pass surfacing the function/team linkages (dashboard widgets,
+  page badges, and now the landing).
+- **Doc pages show their function & section linkages.** (#352) Each documentation
+  page now displays, in its header, the **functions** it supports and the
+  **sections** it belongs to as badges (team-scoped sections are flagged) — a
+  read-only view of the linkages right where you read the page. Editing them from
+  the page is #350.
+- **Documentation dashboard: function & team coverage.** (#352) The docs
+  dashboard now surfaces the function and team linkages beyond a lone count:
+  **Docs by function** (functions grouped by category, each expandable to its
+  linked docs), **Functions without docs** (a coverage worklist mirroring
+  Unowned pages), and **Docs by team** (section and doc counts scoped per team).
+  Archived docs are excluded throughout.
+- **Team-scoped documentation sections.** (#344) Admins can group doc pages into
+  ordered **sections** and scope each to teams at `/documentation/sections.php`
+  (**Sections** in the docs toolbar). The documentation landing then **features
+  those sections up front for each viewer** — a section with no teams shows to
+  everyone; a team-scoped section shows to that team and its sub-teams
+  (`teams.parent_team_id` roll-up), grouped as "For your team" and "Everyone".
+  Scoping is *surfacing*, not access control — every page stays viewable and
+  searchable by anyone regardless of section. Migration:
+  `tools/migrate_doc_sections.php`.
+- **Paste from the web as Markdown in the doc editor.** (#343) Pasting content
+  copied from a web page into the documentation editor now converts it to
+  Markdown automatically — server-side via Pandoc (reusing the Word import/export
+  binary), so scripts and styling are stripped and headings/lists/links/tables
+  survive. Plain-text pastes are untouched, and any failure falls back to pasting
+  the plain text, so paste always works. Progressive enhancement on the EasyMDE
+  editor; degrades to a normal textarea with no JS. Requires `PANDOC_BINARY_PATH`.
+- **Export documentation pages to Word.** (#340) Any viewer can download a
+  hub page as a `.docx` from the page's **⋮ More → Export to Word** menu.
+  Pandoc converts the stored Markdown (reusing the Word-import binary and
+  shell-free runner) and embeds the page's images. An invisible marker records
+  which page the file came from, completing round-trip editing: edit in Word,
+  then either use **⋮ More → Update from Word** on the page or re-upload through
+  Import Word to **update the same page in place** — the review screen offers
+  Update vs. Create, and because the path is unchanged the page keeps its owner,
+  bookmarks, and function links (the owner is notified as with any edit).
+  Requires the same `PANDOC_BINARY_PATH` as Word import; degrades to a clear
+  message when Pandoc isn't configured.
+- **Enrolment sync heartbeat.** (#318) The ELM enrolment sync now emails the
+  Telemetry Monitoring function group on every run — classes parsed/updated
+  plus the ELM export file's own timestamp (a stale export is a warning even
+  when the sync runs). Silence means the enrolment sync stopped. Wire-up:
+  `tools/migrate_enrolment_sync_heartbeat.php`.
+
+### Fixed
+- **Sync-created courses carry request provenance, and new catalog courses
+  are never silent.** (#317) Courses created by the ELM course sync now
+  record `requested` (the sync run time) and `requested_by_person_id` (the
+  "Sync Bot" person, self-created per environment); admin-created courses
+  record the acting admin as requester and modifier. Two new notifications
+  via the standard email system: an email to the **New Partner ELM Course
+  Monitor** function group whenever the sync adds a brand-new course, and a
+  run-summary heartbeat to **Telemetry Monitoring** on every sync run — if
+  the heartbeat stops arriving, the sync has stopped running. Existing
+  sync-created courses are backfilled by
+  `tools/migrate_elm_sync_provenance.php`, which also creates/wires the
+  function groups and activates the templates.
+
+### Fixed
+- **URL lookup now finds who links to a DEAD location.** (#307) Found live
+  on day one: pasting a 404ing URL returned nothing, because inbound links
+  could only be found through the target file — which, being dead, had no
+  file row — and relative spellings (`../embc/Resources/x.pdf`) never
+  string-match an absolute URL. Every internal link now stores its
+  **canonical resolved identity** (source + normalized target path) at
+  extraction time, even when broken; the lookup resolves the pasted URL to
+  the same identity and matches on it, dead or alive. Bonus: the Dead URLs
+  and Missing files reports now group spelling variants of one target into
+  a single row, with drill-down by canonical identity. Prod: run
+  `tools/migrate_content_inventory_content_index.php` (or let the indexer
+  self-heal), then `php tools/content-index.php --full --loop` to backfill
+  identities onto existing links.
+
+### Added
+- **Unified link lookup across content and course repos.** (#307 Phase 4 —
+  the read-only milestone) The URL lookup in Link Reports now answers "who
+  links to this?" across BOTH planes at once: production content
+  (resolution-based, so every spelling of an internal link is found) and
+  the course-repo index (matched against all the URL's spellings — scheme
+  variants, root-relative, protocol-relative). Repo hits deep-link straight
+  to the file and line on GitHub. Works even while one index is still
+  filling.
+
+### Changed
+- **Broken links now means dead URLs.** (#307) The Link Reports default view
+  is now **Dead URLs** — links written as web addresses (absolute or
+  root-relative) whose target no longer exists on our sites, the report the
+  feature was always for. Document-relative in-package breakage moved to its
+  own **Missing files** view (package integrity), and unresolved JS/JSON
+  string literals — AMD module IDs and token names inside vendored course
+  players that were flooding the report — are now recorded as unverifiable
+  rather than broken (`tools/migrate_broken_link_semantics.php` re-flags
+  existing rows). The dashboard card headline is the dead-URL count.
+
+### Added
+- **GitHub repo index: course-repo content + link inventory.** (#307 Phase 3)
+  The Git-plane twin of the content index: a scheduled worker
+  (`repo_index`, every 15 minutes) enumerates the org's repositories
+  (metadata only) and indexes text content (FTS-searchable) and outbound
+  links with exact byte offsets from a single zipball per repo — one API
+  call per repo, rate-limit governed. **Content indexing is scoped**: only
+  repos referenced by a course (`courses.repository_url`) or tagged with
+  the `lsapp-index` GitHub topic are downloaded — the org's unrelated repos
+  stay inventory-only. Link targets share the filesystem index's
+  normalization, setting up the Phase 4 unified "who links to this?" search
+  across repos and both content shares. The GitHub HTTP layer now captures
+  response headers (rate limits, pagination, ETags), and Markdown joins the
+  link extractors. Migration: `tools/migrate_github_repo_index.php`.
+
+- **Content search and link reports in the content inventory.** (#307 Phase 2,
+  super-only) New "Search Content" page — ranked full-text search with
+  highlighted snippets across everything the content index has stored, plus a
+  case-sensitive exact-match mode — and a "Link Reports" page: broken internal
+  links grouped by missing target (drillable to every occurrence), external
+  domains ranked by link count, and a URL lookup that resolves the pasted
+  address to an inventory file so every spelling of a link (relative,
+  root-relative, absolute, default-document) is found. The inventory dashboard
+  gains a Content Index summary card.
+
+- **Content index: full-text + link inventory for production content.** (#307)
+  New content-inventory engine (`includes/content_index_service.php` +
+  `tools/content-index.php`, scheduled task `content_index` every 10 minutes)
+  that reads the text files the scanner has inventoried and stores their
+  content in an FTS5 search index plus every outbound link with its exact
+  byte offset, normalized form, and resolution status (resolved / broken /
+  external, cross-source aware). JS files are links-only by default. Backed
+  by new tables in `content_inventory.db`
+  (`tools/migrate_content_inventory_content_index.php`); search/links UI
+  follows in Phase 2.
+
+- **Published Feeds panel on the sync page.** (#303) The Course Catalog Sync
+  tab now shows each of the three published JSON feeds with its last-published
+  time and size (read from the publish directory) and a link to its live URL
+  under `https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/`. The
+  public base URL is the new `FEED_PUBLIC_BASE` constant (also used for the
+  course feed's `feed_url` metadata), and the data-sync guide gained a
+  "Where the feeds are published" section documenting the production junction
+  wiring.
+
+### Fixed
+- **Registration Link is editable on manually managed PSALS courses.** (#303)
+  The course edit form locked the Registration Link field for every ELM
+  course, but for manually managed ones (`hub_include_sync = 0`) that field
+  is exactly what the HUB feed publishes — so it must be editable. The lock
+  now applies only to sync-managed ELM courses, and the field's help text
+  explains where the link goes when the course is manually managed.
+- **Feed emits the hand-entered Registration Link for manually managed
+  courses again.** (#303) The publisher's URL rule compared `hub_include_sync`
+  against the legacy string `'no'`, but the column is an integer `0/1` in the
+  new schema — so the check never matched and every PSA Learning System course
+  got a constructed ELM deep link. Manually managed courses (e.g. Annual
+  Review, which links to ELM search results because org-specific variants
+  exist rather than one canonical course) now publish their Registration Link,
+  matching the legacy feed's behaviour.
 - **ELM sync no longer removes manually managed courses from the LearningHUB.**
   A PSA Learning System course that is published with `hub_include_sync = 0`
   (manually managed — e.g. Annual Review, which Stage 1 always drops because

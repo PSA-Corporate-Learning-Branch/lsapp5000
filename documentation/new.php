@@ -22,59 +22,42 @@ if (!isDocumentationWriteEnabled()) {
     );
 }
 
-// Existing folders for the dropdown.
-$existingDirs = $db->query(
-    "SELECT DISTINCT directory FROM github_docs ORDER BY directory"
-)->fetchAll(PDO::FETCH_COLUMN);
-if (!in_array('docs', $existingDirs, true)) {
-    array_unshift($existingDirs, 'docs');
-}
+// Doc "type" choices (#367): type is the physical-folder axis — pick one at create.
+$docTypes = documentationDocTypes();
 
 // Form state — populated either from GET defaults or from a failed POST.
 $formError = '';
-$formFolder = trim($_GET['dir'] ?? '');
-$formNewFolder = '';
 $formFilename = '';
 $formTitle = '';
 $formBody = '';
 
-// Clamp ?dir= to something sensible. If it doesn't match any known dir
-// or violate path-segment rules, default to "docs" (root).
-if ($formFolder !== '' && !in_array($formFolder, $existingDirs, true)) {
-    // Allow a not-yet-known folder if it would still pass path validation
-    // when combined with a placeholder filename.
-    $probe = validateDocumentationPath($formFolder . '/placeholder.md');
-    if (!$probe['ok']) {
-        $formFolder = 'docs';
-    }
+// Default the type from ?dir when creating from within a folder view (its
+// top-level folder); otherwise the first type. Unknown/legacy folders fall back.
+$formType = '';
+$dirParam = trim($_GET['dir'] ?? '');
+if (str_starts_with($dirParam, 'docs/')) {
+    $formType = explode('/', substr($dirParam, strlen('docs/')))[0];
 }
-if ($formFolder === '') {
-    $formFolder = 'docs';
+if (!isset($docTypes[$formType])) {
+    $formType = (string)array_key_first($docTypes);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
 
-    $folderChoice = trim($_POST['folder'] ?? '');
-    $newFolder = trim($_POST['new_folder'] ?? '');
+    $type = trim($_POST['type'] ?? '');
     $filename = trim($_POST['filename'] ?? '');
     $title = trim($_POST['title'] ?? '');
     $body = (string)($_POST['body'] ?? '');
 
     // Repopulate the form on any failure path.
-    $formFolder = $folderChoice ?: $formFolder;
-    $formNewFolder = $newFolder;
+    $formType = isset($docTypes[$type]) ? $type : $formType;
     $formFilename = $filename;
     $formTitle = $title;
     $formBody = $body;
 
-    $folder = $folderChoice === '__new__' ? $newFolder : $folderChoice;
-    $folder = trim($folder, '/');
-
     if ($title === '' && $filename === '') {
         $formError = 'Please provide a title or a filename.';
-    } elseif ($folder === '') {
-        $formError = 'Please choose a folder.';
     } else {
         // Auto-derive filename from title if blank.
         if ($filename === '') {
@@ -86,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($filename === '') {
             $formError = 'Could not derive a filename from that title — please supply one.';
         } else {
-            $path = $folder . '/' . $filename;
+            $path = documentationPathForType($type, $filename);
             $pathCheck = validateDocumentationPath($path);
             if (!$pathCheck['ok']) {
                 $formError = 'Invalid path: ' . $pathCheck['error'];
@@ -122,11 +105,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$sidebarActive = 'new';
 $page_title = 'New documentation page';
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="container py-4">
+<div class="container-fluid">
+    <div class="row gx-0">
+        <?php include __DIR__ . '/_sidebar.php'; ?>
+        <div class="col p-3 p-md-4">
+            <button class="btn btn-outline-secondary app-sidebar-toggle mb-3" type="button"
+                    data-sidebar-target="#docsSidebar" aria-expanded="true" aria-controls="docsSidebar"
+                    aria-label="Toggle sidebar">
+                <i class="bi bi-layout-sidebar" aria-hidden="true"></i>
+            </button>
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="<?= $base ?>/documentation/">Documentation</a></li>
@@ -149,27 +141,18 @@ include __DIR__ . '/../includes/header.php';
                 <?= csrfField() ?>
 
                 <div class="mb-3">
-                    <label for="folder" class="form-label">Folder</label>
-                    <select class="form-select" id="folder" name="folder">
-                        <?php foreach ($existingDirs as $dir) : ?>
-                            <option value="<?= htmlspecialchars($dir) ?>"
-                                    <?= $formFolder === $dir ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($dir) ?>
+                    <label for="type" class="form-label">Type</label>
+                    <select class="form-select" id="type" name="type" required>
+                        <?php foreach ($docTypes as $slug => $label) : ?>
+                            <option value="<?= htmlspecialchars($slug) ?>"
+                                    <?= $formType === $slug ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($label) ?>
                             </option>
                         <?php endforeach; ?>
-                        <option value="__new__" <?= $formFolder === '__new__' ? 'selected' : '' ?>>
-                            New folder…
-                        </option>
                     </select>
-                </div>
-
-                <div class="mb-3">
-                    <label for="new_folder" class="form-label">New folder path</label>
-                    <input type="text" class="form-control" id="new_folder" name="new_folder"
-                           placeholder="docs/new-folder"
-                           value="<?= htmlspecialchars($formNewFolder) ?>">
                     <div class="form-text">
-                        Only used if you select <em>New folder…</em> above. Must start with <code>docs/</code>.
+                        Files the page under <code>docs/&lt;type&gt;/</code>. Functions, teams, and
+                        sections organise it in the app — set those from the page's <strong>Links</strong>.
                     </div>
                 </div>
 
@@ -195,7 +178,13 @@ include __DIR__ . '/../includes/header.php';
                 <div class="mb-3">
                     <label for="body" class="form-label">Body (Markdown)</label>
                     <textarea id="body" name="body" class="form-control" rows="18"
-                              data-easymde data-easymde-min-height="400px"><?= htmlspecialchars($formBody) ?></textarea>
+                              data-easymde data-easymde-min-height="400px"
+                              data-easymde-html-paste="<?= $base ?>/documentation/convert-html.php"
+                              data-easymde-csrf="<?= htmlspecialchars(generateCSRFToken()) ?>"><?= htmlspecialchars($formBody) ?></textarea>
+                    <div class="form-text">
+                        <i class="bi bi-clipboard-plus me-1" aria-hidden="true"></i>
+                        Paste content copied from a web page and it will be converted to Markdown automatically.
+                    </div>
                 </div>
 
                 <div class="d-flex gap-2">
@@ -207,7 +196,9 @@ include __DIR__ . '/../includes/header.php';
             </form>
         </div>
     </div>
-</div>
+        </div><!-- /.col -->
+    </div><!-- /.row -->
+</div><!-- /.container-fluid -->
 
 <?php include __DIR__ . '/../includes/easymde.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

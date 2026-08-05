@@ -116,7 +116,7 @@ You will need to authenticate with your Anthropic API key on first run.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `DEV_REMOTE_USER` | `lighthouse-user` | Simulated authenticated user for development |
+| `DEV_REMOTE_USER` | `IDIR\ahaggett` (set in `.devcontainer/compose.yaml`) | Simulated authenticated user for development |
 | `TZ` | `America/Vancouver` | Container timezone |
 
 ### Ports
@@ -191,16 +191,16 @@ Automated accessibility audits on all views.
 php scripts/seed-lighthouse-data.php
 
 # Create auth file
-echo "DEV_REMOTE_USER=lighthouse-user" > .env
+echo "DEV_REMOTE_USER=IDIR\ahaggett" > .env
 
 # Start server
-php -S localhost:8000 &
+php -S localhost:8383 dev_router.php &
 
 # Run accessibility audit
 npm run lighthouse
 ```
 
-All pages must score 90%+ on accessibility.
+The audit targets `http://localhost:8383` under base path `/lsapp`; the default accessibility threshold is 100.
 
 ### Security Scanning
 
@@ -245,7 +245,7 @@ lsapp5000/
 ├── course_edit.php           # Edit course information
 ├── class.php                 # Class instance details
 ├── upcoming_classes.php      # Scheduled classes list
-├── partners.php              # Learning hub partners
+├── partners/                 # Learning hub partners sub-app
 ├── people.php                # Instructors and staff
 │
 ├── course-changes/           # Change request workflow
@@ -274,7 +274,7 @@ lsapp5000/
 ├── includes/                 # Shared components
 │   ├── header.php            # HTML head and navigation
 │   ├── footer.php            # Footer and scripts
-│   ├── nav.php               # Navigation menu
+│   ├── navigation.php        # Single source for the nav menu
 │   ├── auth.php              # Authentication handling
 │   ├── config.php            # Application configuration
 │   ├── db_connection.php     # Database connection
@@ -365,23 +365,10 @@ podman exec -it <container_name> sqlite3 /var/www/data/course_management.db ".ta
 
 1. Create a feature branch from `main`
 2. Make changes following coding standards
-3. Run all checks:
-   ```bash
-   composer lint
-   composer phpstan
-   composer test
-   ```
+3. Run all checks with `composer ci` (lint + PHPStan + security + tests)
 4. Commit with descriptive message
-5. Push and create pull request
+5. Push — the pre-push hook runs `composer ci` again as a gate
 
-## CI/CD Workflows
+## CI/CD
 
-All checks run automatically on push and pull request:
-
-| Workflow | File | Triggers |
-|----------|------|----------|
-| Tests | `.github/workflows/tests.yml` | All pushes |
-| Static Analysis | `.github/workflows/static-analysis.yml` | All pushes |
-| Lint | `.github/workflows/lint.yml` | All pushes |
-| Security | `.github/workflows/security.yml` | All pushes, weekly |
-| Lighthouse | `.github/workflows/lighthouse.yml` | PHP/CSS changes |
+CI is **local-first**: `composer ci` (lint + PHPStan + security + PHPUnit) runs via the `.githooks/pre-push` hook before every push. The GitHub Actions workflows are a backstop that runs only on pushes to `main`, and their push triggers are currently commented out to conserve Actions minutes. Nothing runs on pull requests. See [CI/CD and Developer Tooling](ci-cd.md) for the full model and rationale.

@@ -127,6 +127,37 @@ function initEasyMDE(root) {
 
         textarea._easymde = editor;
 
+        // Opt-in: convert pasted HTML (copied from a web page) to Markdown via a
+        // server endpoint, then insert it at the cursor. Progressive enhancement —
+        // only a paste that carries text/html is intercepted; plain-text pastes are
+        // left to CodeMirror, and any failure falls back to the clipboard's plain
+        // text, so paste always does something sensible.
+        var htmlPasteUrl = textarea.getAttribute('data-easymde-html-paste');
+        if (htmlPasteUrl) {
+            var htmlPasteCsrf = textarea.getAttribute('data-easymde-csrf') || '';
+            cm.on('paste', function (cmInstance, e) {
+                if (!e.clipboardData) return;
+                var html = e.clipboardData.getData('text/html');
+                if (!html) return; // plain-text paste → let CodeMirror handle it
+                e.preventDefault();
+                var plain = e.clipboardData.getData('text/plain') || '';
+                fetch(htmlPasteUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    credentials: 'same-origin',
+                    body: 'html=' + encodeURIComponent(html)
+                        + '&csrf_token=' + encodeURIComponent(htmlPasteCsrf)
+                }).then(function (r) {
+                    return r.ok ? r.json() : null;
+                }).then(function (data) {
+                    var md = data && typeof data.markdown === 'string' ? data.markdown : '';
+                    cmInstance.replaceSelection(md !== '' ? md : plain);
+                }).catch(function () {
+                    cmInstance.replaceSelection(plain);
+                });
+            });
+        }
+
         // When initialized while hidden (e.g. inside a checkbox-toggled or
         // collapsed container), CodeMirror paints with a collapsed height until
         // refreshed. Refresh whenever the editor first becomes visible.

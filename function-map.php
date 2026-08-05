@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/function_docs_service.php';
 
 requireAuth();
 
@@ -95,6 +96,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header("Location: $base/function-map.php?id=$functionId");
         exit;
+    } elseif ($action === 'add_doc' && isAdmin()) {
+        // Linking docs is curation of the function definition, so it is
+        // admin-only — unlike person/team membership above.
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        $result = addFunctionDocumentation($db, $functionId, (string)($_POST['doc_path'] ?? ''));
+        $message = (string)($result['message'] ?? '');
+        $messageType = $result['ok'] ? 'success' : 'danger';
+        header("Location: $base/function-map.php?id=$functionId" . ($message ? '&msg=' . urlencode($message) . '&mt=' . $messageType : ''));
+        exit;
+    } elseif ($action === 'remove_doc' && isAdmin()) {
+        $functionId = (int)($_POST['function_id'] ?? 0);
+        removeFunctionDocumentation($db, $functionId, (string)($_POST['doc_path'] ?? ''));
+        header("Location: $base/function-map.php?id=$functionId");
+        exit;
     } elseif ($action === 'create_function' && isAdmin()) {
         $category = sanitizeText($_POST['category'] ?? '');
         $name = sanitizeText($_POST['name'] ?? '');
@@ -155,6 +170,7 @@ $selectedId = (int)($_GET['id'] ?? 0);
 $selectedFunction = null;
 $assignedPeople = [];
 $assignedTeams = [];
+$functionDocs = [];
 
 if ($selectedId) {
     $fnStmt = $db->prepare("SELECT * FROM functions WHERE id = ?");
@@ -181,6 +197,9 @@ if ($selectedId) {
         ");
         $teamsStmt->execute([$selectedId]);
         $assignedTeams = $teamsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Documentation pages linked to this function (#328)
+        $functionDocs = listFunctionDocumentation($db, (int)$selectedId);
 
         // Email templates that target this function
         $emailStmt = $db->prepare("
@@ -400,109 +419,190 @@ include 'includes/header.php';
                         <?php endif; ?>
 
                         <div class="card-body">
-                            <h3 class="h6 mb-3">Assigned People <span class="badge text-bg-secondary"><?= count($assignedPeople) ?></span></h3>
-
-                            <?php if (empty($assignedPeople)) : ?>
-                                <p class="text-body-secondary">No one is assigned to this function.</p>
-                            <?php else : ?>
-                                <div class="list-group list-group-flush mb-3">
-                                    <?php foreach ($assignedPeople as $person) : ?>
-                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                            <div>
-                                                <?php if ($person['name']) : ?>
-                                                    <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['name']) ?></a>
-                                                    <?php if ($person['status'] !== 'Active') : ?>
-                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($person['status']) ?></span>
-                                                    <?php endif; ?>
-                                                    <?php if ($person['title']) : ?>
-                                                        <br><small class="text-body-secondary"><?= htmlspecialchars($person['title']) ?></small>
-                                                    <?php endif; ?>
-                                                <?php else : ?>
-                                                    <code><?= htmlspecialchars($person['idir'] ?? 'Unknown') ?></code>
-                                                    <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Not in system</span>
-                                                <?php endif; ?>
+                            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+                                <!-- Assigned People -->
+                                <div class="col">
+                                    <div class="card h-100">
+                                        <div class="card-header d-flex justify-content-between align-items-center">
+                                            <span class="fw-semibold"><i class="bi bi-people me-1" aria-hidden="true"></i>Assigned People</span>
+                                            <span class="badge text-bg-secondary rounded-pill"><?= count($assignedPeople) ?></span>
+                                        </div>
+                                        <?php if (empty($assignedPeople)) : ?>
+                                            <div class="card-body">
+                                                <p class="text-body-secondary small mb-0">No one is assigned to this function.</p>
                                             </div>
-                                            <form method="post" class="d-inline">
+                                        <?php else : ?>
+                                            <div class="list-group list-group-flush">
+                                                <?php foreach ($assignedPeople as $person) : ?>
+                                                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                                        <div>
+                                                            <?php if ($person['name']) : ?>
+                                                                <a href="<?= $base ?>/person.php?id=<?= urlencode($person['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($person['name']) ?></a>
+                                                                <?php if ($person['status'] !== 'Active') : ?>
+                                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= htmlspecialchars($person['status']) ?></span>
+                                                                <?php endif; ?>
+                                                                <?php if ($person['title']) : ?>
+                                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($person['title']) ?></small>
+                                                                <?php endif; ?>
+                                                            <?php else : ?>
+                                                                <code><?= htmlspecialchars($person['idir'] ?? 'Unknown') ?></code>
+                                                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Not in system</span>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                        <form method="post" class="d-inline">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="remove_person">
+                                                            <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                                            <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['idir'] ?? '') ?>">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove person">
+                                                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+                                        <div class="card-footer bg-transparent">
+                                            <form method="post" class="d-flex gap-2 align-items-end">
                                                 <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="remove_person">
+                                                <input type="hidden" name="action" value="add_person">
                                                 <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
-                                                <input type="hidden" name="person_id" value="<?= htmlspecialchars($person['idir'] ?? '') ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove person">
-                                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                                                </button>
+                                                <div class="flex-grow-1">
+                                                    <?= peoplePickerField($db, [
+                                                        'name' => 'person_id',
+                                                        'scope' => 'active',
+                                                        'label' => 'Add Person',
+                                                        'placeholder' => 'Start typing a name…',
+                                                        'required' => true,
+                                                        'auto_submit' => false,
+                                                        'show_submit' => false,
+                                                    ]) ?>
+                                                </div>
+                                                <button type="submit" class="btn btn-primary">Add</button>
                                             </form>
                                         </div>
-                                    <?php endforeach; ?>
+                                    </div>
                                 </div>
-                            <?php endif; ?>
 
-                            <!-- Add person form -->
-                            <form method="post" class="d-flex gap-2 align-items-end">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="add_person">
-                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
-                                <div class="flex-grow-1">
-                                    <?= peoplePickerField($db, [
-                                        'name' => 'person_id',
-                                        'scope' => 'active',
-                                        'label' => 'Add Person',
-                                        'placeholder' => 'Start typing a name…',
-                                        'required' => true,
-                                        'auto_submit' => false,
-                                        'show_submit' => false,
-                                    ]) ?>
-                                </div>
-                                <button type="submit" class="btn btn-primary">Add</button>
-                            </form>
-
-                            <hr>
-
-                            <h3 class="h6 mb-3">Assigned Teams <span class="badge text-bg-secondary"><?= count($assignedTeams) ?></span></h3>
-
-                            <?php if (empty($assignedTeams)) : ?>
-                                <p class="text-body-secondary">No teams assigned to this function.</p>
-                            <?php else : ?>
-                                <div class="list-group list-group-flush mb-3">
-                                    <?php foreach ($assignedTeams as $team) : ?>
-                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                            <div>
-                                                <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($team['name']) ?></a>
-                                                <?php if ($team['description']) : ?>
-                                                    <br><small class="text-body-secondary"><?= htmlspecialchars($team['description']) ?></small>
-                                                <?php endif; ?>
+                                <!-- Assigned Teams -->
+                                <div class="col">
+                                    <div class="card h-100">
+                                        <div class="card-header d-flex justify-content-between align-items-center">
+                                            <span class="fw-semibold"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Assigned Teams</span>
+                                            <span class="badge text-bg-secondary rounded-pill"><?= count($assignedTeams) ?></span>
+                                        </div>
+                                        <?php if (empty($assignedTeams)) : ?>
+                                            <div class="card-body">
+                                                <p class="text-body-secondary small mb-0">No teams assigned to this function.</p>
                                             </div>
-                                            <form method="post" class="d-inline">
+                                        <?php else : ?>
+                                            <div class="list-group list-group-flush">
+                                                <?php foreach ($assignedTeams as $team) : ?>
+                                                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                                        <div>
+                                                            <a href="<?= $base ?>/teams.php?team[]=<?= urlencode($team['id']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($team['name']) ?></a>
+                                                            <?php if ($team['description']) : ?>
+                                                                <br><small class="text-body-secondary"><?= htmlspecialchars($team['description']) ?></small>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                        <form method="post" class="d-inline">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="remove_team">
+                                                            <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                                            <input type="hidden" name="team_id" value="<?= htmlspecialchars($team['id']) ?>">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove team">
+                                                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+                                        <div class="card-footer bg-transparent">
+                                            <form method="post" class="d-flex gap-2 align-items-end">
                                                 <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="remove_team">
+                                                <input type="hidden" name="action" value="add_team">
                                                 <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
-                                                <input type="hidden" name="team_id" value="<?= htmlspecialchars($team['id']) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove team">
-                                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                                                </button>
+                                                <div class="flex-grow-1">
+                                                    <label for="team_id" class="form-label small">Add Team</label>
+                                                    <select class="form-select" id="team_id" name="team_id" required>
+                                                        <option value="">Select a team...</option>
+                                                        <?php
+                                                        $allTeams = $db->query("SELECT id, name FROM teams WHERE is_branch = 1 ORDER BY sort_order, name")->fetchAll();
+                                                        foreach ($allTeams as $t) : ?>
+                                                            <option value="<?= htmlspecialchars($t['id']) ?>"><?= htmlspecialchars($t['name']) ?></option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                                <button type="submit" class="btn btn-primary">Add</button>
                                             </form>
                                         </div>
-                                    <?php endforeach; ?>
+                                    </div>
                                 </div>
-                            <?php endif; ?>
 
-                            <!-- Add team form -->
-                            <form method="post" class="d-flex gap-2 align-items-end">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="add_team">
-                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
-                                <div class="flex-grow-1">
-                                    <label for="team_id" class="form-label small">Add Team</label>
-                                    <select class="form-select" id="team_id" name="team_id" required>
-                                        <option value="">Select a team...</option>
-                                        <?php
-                                        $allTeams = $db->query("SELECT id, name FROM teams WHERE is_branch = 1 ORDER BY sort_order, name")->fetchAll();
-                                        foreach ($allTeams as $t) : ?>
-                                            <option value="<?= htmlspecialchars($t['id']) ?>"><?= htmlspecialchars($t['name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
+                                <!-- Related Documentation -->
+                                <div class="col">
+                                    <div class="card h-100">
+                                        <div class="card-header d-flex justify-content-between align-items-center">
+                                            <span class="fw-semibold"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Related Documentation</span>
+                                            <span class="badge text-bg-secondary rounded-pill"><?= count($functionDocs) ?></span>
+                                        </div>
+                                        <?php if (empty($functionDocs)) : ?>
+                                            <div class="card-body">
+                                                <p class="text-body-secondary small mb-0">No documentation is linked to this function.</p>
+                                            </div>
+                                        <?php else : ?>
+                                            <div class="list-group list-group-flush">
+                                                <?php foreach ($functionDocs as $doc) : ?>
+                                                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                                        <div>
+                                                            <?php if ($doc['exists']) : ?>
+                                                                <a href="<?= $base ?>/documentation/github-doc.php?path=<?= urlencode($doc['doc_path']) ?>" class="text-decoration-none fw-semibold">
+                                                                    <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= htmlspecialchars($doc['title']) ?>
+                                                                </a>
+                                                            <?php else : ?>
+                                                                <span class="text-body-secondary">
+                                                                    <i class="bi bi-file-earmark-x me-1" aria-hidden="true"></i><?= htmlspecialchars($doc['title']) ?>
+                                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">unavailable</span>
+                                                                </span>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                        <?php if (isAdmin()) : ?>
+                                                            <form method="post" class="d-inline">
+                                                                <?= csrfField() ?>
+                                                                <input type="hidden" name="action" value="remove_doc">
+                                                                <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                                                <input type="hidden" name="doc_path" value="<?= htmlspecialchars($doc['doc_path']) ?>">
+                                                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Unlink documentation">
+                                                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                                                </button>
+                                                            </form>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+                                        <?php if (isAdmin()) : ?>
+                                            <div class="card-footer bg-transparent">
+                                                <form method="post" class="d-flex gap-2 align-items-end">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="action" value="add_doc">
+                                                    <input type="hidden" name="function_id" value="<?= htmlspecialchars((string)(int)$selectedId) ?>">
+                                                    <div class="flex-grow-1">
+                                                        <?= docPickerField($db, [
+                                                            'name' => 'doc_path',
+                                                            'label' => 'Link a documentation page',
+                                                            'placeholder' => 'Search documentation…',
+                                                            'exclude' => array_column($functionDocs, 'doc_path'),
+                                                        ]) ?>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-primary">Add</button>
+                                                </form>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
-                                <button type="submit" class="btn btn-primary">Add</button>
-                            </form>
+                            </div>
                         </div>
                     </div>
 

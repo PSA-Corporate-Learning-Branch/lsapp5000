@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/app_settings.php';
+require_once __DIR__ . '/../includes/documentation_import_service.php';
 
 requireAuth(true);
 
@@ -119,6 +120,7 @@ $pageFeedbackLabels = getAppSetting('page_feedback_github_labels_default') ?? 'p
 $pageFeedbackPublicBaseUrl = getAppSetting('page_feedback_public_base_url') ?? '';
 $pageFeedbackProjectOwner = getAppSetting('page_feedback_github_project_owner') ?? '';
 $pageFeedbackProjectNumber = getAppSetting('page_feedback_github_project_number') ?? '';
+$pandocHealth = documentationPandocHealthCheck();
 
 $page_title = 'GitHub Settings';
 include __DIR__ . '/../includes/header.php';
@@ -300,6 +302,27 @@ include __DIR__ . '/../includes/header.php';
 
                             <button type="submit" class="btn btn-primary">Save Documentation Settings</button>
                         </form>
+
+                        <hr>
+                        <section aria-labelledby="word-import-health-heading">
+                            <h3 class="h6" id="word-import-health-heading">Word document imports</h3>
+                            <?php if ($pandocHealth['ok']) : ?>
+                                <p class="text-success mb-1">
+                                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                                    Pandoc <?= htmlspecialchars((string)$pandocHealth['version']) ?> is ready.
+                                </p>
+                            <?php else : ?>
+                                <p class="text-danger mb-1">
+                                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i>
+                                    Pandoc is unavailable:
+                                    <?= htmlspecialchars((string)($pandocHealth['message'] ?? 'health check failed')) ?>
+                                </p>
+                            <?php endif; ?>
+                            <p class="small text-body-secondary mb-0">
+                                Configured executable:
+                                <code class="text-break"><?= htmlspecialchars(PANDOC_BINARY_PATH) ?></code>
+                            </p>
+                        </section>
                     </div>
                 </div>
 

@@ -39,15 +39,11 @@ The people table includes a sortable **Access** column showing each person's per
 
 The column is sortable, so you can quickly find all admins or supers. The header bar also shows a coloured badge next to the logged-in user's name: red for Super, amber for Admin, no badge for User.
 
-![People directory showing leadership split with access column and role badges](../screenshots/people/people-leadership-table.png)
-
 To change a person's access level, open their profile, click **Edit**, and set the **Access Level** dropdown. Only Super users can change permission levels.
 
 ### Batch Audit
 
-Admins and Supers see an **Audit Batch** button in the page header. Clicking it runs a rate-limited batch of the people audit process from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
-
-![Audit Batch button in the people page header](../screenshots/people/people-audit-button.png)
+Supers see an **Audit Batch** button in the page header (it renders for Admins too, but the batch only runs for Supers). Clicking it runs a rate-limited batch of the people audit from the browser, checking a batch of people against the PSA demographic API and reporting how many records were updated, unchanged, or flagged. See [Application Settings](admin/settings.md) for more on audit configuration.
 
 ## Person Profiles
 
@@ -59,14 +55,12 @@ Click a name in the directory to open their full profile.
 
 The profile page shows:
 
-![Person profile card with photo, name, title, and team details](../screenshots/people/person-profile-card.png)
-
 - **Profile photo** (or coloured initials avatar) -- the colour is consistent per person
 - **Name, preferred name, and pronouns**
 - **Job title and classification** (from the demographic API)
 - **Team assignment** and organizational hierarchy (program, division, branch)
 - **Email and phone**
-- **IDIR and GUID** (visible to superadmins)
+- **IDIR** (shown to any authenticated viewer) and **GUID** (shown to Admins and up)
 - **Associated courses** -- courses where this person is listed as instructor, developer, or other role
 - **Associated classes** -- upcoming and recent classes
 - **Open change requests** -- change requests assigned to this person
@@ -74,11 +68,9 @@ The profile page shows:
 - **Last verified date** -- when their profile was last checked against the demographic API
 - **Audit flag** -- if the person was not found in the API, a warning badge is displayed
 
-![Person profile sidebar with actions and metadata](../screenshots/people/person-sidebar.png)
-
 ### Refreshing a Profile
 
-On any person's profile page, click **Refresh from Directory** to query the demographic API and update their name, email, title, phone, branch, and team assignment. This is available to all authenticated users, not just superadmins.
+On any person's profile page, click **Refresh from Directory** to query the demographic API and update their name, email, title, branch, and team assignment. This is available to all authenticated users, not just superadmins.
 
 If the person is not found in the API, their profile is flagged with a `not_found` warning. The flag is automatically cleared if a subsequent refresh finds them.
 
@@ -104,7 +96,7 @@ Editable fields include:
 Superadmins only. When the directory changes a person's IDIR (rare but it happens), the **Rename IDIR** panel at the bottom of the edit page applies the rename across the application in one transaction:
 
 - `people.IDIR` is updated by surrogate `id`
-- Denormalized references in `courses` (`CourseOwner`, `RequestedBy`), `classes` (`RequestedBy`, `Shipper`), and `partner_contacts.idir` (only rows linked by `person_id`) are updated to the new IDIR
+- `partner_contacts.idir` is updated for rows linked by `person_id`. Course and class person references are now `*_person_id` FKs, so they are rename-immune — no `courses` or `classes` update is needed
 - An audit row (`action = rename_idir`) is written with the old and new values
 - Audit history (`audit_log.actor` and similar historical attribution columns) is intentionally **not** rewritten — past actions remain attributed to the IDIR that performed them
 
@@ -130,6 +122,10 @@ People without a photo get a coloured circle with their initials. The colour is 
 
 To remove a photo, check "Remove current photo" on the edit page and save.
 
+## Adding a Person
+
+Admins can create a person record directly at **person_add.php** (linked from the People area). Enter the IDIR and any details you know — if the person exists in the government directory, a lookup pre-fills the blanks (name, email, title, branch). The form is the record: what you save is what the profile shows, and the nightly people audit keeps directory-sourced fields current afterwards.
+
 ## Teams
 
 ### Viewing Teams
@@ -144,9 +140,7 @@ Each team card shows:
 - Member count
 - A grid of profile avatars (photos or initials)
 - Hovering an avatar shows the person's name and job title
-- Directors have a star indicator
-
-![Team card showing the Executive Director with prominent placement](../screenshots/teams/teams-ed-card.png)
+- Directors get a green badge with their director title, plus featured placement
 
 Click a team card to see its full member list.
 
@@ -178,13 +172,13 @@ This means:
 - New people or those transferring from other teams get assigned to Leaders, not a sub-team
 - A person on Coaching whose branch changes to something other than "Corp Learning - People Leaders" will be moved to the new matching team
 
-### Managing Teams (Superadmin)
+### Managing Teams (Admin)
 
 Navigate to **Admin > Manage Teams** to manage team definitions.
 
 ![Teams admin page for creating and editing teams](../screenshots/teams/teams-admin.png)
 
-From this page, superadmins can:
+From this page, admins can:
 
 - **View** all teams with their member counts
 - **Add** a new team with name, description, branch mapping, and parent team
@@ -203,15 +197,17 @@ The function map at `/function-map.php` assigns people to operational roles inde
 
 Functions are grouped by category in the sidebar. Each function can have multiple people assigned. This is distinct from team membership -- a person on the Operations team might also be assigned to a Communications function.
 
-![Team functions display showing assigned people and roles](../screenshots/teams/teams-functions.png)
-
 ### Working with Functions
 
 - Browse functions by category using the sidebar
 - Click a function to see who is assigned
 - **Assign people** using the IDIR lookup field
 - **Remove assignments** by clicking the remove button next to a person's name
-- **Create, edit, and delete** function definitions (superadmin only)
+- **Create, edit, and delete** function definitions (admin only)
+
+### Related Documentation
+
+A function can point at one or more documentation pages, so anyone viewing it can find the docs that govern its work. Each selected function shows a **Related Documentation** list; admins link pages with a searchable picker (type to filter the docs mirror, then Add) and unlink them with the ✕. Linking is admin-only, and if a linked page is later renamed the link follows it.
 
 ### Functions and Email Routing
 
@@ -219,16 +215,15 @@ Functions are used for role-based email notifications. When an event triggers an
 
 ## People Audit
 
-The people audit system periodically checks people records against the PSA employee directory to keep profiles current. It updates name, email, title, phone, branch, and team assignment, and flags records that are no longer found in the directory.
+The people audit system periodically checks people records against the PSA employee directory to keep profiles current. It updates name, email, title, branch, and team assignment, and flags records that are no longer found in the directory.
 
 ### What Gets Updated
 
 | Field | Source |
 |-------|--------|
 | Name | API `name` field (formatted from "Last,First" to "First Last") |
-| Email | Constructed from name (`First.Last@gov.bc.ca`) |
+| Email | The API's `email` field (falls back to constructing `First.Last@gov.bc.ca` from the name only when the record has no email) |
 | Title | API `position_title` |
-| Phone | API `phone` |
 | Branch | API `level3_branch` (stored on people record) |
 | Team (Role) | Resolved from branch via team mapping |
 
@@ -248,7 +243,7 @@ People not found in the API are flagged with `not_found`. The flag is automatica
 
 ## Cross-References
 
-- Team membership is displayed on the [Dashboard](analytics-and-reports.md)
+- Team membership is displayed on the [Dashboard](dashboard.md)
 - People are linked to courses on the [Course Detail](courses.md) page
 - The demographic API is configured in [Application Settings](admin/settings.md)
 - Newsletter subscriber audit (a related but separate process) is covered in [Newsletter Emailer](newsletter-emailer.md)

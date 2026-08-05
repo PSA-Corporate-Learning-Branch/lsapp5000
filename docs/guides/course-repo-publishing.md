@@ -56,7 +56,9 @@ Switching sides moves the content and removes the old copy.
 ```
 
 The **slug** is the GitHub repo name and must match `^[A-Za-z0-9._-]+$`; URLs
-that don't parse to a clean owner/repo are rejected.
+that don't parse to a clean owner/repo are rejected. Publishing also requires the
+repo **owner** to be the trusted org — `courseRepoOwnerAllowed()` rejects any repo
+whose owner isn't the configured `github_org`.
 
 ## Admin workflow
 

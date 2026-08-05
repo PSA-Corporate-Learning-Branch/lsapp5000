@@ -124,7 +124,7 @@ Stored in `app_settings`. Configured via Settings → GitHub. None are pre-seede
 | `page_feedback_github_project_number` | Optional. Project number from `/orgs/<owner>/projects/<n>`. | unset |
 | `page_feedback_github_project_node_id` | Auto-populated cache of the resolved project node id. Cleared automatically when owner or number changes. | unset |
 
-GitHub auth piggybacks on the project's existing PAT (see `reference/api.md`). The PAT needs `issues:write` and `pull-requests:read` is not required. With the project-add settings populated, the PAT additionally needs `project` scope (classic) or *Projects: Read and Write* (fine-grained).
+GitHub auth piggybacks on the project's existing PAT (configured under **Settings → GitHub**). The PAT needs `issues:write` and `pull-requests:read` is not required. With the project-add settings populated, the PAT additionally needs `project` scope (classic) or *Projects: Read and Write* (fine-grained).
 
 ## Relationship sync
 
@@ -360,6 +360,5 @@ Run: `./vendor/bin/phpunit tests/Unit/PageFeedbackServiceTest.php`.
 
 - [Page Feedback (guide)](../guides/page-feedback.md) — user/admin walkthrough
 - [Database Schema](schema.md) — full schema, where these tables live
-- [API Reference](api.md) — REST API; the `/feedback/api.php` JSON endpoints are app-internal, not part of the public REST API
 - [Scheduled Tasks](scheduled-tasks.md) — push/pull/repair cadence
 - [Subsystem Inventory](subsystem-inventory.md) — high-level system map

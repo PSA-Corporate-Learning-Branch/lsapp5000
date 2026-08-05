@@ -61,6 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'end_time' => trim($_POST['end_time'] ?? ''),
         'hub_include' => $_POST['hub_include'] ?? '',
         'registration_link' => trim($_POST['registration_link'] ?? ''),
+        'pre_work' => trim($_POST['pre_work'] ?? ''),
+        'post_work' => trim($_POST['post_work'] ?? ''),
         'repository_url' => trim($_POST['repository_url'] ?? ''),
         'repo_publish_target' => trim($_POST['repo_publish_target'] ?? ''),
         'legacy_content_folder' => trim($_POST['legacy_content_folder'] ?? ''),
@@ -95,8 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $courseId = saveCourse($db, $formData, $courseId ?: null, getAuthenticatedUser());
             $success = true;
 
-            // Send course.updated email notifications (updates only, not new courses)
-            if ($courseId && $isUpdate) {
+            // Send course.updated email notifications (updates only, not new courses),
+            // unless a super chose to save quietly. The isSuperUser() in the flag means a
+            // non-super can't suppress team notifications by hand-POSTing the field.
+            $suppressEmails = isSuperUser() && !empty($_POST['suppress_notifications']);
+            if ($courseId && $isUpdate && !$suppressEmails) {
                 require_once __DIR__ . '/includes/email_service.php';
                 if (function_exists('triggerEmailEvent')) {
                     $currentUser = getAuthenticatedUser();
@@ -123,6 +128,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ];
                     triggerEmailEvent('course.updated', $context, $teamEmails);
                 }
+            } elseif ($courseId && $isUpdate && $suppressEmails) {
+                // Quiet save (super only): send nothing, but leave an accountability trail.
+                require_once __DIR__ . '/includes/audit_service.php';
+                appAuditEvent('course', (string)$courseId, 'notifications_suppressed', [
+                    'course_name' => $formData['course_name'],
+                    'suppressed_by' => getAuthenticatedUser(),
+                ]);
             }
         } catch (PDOException $e) {
             if ($db->inTransaction()) {
@@ -798,16 +810,28 @@ include 'includes/header.php';
                                         && $platformVal !== 'PSA Learning System';
                                     $registrationLinkMissing = $registrationLinkRequired && empty($course['registration_link']);
                                     ?>
+                                    <?php
+                                    // The Registration Link stays editable on a manually managed
+                                    // PSALS course (hub_include_sync = 0): the feed publishes this
+                                    // field for those instead of constructing an ELM deep link
+                                    // (e.g. Annual Review links to ELM search results). Sync-managed
+                                    // ELM courses keep the lock — the feed ignores the field there.
+                                    $regLinkLocked = $isElmCourse && $hubManagedBySync;
+                                    ?>
                                     <div class="mb-3">
                                         <label for="registration_link" class="form-label">Registration Link<?= $registrationLinkRequired ? ' <span class="text-danger" title="Required — this platform registers through the link">*</span>' : '' ?></label>
                                         <input type="url" class="form-control<?= $registrationLinkMissing ? ' border-danger border-2' : '' ?>" id="registration_link" name="registration_link" placeholder="https://..."
-                                               value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $elmLock ?>><?php if ($isElmCourse) :
+                                               value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"<?= $regLinkLocked ? ' disabled' : '' ?>><?php if ($regLinkLocked) :
                                                     ?><input type="hidden" name="registration_link" value="<?= htmlspecialchars($course['registration_link'] ?? '') ?>"><?php
                                                       endif; ?>
                                         <?php if ($registrationLinkMissing) : ?>
                                         <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; learners register through this link, so they can&rsquo;t enrol while it&rsquo;s blank.</div>
                                         <?php endif; ?>
+                                        <?php if ($isElmCourse && !$hubManagedBySync) : ?>
+                                        <div class="form-text">This course is <strong>manually managed</strong>, so the HUB feed publishes this link instead of constructing an ELM deep link &mdash; point it wherever learners should land (e.g. an ELM search-results URL).</div>
+                                        <?php else : ?>
                                         <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); &ldquo;No registration&rdquo; courses need none; otherwise paste the external registration URL.</div>
+                                        <?php endif; ?>
                                     </div>
 
                                     <div class="mb-0">
@@ -896,9 +920,46 @@ include 'includes/header.php';
                                 </div>
                             </div>
 
+                            <!-- Pre-work / Post-work Card -->
+                            <div class="card bg-body-tertiary-subtle mb-4">
+                                <div class="card-header">
+                                    <h2 class="h5 mb-0">Pre-work &amp; Post-work</h2>
+                                </div>
+                                <div class="card-body">
+                                    <p class="form-text small mt-0 mb-3">Links to material learners complete before (pre-work) or after (post-work) the course. Leave blank if none.</p>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3 mb-md-0">
+                                                <label for="pre_work" class="form-label">Pre-work URL</label>
+                                                <input type="url" class="form-control" id="pre_work" name="pre_work" placeholder="https://..."
+                                                       value="<?= htmlspecialchars($course['pre_work'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-0">
+                                                <label for="post_work" class="form-label">Post-work URL</label>
+                                                <input type="url" class="form-control" id="post_work" name="post_work" placeholder="https://..."
+                                                       value="<?= htmlspecialchars($course['post_work'] ?? '') ?>">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                     <!-- Submit Section -->
                     <div class="card bg-body-tertiary-subtle">
                         <div class="card-body text-center">
+                            <?php // Quiet-save: supers can update without emailing the course team (#383). ?>
+                            <?php if ($courseId && isSuperUser()) : ?>
+                            <div class="form-check d-inline-flex align-items-center gap-2 mb-3">
+                                <input class="form-check-input mt-0" type="checkbox" value="1" id="suppress_notifications" name="suppress_notifications">
+                                <label class="form-check-label small text-body-secondary" for="suppress_notifications">
+                                    Save quietly &mdash; don&rsquo;t email the course team
+                                    <span class="badge text-bg-danger ms-1">Super</span>
+                                </label>
+                            </div>
+                            <div class="w-100"></div>
+                            <?php endif; ?>
                             <button type="submit" class="btn btn-primary btn-lg me-3">
                                 <?= $courseId ? 'Update Course' : 'Create Course' ?>
                             </button>

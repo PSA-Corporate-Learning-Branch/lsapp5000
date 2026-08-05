@@ -17,7 +17,13 @@
  */
 function buildFeedRegistrationUrl(array $course): string
 {
-    if (($course['platform'] ?? '') === 'PSA Learning System' && strtolower((string)($course['hub_include_sync'] ?? '')) !== 'no') {
+    // Sync-managed PSALS courses get a constructed ELM deep link. Manually
+    // managed ones (hub_include_sync = 0 — an INTEGER column; the old check
+    // compared against the legacy string 'no' and so never matched) use the
+    // hand-entered Registration Link, e.g. Annual Review linking to ELM search
+    // results because org-specific variants exist. Same rule as legacy
+    // feed-create.php (HubIncludeSync == 'no' → RegistrationLink).
+    if (($course['platform'] ?? '') === 'PSA Learning System' && (int) ($course['hub_include_sync'] ?? 0) === 1) {
         return 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL'
             . '?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . urlencode((string)($course['elm_course_id'] ?? ''));
     }

@@ -282,6 +282,45 @@ if (!defined('UPLOADS_DIR')) {
 }
 
 /**
+ * Portable Pandoc executable used by the documentation DOCX importer.
+ *
+ * Production should point this at the full path to the versioned portable
+ * binary rather than modifying the IIS service PATH, for example:
+ *   define('PANDOC_BINARY_PATH', 'E:/LSAppTools/pandoc/pandoc-3.10.1/pandoc.exe');
+ */
+if (!defined('PANDOC_BINARY_PATH')) {
+    $envPandocBinary = getenv('PANDOC_BINARY_PATH');
+    define('PANDOC_BINARY_PATH', $envPandocBinary !== false && $envPandocBinary !== ''
+        ? $envPandocBinary
+        : 'pandoc');
+}
+
+if (!defined('DOCUMENTATION_IMPORT_MAX_BYTES')) {
+    define('DOCUMENTATION_IMPORT_MAX_BYTES', 10 * 1024 * 1024);
+}
+if (!defined('DOCUMENTATION_IMPORT_TIMEOUT_SECONDS')) {
+    define('DOCUMENTATION_IMPORT_TIMEOUT_SECONDS', 60);
+}
+if (!defined('DOCUMENTATION_IMPORT_MAX_MEDIA_FILES')) {
+    define('DOCUMENTATION_IMPORT_MAX_MEDIA_FILES', 50);
+}
+if (!defined('DOCUMENTATION_IMPORT_MAX_MEDIA_BYTES')) {
+    define('DOCUMENTATION_IMPORT_MAX_MEDIA_BYTES', 50 * 1024 * 1024);
+}
+if (!defined('DOCUMENTATION_IMPORT_MAX_UNCOMPRESSED_BYTES')) {
+    define('DOCUMENTATION_IMPORT_MAX_UNCOMPRESSED_BYTES', 100 * 1024 * 1024);
+}
+if (!defined('DOCUMENTATION_IMPORT_MAX_AGE_SECONDS')) {
+    define('DOCUMENTATION_IMPORT_MAX_AGE_SECONDS', 2 * 60 * 60);
+}
+if (!defined('DOCUMENTATION_HTML_PASTE_MAX_BYTES')) {
+    define('DOCUMENTATION_HTML_PASTE_MAX_BYTES', 2 * 1024 * 1024);
+}
+if (!defined('DOCUMENTATION_HTML_PASTE_TIMEOUT_SECONDS')) {
+    define('DOCUMENTATION_HTML_PASTE_TIMEOUT_SECONDS', 15);
+}
+
+/**
  * PUBLISH_DIR: Directory for published JSON feed files
  *
  * Feed files (courses, partners) are written here after sync. In production,
@@ -293,6 +332,18 @@ if (!defined('UPLOADS_DIR')) {
  */
 if (!defined('PUBLISH_DIR')) {
     define('PUBLISH_DIR', normalizePath(STORAGE_DIR . 'publish' . DIRECTORY_SEPARATOR));
+}
+
+/**
+ * FEED_PUBLIC_BASE: Public base URL where the published JSON feeds are served.
+ *
+ * In production the NonSSO host serves PUBLISH_DIR at this URL via a directory
+ * junction (E:\WebSites\NonSSOLearning\learning-hub\publish → PUBLISH_DIR).
+ * Used for the feed_url metadata inside the course feed and the "Published
+ * Feeds" links on the sync page. Must end with a slash.
+ */
+if (!defined('FEED_PUBLIC_BASE')) {
+    define('FEED_PUBLIC_BASE', 'https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/');
 }
 
 /**
@@ -557,6 +608,7 @@ function initializeStorageDirectories(): array
         'uploads' => UPLOADS_DIR,
         'uploads_course_changes' => UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR,
         'uploads_profile_images' => UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR,
+        'uploads_docs_conversion' => UPLOADS_DIR . 'docs-conversion' . DIRECTORY_SEPARATOR,
         'cache_github' => STORAGE_DIR . 'cache' . DIRECTORY_SEPARATOR . 'github' . DIRECTORY_SEPARATOR,
         'courses_private' => COURSES_PUBLISH_DIR . 'private' . DIRECTORY_SEPARATOR,
         'courses_public' => COURSES_PUBLISH_DIR . 'public' . DIRECTORY_SEPARATOR,

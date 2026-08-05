@@ -13,6 +13,9 @@
 
 require_once __DIR__ . '/github_client.php';
 require_once __DIR__ . '/app_settings.php';
+require_once __DIR__ . '/documentation_bookmark_service.php';
+require_once __DIR__ . '/function_docs_service.php';
+require_once __DIR__ . '/documentation_owner_service.php';
 
 const DOC_WRITE_REPO_OWNER = 'PSA-Corporate-Learning-Branch';
 const DOC_WRITE_BRANCH = 'main';
@@ -135,6 +138,92 @@ function validateDocumentationPath(string $path): array
     return ['ok' => true, 'error' => null];
 }
 
+/**
+ * Documentation "type" registry (#367 Phase 1). Type is the single physical-folder
+ * axis for a doc — one per doc, mapping to its top-level folder under docs/. It's
+ * chosen at create time; the many-to-many function/team/section links are separate,
+ * app-side labels that never move the file. Seeded from the existing top-level
+ * folders; extend here (or promote to a table) as new types are needed.
+ *
+ * @return array<string,string> folder slug => human label, in display order
+ */
+function documentationDocTypes(): array
+{
+    return [
+        'guides' => 'Guide',
+        'reference' => 'Reference',
+        'development' => 'Development',
+        'general' => 'General',
+    ];
+}
+
+/**
+ * Build the storage path for a new doc of the given type: docs/<type>/<filename>.
+ * An unknown or empty type falls back to docs/general/ — never the bare docs/ root
+ * (#367). The filename is used as-is (callers slugify/append .md first).
+ */
+function documentationPathForType(string $typeSlug, string $filename): string
+{
+    $slug = isset(documentationDocTypes()[$typeSlug]) ? $typeSlug : 'general';
+    return 'docs/' . $slug . '/' . ltrim($filename, '/');
+}
+
+/**
+ * The type slug a doc path belongs to — its top-level folder under docs/. A
+ * root-level doc (docs/foo.md) or a non-docs path maps to 'general'. The returned
+ * slug is the raw folder and may not be a registered type (e.g. a legacy folder);
+ * callers that need a label should check documentationDocTypes() (#367).
+ */
+function documentationTypeFromPath(string $path): string
+{
+    if (!str_starts_with($path, 'docs/')) {
+        return 'general';
+    }
+    $rest = substr($path, strlen('docs/'));
+    $slash = strpos($rest, '/');
+    return $slash === false ? 'general' : substr($rest, 0, $slash);
+}
+
+/**
+ * Group doc rows by their type (top-level folder), labelled from the type registry.
+ * Registry types come first in registry order; any other folders follow A–Z. Each
+ * group is ['name' => label, 'pages' => rows]. Powers both the landing's
+ * "Browse by type" facet and its type-grouped "Unfiled" bucket (#367/#372).
+ *
+ * Generic over the row shape: whatever extra fields the caller passes on each row
+ * (e.g. the linkage columns of documentationDocsWithLinkages()) are preserved on
+ * the grouped pages, so the "Browse by type" table can read them.
+ *
+ * @template T of array{path:string}
+ * @param array<int,T> $rows
+ * @return list<array{name:string,pages:list<T>}>
+ */
+function documentationGroupByType(array $rows): array
+{
+    $labels = documentationDocTypes();
+    $grouped = [];
+    foreach ($rows as $row) {
+        $grouped[documentationTypeFromPath((string)$row['path'])][] = $row;
+    }
+    // Registry types first (registry order), then any leftover folders A–Z.
+    $ordered = [];
+    foreach (array_keys($labels) as $slug) {
+        if (isset($grouped[$slug])) {
+            $ordered[$slug] = $grouped[$slug];
+            unset($grouped[$slug]);
+        }
+    }
+    ksort($grouped);
+    $out = [];
+    foreach ($ordered + $grouped as $type => $pages) {
+        $out[] = [
+            'name' => $labels[$type] ?? ucwords(str_replace(['-', '_'], ' ', (string)$type)),
+            'pages' => $pages,
+        ];
+    }
+    return $out;
+}
+
 /* -------------------------------------------------------------------- */
 /* Commit message                                                       */
 /* -------------------------------------------------------------------- */
@@ -157,6 +246,8 @@ function composeDocumentationCommitMessage(string $action, string $path, array $
         'rename' => 'Renamed',
         'archive' => 'Archived',
         'restore' => 'Restored',
+        'upload' => 'Uploaded',
+        'repoint' => 'Repointed a link in',
         default => 'Modified',
     };
 
@@ -382,6 +473,9 @@ function saveDocumentationPage(
     refreshDocumentationRow($db, $path, $content, (string)$result['data']['sha']);
     incrementDocumentationRateLimit($db, $user['idir']);
 
+    // Notify the page owner of an in-app edit (no-op if unowned or self-edit).
+    notifyDocumentationOwnerOfUpdate($db, $path, (string)($user['idir'] ?? ''));
+
     return [
         'ok' => true,
         'sha' => (string)$result['data']['sha'],
@@ -528,7 +622,14 @@ function renameDocumentationPage(
     $content = (string)($oldRow['content'] ?? '');
     refreshDocumentationRow($db, $newPath, $content, (string)$result['data']['sha']);
     removeDocumentationRow($db, $oldPath);
+    // Carry bookmarks, function links, and ownership across so they don't go stale.
+    renameDocumentationBookmarks($db, $oldPath, $newPath);
+    renameFunctionDocumentation($db, $oldPath, $newPath);
+    renameDocumentationOwner($db, $oldPath, $newPath);
     incrementDocumentationRateLimit($db, $user['idir']);
+
+    // Rewrite inbound links in other pages so a rename never leaves them stale.
+    $repoint = repointDocumentationInboundLinks($db, $oldPath, $newPath, $user);
 
     return [
         'ok' => true,
@@ -536,6 +637,8 @@ function renameDocumentationPage(
         'commit_sha' => (string)$result['data']['commit_sha'],
         'old_path' => $oldPath,
         'new_path' => $newPath,
+        'repointed' => $repoint['repointed'],
+        'repoint_failed' => $repoint['failed'],
     ];
 }
 
@@ -696,4 +799,263 @@ function preflightDocumentationWrite(PDO $db, string $path, array $user): array
     }
 
     return ['ok' => true, 'error' => null, 'message' => null];
+}
+
+/**
+ * Turn standalone screenshot images in rendered doc HTML into thumbnail cards
+ * with a native <dialog> lightbox.
+ *
+ * Only images whose source lives under a screenshots/ path are transformed;
+ * diagrams, inline icons, and other images are left untouched. Each standalone
+ * screenshot paragraph (`<p><img ...></p>`, which is how Parsedown renders an
+ * image on its own line) becomes a centered <figure> card: a ~300px thumbnail
+ * that is itself a link to the full-size image (so it works with no JavaScript)
+ * and a sibling <dialog> holding the full image. The doc page's small
+ * enhancement script opens the dialog on click; without it, the link still
+ * shows the screenshot.
+ *
+ * The wrapping <p> is consumed because a <figure> may not live inside a <p>.
+ * Pure string transform — no DB, unit-tested in DocumentationServiceTest.
+ */
+function wrapDocScreenshots(string $html): string
+{
+    $n = 0;
+    $result = preg_replace_callback(
+        '#<p>\s*<img\b([^>]*?)/?>\s*</p>#',
+        function (array $m) use (&$n): string {
+            $attrs = $m[1];
+            if (!preg_match('/\bsrc="([^"]*)"/', $attrs, $srcMatch)) {
+                return $m[0];
+            }
+            $src = $srcMatch[1];
+            // Only screenshots get the thumbnail/lightbox treatment. The proxy
+            // URL keeps "screenshots" intact (it survives urlencode), and a raw
+            // relative path contains it too.
+            if (strpos($src, 'screenshots') === false) {
+                return $m[0];
+            }
+            $alt = '';
+            if (preg_match('/\balt="([^"]*)"/', $attrs, $altMatch)) {
+                $alt = $altMatch[1];
+            }
+            // $src and $alt are already attribute-escaped by Parsedown; reuse
+            // them verbatim in both attribute and text contexts.
+            $n++;
+            $id = 'doc-shot-' . $n;
+
+            $caption = $alt !== ''
+                ? '<figcaption class="doc-shot__caption">' . $alt . '</figcaption>'
+                : '';
+
+            return '<figure class="doc-shot">'
+                . '<a class="doc-shot__thumb" href="' . $src . '" data-doc-shot="' . $id . '"'
+                . ' aria-label="Enlarge screenshot: ' . $alt . '">'
+                . '<img class="doc-shot__img" src="' . $src . '" alt="' . $alt . '" loading="lazy">'
+                . '<span class="doc-shot__zoom" aria-hidden="true"><i class="bi bi-arrows-fullscreen"></i></span>'
+                . '</a>'
+                . $caption
+                . '<dialog id="' . $id . '" class="doc-lightbox">'
+                . '<form method="dialog" class="doc-lightbox__bar">'
+                . '<button class="doc-lightbox__close" aria-label="Close">&times;</button>'
+                . '</form>'
+                . '<img class="doc-lightbox__img" src="' . $src . '" alt="' . $alt . '">'
+                . '</dialog>'
+                . '</figure>';
+        },
+        $html
+    );
+
+    return $result ?? $html;
+}
+
+/**
+ * Resolve a relative markdown link from a source doc's directory to a normalized
+ * repo path (collapsing `.`/`..`). A leading slash is treated as repo-root.
+ */
+function documentationResolveRelativePath(string $dir, string $rel): string
+{
+    $rel = str_replace('\\', '/', trim($rel));
+    if ($rel === '') {
+        return '';
+    }
+    $combined = ($rel[0] === '/') ? ltrim($rel, '/') : $dir . '/' . $rel;
+    $stack = [];
+    foreach (explode('/', $combined) as $seg) {
+        if ($seg === '' || $seg === '.') {
+            continue;
+        }
+        if ($seg === '..') {
+            array_pop($stack);
+            continue;
+        }
+        $stack[] = $seg;
+    }
+    return implode('/', $stack);
+}
+
+/**
+ * Find documentation pages whose content contains a relative markdown link that
+ * resolves to $targetPath — used to warn when a page is archived (its inbound
+ * links would otherwise go stale). Scans github_docs.content, which stores the
+ * raw markdown (link rewriting happens only at render time).
+ *
+ * @return list<array{path:string,title:string}>
+ */
+function findDocumentationInboundLinks(PDO $db, string $targetPath): array
+{
+    $targetPath = trim($targetPath);
+    if ($targetPath === '') {
+        return [];
+    }
+    $rows = $db->query('SELECT path, title, content FROM github_docs')->fetchAll(PDO::FETCH_ASSOC);
+
+    $out = [];
+    foreach ($rows as $row) {
+        $sourcePath = (string)$row['path'];
+        $content = (string)($row['content'] ?? '');
+        if ($sourcePath === $targetPath || $content === '') {
+            continue;
+        }
+        if (!preg_match_all('/\[[^\]]*\]\(([^)\s]+)\)/', $content, $matches)) {
+            continue;
+        }
+        $dir = dirname($sourcePath);
+        foreach ($matches[1] as $rawLink) {
+            $link = explode('#', $rawLink, 2)[0];
+            if ($link === '' || preg_match('#^[a-z][a-z0-9+.-]*://#i', $link) === 1
+                || str_starts_with($link, 'mailto:') || !preg_match('/\.md$/i', $link)) {
+                continue;
+            }
+            if (documentationResolveRelativePath($dir, $link) === $targetPath) {
+                $out[] = ['path' => $sourcePath, 'title' => (string)($row['title'] ?? $sourcePath)];
+                break;
+            }
+        }
+    }
+    usort($out, static fn (array $a, array $b): int => strcmp($a['title'], $b['title']));
+    return $out;
+}
+
+/**
+ * Compute a relative link path from a source doc's directory to a target file.
+ * Inverse of documentationResolveRelativePath(): "docs/guides" + target
+ * "docs/reference/x.md" -> "../reference/x.md".
+ */
+function documentationRelativePath(string $fromDir, string $toPath): string
+{
+    $keep = static fn (string $s): bool => $s !== '' && $s !== '.';
+    $from = array_values(array_filter(explode('/', trim($fromDir, '/')), $keep));
+    $to = array_values(array_filter(explode('/', trim($toPath, '/')), $keep));
+
+    // Common leading segments, never consuming the target's filename (last segment).
+    $common = 0;
+    $max = min(count($from), max(0, count($to) - 1));
+    while ($common < $max && $from[$common] === $to[$common]) {
+        $common++;
+    }
+    $ups = count($from) - $common;
+    $down = array_slice($to, $common);
+    $parts = array_merge(array_fill(0, $ups, '..'), $down);
+    return $parts === [] ? '.' : implode('/', $parts);
+}
+
+/**
+ * Rewrite every markdown link in $content whose target resolves (relative to
+ * $sourceDir) to $oldTarget so it points at $newTarget instead, preserving the
+ * relative form and any #anchor. External URLs and non-doc links are left alone.
+ *
+ * @return array{content:string,changed:bool}
+ */
+function repointDocumentationLinks(string $content, string $sourceDir, string $oldTarget, string $newTarget): array
+{
+    $changed = false;
+    $result = preg_replace_callback(
+        '/(\[[^\]]*\]\()([^)\s]+)(\))/',
+        static function (array $m) use ($sourceDir, $oldTarget, $newTarget, &$changed): string {
+            [$rawPath, $anchor] = array_pad(explode('#', $m[2], 2), 2, null);
+            $link = (string)$rawPath;
+            if ($link === '' || preg_match('#^[a-z][a-z0-9+.-]*://#i', $link) === 1
+                || str_starts_with($link, 'mailto:')) {
+                return $m[0];
+            }
+            if (documentationResolveRelativePath($sourceDir, $link) !== $oldTarget) {
+                return $m[0];
+            }
+            $changed = true;
+            $suffix = $anchor !== null ? '#' . $anchor : '';
+            return $m[1] . documentationRelativePath($sourceDir, $newTarget) . $suffix . $m[3];
+        },
+        $content
+    ) ?? $content;
+
+    return ['content' => $result, 'changed' => $changed];
+}
+
+/**
+ * After a page moves from $oldPath to $newPath, rewrite the inbound links in
+ * every other page to point at the new path and commit each. Fetches each doc
+ * fresh (never overwrites with a stale mirror), respects the per-user write
+ * rate limit, and commits one file per page.
+ *
+ * @param array<string,mixed> $user
+ * @return array{repointed:list<string>,failed:list<array{path:string,reason:string}>}
+ */
+function repointDocumentationInboundLinks(PDO $db, string $oldPath, string $newPath, array $user): array
+{
+    $repointed = [];
+    $failed = [];
+    $inbound = findDocumentationInboundLinks($db, $oldPath);
+    if ($inbound === []) {
+        return ['repointed' => $repointed, 'failed' => $failed];
+    }
+
+    $owner = (string)($user['idir'] ?? '');
+    $repo = getDocumentationWriteRepo();
+    $author = githubResolveCommitAuthor($db, $owner);
+
+    foreach ($inbound as $doc) {
+        $docPath = $doc['path'];
+
+        if (!checkDocumentationRateLimit($db, $owner)['ok']) {
+            $failed[] = ['path' => $docPath, 'reason' => 'rate_limited'];
+            continue;
+        }
+
+        $fresh = githubGetFileFresh(DOC_WRITE_REPO_OWNER, $repo, $docPath, DOC_WRITE_BRANCH);
+        if (!$fresh['ok']) {
+            $failed[] = ['path' => $docPath, 'reason' => (string)($fresh['error'] ?? 'fetch_failed')];
+            continue;
+        }
+
+        $rewrite = repointDocumentationLinks(
+            (string)$fresh['data']['content'],
+            dirname($docPath),
+            $oldPath,
+            $newPath
+        );
+        if (!$rewrite['changed']) {
+            continue;
+        }
+
+        $written = githubWriteFile(
+            DOC_WRITE_REPO_OWNER,
+            $repo,
+            $docPath,
+            $rewrite['content'],
+            composeDocumentationCommitMessage('repoint', $docPath, $user),
+            (string)$fresh['data']['sha'],
+            DOC_WRITE_BRANCH,
+            $author
+        );
+        if (!$written['ok']) {
+            $failed[] = ['path' => $docPath, 'reason' => (string)($written['error'] ?? 'write_failed')];
+            continue;
+        }
+
+        refreshDocumentationRow($db, $docPath, $rewrite['content'], (string)$written['data']['sha']);
+        incrementDocumentationRateLimit($db, $owner);
+        $repointed[] = $docPath;
+    }
+
+    return ['repointed' => $repointed, 'failed' => $failed];
 }

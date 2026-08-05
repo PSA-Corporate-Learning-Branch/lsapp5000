@@ -136,8 +136,8 @@ Full `iisreset` is appropriate because FastCGI process pools cache the executabl
 
 Search for anywhere the old PHP path is hardcoded and update:
 
-- **Windows Task Scheduler** — Open Task Scheduler and check any task that runs `php.exe` (e.g. the unified task scheduler job at 2am). Update the Action's **Program/script** field if it uses the full path to the old binary.
-- **Unified task scheduler inside LSApp** — `includes/scheduler.php` registers commands using `PHP_BINARY`, which resolves at runtime to whichever PHP is currently executing. If the IIS-side binary changes but the Task Scheduler runs `E:\php-8.3.16\php.exe tools\run_scheduler.php`, the sub-task commands will still be `PHP_BINARY` = `E:\php-8.3.16\php.exe`. Update the Task Scheduler Action to call the new binary.
+- **Windows Task Scheduler** — Open Task Scheduler and check any task that runs `php.exe` (the unified scheduler's Task Scheduler entry runs every minute as a gateway; 2 AM is only the content scanner's internal daily full-pass, not a separate task). Update the Action's **Program/script** field if it uses the full path to the old binary.
+- **Unified task scheduler inside LSApp** — `includes/scheduler.php` builds sub-task commands from the `PHP_CLI` constant. It defaults to `PHP_BINARY` but is meant to be pinned in `config.local.php` on IIS (`define('PHP_CLI', 'E:\\php-8.4.x\\php.exe');`). Update that define to the new binary so sub-tasks launch the upgraded PHP; also update the Task Scheduler Action that runs `run_scheduler.php`.
 - **`.bat` or `.cmd` wrappers** — grep any script in `C:\` or `E:\` that references `E:\php-8.3.16\`.
 - **Environment PATH** — if the old PHP folder is in `PATH`, replace it with the new one.
 - **Your own muscle memory** — the shell commands you keep running (`E:\php-8.3.16\php.exe ...`) should be updated too.

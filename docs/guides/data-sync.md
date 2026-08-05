@@ -109,7 +109,7 @@ A course's relationship to the LearningHUB feed is controlled by a small set of 
 
 ### The main gate: `hub_published`
 
-`hub_published` is the **only** flag that determines whether a course is published to the feed. Stage 3 (`sync/feed-publish.php`) reads `WHERE Status = 'Active' AND hub_published = 1 AND LearningHubPartner IS NOT NULL AND (hub_expires_at IS NULL OR DATE(hub_expires_at) > DATE('now'))`. If the course doesn't pass that filter, nothing else matters — it's not on the feed.
+`hub_published` is the **only** flag that determines whether a course is published to the feed. Stage 3 (`sync/feed-publish.php`) reads `WHERE status = 'Active' AND hub_published = 1 AND learninghub_partner_id IS NOT NULL AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))`. If the course doesn't pass that filter, nothing else matters — it's not on the feed.
 
 `hub_published` is set by Stage 2 in two cases:
 - **`1`** when a course is present in the current ELM feed
@@ -127,20 +127,20 @@ Admins can also edit `hub_published` directly via the course edit form, and part
 
 Only a valid ISO date (`YYYY-MM-DD`) in the future gates a course. Empty values, past dates, and legacy free-text (`DATE()` returns NULL) impose no gate — the WHERE clause is `(effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))`. The shared `pendingEffectiveDate()` helper (`includes/helpers.php`) is the single source of truth for "not yet effective" across activation, publishing, and the banner.
 
-### Manually managed courses: `HubIncludeSync`
+### Manually managed courses: `hub_include_sync`
 
-`HubIncludeSync` marks whether a PSA Learning System course's HUB listing is governed by the sync (`1`) or by an admin (`0`). It affects two things:
+`hub_include_sync` marks whether a PSA Learning System course's HUB listing is governed by the sync (`1`) or by an admin (`0`). It affects two things:
 
-1. **The removal sweep.** A course with `hub_published = 1` and `HubIncludeSync = 0` is **manually managed**: Stage 2's sweep leaves it alone even when the processed feed doesn't contain it (logged as "Manually managed (left on Hub)"), and a feed match won't flip it back under sync management. This mirrors the legacy sync, which skipped `HubIncludeSync='no'` courses in its sweep. It exists for courses the processed feed can never carry — for example **Annual Review**, which Stage 1 always drops because ELM's keywords export has no learning-partner keyword (Type ID 1039) for it — but which must stay on the HUB anyway. The "Include in HUB" checkbox on the course edit form is enabled for these courses (it is locked for sync-managed PSALS courses).
-2. **The registration URL.** For PSA Learning System courses the publisher normally constructs an ELM deep-link from `ELMCourseID`; when `HubIncludeSync = 0` it falls back to `RegistrationLink` — for manually managed courses the hand-entered link is authoritative. (Other platforms always use `RegistrationLink`.)
+1. **The removal sweep.** A course with `hub_published = 1` and `hub_include_sync = 0` is **manually managed**: Stage 2's sweep leaves it alone even when the processed feed doesn't contain it (logged as "Manually managed (left on Hub)"), and a feed match won't flip it back under sync management. This mirrors the legacy sync, which skipped `hub_include_sync='no'` courses in its sweep. It exists for courses the processed feed can never carry — for example **Annual Review**, which Stage 1 always drops because ELM's keywords export has no learning-partner keyword (Type ID 1039) for it — but which must stay on the HUB anyway. The "Include in HUB" checkbox and the **Registration Link** field on the course edit form are enabled for these courses (both are locked for sync-managed PSALS courses) — the published link is whatever the admin enters, so it can point at e.g. an ELM search-results URL.
+2. **The registration URL.** For PSA Learning System courses the publisher normally constructs an ELM deep-link from `elm_course_id`; when `hub_include_sync = 0` it falls back to `registration_link` — for manually managed courses the hand-entered link is authoritative. (Other platforms always use `registration_link`.)
 
-Known manually managed rows: "Annual Review" (not carried through Stage 1) and "Fierce Conversations (Restricted to Supervisors)" (ELM URL suppressed; also persistent/retired). For everyday courses managed by Stage 2, `HubIncludeSync` stays `1` while published and is zeroed together with `hub_published` when the sweep removes the course.
+Known manually managed rows: "Annual Review" (not carried through Stage 1) and "Fierce Conversations (Restricted to Supervisors)" (ELM URL suppressed; also persistent/retired). For everyday courses managed by Stage 2, `hub_include_sync` stays `1` while published and is zeroed together with `hub_published` when the sweep removes the course.
 
 ### Persistence (the "keep this on the HUB after ELM drops it" escape hatch)
 
 A small set of courses need to stay on the HUB even after they disappear from the ELM feed — typically because they're managed manually outside ELM, or because the registration has been moved elsewhere but partners still want learners to find the course listing. This is handled by three columns:
 
-- **`hub_persistent`** — admin-set flag (the "Persist on HUB" checkbox on the course edit form). `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent (and not manually managed — see `HubIncludeSync` above, which is checked first), it flips `hub_published` to `0` and `HubIncludeSync` to `'No'`. Note persistence only *shields* an already-published course — it never (re)publishes one: setting Persist on an unpublished course leaves it off the HUB.
+- **`hub_persistent`** — admin-set flag (the "Persist on HUB" checkbox on the course edit form). `1` means "keep this on the HUB if ELM drops the course." Stage 2 reads this when a course goes missing from the feed: if persistent, it leaves `hub_published` untouched and flips `hub_persist_state` to `'inactive'`. If not persistent (and not manually managed — see `hub_include_sync` above, which is checked first), it sets both `hub_published` and `hub_include_sync` to `0`. Note persistence only *shields* an already-published course — it never (re)publishes one: setting Persist on an unpublished course leaves it off the HUB.
 - **`hub_persist_state`** — `'active'` or `'inactive'` (the "Persist State" dropdown, labelled **Active** / **Retired** in the UI). Controls whether the HUB shows a working Launch button. Stage 2 flips it to `'inactive'` automatically when a persistent course drops out of ELM. Stage 3 emits it as `_persist_state` in the feed JSON, **only when `hub_persistent = 1`**.
 - **`hub_persist_message`** — admin-set text (the "Persist Message" field). Stage 3 emits it as `_persist_message`, **only when `hub_persistent = 1`**.
 
@@ -162,6 +162,33 @@ Note that `hub_expires_at` is **not** persist-specific — see "Auto-drop date" 
 
 In practice the persist sub-feature is used by a tiny number of courses (currently two).
 
+## Where the feeds are published (production wiring)
+
+Stage 3 writes three files into **`PUBLISH_DIR`**:
+
+- `bcps-corporate-learning-courses.json` — the course catalog (JSON Feed 1.0)
+- `bcps-corporate-learning-partners.json` — active partners, admin contacts stripped
+- `bcps-development-partners.json` — development partners with contacts
+
+`PUBLISH_DIR` defaults to `storage/publish/` and can be overridden with a `define('PUBLISH_DIR', ...)` in `config.local.php`. Production uses the default.
+
+The public side serves that directory at **`https://learn.bcpublicservice.gov.bc.ca/learning-hub/publish/`** via an NTFS directory junction on the NonSSO host:
+
+```
+E:\WebSites\NonSSOLearning\learning-hub\publish  →  E:\WebSites\keplerlms-data\storage\publish
+```
+
+The NonSSO app pool only needs **read** access on the publish folder — the app never writes into the public webroot (that direct-write approach is what broke in the legacy app when app-pool identities changed). This mirrors how the iCal feed is served (`storage/ical-publish` behind its own junction).
+
+The public base URL lives in the **`FEED_PUBLIC_BASE`** constant (`includes/config.php`, overridable in `config.local.php`). It feeds the `feed_url` metadata inside the course feed and the "Published Feeds" links on the sync page — if the serving URL ever moves again, change it there.
+
+Two cautions:
+
+- **Never point the junction (or `PUBLISH_DIR`) at a folder that contains anything but the feeds.** `keplerlms-data\` itself holds `storage\` — the SQLite database, logs, and uploads — and junctioning the webroot there would make the database a downloadable URL.
+- **The feeds lived at `/learning-hub/*.json` (no `/publish/`) until 2026-07-23**, written by the legacy app. Anything still fetching the old path gets a frozen copy of legacy's final publish, not an error — consumers must use the `/publish/` URLs.
+
+The sync page's **Published Feeds** panel shows each feed's last-published time and size (read from `PUBLISH_DIR`) with a link to its live URL — the quickest way to confirm a publish actually landed.
+
 ## Enrolment Sync
 
 The enrolment sync updates class-level numbers from a separate ELM query.
@@ -178,13 +205,24 @@ The enrolment sync updates class-level numbers from a separate ELM query.
 
 Classes are matched by Item Code (the ELM class identifier). For each matched class, the following numbers are updated:
 
-- **Enrolled** -- confirmed registrations
+- **Enrolled** -- confirmed registrations (ELM's Enrolled + In-Progress, combined)
 - **Reserved** -- reserved seats
 - **Pending Approval** -- registrations awaiting manager approval
 - **Waitlisted** -- overflow waitlist
 - **Dropped** -- cancelled registrations
 
-Classes that exist in the CSV but not in the database are logged as skipped (they may belong to courses not yet synced). Classes in the database that are not in the CSV are left unchanged.
+Classes in the database that are not in the CSV are left unchanged. Offerings that exist in the CSV but not in the database (for example, external partner offerings that are not managed as LSApp classes) update no class row -- but they are **not** discarded: every offering is captured in the enrolment feed snapshot (below).
+
+### Enrolment feed snapshot (`elm_course_stats`)
+
+Every enrolment sync also lands the **entire** `GBC_CURRENT_COURSE_INFO` export -- one row per offering, all eleven enrollment-status buckets (including Denied, Completed, Not Completed, In-Progress, Planned, Waived), and the descriptive columns -- into the `elm_course_stats` table, tagged with the sync run and a `captured_at` "as of" timestamp. This is a machine-written cache (no audit triggers); history is kept per run.
+
+The point is to stop discarding data at ingest: the enrolment sync now *lands the full feed* and *separately* updates matched classes. Anything the `classes` table can't hold -- external offerings, the extra status buckets -- survives here for reporting.
+
+- **`elm_course_stats_latest`** is a view returning only the most recent completed enrolment run, so a report needs no run-picking logic.
+- To attribute an offering to a course/partner, `LEFT JOIN courses ON courses.item_code = elm_course_stats.course_item_code` (the offering code minus its trailing `-N`), then `LEFT JOIN partners`. External offerings simply don't match and show unenriched.
+
+**Weekly partner stats.** The weekly partner enrolment report is a scheduled newsletter campaign with a saved-query Excel attachment, evaluated fresh at send time against `elm_course_stats_latest`. Because it evaluates at send time, **run the enrolment sync before the weekly campaign goes out** -- the ELM export is a manual upload (there is no API to schedule against), so a stale or skipped sync means stale numbers. Include the snapshot's `captured_at` as a column so the attachment carries its own vintage.
 
 ## Sync History
 
@@ -246,4 +284,4 @@ Logs are stored in `storage/sync/logs/` and are also viewable through the sync h
 - Class enrolment numbers appear on the [Class Detail](classes.md) page
 - Sync changes are recorded in the [Audit Log](admin/audit-log.md)
 - Published JSON feeds are consumed by the LearningHUB partner portal
-- Dashboard metrics reflect the latest sync data -- see [Analytics and Reports](analytics-and-reports.md)
+- Dashboard metrics reflect the latest sync data -- see the [Dashboard guide](dashboard.md)

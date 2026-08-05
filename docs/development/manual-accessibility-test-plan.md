@@ -1,7 +1,7 @@
 # Manual Accessibility Test Plan
 
 **Status:** Active · **Standard:** WCAG 2.2 AA · **Owner:** whoever runs the release check
-**Companion to:** the automated [accessibility testing assessment](../assessments/overall-technical/accessibility-testing-assessment-2026-05-30.md) and the [CI/CD a11y section](ci-cd.md#accessibility-testing).
+**Companion to:** the automated checks in the [CI/CD a11y section](ci-cd.md#accessibility-testing).
 
 ---
 
@@ -39,7 +39,7 @@ The manual pass **verifies the lived experience** of the above with a real scree
 | **New page / new interaction pattern** | Full keyboard protocol (Part 1) + at least one screen-reader pass (Part 2) on the new surface. |
 | **Quarterly** | One full pass across the representative surface set (the pages in `scripts/keyboard-pages.js` plus any high-traffic page) on the **primary** AT pair (JAWS + Chrome). |
 
-Log every run in Part 4 (copy the template into a dated file under `docs/assessments/` or the release notes). Findings become tickets — link them in the log.
+Log every run in Part 4 (copy the template into a dated file kept with the release notes). Findings become tickets — link them in the log.
 
 ---
 
@@ -101,9 +101,9 @@ Run this on each **changed surface** per release. Mark Pass / Fail / N/A. A sing
 
 ## Part 4 — Results log template
 
-Copy this block per run. Keep completed logs with the release (release notes or a dated file under `docs/assessments/`).
+Copy this block per run. Keep completed logs with the release notes.
 
-> **First baseline run:** [`docs/assessments/manual-a11y-baseline-2026-05-31.md`](../assessments/manual-a11y-baseline-2026-05-31.md) — tooling-assisted keyboard + content-quality pass over 14 surfaces (the screen-reader announcement half still needs a human).
+> **First baseline run:** 2026-05-31 — tooling-assisted keyboard + content-quality pass over 14 surfaces (the screen-reader announcement half still needs a human). The log lives with the removed assessments collection, offline.
 
 ```markdown
 ### Manual a11y check — <YYYY-MM-DD> — <release / PR ref>

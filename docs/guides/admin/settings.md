@@ -7,11 +7,18 @@ Navigate to **Admin > Settings** to configure system integrations. This area is 
 The settings hub links to each configuration area:
 
 - Demographic API
-- CHES Email
+- Email Notifications (CHES credentials, test redirect, daily digest, templates, and the send log — all tabs here)
 - GitHub
-- Daily Digest
+- Page Feedback
+- Class Scheduling
 - Scheduled Tasks
+- Live Legacy Import
 - Backup Status
+- Site Map & Access
+
+## Site Map & Access Audit
+
+**Settings → Site Map** (`settings/sitemap.php`, super-only) lists every routable page with the access level the code actually enforces — derived live from each page's guard, not from a hand-maintained list. Use it to answer "who can reach this page?" and to spot anything unguarded after adding pages.
 
 ## Scheduled Tasks
 
@@ -44,10 +51,7 @@ The page is intentionally read-mostly. It does **not** expose browser-based rest
 
 It does include a **Run Backup Now** action, which triggers the trusted `sqlite_backup` scheduled task through the same scheduler control path used by the Scheduled Tasks admin UI.
 
-For backup retention, verification, and alert behavior, see:
-
-- [Scheduled Tasks Reference](../../reference/scheduled-tasks.md)
-- [SQLite Backup Specification](../../assessments/operations-and-infrastructure/sqlite-backup-spec-2026-04-09.md)
+For backup retention, verification, and alert behavior, see the [Scheduled Tasks Reference](../../reference/scheduled-tasks.md).
 
 ## Demographic API
 
@@ -81,7 +85,7 @@ Configuration requires:
 3. **Client ID** -- the OAuth2 client identifier
 4. **Client Secret** -- stored encrypted using the same libsodium mechanism as the demographic API token
 
-**Test Connection** sends a test email to your address to verify the integration is working end-to-end. This confirms that OAuth2 authentication succeeds and the CHES API accepts email submissions.
+**Test Connection** requests an OAuth2 token to confirm the credentials work ("Connection successful. OAuth2 token obtained."). It does not send an email — it verifies authentication only.
 
 For details on email templates and notifications, see [Auto Email System](../auto-email-system.md). For newsletters and campaigns, see [Newsletter Emailer](../newsletter-emailer.md).
 

@@ -909,4 +909,265 @@ class DocumentationServiceTest extends TestCase
         $this->assertNotFalse($newRow);
         $this->assertSame('docs/guides', $newRow['directory']);
     }
+
+    // --- wrapDocScreenshots() -------------------------------------------
+
+    public function testScreenshotWrappedInFigureAndDialog(): void
+    {
+        $html = '<p><img class="img-fluid rounded" src="/documentation/github-image.php?path=docs%2Fscreenshots%2Fpeople%2Fpeople-list.png" alt="People directory" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        $this->assertStringContainsString('<figure class="doc-shot"', $out);
+        $this->assertStringContainsString('<dialog', $out);
+        $this->assertStringContainsString('class="doc-shot__thumb"', $out);
+        $this->assertStringContainsString('<figcaption class="doc-shot__caption">People directory</figcaption>', $out);
+        // The wrapping <p> must be gone (a <figure> inside <p> is invalid HTML).
+        $this->assertStringNotContainsString('<p><figure', $out);
+        $this->assertStringNotContainsString('<p>', $out);
+    }
+
+    public function testThumbnailLinksToFullImageAsNoJsFallback(): void
+    {
+        $src = '/documentation/github-image.php?path=docs%2Fscreenshots%2Fx.png';
+        $html = '<p><img class="img-fluid rounded" src="' . $src . '" alt="X" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        // The thumbnail is a real link to the full image so it works without JS.
+        $this->assertStringContainsString('href="' . $src . '"', $out);
+    }
+
+    public function testNonScreenshotImageUntouched(): void
+    {
+        $html = '<p><img class="img-fluid rounded" src="/documentation/github-image.php?path=docs%2Fdiagrams%2Fflow.png" alt="Flow" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        $this->assertSame($html, $out);
+        $this->assertStringNotContainsString('doc-shot', $out);
+    }
+
+    public function testMultipleScreenshotsGetUniqueDialogIds(): void
+    {
+        $html = '<p><img src="docs/screenshots/a.png" alt="A" /></p>'
+              . "\n<p>Prose between.</p>\n"
+              . '<p><img src="docs/screenshots/b.png" alt="B" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        preg_match_all('/<dialog id="(doc-shot-\d+)"/', $out, $m);
+        $this->assertCount(2, $m[1]);
+        $this->assertSame($m[1], array_unique($m[1]), 'dialog ids must be unique');
+        // Prose paragraph is left alone.
+        $this->assertStringContainsString('<p>Prose between.</p>', $out);
+    }
+
+    public function testAltTextIsEscapedInCaptionAndLabel(): void
+    {
+        $html = '<p><img src="docs/screenshots/x.png" alt="Search &amp; filter" /></p>';
+        $out = wrapDocScreenshots($html);
+
+        // Parsedown-escaped alt is reused as-is; no raw ampersand leaks in.
+        $this->assertStringContainsString('Search &amp; filter', $out);
+        $this->assertStringNotContainsString('Search & filter', $out);
+    }
+
+    // --- findDocumentationInboundLinks() --------------------------------
+
+    private function seedInboundLinkDocs(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            // The archive target.
+            "('docs/reference/the-story.md', 'the-story.md', 'docs/reference', 'The Story', '# The Story', 't1')," .
+            // Root README links to it with a directory-relative path.
+            "('docs/README.md', 'README.md', 'docs', 'Docs Home', 'See [The Story](reference/the-story.md).', 't2')," .
+            // A guide links to it with a ../ path (and to something else).
+            "('docs/guides/foo.md', 'foo.md', 'docs/guides', 'Foo Guide', 'Read [the story](../reference/the-story.md) and [courses](courses.md).', 't3')," .
+            // Unrelated doc — no link to the target.
+            "('docs/guides/bar.md', 'bar.md', 'docs/guides', 'Bar Guide', 'Nothing relevant here.', 't4')," .
+            // A doc that only references the title as an external URL — must NOT match.
+            "('docs/guides/ext.md', 'ext.md', 'docs/guides', 'Ext', '[story](https://example.com/reference/the-story.md)', 't5')"
+        );
+    }
+
+    public function testFindInboundLinksResolvesRelativePaths(): void
+    {
+        $this->seedInboundLinkDocs();
+        $inbound = findDocumentationInboundLinks($this->db, 'docs/reference/the-story.md');
+        $paths = array_column($inbound, 'path');
+        sort($paths);
+        $this->assertSame(['docs/README.md', 'docs/guides/foo.md'], $paths);
+    }
+
+    public function testFindInboundLinksExcludesExternalAndSelf(): void
+    {
+        $this->seedInboundLinkDocs();
+        $inbound = findDocumentationInboundLinks($this->db, 'docs/reference/the-story.md');
+        $paths = array_column($inbound, 'path');
+        $this->assertNotContains('docs/guides/ext.md', $paths, 'external URL must not match');
+        $this->assertNotContains('docs/reference/the-story.md', $paths, 'target must not match itself');
+        $this->assertNotContains('docs/guides/bar.md', $paths);
+    }
+
+    public function testFindInboundLinksNoneWhenUnreferenced(): void
+    {
+        $this->seedInboundLinkDocs();
+        $this->assertSame([], findDocumentationInboundLinks($this->db, 'docs/guides/bar.md'));
+    }
+
+    public function testResolveRelativePathCollapsesDotSegments(): void
+    {
+        $this->assertSame(
+            'docs/reference/the-story.md',
+            documentationResolveRelativePath('docs/guides', '../reference/the-story.md')
+        );
+        $this->assertSame(
+            'docs/reference/the-story.md',
+            documentationResolveRelativePath('docs', 'reference/the-story.md')
+        );
+    }
+
+    // --- documentationRelativePath() / repointDocumentationLinks() -------
+
+    public function testRelativePathAcrossSiblingFolders(): void
+    {
+        $this->assertSame(
+            '../reference/new.md',
+            documentationRelativePath('docs/guides', 'docs/reference/new.md')
+        );
+    }
+
+    public function testRelativePathSameFolderAndFromRoot(): void
+    {
+        $this->assertSame('new.md', documentationRelativePath('docs/guides', 'docs/guides/new.md'));
+        $this->assertSame('reference/new.md', documentationRelativePath('docs', 'docs/reference/new.md'));
+    }
+
+    public function testRelativePathIsInverseOfResolve(): void
+    {
+        $fromDir = 'docs/guides';
+        $target = 'docs/reference/renamed.md';
+        $rel = documentationRelativePath($fromDir, $target);
+        $this->assertSame($target, documentationResolveRelativePath($fromDir, $rel));
+    }
+
+    public function testRepointRewritesMatchingLinkAndKeepsAnchor(): void
+    {
+        $content = 'See [the story](../reference/the-story.md#intro) and [courses](courses.md).';
+        $out = repointDocumentationLinks(
+            $content,
+            'docs/guides',
+            'docs/reference/the-story.md',
+            'docs/reference/our-story.md'
+        );
+        $this->assertTrue($out['changed']);
+        $this->assertStringContainsString('[the story](../reference/our-story.md#intro)', $out['content']);
+        // Unrelated link untouched.
+        $this->assertStringContainsString('[courses](courses.md)', $out['content']);
+    }
+
+    public function testRepointLeavesExternalAndNonMatchingLinks(): void
+    {
+        $content = '[ext](https://example.com/reference/the-story.md) [other](../reference/other.md)';
+        $out = repointDocumentationLinks($content, 'docs/guides', 'docs/reference/the-story.md', 'docs/reference/our-story.md');
+        $this->assertFalse($out['changed']);
+        $this->assertSame($content, $out['content']);
+    }
+
+    // --- repointDocumentationInboundLinks() (GitHub-writing orchestrator) -
+
+    public function testRepointInboundLinksRewritesAndCommits(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            "('docs/reference/the-story.md', 'the-story.md', 'docs/reference', 'The Story', '# The Story', 's1')," .
+            "('docs/README.md', 'README.md', 'docs', 'Docs Home', 'See [The Story](reference/the-story.md).', 's2')"
+        );
+        // 1) fresh GET of README returns its content; 2) PUT returns a new sha.
+        $this->installHook([
+            ['status' => 200, 'body' => ['content' => base64_encode('See [The Story](reference/the-story.md).'), 'sha' => 'readmesha']],
+            ['status' => 200, 'body' => ['content' => ['sha' => 'readmesha2', 'html_url' => ''], 'commit' => ['sha' => 'cc', 'html_url' => '']]],
+        ]);
+
+        $result = repointDocumentationInboundLinks(
+            $this->db,
+            'docs/reference/the-story.md',
+            'docs/reference/our-story.md',
+            $this->adminUser()
+        );
+
+        $this->assertSame(['docs/README.md'], $result['repointed']);
+        $this->assertSame([], $result['failed']);
+        $row = $this->db->query("SELECT content, sha FROM github_docs WHERE path = 'docs/README.md'")->fetch();
+        $this->assertStringContainsString('[The Story](reference/our-story.md)', $row['content']);
+        $this->assertSame('readmesha2', $row['sha']);
+    }
+
+    public function testRepointNoInboundIsNoOp(): void
+    {
+        $this->db->exec(
+            "INSERT INTO github_docs (path, name, directory, title, content, sha) VALUES " .
+            "('docs/reference/the-story.md', 'the-story.md', 'docs/reference', 'The Story', '# The Story', 's1')"
+        );
+        $result = repointDocumentationInboundLinks(
+            $this->db,
+            'docs/reference/the-story.md',
+            'docs/reference/our-story.md',
+            $this->adminUser()
+        );
+        $this->assertSame([], $result['repointed']);
+        $this->assertSame([], $result['failed']);
+    }
+
+    // --- Doc "type" registry + path derivation (#367 Phase 1) ---
+
+    public function testDocTypesRegistryHasTheSeededTypes(): void
+    {
+        $types = documentationDocTypes();
+
+        $this->assertSame(['guides', 'reference', 'development', 'general'], array_keys($types));
+        $this->assertSame('Guide', $types['guides']);
+        $this->assertSame('General', $types['general']);
+    }
+
+    public function testPathForTypeBuildsUnderTheTypeFolder(): void
+    {
+        $this->assertSame('docs/guides/my-page.md', documentationPathForType('guides', 'my-page.md'));
+        $this->assertSame('docs/reference/api.md', documentationPathForType('reference', 'api.md'));
+    }
+
+    public function testPathForTypeFallsBackToGeneralNeverRoot(): void
+    {
+        // Unknown or empty type must land in docs/general/, never bare docs/.
+        $this->assertSame('docs/general/x.md', documentationPathForType('bogus', 'x.md'));
+        $this->assertSame('docs/general/x.md', documentationPathForType('', 'x.md'));
+    }
+
+    public function testTypeFromPathReturnsTopLevelFolderOrGeneral(): void
+    {
+        $this->assertSame('guides', documentationTypeFromPath('docs/guides/x.md'));
+        $this->assertSame('reference', documentationTypeFromPath('docs/reference/sub/x.md'));
+        // Root-level and non-docs paths are "general".
+        $this->assertSame('general', documentationTypeFromPath('docs/README.md'));
+        $this->assertSame('general', documentationTypeFromPath('elsewhere/x.md'));
+    }
+
+    public function testGroupByTypeOrdersRegistryThenAlpha(): void
+    {
+        $groups = documentationGroupByType([
+            ['path' => 'docs/reference/a.md', 'title' => 'A'],
+            ['path' => 'docs/guides/b.md', 'title' => 'B'],
+            ['path' => 'docs/zebra/c.md', 'title' => 'C'],   // unknown folder → after the registry, A–Z
+            ['path' => 'docs/readme.md', 'title' => 'R'],    // root-level → General
+        ]);
+
+        // Registry order first (Guide, Reference, General — Development absent),
+        // then the unknown folder labelled from its slug.
+        $this->assertSame(['Guide', 'Reference', 'General', 'Zebra'], array_column($groups, 'name'));
+
+        $byName = [];
+        foreach ($groups as $g) {
+            $byName[$g['name']] = array_column($g['pages'], 'path');
+        }
+        $this->assertSame(['docs/guides/b.md'], $byName['Guide']);
+        $this->assertSame(['docs/readme.md'], $byName['General']);
+    }
 }

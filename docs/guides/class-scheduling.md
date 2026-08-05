@@ -24,6 +24,10 @@ The sub-app also ships with a **three-tier course-level auto-scheduler** that le
 
 ---
 
+## Enabling scheduling (feature flag)
+
+The whole scheduling area ships switched **off**. A super user turns it on at **Settings → Scheduling** (`settings/scheduling.php`); until then the navbar link and the course page's Scheduling tab are hidden for everyone except supers, who always see it so they can preview. If colleagues report they "can't see Scheduling", check the flag first.
+
 ## Concepts
 
 ### Terms
@@ -70,10 +74,11 @@ The term view sidebar shows a **Tech Workload** summary card with each tech pers
 
 Each course has a single row in `course_scheduling_config` capturing scheduling preferences:
 
-- **Who schedules** — FK to `people.IDIR`; rendered with the canonical person widget (photo or initials circle + name + title)
 - **Frequency** — FK to `scheduling_frequencies`, which drives the auto-scheduler's recurrence pattern
 - **Webinar platform** — Teams / Zoom radio button (distinct from the LMS platform taxonomy)
 - **Tech support** — free text: when and how tech support is needed
+
+Who schedules a course is **not** stored in this row. Schedulers are the people holding the **Scheduler** role on the course team (`courses_people`), surfaced via `getCourseSchedulers()`.
 - **Facilitator signup** — free text: how facilitators get assigned for this course
 
 All of these are editable inline on the **Scheduling tab** of the course detail page.
@@ -153,7 +158,7 @@ When the draft schedule is ready:
 1. Click **Open for Responses** in the term sidebar
 2. Every facilitator with an assignment receives an email: *"Action Required: Confirm Your Class Schedule"*
 3. The email links to their **My Assignments** page
-4. The email template is editable via **Email Templates** (`scheduling.term_opened`)
+4. The email template is editable at **Settings → Email Notifications → Templates** (`scheduling.term_opened`)
 
 ### Finalizing and submitting
 
@@ -167,10 +172,7 @@ When the draft schedule is ready:
 
 ## Auto-scheduling from course.php
 
-The course detail page's **Scheduling tab** is gated to courses that are both:
-
-1. Delivery method `classroom`, `webinar`, or `blended`
-2. Owned by the `PSA Corporate Learning Branch` partner
+The course detail page's **Scheduling tab** is gated to courses with delivery method `classroom`, `webinar`, or `blended` — regardless of which learning partner owns the course — subject to the `scheduling_enabled` feature flag.
 
 When the tab is visible and the course has a `frequency_id` set in its scheduling config, each draft/open term in the sidebar shows a "Create <frequency> series" button. The button triggers one of three tiers depending on context.
 
@@ -258,7 +260,7 @@ Three small helpers in `includes/scheduling_service.php` and `includes/schedulin
 |--------|----------|---------|
 | `isHolidayDate(PDO, string)` | `scheduling_config_service.php` | Single indexed lookup against `holiday_calendar.active = 1`. |
 | `findNearestBusinessDay(PDO, string, int $maxOffset = 3)` | `scheduling_config_service.php` | Forward-first search: the date itself, then +1..+3, then -1..-3. Skips weekends *and* holidays. Returns `null` if nothing's free in range. |
-| `findAvailableSlot(PDO, int $termId, string $date, int $preferredSlot = 1)` | `scheduling_service.php` | Returns the preferred slot if free, else the first free slot 1..5 for that (term, date). `null` if all 5 are taken. |
+| `findAvailableSlot(PDO, int $termId, string $date, int $preferredSlot = 1, int $durationDays = 1)` | `scheduling_service.php` | Returns the preferred slot if free, else the first free slot 1..5 for that (term, date); multi-day classes check every day they span. `null` if all 5 are taken. |
 
 ### Design choices baked in
 
@@ -318,10 +320,12 @@ An **always-editable form for admins**, a **read-only view for non-admins**. The
 
 Fields:
 
-- **Who Schedules** — person picker backed by a `<datalist>` of active people (no JS required); the selected person is rendered with photo-or-initials widget, name, and title
 - **Frequency** — `<select>` populated from active `scheduling_frequencies` rows; a gear icon next to it links to `/scheduling/frequencies.php`
 - **Webinar Platform** — Teams / Zoom / "— not set —" radio group
 - **Tech Support** — free text
+- **Facilitator Signup** — free text
+
+Schedulers are not a form field here — they render read-only from the course team's **Scheduler** role, with a hint to assign or change them via that role.
 - **Facilitator Signup** — free text
 
 ### Scheduling Notes (history)
@@ -344,7 +348,7 @@ Three nested htmx targets coexist on the tab:
 - `#scheduling-notes-section` — the notes card
 - `#scheduling-terms-section` — the scheduled terms list
 
-A POST with one of the scheduling actions temporarily disables `$isMainTabHtmx` so the outer main-tabs flush at line 986 of `course.php` doesn't swallow the inner section's buffer. Without that override, a scheduling POST with `&tab=scheduling` in the URL would get the whole course tabs container swapped instead of just the inner section.
+A POST with one of the scheduling actions temporarily disables `$isMainTabHtmx` so the outer main-tabs fragment flush in `course.php` doesn't swallow the inner section's buffer. Without that override, a scheduling POST with `&tab=scheduling` in the URL would get the whole course tabs container swapped instead of just the inner section.
 
 ---
 
@@ -443,15 +447,15 @@ Core CRUD and recurrence:
 - `generateRecurrenceDates` — the recurrence engine (weekdays-only, supports `daily`/`weekly`/`biweekly`/`monthly`)
 - `findAvailableSlot` — preferred slot or first free slot 1..5 for (term, date)
 - `shiftSeries` / `updateSeriesTimes` / `assignFacilitatorToSeries` / `deleteSeries`
-- `assignFacilitator` / `respondAssignment` / `getMyAssignments` / `getTermAssignmentSummary` / `getTermTechSummary`
+- `assignFacilitator` / `respondToAssignment` / `respondToSeriesAssignments` (Confirm All) / `getMyAssignments` / `getTermAssignmentSummary` / `getTermTechSummary`
 - `getSchedulingClassesForWeek` — returns `[date][slot][class]` for the 5-day grid
 
 ### `includes/scheduling_config_service.php`
 
 Config, notes, frequencies, and the auto-scheduler:
 
-- `getCourseSchedulingConfig` — joins person + frequency into a single row for rendering
-- `saveCourseSchedulingConfig` — upsert, validates IDIR + frequency_id, sanitizes free text
+- `getCourseSchedulingConfig` — joins `scheduling_frequencies` into a single row for rendering (schedulers come separately from `getCourseSchedulers()`)
+- `saveCourseSchedulingConfig` — upsert; validates `frequency_id` and sanitizes the free-text fields
 - `listSchedulingFrequencies` / `getSchedulingFrequency` / `createSchedulingFrequency` / `updateSchedulingFrequency` / `reorderSchedulingFrequency` / `toggleSchedulingFrequencyActive`
 - `listCourseSchedulingNotes` / `addCourseSchedulingNote` / `editCourseSchedulingNote` / `deleteCourseSchedulingNote`
 - `pickDefaultSeriesStartDate(string $termStart, ?int $preferredWeekday = null)` — first Mon-Fri of term (auto) or first occurrence of the chosen weekday
@@ -468,4 +472,4 @@ Config, notes, frequencies, and the auto-scheduler:
 
 Placeholders: `{{term_name}}`, `{{schedule_url}}`.
 
-Edit via **Email Templates** in the Emails sub-app.
+Edit at **Settings → Email Notifications → Templates**.

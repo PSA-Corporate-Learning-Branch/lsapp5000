@@ -204,8 +204,10 @@ Use **Option A (machine environment variables)**. It centralizes all config
 PowerShell-manageable place, eliminates the collection-editor pain, and every key
 above already supports `getenv()`. Just remember the `iisreset` after changes.
 
-If all secrets move there too, `config.local.php` can be retired entirely; the
-app falls back to its built-in defaults for anything left unset.
+Most secrets can move to machine env vars. `config.local.php` cannot be retired
+entirely, though: `APP_PUBLIC_URL` (required in production so outbound email and
+GitHub links are absolute — #246/#248) is `define()`-only, with no `getenv()`
+fallback, so it must be set in `config.local.php`.
 
 **Retiring it also removes the BOM trap for good.** The section above is a
 mitigation for a file that should not need to exist: it is the only PHP file the

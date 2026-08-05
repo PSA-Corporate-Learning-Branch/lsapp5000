@@ -10,7 +10,7 @@ The trail is busy. And the trail has no guardrails.
 
 ## There Be Dragons
 
-The reality of our current state is documented plainly in our development challenges assessment. We operate with:
+The reality of our current state is plainly evident in our development challenges. We operate with:
 
 **No single source of truth for course content.** Git repositories contain one version. Moodle production contains another. Instructional designers can and do edit content directly in production with no traceability. Legacy course files are scattered across LAN shares, local drives, and locations that only their original authors remember.
 
@@ -50,7 +50,7 @@ But LSApp is more than an application. It is the method by which we achieve orga
 
 **The decision:** Every course must conform to one of a small number of explicitly defined, fully documented delivery models. No more ad-hoc embedding, no more "it worked when I tested it on my machine."
 
-**Why this matters:** Our development challenges assessment identifies the core tension: we are trying to combine version-controlled software artifacts with live CMS editing, proprietary authoring tools with an open-source LMS, and external content with platform assumptions. These models have opposing assumptions and the result is drift, fragility, and ambiguity.
+**Why this matters:** Our development challenges make the core tension plain: we are trying to combine version-controlled software artifacts with live CMS editing, proprietary authoring tools with an open-source LMS, and external content with platform assumptions. These models have opposing assumptions and the result is drift, fragility, and ambiguity.
 
 Mature organizations operate in one clearly chosen model: platform-native (Moodle-first), content-first (external delivery), or an explicitly governed hybrid. We currently align with none of these. Choosing and documenting our models eliminates an entire category of recurring problems.
 
@@ -86,7 +86,7 @@ The email notification system ensures stakeholders are informed. The audit log c
 - Onboarding workflow with demographic API lookup and automated access provisioning
 - GitHub integration for repository tracking and automated issue management
 
-**What this supports:** The OKRI alignment assessment maps these capabilities directly to the branch's objectives. LSApp addresses initiatives across all four strategic objectives: learning technology readiness (O1), evidence-based curriculum decisions (O2), people leader support (O3), and internal leadership development (O4). This isn't a coincidence. The application was built to serve the branch's actual needs as they emerged.
+**What this supports:** These capabilities map directly to the branch's objectives. LSApp addresses initiatives across all four strategic objectives: learning technology readiness (O1), evidence-based curriculum decisions (O2), people leader support (O3), and internal leadership development (O4). This isn't a coincidence. The application was built to serve the branch's actual needs as they emerged.
 
 ## Step 5: Take a Fulsome Inventory and Clean House
 
@@ -100,7 +100,7 @@ The new `legacy_content_folder` field on courses links each course to its conten
 
 **The context:** Today we depend on three separate systems to do the work of one. LSApp manages operational concerns: the course catalog, people, change requests, partners, analytics. Moodle handles course delivery: enrolments, content presentation, completion tracking. WordPress powers the LearningHUB: the public-facing course catalog. Each system has its own database, its own authentication model, its own maintenance burden, and its own failure modes. Data flows between them through manual processes, fragile sync scripts, and institutional memory.
 
-Moodle, in particular, is the heaviest dependency and the most fragile. Our development challenges assessment documents the structural problems: source of truth ambiguity between Git and Moodle production, instructional designers editing content directly in production without traceability, proprietary authoring tools embedded inside an LMS with conflicting runtime assumptions, and a system that implicitly encourages risk. Running Moodle on OpenShift would require a complex high-availability deployment: six or more containers, MariaDB, Redis, persistent volume claims, and nine GitHub workflows. It is an enormous infrastructure commitment for a platform we primarily use as a delivery shell for content authored elsewhere.
+Moodle, in particular, is the heaviest dependency and the most fragile. The structural problems are clear: source of truth ambiguity between Git and Moodle production, instructional designers editing content directly in production without traceability, proprietary authoring tools embedded inside an LMS with conflicting runtime assumptions, and a system that implicitly encourages risk. Running Moodle on OpenShift would require a complex high-availability deployment: six or more containers, MariaDB, Redis, persistent volume claims, and nine GitHub workflows. It is an enormous infrastructure commitment for a platform we primarily use as a delivery shell for content authored elsewhere.
 
 **The opportunity:** KeplerLMS already exists. It is a lightweight, purpose-built learning management system built by the same team, on the same technology stack (PHP, SQLite, Bootstrap 5.3), running on the same server. It was designed from the ground up to solve the specific problems that Moodle creates for us:
 
@@ -129,7 +129,7 @@ KeplerLMS already supports SCORM 1.2 (Articulate Rise, Storyline, Captivate, and
 
 **The destination:** The BC Gov Private Cloud (OpenShift) is where modern government applications run. It provides container orchestration, automated scaling, CI/CD pipelines, and the infrastructure standards that come with a platform team behind you. It is where we need to be.
 
-**Why we can't go there today:** The OpenShift migration assessment documents the challenge plainly. Our current environment is a Windows Server 2016 with IIS, Active Directory authentication at the server level, a shared filesystem coupling three web properties, and 100 GB of static content. We currently depend on Moodle (which itself requires a multi-container OpenShift deployment), WordPress (another application stack to containerize), and a dozen undocumented integration points between them. If we attempted this migration today, we would be containerizing chaos.
+**Why we can't go there today:** The OpenShift migration challenge is plain. Our current environment is a Windows Server 2016 with IIS, Active Directory authentication at the server level, a shared filesystem coupling three web properties, and 100 GB of static content. We currently depend on Moodle (which itself requires a multi-container OpenShift deployment), WordPress (another application stack to containerize), and a dozen undocumented integration points between them. If we attempted this migration today, we would be containerizing chaos.
 
 **Why we can go there after Steps 1 through 6:** Each preceding step removes a migration blocker:
 
@@ -155,33 +155,3 @@ Every piece already exists. LSApp provides the operational backbone. KeplerLMS p
 The work is not to invent something new. The work is to connect what we have deliberately, document it thoroughly, enforce it consistently, and simplify relentlessly until what remains is a platform that is portable, governable, and sustainable.
 
 The mountain pass is beautiful. Let's make it safe.
-
----
-### The prompt used to create this:
-
-I want to tell a story about where we are now and where we want to be and how LSApp gets us there. I want to use an analogy to illustrate that Corporate Learning (CL) is a beautiful mountain pass that has evolved from a single walking trail to a well-travelled route that connects many different places and organizations across the public service; where the use of our trail has increased dramatically, but there is almost zero supporting infrastructure; no pavement, no guardrails, no monitoring, crashes and roadkill unattended to. "There be dragons..." 
-
-Using the `development-challenges.md` document, construct the story showing the place where we are now and how dangerous it is to our sustainability, and presenting the plan that is already well in place (use the assessments to relate to future plans to move to openshift where in order to do that we need to build proper system that *could* be migrated as opposed to our current state where if we were asked to migrate today we would implode), as "paving the cow paths" bringing bringing stability and oversight into our existing processes using lsapp as the tool that provides the harness we need to assess our current situation, clean it up and prepare, then transition into a new era where we meet our organizational OKRIs, providing wins on numerous fronts from transparency and succession management, to standards and best practices to better align with our profession and environment. Show that, rather than needing to adopt a whole new app or platform to manage things for us, that we already have all the pieces we need and that this directions creates a wholistic approach that meets us where we are and puts structure, documentation, and guidance as paramount concerns.
-
-STEP 1
-Acknowledge GitHub as our central content repository. A concisous decision to no longer attempt to use any other repo (e.g. LAN) but the PSACLB organization-based repository.
-
-STEP 2
-Acknowledge the necessity of adopting pre-determined course delivery models that are fully documented.
-
-STEP 3 
-Acknowldge the need to have enforced guardrails standardized and baked into the processes.
-
-STEP 4
-Affirm LSApp as the method by which we achieve steps 2 and 3. Finish LSApp 5000.
-
-STEP 5
-Take a fulsome inventory of the course content we are currently responsible for and clean house.
-
-STEP 6
-Review and test KeplerLMS and decide to integrate it into LSApp and rename LSApp to KeplerLMS.
-
-STEP 7
-Commit to develop the platform and prepare for a transition to OpenShift or otherwise off of Kepler.dmz
-
----

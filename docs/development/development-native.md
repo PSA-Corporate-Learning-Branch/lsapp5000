@@ -2,7 +2,7 @@
 
 This guide covers setting up a local development environment directly on your machine, without using containers.
 
-For the recommended container-based setup, see [development-guide.md](development-guide.md).
+For the recommended container-based setup, see [development.md](development.md).
 
 ## Prerequisites
 

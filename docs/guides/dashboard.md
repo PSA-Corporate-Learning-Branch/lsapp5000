@@ -46,6 +46,9 @@ Widgets marked **Half** take up half the page width and sit side by side with th
 | Top course stewards | Who stewards the most active courses |
 | Top developers | Who develops the most active courses |
 | External resources | Managed links to platforms, support, and communications |
+| Bookmarked docs | Documentation pages you have bookmarked (half width) |
+
+**Bookmarked docs** lists the documentation pages you've bookmarked — add one from the **Bookmark** button on any doc page. It's personal: it only ever shows your own bookmarks, and the same list appears on your profile.
 
 **External resources** used to live in the page footer. It now appears only as a widget, so if you remove it you won't find those links elsewhere — add it back from the editor.
 

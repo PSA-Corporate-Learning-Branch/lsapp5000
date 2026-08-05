@@ -41,7 +41,7 @@ The button is disabled until all three required fields (Client ID, Client Secret
 
 ## What Happens When CHES Is Not Configured
 
-- Automatic notification emails are logged as "skipped" in the [Email Log](email-log.md)
+- Automatic notification emails are queued as `pending` in `email_queue` and send once CHES is configured — they are not skipped or lost
 - Newsletter sends fail with an error message
 - No outbound API calls are made
 - The [Email Templates](templates.md) tab shows a warning banner linking back to this tab
