@@ -9,6 +9,7 @@ require_once __DIR__ . '/auth.php';
 */
 
 $base = APP_BASE_PATH;
+$profileCounter = 0;
 
 /**
  * Create person popover contact card.
@@ -95,8 +96,9 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  */
 function createPersonProfile($personId, $personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additional = '')
 {
-    global $base;
-    $id = $personId;
+    global $base, $profileCounter;
+    $id = $personId . '-' . $profileCounter;
+    $profileCounter++;
     $name = htmlspecialchars($personName);
     $title = htmlspecialchars($personTitle);
     $email = htmlspecialchars($personEmail);
