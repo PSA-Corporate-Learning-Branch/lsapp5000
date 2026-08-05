@@ -1,37 +1,49 @@
 name: axe-core Accessibility Audit
 
-# Local-first CI: backstop for `composer axe`. Heavy (browser harness +
-# seed DB), so it only runs on main pushes that touch user-facing pages.
+# Accessibility is a standing commitment, not an on-demand check. A gate that
+# only runs on workflow_dispatch is one nobody triggers, so this runs on a
+# daily schedule regardless of activity, and opens a tracking issue when it
+# fails (see the "Report failure" step) so a red run reaches a human inbox
+# rather than sitting unnoticed in the Actions tab.
+#
+# ~7 min per run on ubuntu-latest, so a daily cadence is roughly 210
+# minutes/month — a deliberate and affordable first claim on the Actions
+# budget. If minutes ever get tight, cut elsewhere before cutting this;
+# `composer a11y` runs the same audit locally as a last resort.
 on:
-  # Push-trigger temporarily disabled to conserve Actions minutes.
-  # Re-enable by uncommenting when the billing cycle resets.
-  # push:
-  #   branches: [ main ]
-  #   paths:
-  #     - '*.php'
-  #     - 'includes/**/*.php'
-  #     - 'course-changes/**/*.php'
-  #     - 'partners/**/*.php'
-  #     - 'partners-development/**/*.php'
-  #     - 'sync/**/*.php'
-  #     - 'feedback/**/*.php'
-  #     - 'documentation/**/*.php'
-  #     - 'timeoff/**/*.php'
-  #     - 'learninghub/**/*.php'
-  #     - 'resource-review/**/*.php'
-  #     - 'content-inventory/**/*.php'
-  #     - 'queries/**/*.php'
-  #     - 'scheduling/**/*.php'
-  #     - 'newsletters/**/*.php'
-  #     - 'links/**/*.php'
-  #     - 'emails/**/*.php'
-  #     - 'audit/**/*.php'
-  #     - 'settings/**/*.php'
-  #     - 'assets/css/**'
-  #     - 'assets/js/**'
-  #     - 'scripts/axe-audit.js'
-  #     - 'scripts/seed-lighthouse-data.php'
-  #     - '.github/workflows/axe.yml'
+  schedule:
+    # Daily at 12:00 UTC — 04:00 PST / 05:00 PDT in America/Vancouver, so the
+    # result is waiting before the working day starts either side of DST.
+    - cron: '0 12 * * *'
+  # Also on main pushes that touch user-facing code, so a regression is
+  # attributable to the change that caused it rather than found a day later.
+  push:
+    branches: [ main ]
+    paths:
+      - '*.php'
+      - 'includes/**/*.php'
+      - 'course-changes/**/*.php'
+      - 'partners/**/*.php'
+      - 'partners-development/**/*.php'
+      - 'sync/**/*.php'
+      - 'feedback/**/*.php'
+      - 'documentation/**/*.php'
+      - 'timeoff/**/*.php'
+      - 'learninghub/**/*.php'
+      - 'resource-review/**/*.php'
+      - 'content-inventory/**/*.php'
+      - 'queries/**/*.php'
+      - 'scheduling/**/*.php'
+      - 'newsletters/**/*.php'
+      - 'links/**/*.php'
+      - 'emails/**/*.php'
+      - 'audit/**/*.php'
+      - 'settings/**/*.php'
+      - 'assets/css/**'
+      - 'assets/js/**'
+      - 'scripts/axe-audit.js'
+      - 'scripts/seed-lighthouse-data.php'
+      - '.github/workflows/axe.yml'
   workflow_dispatch:
   # Callable from the aggregate "CI (full)" workflow (ci.yml).
   workflow_call:
@@ -42,6 +54,11 @@ concurrency:
   # caller's and cancelling sibling jobs (e.g. Lighthouse).
   group: axe-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Needed by the "Report failure" step to open/comment on the tracking issue.
+  issues: write
 
 jobs:
   axe:
@@ -136,3 +153,89 @@ jobs:
             reports/keyboard-results.json
             reports/pa11y-results.json
           retention-days: 30
+
+      - name: Report failure
+        # A red run in the Actions tab is invisible if nobody opens the Actions
+        # tab. On a scheduled or main-push failure, open (or comment on) a
+        # tracking issue — that reaches watchers by email, which is the point.
+        # Manual and workflow_call runs are skipped: whoever triggered those is
+        # already watching.
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'push')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+
+            const read = (p) => {
+              try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
+              catch { return null; }
+            };
+
+            const axe = read('reports/axe-results.json');
+            const kbd = read('reports/keyboard-results.json');
+
+            const lines = [];
+            if (axe) {
+              lines.push(`- **axe-core:** ${axe.totalViolations ?? '?'} gating violation(s), ${axe.totalAdvisory ?? 0} advisory — ${axe.passed ?? '?'}/${(axe.passed ?? 0) + (axe.failed ?? 0)} page/mode combinations passed`);
+              // Both are gating on their own: a page that 403s or throws shrinks
+              // coverage while the violation count still reads clean.
+              if (axe.unexpectedSkips) {
+                lines.push(`- **coverage gap:** ${axe.unexpectedSkips} undeclared skip(s) — a route returned 403/500, so it was not audited`);
+              }
+              if (axe.errors) {
+                lines.push(`- **errored routes:** ${axe.errors}`);
+              }
+            }
+            if (kbd) {
+              lines.push(`- **keyboard/focus:** ${kbd.totalGatingFailures ?? '?'} gating failure(s) across ${kbd.pagesTotal ?? '?'} page(s)`);
+            }
+            if (!lines.length) {
+              lines.push('- No report files were produced — the run failed before the audits completed (check the log).');
+            }
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const trigger = context.eventName === 'schedule'
+              ? 'the daily scheduled run'
+              : `a push to \`main\` (${context.sha.substring(0, 7)})`;
+
+            const body = [
+              `The accessibility audit failed on ${trigger}.`,
+              '',
+              ...lines,
+              '',
+              `[View the run](${runUrl}) — per-element selectors and contrast ratios are in the \`a11y-results\` artifact (30-day retention).`,
+              '',
+              'Reproduce locally with `composer a11y` (needs the dev server on :8383).',
+            ].join('\n');
+
+            const title = 'a11y: accessibility audit is failing';
+            const label = 'accessibility';
+
+            // Dedupe: one open issue per outage, commented on for repeat failures,
+            // so a week of red runs doesn't produce a week of issues.
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: label,
+              per_page: 20,
+            });
+
+            const open = existing.data.find(i => i.title === title);
+
+            if (open) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: open.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: [label],
+              });
+            }

@@ -1,17 +1,24 @@
 # CI/CD and Developer Tooling
 
-**This project is local-first.** The checks that used to run on every PR now
-run **only on `main` pushes** as a backstop. Developers run the same checks
-locally via `composer ci` before pushing — and `.githooks/pre-push` enforces
-that automatically once installed.
+**Checks are tiered by speed.** Each tier is fast enough that nobody is
+tempted to skip it, and the slow work happens where nobody has to watch it.
 
-The rationale is in [Local-First CI](#why-local-first-ci) below. The short
-version: PR checks, post-merge checks, and local checks were all running the
-same scans on the same code, three times. Compute waste, no extra signal.
+| Tier | When | What | Budget |
+|------|------|------|--------|
+| **1** | `git commit` | PSR-12 style on **staged files only** | ~1s |
+| **2** | `git push` | `composer ci:fast` — lint, PHPStan, security, audit triggers, Unit suite | ~2 min |
+| **3** | Pull request | `composer ci` — everything above **plus** the Integration suite | ~7 min, on Actions |
+| **3** | Push to `main` | Same as PR — catches pairs of changes that were each green alone | ~7 min, on Actions |
+| **4** | Daily 12:00 UTC | axe-core + keyboard/focus + Pa11y accessibility audit | ~7 min, on Actions |
+
+The governing rule: **a check that can't hold its tier's budget moves up a
+tier.** A gate long enough to be worth bypassing is a gate that has stopped
+protecting anything. This replaces an earlier model where the pre-push hook
+ran the entire suite; see [How the tiers were chosen](#how-the-tiers-were-chosen).
 
 ## Required Setup (One-Time Per Clone)
 
-Install the pre-push hook so `composer ci` runs before every `git push`:
+Install the hooks so tiers 1 and 2 run automatically:
 
 ```bash
 git config core.hooksPath .githooks
@@ -19,19 +26,21 @@ git config core.hooksPath .githooks
 
 This is also handled automatically by `./scripts/setup.sh` for new clones.
 
-After this, every `git push` runs lint, PHPStan, security scan, and PHPUnit
-on your laptop first. If any fail, the push is aborted before it leaves the
-machine. Bypass with `git push --no-verify` if you absolutely have to — that
-should be vanishingly rare and ideally always followed by a fix-forward push.
+After this, `git commit` style-checks your staged PHP files, and `git push`
+runs `composer ci:fast`. Either aborts on failure before anything leaves the
+machine. Bypass with `--no-verify` if you absolutely have to — rare, and
+ideally followed immediately by a fix-forward push.
 
 ## Running Checks Locally
 
-The umbrella command is `composer ci` — that's what the pre-push hook runs
-and what main's CI is mirroring. Individual commands are below.
-
 ```bash
-composer ci                  # The whole bundle (~3.5 min cold on a fast SSD)
+composer ci:fast             # The pre-push gate (~2 min cold)
+composer ci                  # Everything, incl. Integration (~3.5 min cold)
+composer a11y                # The accessibility audit (needs the dev server)
 ```
+
+Run `composer ci` yourself before opening a PR if you'd rather not wait on
+Actions to find an Integration failure.
 
 ### Test database performance
 
@@ -59,11 +68,11 @@ a `LogicException` naming the class and the property to set, or an
 
 | Workflow | Trigger | What It Does |
 |----------|---------|-------------|
-| **Tests** (`tests.yml`) | Push to `main`, manual | Runs PHPUnit + PHP syntax check |
-| **Static Analysis** (`static-analysis.yml`) | Push to `main`, manual | PHPStan level 5 type checking |
-| **Lint** (`lint.yml`) | Push to `main`, manual | PHP CodeSniffer PSR-12 validation |
-| **Security** (`security.yml`) | Push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
-| **axe-core** (`axe.yml`) | Push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes (`target-size` reported as advisory). Reusable via `workflow_call`. |
+| **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check |
+| **Static Analysis** (`static-analysis.yml`) | **PR into `main`**, push to `main`, manual | PHPStan level 5 type checking |
+| **Lint** (`lint.yml`) | **PR into `main`**, push to `main`, manual | PHP CodeSniffer PSR-12 validation |
+| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
+| **axe-core** (`axe.yml`) | **Daily 12:00 UTC**, push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes. Opens a tracking issue on failure. Reusable via `workflow_call`. |
 | **Lighthouse** (`lighthouse.yml`) | Manual | Lighthouse accessibility audit (standalone). Superseded by axe-core as the a11y gate — Lighthouse's accessibility category is a subset of axe-core's ruleset — and intentionally **not** bundled into CI (full). |
 | **CI (full)** (`ci.yml`) | Manual (`workflow_dispatch`) | One-click full sweep: runs the entire `composer ci` gate (lint + PHPStan + security + audit-trigger check + tests) **and** the axe-core audit in parallel, without needing a push to trigger it. |
 | **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures page screenshots for documentation |
@@ -72,9 +81,30 @@ Each workflow has `concurrency.cancel-in-progress: true` keyed on workflow +
 ref, so back-to-back pushes auto-cancel older in-flight runs rather than
 holding runners until they get killed mid-job.
 
-**No CI runs on pull requests.** Reviewers see the diff and trust that the
-author's `composer ci` passed (the pre-push hook enforces it). When main
-breaks despite that, the main-push CI is the alert.
+**Every PR into `main` is gated.** Reviewers get a green check before merging.
+The `main`-push run is not redundant with it: two PRs can each be green in
+isolation and still break `main` together — a schema change on one branch and
+a query that reads it on another. Nothing at PR level sees that combination.
+
+### Accessibility runs on a schedule, deliberately
+
+The a11y audit used to be `workflow_dispatch` only. A check that requires
+someone to remember to trigger it is a check that doesn't run, which makes it
+decorative. It now runs **daily**, plus on `main` pushes touching user-facing
+code so a regression is attributable to the change that caused it.
+
+On failure it opens (or comments on) an issue titled **"a11y: accessibility
+audit is failing"**, labelled `accessibility`, carrying the violation counts
+and a link to the run — because a red run in the Actions tab is invisible to
+anyone not looking at the Actions tab, and issues generate email. Repeat
+failures comment on the existing issue rather than opening a new one, so a
+week of red runs doesn't produce a week of issues. Close the issue when it's
+fixed; the next failure opens a fresh one.
+
+At ~7 min per run, the daily cadence is roughly **210 Actions minutes/month**
+— about 10% of a private repo's free allowance. This is a deliberate first
+claim on the budget. **If minutes get tight, cut elsewhere before cutting
+this.** `composer a11y` runs the same audit locally as a last resort.
 
 ## Running Locally
 
@@ -221,36 +251,45 @@ When adding a new page to the application:
 
 **Verify rendering, not just status.** The PHP built-in server returns HTTP **200 even on a PHP fatal** (the error is in the body), so a 200 does not prove a page rendered. Confirm a new route by checking the server's stderr log for `Fatal error` / `Uncaught`, or by running the actual axe audit (`npm run axe -- --pages "<name>"`) and confirming it isn't silently failing. Pages that return 403/500 are recorded as a skip — watch the run's skip count so missing fixtures don't quietly drop coverage.
 
-## Why Local-First CI
+## How the tiers were chosen
 
-The traditional pattern — "CI gates every PR, runs again post-merge" — runs
-the same scans 2–3 times on the same code with the same outcome. For this
-project we pay for Actions minutes and the duplication has near-zero signal
-value, so we've opted out:
+This project previously ran **every** check in the pre-push hook, with CI on
+`main` as a backstop. The rationale was that PR checks, post-merge checks and
+local checks duplicated each other, and we pay for Actions minutes.
 
-1. **Local first** — developers run `composer ci` before every push. The
-   `.githooks/pre-push` hook makes this automatic.
-2. **CI as backstop** — main-branch pushes re-run the same checks. If they
-   fail, the alert is that someone bypassed the hook or hit an
-   environment-specific issue. Fix-forward with a follow-up commit.
-3. **Heavy scans on `workflow_dispatch`** — accessibility (axe-core,
-   Lighthouse) and security (Semgrep, Nuclei) can be triggered manually
-   when needed. Security also runs on a weekly schedule.
+That model broke down in practice, for reasons worth recording:
 
-This is a deliberate departure from the "every PR is gated by CI" norm.
+1. **The gate got too slow to respect.** `composer ci` reached ~15 minutes on
+   macOS and **86 minutes** on a WSL2 machine. A gate that long doesn't
+   enforce discipline — it guarantees `--no-verify` becomes routine, at which
+   point the model provides no coverage at all. (#387)
+2. **The backstop had been switched off.** To conserve minutes, the
+   `push: branches: [main]` trigger was commented out in `tests.yml`,
+   `lint.yml`, `static-analysis.yml` and `axe.yml`. Every workflow was
+   `workflow_dispatch`-only, so for a period there was **no automated CI of
+   any kind** — while this document still described a main-push backstop. A
+   documented safety net that has been disabled is worse than no safety net,
+   because people plan around it.
+3. **"Manual when needed" meant never.** The accessibility audit was
+   dispatch-only. Nobody dispatches an audit.
+
+The replacement principle is that **each tier has a time budget, and a check
+that outgrows its budget moves up a tier** rather than making the tier slower.
+That keeps every gate fast enough to be worth keeping, and pushes the slow
+work onto runners where nobody waits on it.
+
 Trade-offs we accept:
 
-- **Discipline** — bypassing the hook with `--no-verify` pushes unchecked
-  code. Don't do it casually; if you have to, push a follow-up fix
-  immediately after.
-- **Environment drift** — if main passes locally but the CI runner has a
-  different PHP version, package version, or seed data, the main-push CI
-  will catch it after-the-fact. Treat the failure as the regression and
-  fix-forward.
-- **Reviewer trust** — there's no green checkmark on PRs to confirm "tests
-  pass." Reviewers read the diff; authors confirm in the PR description
-  that `composer ci` passed locally.
+- **Integration failures surface at PR time, not push time.** The pre-push
+  gate runs the Unit suite only. Run `composer ci` locally before opening a PR
+  if you'd rather find out sooner.
+- **Actions minutes are now a real budget**, not an unbounded cost to avoid.
+  The rough monthly shape at ~20 PRs: ~280 min for PR runs, ~140 min for
+  `main` runs, ~210 min for daily a11y. Roughly a third of a private repo's
+  free allowance. **A11y has first claim on it** — cut elsewhere first.
+- **`--no-verify` is still available.** It should now be genuinely rare;
+  a 2-minute gate is not something you need to route around.
 
-If the discipline ever breaks down, the simplest reversal is to add
-`pull_request: branches: [ main ]` back to the workflows — the YAML blocks
-were intentionally kept self-contained for this reason.
+If the balance needs revisiting, change the tier a check runs in rather than
+deleting the check. The workflow trigger blocks are kept self-contained so
+that moving one is a local edit.

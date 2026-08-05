@@ -1,21 +1,33 @@
 name: Tests
 
-# Local-first CI: this is a backstop, not the primary check.
-# Developers run `composer ci` locally before pushing (.githooks/pre-push enforces it).
-# This runs on main pushes only to catch anything that slipped through.
+# Tier 3 of the CI ladder: the full suite, gating every PR into main.
+# Tiers 1-2 (pre-commit style, pre-push `composer ci:fast`) run locally.
+# See docs/development/ci-cd.md.
 on:
-  # Push-trigger temporarily disabled to conserve Actions minutes.
-  # Re-enable by uncommenting when the billing cycle resets.
-  # push:
-  #   branches: [ main ]
-  #   paths:
-  #     - '**/*.php'
-  #     - composer.json
-  #     - composer.lock
-  #     - phpunit.xml
-  #     - tests/setup.sql
-  #     - database/schema.sql
-  #     - .github/workflows/tests.yml
+  # Gates every PR into main. Reviewers get a green check; nothing merges red.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml'
+      - 'tests/setup.sql'
+      - 'database/schema.sql'
+      - '.github/workflows/tests.yml'
+  # Backstop on main: two PRs can each be green alone and still break main
+  # together (a schema change plus a query that reads it). Nothing at PR
+  # level catches that.
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml'
+      - 'tests/setup.sql'
+      - 'database/schema.sql'
+      - '.github/workflows/tests.yml'
   workflow_dispatch:
 
 concurrency:

@@ -28,14 +28,16 @@ echo
 echo "Storage directory: $STORAGE_DIR"
 echo
 
-# Install the local-first CI pre-push hook (one-time per clone)
+# Install the tiered CI hooks (one-time per clone)
 if [ -d ".git" ] && [ -d ".githooks" ]; then
     current_hooks_path=$(git config --get core.hooksPath || echo "")
     if [ "$current_hooks_path" != ".githooks" ]; then
-        echo "Installing pre-push hook (.githooks/pre-push)..."
+        echo "Installing git hooks (.githooks/)..."
         git config core.hooksPath .githooks
-        echo "  → 'git push' will now run 'composer ci' locally first."
-        echo "  → Bypass with 'git push --no-verify' (last resort)."
+        echo "  → 'git commit' style-checks staged PHP files (~1s)."
+        echo "  → 'git push' runs 'composer ci:fast' (~2 min)."
+        echo "  → The full suite and the a11y audit run on Actions."
+        echo "  → Bypass with '--no-verify' (last resort)."
         echo
     fi
 fi
