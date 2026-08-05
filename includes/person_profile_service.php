@@ -89,6 +89,7 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  * @param string $personEmail       *optional* person's email if available
  * @param string $personIdir        *optional* the person's idir if they exist in the people table so we can link to their profile
  * @param string $personProfileImage *optional* person's profile image from people table
+ * @param string $additional        *optional* additional html to include in the profile card, such as a button
  *
  * @return string $html             creates the person profile html, with contact popover if fields included
  */

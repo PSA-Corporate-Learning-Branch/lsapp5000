@@ -34,4 +34,3 @@ function addChangeComment(PDO $db, string $changeid, string $comment, ?int $acto
 
     return ['id' => $id];
 }
-

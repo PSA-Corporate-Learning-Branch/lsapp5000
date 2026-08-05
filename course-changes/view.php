@@ -95,8 +95,8 @@ $commentStmt = $db->prepare("
     FROM courses_changes_comments cmt
     LEFT JOIN people p ON p.id = cmt.created_by_id
     WHERE cmt.changeid = ?
-    ORDER BY cmt.created_at DESC, cmt.id DESC"
-    );
+    ORDER BY cmt.created_at DESC, cmt.id DESC
+    ");
 $commentStmt->execute([$id]);
 $comments = $commentStmt->fetchAll();
 
@@ -202,10 +202,10 @@ include __DIR__ . '/../includes/header.php';
                         <details class="list-group-item bg-light-subtle rounded border px-2 py-2 my-1 align-items-center mt-1">
                             <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
                             <div class="list-group list-group-flush d-flex mt-2">
-                            <?php foreach ($previous as $prev) : 
+                            <?php foreach ($previous as $prev) :
                                 $prevName = displayName($prev);
                                 $prevTitle = $prev['title'] ?? '';
-                            ?>
+                                ?>
                             <div class="list-group-item bg-light-subtle d-inline-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
                                 <span class="flex-shrink-0">
                                     <?php if (!empty($prev['profile_image'])) : ?>
@@ -331,8 +331,8 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Requested By:</strong><br>
-                                <?php 
-                                    $requestedName = displayName(personFromPrefix($request, 'created_by_')); 
+                                <?php
+                                    $requestedName = displayName(personFromPrefix($request, 'created_by_'));
                                     $requestedTitle = $request['created_by_title'] ?? '';
                                 ?>
                                 <?php if ($requestedName) : ?>
@@ -361,9 +361,9 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
 
-                                <?php 
-                                    $assignedName = displayName(personFromPrefix($request, 'assigned_to_')); 
-                                    $assignedTitle = $request['assigned_to_title'] ?? '';   
+                                <?php
+                                    $assignedName = displayName(personFromPrefix($request, 'assigned_to_'));
+                                    $assignedTitle = $request['assigned_to_title'] ?? '';
                                 ?>
                                 <?php if ($assignedName) : ?>
                                     <div class="list-group-item bg-light-subtle d-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
@@ -617,7 +617,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card mb-2">
                     <div class="card-body py-2 px-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong class="small"><?= htmlspecialchars(displayName($comment, 'short') ?? 'Unknown') ?></strong>
+                            <strong class="small"><?= htmlspecialchars(displayName($comment, 'short') ?: 'Unknown') ?></strong>
                             <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['created_at']) ?></small>
                         </div>
                         <div class="small"><?= $parsedown->text((string)$comment['comment']) ?></div>
