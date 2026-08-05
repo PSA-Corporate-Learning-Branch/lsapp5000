@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#
+# Tier 1 of the CI ladder: style, on staged files only. Should be ~1s.
+#
+# Deliberately tiny. Its whole job is to stop a formatting nit reaching the
+# remote; everything with teeth runs in pre-push (tier 2) and on the PR
+# (tier 3). See docs/development/ci-cd.md.
+#
+# Install once per clone:   git config core.hooksPath .githooks
+# Bypass:                   git commit --no-verify
+
+set -e
+
+# Only PHP files, only ones still present (ignore deletions/renames-away).
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.php')
+
+if [ -z "$staged" ]; then
+    exit 0
+fi
+
+# phpcs exits non-zero on findings; let that abort the commit.
+if ! echo "$staged" | xargs vendor/bin/phpcs --standard=phpcs.xml; then
+    echo ""
+    echo "✗ Style check failed — commit aborted."
+    echo "  Auto-fix what's fixable:  composer fix"
+    echo "  Then re-stage and commit again."
+    exit 1
+fi

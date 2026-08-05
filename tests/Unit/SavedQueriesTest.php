@@ -6,6 +6,9 @@ use App\Tests\TestCase;
 
 class SavedQueriesTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -294,7 +297,7 @@ class SavedQueriesTest extends TestCase
     {
         $this->loadFixture('basic_data.sql');
 
-        $roDb = new \PDO('sqlite:' . $this->dbPath);
+        $roDb = new \PDO('sqlite:' . $this->dbPath());
         $roDb->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $roDb->exec('PRAGMA query_only = ON');
 

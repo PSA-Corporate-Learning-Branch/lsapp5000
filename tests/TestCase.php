@@ -8,17 +8,63 @@ use PDO;
 abstract class TestCase extends BaseTestCase
 {
     protected ?PDO $db = null;
-    protected string $dbPath;
+
+    /**
+     * Private on purpose — subclasses read this through dbPath(), which refuses
+     * to hand out a path that no other connection can actually open.
+     */
+    private string $databaseFile;
+
+    /**
+     * Page-rendering tests spawn a PHP subprocess (see requestPage()) that opens
+     * the database by path, so those classes must set this to true. Everything
+     * else runs against an in-memory database: no file creation and no fsync,
+     * which is ~12x faster per test and dominates total suite runtime (#387).
+     */
+    protected bool $usesFileDatabase = false;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $tmpDir = __DIR__ . '/tmp';
-        if (!is_dir($tmpDir) && !mkdir($tmpDir, 0777, true) && !is_dir($tmpDir)) {
-            throw new \RuntimeException('Failed to create test tmp directory');
+
+        if ($this->usesFileDatabase) {
+            // Deliberately outside the repo tree — on WSL2 the working copy sits
+            // on a VHDX-backed filesystem where every fsync is expensive.
+            $tmpDir = sys_get_temp_dir() . '/lsapp-tests';
+            if (!is_dir($tmpDir) && !mkdir($tmpDir, 0777, true) && !is_dir($tmpDir)) {
+                throw new \RuntimeException('Failed to create test tmp directory');
+            }
+            $this->databaseFile = $tmpDir . '/db-' . bin2hex(random_bytes(8)) . '.sqlite';
+        } else {
+            $this->databaseFile = ':memory:';
         }
-        $this->dbPath = $tmpDir . '/db-' . bin2hex(random_bytes(8)) . '.sqlite';
+
         $this->setupTestDatabase();
+    }
+
+    /**
+     * Filesystem path to this test's database.
+     *
+     * Only meaningful when $usesFileDatabase is true. An in-memory database is
+     * private to the connection that opened it, so passing ':memory:' to a
+     * subprocess, a CLI tool, or a second PDO handle silently produces a
+     * different, empty database — which surfaces later as a confusing "no such
+     * table" rather than at the point of the mistake. Throwing here makes the
+     * cause obvious (#387).
+     */
+    protected function dbPath(): string
+    {
+        if (!$this->usesFileDatabase) {
+            throw new \LogicException(sprintf(
+                '%s asked for the database path while running against an in-memory '
+                . 'database, which cannot be shared with another connection or '
+                . 'process. Add "protected bool $usesFileDatabase = true;" to the '
+                . 'test class.',
+                static::class
+            ));
+        }
+
+        return $this->databaseFile;
     }
 
     protected function tearDown(): void
@@ -27,8 +73,13 @@ abstract class TestCase extends BaseTestCase
             $this->db = null;
         }
 
-        if (!empty($this->dbPath) && file_exists($this->dbPath)) {
-            unlink($this->dbPath);
+        // An in-memory database dies with its connection; only files need removing.
+        if ($this->usesFileDatabase && !empty($this->databaseFile)) {
+            foreach ([$this->databaseFile, $this->databaseFile . '-wal', $this->databaseFile . '-shm'] as $f) {
+                if (file_exists($f)) {
+                    unlink($f);
+                }
+            }
         }
 
         parent::tearDown();
@@ -36,7 +87,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function setupTestDatabase(): void
     {
-        $this->db = new PDO('sqlite:' . $this->dbPath);
+        $this->db = new PDO('sqlite:' . $this->databaseFile);
         $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
@@ -173,6 +224,15 @@ abstract class TestCase extends BaseTestCase
 
     protected function requestPage(string $relativePath, array $get = [], array $post = [], array $server = [], array $session = [], array $env = [], ?string $method = null, ?string $rawBody = null, array $files = []): array
     {
+        if (!$this->usesFileDatabase) {
+            throw new \LogicException(sprintf(
+                '%s renders a page in a subprocess, which opens the database by path '
+                . 'and so cannot use the default in-memory database. Add '
+                . '"protected bool $usesFileDatabase = true;" to the test class.',
+                static::class
+            ));
+        }
+
         $requestMethod = $method ?? (empty($post) ? 'GET' : 'POST');
         $payload = [
             'get' => $get,
@@ -196,7 +256,7 @@ abstract class TestCase extends BaseTestCase
             . escapeshellarg(base64_encode(json_encode($payload)));
 
         $processEnv = array_merge($_ENV, $env);
-        $processEnv['LSAPP_TEST_DB_PATH'] = $this->dbPath;
+        $processEnv['LSAPP_TEST_DB_PATH'] = $this->dbPath();
 
         $descriptorspec = [
             0 => ['pipe', 'r'],

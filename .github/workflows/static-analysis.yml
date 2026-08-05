@@ -1,19 +1,32 @@
 name: Static Analysis
 
-# Local-first CI: backstop for `composer phpstan`.
-# Developers run `composer ci` locally before pushing.
+# Tier 3 of the CI ladder: PHPStan, gating every PR into main.
+# Also runs locally in the pre-push gate (`composer ci:fast`).
 on:
-  # Push-trigger temporarily disabled to conserve Actions minutes.
-  # Re-enable by uncommenting when the billing cycle resets.
-  # push:
-  #   branches: [ main ]
-  #   paths:
-  #     - '**/*.php'
-  #     - composer.json
-  #     - composer.lock
-  #     - phpstan.neon
-  #     - phpstan.neon.dist
-  #     - .github/workflows/static-analysis.yml
+  # Gates every PR into main. Reviewers get a green check; nothing merges red.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpstan.neon'
+      - 'phpstan-includes.neon'
+      - 'phpstan-baseline-includes.neon'
+      - '.github/workflows/static-analysis.yml'
+  # Backstop on main: two PRs can each be green alone and still break main
+  # together (a schema change plus a query that reads it). Nothing at PR
+  # level catches that.
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpstan.neon'
+      - 'phpstan-includes.neon'
+      - 'phpstan-baseline-includes.neon'
+      - '.github/workflows/static-analysis.yml'
   workflow_dispatch:
 
 concurrency:

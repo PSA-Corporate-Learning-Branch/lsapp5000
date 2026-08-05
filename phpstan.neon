@@ -13,9 +13,10 @@ parameters:
     phpVersion: 80400
     reportUnmatchedIgnoredErrors: false
 
-    # Memory limit for CI
-    parallel:
-        maximumNumberOfProcesses: 1
+    # Parallelism is left at PHPStan's default (auto-detected from CPU count).
+    # This was previously pinned to 1 process to control memory, but --memory-limit
+    # applies per worker, so a single process maximises peak memory as well as
+    # wall time. See #387.
 
     # Ignore common patterns in this codebase
     ignoreErrors:

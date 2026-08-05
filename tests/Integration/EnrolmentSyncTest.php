@@ -14,6 +14,9 @@ use PDO;
  */
 class EnrolmentSyncTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $storageDir;
 
     protected function setUp(): void
@@ -272,7 +275,7 @@ class EnrolmentSyncTest extends TestCase
             dirname(__DIR__, 2) . '/sync/elm-enrolment-sync.php',
         ];
         $environment = array_merge($_ENV, [
-            'DATABASE_PATH' => $this->dbPath,
+            'DATABASE_PATH' => $this->dbPath(),
             'STORAGE_DIR' => $this->storageDir,
             'LSAPP_A11Y_TEST_MODE' => '1',
         ]);

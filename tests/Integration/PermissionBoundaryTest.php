@@ -13,6 +13,9 @@ use App\Tests\TestCase;
  */
 class PermissionBoundaryTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     protected function setUp(): void
     {
         parent::setUp();

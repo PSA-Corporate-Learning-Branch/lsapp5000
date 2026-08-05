@@ -24,6 +24,9 @@ require_once __DIR__ . '/../../includes/content_inventory_service.php';
  */
 class ContentScanNotifyTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     private PDO $contentDb;
 
     protected function setUp(): void

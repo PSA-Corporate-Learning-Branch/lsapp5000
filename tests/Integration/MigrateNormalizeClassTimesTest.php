@@ -14,6 +14,9 @@ use PDO;
  */
 class MigrateNormalizeClassTimesTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -38,7 +41,7 @@ class MigrateNormalizeClassTimesTest extends TestCase
     private function runMigration(): string
     {
         $tool = dirname(__DIR__, 2) . '/tools/migrate_normalize_class_times.php';
-        $cmd = 'DATABASE_PATH=' . escapeshellarg($this->dbPath) . ' '
+        $cmd = 'DATABASE_PATH=' . escapeshellarg($this->dbPath()) . ' '
             . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($tool) . ' 2>&1';
         return (string)shell_exec($cmd);
     }
@@ -47,7 +50,7 @@ class MigrateNormalizeClassTimesTest extends TestCase
     {
         $this->runMigration();
 
-        $check = new PDO('sqlite:' . $this->dbPath);
+        $check = new PDO('sqlite:' . $this->dbPath());
         $check->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $rows = [];
         foreach ($check->query("SELECT class_id, start_time, end_time, times FROM classes WHERE class_id LIKE 'NORM-%'") as $r) {
@@ -90,7 +93,7 @@ class MigrateNormalizeClassTimesTest extends TestCase
     public function testDryRunWritesNothing(): void
     {
         $tool = dirname(__DIR__, 2) . '/tools/migrate_normalize_class_times.php';
-        $cmd = 'DATABASE_PATH=' . escapeshellarg($this->dbPath) . ' '
+        $cmd = 'DATABASE_PATH=' . escapeshellarg($this->dbPath()) . ' '
             . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($tool) . ' --dry-run 2>&1';
         $out = (string)shell_exec($cmd);
 
@@ -98,7 +101,7 @@ class MigrateNormalizeClassTimesTest extends TestCase
         $this->assertStringContainsString('Would change', $out);
 
         // Value is untouched on disk.
-        $check = new PDO('sqlite:' . $this->dbPath);
+        $check = new PDO('sqlite:' . $this->dbPath());
         $start = $check->query("SELECT start_time FROM classes WHERE class_id='NORM-1'")->fetchColumn();
         $this->assertSame('9:00', $start);
     }

@@ -1,18 +1,28 @@
 name: Lint
 
-# Local-first CI: backstop for `composer lint` (PHP CodeSniffer / PSR-12).
-# Developers run `composer ci` locally before pushing.
+# Tier 3 of the CI ladder: PSR-12 style, gating every PR into main.
+# Also runs on staged files at commit time via .githooks/pre-commit.
 on:
-  # Push-trigger temporarily disabled to conserve Actions minutes.
-  # Re-enable by uncommenting when the billing cycle resets.
-  # push:
-  #   branches: [ main ]
-  #   paths:
-  #     - '**/*.php'
-  #     - composer.json
-  #     - composer.lock
-  #     - phpcs.xml
-  #     - .github/workflows/lint.yml
+  # Gates every PR into main. Reviewers get a green check; nothing merges red.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpcs.xml'
+      - '.github/workflows/lint.yml'
+  # Backstop on main: two PRs can each be green alone and still break main
+  # together (a schema change plus a query that reads it). Nothing at PR
+  # level catches that.
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.php'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpcs.xml'
+      - '.github/workflows/lint.yml'
   workflow_dispatch:
 
 concurrency:

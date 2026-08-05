@@ -11,6 +11,9 @@ use PDO;
  */
 class PartnerContactEditRequestTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     protected function setUp(): void
     {
         parent::setUp();

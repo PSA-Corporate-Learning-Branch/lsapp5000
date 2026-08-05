@@ -6,6 +6,9 @@ use App\Tests\TestCase;
 
 class BackupStatusRequestTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $backupRoot;
 
     protected function setUp(): void

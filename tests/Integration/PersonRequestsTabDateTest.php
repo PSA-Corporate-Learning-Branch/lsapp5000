@@ -15,6 +15,9 @@ use App\Tests\TestCase;
  */
 class PersonRequestsTabDateTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private const EPOCH = 1746120000; // 2025-05-01 10:20 PDT — away from midnight, tz-safe
 
     protected function setUp(): void
