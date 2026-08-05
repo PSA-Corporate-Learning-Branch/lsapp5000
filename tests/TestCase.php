@@ -10,14 +10,30 @@ abstract class TestCase extends BaseTestCase
     protected ?PDO $db = null;
     protected string $dbPath;
 
+    /**
+     * Page-rendering tests spawn a PHP subprocess (see requestPage()) that opens
+     * the database by path, so those classes must set this to true. Everything
+     * else runs against an in-memory database: no file creation and no fsync,
+     * which is ~12x faster per test and dominates total suite runtime (#387).
+     */
+    protected bool $usesFileDatabase = false;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $tmpDir = __DIR__ . '/tmp';
-        if (!is_dir($tmpDir) && !mkdir($tmpDir, 0777, true) && !is_dir($tmpDir)) {
-            throw new \RuntimeException('Failed to create test tmp directory');
+
+        if ($this->usesFileDatabase) {
+            // Deliberately outside the repo tree — on WSL2 the working copy sits
+            // on a VHDX-backed filesystem where every fsync is expensive.
+            $tmpDir = sys_get_temp_dir() . '/lsapp-tests';
+            if (!is_dir($tmpDir) && !mkdir($tmpDir, 0777, true) && !is_dir($tmpDir)) {
+                throw new \RuntimeException('Failed to create test tmp directory');
+            }
+            $this->dbPath = $tmpDir . '/db-' . bin2hex(random_bytes(8)) . '.sqlite';
+        } else {
+            $this->dbPath = ':memory:';
         }
-        $this->dbPath = $tmpDir . '/db-' . bin2hex(random_bytes(8)) . '.sqlite';
+
         $this->setupTestDatabase();
     }
 
@@ -27,8 +43,13 @@ abstract class TestCase extends BaseTestCase
             $this->db = null;
         }
 
-        if (!empty($this->dbPath) && file_exists($this->dbPath)) {
-            unlink($this->dbPath);
+        // An in-memory database dies with its connection; only files need removing.
+        if ($this->usesFileDatabase && !empty($this->dbPath)) {
+            foreach ([$this->dbPath, $this->dbPath . '-wal', $this->dbPath . '-shm'] as $f) {
+                if (file_exists($f)) {
+                    unlink($f);
+                }
+            }
         }
 
         parent::tearDown();
@@ -173,6 +194,15 @@ abstract class TestCase extends BaseTestCase
 
     protected function requestPage(string $relativePath, array $get = [], array $post = [], array $server = [], array $session = [], array $env = [], ?string $method = null, ?string $rawBody = null, array $files = []): array
     {
+        if (!$this->usesFileDatabase) {
+            throw new \LogicException(sprintf(
+                '%s renders a page in a subprocess, which opens the database by path '
+                . 'and so cannot use the default in-memory database. Add '
+                . '"protected bool $usesFileDatabase = true;" to the test class.',
+                static::class
+            ));
+        }
+
         $requestMethod = $method ?? (empty($post) ? 'GET' : 'POST');
         $payload = [
             'get' => $get,

@@ -30,8 +30,30 @@ The umbrella command is `composer ci` — that's what the pre-push hook runs
 and what main's CI is mirroring. Individual commands are below.
 
 ```bash
-composer ci                  # The whole bundle (~6–8 min cold)
+composer ci                  # The whole bundle (~3.5 min cold on a fast SSD)
 ```
+
+### Test database performance
+
+`tests/TestCase` runs each test against an **in-memory** SQLite database by
+default. Tests that need a real file on disk — because they render a page in a
+subprocess (`requestPage()`), shell out to a CLI tool, or open a second PDO
+connection on `$dbPath` — opt in with:
+
+```php
+protected bool $usesFileDatabase = true;
+```
+
+This matters more than it looks. Each test replays the full ~4,100-line
+`tests/setup.sql`, and a file-backed fixture costs ~205ms against ~17ms
+in-memory. Across 2,656 tests that was the single largest component of CI
+runtime, and on WSL2 — where ext4 sits inside a VHDX and every `fsync` flushes
+through to the Windows host — it dominated everything else (86 min wall clock
+against 9 min of CPU; ~89% of the run was blocked on I/O). See #387.
+
+If you add a test that opens the database by path without opting in, you'll get
+a `LogicException` naming the class and the property to set, or an
+`unable to open database` error from the subprocess. Add the property.
 
 ## GitHub Workflows
 
@@ -59,11 +81,11 @@ breaks despite that, the main-push CI is the alert.
 ### Tests
 
 ```bash
-composer test                # PHPUnit (305 tests)
+composer test                # PHPUnit (2,656 tests)
 composer test:coverage       # With HTML coverage report in reports/coverage/
 ```
 
-Tests use an in-memory SQLite database with fixtures defined in `tests/setup.sql`. The `tests/TestCase.php` base class handles database setup and audit function registration.
+Tests use an in-memory SQLite database with fixtures defined in `tests/setup.sql` (see [Test database performance](#test-database-performance) for the file-backed opt-in). The `tests/TestCase.php` base class handles database setup and audit function registration.
 
 ### Static Analysis
 

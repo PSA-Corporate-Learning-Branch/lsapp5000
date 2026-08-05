@@ -17,11 +17,11 @@
         "process-timeout": 0
     },
     "scripts": {
-        "test": "phpunit -d max_execution_time=0",
-        "test:coverage": "phpunit --coverage-html coverage",
+        "test": "phpunit -d max_execution_time=0 -d memory_limit=512M",
+        "test:coverage": "phpunit --coverage-html coverage -d memory_limit=1G",
         "phpstan": [
-            "phpstan analyse --memory-limit=512M",
-            "phpstan analyse -c phpstan-includes.neon --memory-limit=512M"
+            "phpstan analyse --memory-limit=1G",
+            "phpstan analyse -c phpstan-includes.neon --memory-limit=1G"
         ],
         "lint": "phpcs",
         "fix": "phpcbf",

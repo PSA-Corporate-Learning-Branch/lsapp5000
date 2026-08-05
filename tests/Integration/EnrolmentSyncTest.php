@@ -14,6 +14,9 @@ use PDO;
  */
 class EnrolmentSyncTest extends TestCase
 {
+    /** Opens the database by path (CLI tool or second connection), so needs a file (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $storageDir;
 
     protected function setUp(): void

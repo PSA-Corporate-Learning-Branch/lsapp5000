@@ -7,6 +7,9 @@ use ZipArchive;
 
 class DocumentationImportTest extends TestCase
 {
+    /** Renders pages in a subprocess, which needs a file-backed database (#387). */
+    protected bool $usesFileDatabase = true;
+
     private string $storageRoot;
     private string $fakePandoc;
 

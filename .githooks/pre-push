@@ -27,7 +27,7 @@ if [ "$all_deletes" = "1" ]; then
 fi
 
 echo "→ Local-first CI: running composer ci before push…"
-echo "  (lint + phpstan + security + tests; ~6–8 min on a cold cache)"
+echo "  (lint + phpstan + security + tests; ~3.5 min on a cold cache)"
 echo ""
 
 if ! composer ci; then
