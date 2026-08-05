@@ -5,7 +5,8 @@ require_once __DIR__ . '/auth.php';
 /**
  * Person Popover Service
  *
- * Functions around the creation of people popovers
+ * createPersonProfile creates a profile card for a person with a popover 
+ * contact card via createPersonPopover if email or idir provided.
 */
 
 $base = APP_BASE_PATH;
@@ -107,17 +108,19 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
 
     $contactClass = 'list-group-item d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1 align-items-center gap-2';
 
-    $html = '';
+    $html = <<<HTML
+        <div class="list-group-item list-group-item-action d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1">
+    HTML;
 
     // Opening tag
     if ($email || $idir) {
         $html .= <<<HTML
-            <button class="$contactClass list-group-item-action" 
-            type="button" interestfor="pop-$id" popovertarget="pop-$id">
+            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0" 
+            type="button" interestfor="pop-$id" popovertarget="pop-$id" style="min-width: 0;">
         HTML;
     } else {
         $html .= <<<HTML
-            <span class="$contactClass">
+            <span class="d-flex align-items-center gap-2">
         HTML;
     }
 
@@ -142,22 +145,14 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     // Name and title
     $html .= <<<HTML
         <div class="flex-grow-1" style="min-width: 0;">
-            <div class="fw-semibold small d-block text-truncate">$name $infoIcon</div>
+            <div class="text-start fw-semibold small d-block text-truncate">$name $infoIcon</div>
     HTML;
     if ($title) {
         $html .= <<<HTML
-            <div class="text-dark-emphasis small text-truncate">$title</div>
+            <div class="text-start text-dark-emphasis small d-block text-truncate">$title</div>
         HTML;
     }
     $html .= '</div>';
-
-    if ($additional) {
-        $html .= <<<HTML
-            <div class="ms-auto me-2">
-                $additional
-            </div>
-        HTML;
-    }
 
     // Closing tag
     if ($email || $idir) {
@@ -166,6 +161,16 @@ function createPersonProfile($personId, $personName, $personTitle = '', $personE
     } else {
         $html .= '</span>';
     }
+
+    if ($additional) {
+        $html .= <<<HTML
+            <div class="d-flex ms-auto align-items-center">
+                $additional
+            </div>
+        HTML;
+    }
+
+    $html .= '</div>';
 
     return $html;
 }
