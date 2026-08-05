@@ -5,7 +5,7 @@ require_once __DIR__ . '/auth.php';
 /**
  * Person Popover Service
  *
- * createPersonProfile creates a profile card for a person with a popover 
+ * createPersonProfile creates a profile card for a person with a popover
  * contact card via createPersonPopover if email or idir provided.
 */
 
@@ -95,8 +95,8 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  * @return string $html             creates the person profile html, with contact popover if fields included
  */
 function createPersonProfile($personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additional = '')
-{   
-    global $base; 
+{
+    global $base;
     static $profileCounter = 0;
     $id = $profileCounter++;
     $name = htmlspecialchars($personName);
@@ -155,7 +155,7 @@ function createPersonProfile($personName, $personTitle = '', $personEmail = '', 
     // Closing tag
     if ($email || $idir) {
         $html .= '</button>';
-        $html .= createPersonPopover($id, $personName, $personTitle, $email, $personIdir, $personProfileImage);
+        $html .= createPersonPopover($id, $name, $title, $email, $personIdir, $personProfileImage);
     } else {
         $html .= '</span>';
     }
