@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
+require_once __DIR__ . '/../includes/person_profile_service.php';
 
 requireAuth();
 
@@ -25,6 +26,7 @@ $stmt = $db->prepare("
         creator.idir AS created_by_idir,
         creator.title AS created_by_title,
         creator.profile_image AS created_by_profile_image,
+        creator.email AS created_by_email,
         modifier.name AS modified_by_name,
         modifier.last_name AS modified_by_last_name,
         modifier.preferred_name AS modified_by_preferred_name,
@@ -34,7 +36,8 @@ $stmt = $db->prepare("
         assignee.preferred_name AS assigned_to_preferred_name,
         assignee.idir AS assigned_to_idir,
         assignee.title AS assigned_to_title,
-        assignee.profile_image AS assigned_to_profile_image
+        assignee.profile_image AS assigned_to_profile_image,
+        assignee.email AS assigned_to_email
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people creator ON creator.id = cc.created_by_id
@@ -178,25 +181,23 @@ include __DIR__ . '/../includes/header.php';
                         $previous = array_slice($members, 1);
                         $contactName = displayName($current);
                         $contactTitle = $current['title'] ?? '';
+                        $contactEmail = $current['email'] ?? '';
+                        $contactIdir = $current['idir'] ?? '';
+                        $contactProfileImage = $current['profile_image'] ?? '';
+                        $contactRole = htmlspecialchars($role);
+                        $additional = <<<HTML
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis">$contactRole</span>
+                        HTML;
                         ?>
-                        <div class="list-group-item bg-light-subtle d-inline-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
-                            <span class="flex-shrink-0">
-                                <?php if (!empty($current['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($current['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder($contactName, 36) ?>
-                                <?php endif; ?>
-                            </span>
-                            <div class="flex-grow-1" style="min-width: 0;">
-                                <div class="fw-semibold small d-block text-start text-truncate"><?= htmlspecialchars($contactName) ?></div>
-                                <?php if ($contactTitle) : ?>
-                                    <div class="text-dark-emphasis small text-start text-truncate"><?= htmlspecialchars($contactTitle) ?></div>
-                                <?php endif; ?>
-                            </div>
-                            <div class="ms-auto me-2">
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                            </div>
-                        </div>
+
+                        <?= createPersonProfile(
+                            $contactName,
+                            $contactTitle,
+                            $contactEmail,
+                            $contactIdir,
+                            $contactProfileImage,
+                            $additional
+                        ); ?>
                 
                         <?php if (!empty($previous)) : ?>
                         <details class="list-group-item bg-light-subtle rounded border px-2 py-2 my-1 align-items-center mt-1">
@@ -205,25 +206,24 @@ include __DIR__ . '/../includes/header.php';
                             <?php foreach ($previous as $prev) :
                                 $prevName = displayName($prev);
                                 $prevTitle = $prev['title'] ?? '';
+                                $prevEmail = $prev['email'] ?? '';
+                                $prevIdir = $prev['idir'] ?? '';
+                                $prevProfileImage = $prev['profile_image'] ?? '';
+                                $prevRole = htmlspecialchars($role);
+                                $prevAdditional = <<<HTML
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">$prevRole</span>
+                                HTML;
                                 ?>
-                            <div class="list-group-item bg-light-subtle d-inline-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
-                                <span class="flex-shrink-0">
-                                    <?php if (!empty($prev['profile_image'])) : ?>
-                                        <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($prev['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                    <?php else : ?>
-                                        <?= profilePlaceholder($prevName, 36) ?>
-                                    <?php endif; ?>
-                                </span>
-                                <div class="flex-grow-1" style="min-width: 0;">
-                                    <div class="fw-semibold text-secondary-emphasis text-decoration-line-through small d-block text-start text-truncate"><?= htmlspecialchars($prevName) ?></div>
-                                    <?php if ($prevTitle) : ?>
-                                        <div class="text-secondary-emphasis text-decoration-line-through small text-start text-truncate"><?= htmlspecialchars($prevTitle) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                                <div class="ms-auto me-2">
-                                    <span class="badge bg-secondary-subtle text-secondary"><?= htmlspecialchars($role) ?></span>
-                                </div>
-                            </div>
+
+                                <?= createPersonProfile(
+                                    $prevName,
+                                    $prevTitle,
+                                    $prevEmail,
+                                    $prevIdir,
+                                    $prevProfileImage,
+                                    $prevAdditional
+                                ); ?>
+
                             <?php endforeach; ?>
                             </div>
                         </details>
@@ -331,63 +331,54 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Requested By:</strong><br>
-                                <?php
-                                    $requestedName = displayName(personFromPrefix($request, 'created_by_'));
-                                    $requestedTitle = $request['created_by_title'] ?? '';
-                                ?>
-                                <?php if ($requestedName) : ?>
-                                    <div class="list-group-item bg-light-subtle d-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
-                                        <span class="flex-shrink-0">
-                                            <?php if (!empty($request['created_by_profile_image'])) : ?>
-                                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($request['created_by_idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                            <?php else : ?>
-                                                <?= profilePlaceholder($requestedName, 36) ?>
-                                            <?php endif; ?>
-                                        </span>
-                                        <div class="flex-grow-1" style="min-width: 0;">
-                                            <div class="fw-semibold small d-block text-start text-truncate"><?= htmlspecialchars($requestedName) ?></div>
-                                            <?php if ($requestedTitle) : ?>
-                                                <div class="text-dark-emphasis small text-start text-truncate"><?= htmlspecialchars($requestedTitle) ?></div>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                <?php else : ?>
-                                    <span class="text-body-secondary">\xE2\x80\x94</span>
-                                <?php endif; ?>
+                                <div class="list-group list-group-flush d-flex">
+                                    <?php
+                                        $requestedName = displayName(personFromPrefix($request, 'created_by_'));
+                                        $requestedTitle = $request['created_by_title'] ?? '';
+                                        $requestedEmail = $request['created_by_email'] ?? '';
+                                        $requestedIdir = $request['created_by_idir'] ?? '';
+                                        $requestedProfileImage = $request['created_by_profile_image'] ?? '';
+                                    ?>
+                                    <?php if ($requestedName) : ?>
+                                        <?= createPersonProfile(
+                                            $requestedName,
+                                            $requestedTitle,
+                                            $requestedEmail,
+                                            $requestedIdir,
+                                            $requestedProfileImage
+                                        ); ?>
+                                    <?php else : ?>
+                                        <span class="text-body-secondary">\xE2\x80\x94</span>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
 
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
-
                                 <?php
                                     $assignedName = displayName(personFromPrefix($request, 'assigned_to_'));
                                     $assignedTitle = $request['assigned_to_title'] ?? '';
+                                    $assignedEmail = $request['assigned_to_email'] ?? '';
+                                    $assignedIdir = $request['assigned_to_idir'] ?? '';
+                                    $assignedProfileImage = $request['assigned_to_profile_image'] ?? '';
+                                    $claimId = htmlspecialchars($request['changeid']);
+                                    $assignedAdditional = <<<HTML
+                                        <button class="btn btn-success btn-sm ms-2" id="claim-button" data-changeid="$claimId">
+                                            Claim
+                                        </button>
+                                    HTML;
                                 ?>
                                 <?php if ($assignedName) : ?>
-                                    <div class="list-group-item bg-light-subtle d-flex rounded border px-2 py-2 my-1 align-items-center gap-2">
-                                        <span class="flex-shrink-0">
-                                            <?php if (!empty($request['assigned_to_profile_image'])) : ?>
-                                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($request['assigned_to_idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                            <?php else : ?>
-                                                <?= profilePlaceholder($assignedName, 36) ?>
-                                            <?php endif; ?>
-                                        </span>
-                                        <div class="flex-grow-1" style="min-width: 0;">
-                                            <div class="fw-semibold small d-block text-start text-truncate"><?= htmlspecialchars($assignedName) ?></div>
-                                            <?php if ($assignedTitle) : ?>
-                                                <div class="text-dark-emphasis small text-start text-truncate"><?= htmlspecialchars($assignedTitle) ?></div>
-                                            <?php endif; ?>
-                                        </div>
-                                        <div class="ms-auto me-2">
-                                            <button class="btn btn-success btn-sm ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                                Claim
-                                            </button>
-                                        </div>
-                                    </div>
-
-
+                                    <?= createPersonProfile(
+                                        $assignedName,
+                                        $assignedTitle,
+                                        $assignedEmail,
+                                        $assignedIdir,
+                                        $assignedProfileImage,
+                                        $assignedAdditional
+                                    ); ?>
                                 <?php else : ?>
                                     <div class="d-flex px-2 py-2 my-2 align-items-center">
                                         <span class="text-body-secondary">Unassigned</span>
@@ -441,7 +432,8 @@ include __DIR__ . '/../includes/header.php';
 
                         
                     </div> <!-- /row -->
-
+                    
+                    <strong class="text-body-secondary">Description:</strong><br>
                     <div class="mb-3 p-3 border border-secondary-subtle rounded">
                         <?= $parsedown->text((string)$request['description']) ?>
                     </div>

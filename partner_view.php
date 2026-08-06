@@ -155,7 +155,6 @@ include 'includes/header.php';
                 <div data-pf-anchor="partner-contacts">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
                     <div class="list-group list-group-flush d-flex mt-2">
-                        <?php $contactClass = 'list-group-item d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1 align-items-center gap-2'; ?>
                         <?php foreach ($contacts as $contact) :
                             $contactName = $contact['name'];
                             $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
