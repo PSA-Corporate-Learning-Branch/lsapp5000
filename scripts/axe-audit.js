@@ -68,6 +68,48 @@ function contextOptionsForMode(mode) {
     return { colorScheme: mode };
 }
 
+// Abort every request that is not to the app under test.
+//
+// We audit OUR markup, not third-party CDNs — a gov logo returning 404 is not
+// an accessibility finding. More practically, `waitUntil: 'networkidle'` never
+// settles when a blocking subresource hangs: the LearningHub footer pulls
+// https://learn.bcpublicservice.gov.bc.ca/.../where-ideas-work-whitetext.svg,
+// which resolves on the government network but not from a CI runner, so all
+// three LearningHub routes timed out in all three modes and gated as errored
+// routes while saying nothing about accessibility. (#389)
+//
+// Blocked origins are counted and reported rather than silently dropped — if a
+// page grows a real dependency on an external asset, that should be visible,
+// not swallowed by the harness.
+async function blockExternalRequests(context, blockedOrigins) {
+    const appOrigin = new URL(BASE_URL).origin;
+
+    await context.route('**', (route) => {
+        const url = route.request().url();
+
+        // Inline/synthetic schemes carry no network cost and no origin.
+        if (/^(data|blob|about|filesystem):/.test(url)) {
+            return route.continue();
+        }
+
+        let origin;
+        try {
+            origin = new URL(url).origin;
+        } catch {
+            // Unparseable target — let Playwright deal with it rather than
+            // silently dropping a request we do not understand.
+            return route.continue();
+        }
+
+        if (origin === appOrigin) {
+            return route.continue();
+        }
+
+        blockedOrigins.set(origin, (blockedOrigins.get(origin) || 0) + 1);
+        return route.abort();
+    });
+}
+
 // Rules that are detected and REPORTED but do not fail the build. Empty: every
 // axe violation now gates.
 //
@@ -158,6 +200,8 @@ async function main() {
     const browser = await chromium.launch();
     const allResults = [];
     let totalViolations = 0;
+    // origin -> request count, for the "external requests blocked" summary.
+    const blockedOrigins = new Map();
 
     for (const mode of COLOR_MODES) {
         console.log(`\n${'='.repeat(70)}`);
@@ -165,6 +209,7 @@ async function main() {
         console.log(`${'='.repeat(70)}\n`);
 
         const context = await browser.newContext(contextOptionsForMode(mode));
+        await blockExternalRequests(context, blockedOrigins);
         const page = await context.newPage();
 
         for (const entry of pages) {
@@ -213,6 +258,15 @@ async function main() {
     console.log(`\n${'='.repeat(70)}`);
     console.log('SUMMARY');
     console.log('='.repeat(70));
+
+    if (blockedOrigins.size > 0) {
+        // Informational, never gating. Surfaced so that a page acquiring a real
+        // external dependency is visible rather than silently neutered.
+        console.log('\nExternal requests blocked (not audited):');
+        [...blockedOrigins.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .forEach(([origin, count]) => console.log(`  ${origin} (${count} request(s))`));
+    }
 
     for (const mode of COLOR_MODES) {
         const modeResults = allResults.filter(r => r.mode === mode && !r.skipped && !r.error);
@@ -273,6 +327,7 @@ async function main() {
         totalAdvisory,
         unexpectedSkips: unexpectedSkips.length,
         errors: errored.length,
+        blockedOrigins: Object.fromEntries(blockedOrigins),
         results: allResults.map(r => ({
             name: r.name,
             mode: r.mode,
