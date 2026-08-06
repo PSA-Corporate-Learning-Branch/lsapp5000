@@ -358,17 +358,22 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Assigned To:</strong><br>
                                 <?php
-                                    $assignedName = displayName(personFromPrefix($request, 'assigned_to_'));
-                                    $assignedTitle = $request['assigned_to_title'] ?? '';
-                                    $assignedEmail = $request['assigned_to_email'] ?? '';
-                                    $assignedIdir = $request['assigned_to_idir'] ?? '';
-                                    $assignedProfileImage = $request['assigned_to_profile_image'] ?? '';
+                                $assignedName = displayName(personFromPrefix($request, 'assigned_to_'));
+                                $assignedTitle = $request['assigned_to_title'] ?? '';
+                                $assignedEmail = $request['assigned_to_email'] ?? '';
+                                $assignedIdir = $request['assigned_to_idir'] ?? '';
+                                $assignedProfileImage = $request['assigned_to_profile_image'] ?? '';
+                                $currentUser = getAuthenticatedUser();
+                                if (strtolower($assignedIdir) == strtolower($currentUser)) {
+                                    $assignedAdditional = '';
+                                } else {
                                     $claimId = htmlspecialchars($request['changeid']);
                                     $assignedAdditional = <<<HTML
                                         <button class="btn btn-success btn-sm ms-2" id="claim-button" data-changeid="$claimId">
                                             Claim
                                         </button>
                                     HTML;
+                                }
                                 ?>
                                 <?php if ($assignedName) : ?>
                                     <?= createPersonProfile(
