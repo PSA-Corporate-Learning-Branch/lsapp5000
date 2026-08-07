@@ -4,11 +4,9 @@ With the goal of continuous improvement, course stewards will conduct routine re
 
 Routine reviews are to occur **twice a year** 
 
-1.  **Mid-year Review** to ensure things are on track (i.e. a temperature check) – covering the April 1 to August 31, with the report due by the end of September. (5 months of data\*)\
-    Programs with different schedules (Sr. Leaders and SBCPS) are on their own timeline.\
-    \*Note in 2025, this first report covered 6 months of data from April 1-Sept. 30, due to the Alchemer to CHEFs cutover.
-
-2.  **Annual Review **to reflect and capture a year-in-review of the course – covering the fiscal year (April 1^(st) to March 31^(st)), with the report due by the end of April. (12 months of data).   
+1.  **Mid-year Review** to ensure things are on track (i.e. a temperature check) – covering the April 1 to August 31, with the report due by the end of September (5 months of data). Programs with different schedules (Sr. Leaders and SBCPS) are on their own timeline.
+  
+2.  **Annual Review** to reflect and capture a year-in-review of the course – covering the fiscal year (April 1st to March 31st), with the report due by the end of April. (12 months of data).   
 
 Report content
 
