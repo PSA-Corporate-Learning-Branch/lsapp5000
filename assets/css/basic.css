@@ -541,6 +541,18 @@ h6 .doc-info-icon {
     font-size: 0.6em;
     vertical-align: middle;
 }
+
+/* Column reorder chevrons in table headers. Same reasoning as .doc-info-icon:
+   the glyph is deliberately small (.small) but the link must still present a
+   24x24 target to satisfy WCAG 2.2 AA 2.5.8. Without this they measure
+   14x24 and fail. (#389) */
+.col-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+}
 /* Signal "get help" affordance on hover/focus. */
 .doc-info-icon {
     cursor: pointer;

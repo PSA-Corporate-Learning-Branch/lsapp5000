@@ -106,6 +106,7 @@ jobs:
         run: php scripts/seed-lighthouse-data.php
 
       - name: Start PHP server
+        id: server
         run: |
           # Start PHP server with test database and CI router for auth
           DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
@@ -135,6 +136,12 @@ jobs:
         # The operational half axe is blind to — keyboard reachability, visible
         # focus, focus order/traps, and focus management after htmx swaps. Shares
         # the same server + env (reuses AXE_BASE_URL/AXE_BASE_PATH).
+        #
+        # Runs even when axe failed: these are independent signals, and letting a
+        # static-DOM failure suppress the operational audit means one broken page
+        # hides every keyboard regression on the site. Gated on the server rather
+        # than always(), so it stays skipped when there is nothing to audit.
+        if: '!cancelled() && steps.server.outcome == ''success'''
         run: npm run keyboard
         env:
           AXE_BASE_URL: http://localhost:8000
@@ -145,6 +152,9 @@ jobs:
         # misses (and vice-versa). Advisory — PA11Y_GATING unset, so it reports to
         # reports/pa11y-results.json and never fails the build. continue-on-error
         # is belt-and-suspenders. Reuses Playwright's Chromium (already installed).
+        # Same reasoning as the keyboard audit: an axe failure must not suppress
+        # a second engine whose whole value is catching what axe misses.
+        if: '!cancelled() && steps.server.outcome == ''success'''
         run: npm run pa11y
         continue-on-error: true
         env:
