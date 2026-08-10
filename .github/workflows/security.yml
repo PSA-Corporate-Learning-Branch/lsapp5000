@@ -240,8 +240,14 @@ jobs:
 
           set -o pipefail
           set +e
+          # -severity matches the scan above. Without it the tag filter also
+          # admits info-level fingerprinting templates (addeventlistener-detect
+          # and friends), which land in the results file and trip the
+          # "vulnerabilities found" test below. Latent until the scan started
+          # running at all.
           ./nuclei -l /tmp/targets.txt \
             -tags xss,sqli,ssti,ssrf,lfi,rce \
+            -severity medium,high,critical \
             -stats -silent \
             -o reports/nuclei-injection-results.txt 2>&1 | tail -20
           SCAN_STATUS=$?
