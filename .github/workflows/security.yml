@@ -173,9 +173,14 @@ jobs:
 
       - name: Install Nuclei
         run: |
-          curl -sL https://github.com/projectdiscovery/nuclei/releases/latest/download/nuclei_$(curl -sL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d '"' -f 4 | tr -d v)_linux_amd64.zip -o nuclei.zip
+          # pipefail so a failure on the left of a `| tail` is not masked by
+          # tail's exit 0 — see the scan steps below for why that matters.
+          set -o pipefail
+          curl -sSfL https://github.com/projectdiscovery/nuclei/releases/latest/download/nuclei_$(curl -sSfL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d '"' -f 4 | tr -d v)_linux_amd64.zip -o nuclei.zip
           unzip -o nuclei.zip nuclei
           chmod +x nuclei
+          # A failed template update leaves nuclei scanning with nothing, which
+          # looks identical to a clean scan. Fail here instead.
           ./nuclei -update-templates 2>&1 | tail -3
 
       - name: Build target list
@@ -196,13 +201,31 @@ jobs:
 
       - name: Run Nuclei scan
         run: |
-          # Scan for medium+ severity vulnerabilities
+          # `reports/` is gitignored and holds no tracked files, so it does not
+          # exist after checkout. Without this mkdir nuclei aborts with
+          # "could not create output file" — and used to do so silently.
+          mkdir -p reports
+
+          # Actions runs steps as `bash -e {0}` with no pipefail, so the status
+          # of `nuclei | tail` is tail's (0). Every nuclei crash was therefore
+          # invisible, and the empty-results test below read the missing file as
+          # "nothing found". Capture the real status and treat a scan that did
+          # not complete as a failure, never as a clean result.
+          set -o pipefail
+          set +e
           ./nuclei -l /tmp/targets.txt -t http/ \
             -severity medium,high,critical \
             -stats -silent \
             -o reports/nuclei-results.txt 2>&1 | tail -20
+          SCAN_STATUS=$?
+          set -e
 
-          # Check for findings
+          if [ "$SCAN_STATUS" -ne 0 ]; then
+            echo "::error::Nuclei exited $SCAN_STATUS — the scan did not complete, so its silence proves nothing."
+            exit 1
+          fi
+
+          # Only now is an empty/absent results file evidence of a clean scan.
           if [ -s reports/nuclei-results.txt ]; then
             echo "::error::Nuclei found vulnerabilities:"
             cat reports/nuclei-results.txt
@@ -213,10 +236,21 @@ jobs:
 
       - name: Run OWASP injection tests
         run: |
+          mkdir -p reports
+
+          set -o pipefail
+          set +e
           ./nuclei -l /tmp/targets.txt \
             -tags xss,sqli,ssti,ssrf,lfi,rce \
             -stats -silent \
             -o reports/nuclei-injection-results.txt 2>&1 | tail -20
+          SCAN_STATUS=$?
+          set -e
+
+          if [ "$SCAN_STATUS" -ne 0 ]; then
+            echo "::error::Nuclei exited $SCAN_STATUS — the injection scan did not complete, so its silence proves nothing."
+            exit 1
+          fi
 
           if [ -s reports/nuclei-injection-results.txt ]; then
             echo "::error::Injection vulnerabilities found:"
