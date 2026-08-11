@@ -10,6 +10,7 @@ tempted to skip it, and the slow work happens where nobody has to watch it.
 | **3** | Pull request | `composer ci` — everything above **plus** the Integration suite | ~7 min, on Actions |
 | **3** | Push to `main` | Same as PR — catches pairs of changes that were each green alone | ~7 min, on Actions |
 | **4** | Daily 12:00 UTC | axe-core + keyboard/focus + Pa11y accessibility audit | ~7 min, on Actions |
+| **4** | Daily 17:20 UTC | Nuclei dynamic vulnerability scan against the running app | ~20 min, on Actions |
 
 The governing rule: **a check that can't hold its tier's budget moves up a
 tier.** A gate long enough to be worth bypassing is a gate that has stopped
@@ -71,7 +72,8 @@ a `LogicException` naming the class and the property to set, or an
 | **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check |
 | **Static Analysis** (`static-analysis.yml`) | **PR into `main`**, push to `main`, manual | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | **PR into `main`**, push to `main`, manual | PHP CodeSniffer PSR-12 validation |
-| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
+| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Semgrep. Semgrep gates on findings a PR **introduces** (`--baseline-commit`), not the pre-existing set — see [Why Semgrep is baselined](#why-semgrep-is-baselined). |
+| **Nuclei** (`nuclei.yml`) | **Daily 17:20 UTC**, manual, and PR/push touching its own config | Dynamic vulnerability scan against a running instance. Tier 4 because it takes ~20 min — see [Why Nuclei is nightly](#why-nuclei-is-nightly). Opens a tracking issue on failure. |
 | **axe-core** (`axe.yml`) | **Daily 12:00 UTC**, push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes. Opens a tracking issue on failure. Reusable via `workflow_call`. |
 | **Lighthouse** (`lighthouse.yml`) | Manual | Lighthouse accessibility audit (standalone). Superseded by axe-core as the a11y gate — Lighthouse's accessibility category is a subset of axe-core's ruleset — and intentionally **not** bundled into CI (full). |
 | **CI (full)** (`ci.yml`) | Manual (`workflow_dispatch`) | One-click full sweep: runs the entire `composer ci` gate (lint + PHPStan + security + audit-trigger check + tests) **and** the axe-core audit in parallel, without needing a push to trigger it. |
@@ -105,6 +107,68 @@ At ~7 min per run, the daily cadence is roughly **210 Actions minutes/month**
 — about 10% of a private repo's free allowance. This is a deliberate first
 claim on the budget. **If minutes get tight, cut elsewhere before cutting
 this.** `composer a11y` runs the same audit locally as a last resort.
+
+### Why Nuclei is nightly
+
+Nuclei was a Tier 3 job on every PR into `main`, and it looked free: it
+finished in seconds and reported "No medium/high/critical vulnerabilities
+found." It had never scanned anything. `reports/` is gitignored, so the
+directory did not exist after checkout, nuclei aborted trying to create its
+output file, the `| tail -20` pipe discarded the non-zero exit status, and the
+"is the results file non-empty?" test then read the missing file as *nothing
+found* (#395).
+
+Fixed, it scans for real: ~13 min for the severity sweep plus ~6 min for the
+injection sweep, against a Tier 3 budget of ~7 min for everything. Per the
+governing rule it moved up a tier rather than making Tier 3 slower, and now
+runs nightly, opening a **"security: nuclei vulnerability scan is failing"**
+issue (labelled `security`) on failure — same dedupe behaviour as the a11y
+audit above.
+
+It still runs on PRs and `main` pushes that touch **its own configuration**
+(`nuclei.yml`, the CI router, the seed script), so a change to the targets or
+gating logic is exercised by the thing it configures. Ordinary code changes
+don't trigger it; that's the point of the move.
+
+The general lesson, worth applying to any scanner: **a check that reports
+"clean" without proving it ran is worse than no check**, because it also
+consumes the attention that would have gone to a real one. An empty results
+file is evidence of a clean scan only once the scan is known to have
+completed.
+
+### Why Semgrep is baselined
+
+Semgrep reports ~244 findings against this repo and, on a pull request, gates
+only on the ones the branch **introduces** (`--baseline-commit`).
+
+Two things kept it from gating at all. It carried `continue-on-error: true`,
+and — the part that actually mattered — **Semgrep exits 0 on findings unless
+`--error` is passed**, so removing `continue-on-error` alone would have
+changed nothing. The "244 blocking" in the log is a report label, not an exit
+code.
+
+Gating on the whole set was not an option: reviewing the 187 reproduced
+locally turned up **zero real vulnerabilities**. 136 were `echoed-request`
+against output that was already escaped, URL-encoded, or numeric; the
+`tainted-sql-string` hits were `ORDER BY` columns selected through an
+`array_key_exists` allowlist that the taint engine cannot see through. A gate
+that fails on 244 false positives is a gate that gets bypassed within a week.
+
+So the pre-existing set is reported, not enforced, and anything new fails the
+PR. On pushes to `main`, the weekly cron, and manual runs there is no
+meaningful baseline — `main` *is* the baseline — so those run ungated for
+reporting only.
+
+Results upload as a **`semgrep-results` artifact** (SARIF, 30-day retention).
+This was previously `github/codeql-action/upload-sarif`, which had never
+succeeded once: code scanning requires GitHub Advanced Security, which is not
+enabled on this repo, so every run 403'd silently behind its own
+`continue-on-error`. If Advanced Security is ever enabled, switching back is a
+two-line change.
+
+The one substantive finding class left un-actioned is
+`github-actions-mutable-action-tag` (~36) — workflow actions pinned to `@v4`
+rather than a commit SHA. Real supply-chain hygiene, tracked separately.
 
 ## Running Locally
 

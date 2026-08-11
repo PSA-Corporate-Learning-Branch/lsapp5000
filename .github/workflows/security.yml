@@ -140,139 +140,10 @@ jobs:
           find . -type f -name "*.php" -perm /o+w -not -path "./vendor/*" 2>/dev/null | head -20 || true
           echo "Permission check complete."
 
-  nuclei:
-    runs-on: ubuntu-latest
-    name: Nuclei Vulnerability Scan
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: sqlite3, pdo_sqlite
-
-      - name: Initialize test database
-        run: php scripts/seed-lighthouse-data.php
-
-      - name: Start PHP server
-        run: |
-          DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
-          CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
-          php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
-          sleep 3
-
-          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/)
-          echo "Server returned HTTP $HTTP_CODE"
-          if [ "$HTTP_CODE" != "200" ]; then
-            cat /tmp/php-server.log
-            exit 1
-          fi
-
-      - name: Install Nuclei
-        run: |
-          # pipefail so a failure on the left of a `| tail` is not masked by
-          # tail's exit 0 — see the scan steps below for why that matters.
-          set -o pipefail
-          curl -sSfL https://github.com/projectdiscovery/nuclei/releases/latest/download/nuclei_$(curl -sSfL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d '"' -f 4 | tr -d v)_linux_amd64.zip -o nuclei.zip
-          unzip -o nuclei.zip nuclei
-          chmod +x nuclei
-          # A failed template update leaves nuclei scanning with nothing, which
-          # looks identical to a clean scan. Fail here instead.
-          ./nuclei -update-templates 2>&1 | tail -3
-
-      - name: Build target list
-        run: |
-          cat > /tmp/targets.txt <<'EOF'
-          http://localhost:8000/
-          http://localhost:8000/courses.php
-          http://localhost:8000/course.php?id=COURSE001
-          http://localhost:8000/classes.php
-          http://localhost:8000/people.php
-          http://localhost:8000/search.php?q=test
-          http://localhost:8000/teams.php
-          http://localhost:8000/api/courses
-          http://localhost:8000/api/people
-          http://localhost:8000/documentation/
-          http://localhost:8000/course-changes/
-          EOF
-
-      - name: Run Nuclei scan
-        run: |
-          # `reports/` is gitignored and holds no tracked files, so it does not
-          # exist after checkout. Without this mkdir nuclei aborts with
-          # "could not create output file" — and used to do so silently.
-          mkdir -p reports
-
-          # Actions runs steps as `bash -e {0}` with no pipefail, so the status
-          # of `nuclei | tail` is tail's (0). Every nuclei crash was therefore
-          # invisible, and the empty-results test below read the missing file as
-          # "nothing found". Capture the real status and treat a scan that did
-          # not complete as a failure, never as a clean result.
-          set -o pipefail
-          set +e
-          ./nuclei -l /tmp/targets.txt -t http/ \
-            -severity medium,high,critical \
-            -stats -silent \
-            -o reports/nuclei-results.txt 2>&1 | tail -20
-          SCAN_STATUS=$?
-          set -e
-
-          if [ "$SCAN_STATUS" -ne 0 ]; then
-            echo "::error::Nuclei exited $SCAN_STATUS — the scan did not complete, so its silence proves nothing."
-            exit 1
-          fi
-
-          # Only now is an empty/absent results file evidence of a clean scan.
-          if [ -s reports/nuclei-results.txt ]; then
-            echo "::error::Nuclei found vulnerabilities:"
-            cat reports/nuclei-results.txt
-            exit 1
-          else
-            echo "No medium/high/critical vulnerabilities found."
-          fi
-
-      - name: Run OWASP injection tests
-        run: |
-          mkdir -p reports
-
-          set -o pipefail
-          set +e
-          # -severity matches the scan above. Without it the tag filter also
-          # admits info-level fingerprinting templates (addeventlistener-detect
-          # and friends), which land in the results file and trip the
-          # "vulnerabilities found" test below. Latent until the scan started
-          # running at all.
-          ./nuclei -l /tmp/targets.txt \
-            -tags xss,sqli,ssti,ssrf,lfi,rce \
-            -severity medium,high,critical \
-            -stats -silent \
-            -o reports/nuclei-injection-results.txt 2>&1 | tail -20
-          SCAN_STATUS=$?
-          set -e
-
-          if [ "$SCAN_STATUS" -ne 0 ]; then
-            echo "::error::Nuclei exited $SCAN_STATUS — the injection scan did not complete, so its silence proves nothing."
-            exit 1
-          fi
-
-          if [ -s reports/nuclei-injection-results.txt ]; then
-            echo "::error::Injection vulnerabilities found:"
-            cat reports/nuclei-injection-results.txt
-            exit 1
-          else
-            echo "No injection vulnerabilities found."
-          fi
-
-      - name: Upload Nuclei results
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nuclei-results
-          path: reports/nuclei-*.txt
-          retention-days: 30
+  # The Nuclei dynamic scan used to live here. Fixing it (#395) took it from
+  # seconds-while-crashing to ~20 min of real scanning, which does not fit the
+  # Tier 3 budget, so it moved to .github/workflows/nuclei.yml on a nightly
+  # schedule. See docs/development/ci-cd.md.
 
   semgrep:
     runs-on: ubuntu-latest
@@ -280,31 +151,59 @@ jobs:
 
     permissions:
       contents: read
-      security-events: write
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # --baseline-commit needs the base branch's history to diff against.
+          fetch-depth: 0
 
       - name: Install Semgrep
         run: pip install semgrep
 
       - name: Run Semgrep OWASP scan
         run: |
-          semgrep --config p/owasp-top-ten --config p/php --config p/security-audit \
-            --sarif --output semgrep.sarif \
-            --exclude vendor \
-            . || true
+          # Semgrep exits 0 on findings unless --error is passed. That, not the
+          # `continue-on-error` this step used to carry, is why the job reported
+          # green against 244 findings (#395).
+          #
+          # Gating on all of them would fail every PR: a review of the 187 found
+          # locally turned up zero real vulnerabilities — 136 `echoed-request`
+          # against already-escaped output, plus allowlisted ORDER BY columns
+          # that the taint rules cannot see through. So on a PR we diff against
+          # the base commit and gate on what the branch *introduces*. The
+          # existing findings stay reported, not enforced; a gate that fails on
+          # 244 false positives is a gate that gets bypassed.
+          BASE='${{ github.event.pull_request.base.sha }}'
+          if [ -n "$BASE" ]; then
+            echo "Gating on findings introduced since $BASE"
+            set -- --baseline-commit "$BASE" --error
+          else
+            # Push to main, weekly cron, manual: no meaningful baseline, so
+            # report the full set without gating. main *is* the baseline.
+            echo "No PR baseline — reporting the full finding set without gating."
+            set --
+          fi
 
-          # Also output to console for visibility
+          # One scan, two outputs: findings to the console for a human reading
+          # the log, SARIF to a file for the artifact. This used to be two full
+          # scans of the same tree for the same result.
           semgrep --config p/owasp-top-ten --config p/php --config p/security-audit \
             --exclude vendor \
+            --sarif-output semgrep.sarif \
+            "$@" \
             .
-        continue-on-error: true
 
-      - name: Upload SARIF results
+      - name: Upload Semgrep results
         if: always()
-        uses: github/codeql-action/upload-sarif@v4
+        # Was github/codeql-action/upload-sarif, which had never once succeeded:
+        # code scanning needs GitHub Advanced Security, which is not enabled on
+        # this repo, so every run 403'd behind its own continue-on-error. An
+        # artifact is retrievable without GHAS. If Advanced Security is ever
+        # turned on, swapping this back is a two-line change.
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: semgrep.sarif
-        continue-on-error: true
+          name: semgrep-results
+          path: semgrep.sarif
+          retention-days: 30

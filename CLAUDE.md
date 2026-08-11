@@ -50,8 +50,9 @@ Checks are tiered by speed — each tier is fast enough not to be worth skipping
 |------|------|------|--------|
 | 1 | `git commit` | PSR-12 on staged files | ~1s |
 | 2 | `git push` | `composer ci:fast` (lint + PHPStan + security + audit triggers + **Unit** suite) | ~2 min |
-| 3 | PR into `main`, and push to `main` | `composer ci` (adds the **Integration** suite) | ~7 min, Actions |
+| 3 | PR into `main`, and push to `main` | `composer ci` (adds the **Integration** suite), plus Semgrep gating on findings the PR *introduces* | ~7 min, Actions |
 | 4 | Daily 12:00 UTC | axe-core + keyboard + Pa11y a11y audit; opens an issue on failure | ~7 min, Actions |
+| 4 | Daily 17:20 UTC | Nuclei dynamic vulnerability scan; opens an issue on failure | ~20 min, Actions |
 
 ```bash
 git config core.hooksPath .githooks   # one-time per clone (setup.sh does this for new clones)
