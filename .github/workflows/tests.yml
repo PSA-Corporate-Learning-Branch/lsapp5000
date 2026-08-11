@@ -70,15 +70,31 @@ jobs:
 
     - name: Run tests with coverage
       # --coverage-text dropped: nobody reads a 700-line coverage table in a log,
-      # and it costs report-building time on every run. Codecov consumes the
-      # Clover file, which is the artifact that actually gets used.
+      # and it costs report-building time on every run. The Clover file is kept
+      # as an artifact instead (see below).
       run: vendor/bin/phpunit --testdox --coverage-clover coverage.xml -d memory_limit=1G
 
-    - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4.6.0
+    - name: Upload coverage report
+      # Was codecov/codecov-action, which had never uploaded anything:
+      #
+      #   error -- Upload queued for processing failed:
+      #   {"message":"Token required - not valid tokenless upload"}
+      #
+      # Codecov requires a token and no CODECOV_TOKEN is configured, so every
+      # run failed — reported as success, because `fail_ci_if_error: false`
+      # swallowed it. Coverage was generated and discarded on every run.
+      #
+      # Removing it also drops the highest-risk third-party action in this repo
+      # (Codecov's uploader was compromised in 2021) and one Node 20 action.
+      # An artifact keeps the data retrievable without a token or a third party.
+      # If Codecov is wanted later, that is a deliberate setup with a secret —
+      # not a step that errors quietly.
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      if: always()
       with:
-        file: ./coverage.xml
-        fail_ci_if_error: false
+        name: coverage-clover
+        path: coverage.xml
+        retention-days: 30
 
   lint:
     runs-on: ubuntu-latest

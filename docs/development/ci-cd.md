@@ -69,7 +69,7 @@ a `LogicException` naming the class and the property to set, or an
 
 | Workflow | Trigger | What It Does |
 |----------|---------|-------------|
-| **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check |
+| **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check. Clover coverage uploads as a `coverage-clover` artifact (30 days) — the Codecov upload it replaced had never succeeded, since Codecov requires a token and `fail_ci_if_error: false` hid the error. |
 | **Static Analysis** (`static-analysis.yml`) | **PR into `main`**, push to `main`, manual | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | **PR into `main`**, push to `main`, manual | PHP CodeSniffer PSR-12 validation |
 | **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer dependency audit + Semgrep. Semgrep gates on findings a PR **introduces** (`--baseline-commit`), not the pre-existing set — see [Why Semgrep is baselined](#why-semgrep-is-baselined). Secrets, dangerous functions, SQL injection, and XSS are covered by `scripts/security-scan.php` at tiers 2 and 3 — see [Why the grep job was removed](#why-the-grep-job-was-removed). |
@@ -217,6 +217,32 @@ and the artifact will therefore disagree on the total; filter on
 The baseline has already earned its keep twice, both times on new code and
 neither a false positive: the mutable action tags above, and a missing
 Dependabot `cooldown` window on the very PR that added the pins.
+
+### How action updates arrive
+
+Actions are pinned to commit SHAs, which means nothing bumps them on its own —
+so `.github/dependabot.yml` keeps them moving, deliberately shaped:
+
+- **Patches and minors are grouped** into a single weekly PR, mergeable on sight.
+- **Majors are not grouped.** Each gets its own PR, so it can be taken one at a
+  time — and each self-tests, since every job in the PR runs through the action
+  being bumped.
+- **A 7-day `cooldown`** applies to everything. Pinning exists so we do not
+  execute code the moment its author publishes it; proposing a release on day
+  zero would hand that straight back. A compromised release is normally yanked
+  well inside a week.
+
+The instinct to just ignore majors is worth resisting: it recreates the exact
+problem pinning solved. These workflows sat on `@v4` while upstream reached v7,
+and nothing ever surfaced the gap because the alias kept moving underneath.
+That backlog is the **Node 20 → 24 runtime migration**, so it is a deadline
+rather than a preference — GitHub currently force-runs Node 20 actions on Node
+24 and will eventually stop.
+
+`actions/github-script` is the one to read carefully when its major lands: it
+executes the failure-issue JavaScript in both `axe.yml` and `nuclei.yml`, so a
+silent break there means the nightly scans stop reporting — the same class of
+problem as everything else in this section.
 
 ## Running Locally
 
