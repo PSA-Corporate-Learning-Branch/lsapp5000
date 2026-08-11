@@ -13,6 +13,38 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Security
+- **Two CI security scanners were passing without checking anything.** (#395,
+  #396) The Nuclei job had never scanned: `reports/` is gitignored so the
+  directory did not exist after checkout, Nuclei aborted trying to create its
+  output file, the `| tail` pipe discarded the non-zero exit status, and the
+  "is the results file non-empty?" test then read the missing file as *nothing
+  found*. Semgrep reported 244 findings and passed too — not because of its
+  `continue-on-error`, but because **Semgrep exits 0 on findings unless
+  `--error` is passed**. Nuclei now fails when a scan does not complete and
+  runs nightly as tier 4 (it takes ~20 min, well over the tier 3 budget);
+  Semgrep gates on findings a pull request *introduces* via
+  `--baseline-commit`, so the pre-existing set is reported without blocking
+  every PR. Findings now upload as a `semgrep-results` artifact — the previous
+  `upload-sarif` step had never once succeeded, because code scanning requires
+  GitHub Advanced Security, which is not enabled here, so it 403'd silently
+  behind its own `continue-on-error` and the findings were recorded nowhere.
+- **All GitHub Actions pinned to commit SHAs.** (#399, #400) 36 references used
+  mutable tags (`@v4`), which the action's owner can repoint — a rewritten tag
+  would execute in CI with repository credentials without a line changing here.
+  Adds `.github/dependabot.yml` to keep the pins current, with a 7-day cooldown
+  so a newly published version is never proposed on day zero.
+
+### Removed
+- **The `security-checks` CI job.** (#395) Four grep steps that emitted
+  `::warning::` on every branch and had no `exit 1` anywhere — it could not
+  fail. `scripts/security-scan.php` already runs the same four checks at tiers
+  2 and 3 with codebase-tuned allowlists and a real exit code, so the greps
+  only added noise (they flagged PDO's `$db->exec(...)` as shell `exec()` on
+  every run). Its one unique check, `find -perm /o+w`, cannot fire on a runner:
+  git records only the executable bit, so a fresh checkout cannot produce a
+  world-writable file.
+
 ### Fixed
 - **Weekly stats update was missing external partner offerings.** (#375) The
   enrolment sync matched each ELM offering to an LSApp class and updated its
