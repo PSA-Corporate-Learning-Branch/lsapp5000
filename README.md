@@ -117,16 +117,18 @@ npm run lighthouse          # Run accessibility audit
 
 ## CI/CD
 
-All checks run automatically on push and pull request:
+Checks are tiered by speed — see [CI/CD](docs/development/ci-cd.md) for the
+full model. Not everything runs on every push:
 
-| Workflow | Purpose |
-|----------|---------|
-| Tests | PHPUnit test suite |
-| Static Analysis | PHPStan level 5 |
-| Lint | PHP CodeSniffer PSR-12 |
-| Security | Dependency audit, code scanning |
-| Lighthouse | Accessibility audit (100% threshold) |
-| axe-core | WCAG 2.1 AA accessibility checks |
+| Workflow | Runs on | Purpose |
+|----------|---------|---------|
+| Tests | push, PR | PHPUnit test suite |
+| Static Analysis | push, PR | PHPStan level 5 |
+| Lint | push, PR | PHP CodeSniffer PSR-12 |
+| Security | push, PR, weekly | Composer dependency audit + Semgrep, gating on findings a PR **introduces** |
+| Nuclei | nightly 17:20 UTC | Dynamic vulnerability scan against a running instance; opens an issue on failure |
+| axe-core | nightly 16:05 UTC, push to `main` | WCAG 2.2 AA checks in light, dark, and forced-colors modes; opens an issue on failure |
+| Lighthouse | manual only | Standalone accessibility audit, superseded by axe-core as the gate |
 
 ## Configuration
 
