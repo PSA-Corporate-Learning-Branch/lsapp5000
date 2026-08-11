@@ -82,6 +82,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Migration Runbook](development/migrations.md) | Developers, DevOps | All migration scripts: purpose, order, dependencies, operational tools |
 | [Course Models Deployment](guides/course-models-deployment.md) | DevOps, admins | Production migration and verification runbook for completion models and repo scaffolding |
 | [Content Index & Link Fixer Roadmap](development/content-index-roadmap.md) | Developers, leadership | Status and roadmap for the two-plane content/link index (issue #307) |
+| [Learner Roster Design](development/learner-roster-design.md) | Developers | Persisted learner roster system design — data model, manual upload (Phase 1), automated ELM sync (Phase 2) |
 | [Legacy Cutover Runbook](development/legacy-cutover.md) | DevOps | Legacy system cutover procedures |
 | [Verify Import Follow-up](development/verify-import-followup-prompt.md) | Developers | Post-import verification prompt and checklist |
 
