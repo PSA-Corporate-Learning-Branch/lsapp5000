@@ -201,6 +201,69 @@ class ElmCourseSyncServiceTest extends TestCase
         $this->assertSame('C1', $result['collisions'][0]['lsapp_course_id']);
     }
 
+    // ── no-op writes (#397 audit-noise fix) ──────────────────────────────────
+
+    public function testFullyInSyncCourseIsNotRewritten(): void
+    {
+        // Seed a course that matches the feed row on every synced field, so the
+        // run must classify it unchanged AND leave the row untouched — the old
+        // behaviour ran the UPDATE unconditionally, bumping modified_at and
+        // flooding the audit log with modified_at-only entries every run.
+        $this->seedCourse([
+            'course_id'          => 'C1',
+            'item_code'          => 'ITEM-A',
+            'elm_course_id'      => '555',
+            'course_name'        => 'Feed Course',
+            'course_description' => 'A description',
+            'course_name_slug'   => 'feed-course',
+            'delivery_method_id' => 5,
+            'keywords'           => '',
+            'modified_at'        => '2026-01-01 00:00:00',
+        ]);
+        $auditBefore = $this->countCourseAuditRows('C1');
+
+        $result = $this->runSync([
+            $this->feedRow(['Course Code' => 'ITEM-A', 'Course ID' => '555']),
+        ]);
+
+        $this->assertSame(1, $result['stats']['unchanged']);
+        $this->assertSame(0, $result['stats']['updated']);
+        $c1 = $this->fetchCourse('C1');
+        $this->assertSame('2026-01-01 00:00:00', $c1['modified_at'], 'no-op sync must not bump modified_at');
+        $this->assertSame($auditBefore, $this->countCourseAuditRows('C1'), 'no-op sync must not write audit rows');
+    }
+
+    public function testDriftedSlugIsRepairedEvenWhenFieldsMatch(): void
+    {
+        // Slug drift alone must still write (data repair) even though every
+        // logged field matches — but it stays out of the sync history stats.
+        $this->seedCourse([
+            'course_id'          => 'C1',
+            'item_code'          => 'ITEM-A',
+            'elm_course_id'      => '555',
+            'course_name'        => 'Feed Course',
+            'course_description' => 'A description',
+            'course_name_slug'   => 'stale-slug',
+            'delivery_method_id' => 5,
+            'keywords'           => '',
+            'modified_at'        => '2026-01-01 00:00:00',
+        ]);
+
+        $result = $this->runSync([
+            $this->feedRow(['Course Code' => 'ITEM-A', 'Course ID' => '555']),
+        ]);
+
+        $this->assertSame(1, $result['stats']['unchanged']);
+        $this->assertSame('feed-course', $this->fetchCourse('C1')['course_name_slug']);
+    }
+
+    private function countCourseAuditRows(string $courseId): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'courses' AND entity_id = ?");
+        $stmt->execute([$courseId]);
+        return (int) $stmt->fetchColumn();
+    }
+
     // ── removal sweep keyed by course_id ─────────────────────────────────────
 
     public function testSweepStripsUnmatchedActiveCourseButNotMatched(): void

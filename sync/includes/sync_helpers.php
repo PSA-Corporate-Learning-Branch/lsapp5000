@@ -113,11 +113,18 @@ function convertDeliveryMethod(?string $method): string
 /**
  * Collapse runs of the given characters (default: control + whitespace bytes
  * \x00-\x20) to a single replacement, then trim them from both ends.
+ *
+ * $what is a regex character-class fragment. Both the collapse and the
+ * end-trim use it as a regex: the original passed it to trim(), whose second
+ * argument is a *character list* — "\x00-\x20" read as the five literal
+ * characters `\` `x` `0` `-` `2`, silently eating them off course names
+ * ("Coaching Essentials Part 2" → "Coaching Essentials Part ") (#397).
  */
 function trim_all(string $str, ?string $what = null, string $with = ' '): string
 {
     $what = $what ?? "\\x00-\\x20";
-    return trim((string) preg_replace("/[" . $what . "]+/", $with, $str), $what);
+    $str = (string) preg_replace("/[{$what}]+/", $with, $str);
+    return (string) preg_replace("/^[{$what}]+|[{$what}]+\$/", '', $str);
 }
 
 /**

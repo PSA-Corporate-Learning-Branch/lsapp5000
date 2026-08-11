@@ -58,13 +58,29 @@ class SyncHelpersTest extends TestCase
 
     public function testTrimAll(): void
     {
-        // Quirk preserved from the original: the regex range [\x00-\x20] collapses
-        // control/space runs to a single space, but the trim() charlist is the
-        // *literal* string "\x00-\x20" (no actual space char), so leading/trailing
-        // spaces produced by the collapse are NOT stripped. Characterized, not fixed.
-        $this->assertSame(' a b ', trim_all('  a   b  '));
+        $this->assertSame('a b', trim_all('  a   b  '));
         $this->assertSame('a b', trim_all("a\t\t\nb"));
         $this->assertSame('one two three', trim_all('one     two   three'));
+        $this->assertSame('a b', trim_all("\t a \n b \r\n"));
+    }
+
+    /**
+     * Regression for #397: the original passed "\x00-\x20" to trim(), whose
+     * second argument is a *character list*, not a regex — so the five literal
+     * characters `\` `x` `0` `-` `2` were stripped from both ends of every
+     * course name ("Coaching Essentials Part 2" → "Coaching Essentials Part ").
+     */
+    public function testTrimAllDoesNotEatCharlistLiterals(): void
+    {
+        $this->assertSame('Coaching Essentials Part 2', trim_all('Coaching Essentials Part 2'));
+        $this->assertSame(
+            'OCIO My Service Centre (My SC) - Authorized User Training - Module 2',
+            trim_all('OCIO My Service Centre (My SC) - Authorized User Training - Module 2')
+        );
+        $this->assertSame('2SLGBTQIA+ series course 6: Creating safety', trim_all('2SLGBTQIA+ series course 6: Creating safety'));
+        $this->assertSame('Advanced Excel 2010', trim_all('Advanced Excel 2010'));
+        $this->assertSame('x-ray basics', trim_all('x-ray basics'));
+        $this->assertSame('Course 2', trim_all("  Course 2 \n"));
     }
 
     public function testHasFieldChangedIsStrict(): void
