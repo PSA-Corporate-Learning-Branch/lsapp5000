@@ -61,7 +61,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Snowplow Guide](guides/snowplow.md) | Snowplow event tracking and analytics notes |
 | [Survey Migration Guide](guides/survey-migration-guide.md) | Survey migration process and considerations |
 | [Video Embedding Guide](guides/video-embedding.md) | Video embed patterns and implementation notes |
-| [ELM Query Rebuild](guides/elm-query-rebuild.md) | Rebuilding the ELM Catalog Query in PeopleSoft Query Manager |
+| [ELM Query Consolidation](guides/elm-query-consolidation-build.md) | Consolidating the two ELM catalog queries into one, in PeopleSoft Query Manager |
 | [PHP Upgrade Guide](guides/php-upgrade.md) | Step-by-step PHP upgrade on Windows Server / IIS |
 | [SSL/CSR Renewal](guides/SSL-CSR-Renewal-Process.md) | Certificate renewal runbook for the production hosts |
 
@@ -99,6 +99,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |     [Email Schema](reference/email/schema.md) | Developers | email_templates, email_log, email_queue, notification_digest_items |
 |     [Adding New Events](reference/email/adding-events.md) | Developers | Step-by-step checklist for new email event triggers |
 | [People Audit & Team Sync](reference/people-audit.md) | Developers, admins | Demographic API audit, automatic team assignment, subscriber verification, cron |
+| [ELM Query Definitions](reference/elm-queries/README.md) | Developers | Verbatim PeopleSoft Query Manager SQL for the ELM catalog queries — the live query and the consolidated target |
 | [Logging Architecture](development/logging-architecture.md) | Developers | Three logging layers (file logs, sync DB tables, audit triggers), rationale |
 | [Content Inventory](reference/content-inventory.md) | Developers, admins | Sources, recursive folders, duplicates, course assignment, deletion pipeline, scanner |
 | [Partners](reference/partners.md) | Developers, admins | Learning partner approval workflow, contacts, and related APIs |
