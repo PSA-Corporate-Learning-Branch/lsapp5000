@@ -17,6 +17,14 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    # Wait a week before proposing a newly published version. The whole point
+    # of pinning is that we do not execute code the moment its author publishes
+    # it; auto-proposing a release on day zero would hand that back. A
+    # compromised release is usually yanked well inside this window, so it
+    # never reaches a pull request. (Semgrep's dependabot-missing-cooldown
+    # caught the absence of this on the very PR that added the pins.)
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns:
