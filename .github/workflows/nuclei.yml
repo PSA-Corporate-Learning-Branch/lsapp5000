@@ -81,11 +81,35 @@ jobs:
           fi
 
       - name: Install Nuclei
+        id: install
+        env:
+          # The release lookup was unauthenticated, which GitHub rate limits to
+          # 60/hour per IP — shared across Actions runners, so it trips on
+          # someone else's traffic. When it did, the version came back empty,
+          # the URL became `nuclei__linux_amd64.zip`, and the download 404'd.
+          # Authenticated the limit is per-repo and effectively out of reach.
+          GH_TOKEN: ${{ github.token }}
         run: |
           # pipefail so a failure on the left of a `| tail` is not masked by
           # tail's exit 0 — see the scan steps below for why that matters.
           set -o pipefail
-          curl -sSfL https://github.com/projectdiscovery/nuclei/releases/latest/download/nuclei_$(curl -sSfL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d '"' -f 4 | tr -d v)_linux_amd64.zip -o nuclei.zip
+
+          VERSION=$(curl -sSfL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/projectdiscovery/nuclei/releases/latest \
+            | grep '"tag_name"' | cut -d '"' -f 4 | tr -d v)
+
+          # Never build a download URL out of an empty version: it 404s in a way
+          # that reads like "this release is missing" rather than "the lookup
+          # failed", which is how the rate-limit failure disguised itself.
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not determine the latest nuclei release — the version lookup returned nothing."
+            exit 1
+          fi
+          echo "Installing nuclei $VERSION"
+
+          # Download the version we just resolved rather than /latest/, so the
+          # binary matches the lookup even if a release lands mid-run.
+          curl -sSfL "https://github.com/projectdiscovery/nuclei/releases/download/v${VERSION}/nuclei_${VERSION}_linux_amd64.zip" -o nuclei.zip
           unzip -o nuclei.zip nuclei
           chmod +x nuclei
           # A failed template update leaves nuclei scanning with nothing, which
@@ -146,9 +170,12 @@ jobs:
       - name: Run OWASP injection tests
         # Runs even when the scan above failed: these are independent signals,
         # and letting one finding suppress the injection sweep means a single
-        # issue hides every injection regression. Gated on the server rather
-        # than always(), so it stays skipped when there is nothing to scan.
-        if: '!cancelled() && steps.server.outcome == ''success'''
+        # issue hides every injection regression. Gated on the server *and* the
+        # install rather than always(), so it stays skipped when there is
+        # nothing to scan or nothing to scan with — without the install guard a
+        # failed download reports here as "nuclei exited 127", which reads like
+        # a scan problem rather than a missing binary.
+        if: '!cancelled() && steps.server.outcome == ''success'' && steps.install.outcome == ''success'''
         run: |
           mkdir -p reports
 
