@@ -26,11 +26,30 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      actions:
+      # Group only the low-risk updates. Patches and minors arrive as one PR
+      # that can be merged on sight; majors deliberately fall outside the group
+      # and get an individual PR each.
+      #
+      # The alternative — ignoring majors entirely — recreates the problem the
+      # pinning was meant to solve. These workflows sat on `@v4` while upstream
+      # reached v7, and nothing surfaced the gap because the alias kept moving
+      # underneath. Those majors are the Node 20 -> 24 runtime migration, so
+      # they are a deadline rather than a preference: GitHub currently forces
+      # Node 20 actions onto Node 24 and will eventually stop.
+      #
+      # One PR per major also means each one self-tests, since every job in the
+      # PR runs through the action being bumped.
+      actions-minor:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
     commit-message:
       prefix: "ci"
     labels:
       - "security"
-    open-pull-requests-limit: 3
+    # Raised from 3 while the Node 20 -> 24 major backlog is worked through:
+    # five ungrouped majors plus the grouped minor PR need room to be visible
+    # at once. Drop back to 3 once that is done.
+    open-pull-requests-limit: 6

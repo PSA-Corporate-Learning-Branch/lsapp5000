@@ -154,7 +154,8 @@ If you discover a security vulnerability, please report it via:
 - `scripts/security-scan.php` (`composer security`) gates at tier 2 (pre-push) and tier 3 (PR): secrets, dangerous functions, SQL injection, XSS. It **exits non-zero** on findings.
 - Semgrep runs on every PR, gating on findings the branch **introduces**; the full set uploads as a `semgrep-results` artifact from the ungated `main` run.
 - Nuclei scans a running instance nightly and opens a tracking issue on failure.
-- GitHub Actions are pinned to commit SHAs, with Dependabot bumping them weekly behind a 7-day cooldown so a freshly published (or compromised) release is never proposed on day zero.
+- GitHub Actions are pinned to commit SHAs, with Dependabot bumping them weekly behind a 7-day cooldown so a freshly published (or compromised) release is never proposed on day zero. Patches and minors arrive grouped; majors arrive individually so each can be reviewed and self-tested. See [How action updates arrive](docs/development/ci-cd.md#how-action-updates-arrive).
+- The Codecov upload was **removed**, not upgraded: it had never succeeded (`Token required - not valid tokenless upload`) and `fail_ci_if_error: false` reported that failure as success. Removing it also drops the highest-risk third-party action in the pipeline — Codecov's uploader was the subject of a supply-chain compromise in 2021 — and coverage now uploads as a plain artifact instead.
 - Critical vulnerabilities addressed promptly.
 
 > **A note on scanners that pass.** Both the Nuclei and Semgrep jobs once

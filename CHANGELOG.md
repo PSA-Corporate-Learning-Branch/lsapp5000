@@ -36,6 +36,12 @@ history and closed PRs.
   so a newly published version is never proposed on day zero.
 
 ### Removed
+- **The Codecov upload step.** (#399) It had never uploaded anything —
+  `Token required - not valid tokenless upload` — and `fail_ci_if_error: false`
+  reported that failure as success, so coverage was generated and discarded on
+  every run. Coverage now uploads as a `coverage-clover` artifact. Removing it
+  also drops the highest-risk third-party action in the pipeline (Codecov's
+  uploader was compromised in 2021) and one more Node 20 action.
 - **The `security-checks` CI job.** (#395) Four grep steps that emitted
   `::warning::` on every branch and had no `exit 1` anywhere — it could not
   fail. `scripts/security-scan.php` already runs the same four checks at tiers
