@@ -49,7 +49,7 @@ function runCourseSync(PDO $db, array $feedRows, array $opts = []): array
     // inactive courses can be reactivated and name-matched) and the sweep set.
     $allPsals = $db->query("
         SELECT course_id, elm_course_id, item_code, course_name, course_description,
-               delivery_method_id, keywords, topic_id, audience_id,
+               course_name_slug, delivery_method_id, keywords, topic_id, audience_id,
                learninghub_partner_id, hub_published, hub_include_sync,
                hub_persistent, hub_persist_state, status
         FROM courses
@@ -394,7 +394,18 @@ function applyMatchedCourse(
         $params[':item_code'] = $identity['item_code']['value'];
     }
 
-    $db->prepare('UPDATE courses SET ' . implode(', ', $set) . ' WHERE course_id = :course_id')->execute($params);
+    // Only write when something actually differs. The legacy behaviour ran the
+    // UPDATE unconditionally, bumping modified_at on every matched course every
+    // run and flooding the audit log with modified_at-only entries (#397).
+    // Slug drift and a non-Active status are repaired even when no logged field
+    // changed; they don't affect the updated/unchanged stats below.
+    $needsWrite = $hasFieldChanges
+        || $identityChanged
+        || (string) $existing['status'] !== 'Active'
+        || (string) ($existing['course_name_slug'] ?? '') !== $slug;
+    if ($needsWrite) {
+        $db->prepare('UPDATE courses SET ' . implode(', ', $set) . ' WHERE course_id = :course_id')->execute($params);
+    }
 
     // Logging — field changes, identity changes, conflicts.
     if ($syncId !== null) {
