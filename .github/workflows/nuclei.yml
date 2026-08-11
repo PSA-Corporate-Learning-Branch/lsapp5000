@@ -1,0 +1,301 @@
+name: Nuclei Vulnerability Scan
+
+# Tier 4 of the CI ladder: a nightly dynamic scan of the running application.
+#
+# This lived in security.yml (Tier 3, every PR into main) for as long as it was
+# broken. It crashed on startup and reported "no vulnerabilities found" in
+# seconds, so it looked free. Once fixed (#395) it takes ~20 min — roughly 7x
+# the rest of the security workflow combined, against a ~7 min Tier 3 budget.
+#
+# The governing rule in docs/development/ci-cd.md is that a check which
+# outgrows its tier's budget moves up a tier rather than making the tier
+# slower, so it runs here instead: nightly, where nobody waits on it, opening a
+# tracking issue on failure so a red run reaches a human inbox rather than
+# ageing in the Actions tab.
+on:
+  schedule:
+    # Daily at 17:20 UTC = 10:20 in America/Vancouver — inside working hours so
+    # a failure gets looked at the same day. Offset off the hour because
+    # scheduled runs queue against everyone else's and the top of the hour is
+    # the worst of it. BC is permanent UTC-7 (no DST), so this does not drift.
+    #
+    # Deliberately after the 16:05 axe run rather than alongside it, to spread
+    # the daily Actions load rather than spiking it.
+    - cron: '20 17 * * *'
+  # Runs on PRs and main pushes that touch the scan's own configuration, so a
+  # change to the targets, templates, or gating logic is validated by the thing
+  # it configures. Ordinary code changes do not trigger it — that is the whole
+  # point of moving it off Tier 3.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/nuclei.yml'
+      - 'scripts/ci_router.php'
+      - 'scripts/seed-lighthouse-data.php'
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/nuclei.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: nuclei-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Needed by the "Report failure" step to open/comment on the tracking issue.
+  issues: write
+
+jobs:
+  nuclei:
+    runs-on: ubuntu-latest
+    name: Nuclei Vulnerability Scan
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          extensions: sqlite3, pdo_sqlite
+
+      - name: Initialize test database
+        run: php scripts/seed-lighthouse-data.php
+
+      - name: Start PHP server
+        id: server
+        run: |
+          DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
+          CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
+          php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
+          sleep 3
+
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/)
+          echo "Server returned HTTP $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            cat /tmp/php-server.log
+            exit 1
+          fi
+
+      - name: Install Nuclei
+        id: install
+        env:
+          # The release lookup was unauthenticated, which GitHub rate limits to
+          # 60/hour per IP — shared across Actions runners, so it trips on
+          # someone else's traffic. When it did, the version came back empty,
+          # the URL became `nuclei__linux_amd64.zip`, and the download 404'd.
+          # Authenticated the limit is per-repo and effectively out of reach.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # pipefail so a failure on the left of a `| tail` is not masked by
+          # tail's exit 0 — see the scan steps below for why that matters.
+          set -o pipefail
+
+          VERSION=$(curl -sSfL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/projectdiscovery/nuclei/releases/latest \
+            | grep '"tag_name"' | cut -d '"' -f 4 | tr -d v)
+
+          # Never build a download URL out of an empty version: it 404s in a way
+          # that reads like "this release is missing" rather than "the lookup
+          # failed", which is how the rate-limit failure disguised itself.
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not determine the latest nuclei release — the version lookup returned nothing."
+            exit 1
+          fi
+          echo "Installing nuclei $VERSION"
+
+          # Download the version we just resolved rather than /latest/, so the
+          # binary matches the lookup even if a release lands mid-run.
+          curl -sSfL "https://github.com/projectdiscovery/nuclei/releases/download/v${VERSION}/nuclei_${VERSION}_linux_amd64.zip" -o nuclei.zip
+          unzip -o nuclei.zip nuclei
+          chmod +x nuclei
+          # A failed template update leaves nuclei scanning with nothing, which
+          # looks identical to a clean scan. Fail here instead.
+          ./nuclei -update-templates 2>&1 | tail -3
+
+      - name: Build target list
+        run: |
+          cat > /tmp/targets.txt <<'EOF'
+          http://localhost:8000/
+          http://localhost:8000/courses.php
+          http://localhost:8000/course.php?id=COURSE001
+          http://localhost:8000/classes.php
+          http://localhost:8000/people.php
+          http://localhost:8000/search.php?q=test
+          http://localhost:8000/teams.php
+          http://localhost:8000/api/courses
+          http://localhost:8000/api/people
+          http://localhost:8000/documentation/
+          http://localhost:8000/course-changes/
+          EOF
+
+      - name: Run Nuclei scan
+        run: |
+          # `reports/` is gitignored and holds no tracked files, so it does not
+          # exist after checkout. Without this mkdir nuclei aborts with
+          # "could not create output file" — and used to do so silently.
+          mkdir -p reports
+
+          # Actions runs steps as `bash -e {0}` with no pipefail, so the status
+          # of `nuclei | tail` is tail's (0). Every nuclei crash was therefore
+          # invisible, and the empty-results test below read the missing file as
+          # "nothing found". Capture the real status and treat a scan that did
+          # not complete as a failure, never as a clean result.
+          set -o pipefail
+          set +e
+          ./nuclei -l /tmp/targets.txt -t http/ \
+            -severity medium,high,critical \
+            -stats -silent \
+            -o reports/nuclei-results.txt 2>&1 | tail -20
+          SCAN_STATUS=$?
+          set -e
+
+          if [ "$SCAN_STATUS" -ne 0 ]; then
+            echo "::error::Nuclei exited $SCAN_STATUS — the scan did not complete, so its silence proves nothing."
+            exit 1
+          fi
+
+          # Only now is an empty/absent results file evidence of a clean scan.
+          if [ -s reports/nuclei-results.txt ]; then
+            echo "::error::Nuclei found vulnerabilities:"
+            cat reports/nuclei-results.txt
+            exit 1
+          else
+            echo "No medium/high/critical vulnerabilities found."
+          fi
+
+      - name: Run OWASP injection tests
+        # Runs even when the scan above failed: these are independent signals,
+        # and letting one finding suppress the injection sweep means a single
+        # issue hides every injection regression. Gated on the server *and* the
+        # install rather than always(), so it stays skipped when there is
+        # nothing to scan or nothing to scan with — without the install guard a
+        # failed download reports here as "nuclei exited 127", which reads like
+        # a scan problem rather than a missing binary.
+        if: '!cancelled() && steps.server.outcome == ''success'' && steps.install.outcome == ''success'''
+        run: |
+          mkdir -p reports
+
+          # -severity matches the scan above. Without it the tag filter also
+          # admits info-level fingerprinting templates (addeventlistener-detect
+          # and friends), which land in the results file and trip the
+          # "vulnerabilities found" test below. Latent until the scan started
+          # running at all.
+          set -o pipefail
+          set +e
+          ./nuclei -l /tmp/targets.txt \
+            -tags xss,sqli,ssti,ssrf,lfi,rce \
+            -severity medium,high,critical \
+            -stats -silent \
+            -o reports/nuclei-injection-results.txt 2>&1 | tail -20
+          SCAN_STATUS=$?
+          set -e
+
+          if [ "$SCAN_STATUS" -ne 0 ]; then
+            echo "::error::Nuclei exited $SCAN_STATUS — the injection scan did not complete, so its silence proves nothing."
+            exit 1
+          fi
+
+          if [ -s reports/nuclei-injection-results.txt ]; then
+            echo "::error::Injection vulnerabilities found:"
+            cat reports/nuclei-injection-results.txt
+            exit 1
+          else
+            echo "No injection vulnerabilities found."
+          fi
+
+      - name: Upload Nuclei results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: nuclei-results
+          path: reports/nuclei-*.txt
+          retention-days: 30
+
+      - name: Report failure
+        # A red run in the Actions tab is invisible if nobody opens the Actions
+        # tab. On a scheduled or main-push failure, open (or comment on) a
+        # tracking issue — that reaches watchers by email, which is the point.
+        # Manual and PR runs are skipped: whoever triggered those is watching.
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'push')
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        with:
+          script: |
+            const fs = require('fs');
+
+            const read = (p) => {
+              try { return fs.readFileSync(p, 'utf8').trim(); }
+              catch { return null; }
+            };
+
+            const summarize = (label, path) => {
+              const body = read(path);
+              if (body === null) {
+                // No file at all means the scan did not get far enough to write
+                // one — the failure mode this whole workflow exists to surface.
+                return `- **${label}:** no results file — the scan did not complete (check the log)`;
+              }
+              if (body === '') {
+                return `- **${label}:** clean`;
+              }
+              const lines = body.split('\n');
+              return [
+                `- **${label}:** ${lines.length} finding(s)`,
+                '',
+                '```',
+                ...lines.slice(0, 20),
+                ...(lines.length > 20 ? [`... ${lines.length - 20} more`] : []),
+                '```',
+              ].join('\n');
+            };
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const trigger = context.eventName === 'schedule'
+              ? 'the nightly scheduled run'
+              : `a push to \`main\` (${context.sha.substring(0, 7)})`;
+
+            const body = [
+              `The Nuclei vulnerability scan failed on ${trigger}.`,
+              '',
+              summarize('Severity scan (medium/high/critical)', 'reports/nuclei-results.txt'),
+              summarize('OWASP injection sweep', 'reports/nuclei-injection-results.txt'),
+              '',
+              `[View the run](${runUrl}) — full output is in the \`nuclei-results\` artifact (30-day retention).`,
+              '',
+              'A "no results file" line above means the scan crashed rather than came back clean; that distinction is the point of #395.',
+            ].join('\n');
+
+            const title = 'security: nuclei vulnerability scan is failing';
+            const label = 'security';
+
+            // Dedupe: one open issue per outage, commented on for repeat
+            // failures, so a week of red runs doesn't produce a week of issues.
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: label,
+              per_page: 20,
+            });
+
+            const open = existing.data.find(i => i.title === title);
+
+            if (open) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: open.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: [label],
+              });
+            }

@@ -68,171 +68,23 @@ jobs:
             echo "::warning::Composer audit returned unexpected exit code: $EXIT_CODE"
           fi
 
-  security-checks:
-    runs-on: ubuntu-latest
-    name: Security Checks
+  # The `security-checks` job used to live here: four grep steps (secrets,
+  # dangerous functions, SQL injection, XSS) plus a world-writable file check.
+  # Removed in #395 as a strictly weaker duplicate of scripts/security-scan.php,
+  # which runs the same four checks with codebase-tuned allowlists and actually
+  # exits non-zero — via @security in both `composer ci:fast` (pre-push) and
+  # `composer ci` (tier 3). Every branch of the removed job was `echo
+  # "::warning::"`, so it could not fail; its greps lacked the scanner's
+  # allowlists and flagged PDO `$db->exec(...)` as shell exec on every run; and
+  # its one unique check could not fire here at all, since git records only the
+  # executable bit and a fresh checkout cannot produce a world-writable file.
+  # A job that reads as coverage while providing none is the same failure mode
+  # as the nuclei bug this issue started with.
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Check for hardcoded secrets
-        run: |
-          echo "Checking for potential hardcoded secrets..."
-          # Check for common secret patterns (excluding test files and vendor)
-          if grep -rE "(password|secret|api_key|apikey|token)\s*=\s*['\"][^'\"]{8,}['\"]" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             --exclude-dir=tests \
-             --exclude="*config.example*" \
-             --exclude="*config.local*" \
-             . 2>/dev/null | grep -v "placeholder\|example\|test\|REDACTED\|sanitize\|\\$_"; then
-            echo "::warning::Potential hardcoded secrets found. Please review."
-          else
-            echo "No obvious hardcoded secrets detected."
-          fi
-
-      - name: Check for dangerous PHP functions
-        run: |
-          echo "Checking for dangerous PHP function usage..."
-          # OWASP A03:2021 - Injection
-          DANGEROUS_FUNCS="eval\(|exec\(|shell_exec\(|system\(|passthru\(|proc_open\(|popen\(|assert\("
-          if grep -rE "$DANGEROUS_FUNCS" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             . 2>/dev/null; then
-            echo "::warning::Dangerous PHP functions found. Ensure these are used safely with proper input validation."
-          else
-            echo "No dangerous PHP functions detected."
-          fi
-
-      - name: Check for SQL injection vulnerabilities
-        run: |
-          echo "Checking for potential SQL injection patterns..."
-          # Look for string concatenation in SQL queries (excluding prepared statements)
-          if grep -rE "\.(query|exec)\s*\(\s*[\"'].*\\\$" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             --exclude-dir=tests \
-             . 2>/dev/null; then
-            echo "::warning::Potential SQL injection vulnerability. Use prepared statements."
-          else
-            echo "No obvious SQL injection patterns detected."
-          fi
-
-      - name: Check for XSS vulnerabilities
-        run: |
-          echo "Checking for potential XSS vulnerabilities..."
-          # Look for echo/print of variables without htmlspecialchars
-          if grep -rE "echo\s+\\\$_(GET|POST|REQUEST|COOKIE)" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             --exclude-dir=tests \
-             . 2>/dev/null; then
-            echo "::warning::Potential XSS vulnerability. Sanitize user input before output."
-          else
-            echo "No obvious XSS patterns detected."
-          fi
-
-      - name: Check file permissions
-        run: |
-          echo "Checking for overly permissive files..."
-          find . -type f -name "*.php" -perm /o+w -not -path "./vendor/*" 2>/dev/null | head -20 || true
-          echo "Permission check complete."
-
-  nuclei:
-    runs-on: ubuntu-latest
-    name: Nuclei Vulnerability Scan
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: sqlite3, pdo_sqlite
-
-      - name: Initialize test database
-        run: php scripts/seed-lighthouse-data.php
-
-      - name: Start PHP server
-        run: |
-          DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
-          CONTENT_INVENTORY_DB_PATH=${{ github.workspace }}/storage/test_content_inventory.db \
-          php -S localhost:8000 scripts/ci_router.php > /tmp/php-server.log 2>&1 &
-          sleep 3
-
-          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/)
-          echo "Server returned HTTP $HTTP_CODE"
-          if [ "$HTTP_CODE" != "200" ]; then
-            cat /tmp/php-server.log
-            exit 1
-          fi
-
-      - name: Install Nuclei
-        run: |
-          curl -sL https://github.com/projectdiscovery/nuclei/releases/latest/download/nuclei_$(curl -sL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest | grep tag_name | cut -d '"' -f 4 | tr -d v)_linux_amd64.zip -o nuclei.zip
-          unzip -o nuclei.zip nuclei
-          chmod +x nuclei
-          ./nuclei -update-templates 2>&1 | tail -3
-
-      - name: Build target list
-        run: |
-          cat > /tmp/targets.txt <<'EOF'
-          http://localhost:8000/
-          http://localhost:8000/courses.php
-          http://localhost:8000/course.php?id=COURSE001
-          http://localhost:8000/classes.php
-          http://localhost:8000/people.php
-          http://localhost:8000/search.php?q=test
-          http://localhost:8000/teams.php
-          http://localhost:8000/api/courses
-          http://localhost:8000/api/people
-          http://localhost:8000/documentation/
-          http://localhost:8000/course-changes/
-          EOF
-
-      - name: Run Nuclei scan
-        run: |
-          # Scan for medium+ severity vulnerabilities
-          ./nuclei -l /tmp/targets.txt -t http/ \
-            -severity medium,high,critical \
-            -stats -silent \
-            -o reports/nuclei-results.txt 2>&1 | tail -20
-
-          # Check for findings
-          if [ -s reports/nuclei-results.txt ]; then
-            echo "::error::Nuclei found vulnerabilities:"
-            cat reports/nuclei-results.txt
-            exit 1
-          else
-            echo "No medium/high/critical vulnerabilities found."
-          fi
-
-      - name: Run OWASP injection tests
-        run: |
-          ./nuclei -l /tmp/targets.txt \
-            -tags xss,sqli,ssti,ssrf,lfi,rce \
-            -stats -silent \
-            -o reports/nuclei-injection-results.txt 2>&1 | tail -20
-
-          if [ -s reports/nuclei-injection-results.txt ]; then
-            echo "::error::Injection vulnerabilities found:"
-            cat reports/nuclei-injection-results.txt
-            exit 1
-          else
-            echo "No injection vulnerabilities found."
-          fi
-
-      - name: Upload Nuclei results
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nuclei-results
-          path: reports/nuclei-*.txt
-          retention-days: 30
+  # The Nuclei dynamic scan used to live here. Fixing it (#395) took it from
+  # seconds-while-crashing to ~20 min of real scanning, which does not fit the
+  # Tier 3 budget, so it moved to .github/workflows/nuclei.yml on a nightly
+  # schedule. See docs/development/ci-cd.md.
 
   semgrep:
     runs-on: ubuntu-latest
@@ -240,31 +92,59 @@ jobs:
 
     permissions:
       contents: read
-      security-events: write
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # --baseline-commit needs the base branch's history to diff against.
+          fetch-depth: 0
 
       - name: Install Semgrep
         run: pip install semgrep
 
       - name: Run Semgrep OWASP scan
         run: |
-          semgrep --config p/owasp-top-ten --config p/php --config p/security-audit \
-            --sarif --output semgrep.sarif \
-            --exclude vendor \
-            . || true
+          # Semgrep exits 0 on findings unless --error is passed. That, not the
+          # `continue-on-error` this step used to carry, is why the job reported
+          # green against 244 findings (#395).
+          #
+          # Gating on all of them would fail every PR: a review of the 187 found
+          # locally turned up zero real vulnerabilities — 136 `echoed-request`
+          # against already-escaped output, plus allowlisted ORDER BY columns
+          # that the taint rules cannot see through. So on a PR we diff against
+          # the base commit and gate on what the branch *introduces*. The
+          # existing findings stay reported, not enforced; a gate that fails on
+          # 244 false positives is a gate that gets bypassed.
+          BASE='${{ github.event.pull_request.base.sha }}'
+          if [ -n "$BASE" ]; then
+            echo "Gating on findings introduced since $BASE"
+            set -- --baseline-commit "$BASE" --error
+          else
+            # Push to main, weekly cron, manual: no meaningful baseline, so
+            # report the full set without gating. main *is* the baseline.
+            echo "No PR baseline — reporting the full finding set without gating."
+            set --
+          fi
 
-          # Also output to console for visibility
+          # One scan, two outputs: findings to the console for a human reading
+          # the log, SARIF to a file for the artifact. This used to be two full
+          # scans of the same tree for the same result.
           semgrep --config p/owasp-top-ten --config p/php --config p/security-audit \
             --exclude vendor \
+            --sarif-output semgrep.sarif \
+            "$@" \
             .
-        continue-on-error: true
 
-      - name: Upload SARIF results
+      - name: Upload Semgrep results
         if: always()
-        uses: github/codeql-action/upload-sarif@v4
+        # Was github/codeql-action/upload-sarif, which had never once succeeded:
+        # code scanning needs GitHub Advanced Security, which is not enabled on
+        # this repo, so every run 403'd behind its own continue-on-error. An
+        # artifact is retrievable without GHAS. If Advanced Security is ever
+        # turned on, swapping this back is a two-line change.
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: semgrep.sarif
-        continue-on-error: true
+          name: semgrep-results
+          path: semgrep.sarif
+          retention-days: 30
