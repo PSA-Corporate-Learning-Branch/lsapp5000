@@ -1,0 +1,28 @@
+# Dependabot version updates.
+#
+# Security updates are already enabled on this repository and run without a
+# config file, but they only fire when there is a published advisory. A GitHub
+# Action pinned to a commit SHA that is merely stale carries no advisory, so
+# nothing would ever nudge it — pinning without this file trades a
+# supply-chain risk for a patch-lag risk (#399).
+#
+# Deliberately quiet: `github-actions` only, weekly, and grouped so that eight
+# stale actions produce one pull request rather than eight. Composer is left
+# out on purpose — security updates already cover the case that matters there,
+# and unsolicited major-version bumps have not been wanted before.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "security"
+    open-pull-requests-limit: 3
