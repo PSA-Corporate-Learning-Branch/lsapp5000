@@ -54,10 +54,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
           extensions: sqlite3, pdo_sqlite
@@ -181,7 +181,7 @@ jobs:
           fi
 
       - name: Upload Nuclei results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: nuclei-results
@@ -194,7 +194,7 @@ jobs:
         # tracking issue — that reaches watchers by email, which is the point.
         # Manual and PR runs are skipped: whoever triggered those is watching.
         if: failure() && (github.event_name == 'schedule' || github.event_name == 'push')
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const fs = require('fs');
