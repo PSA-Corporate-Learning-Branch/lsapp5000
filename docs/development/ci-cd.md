@@ -72,7 +72,7 @@ a `LogicException` naming the class and the property to set, or an
 | **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check |
 | **Static Analysis** (`static-analysis.yml`) | **PR into `main`**, push to `main`, manual | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | **PR into `main`**, push to `main`, manual | PHP CodeSniffer PSR-12 validation |
-| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Semgrep. Semgrep gates on findings a PR **introduces** (`--baseline-commit`), not the pre-existing set — see [Why Semgrep is baselined](#why-semgrep-is-baselined). |
+| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer dependency audit + Semgrep. Semgrep gates on findings a PR **introduces** (`--baseline-commit`), not the pre-existing set — see [Why Semgrep is baselined](#why-semgrep-is-baselined). Secrets, dangerous functions, SQL injection, and XSS are covered by `scripts/security-scan.php` at tiers 2 and 3 — see [Why the grep job was removed](#why-the-grep-job-was-removed). |
 | **Nuclei** (`nuclei.yml`) | **Daily 17:20 UTC**, manual, and PR/push touching its own config | Dynamic vulnerability scan against a running instance. Tier 4 because it takes ~20 min — see [Why Nuclei is nightly](#why-nuclei-is-nightly). Opens a tracking issue on failure. |
 | **axe-core** (`axe.yml`) | **Daily 12:00 UTC**, push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes. Opens a tracking issue on failure. Reusable via `workflow_call`. |
 | **Lighthouse** (`lighthouse.yml`) | Manual | Lighthouse accessibility audit (standalone). Superseded by axe-core as the a11y gate — Lighthouse's accessibility category is a subset of axe-core's ruleset — and intentionally **not** bundled into CI (full). |
@@ -135,6 +135,35 @@ The general lesson, worth applying to any scanner: **a check that reports
 consumes the attention that would have gone to a real one. An empty results
 file is evidence of a clean scan only once the scan is known to have
 completed.
+
+### Why the grep job was removed
+
+`security.yml` used to carry a `security-checks` job: four grep steps —
+hardcoded secrets, dangerous PHP functions, SQL injection, XSS — plus a
+world-writable file check. It was removed in #395.
+
+It ran the same four checks as `scripts/security-scan.php`, worse:
+
+- **It could not fail.** Every branch was `echo "::warning::"`; there was no
+  `exit 1` anywhere in the job. The scanner exits non-zero, and runs via
+  `@security` in both `composer ci:fast` (tier 2, pre-push) and `composer ci`
+  (tier 3) — so those four checks already gate twice before a PR opens.
+- **Its greps were noisier.** The scanner carries allowlists tuned to this
+  codebase (`$execAllowedPrefixes` for CLI tools and backend infra,
+  `$safeSqlInterpolationFiles` for known-safe interpolation) and matches more
+  patterns (`print` and `<?=` for XSS, superglobals in INSERT/UPDATE/DELETE).
+  The raw greps had neither, so they flagged PDO's `$db->exec("INSERT INTO
+  courses_fts...")` as shell `exec()` on every single run — a permanent
+  warning nobody read.
+- **Its one unique check could not fire.** `find -perm /o+w` is meaningless on
+  a runner: git records only the executable bit, so a fresh `actions/checkout`
+  produces `0644`/`0755` per the umask and a world-writable file cannot exist
+  to be found. That check belongs on a deployed server, not in CI.
+
+The reason to delete rather than leave it: a green "Security Checks" on the PR
+page reads as coverage while providing none. That is the same failure mode as
+the nuclei bug that opened #395, just quieter — and it costs the attention
+that would otherwise go to a real check.
 
 ### Why Semgrep is baselined
 

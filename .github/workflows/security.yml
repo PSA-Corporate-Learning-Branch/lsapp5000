@@ -68,77 +68,18 @@ jobs:
             echo "::warning::Composer audit returned unexpected exit code: $EXIT_CODE"
           fi
 
-  security-checks:
-    runs-on: ubuntu-latest
-    name: Security Checks
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Check for hardcoded secrets
-        run: |
-          echo "Checking for potential hardcoded secrets..."
-          # Check for common secret patterns (excluding test files and vendor)
-          if grep -rE "(password|secret|api_key|apikey|token)\s*=\s*['\"][^'\"]{8,}['\"]" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             --exclude-dir=tests \
-             --exclude="*config.example*" \
-             --exclude="*config.local*" \
-             . 2>/dev/null | grep -v "placeholder\|example\|test\|REDACTED\|sanitize\|\\$_"; then
-            echo "::warning::Potential hardcoded secrets found. Please review."
-          else
-            echo "No obvious hardcoded secrets detected."
-          fi
-
-      - name: Check for dangerous PHP functions
-        run: |
-          echo "Checking for dangerous PHP function usage..."
-          # OWASP A03:2021 - Injection
-          DANGEROUS_FUNCS="eval\(|exec\(|shell_exec\(|system\(|passthru\(|proc_open\(|popen\(|assert\("
-          if grep -rE "$DANGEROUS_FUNCS" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             . 2>/dev/null; then
-            echo "::warning::Dangerous PHP functions found. Ensure these are used safely with proper input validation."
-          else
-            echo "No dangerous PHP functions detected."
-          fi
-
-      - name: Check for SQL injection vulnerabilities
-        run: |
-          echo "Checking for potential SQL injection patterns..."
-          # Look for string concatenation in SQL queries (excluding prepared statements)
-          if grep -rE "\.(query|exec)\s*\(\s*[\"'].*\\\$" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             --exclude-dir=tests \
-             . 2>/dev/null; then
-            echo "::warning::Potential SQL injection vulnerability. Use prepared statements."
-          else
-            echo "No obvious SQL injection patterns detected."
-          fi
-
-      - name: Check for XSS vulnerabilities
-        run: |
-          echo "Checking for potential XSS vulnerabilities..."
-          # Look for echo/print of variables without htmlspecialchars
-          if grep -rE "echo\s+\\\$_(GET|POST|REQUEST|COOKIE)" \
-             --include="*.php" \
-             --exclude-dir=vendor \
-             --exclude-dir=tests \
-             . 2>/dev/null; then
-            echo "::warning::Potential XSS vulnerability. Sanitize user input before output."
-          else
-            echo "No obvious XSS patterns detected."
-          fi
-
-      - name: Check file permissions
-        run: |
-          echo "Checking for overly permissive files..."
-          find . -type f -name "*.php" -perm /o+w -not -path "./vendor/*" 2>/dev/null | head -20 || true
-          echo "Permission check complete."
+  # The `security-checks` job used to live here: four grep steps (secrets,
+  # dangerous functions, SQL injection, XSS) plus a world-writable file check.
+  # Removed in #395 as a strictly weaker duplicate of scripts/security-scan.php,
+  # which runs the same four checks with codebase-tuned allowlists and actually
+  # exits non-zero — via @security in both `composer ci:fast` (pre-push) and
+  # `composer ci` (tier 3). Every branch of the removed job was `echo
+  # "::warning::"`, so it could not fail; its greps lacked the scanner's
+  # allowlists and flagged PDO `$db->exec(...)` as shell exec on every run; and
+  # its one unique check could not fire here at all, since git records only the
+  # executable bit and a fresh checkout cannot produce a world-writable file.
+  # A job that reads as coverage while providing none is the same failure mode
+  # as the nuclei bug this issue started with.
 
   # The Nuclei dynamic scan used to live here. Fixing it (#395) took it from
   # seconds-while-crashing to ~20 min of real scanning, which does not fit the
