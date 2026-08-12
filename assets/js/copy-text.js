@@ -77,9 +77,28 @@ class CopyText extends HTMLElement {
                     opacity: 1;
                     transition: opacity 0.2s ease-out;
                 }
+                .pop-success {
+                    inset: auto;
+                    position-area: top;
+                    position: absolute;
+                    margin-bottom: 8px;
+                    opacity: 0;
+                    font-size: 0.7rem;
+                    transition: opacity 1s ease-out;
+                    background-color: #000000;
+                    color: #ffffff;
+                    border: none;
+                    border-radius: 5px;
+                }
+                .pop-success.copied {
+                    opacity: 1;
+                    transition: opacity 0.2s ease-out;
+                }
             </style>
-
-            <button type="button" aria-label="${label}">
+            <div popover id="pop-success" class="pop-success" autofocus>
+                Copied!
+            </div>
+            <button type="button" aria-label="${label}" popovertarget="pop-success">
                 ${clipboardIcon}
                 ${clipboardCheckIcon}
             </button>
@@ -99,14 +118,20 @@ class CopyText extends HTMLElement {
     async copyToClipboard(event) {
         const copyValue = this.getAttribute('copy-value');
         const buttonElement = this.shadowRoot.querySelector('button');
+        const popoverElement = this.shadowRoot.getElementById('pop-success');
 
         if (copyValue) {
             try {
                 await navigator.clipboard.writeText(copyValue);
                 buttonElement.classList.add('copied');
+                popoverElement.classList.add('copied');
                 setTimeout(() => {
-                    buttonElement.classList.remove('copied');
-                }, 2000);
+                    popoverElement.classList.remove('copied');
+                    setTimeout(() => {
+                        popoverElement.hidePopover();
+                        buttonElement.classList.remove('copied');
+                    }, 2000);
+                }, 800);
             } catch(e) {
                 console.error(e.message);
             }
