@@ -49,7 +49,6 @@ updates:
       prefix: "ci"
     labels:
       - "security"
-    # Raised from 3 while the Node 20 -> 24 major backlog is worked through:
-    # five ungrouped majors plus the grouped minor PR need room to be visible
-    # at once. Drop back to 3 once that is done.
-    open-pull-requests-limit: 6
+    # Back to 3 now the Node 20 -> 24 major backlog is cleared (#404-#408).
+    # It was temporarily 6 so those five ungrouped majors were visible at once.
+    open-pull-requests-limit: 3

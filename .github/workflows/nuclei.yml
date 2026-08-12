@@ -37,6 +37,11 @@ on:
     paths:
       - '.github/workflows/nuclei.yml'
   workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Exercise the failure-reporting path without a real failure (opens and immediately closes a test issue)'
+        type: boolean
+        default: false
 
 concurrency:
   group: nuclei-${{ github.ref }}
@@ -220,11 +225,23 @@ jobs:
         # tab. On a scheduled or main-push failure, open (or comment on) a
         # tracking issue — that reaches watchers by email, which is the point.
         # Manual and PR runs are skipped: whoever triggered those is watching.
-        if: failure() && (github.event_name == 'schedule' || github.event_name == 'push')
+        #
+        # The second clause makes this path testable. Gated on `failure()`
+        # alone, it can only ever run during a real incident — so a break in it
+        # (a github-script major bump, a permissions change) stays invisible
+        # until the moment it is needed, and the symptom is scans that appear
+        # healthy while silently reporting nothing. Dispatching with
+        # `simulate_failure` exercises the whole path on a green run.
+        if: >-
+          (failure() && (github.event_name == 'schedule' || github.event_name == 'push'))
+          || (github.event_name == 'workflow_dispatch' && inputs.simulate_failure)
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SIMULATE: ${{ github.event_name == 'workflow_dispatch' && inputs.simulate_failure }}
         with:
           script: |
             const fs = require('fs');
+            const simulate = process.env.SIMULATE === 'true';
 
             const read = (p) => {
               try { return fs.readFileSync(p, 'utf8').trim(); }
@@ -257,8 +274,12 @@ jobs:
               ? 'the nightly scheduled run'
               : `a push to \`main\` (${context.sha.substring(0, 7)})`;
 
+            const headline = simulate
+              ? 'Self-test of the Nuclei failure-reporting path. **No real failure** — this issue closes itself, and exists only to prove that a genuine failure would reach a human.'
+              : `The Nuclei vulnerability scan failed on ${trigger}.`;
+
             const body = [
-              `The Nuclei vulnerability scan failed on ${trigger}.`,
+              headline,
               '',
               summarize('Severity scan (medium/high/critical)', 'reports/nuclei-results.txt'),
               summarize('OWASP injection sweep', 'reports/nuclei-injection-results.txt'),
@@ -268,7 +289,11 @@ jobs:
               'A "no results file" line above means the scan crashed rather than came back clean; that distinction is the point of #395.',
             ].join('\n');
 
-            const title = 'security: nuclei vulnerability scan is failing';
+            // A simulated run must never look like a real outage, so it uses
+            // its own title and cleans up after itself below.
+            const title = simulate
+              ? 'test: nuclei failure-reporting path check (auto-closed)'
+              : 'security: nuclei vulnerability scan is failing';
             const label = 'security';
 
             // Dedupe: one open issue per outage, commented on for repeat
@@ -282,6 +307,7 @@ jobs:
             });
 
             const open = existing.data.find(i => i.title === title);
+            let touched;
 
             if (open) {
               await github.rest.issues.createComment({
@@ -290,12 +316,28 @@ jobs:
                 issue_number: open.number,
                 body,
               });
+              touched = open.number;
             } else {
-              await github.rest.issues.create({
+              const created = await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 title,
                 body,
                 labels: [label],
               });
+              touched = created.data.number;
+            }
+
+            // A simulated run exists to prove the write actually works — a
+            // read-only dry run would leave `issues.create` unproven, which is
+            // the call that matters. So it really does create, then closes
+            // immediately: a passing self-test leaves nothing behind.
+            if (simulate) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: touched,
+                state: 'closed',
+              });
+              core.info(`Failure-reporting path OK — opened and closed #${touched}.`);
             }

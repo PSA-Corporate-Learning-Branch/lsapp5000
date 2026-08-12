@@ -108,6 +108,32 @@ At ~7 min per run, the daily cadence is roughly **210 Actions minutes/month**
 claim on the budget. **If minutes get tight, cut elsewhere before cutting
 this.** `composer a11y` runs the same audit locally as a last resort.
 
+### Testing the failure-reporting path
+
+Both nightly workflows report a failure by opening a GitHub issue, and that
+step is gated on `if: failure()`. Which means it can only ever execute during a
+real incident — so if it breaks (a `github-script` major bump, a permissions
+change, a typo in the script), nothing surfaces the break until the moment it
+is needed. The symptom is the worst kind: scans that look perfectly healthy
+while silently reporting nothing.
+
+Both workflows therefore take a `simulate_failure` input on
+`workflow_dispatch`:
+
+```bash
+gh workflow run nuclei.yml -f simulate_failure=true
+gh workflow run axe.yml    -f simulate_failure=true
+```
+
+The reporting step then runs on a **green** run. It genuinely creates an issue
+— a read-only dry run would leave `issues.create`, the call that actually
+matters, unproven — under a distinct `test:` title, then closes it immediately,
+so a passing self-test leaves nothing behind. Look for
+`Failure-reporting path OK — opened and closed #N` in the step log.
+
+Worth running after any bump to `actions/github-script`, any change to the
+workflow `permissions:` block, and any edit to the script bodies themselves.
+
 ### Why Nuclei is nightly
 
 Nuclei was a Tier 3 job on every PR into `main`, and it looked free: it
