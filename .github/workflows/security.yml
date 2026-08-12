@@ -116,9 +116,30 @@ jobs:
           # the base commit and gate on what the branch *introduces*. The
           # existing findings stay reported, not enforced; a gate that fails on
           # 244 false positives is a gate that gets bypassed.
-          BASE='${{ github.event.pull_request.base.sha }}'
+          # Compute the real merge base rather than using
+          # `github.event.pull_request.base.sha`. That value is the base branch
+          # tip *when the PR was created* and never moves as main advances —
+          # and since CI checks out the PR merge commit (main merged into the
+          # branch), diffing against it counts everything main has gained since
+          # the branch was cut as "introduced by this PR".
+          #
+          # PR #385 hit exactly that: it was flagged for a tainted-sql-string in
+          # admin.php, a file it does not touch, which had changed on main in
+          # #409 after that PR's stale base.sha. A gate that fails on someone
+          # else's code is worse than one that never fires — it teaches people
+          # the gate is noise.
+          #
+          # `merge-base` against the live base branch resolves to main's tip on
+          # a PR merge ref, so the diff is exactly the branch's own work.
+          if [ -n "$GITHUB_BASE_REF" ]; then
+            git fetch --no-tags --quiet origin "$GITHUB_BASE_REF"
+            BASE=$(git merge-base "origin/$GITHUB_BASE_REF" HEAD)
+          else
+            BASE=''
+          fi
+
           if [ -n "$BASE" ]; then
-            echo "Gating on findings introduced since $BASE"
+            echo "Gating on findings introduced since $BASE (merge base with $GITHUB_BASE_REF)"
             set -- --baseline-commit "$BASE" --error
           else
             # Push to main, weekly cron, manual: no meaningful baseline, so

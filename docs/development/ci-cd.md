@@ -222,6 +222,15 @@ taint engine cannot see through an `in_array` or `match` guard, so it flags
 each one. The individual verdicts are recorded in
 [SECURITY.md](../../SECURITY.md#false-positives-in-scans).
 
+The baseline is the **merge base** with the target branch, computed at run
+time — deliberately not `github.event.pull_request.base.sha`, which Semgrep's
+own docs suggest. That value is the base branch tip *when the PR was created*
+and never moves as `main` advances; since CI checks out the PR merge commit,
+diffing against it counts everything `main` has gained since the branch was cut
+as "introduced by this PR". PR #385 was blocked that way by a finding in a file
+it did not touch, which had landed on `main` two weeks after its branch point.
+A gate that fails on someone else's code teaches people the gate is noise.
+
 So the pre-existing set is reported, not enforced, and anything new fails the
 PR. On pushes to `main`, the weekly cron, and manual runs there is no
 meaningful baseline — `main` *is* the baseline — so those run ungated for
