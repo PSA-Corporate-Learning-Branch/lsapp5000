@@ -108,6 +108,40 @@ At ~7 min per run, the daily cadence is roughly **210 Actions minutes/month**
 claim on the budget. **If minutes get tight, cut elsewhere before cutting
 this.** `composer a11y` runs the same audit locally as a last resort.
 
+### Testing the failure-reporting path
+
+Both nightly workflows report a failure by opening a GitHub issue, and that
+step is gated on `if: failure()`. Which means it can only ever execute during a
+real incident — so if it breaks (a `github-script` major bump, a permissions
+change, a typo in the script), nothing surfaces the break until the moment it
+is needed. The symptom is the worst kind: scans that look perfectly healthy
+while silently reporting nothing.
+
+Both workflows therefore take a `simulate_failure` input on
+`workflow_dispatch`:
+
+```bash
+gh workflow run nuclei.yml -f simulate_failure=true
+gh workflow run axe.yml    -f simulate_failure=true
+```
+
+The reporting step then runs on a **green** run. It genuinely creates an issue
+— a read-only dry run would leave `issues.create`, the call that actually
+matters, unproven — under a distinct `test:` title, then closes it immediately,
+so a passing self-test leaves nothing behind. Look for
+`Failure-reporting path OK — opened and closed #N` in the step log.
+
+Simulate mode **skips the scan itself**: the job reduces to checkout plus the
+reporting step, so it finishes in well under a minute instead of ~20 (Nuclei)
+or ~7 (axe). The scan result is irrelevant to what is being tested, and the
+same logic that governs the tiers applies here — a self-test expensive enough
+to avoid is a self-test nobody runs. A useful side effect is that with no
+results files present, `summarize()` takes its "no results file — the scan did
+not complete" branch, which is exactly the message a real crash produces.
+
+Worth running after any bump to `actions/github-script`, any change to the
+workflow `permissions:` block, and any edit to the script bodies themselves.
+
 ### Why Nuclei is nightly
 
 Nuclei was a Tier 3 job on every PR into `main`, and it looked free: it
@@ -195,6 +229,15 @@ directions through `match` expressions — while binding every value. Semgrep's
 taint engine cannot see through an `in_array` or `match` guard, so it flags
 each one. The individual verdicts are recorded in
 [SECURITY.md](../../SECURITY.md#false-positives-in-scans).
+
+The baseline is the **merge base** with the target branch, computed at run
+time — deliberately not `github.event.pull_request.base.sha`, which Semgrep's
+own docs suggest. That value is the base branch tip *when the PR was created*
+and never moves as `main` advances; since CI checks out the PR merge commit,
+diffing against it counts everything `main` has gained since the branch was cut
+as "introduced by this PR". PR #385 was blocked that way by a finding in a file
+it did not touch, which had landed on `main` two weeks after its branch point.
+A gate that fails on someone else's code teaches people the gate is noise.
 
 So the pre-existing set is reported, not enforced, and anything new fails the
 PR. On pushes to `main`, the weekly cron, and manual runs there is no
