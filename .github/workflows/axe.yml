@@ -83,17 +83,24 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
+        # Skipped in simulate mode: the self-test exercises the reporting
+        # step below, and the audit result is irrelevant to it. Running the
+        # full audit would make the self-test cost ~7 min (and Playwright
+        # downloads), which is a self-test nobody runs.
+        if: ${{ !inputs.simulate_failure }}
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
           extensions: sqlite3, pdo_sqlite
 
       - name: Setup Node.js
+        if: ${{ !inputs.simulate_failure }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '20'
 
       - name: Cache Node modules
+        if: ${{ !inputs.simulate_failure }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
@@ -102,15 +109,19 @@ jobs:
             ${{ runner.os }}-node-
 
       - name: Install Node dependencies
+        if: ${{ !inputs.simulate_failure }}
         run: npm install
 
       - name: Install Playwright browsers
+        if: ${{ !inputs.simulate_failure }}
         run: npx playwright install --with-deps chromium
 
       - name: Initialize test database
+        if: ${{ !inputs.simulate_failure }}
         run: php scripts/seed-lighthouse-data.php
 
       - name: Start PHP server
+        if: ${{ !inputs.simulate_failure }}
         id: server
         run: |
           # Start PHP server with test database and CI router for auth
@@ -132,6 +143,7 @@ jobs:
           fi
 
       - name: Run axe-core accessibility audit
+        if: ${{ !inputs.simulate_failure }}
         run: npm run axe
         env:
           AXE_BASE_URL: http://localhost:8000
@@ -168,7 +180,7 @@ jobs:
 
       - name: Upload audit results
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
+        if: ${{ always() && !inputs.simulate_failure }}
         with:
           name: a11y-results
           path: |

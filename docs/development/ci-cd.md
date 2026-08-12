@@ -131,6 +131,14 @@ matters, unproven — under a distinct `test:` title, then closes it immediately
 so a passing self-test leaves nothing behind. Look for
 `Failure-reporting path OK — opened and closed #N` in the step log.
 
+Simulate mode **skips the scan itself**: the job reduces to checkout plus the
+reporting step, so it finishes in well under a minute instead of ~20 (Nuclei)
+or ~7 (axe). The scan result is irrelevant to what is being tested, and the
+same logic that governs the tiers applies here — a self-test expensive enough
+to avoid is a self-test nobody runs. A useful side effect is that with no
+results files present, `summarize()` takes its "no results file — the scan did
+not complete" branch, which is exactly the message a real crash produces.
+
 Worth running after any bump to `actions/github-script`, any change to the
 workflow `permissions:` block, and any edit to the script bodies themselves.
 

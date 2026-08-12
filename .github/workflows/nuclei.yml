@@ -62,15 +62,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
+        # Skipped in simulate mode: the self-test exercises the reporting
+        # step below, and the scan result is irrelevant to it. Running the
+        # full scan would make the self-test cost ~20 min, which is a
+        # self-test nobody runs.
+        if: ${{ !inputs.simulate_failure }}
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
           extensions: sqlite3, pdo_sqlite
 
       - name: Initialize test database
+        if: ${{ !inputs.simulate_failure }}
         run: php scripts/seed-lighthouse-data.php
 
       - name: Start PHP server
+        if: ${{ !inputs.simulate_failure }}
         id: server
         run: |
           DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
@@ -86,6 +93,7 @@ jobs:
           fi
 
       - name: Install Nuclei
+        if: ${{ !inputs.simulate_failure }}
         id: install
         env:
           # The release lookup was unauthenticated, which GitHub rate limits to
@@ -122,6 +130,7 @@ jobs:
           ./nuclei -update-templates 2>&1 | tail -3
 
       - name: Build target list
+        if: ${{ !inputs.simulate_failure }}
         run: |
           cat > /tmp/targets.txt <<'EOF'
           http://localhost:8000/
@@ -138,6 +147,7 @@ jobs:
           EOF
 
       - name: Run Nuclei scan
+        if: ${{ !inputs.simulate_failure }}
         run: |
           # `reports/` is gitignored and holds no tracked files, so it does not
           # exist after checkout. Without this mkdir nuclei aborts with
@@ -214,7 +224,7 @@ jobs:
 
       - name: Upload Nuclei results
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
+        if: ${{ always() && !inputs.simulate_failure }}
         with:
           name: nuclei-results
           path: reports/nuclei-*.txt
