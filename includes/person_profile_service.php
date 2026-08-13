@@ -10,7 +10,6 @@ require_once __DIR__ . '/auth.php';
 */
 
 $base = APP_BASE_PATH;
-$profileCounter = 0;
 
 /**
  * Create person popover contact card.
@@ -24,10 +23,11 @@ $profileCounter = 0;
  * @param string $email         *optional* person's email if available
  * @param string $idir          *optional* the person's idir if they exist in the people table so we can link to their profile
  * @param string $profileImage  *optional* person's profile image from people table
+*  @param string $additional    *optional* additional html to include in the person popover, such as badges
  *
  * @return string $html         creates the popover html for the contact card and ties to the profile's interestfor & popovertarget attributes
  */
-function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $profileImage = '')
+function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $profileImage = '', $additional = '')
 {
     global $base;
     $popName = htmlspecialchars($name);
@@ -50,8 +50,17 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
             <span class="mx-auto">$popImage</span>
             <div class="fw-semibold d-block text-truncate mx-auto">$popName</div>
             <div class="text-dark-emphasis text-truncate mx-auto">$popTitle</div>
-            <div class="list-group mt-2">
     HTML;
+
+    if ($additional) {
+        $html .= <<<HTML
+            <div class="d-flex flex-wrap justify-content-center pt-1">
+                $additional
+            </div>
+        HTML;
+    }
+
+    $html .= '<div class="list-group mt-2">';
 
     if ($popIdir) {
         $html .= <<<HTML
@@ -94,7 +103,7 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  *
  * @return string $html             creates the person profile html, with contact popover if fields included
  */
-function createPersonProfile($personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additional = '')
+function createPersonProfile($personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additionalProfile = '', $additionalPopover = '')
 {
     global $base;
     static $profileCounter = 0;
@@ -107,7 +116,7 @@ function createPersonProfile($personName, $personTitle = '', $personEmail = '', 
 
 
     $html = <<<HTML
-        <div class="list-group-item list-group-item-action d-inline-flex bg-tertiary-subtle rounded border px-2 py-2 my-1">
+        <div class="list-group-item list-group-item-action d-inline-flex bg-tertiary-subtle rounded border shadow-sm px-2 py-2 my-1">
     HTML;
 
     // Opening tag
@@ -155,15 +164,17 @@ function createPersonProfile($personName, $personTitle = '', $personEmail = '', 
     // Closing tag
     if ($email || $idir) {
         $html .= '</button>';
-        $html .= createPersonPopover($id, $name, $title, $email, $personIdir, $personProfileImage);
+        $html .= createPersonPopover($id, $name, $title, $email, $personIdir, $personProfileImage, $additionalPopover);
     } else {
         $html .= '</span>';
     }
 
-    if ($additional) {
+    if ($additionalProfile) {
         $html .= <<<HTML
-            <div class="d-flex ms-auto align-items-center">
-                $additional
+            <div class="d-flex flex-wrap align-items-center justify-content-center ms-auto">
+                <div class="d-none d-xl-inline">
+                    $additionalProfile
+                </div>
             </div>
         HTML;
     }

@@ -118,21 +118,37 @@ if (!empty($request['category'])) {
 
 // Load course team
 $courseTeamByRole = [];
+$courseTeamById = [];
+$hasSteward = false;
+$hasDeveloper = false;
 if (!empty($request['courseid'])) {
     $teamStmt = $db->prepare("
-        SELECT cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name, p.profile_image, p.title
+        SELECT cp.person_id, cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name, p.profile_image, p.title
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
         WHERE cp.course_id = ? AND cp.ended_at IS NULL
         ORDER BY cp.role, cp.date DESC
     ");
     $teamStmt->execute([$request['courseid']]);
-    foreach ($teamStmt->fetchAll() as $m) {
+    $courseTeam = $teamStmt->fetchAll();
+    foreach ($courseTeam as $m) {
         $courseTeamByRole[$m['role']][] = $m;
     }
+
+    foreach ($courseTeam as $person) {
+        if ($person['role'] == 'Course Steward') {
+            $hasSteward = true;
+        } elseif ($person['role'] == 'Developer') {
+            $hasDeveloper = true;
+        }
+        if (!$courseTeamById[$person['person_id']]) {
+            $person['role'] = [$person['role']];
+            $courseTeamById[$person['person_id']] = $person;
+        } else {
+            $courseTeamById[$person['person_id']]['role'][] = $person['role'];
+        }
+    }
 }
-$hasSteward = isset($courseTeamByRole['Course Steward']);
-$hasDeveloper = isset($courseTeamByRole['Developer']);
 
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
@@ -174,60 +190,48 @@ include __DIR__ . '/../includes/header.php';
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No Developer
                 </div>
             <?php endif; ?>
-            <?php if (!empty($courseTeamByRole)) : ?>
+            
+            <?php if (!empty($courseTeamById)) : ?>
                 <div class="list-group list-group-flush d-flex mt-2">
-                    <?php foreach ($courseTeamByRole as $role => $members) :
-                        $current = $members[0];
-                        $previous = array_slice($members, 1);
-                        $contactName = displayName($current);
-                        $contactTitle = $current['title'] ?? '';
-                        $contactEmail = $current['email'] ?? '';
-                        $contactIdir = $current['idir'] ?? '';
-                        $contactProfileImage = $current['profile_image'] ?? '';
-                        $contactRole = htmlspecialchars($role);
-                        $additional = <<<HTML
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis">$contactRole</span>
-                        HTML;
+                    <?php foreach ($courseTeamById as $person) :
+                        $contactName = displayName($person);
+                        $contactTitle = $person['title'] ?? '';
+                        $contactEmail = $person['email'] ?? '';
+                        $contactIdir = $person['idir'] ?? '';
+                        $contactProfileImage = $person['profile_image'] ?? '';
+                        $contactRoles = $person['role'];
+                        $additionalProfile = '';
+                        $additionalPopover = '';
+                        if (count($contactRoles) <= 2) {
+                            foreach ($contactRoles as $i => $role) {
+                                $additionalProfile .= <<<HTML
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto mt-$i">$role</span>
+                                    </div>
+                                HTML;
+                            }
+                        } else {
+                            $additionalProfile = <<<HTML
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Multiple</span>
+                            HTML;
+                        }
+                        foreach ($contactRoles as $role) {
+                            $additionalPopover .= <<<HTML
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis me-1 mb-1">$role</span>
+                            HTML;
+                        }
                         ?>
-
+                        
                         <?= createPersonProfile(
                             $contactName,
                             $contactTitle,
                             $contactEmail,
                             $contactIdir,
                             $contactProfileImage,
-                            $additional
+                            $additionalProfile,
+                            $additionalPopover
                         ); ?>
-                
-                        <?php if (!empty($previous)) : ?>
-                        <details class="list-group-item bg-light-subtle rounded border px-2 py-2 my-1 align-items-center mt-1">
-                            <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
-                            <div class="list-group list-group-flush d-flex mt-2">
-                            <?php foreach ($previous as $prev) :
-                                $prevName = displayName($prev);
-                                $prevTitle = $prev['title'] ?? '';
-                                $prevEmail = $prev['email'] ?? '';
-                                $prevIdir = $prev['idir'] ?? '';
-                                $prevProfileImage = $prev['profile_image'] ?? '';
-                                $prevRole = htmlspecialchars($role);
-                                $prevAdditional = <<<HTML
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">$prevRole</span>
-                                HTML;
-                                ?>
 
-                                <?= createPersonProfile(
-                                    $prevName,
-                                    $prevTitle,
-                                    $prevEmail,
-                                    $prevIdir,
-                                    $prevProfileImage,
-                                    $prevAdditional
-                                ); ?>
-
-                            <?php endforeach; ?>
-                            </div>
-                        </details>
-                        <?php endif; ?>
                     <?php endforeach; ?>
                 </div>
             <?php else : ?>
