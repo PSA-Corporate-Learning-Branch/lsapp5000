@@ -170,15 +170,30 @@ require_once __DIR__ . '/../includes/header.php';
                     </dl>
                 </div>
             </div>
-
+            
             <?php if ($survey['status'] === 'active' && $survey['form_secret_encrypted']) : ?>
-            <form method="post" action="<?= $base ?>/surveys/sync.php">
-                <?= csrfField() ?>
-                <input type="hidden" name="id" value="<?= $survey['id'] ?>">
-                <button type="submit" class="btn btn-outline-success w-100 mb-3">
-                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync Responses
-                </button>
-            </form>
+                <?php if (isSuperUser()) : ?>
+                    <form method="post" action="<?= $base ?>/surveys/sync.php">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="id" value="<?= $survey['id'] ?>">
+                        <input type="hidden" name="sync" value="full">
+                        <button type="submit" class="btn btn-outline-info w-100 mb-3">
+                            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Force Full Sync (Super)
+                        </button>
+                    </form>
+                    <div class="alert alert-info" role="alert">
+                        Sync everything, including form version. For use while while we add question types
+                        that exist in the response data, but are not fully supported.
+                    </div>
+                <?php endif; ?>
+
+                <form method="post" action="<?= $base ?>/surveys/sync.php">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="id" value="<?= $survey['id'] ?>">
+                    <button type="submit" class="btn btn-outline-success w-100 mb-3">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync Responses
+                    </button>
+                </form>
             <?php endif; ?>
 
             <a href="<?= $base ?>/surveys/report.php?id=<?= $survey['id'] ?>" class="btn btn-outline-primary w-100">
