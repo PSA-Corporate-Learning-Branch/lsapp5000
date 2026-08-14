@@ -76,6 +76,12 @@ foreach ($responses as $row) {
         $compiled[$key]['total']++;
         if ($q['inputType'] === 'text') {
             $compiled[$key]['values'][] = $value;
+        } elseif ($q['inputType'] === 'checkbox') {
+            foreach ($value as $responseKey => $responseValue) {
+                if ($responseValue == true) {
+                    $compiled[$key]['values'][$responseKey] = ($compiled[$key]['values'][$responseKey] ?? 0) + 1;
+                }
+            }
         } else {
             $compiled[$key]['values'][$value] = ($compiled[$key]['values'][$value] ?? 0) + 1;
         }

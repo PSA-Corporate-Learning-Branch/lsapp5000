@@ -29,6 +29,7 @@ if (!$id) {
     header("Location: $base/surveys/");
     exit;
 }
+$fullSync = $_POST['sync'] === 'full' ?? false;
 
 $survey = $sDb->prepare("SELECT * FROM surveys WHERE id = ?");
 $survey->execute([$id]);
@@ -82,7 +83,7 @@ try {
             }
         }
 
-        if ($publishedVersion && ($publishedVersion['version'] ?? 0) !== ($survey['published_version'] ?? 0)) {
+        if ($fullSync || ($publishedVersion && ($publishedVersion['version'] ?? 0) !== ($survey['published_version'] ?? 0))) {
             // Fetch version schema for questions
             $versionUrl = "https://submit.digital.gov.bc.ca/app/api/v1/forms/$formId/versions/" . $publishedVersion['id'];
             $versionData = chefsApiGet($versionUrl, $authHeader);
@@ -203,16 +204,20 @@ function chefsApiGet(string $url, string $authHeader): ?array
 function extractQuestions(array $components, array &$map): void
 {
     foreach ($components as $component) {
+        $inputType = $component['inputType'] ?? '';
         $type = $component['type'] ?? '';
         $key = $component['key'] ?? '';
 
-        if (in_array($type, ['radio', 'simpletextfield', 'textarea', 'textfield'])) {
+        if ($inputType && in_array($inputType, ['radio', 'text', 'checkbox'])) {
             $entry = [
                 'label' => $component['label'] ?? $key,
-                'inputType' => $type === 'radio' ? 'radio' : 'text',
-                'values' => [],
+                'inputType' => $inputType
             ];
-            if ($type === 'radio' && !empty($component['values'])) {
+            if ($inputType === 'radio' && !empty($component['values'])) {
+                foreach ($component['values'] as $v) {
+                    $entry['values'][$v['value']] = $v['label'];
+                }
+            } elseif ($inputType === 'checkbox' && !empty($component['values'])) {
                 foreach ($component['values'] as $v) {
                     $entry['values'][$v['value']] = $v['label'];
                 }
