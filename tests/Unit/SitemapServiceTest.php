@@ -123,6 +123,8 @@ class SitemapServiceTest extends TestCase
     {
         $r = sitemapClassify('ical/feed.php', "<?php // token-gated feed");
         $this->assertSame('public', $r['kind']);
+        $r = sitemapClassify('analytics/collect.php', "<?php header('Content-Type: image/gif'); echo base64_decode('x');");
+        $this->assertSame('public', $r['kind']);
     }
 
     public function testCapabilityGuardedControllerIsUser(): void

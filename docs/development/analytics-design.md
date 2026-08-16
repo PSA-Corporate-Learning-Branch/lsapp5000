@@ -1,6 +1,6 @@
 # Front-end Analytics — Design
 
-**Status:** Agreed 2026-08-15; **Phases 1–2 built** (log plane, attribution, Front-end Stats tab, sub-app; resolver, rollups + de-identification, settings) — Phases 3–4 pending.
+**Status:** Agreed 2026-08-15; **Phases 1–3 built** (log plane, attribution, Front-end Stats tab, sub-app; resolver, rollups + de-identification, settings; beacon collector + drop-in + snippet + Beacon page) — Phase 4 pending.
 **Tracking issue:** [#424](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/424).
 
 ## What we want
@@ -49,7 +49,7 @@ consent banners, replacing ELM completion reporting.
 ### The one trick worth calling out: the IIS log is the beacon's spool
 
 `analytics/collect.php` is a *write-nothing* endpoint. It sets
-`Cache-Control: no-store`, returns a 43-byte transparent GIF, and does nothing
+`Cache-Control: no-store`, returns a 42-byte transparent GIF, and does nothing
 else — no DB, no app includes. IIS then logs the request like any other:
 `cs-username` carries the IDIR (SSO host), `cs-uri-query` carries what the
 snippet sent (`u=` page URL, `r=` referrer, `t=` title, `s=` site key), and

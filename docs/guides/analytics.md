@@ -49,11 +49,41 @@ and turns each **countable** request into a hit:
 
 Because this happens server-side, nothing needs to be added to course content
 for it to be counted — anything served from Kepler is covered from the moment
-logging is on. Content hosted elsewhere (LearningHUB, GitHub Pages, other gov
-hosts) will be covered by a small drop-in script in a later phase; see the design
-doc.
+logging is on. Content hosted elsewhere is covered by the drop-in below.
 
 Dashboards lag the logs by a few minutes.
+
+## Content hosted elsewhere: the drop-in
+
+For a course's content on another host (LearningHUB/Moodle, GitHub Pages,
+another gov site), paste the snippet from the course's Front-end Stats tab
+(*Content hosted elsewhere? Drop-in tracking*) or from **Analytics → Beacon**
+before `</body>` on each page:
+
+```html
+<script async src="https://<lsapp host>/lsapp/analytics/a.js" data-site="<course id>"></script>
+<noscript><img src="https://<lsapp host>/lsapp/analytics/collect.php?s=<course id>" alt=""></noscript>
+```
+
+How it works: the ~15-line script requests `collect.php` as an image with the
+page URL, referrer and title in the query string. `collect.php` returns a 1×1
+GIF and **writes nothing** — the IIS access-log line for that request is the
+record, so beacon hits go through exactly the same filtering, attribution and
+privacy treatment as native ones. An image request (not `fetch`) is used
+deliberately: it needs no CORS, and Windows Integrated Auth silently
+authenticates it from intranet-zone hosts, which is what puts the IDIR on the
+log line for on-network visitors. Off-network the request fails silently and
+nothing is counted; an optional `data-fallback` attribute (see the Beacon page)
+retries anonymously against a collector on the public host, if one has been
+junctioned there.
+
+`data-site` is a **site key**. Every course automatically accepts its own
+course id (`auto:site_key` rule), so hits tagged with it count on that course's
+tab. Any other key (e.g. `hub-landing`) simply labels the traffic on the Beacon
+page — useful for non-course sites. Without JavaScript the `<noscript>` pixel
+still records a hit for the site key (the page URL comes from the referrer when
+the browser sends one). The host page's Content-Security-Policy must allow
+`script-src` and `img-src` for the LSApp host.
 
 ## How traffic becomes *course* traffic
 

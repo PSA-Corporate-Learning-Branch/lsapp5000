@@ -1044,6 +1044,12 @@ function analyticsDeriveCoursePathRules(PDO $mainDb, array $aliases, array $publ
     foreach ($courses as $c) {
         $cid = (string)$c['course_id'];
 
+        // Every course answers to its own id as a beacon site key, so a drop-in
+        // with data-site="<course_id>" attributes without any manual rule.
+        if (preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $cid)) {
+            $add($cid, ['*', $cid], 'auto:site_key');
+        }
+
         if (!empty($c['path_live'])) {
             $add($cid, analyticsUrlToHostPrefix((string)$c['path_live'], $aliases), 'auto:path_live');
         }
@@ -1285,6 +1291,74 @@ function analyticsCourseRules(PDO $aDb, string $courseId): array
     $st = $aDb->prepare("SELECT * FROM course_paths WHERE course_id = ? ORDER BY origin = 'manual' DESC, host, path_prefix");
     $st->execute([$courseId]);
     return $st->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// ---------------------------------------------------------------------------
+// Beacon (plane B) helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Absolute URLs of the drop-in script and collector (production origin from
+ * APP_PUBLIC_URL; the dev fallback origin is whatever appOrigin() says).
+ *
+ * @return array{script_url: string, collect_url: string}
+ */
+function analyticsBeaconUrls(): array
+{
+    $base = defined('APP_BASE_PATH') ? (string)APP_BASE_PATH : '';
+    return [
+        'script_url' => absoluteUrl($base . '/analytics/a.js'),
+        'collect_url' => absoluteUrl($base . '/analytics/collect.php'),
+    ];
+}
+
+/**
+ * The paste-in snippet for a site key (a course id, or any registered key).
+ *
+ * @return array{script: string, noscript: string, script_url: string, collect_url: string}
+ */
+function analyticsBeaconSnippet(string $siteKey, ?string $fallbackCollectUrl = null): array
+{
+    $u = analyticsBeaconUrls();
+    $attrs = ' data-site="' . htmlspecialchars($siteKey, ENT_QUOTES) . '"';
+    if ($fallbackCollectUrl !== null && $fallbackCollectUrl !== '') {
+        $attrs .= ' data-fallback="' . htmlspecialchars($fallbackCollectUrl, ENT_QUOTES) . '"';
+    }
+    return [
+        'script' => '<script async src="' . htmlspecialchars($u['script_url'], ENT_QUOTES) . '"' . $attrs . '></script>',
+        'noscript' => '<noscript><img src="' . htmlspecialchars($u['collect_url'], ENT_QUOTES) . '?s=' . rawurlencode($siteKey) . '" alt=""></noscript>',
+        'script_url' => $u['script_url'],
+        'collect_url' => $u['collect_url'],
+    ];
+}
+
+/**
+ * Site keys seen on beacon hits in a range, with traffic and attribution.
+ *
+ * @return list<array{site_key: ?string, course_id: ?string, hits: int, visitors: int, hosts: int, last_hit: string}>
+ */
+function analyticsBeaconSites(PDO $aDb, string $from, string $to, int $limit = 100): array
+{
+    $st = $aDb->prepare("SELECT site_key, MAX(course_id) AS course_id, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors,
+            COUNT(DISTINCT host) AS hosts, MAX(date_local) AS last_hit
+        FROM hits WHERE via = 'beacon' AND date_local BETWEEN ? AND ?
+        GROUP BY site_key ORDER BY hits DESC LIMIT " . (int)$limit);
+    $st->execute([$from, $to]);
+    return array_map(fn($r) => ['site_key' => $r['site_key'], 'course_id' => $r['course_id'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'hosts' => (int)$r['hosts'], 'last_hit' => (string)$r['last_hit']], $st->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/**
+ * Hosts seen on beacon hits in a range.
+ *
+ * @return list<array{host: string, hits: int, visitors: int, pages: int, last_hit: string}>
+ */
+function analyticsBeaconHosts(PDO $aDb, string $from, string $to, int $limit = 50): array
+{
+    $st = $aDb->prepare("SELECT host, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, COUNT(DISTINCT path) AS pages, MAX(date_local) AS last_hit
+        FROM hits WHERE via = 'beacon' AND date_local BETWEEN ? AND ?
+        GROUP BY host ORDER BY hits DESC LIMIT " . (int)$limit);
+    $st->execute([$from, $to]);
+    return array_map(fn($r) => ['host' => (string)$r['host'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'pages' => (int)$r['pages'], 'last_hit' => (string)$r['last_hit']], $st->fetchAll(PDO::FETCH_ASSOC));
 }
 
 // ---------------------------------------------------------------------------

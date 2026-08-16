@@ -19,8 +19,15 @@ $prefillHost = trim((string)($_GET['host'] ?? ''));
 $prefillPrefix = trim((string)($_GET['prefix'] ?? ''));
 
 $rules = analyticsAllRulesWithTraffic($aDb, $range['from'], $range['to']);
+$showKeys = ($_GET['show'] ?? '') === 'keys' || $courseFilter !== '';
+$hiddenKeyRules = 0;
 if ($courseFilter !== '') {
     $rules = array_values(array_filter($rules, fn($r) => $r['course_id'] === $courseFilter));
+}
+if (!$showKeys) {
+    // Every course has an auto beacon key rule; listing 500 of them buries the path rules.
+    $hiddenKeyRules = count(array_filter($rules, fn($r) => $r['origin'] === 'auto:site_key' && $r['hits'] === 0));
+    $rules = array_values(array_filter($rules, fn($r) => !($r['origin'] === 'auto:site_key' && $r['hits'] === 0)));
 }
 $courseNames = analyticsCourseNames($db, array_merge(array_column($rules, 'course_id'), [$courseFilter]));
 $hostOptions = array_values(array_unique(array_filter(array_map(fn($s) => $s['host'], $state['sources']))));
@@ -104,6 +111,9 @@ require_once __DIR__ . '/../includes/header.php';
                         for <strong><?= htmlspecialchars($courseNames[$courseFilter] ?? $courseFilter) ?></strong>
                         · <a href="attribution.php?<?= htmlspecialchars(analyticsQs($state)) ?>" class="small">show all</a>
                         <?php endif; ?>
+                        <?php if ($hiddenKeyRules > 0) : ?>
+                        <span class="text-body-secondary small">(<?= $hiddenKeyRules ?> unused beacon keys hidden · <a href="attribution.php?<?= htmlspecialchars(analyticsQs($state, ['show' => 'keys'])) ?>">show</a>)</span>
+                        <?php endif; ?>
                     </span>
                     <?php if ($overlapCount > 0) : ?>
                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= $overlapCount ?> nested inside another course's prefix</span>
@@ -127,7 +137,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php foreach ($rules as $r) : ?>
                             <tr>
                                 <td class="text-break">
-                                    <code><?= htmlspecialchars(($r['host'] === '*' ? 'site key ' : $r['host']) . $r['path_prefix']) ?></code>
+                                    <code><?= $r['host'] === '*' ? 'beacon data-site="' . htmlspecialchars($r['path_prefix']) . '"' : htmlspecialchars($r['host'] . $r['path_prefix']) ?></code>
                                     <?php if ($r['overlaps'] !== []) : ?>
                                     <div class="small text-warning-emphasis">inside <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['overlaps']))) ?> — longest prefix wins</div>
                                     <?php endif; ?>

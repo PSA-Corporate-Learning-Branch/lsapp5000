@@ -442,6 +442,10 @@ class AnalyticsServiceTest extends TestCase
             "C7|$g|/learning/elm/courses/elmonly/|auto:links",
             "C7|$g|/learning/elm/courses/elmonly/mobile/|auto:links",
         ];
+        // Plus: every course answers to its own id as a beacon site key.
+        foreach (['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'] as $cid) {
+            $expected[] = "$cid|*|$cid|auto:site_key";
+        }
         sort($expected);
         $this->assertSame($expected, $got);
     }
@@ -456,10 +460,11 @@ class AnalyticsServiceTest extends TestCase
         $a->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES ('C8', 'gww.bcpublicservice.gov.bc.ca', '/learning/stale/', 'auto:links')");
 
         $res = analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca']);
-        $this->assertSame(1, $res['auto_rules']);
-        $rows = $a->query("SELECT course_id, path_prefix, origin FROM course_paths ORDER BY course_id")->fetchAll();
+        $this->assertSame(2, $res['auto_rules'], 'the path rule and the site-key rule');
+        $rows = $a->query("SELECT course_id, path_prefix, origin FROM course_paths ORDER BY course_id, origin")->fetchAll();
         $this->assertSame([
             ['course_id' => 'C1', 'path_prefix' => '/learning/hiring/courses/cert/', 'origin' => 'auto:path_live'],
+            ['course_id' => 'C1', 'path_prefix' => 'C1', 'origin' => 'auto:site_key'],
             ['course_id' => 'C9', 'path_prefix' => '/learning/manual/', 'origin' => 'manual'],
         ], $rows);
     }
@@ -593,6 +598,40 @@ class AnalyticsServiceTest extends TestCase
         analyticsIngestRunOnce($a, null, $cfg);
         $paths = $a->query("SELECT path FROM hits ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(['/coaching-essentials/home.html', '/coaching-essentials/module2.html', '/coaching-essentials/module3.html'], $paths);
+    }
+
+    public function testBeaconHitAttributesThroughTheAutoSiteKeyRuleAndCollectorEmitsAGif(): void
+    {
+        $dir = $this->tempDir();
+        $this->writeLog($dir, 'u_ex260815.log', [self::LINE_BEACON]);
+        $a = $this->memDb();
+        $m = $this->mainDb();
+        $m->exec("INSERT INTO courses (course_id, course_name, status) VALUES ('ITEM-77', 'External course', 'Active')");
+        $cfg = ['sources' => ['intranet' => array_replace(self::SOURCE_INTRANET, ['log_dir' => $dir])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
+        analyticsIngestRunOnce($a, $m, $cfg);
+        $hit = $a->query("SELECT via, host, path, site_key, course_id FROM hits")->fetch();
+        $this->assertSame(['via' => 'beacon', 'host' => 'learning.gov.bc.ca', 'path' => '/psc/course/', 'site_key' => 'ITEM-77', 'course_id' => 'ITEM-77'], $hit);
+        $sites = analyticsBeaconSites($a, '2026-08-01', '2026-08-31');
+        $this->assertSame('ITEM-77', $sites[0]['site_key']);
+        $this->assertSame(1, $sites[0]['hits']);
+        $hosts = analyticsBeaconHosts($a, '2026-08-01', '2026-08-31');
+        $this->assertSame('learning.gov.bc.ca', $hosts[0]['host']);
+
+        // The collector itself: a 42-byte GIF and nothing else, no app code loaded.
+        ob_start();
+        include __DIR__ . '/../../analytics/collect.php';
+        $gif = ob_get_clean();
+        $this->assertSame(42, strlen($gif));
+        $this->assertSame('GIF89a', substr($gif, 0, 6));
+        $src = file_get_contents(__DIR__ . '/../../analytics/collect.php');
+        $this->assertStringNotContainsString('require', $src, 'collect.php loads no application code');
+        $this->assertStringNotContainsString('PDO', $src);
+
+        // Snippet generator.
+        $snippet = analyticsBeaconSnippet('ITEM-77');
+        $this->assertStringContainsString('data-site="ITEM-77"', $snippet['script']);
+        $this->assertStringContainsString('/analytics/a.js"', $snippet['script']);
+        $this->assertStringContainsString('collect.php?s=ITEM-77', $snippet['noscript']);
     }
 
     public function testIngestUpsertsVisitorsWithPendingIdirOnlyForAuthenticatedSources(): void

@@ -35,6 +35,9 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
     $anyEnabled = (bool)array_filter($status, fn($s) => $s['enabled']);
     $hostOptions = array_values(array_unique(array_filter(array_map(fn($s) => $s['host'], $sources))));
     $hasMinistries = (bool)array_filter($ministries, fn($m) => $m['ministry'] !== null);
+    $pathRules = array_values(array_filter($rules, fn($r) => $r['host'] !== '*'));
+    $keyRules = array_values(array_filter($rules, fn($r) => $r['host'] === '*'));
+    $snippet = analyticsBeaconSnippet($courseId);
     $tabUrl = 'course.php?id=' . urlencode($courseId) . '&tab=stats';
     $rangeQs = '&range=' . urlencode($range['preset']) . ($range['preset'] === 'custom' ? '&from=' . urlencode($range['from']) . '&to=' . urlencode($range['to']) : '');
     ?>
@@ -68,7 +71,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
     </div>
     <?php endif; ?>
 
-    <?php if ($rules === []) : ?>
+    <?php if ($pathRules === []) : ?>
     <div class="alert alert-warning">
         <strong>No content is attributed to this course yet.</strong>
         Traffic is tied to a course by URL path prefix. Rules are derived automatically from the course's
@@ -225,7 +228,11 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
             <ul class="list-unstyled mb-3">
                 <?php foreach ($rules as $rule) : ?>
                 <li class="d-flex align-items-center gap-2 py-1 border-bottom">
+                    <?php if ($rule['host'] === '*') : ?>
+                    <code class="text-break">beacon data-site="<?= htmlspecialchars($rule['path_prefix']) ?>"</code>
+                    <?php else : ?>
                     <code class="text-break">https://<?= htmlspecialchars($rule['host'] . $rule['path_prefix']) ?></code>
+                    <?php endif; ?>
                     <span class="badge <?= $rule['origin'] === 'manual' ? 'bg-primary-subtle text-primary-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' ?>"><?= htmlspecialchars($rule['origin']) ?></span>
                     <?php if ($canEditRules && $rule['origin'] === 'manual') : ?>
                     <form method="post" action="<?= $base ?>/analytics/course-paths.php" class="ms-auto">
@@ -264,6 +271,24 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                 </div>
             </form>
             <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Content hosted elsewhere? Drop-in tracking</span>
+            <a href="<?= $base ?>/analytics/beacon.php" class="small">Beacon traffic</a>
+        </div>
+        <div class="card-body">
+            <p class="small text-body-secondary mb-2">
+                Pages served from Kepler are counted automatically from the access logs. For this course's content on another host
+                (LearningHUB, GitHub Pages, another gov site), paste this before <code>&lt;/body&gt;</code> — hits arrive tagged with this
+                course's id and count here<?= $keyRules === [] ? ' once the next ingest registers the key' : '' ?>. On-network visitors are
+                identified the same way as intranet traffic; off-network the request fails silently and nothing is counted.
+            </p>
+            <pre class="bg-body-tertiary border rounded p-2 small mb-2" style="white-space: pre-wrap; word-break: break-all;"><code><?= htmlspecialchars($snippet['script']) ?>
+<?= htmlspecialchars($snippet['noscript']) ?></code></pre>
+            <p class="small text-body-secondary mb-0">The host page's Content-Security-Policy must allow <code>script-src</code> and <code>img-src</code> for <code><?= htmlspecialchars(parse_url($snippet['script_url'], PHP_URL_HOST) ?: 'this host') ?></code>.</p>
         </div>
     </div>
     <?php

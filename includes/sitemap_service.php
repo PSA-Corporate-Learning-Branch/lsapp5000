@@ -169,6 +169,12 @@ function sitemapClassify(string $relPath, string $source): array
         return ['kind' => 'public', 'notes' => ['bearer-token gated (public)']];
     }
 
+    // 6b. Analytics beacon collector: a write-nothing 1×1 GIF whose IIS log
+    //     line is the record; public by design (may be served from NonSSO too).
+    if ($relPath === 'analytics/collect.php') {
+        return ['kind' => 'public', 'notes' => ['analytics beacon pixel — write-nothing (public by design)']];
+    }
+
     // 7. Controllers/APIs guarded by a capability function rather than
     //    requireAuth() — e.g. feedback/api.php gates on canViewPageFeedback().
     //    The minimum to reach the endpoint is an authenticated user.

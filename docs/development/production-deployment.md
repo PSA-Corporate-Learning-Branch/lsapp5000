@@ -491,7 +491,14 @@ site's W3C access logs; nothing is added to served content. One-time setup:
    encrypted in `app_settings`). Files older than the 400-day retention window
    are skipped without being read — `E:\LogFiles\W3SVC2` also holds ~14 GB of
    daily logs from April–May 2021 that are deliberately ignored.
-5. **Prune the raw IIS logs.** IIS never deletes its own logs and the intranet
+5. **(Optional) Public fallback collector.** `analytics/collect.php` and
+   `analytics/a.js` load no application code, so they can be served from the
+   NonSSO host too (junction the `analytics/` folder like `ical/`, see §9) — the
+   snippet's `data-fallback` then records off-network learners' views
+   anonymously. Add the NonSSO site's log folder as an unauthenticated source
+   (already the case for `public` above) and the ingester decodes those beacon
+   lines the same way.
+6. **Prune the raw IIS logs.** IIS never deletes its own logs and the intranet
    site is busy. Once ingestion is running, 30–60 days of raw logs is plenty
    (the analytics database keeps 400 days of hits and rollups indefinitely). A
    daily Task Scheduler entry, e.g.

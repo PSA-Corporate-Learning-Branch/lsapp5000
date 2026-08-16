@@ -111,6 +111,7 @@ function analyticsRenderSidebar(string $base, string $active, array $state, arra
         'ministries' => ['Ministries', 'ministries.php', 'bi-building'],
         'unattributed' => ['Unattributed', 'unattributed.php', 'bi-question-circle'],
         'attribution' => ['Attribution rules', 'attribution.php', 'bi-diagram-3'],
+        'beacon' => ['Beacon (drop-in)', 'beacon.php', 'bi-broadcast'],
     ];
     $qs = analyticsQs($state);
     ?>
