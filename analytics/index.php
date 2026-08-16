@@ -13,15 +13,19 @@ $range = $state['range'];
 $status = analyticsSourceStatus($aDb, $state['sources']);
 $anyEnabled = (bool)array_filter($status, fn($s) => $s['enabled']);
 
-$totals = analyticsOverviewTotals($aDb, $range['from'], $range['to']);
-$daily = analyticsOverviewDaily($aDb, $range['from'], $range['to'], $state['source'] !== '' ? $state['source'] : null);
-$series = analyticsBucketSeries($daily);
-$topCourses = analyticsTopCourses($aDb, $range['from'], $range['to'], 15);
+$idf = $state['identifiable_from'];
+$totals = analyticsOverviewTotals($aDb, $range['from'], $range['to'], $idf);
+$daily = analyticsOverviewDaily($aDb, $range['from'], $range['to'], $state['source'] !== '' ? $state['source'] : null, $idf);
+$series = analyticsBucketSeries($daily, $state['source'] !== ''
+    ? analyticsMonthUniques($aDb, 'source', $state['source'], $range['from'], $range['to'])
+    : analyticsMonthUniques($aDb, 'site', '', $range['from'], $range['to']));
+$topCourses = analyticsTopCourses($aDb, $range['from'], $range['to'], 15, $idf);
 $courseNames = analyticsCourseNames($db, array_column($topCourses, 'course_id'));
-$topPages = analyticsTopPages($aDb, $range['from'], $range['to'], ['source' => $state['source']], 'hits', 'desc', 10, 0);
+$topPages = analyticsTopPages($aDb, $range['from'], $range['to'], ['source' => $state['source']], 'hits', 'desc', 10, 0, $idf);
 $pageCourseNames = analyticsCourseNames($db, array_column($topPages['rows'], 'course_id'));
+$clients = analyticsClientBreakdown($aDb, $range['from'], $range['to'], $state['source'] !== '' ? $state['source'] : null);
 
-$shown = $state['source'] !== '' ? ($totals['by_source'][$state['source']] ?? ['hits' => 0, 'page_hits' => 0, 'download_hits' => 0, 'visitors' => 0, 'unattributed' => 0, 'courses' => 0]) : $totals['total'];
+$shown = $state['source'] !== '' ? ($totals['by_source'][$state['source']] ?? ['hits' => 0, 'page_hits' => 0, 'download_hits' => 0, 'visitors' => 0, 'visitors_approx' => false, 'unattributed' => 0, 'courses' => 0]) : $totals['total'];
 
 $page_title = 'Analytics';
 require_once __DIR__ . '/../includes/header.php';
@@ -61,7 +65,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div></div></div>
                         <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body py-2">
                             <div class="text-body-secondary small">Unique visitors</div>
-                            <div class="fs-4 fw-semibold"><?= number_format($shown['visitors']) ?></div>
+                            <div class="fs-4 fw-semibold"><?= analyticsApproxMark((bool)$shown['visitors_approx'], $state['approx_note']) ?><?= number_format((int)$shown['visitors']) ?></div>
                         </div></div></div>
                         <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body py-2">
                             <div class="text-body-secondary small">Courses with traffic</div>
@@ -93,7 +97,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <tr>
                                         <td><a href="<?= $base ?>/course.php?id=<?= urlencode($c['course_id']) ?>&tab=stats&<?= htmlspecialchars(analyticsQs($state, ['source' => null])) ?>"><?= htmlspecialchars($courseNames[$c['course_id']] ?? $c['course_id']) ?></a></td>
                                         <td class="text-end"><?= number_format($c['hits']) ?></td>
-                                        <td class="text-end"><?= number_format($c['visitors']) ?></td>
+                                        <td class="text-end"><?= $c['visitors_approx'] ? '≈' : '' ?><?= number_format($c['visitors']) ?></td>
                                         <td class="text-end"><?= number_format($c['pages']) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -126,7 +130,7 @@ require_once __DIR__ . '/../includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end"><?= number_format((int)$p['hits']) ?></td>
-                                        <td class="text-end"><?= number_format((int)$p['visitors']) ?></td>
+                                        <td class="text-end"><?= !empty($p['visitors_approx']) ? '≈' : '' ?><?= number_format((int)$p['visitors']) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                                 </tbody>
@@ -135,6 +139,31 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
+            </div>
+
+            <div class="row g-3 mt-0">
+                <?php foreach (['browser' => 'Browsers', 'os' => 'Operating systems', 'device' => 'Devices'] as $k => $title) : ?>
+                <div class="col-md-4">
+                    <div class="card h-100">
+                        <div class="card-header"><?= $title ?></div>
+                        <?php if ($clients[$k] === []) : ?>
+                        <div class="card-body text-body-secondary small">No data.</div>
+                        <?php else :
+                            $tot = array_sum(array_column($clients[$k], 'hits')); ?>
+                        <table class="table table-sm mb-0">
+                            <tbody>
+                            <?php foreach ($clients[$k] as $row) : ?>
+                                <tr>
+                                    <td><?= htmlspecialchars(ucfirst($row['label'])) ?></td>
+                                    <td class="text-end text-nowrap"><?= number_format($row['hits']) ?> <span class="text-body-secondary small">(<?= $tot > 0 ? round(100 * $row['hits'] / $tot) : 0 ?>%)</span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endforeach; ?>
             </div>
 
             <?php if (count($totals['by_source']) > 1 && $state['source'] === '') : ?>
@@ -150,7 +179,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="text-end"><?= number_format($t['hits']) ?></td>
                                 <td class="text-end"><?= number_format($t['page_hits']) ?></td>
                                 <td class="text-end"><?= number_format($t['download_hits']) ?></td>
-                                <td class="text-end"><?= number_format($t['visitors']) ?></td>
+                                <td class="text-end"><?= !empty($t['visitors_approx']) ? '≈' : '' ?><?= number_format((int)$t['visitors']) ?></td>
                                 <td class="text-end"><?= $t['hits'] > 0 ? round(100 * $t['unattributed'] / $t['hits']) . '%' : '—' ?></td>
                             </tr>
                         <?php endforeach; ?>

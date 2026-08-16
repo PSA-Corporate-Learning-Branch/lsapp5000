@@ -25,7 +25,7 @@ $dir = ($_GET['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
 $perPage = 50;
 $pageNo = max(1, validateInt($_GET['page'] ?? '1', 1, 100000) ?? 1);
 
-$result = analyticsTopPages($aDb, $range['from'], $range['to'], $filters, $sort, $dir, $perPage, ($pageNo - 1) * $perPage);
+$result = analyticsTopPages($aDb, $range['from'], $range['to'], $filters, $sort, $dir, $perPage, ($pageNo - 1) * $perPage, $state['identifiable_from']);
 $rows = $result['rows'];
 $total = $result['total'];
 $pageCount = max(1, (int)ceil($total / $perPage));
@@ -117,7 +117,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <th scope="col"><?= $sortLink('path', 'Page') ?></th>
                                 <th scope="col">Course</th>
                                 <th scope="col" class="text-end"><?= $sortLink('hits', 'Hits') ?></th>
-                                <th scope="col" class="text-end"><?= $sortLink('visitors', 'Visitors') ?></th>
+                                <th scope="col" class="text-end"><?= $sortLink('visitors', 'Visitors') ?><?php if ($range['from'] < $state['identifiable_from']) : ?> <?= analyticsApproxMark(true, $state['approx_note']) ?><?php endif; ?></th>
                                 <th scope="col" class="text-end"><?= $sortLink('last_hit', 'Last hit') ?></th>
                             </tr>
                         </thead>
@@ -137,7 +137,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end"><?= number_format((int)$r['hits']) ?></td>
-                                <td class="text-end"><?= number_format((int)$r['visitors']) ?></td>
+                                <td class="text-end"><?= !empty($r['visitors_approx']) ? '≈' : '' ?><?= number_format((int)$r['visitors']) ?></td>
                                 <td class="text-end text-nowrap"><?= htmlspecialchars(date('j M Y', strtotime((string)$r['last_hit']))) ?></td>
                             </tr>
                         <?php endforeach; ?>

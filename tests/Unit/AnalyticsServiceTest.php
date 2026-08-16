@@ -610,6 +610,11 @@ class AnalyticsServiceTest extends TestCase
         $this->assertSame(analyticsVisitorKey('pep', 'idir\\ahaggett'), $visitors[0]['visitor_key']);
         $this->assertSame('jdoe', $visitors[1]['idir_pending']);
         $this->assertSame('2026-08-16 03:10:00', $visitors[0]['first_seen']);
+        // The resolver's TTL counts from when we started holding the IDIR (ingest time),
+        // not from the hit's own timestamp — a backfill must not expire IDIRs unseen.
+        $since = $a->query("SELECT idir_pending_since FROM visitors WHERE idir_pending = 'ahaggett'")->fetchColumn();
+        $this->assertNotSame('2026-08-16 03:10:00', $since);
+        $this->assertGreaterThanOrEqual(gmdate('Y-m-d H:i:s', time() - 60), $since);
 
         // The hits table never carries the plaintext.
         $cols = array_column($a->query("PRAGMA table_info(hits)")->fetchAll(), 'name');

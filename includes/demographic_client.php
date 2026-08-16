@@ -19,12 +19,26 @@ require_once __DIR__ . '/app_settings.php';
  */
 function queryDemographicAPI(string $idir): ?array
 {
+    return queryDemographicAPIDetailed($idir)['record'];
+}
+
+/**
+ * Query the demographic API for an employee by IDIR, distinguishing outcomes.
+ *
+ * Callers that need to know *why* there is no record (the analytics visitor
+ * resolver, which retries on transport errors but drops the IDIR on a genuine
+ * miss) use this; queryDemographicAPI() is the record-or-null convenience.
+ *
+ * @return array{status: 'ok'|'not_found'|'error'|'unconfigured', record: array<string, mixed>|null, error: string|null}
+ */
+function queryDemographicAPIDetailed(string $idir): array
+{
     $apiUrl = getAppSetting('demographic_api_url');
     $apiToken = getAppSetting('demographic_api_token_encrypted');
 
     if (!$apiUrl || !$apiToken) {
         app_log('warning', 'Demographic API not configured (missing URL or token)');
-        return null;
+        return ['status' => 'unconfigured', 'record' => null, 'error' => 'Demographic API not configured'];
     }
 
     // Build the full URL with the IDIR filter
@@ -48,21 +62,22 @@ function queryDemographicAPI(string $idir): ?array
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     if (curl_errno($ch)) {
-        app_log('error', 'Demographic API request failed', ['error' => curl_error($ch)]);
+        $err = curl_error($ch);
+        app_log('error', 'Demographic API request failed', ['error' => $err]);
         curl_close($ch);
-        return null;
+        return ['status' => 'error', 'record' => null, 'error' => 'Request failed: ' . $err];
     }
     curl_close($ch);
 
     if ($httpCode !== 200) {
         app_log('error', 'Demographic API request failed', ['status' => $httpCode, 'response' => $response]);
-        return null;
+        return ['status' => 'error', 'record' => null, 'error' => 'HTTP ' . $httpCode];
     }
 
-    $data = json_decode($response, true);
+    $data = json_decode((string)$response, true);
     if (!is_array($data)) {
         app_log('error', 'Demographic API returned invalid JSON');
-        return null;
+        return ['status' => 'error', 'record' => null, 'error' => 'Invalid JSON'];
     }
 
     // The API returns an array of records; if wrapped in a 'value' key, unwrap
@@ -70,8 +85,12 @@ function queryDemographicAPI(string $idir): ?array
         $data = $data['value'];
     }
 
-    // Return the first matching record
-    return $data[0] ?? null;
+    // The first matching record, or a genuine miss
+    $record = $data[0] ?? null;
+    if (!is_array($record)) {
+        return ['status' => 'not_found', 'record' => null, 'error' => null];
+    }
+    return ['status' => 'ok', 'record' => $record, 'error' => null];
 }
 
 /**

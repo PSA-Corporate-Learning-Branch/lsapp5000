@@ -77,9 +77,12 @@ try {
     exit(1);
 }
 
+$settings = analyticsLoadSettings();
 $config = [
     'sources' => $sources,
     'pepper' => $pepper,
+    'options' => analyticsIngestOptionsFromSettings($settings),
+    'retention_days' => $settings['retention_days'],
     'max_seconds' => isset($options['max-seconds']) ? (float)$options['max-seconds'] : 45,
     'batch_size' => isset($options['batch']) ? (int)$options['batch'] : 500,
     'sync_rules' => !isset($options['no-sync-rules']),

@@ -19,12 +19,16 @@ require_once __DIR__ . '/analytics_chart.php';
 function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, array $query, bool $canEditRules): void
 {
     $range = analyticsRange((string)($query['range'] ?? '30d'), $query['from'] ?? null, $query['to'] ?? null);
-    $summary = analyticsCourseSummary($aDb, $courseId, $range['from'], $range['to']);
-    $daily = analyticsCourseDaily($aDb, $courseId, $range['from'], $range['to']);
-    $series = analyticsBucketSeries($daily);
-    $topPages = analyticsCourseTopPages($aDb, $courseId, $range['from'], $range['to'], 25);
+    $settings = analyticsLoadSettings();
+    $identifiableFrom = analyticsIdentifiableFrom(null, $settings['horizon_days']);
+    $summary = analyticsCourseSummary($aDb, $courseId, $range['from'], $range['to'], $identifiableFrom);
+    $daily = analyticsCourseDaily($aDb, $courseId, $range['from'], $range['to'], $identifiableFrom);
+    $series = analyticsBucketSeries($daily, analyticsMonthUniques($aDb, 'course', $courseId, $range['from'], $range['to']));
+    $topPages = analyticsCourseTopPages($aDb, $courseId, $range['from'], $range['to'], 25, $identifiableFrom);
     $referrers = analyticsCourseReferrers($aDb, $courseId, $range['from'], $range['to'], 10);
-    $ministries = analyticsCourseMinistries($aDb, $courseId, $range['from'], $range['to'], 20);
+    $ministries = analyticsCourseMinistries($aDb, $courseId, $range['from'], $range['to'], 20, $identifiableFrom);
+    $approxNote = 'Unique visitors before ' . date('j M Y', strtotime($identifiableFrom)) . ' are counted per period from frozen rollups (visitor keys are removed after '
+        . $settings['horizon_days'] . ' days), so people who return across periods count more than once — read ≈ figures as an upper bound.';
     $rules = analyticsCourseRules($aDb, $courseId);
     $sources = analyticsLogSources();
     $status = analyticsSourceStatus($aDb, $sources);
@@ -90,8 +94,10 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
         <div class="col-6 col-md-3">
             <div class="card h-100"><div class="card-body py-2">
                 <div class="text-body-secondary small">Unique visitors</div>
-                <div class="fs-4 fw-semibold"><?= number_format($summary['visitors']) ?></div>
-                <?php if ($summary['anonymous_hits'] > 0) : ?>
+                <div class="fs-4 fw-semibold"><?php if ($summary['visitors_approx']) : ?><abbr title="<?= htmlspecialchars($approxNote) ?>" class="text-decoration-none">≈</abbr><?php endif; ?><?= number_format($summary['visitors']) ?></div>
+                <?php if ($summary['visitors_approx']) : ?>
+                <div class="text-body-secondary small">approximate beyond <?= htmlspecialchars(date('j M', strtotime($identifiableFrom))) ?></div>
+                <?php elseif ($summary['anonymous_hits'] > 0) : ?>
                 <div class="text-body-secondary small">+ <?= number_format($summary['anonymous_hits']) ?> anonymous hit<?= $summary['anonymous_hits'] === 1 ? '' : 's' ?></div>
                 <?php endif; ?>
             </div></div>
@@ -145,7 +151,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                                     <?php if (count($hostOptions) > 1) : ?><div class="text-body-secondary small"><?= htmlspecialchars($p['host']) ?></div><?php endif; ?>
                                 </td>
                                 <td class="text-end" data-sort-value="<?= $p['hits'] ?>"><?= number_format($p['hits']) ?></td>
-                                <td class="text-end" data-sort-value="<?= $p['visitors'] ?>"><?= number_format($p['visitors']) ?></td>
+                                <td class="text-end" data-sort-value="<?= $p['visitors'] ?>"><?= !empty($p['visitors_approx']) ? '≈' : '' ?><?= number_format($p['visitors']) ?></td>
                                 <td class="text-end text-nowrap" data-sort-value="<?= htmlspecialchars($p['last_hit']) ?>"><?= htmlspecialchars(date('j M', strtotime($p['last_hit']))) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -175,13 +181,16 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                         <?php foreach ($ministries as $m) : ?>
                             <tr>
                                 <td><?= $m['ministry'] !== null ? htmlspecialchars($m['ministry']) : '<span class="text-body-secondary">Unknown / not yet matched</span>' ?></td>
-                                <td class="text-end"><?= number_format($m['visitors']) ?></td>
+                                <td class="text-end"><?= !empty($m['visitors_approx']) ? '≈' : '' ?><?= number_format($m['visitors']) ?></td>
                                 <td class="text-end"><?= number_format($m['hits']) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <?php if (!empty($ministries[0]['visitors_approx'])) : ?>
+                <div class="card-footer small text-body-secondary">≈ visitors per ministry for this course are counted within the last <?= (int)$settings['horizon_days'] ?> days only.</div>
+                <?php endif; ?>
                 <?php endif; ?>
             </div>
             <div class="card">

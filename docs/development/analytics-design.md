@@ -1,6 +1,6 @@
 # Front-end Analytics — Design
 
-**Status:** Agreed 2026-08-15; **Phase 1 built** (log plane, attribution, Front-end Stats tab, sub-app) — Phases 2–4 pending.
+**Status:** Agreed 2026-08-15; **Phases 1–2 built** (log plane, attribution, Front-end Stats tab, sub-app; resolver, rollups + de-identification, settings) — Phases 3–4 pending.
 **Tracking issue:** [#424](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/424).
 
 ## What we want
@@ -153,12 +153,20 @@ input, never a stored dimension.**
    regardless and the visitor reports as *Unknown ministry*. Non-IDIR accounts
    (service accounts, other domains) are never sent to the API — they get a key
    and stay unresolved (and are usually on the ignore list anyway).
-4. **De-identification horizon** (nightly maintenance, Phase 2, default 35 days):
-   hits older than the horizon get `visitor_key = NULL`. Dimensions are already
-   on the row, and daily/weekly/monthly unique-visitor rollups are computed before
-   the horizon, so nothing analytically useful is lost — but a hit older than ~5
-   weeks can no longer be linked to any other hit or to any identity, even by
-   someone holding the pepper.
+4. **De-identification horizon** (nightly maintenance, default 35 days,
+   Settings → Analytics): hits older than the horizon get `visitor_key = NULL`.
+   Dimensions are already on the row, and day/month unique-visitor rollups
+   (`rollups`, per site/source/course/page/ministry) are frozen before the keys
+   go — a month is rolled up once its hits are complete and **never recomputed
+   after any of its hits could have been de-identified**, and de-identification
+   only touches months whose rollup exists — so nothing analytically useful is
+   lost; but a hit older than ~5 weeks can no longer be linked to any other hit
+   or to any identity, even by someone holding the pepper. Read side: exact
+   inside the horizon; beyond it, full months use their rollup, the month the
+   horizon falls in contributes `month uniques − exact tail uniques` (its
+   head-only visitors, exact), partial months use capped day rollups; the
+   result is flagged ≈ because visitors returning across months count once per
+   month.
 5. **Retention**: raw `hits` pruned after 400 days (setting); rollups kept.
 6. **Pepper rotation** (super, settings page): regenerates the pepper. Existing
    visitor keys become orphaned from any future identity — the "anonymize

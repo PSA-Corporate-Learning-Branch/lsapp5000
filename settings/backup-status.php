@@ -106,6 +106,9 @@ include __DIR__ . '/../includes/header.php';
                 <li class="nav-item">
                     <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
                 </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/analytics.php">Analytics</a>
+                    </li>
                 <li class="nav-item">
                     <a class="nav-link active" href="<?= $base ?>/settings/backup-status.php">Backup Status</a>
                 </li>

@@ -202,6 +202,25 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 24,
         ],
+        'analytics_resolve_visitors' => [
+            'label' => 'Analytics Visitor Resolver',
+            // Resolves pending IDIRs to ministry/division/branch via the
+            // demographic API (rate-limited, budgeted) and deletes the IDIR.
+            // Exits immediately when nothing is pending.
+            'command' => [PHP_CLI, $projectRoot . 'tools/analytics-resolve-visitors.php'],
+            'schedule' => '* * * * *',
+            'platform' => 'any',
+            'sort_order' => 25,
+        ],
+        'analytics_maintenance' => [
+            'label' => 'Analytics Maintenance',
+            // Nightly: retention prune, period rollups, de-identification of
+            // hits older than the horizon (only once their month is rolled up).
+            'command' => [PHP_CLI, $projectRoot . 'tools/analytics-maintenance.php'],
+            'schedule' => '30 3 * * *',
+            'platform' => 'any',
+            'sort_order' => 26,
+        ],
     ];
 }
 

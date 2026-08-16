@@ -109,6 +109,8 @@ scheduled_tasks (
 | `daily_notification_digest` | `* * * * *` | Any | Run every minute; bundles opted-in notifications into one email per person when the clock matches the configured `digest_send_time` |
 | `page_feedback_push` | `*/5 * * * *` | Any | Push local feedback changes to GitHub Issues |
 | `analytics_ingest` | `*/5 * * * *` | Any | Tail configured IIS access logs into `analytics.db` — a budgeted, resumable slice per firing (#424) |
+| `analytics_resolve_visitors` | `* * * * *` | Any | Resolve pending visitor IDIRs to ministry/division/branch via the demographic API, then delete the IDIR; instant no-op when nothing is pending (#424) |
+| `analytics_maintenance` | `30 3 * * *` | Any | Nightly retention prune, period rollups, and de-identification of hits older than the horizon (#424) |
 | `page_feedback_pull` | `*/15 * * * *` | Any | Pull linked GitHub issue state into LSApp |
 | `page_feedback_repair` | `0 */2 * * *` | Any | Retry failed page-feedback sync work |
 | `page_feedback_auto_close` | `* * * * *` | Any | Apply the configured feedback-window close time |
@@ -253,6 +255,31 @@ Tails each configured IIS site's W3C access logs (`ANALYTICS_LOG_SOURCES`) into 
 
 **Database:** `analytics.db` (`hits`, `visitors`, `course_paths`, `log_files`, `ingest_runs`)
 **Requires:** `ANALYTICS_LOG_SOURCES` with at least one `log_dir` set in `config.local.php`, read access to those folders for the scheduler identity, and `LSAPP_ENCRYPTION_KEY` (the visitor-key pepper is stored encrypted in `app_settings`).
+
+---
+
+### Analytics Visitor Resolver
+
+**Key:** `analytics_resolve_visitors`
+**Script:** `tools/analytics-resolve-visitors.php`
+**Default schedule:** Every minute (`* * * * *`)
+
+For each visitor whose IDIR is pending, queries the PSA demographic API, stores the ministry (`Organization`) plus division/branch/classification/status, back-fills those dimensions onto the visitor's hits, and **deletes the IDIR**. A genuine miss also drops the IDIR (marked `not_found`, not retried until the 180-day refresh); a transport error keeps it for retry until the 7-day TTL, then it is discarded unresolved. Rate-limited (500 ms between lookups) and budgeted (45 s, 500 lookups per firing); exits immediately when nothing is pending, so the every-minute cadence costs nothing at steady state.
+
+**Database:** `analytics.db` (`visitors`, `hits`, `job_runs`)
+**Requires:** Demographic API configured in Settings. Without it, pending IDIRs simply expire after the TTL.
+
+---
+
+### Analytics Maintenance
+
+**Key:** `analytics_maintenance`
+**Script:** `tools/analytics-maintenance.php`
+**Default schedule:** Daily at 03:30 (`30 3 * * *`)
+
+Prunes hits beyond the retention window (default 400 days), freezes period rollups (unique visitors per day/month per site/source/course/page/ministry) while hits are still identifiable, and de-identifies hits older than the horizon (default 35 days) by nulling their visitor key — only in months whose rollup exists, and a frozen rollup is never recomputed. Skips the rollup/de-identification steps (and says so) while any source's ingest is still catching up. Horizon and retention are set on Settings → Analytics.
+
+**Database:** `analytics.db` (`hits`, `rollups`, `visitors`, `ingest_runs`, `job_runs`)
 
 ---
 

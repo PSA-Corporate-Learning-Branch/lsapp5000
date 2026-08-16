@@ -149,6 +149,22 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Front-end analytics — Phase 2: ministries, privacy lifecycle, settings.**
+  (#424) The **visitor resolver** (`analytics_resolve_visitors`, every minute,
+  rate-limited) matches each new authenticated visitor to the demographic
+  directory once, keeps ministry (`Organization`) / division / branch, back-fills
+  their hits, and **deletes the IDIR** (not-found visitors are dropped and not
+  retried; API-down retries stop after 7 days). Ministry participation now
+  fills the course tab's Ministries panel and a new **Ministries** page in
+  `/analytics/`. Nightly **maintenance** (`analytics_maintenance`) freezes
+  unique-visitor rollups per day/month per site/source/course/page/ministry,
+  then removes visitor keys from hits older than the de-identification horizon
+  (35 days) — never recomputing a frozen month — and prunes hits beyond retention
+  (400 days). Unique-visitor figures beyond the horizon are shown as **≈**
+  (rollup-estimated; hits are always exact). Hits now carry a coarse browser /
+  OS / device class (overview breakdown). New **Settings → Analytics** (super):
+  source health, resolver and maintenance status, horizon/retention, ignore
+  lists for usernames and path prefixes, and pepper rotation.
 - **Front-end analytics — Phase 1.** (#424) A new **Front-end Stats** tab on
   every course page and an `/analytics/` sub-app (Courses menu → *Front-end
   Stats*): hits, downloads, unique visitors and active days over a date range,

@@ -66,6 +66,7 @@ function analyticsEnsureSchema(PDO $db): void
     $db->exec("CREATE TABLE IF NOT EXISTS visitors (
         visitor_key TEXT PRIMARY KEY,
         idir_pending TEXT,
+        idir_pending_since TEXT,
         ministry TEXT,
         division TEXT,
         branch TEXT,
@@ -78,6 +79,34 @@ function analyticsEnsureSchema(PDO $db): void
         last_seen TEXT NOT NULL
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_visitors_pending ON visitors(idir_pending) WHERE idir_pending IS NOT NULL");
+    // Phase 2 column on a Phase 1 database.
+    analyticsEnsureColumn($db, 'visitors', 'idir_pending_since', 'TEXT');
+
+    // Period rollups: unique-visitor counts computed while hits are still
+    // identifiable, so the numbers survive de-identification. Month rollups per
+    // site/source/course/page/ministry; day rollups per site/source/course.
+    $db->exec("CREATE TABLE IF NOT EXISTS rollups (
+        period_type TEXT NOT NULL CHECK(period_type IN ('day', 'month')),
+        period_key TEXT NOT NULL,
+        scope_type TEXT NOT NULL CHECK(scope_type IN ('site', 'source', 'course', 'page', 'ministry')),
+        scope_key TEXT NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 0,
+        page_hits INTEGER NOT NULL DEFAULT 0,
+        download_hits INTEGER NOT NULL DEFAULT 0,
+        visitors INTEGER NOT NULL DEFAULT 0,
+        computed_at TEXT NOT NULL,
+        PRIMARY KEY (period_type, period_key, scope_type, scope_key)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_rollups_scope ON rollups(scope_type, scope_key, period_type, period_key)");
+
+    // Background job history (resolver, maintenance): one row per run.
+    $db->exec("CREATE TABLE IF NOT EXISTS job_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job TEXT NOT NULL,
+        ran_at TEXT NOT NULL,
+        summary_json TEXT
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_job_runs_job ON job_runs(job, id)");
 
     $db->exec("CREATE TABLE IF NOT EXISTS course_paths (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -122,6 +151,18 @@ function analyticsEnsureSchema(PDO $db): void
         budget_exhausted INTEGER NOT NULL DEFAULT 0,
         error TEXT
     )");
+}
+
+/**
+ * ALTER TABLE ADD COLUMN if the column is missing (SQLite has no IF NOT EXISTS
+ * for columns). Used to carry Phase-1 databases forward.
+ */
+function analyticsEnsureColumn(PDO $db, string $table, string $column, string $definition): void
+{
+    $cols = array_column($db->query("PRAGMA table_info($table)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array($column, $cols, true)) {
+        $db->exec("ALTER TABLE $table ADD COLUMN $column $definition");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -221,6 +262,105 @@ function analyticsDefaultOptions(): array
         'stale_visitor_days' => 180,
         'timezone' => 'America/Vancouver',
     ];
+}
+
+/**
+ * Tunables kept in app_settings (edited on settings/analytics.php).
+ *
+ * @return array{horizon_days: int, retention_days: int, ignore_usernames: list<string>, ignore_paths: list<string>}
+ */
+function analyticsSettingsDefaults(): array
+{
+    return ['horizon_days' => 35, 'retention_days' => 400, 'ignore_usernames' => [], 'ignore_paths' => []];
+}
+
+/**
+ * Split a newline-separated setting into a clean, lowercased, unique list.
+ *
+ * @return list<string>
+ */
+function analyticsSettingLines(?string $raw): array
+{
+    if ($raw === null || trim($raw) === '') {
+        return [];
+    }
+    $out = [];
+    foreach (preg_split('/\r?\n/', $raw) ?: [] as $line) {
+        $line = strtolower(trim($line));
+        if ($line !== '') {
+            $out[] = $line;
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+/**
+ * Settings from app_settings with defaults (needs the main DB connection).
+ *
+ * @return array{horizon_days: int, retention_days: int, ignore_usernames: list<string>, ignore_paths: list<string>}
+ */
+function analyticsLoadSettings(): array
+{
+    require_once __DIR__ . '/app_settings.php';
+    $d = analyticsSettingsDefaults();
+    $h = getAppSetting('analytics_horizon_days');
+    $r = getAppSetting('analytics_retention_days');
+    return [
+        'horizon_days' => ($h !== null && ctype_digit($h) && (int)$h >= 1) ? (int)$h : $d['horizon_days'],
+        'retention_days' => ($r !== null && ctype_digit($r) && (int)$r >= 30) ? (int)$r : $d['retention_days'],
+        'ignore_usernames' => analyticsSettingLines(getAppSetting('analytics_ignore_usernames')),
+        'ignore_paths' => analyticsSettingLines(getAppSetting('analytics_ignore_paths')),
+    ];
+}
+
+/**
+ * Persist settings (validated) to app_settings.
+ *
+ * @param array<string, mixed> $input
+ * @return array{message: string, type: string}
+ */
+function analyticsSaveSettings(array $input): array
+{
+    require_once __DIR__ . '/app_settings.php';
+    $horizon = validateInt($input['horizon_days'] ?? '', 1, 3650);
+    $retention = validateInt($input['retention_days'] ?? '', 30, 36500);
+    if ($horizon === null || $retention === null) {
+        return ['message' => 'Horizon must be 1–3650 days and retention at least 30 days.', 'type' => 'danger'];
+    }
+    if ($retention < $horizon) {
+        return ['message' => 'Retention must be at least as long as the de-identification horizon.', 'type' => 'danger'];
+    }
+    setAppSetting('analytics_horizon_days', (string)$horizon);
+    setAppSetting('analytics_retention_days', (string)$retention);
+    setAppSetting('analytics_ignore_usernames', implode("\n", analyticsSettingLines((string)($input['ignore_usernames'] ?? ''))));
+    setAppSetting('analytics_ignore_paths', implode("\n", analyticsSettingLines((string)($input['ignore_paths'] ?? ''))));
+    return ['message' => 'Analytics settings saved.', 'type' => 'success'];
+}
+
+/**
+ * Ingest options with the settings' ignore lists merged into the defaults.
+ *
+ * @param array{ignore_usernames?: list<string>, ignore_paths?: list<string>} $settings
+ * @return array<string, mixed>
+ */
+function analyticsIngestOptionsFromSettings(array $settings): array
+{
+    $opts = analyticsDefaultOptions();
+    $opts['ignore_usernames'] = array_values(array_unique(array_merge($opts['ignore_usernames'], $settings['ignore_usernames'] ?? [])));
+    $opts['ignore_path_prefixes'] = array_values(array_unique(array_merge($opts['ignore_path_prefixes'], $settings['ignore_paths'] ?? [])));
+    return $opts;
+}
+
+/**
+ * First local date whose hits still carry visitor keys: today minus the
+ * de-identification horizon. Before it, unique visitors come from the frozen
+ * rollups (approximate); from it onward the count is exact.
+ */
+function analyticsIdentifiableFrom(?string $today = null, ?int $horizonDays = null): string
+{
+    $today ??= date('Y-m-d');
+    $horizonDays ??= analyticsLoadSettings()['horizon_days'];
+    return date('Y-m-d', strtotime($today . ' -' . max(1, $horizonDays) . ' days'));
 }
 
 // ---------------------------------------------------------------------------
@@ -359,6 +499,44 @@ function analyticsIsBot(?string $ua, array $opts): bool
         }
     }
     return false;
+}
+
+/**
+ * Coarse browser / OS / device from a user agent. Deliberately small: enough
+ * for "are people on mobile?" and "is anyone still on IE?", nothing more.
+ *
+ * @return array{browser: ?string, os: ?string, device: ?string}
+ */
+function analyticsClassifyUserAgent(?string $ua): array
+{
+    if ($ua === null || trim($ua) === '') {
+        return ['browser' => null, 'os' => null, 'device' => null];
+    }
+    $device = 'desktop';
+    if (preg_match('/ipad|tablet|kindle|silk|playbook/i', $ua) || (stripos($ua, 'android') !== false && stripos($ua, 'mobile') === false)) {
+        $device = 'tablet';
+    } elseif (preg_match('/mobile|iphone|ipod|windows phone|blackberry|opera mini/i', $ua)) {
+        $device = 'mobile';
+    }
+    $os = match (true) {
+        (bool)preg_match('/iphone|ipad|ipod/i', $ua) => 'iOS',
+        stripos($ua, 'android') !== false => 'Android',
+        stripos($ua, 'windows') !== false => 'Windows',
+        (bool)preg_match('/macintosh|mac os x/i', $ua) => 'macOS',
+        stripos($ua, 'cros') !== false => 'ChromeOS',
+        stripos($ua, 'linux') !== false => 'Linux',
+        default => 'Other',
+    };
+    $browser = match (true) {
+        (bool)preg_match('#\bEdg(e|A|iOS)?/#', $ua) => 'Edge',
+        (bool)preg_match('#\bOPR/|Opera#', $ua) => 'Opera',
+        stripos($ua, 'firefox/') !== false || stripos($ua, 'fxios/') !== false => 'Firefox',
+        (bool)preg_match('#MSIE |Trident/#', $ua) => 'Internet Explorer',
+        stripos($ua, 'chrome/') !== false || stripos($ua, 'crios/') !== false => 'Chrome',
+        stripos($ua, 'safari/') !== false => 'Safari',
+        default => 'Other',
+    };
+    return ['browser' => $browser, 'os' => $os, 'device' => $device];
 }
 
 /**
@@ -573,6 +751,7 @@ function analyticsBuildHit(?array $row, string $sourceKey, array $source, array 
         return ['drop' => 'malformed'];
     }
 
+    $uaClass = analyticsClassifyUserAgent($ua);
     return ['hit' => [
         'source' => $sourceKey,
         'via' => $via,
@@ -587,6 +766,9 @@ function analyticsBuildHit(?array $row, string $sourceKey, array $source, array 
         'referrer_path' => $refPath,
         'site_key' => $siteKey,
         'visitor_key' => analyticsVisitorKey($pepper, $username),
+        'ua_browser' => $uaClass['browser'],
+        'ua_os' => $uaClass['os'],
+        'ua_device' => $uaClass['device'],
         'username' => $username,
         'authenticated' => $source['authenticated'],
     ]];
@@ -1173,13 +1355,24 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
     }
     $rules = analyticsLoadRules($aDb);
 
-    $insHit = $aDb->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status, title, referrer_host, referrer_path, site_key, course_id, visitor_key)
-        VALUES (:source, :via, :ts_utc, :date_local, :host, :path, :hit_type, :status, :title, :referrer_host, :referrer_path, :site_key, :course_id, :visitor_key)");
-    $upsertVisitor = $aDb->prepare("INSERT INTO visitors (visitor_key, idir_pending, first_seen, last_seen)
-        VALUES (:key, :idir, :seen, :seen)
+    $insHit = $aDb->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status, title, referrer_host, referrer_path, site_key, course_id, visitor_key, ua_browser, ua_os, ua_device)
+        VALUES (:source, :via, :ts_utc, :date_local, :host, :path, :hit_type, :status, :title, :referrer_host, :referrer_path, :site_key, :course_id, :visitor_key, :ua_browser, :ua_os, :ua_device)");
+    // idir_pending is (re)armed only for visitors never resolved or resolved
+    // longer ago than the stale window; idir_pending_since marks when it was
+    // armed so the resolver can enforce the TTL.
+    // idir_pending_since is the INGEST time (not the hit's log time): the
+    // resolver's TTL must count from when we started holding the IDIR, or a
+    // backfill of week-old logs would expire every IDIR before one lookup.
+    $upsertVisitor = $aDb->prepare("INSERT INTO visitors (visitor_key, idir_pending, idir_pending_since, first_seen, last_seen)
+        VALUES (:key, :idir, CASE WHEN :idir IS NULL THEN NULL ELSE :now END, :seen, :seen)
         ON CONFLICT(visitor_key) DO UPDATE SET
             last_seen = CASE WHEN excluded.last_seen > visitors.last_seen THEN excluded.last_seen ELSE visitors.last_seen END,
             first_seen = CASE WHEN excluded.first_seen < visitors.first_seen THEN excluded.first_seen ELSE visitors.first_seen END,
+            idir_pending_since = CASE
+                WHEN visitors.idir_pending IS NULL AND excluded.idir_pending IS NOT NULL
+                     AND (visitors.resolved_at IS NULL OR visitors.resolved_at < :stale) THEN :now
+                ELSE visitors.idir_pending_since
+            END,
             idir_pending = CASE
                 WHEN visitors.resolved_at IS NOT NULL AND visitors.resolved_at >= :stale THEN visitors.idir_pending
                 ELSE COALESCE(visitors.idir_pending, excluded.idir_pending)
@@ -1296,6 +1489,7 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
                             ':host' => $h['host'], ':path' => $h['path'], ':hit_type' => $h['hit_type'], ':status' => $h['status'],
                             ':title' => $h['title'], ':referrer_host' => $h['referrer_host'], ':referrer_path' => $h['referrer_path'],
                             ':site_key' => $h['site_key'], ':course_id' => $h['course_id'], ':visitor_key' => $h['visitor_key'],
+                            ':ua_browser' => $h['ua_browser'] ?? null, ':ua_os' => $h['ua_os'] ?? null, ':ua_device' => $h['ua_device'] ?? null,
                         ]);
                         $id = (int)$aDb->lastInsertId();
                         $lo ??= $id;
@@ -1312,11 +1506,12 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
                             }
                         }
                     }
+                    $nowUtc = gmdate('Y-m-d H:i:s');
                     foreach ($visitors as $vk => $v) {
                         // first_seen/last_seen use one bound value each way; SQLite picks min/max in the upsert.
-                        $upsertVisitor->execute([':key' => $vk, ':idir' => $v['idir'], ':seen' => $v['first'], ':stale' => $staleCutoff]);
+                        $upsertVisitor->execute([':key' => $vk, ':idir' => $v['idir'], ':seen' => $v['first'], ':stale' => $staleCutoff, ':now' => $nowUtc]);
                         if ($v['last'] !== $v['first']) {
-                            $upsertVisitor->execute([':key' => $vk, ':idir' => $v['idir'], ':seen' => $v['last'], ':stale' => $staleCutoff]);
+                            $upsertVisitor->execute([':key' => $vk, ':idir' => $v['idir'], ':seen' => $v['last'], ':stale' => $staleCutoff, ':now' => $nowUtc]);
                         }
                     }
                     if ($lo !== null) {
@@ -1499,6 +1694,26 @@ function analyticsPepper(): string
     return $new;
 }
 
+/**
+ * Replace the pepper. Every existing visitor key is orphaned from any future
+ * identity (uniques restart; nothing already stored becomes more identifiable).
+ * The "anonymize properly" lever — super-only, confirmed in the UI.
+ *
+ * @return array{message: string, type: string}
+ */
+function analyticsRotatePepper(): array
+{
+    require_once __DIR__ . '/app_settings.php';
+    if (!isEncryptionConfigured()) {
+        return ['message' => 'LSAPP_ENCRYPTION_KEY is not set; the pepper cannot be stored.', 'type' => 'danger'];
+    }
+    if (!setAppSetting('analytics_pepper_encrypted', base64_encode(random_bytes(32)))) {
+        return ['message' => 'Could not store the new pepper.', 'type' => 'danger'];
+    }
+    setAppSetting('analytics_pepper_rotated_at', gmdate('Y-m-d H:i:s'));
+    return ['message' => 'Pepper rotated. Visitor keys recorded from now on cannot be linked to earlier ones.', 'type' => 'success'];
+}
+
 // ---------------------------------------------------------------------------
 // Read side
 // ---------------------------------------------------------------------------
@@ -1532,26 +1747,216 @@ function analyticsRange(string $preset, ?string $from, ?string $to, ?string $tod
 }
 
 /**
- * @return array{page_hits: int, download_hits: int, hits: int, visitors: int, anonymous_hits: int, active_days: int, first_hit: ?string, last_hit: ?string}
+ * WHERE clause + params for a rollup scope against the hits table.
+ *
+ * @return array{0: string, 1: list<string>}
  */
-function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string $to): array
+function analyticsScopeWhere(string $scopeType, string $scopeKey): array
+{
+    switch ($scopeType) {
+        case 'source':
+            return ['source = ?', [$scopeKey]];
+        case 'course':
+            return ['course_id = ?', [$scopeKey]];
+        case 'page':
+            [$host, $path] = array_pad(explode('|', $scopeKey, 2), 2, '');
+            return ['host = ? AND path = ?', [$host, $path]];
+        case 'ministry':
+            return $scopeKey === '' ? ['ministry IS NULL', []] : ['ministry = ?', [$scopeKey]];
+        default:
+            return ['1 = 1', []];
+    }
+}
+
+/**
+ * How to count uniques over [from, to] once hits older than $identifiableFrom
+ * have lost their keys. Per month intersecting the range:
+ *   - months not yet rolled up still carry every key → counted exactly (they
+ *     are always the most recent months, so the exact window is contiguous);
+ *   - rolled-up months fully inside the de-identified part → month rollup;
+ *   - the boundary month (the one the horizon falls in, if rolled up) →
+ *     month uniques minus the exact uniques of its identifiable tail, i.e.
+ *     the visitors seen only in its de-identified head — exact for that month;
+ *   - other partially covered rolled-up months (range start / a historical
+ *     range end) → day rollups over the covered days, capped by the month.
+ * Summing across periods still overcounts people who return across them, so
+ * any range reaching past the horizon is flagged approximate.
+ *
+ * @return array{exact_from: string, full_months: list<string>, partials: list<array{0: string, 1: string, 2: string}>, boundary: ?array{month: string, tail_from: string, tail_to: string, head_from: string, head_to: string, starts_mid: bool}}|null
+ *         null when the whole range is still identifiable
+ */
+function analyticsApproxPlan(PDO $aDb, string $from, string $to, string $identifiableFrom): ?array
+{
+    if ($from >= $identifiableFrom) {
+        return null;
+    }
+    $lastDeid = min($to, date('Y-m-d', strtotime($identifiableFrom . ' -1 day')));
+    if ($lastDeid < $from) {
+        return null;
+    }
+    $rolled = array_fill_keys(array_map('strval', $aDb->query("SELECT DISTINCT period_key FROM rollups WHERE period_type = 'month' AND scope_type = 'site'")->fetchAll(PDO::FETCH_COLUMN)), true);
+    $st = $aDb->prepare("SELECT DISTINCT substr(date_local, 1, 7) FROM hits WHERE date_local BETWEEN ? AND ?");
+    $st->execute([$from, $lastDeid]);
+    $withHits = array_fill_keys(array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+    $plan = ['exact_from' => max($from, $identifiableFrom), 'full_months' => [], 'partials' => [], 'boundary' => null];
+    $lastMonth = substr($lastDeid, 0, 7);
+    $m = substr($from, 0, 7);
+    while ($m <= $lastMonth) {
+        $mStart = $m . '-01';
+        $mEnd = date('Y-m-t', strtotime($mStart));
+        if (!isset($rolled[$m])) {
+            if (isset($withHits[$m])) {
+                // Has hits but no rollup ⇒ not de-identified ⇒ keys intact: count from here exactly.
+                $plan['exact_from'] = max($from, $mStart);
+                break;
+            }
+            // No hits, no rollup: nothing to count here.
+            $m = date('Y-m', strtotime($mStart . ' +1 month'));
+            continue;
+        }
+        $covFrom = max($from, $mStart);
+        $covTo = min($lastDeid, $mEnd);
+        if ($covFrom === $mStart && $covTo === $mEnd) {
+            $plan['full_months'][] = $m;
+        } elseif ($m === $lastMonth && $to >= $identifiableFrom) {
+            $plan['boundary'] = ['month' => $m, 'tail_from' => $identifiableFrom, 'tail_to' => min($to, $mEnd),
+                'head_from' => $covFrom, 'head_to' => $covTo, 'starts_mid' => $covFrom !== $mStart];
+        } else {
+            $plan['partials'][] = [$covFrom, $covTo, $m];
+        }
+        $m = date('Y-m', strtotime($mStart . ' +1 month'));
+    }
+    if ($plan['full_months'] === [] && $plan['partials'] === [] && $plan['boundary'] === null) {
+        return null; // nothing rolled up yet: the exact window covers the range
+    }
+    return $plan;
+}
+
+/**
+ * Rollup-based part of the uniques estimate for one scope, per the plan.
+ *
+ * @param array{exact_from: string, full_months: list<string>, partials: list<array{0: string, 1: string, 2: string}>, boundary: ?array{month: string, tail_from: string, tail_to: string, head_from: string, head_to: string, starts_mid: bool}} $plan
+ */
+function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array $plan): int
+{
+    $hasDays = in_array($scopeType, ['site', 'source', 'course'], true);
+    $month = function (string $m) use ($aDb, $scopeType, $scopeKey): int {
+        $st = $aDb->prepare("SELECT COALESCE(SUM(visitors), 0) FROM rollups WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key = ?");
+        $st->execute([$scopeType, $scopeKey, $m]);
+        return (int)$st->fetchColumn();
+    };
+    $days = function (string $d1, string $d2) use ($aDb, $scopeType, $scopeKey): int {
+        $st = $aDb->prepare("SELECT COALESCE(SUM(visitors), 0) FROM rollups WHERE period_type = 'day' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
+        $st->execute([$scopeType, $scopeKey, $d1, $d2]);
+        return (int)$st->fetchColumn();
+    };
+    $sum = 0;
+    foreach ($plan['full_months'] as $m) {
+        $sum += $month($m);
+    }
+    foreach ($plan['partials'] as [$dFrom, $dTo, $m]) {
+        $sum += $hasDays ? min($days($dFrom, $dTo), $month($m)) : $month($m);
+    }
+    if ($plan['boundary'] !== null) {
+        $b = $plan['boundary'];
+        [$where, $params] = analyticsScopeWhere($scopeType, $scopeKey);
+        $st = $aDb->prepare("SELECT COUNT(DISTINCT visitor_key) FROM hits WHERE $where AND date_local BETWEEN ? AND ?");
+        $st->execute(array_merge($params, [$b['tail_from'], $b['tail_to']]));
+        $headOnly = max(0, $month($b['month']) - (int)$st->fetchColumn());
+        if ($b['starts_mid'] && $hasDays) {
+            $headOnly = min($headOnly, $days($b['head_from'], $b['head_to']));
+        }
+        $sum += $headOnly;
+    }
+    return $sum;
+}
+
+/**
+ * Unique visitors for one scope over [from, to]: exact (COUNT DISTINCT) over
+ * the still-keyed part, plus the rollup-based estimate for the de-identified
+ * part. Flagged approximate whenever the estimate contributed.
+ *
+ * @return array{visitors: int, approx: bool}
+ */
+function analyticsVisitorsFor(PDO $aDb, string $scopeType, string $scopeKey, string $from, string $to, ?string $identifiableFrom): array
+{
+    [$where, $params] = analyticsScopeWhere($scopeType, $scopeKey);
+    $plan = $identifiableFrom !== null ? analyticsApproxPlan($aDb, $from, $to, $identifiableFrom) : null;
+    $exactFrom = $plan !== null ? $plan['exact_from'] : $from;
+    $exact = 0;
+    if ($exactFrom <= $to) {
+        $st = $aDb->prepare("SELECT COUNT(DISTINCT visitor_key) FROM hits WHERE $where AND date_local BETWEEN ? AND ?");
+        $st->execute(array_merge($params, [$exactFrom, $to]));
+        $exact = (int)$st->fetchColumn();
+    }
+    if ($plan === null) {
+        return ['visitors' => $exact, 'approx' => false];
+    }
+    return ['visitors' => $exact + analyticsApproxSum($aDb, $scopeType, $scopeKey, $plan), 'approx' => true];
+}
+
+/**
+ * Batched form for table rows: scope_key => rollup-based part of the estimate.
+ * Rows already carry COUNT(DISTINCT visitor_key) over the whole range, which
+ * equals the exact part (de-identified rows are NULL and don't count), except
+ * for the boundary month's tail, which the boundary term subtracts itself.
+ *
+ * @param list<string> $keys
+ * @return array<string, int>
+ */
+function analyticsApproxVisitorsBatch(PDO $aDb, string $scopeType, array $keys, string $from, string $to, ?string $identifiableFrom): array
+{
+    $plan = $identifiableFrom !== null ? analyticsApproxPlan($aDb, $from, $to, $identifiableFrom) : null;
+    if ($plan === null || $keys === []) {
+        return [];
+    }
+    $out = [];
+    foreach (array_values(array_unique($keys)) as $k) {
+        $out[$k] = analyticsApproxSum($aDb, $scopeType, $k, $plan);
+    }
+    return $out;
+}
+
+/**
+ * Frozen monthly uniques for a scope, 'Y-m' => visitors, for chart buckets.
+ *
+ * @return array<string, int>
+ */
+function analyticsMonthUniques(PDO $aDb, string $scopeType, string $scopeKey, string $from, string $to): array
+{
+    $st = $aDb->prepare("SELECT period_key, visitors FROM rollups WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
+    $st->execute([$scopeType, $scopeKey, substr($from, 0, 7), substr($to, 0, 7)]);
+    $out = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $out[(string)$r['period_key']] = (int)$r['visitors'];
+    }
+    return $out;
+}
+
+/**
+ * @return array{page_hits: int, download_hits: int, hits: int, visitors: int, visitors_approx: bool, anonymous_hits: int, active_days: int, first_hit: ?string, last_hit: ?string}
+ */
+function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string $to, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT
             SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits,
             SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits,
             COUNT(*) AS hits,
-            COUNT(DISTINCT visitor_key) AS visitors,
             SUM(CASE WHEN visitor_key IS NULL THEN 1 ELSE 0 END) AS anonymous_hits,
             COUNT(DISTINCT date_local) AS active_days,
             MIN(date_local) AS first_hit, MAX(date_local) AS last_hit
         FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?");
     $st->execute([$courseId, $from, $to]);
     $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
+    $v = analyticsVisitorsFor($aDb, 'course', $courseId, $from, $to, $identifiableFrom);
     return [
         'page_hits' => (int)($r['page_hits'] ?? 0),
         'download_hits' => (int)($r['download_hits'] ?? 0),
         'hits' => (int)($r['hits'] ?? 0),
-        'visitors' => (int)($r['visitors'] ?? 0),
+        'visitors' => $v['visitors'],
+        'visitors_approx' => $v['approx'],
+        // De-identified hits are not "anonymous"; only count rows never keyed. Approximate
+        // by subtracting nothing — anonymity is judged on the identifiable window only.
         'anonymous_hits' => (int)($r['anonymous_hits'] ?? 0),
         'active_days' => (int)($r['active_days'] ?? 0),
         'first_hit' => $r['first_hit'] ?? null,
@@ -1564,7 +1969,7 @@ function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string
  *
  * @return array<string, array{hits: int, visitors: int}>
  */
-function analyticsCourseDaily(PDO $aDb, string $courseId, string $from, string $to): array
+function analyticsCourseDaily(PDO $aDb, string $courseId, string $from, string $to, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT date_local, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors
         FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ? GROUP BY date_local");
@@ -1573,7 +1978,34 @@ function analyticsCourseDaily(PDO $aDb, string $courseId, string $from, string $
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $rows[$r['date_local']] = ['hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors']];
     }
+    analyticsOverlayDayRollups($aDb, $rows, 'course', $courseId, $from, $to, $identifiableFrom);
     return analyticsDenseDays($rows, $from, $to);
+}
+
+/**
+ * For de-identified days, take the day's unique-visitor count from the day
+ * rollup computed while the keys still existed.
+ *
+ * @param array<string, array{hits: int, visitors: int}> $rows
+ */
+function analyticsOverlayDayRollups(PDO $aDb, array &$rows, string $scopeType, string $scopeKey, string $from, string $to, ?string $identifiableFrom): void
+{
+    if ($identifiableFrom === null || $from >= $identifiableFrom) {
+        return;
+    }
+    $lastDay = min($to, date('Y-m-d', strtotime($identifiableFrom . ' -1 day')));
+    if ($lastDay < $from) {
+        return;
+    }
+    $st = $aDb->prepare("SELECT period_key, visitors FROM rollups WHERE period_type = 'day' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
+    $st->execute([$scopeType, $scopeKey, $from, $lastDay]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $k = (string)$r['period_key'];
+        if (!isset($rows[$k])) {
+            continue;
+        }
+        $rows[$k]['visitors'] = max($rows[$k]['visitors'], (int)$r['visitors']);
+    }
 }
 
 /**
@@ -1609,9 +2041,10 @@ function analyticsDenseDays(array $rows, string $from, string $to): array
  * to chart day-by-day.
  *
  * @param array<string, array{hits: int, visitors: int}> $daily
+ * @param array<string, int> $monthUniques 'Y-m' => exact monthly uniques (frozen rollups) where known
  * @return array{labels: list<string>, hits: list<int>, visitors: list<int>, unit: string}
  */
-function analyticsBucketSeries(array $daily): array
+function analyticsBucketSeries(array $daily, array $monthUniques = []): array
 {
     $n = count($daily);
     $unit = $n <= 62 ? 'day' : ($n <= 400 ? 'week' : 'month');
@@ -1628,8 +2061,17 @@ function analyticsBucketSeries(array $daily): array
         }
         $buckets[$key]['hits'] += $v['hits'];
         // Visitors are not additive across days; a bucket's figure is the max daily
-        // uniques inside it — honest lower bound, labelled as such by the caller.
+        // uniques inside it — honest lower bound — unless a frozen month rollup
+        // gives the exact monthly figure.
         $buckets[$key]['visitors'] = max($buckets[$key]['visitors'], $v['visitors']);
+    }
+    if ($unit === 'month') {
+        foreach ($buckets as $key => &$b) {
+            if (isset($monthUniques[$key])) {
+                $b['visitors'] = max($b['visitors'], $monthUniques[$key]);
+            }
+        }
+        unset($b);
     }
     return [
         'labels' => array_keys($buckets),
@@ -1640,9 +2082,9 @@ function analyticsBucketSeries(array $daily): array
 }
 
 /**
- * @return list<array{host: string, path: string, hit_type: string, hits: int, visitors: int, last_hit: string}>
+ * @return list<array{host: string, path: string, hit_type: string, hits: int, visitors: int, last_hit: string, visitors_approx: bool}>
  */
-function analyticsCourseTopPages(PDO $aDb, string $courseId, string $from, string $to, int $limit = 25): array
+function analyticsCourseTopPages(PDO $aDb, string $courseId, string $from, string $to, int $limit = 25, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT host, path, hit_type, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, MAX(date_local) AS last_hit
         FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?
@@ -1652,7 +2094,32 @@ function analyticsCourseTopPages(PDO $aDb, string $courseId, string $from, strin
     $st->bindValue(3, $to);
     $st->bindValue(4, $limit, PDO::PARAM_INT);
     $st->execute();
-    return array_map(fn($r) => ['host' => $r['host'], 'path' => $r['path'], 'hit_type' => $r['hit_type'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'last_hit' => (string)$r['last_hit']], $st->fetchAll(PDO::FETCH_ASSOC));
+    $rows = array_map(fn($r) => ['host' => $r['host'], 'path' => $r['path'], 'hit_type' => $r['hit_type'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'last_hit' => (string)$r['last_hit'], 'visitors_approx' => false], $st->fetchAll(PDO::FETCH_ASSOC));
+    return analyticsApplyApproxToRows($aDb, $rows, 'page', fn(array $r) => $r['host'] . '|' . $r['path'], $from, $to, $identifiableFrom);
+}
+
+/**
+ * Add the de-identified months' rollup visitors to each row's exact count and
+ * flag the row approximate. Rows are the table's own page of results, so this
+ * stays bounded.
+ *
+ * @param list<array<string, mixed>> $rows
+ * @param callable(array<string, mixed>): string $keyOf
+ * @return list<array<string, mixed>>
+ */
+function analyticsApplyApproxToRows(PDO $aDb, array $rows, string $scopeType, callable $keyOf, string $from, string $to, ?string $identifiableFrom): array
+{
+    if ($identifiableFrom === null || $from >= $identifiableFrom || $rows === []) {
+        return $rows;
+    }
+    $approx = analyticsApproxVisitorsBatch($aDb, $scopeType, array_map($keyOf, $rows), $from, $to, $identifiableFrom);
+    foreach ($rows as &$r) {
+        $k = $keyOf($r);
+        $r['visitors'] = (int)$r['visitors'] + ($approx[$k] ?? 0);
+        $r['visitors_approx'] = true;
+    }
+    unset($r);
+    return $rows;
 }
 
 /**
@@ -1675,9 +2142,9 @@ function analyticsCourseReferrers(PDO $aDb, string $courseId, string $from, stri
  * Ministry breakdown for a course (Phase 2 fills the dimension; the query is
  * ready). Unresolved/anonymous rows report as null ministry.
  *
- * @return list<array{ministry: ?string, hits: int, visitors: int}>
+ * @return list<array{ministry: ?string, hits: int, visitors: int, visitors_approx: bool}>
  */
-function analyticsCourseMinistries(PDO $aDb, string $courseId, string $from, string $to, int $limit = 30): array
+function analyticsCourseMinistries(PDO $aDb, string $courseId, string $from, string $to, int $limit = 30, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT ministry, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors
         FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?
@@ -1687,15 +2154,76 @@ function analyticsCourseMinistries(PDO $aDb, string $courseId, string $from, str
     $st->bindValue(3, $to);
     $st->bindValue(4, $limit, PDO::PARAM_INT);
     $st->execute();
-    return array_map(fn($r) => ['ministry' => $r['ministry'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors']], $st->fetchAll(PDO::FETCH_ASSOC));
+    $rows = array_map(fn($r) => ['ministry' => $r['ministry'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'visitors_approx' => false], $st->fetchAll(PDO::FETCH_ASSOC));
+    // Course × ministry has no rollup scope; beyond the horizon per-ministry uniques
+    // for one course are simply the identifiable-window figure, flagged as such.
+    if ($identifiableFrom !== null && $from < $identifiableFrom) {
+        foreach ($rows as &$r) {
+            $r['visitors_approx'] = true;
+        }
+        unset($r);
+    }
+    return $rows;
+}
+
+/**
+ * Site-wide (or per-source) ministry breakdown, uniques exact-or-approximate.
+ *
+ * @return list<array{ministry: ?string, hits: int, visitors: int, visitors_approx: bool}>
+ */
+function analyticsMinistries(PDO $aDb, string $from, string $to, ?string $source, ?string $identifiableFrom, int $limit = 60): array
+{
+    $sql = "SELECT ministry, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors FROM hits WHERE date_local BETWEEN ? AND ?";
+    $params = [$from, $to];
+    if ($source !== null && $source !== '') {
+        $sql .= " AND source = ?";
+        $params[] = $source;
+    }
+    $sql .= " GROUP BY ministry ORDER BY visitors DESC, hits DESC LIMIT " . (int)$limit;
+    $st = $aDb->prepare($sql);
+    $st->execute($params);
+    $rows = array_map(fn($r) => ['ministry' => $r['ministry'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'visitors_approx' => false], $st->fetchAll(PDO::FETCH_ASSOC));
+    if ($source === null || $source === '') {
+        return analyticsApplyApproxToRows($aDb, $rows, 'ministry', fn(array $r) => (string)($r['ministry'] ?? ''), $from, $to, $identifiableFrom);
+    }
+    if ($identifiableFrom !== null && $from < $identifiableFrom) {
+        foreach ($rows as &$r) {
+            $r['visitors_approx'] = true;
+        }
+        unset($r);
+    }
+    return $rows;
+}
+
+/**
+ * Browser / OS / device breakdown (hits) for the overview.
+ *
+ * @return array{browser: list<array{label: string, hits: int}>, os: list<array{label: string, hits: int}>, device: list<array{label: string, hits: int}>}
+ */
+function analyticsClientBreakdown(PDO $aDb, string $from, string $to, ?string $source): array
+{
+    $out = [];
+    foreach (['browser' => 'ua_browser', 'os' => 'ua_os', 'device' => 'ua_device'] as $k => $col) {
+        $sql = "SELECT COALESCE($col, 'Unknown') AS label, COUNT(*) AS hits FROM hits WHERE date_local BETWEEN ? AND ?";
+        $params = [$from, $to];
+        if ($source !== null && $source !== '') {
+            $sql .= " AND source = ?";
+            $params[] = $source;
+        }
+        $sql .= " GROUP BY label ORDER BY hits DESC LIMIT 12";
+        $st = $aDb->prepare($sql);
+        $st->execute($params);
+        $out[$k] = array_map(fn($r) => ['label' => (string)$r['label'], 'hits' => (int)$r['hits']], $st->fetchAll(PDO::FETCH_ASSOC));
+    }
+    return $out;
 }
 
 /**
  * Site-wide totals for a range, per source.
  *
- * @return array{total: array<string, int>, by_source: array<string, array<string, int>>}
+ * @return array{total: array<string, int|bool>, by_source: array<string, array<string, int|bool>>}
  */
-function analyticsOverviewTotals(PDO $aDb, string $from, string $to): array
+function analyticsOverviewTotals(PDO $aDb, string $from, string $to, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT source,
             COUNT(*) AS hits,
@@ -1709,18 +2237,21 @@ function analyticsOverviewTotals(PDO $aDb, string $from, string $to): array
     $bySource = [];
     $total = ['hits' => 0, 'page_hits' => 0, 'download_hits' => 0, 'visitors' => 0, 'unattributed' => 0, 'courses' => 0];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $v = analyticsVisitorsFor($aDb, 'source', (string)$r['source'], $from, $to, $identifiableFrom);
         $row = ['hits' => (int)$r['hits'], 'page_hits' => (int)$r['page_hits'], 'download_hits' => (int)$r['download_hits'],
-            'visitors' => (int)$r['visitors'], 'unattributed' => (int)$r['unattributed'], 'courses' => (int)$r['courses']];
+            'visitors' => $v['visitors'], 'visitors_approx' => $v['approx'], 'unattributed' => (int)$r['unattributed'], 'courses' => (int)$r['courses']];
         $bySource[$r['source']] = $row;
         foreach (['hits', 'page_hits', 'download_hits', 'unattributed'] as $k) {
             $total[$k] += $row[$k];
         }
     }
     // Distinct visitors/courses across sources need their own pass.
-    $st2 = $aDb->prepare("SELECT COUNT(DISTINCT visitor_key) AS visitors, COUNT(DISTINCT course_id) AS courses FROM hits WHERE date_local BETWEEN ? AND ?");
+    $st2 = $aDb->prepare("SELECT COUNT(DISTINCT course_id) AS courses FROM hits WHERE date_local BETWEEN ? AND ?");
     $st2->execute([$from, $to]);
     $r2 = $st2->fetch(PDO::FETCH_ASSOC) ?: [];
-    $total['visitors'] = (int)($r2['visitors'] ?? 0);
+    $v = analyticsVisitorsFor($aDb, 'site', '', $from, $to, $identifiableFrom);
+    $total['visitors'] = $v['visitors'];
+    $total['visitors_approx'] = $v['approx'];
     $total['courses'] = (int)($r2['courses'] ?? 0);
     return ['total' => $total, 'by_source' => $bySource];
 }
@@ -1730,7 +2261,7 @@ function analyticsOverviewTotals(PDO $aDb, string $from, string $to): array
  *
  * @return array<string, array{hits: int, visitors: int}>
  */
-function analyticsOverviewDaily(PDO $aDb, string $from, string $to, ?string $source = null): array
+function analyticsOverviewDaily(PDO $aDb, string $from, string $to, ?string $source = null, ?string $identifiableFrom = null): array
 {
     $sql = "SELECT date_local, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors FROM hits WHERE date_local BETWEEN ? AND ?";
     $params = [$from, $to];
@@ -1745,15 +2276,20 @@ function analyticsOverviewDaily(PDO $aDb, string $from, string $to, ?string $sou
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $rows[$r['date_local']] = ['hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors']];
     }
+    if ($source !== null && $source !== '') {
+        analyticsOverlayDayRollups($aDb, $rows, 'source', $source, $from, $to, $identifiableFrom);
+    } else {
+        analyticsOverlayDayRollups($aDb, $rows, 'site', '', $from, $to, $identifiableFrom);
+    }
     return analyticsDenseDays($rows, $from, $to);
 }
 
 /**
  * Courses ranked by traffic in a range.
  *
- * @return list<array{course_id: string, hits: int, visitors: int, pages: int}>
+ * @return list<array{course_id: string, hits: int, visitors: int, pages: int, visitors_approx: bool}>
  */
-function analyticsTopCourses(PDO $aDb, string $from, string $to, int $limit = 25): array
+function analyticsTopCourses(PDO $aDb, string $from, string $to, int $limit = 25, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT course_id, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, COUNT(DISTINCT host || path) AS pages
         FROM hits WHERE course_id IS NOT NULL AND date_local BETWEEN ? AND ?
@@ -1762,7 +2298,8 @@ function analyticsTopCourses(PDO $aDb, string $from, string $to, int $limit = 25
     $st->bindValue(2, $to);
     $st->bindValue(3, $limit, PDO::PARAM_INT);
     $st->execute();
-    return array_map(fn($r) => ['course_id' => (string)$r['course_id'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'pages' => (int)$r['pages']], $st->fetchAll(PDO::FETCH_ASSOC));
+    $rows = array_map(fn($r) => ['course_id' => (string)$r['course_id'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'pages' => (int)$r['pages'], 'visitors_approx' => false], $st->fetchAll(PDO::FETCH_ASSOC));
+    return analyticsApplyApproxToRows($aDb, $rows, 'course', fn(array $r) => (string)$r['course_id'], $from, $to, $identifiableFrom);
 }
 
 /**
@@ -1771,7 +2308,7 @@ function analyticsTopCourses(PDO $aDb, string $from, string $to, int $limit = 25
  * @param array{source?: string, host?: string, prefix?: string, type?: string, attributed?: string, course_id?: string} $filters
  * @return array{rows: list<array<string, mixed>>, total: int}
  */
-function analyticsTopPages(PDO $aDb, string $from, string $to, array $filters, string $sort, string $dir, int $limit, int $offset): array
+function analyticsTopPages(PDO $aDb, string $from, string $to, array $filters, string $sort, string $dir, int $limit, int $offset, ?string $identifiableFrom = null): array
 {
     $where = ["date_local BETWEEN ? AND ?"];
     $params = [$from, $to];
@@ -1822,7 +2359,13 @@ function analyticsTopPages(PDO $aDb, string $from, string $to, array $filters, s
     $st->bindValue($i++, $limit, PDO::PARAM_INT);
     $st->bindValue($i, $offset, PDO::PARAM_INT);
     $st->execute();
-    return ['rows' => $st->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$r) {
+        $r['visitors_approx'] = false;
+    }
+    unset($r);
+    $rows = analyticsApplyApproxToRows($aDb, $rows, 'page', fn(array $r) => $r['host'] . '|' . $r['path'], $from, $to, $identifiableFrom);
+    return ['rows' => $rows, 'total' => $total];
 }
 
 /**

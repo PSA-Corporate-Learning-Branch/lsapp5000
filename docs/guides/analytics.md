@@ -3,7 +3,7 @@
 Basic web analytics for the learning content we serve — a step above a hit
 counter, well short of a full analytics platform. It answers: how much traffic
 is a course's content getting, how is that trending, which pages inside it are
-used, where do people arrive from, and (once demographic matching is in place)
+used, where do people arrive from, and
 which ministries are participating.
 
 Tracking issue: [#424](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/424).
@@ -16,12 +16,18 @@ Design and rationale: [analytics-design.md](../development/analytics-design.md).
   date range; a hits/visitors chart; the pages within the course; ministries;
   referrers; and *where this traffic is counted from* (the attribution rules).
 - **Analytics** (Courses menu → *Front-end Stats*, `/analytics/`) — the
-  site-wide view: overview across all content, a browsable/filterable pages
-  table, the **Unattributed** worklist (folders with traffic that no course
-  claims), and **Attribution rules** (every rule, its traffic, and overlaps).
+  site-wide view: overview across all content (with browser / OS / device
+  breakdowns), a browsable/filterable pages table, **Ministries** (ministry
+  participation across everything we serve), the **Unattributed** worklist
+  (folders with traffic that no course claims), and **Attribution rules**
+  (every rule, its traffic, and overlaps).
+- **Settings → Analytics** (super) — source health, the visitor resolver and
+  nightly maintenance status, the de-identification horizon and retention,
+  ignore lists (usernames, path prefixes), and pepper rotation.
 
 Everyone who can sign in can view stats. Adding or removing attribution rules
-needs admin. Configuration (log sources) is a deployment setting.
+needs admin. Log sources are a deployment setting; the privacy tunables are on
+Settings → Analytics.
 
 Date ranges: last 30 / 90 days, last 12 months, all time, or custom. Charts
 show days for ranges up to ~2 months, then weeks, then months.
@@ -78,25 +84,54 @@ removed by hand — fix the course record and they refresh.
 
 Nested prefixes across courses are flagged on the Attribution rules page.
 
+## Ministries
+
+Visitors on the intranet host are IDIR-authenticated. A background job (the
+**visitor resolver**, every minute, rate-limited) looks each new visitor up
+once in the PSA demographic directory and keeps their **ministry** (the
+record's `Organization`), division and branch; those dimensions are copied
+onto the visitor's hits, and the IDIR is deleted. Someone not in the directory
+(contractors, service accounts) is recorded as *not found* and not retried
+until the 180-day refresh; if the directory is unreachable, the lookup is
+retried for 7 days and then the IDIR is discarded unresolved. Ministry
+participation therefore appears a few minutes after a visitor's first hit,
+and refreshes every 180 days so people who move ministries are re-counted
+under the new one (their historical hits keep the ministry of the time).
+
 ## Privacy: what is and isn't kept
 
-Visitors on the intranet host are IDIR-authenticated, so the log line names
-them. The rule is: **the IDIR is transient input, never a stored dimension.**
+The rule is: **the IDIR is transient input, never a stored dimension.**
 
 - Each hit stores a **visitor key** — an HMAC of the username with a secret
   pepper — used only to count unique visitors. It is not reversible without the
-  pepper, and rotating the pepper orphans every existing key.
-- The plaintext IDIR is held in exactly one place (`visitors.idir_pending`)
-  only until the background resolver looks the person up in the demographic
-  directory for their **ministry** (and division/branch), then it is deleted.
-  If the directory is unreachable, the IDIR is discarded after 7 days
-  regardless and the visitor reports as *Unknown ministry*.
+  pepper, and rotating the pepper (Settings → Analytics) orphans every existing
+  key.
+- The plaintext IDIR is held in exactly one place (`visitors.idir_pending`),
+  from ingest until the resolver has matched (or given up on) it — minutes in
+  normal operation, at most 7 days.
 - Client IP addresses and session cookies are **never** stored — the parser
   drops those fields before anything downstream sees them.
-- Hits older than 35 days lose their visitor key entirely (the ministry stays
-  on the row); raw hits are pruned after 400 days.
+- **De-identification horizon** (default 35 days, Settings → Analytics): the
+  nightly maintenance job removes the visitor key from hits older than the
+  horizon. Ministry/division/branch stay on the row, so ministry breakdowns
+  survive; and before removing keys the job freezes **rollups** — unique-visitor
+  counts per day and month, per site / source / course / page / ministry — so
+  unique-visitor figures for older periods still exist.
+- Raw hits are pruned after the **retention** window (default 400 days);
+  rollups are kept.
 - There is **no per-person view anywhere** — no visitor lists, no visitor
   filter, no raw-hit export.
+
+### Reading the ≈ figures
+
+Inside the horizon, "unique visitors" is exact. For a range that reaches
+further back, the figure combines the exact count over the still-keyed part
+with the frozen rollups for the older part — the month the horizon falls in
+contributes only the visitors seen solely in its de-identified head, so that
+month is exact too, but visitors who return across *different* months are
+counted once per month. Such figures are shown with **≈** (hover for the
+explanation) and should be read as an upper bound. Hits, page views and
+downloads are always exact.
 
 The raw IIS logs themselves (on the server, under IT's retention policy) remain
 the actual record of who requested what; the analytics database does not add a
@@ -127,7 +162,14 @@ Useful commands:
 php tools/analytics-ingest.php --status          # per-source readable / newest file / ingested-to / last run
 php tools/analytics-ingest.php --loop            # catch up everything now (backfill)
 php tools/analytics-ingest.php --source=public   # one source
+php tools/analytics-resolve-visitors.php --status   # matched / not found / pending counts, last run
+php tools/analytics-maintenance.php --status        # last nightly run, rollup counts
+php tools/analytics-maintenance.php                 # run maintenance now (skips rollups while ingest is behind; --force overrides)
 ```
+
+The resolver needs the Demographic API configured (Settings → Demographic API);
+until it is, pending IDIRs simply expire after the TTL and visitors report as
+unknown ministry.
 
 Files last modified before the retention window (400 days) are skipped without
 being read (`--ignore-before=YYYY-MM-DD` overrides that).

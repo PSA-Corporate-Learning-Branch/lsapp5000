@@ -16,7 +16,7 @@ require_once __DIR__ . '/analytics_chart.php';
  * Resolve the common query-string state.
  *
  * @param array<string, mixed> $query $_GET
- * @return array{range: array{preset: string, from: string, to: string, label: string}, source: string, sources: array<string, array<string, mixed>>}
+ * @return array{range: array{preset: string, from: string, to: string, label: string}, source: string, sources: array<string, array<string, mixed>>, settings: array{horizon_days: int, retention_days: int, ignore_usernames: list<string>, ignore_paths: list<string>}, identifiable_from: string, approx_note: string}
  */
 function analyticsPageState(array $query): array
 {
@@ -25,11 +25,25 @@ function analyticsPageState(array $query): array
     if ($source !== '' && !isset($sources[$source])) {
         $source = '';
     }
+    $settings = analyticsLoadSettings();
+    $identifiableFrom = analyticsIdentifiableFrom(null, $settings['horizon_days']);
     return [
         'range' => analyticsRange((string)($query['range'] ?? '30d'), $query['from'] ?? null, $query['to'] ?? null),
         'source' => $source,
         'sources' => $sources,
+        'settings' => $settings,
+        'identifiable_from' => $identifiableFrom,
+        'approx_note' => 'Unique visitors before ' . date('j M Y', strtotime($identifiableFrom)) . ' are counted per period from frozen rollups (visitor keys are removed after '
+            . $settings['horizon_days'] . ' days), so people who return across periods count more than once — read ≈ figures as an upper bound.',
     ];
+}
+
+/**
+ * "≈" marker for an approximate figure, with the explanation on hover.
+ */
+function analyticsApproxMark(bool $approx, string $note): string
+{
+    return $approx ? '<abbr title="' . htmlspecialchars($note) . '" class="text-decoration-none">≈</abbr>' : '';
 }
 
 /**
@@ -94,6 +108,7 @@ function analyticsRenderSidebar(string $base, string $active, array $state, arra
     $nav = [
         'index' => ['Overview', 'index.php', 'bi-speedometer2'],
         'pages' => ['Pages', 'pages.php', 'bi-file-earmark-text'],
+        'ministries' => ['Ministries', 'ministries.php', 'bi-building'],
         'unattributed' => ['Unattributed', 'unattributed.php', 'bi-question-circle'],
         'attribution' => ['Attribution rules', 'attribution.php', 'bi-diagram-3'],
     ];
@@ -154,7 +169,7 @@ function analyticsRenderSidebar(string $base, string $active, array $state, arra
             <button type="submit" class="btn btn-sm btn-primary">Apply</button>
         </form>
 
-        <h3 class="h6 mb-2">Sources</h3>
+        <h3 class="h6 mb-2">Sources<?php if (isSuperUser()) : ?> <a href="<?= $base ?>/settings/analytics.php" class="small fw-normal ms-1">settings</a><?php endif; ?></h3>
         <ul class="list-unstyled small mb-0">
             <?php foreach ($status as $key => $s) : ?>
             <li class="mb-2">
