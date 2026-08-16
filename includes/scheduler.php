@@ -192,6 +192,16 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 23,
         ],
+        'analytics_ingest' => [
+            'label' => 'Analytics Log Ingest',
+            // Tails each configured IIS site's access logs into analytics.db
+            // (#424): a budgeted, resumable slice per firing, so dashboards lag
+            // the logs by minutes. No-ops quickly when no source is configured.
+            'command' => [PHP_CLI, $projectRoot . 'tools/analytics-ingest.php'],
+            'schedule' => '*/5 * * * *',
+            'platform' => 'any',
+            'sort_order' => 24,
+        ],
     ];
 }
 

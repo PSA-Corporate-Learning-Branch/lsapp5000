@@ -108,6 +108,7 @@ scheduled_tasks (
 | `leave_digest` | `0 7 * * 1` | Any | Send weekly leave digest email |
 | `daily_notification_digest` | `* * * * *` | Any | Run every minute; bundles opted-in notifications into one email per person when the clock matches the configured `digest_send_time` |
 | `page_feedback_push` | `*/5 * * * *` | Any | Push local feedback changes to GitHub Issues |
+| `analytics_ingest` | `*/5 * * * *` | Any | Tail configured IIS access logs into `analytics.db` — a budgeted, resumable slice per firing (#424) |
 | `page_feedback_pull` | `*/15 * * * *` | Any | Pull linked GitHub issue state into LSApp |
 | `page_feedback_repair` | `0 */2 * * *` | Any | Retry failed page-feedback sync work |
 | `page_feedback_auto_close` | `* * * * *` | Any | Apply the configured feedback-window close time |
@@ -239,6 +240,19 @@ Enumerates the GitHub org's repositories daily (metadata only) and indexes the c
 
 **Database:** `course_management.db` (`github_repos`, `repo_files`, `repo_links`, `repo_index_runs`)
 **Requires:** GitHub API credentials configured in Settings.
+
+---
+
+### Analytics Log Ingest
+
+**Key:** `analytics_ingest`
+**Script:** `tools/analytics-ingest.php`
+**Default schedule:** Every 5 minutes (`*/5 * * * *`)
+
+Tails each configured IIS site's W3C access logs (`ANALYTICS_LOG_SOURCES`) into the front-end analytics database: parses lines by their `#Fields:` layout, drops assets/bots/ignored paths/non-2xx, normalizes the path, attributes the hit to a course by longest path-prefix match, and keys visitors with an HMAC (never storing the username on the hit). Budgeted (`--max-seconds`, default 45) and resumable via a per-file byte cursor, so a firing that runs out of budget simply continues next time; between backlogs it is a cheap no-op. Files last modified before the retention window (400 days) are skipped without being read. Auto attribution rules are re-derived from course records at the start of each firing. See the [Front-end Analytics guide](../guides/analytics.md).
+
+**Database:** `analytics.db` (`hits`, `visitors`, `course_paths`, `log_files`, `ingest_runs`)
+**Requires:** `ANALYTICS_LOG_SOURCES` with at least one `log_dir` set in `config.local.php`, read access to those folders for the scheduler identity, and `LSAPP_ENCRYPTION_KEY` (the visitor-key pepper is stored encrypted in `app_settings`).
 
 ---
 

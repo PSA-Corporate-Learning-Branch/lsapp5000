@@ -149,6 +149,22 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Front-end analytics — Phase 1.** (#424) A new **Front-end Stats** tab on
+  every course page and an `/analytics/` sub-app (Courses menu → *Front-end
+  Stats*): hits, downloads, unique visitors and active days over a date range,
+  a hits/visitors chart, the pages within the course, referrers, and a
+  ministries panel (filled once the Phase 2 demographic resolver lands). Data
+  comes from the IIS access logs of both hosts — nothing is added to served
+  content — tailed every 5 minutes by the new `analytics_ingest` scheduled task
+  into a separate `analytics.db`. Hits are tied to courses by URL path prefix,
+  with rules derived automatically from Production/NIK path links, *Live path*,
+  the Legacy Content folder and the published course-site slug (re-attributing
+  existing traffic when a course is tied to a folder), plus manual rules on the
+  tab or from the **Unattributed** worklist. Privacy is structural: hits store
+  an HMAC visitor key only, the plaintext IDIR is held solely until its ministry
+  is resolved and then deleted, and client IPs / cookies are never parsed out
+  of the log. Requires `ANALYTICS_LOG_SOURCES` in `config.local.php` and IIS
+  logging enabled on the intranet site (it was found switched off).
 - **Docs landing: your functions and their docs.** (#363) The **For [Team]**
   section on the documentation landing is now a two-column layout — the team's
   featured sections on the left, and a new **Your functions** panel on the right

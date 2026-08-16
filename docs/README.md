@@ -44,6 +44,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Content Inventory](guides/content-inventory.md) | Recursive folder browser, duplicates, course assignments, and cleanup workflow |
 | [Content Search & Link Reports](guides/content-search-and-link-reports.md) | Full-text search over production content, dead-URL reports, and the who-links-here lookup |
 | [Surveys](guides/surveys.md) | CHEFS survey configuration, sync, reports, and export |
+| [Front-end Analytics](guides/analytics.md) | Traffic to course content from IIS access logs: the course Front-end Stats tab, attribution rules, privacy model |
 | [Creating Surveys](guides/creating-surveys.md) | Starting a CHEFS survey (early notes) |
 | [Documentation Hub](guides/documentation-hub.md) | Search, read, create, and edit GitHub-synced documentation |
 | [Page Feedback](guides/page-feedback.md) | Pinned page feedback drawer, review dashboard, GitHub-issue mirror |

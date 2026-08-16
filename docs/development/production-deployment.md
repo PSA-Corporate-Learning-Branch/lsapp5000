@@ -445,6 +445,61 @@ The scanner is **resumable**: each run processes a bounded chunk (up to `--max-s
 
 ---
 
+## 11.1 Front-end Analytics (IIS access logs) {#front-end-analytics}
+
+The analytics sub-app (#424, [guide](../guides/analytics.md)) reads each IIS
+site's W3C access logs; nothing is added to served content. One-time setup:
+
+1. **Make sure both sites log.** In IIS Manager select the site → **Logging**.
+   The intranet site (`BCPSA_Intranet_Prod`, id 2) was found **disabled** on
+   2026-08-15 — a greyed-out Logging page and *Enable* in the Actions pane means
+   off. Enable it: format **W3C**, rollover **Daily** (the site was set to
+   *MaxSize*, which produces `u_extend<N>.log` files — the ingester handles both,
+   daily is easier to prune), directory the server default `E:\LogFiles`
+   (files land in `E:\LogFiles\W3SVC<id>`). Under **Select Fields…** ensure
+   `date time cs-method cs-uri-stem cs-uri-query cs-username cs-host sc-status
+   cs(User-Agent) cs(Referer)` are ticked; **untick `cs(Cookie)`** — it is
+   discarded by the parser anyway and each value is ~3 KB of session tokens.
+   No restart needed; data accrues from that minute. Confirm with
+   `Get-Content E:\LogFiles\W3SVC2\u_ex*.log -Tail 3` (IIS flushes every 60 s).
+   To list every site's logging state:
+   ```powershell
+   Import-Module WebAdministration
+   Get-Website | ForEach-Object { "{0,-28} id={1} enabled={2} period={3} dir={4}\W3SVC{1}" -f $_.Name, $_.ID, $_.logFile.enabled, $_.logFile.period, $_.logFile.directory }
+   ```
+2. **Grant read on the log folders** to the scheduler identity (the app pool):
+   ```powershell
+   icacls "E:\LogFiles\W3SVC2" /grant "IIS AppPool\YourAppPoolName:(OI)(CI)R"
+   icacls "E:\LogFiles\NON-SSO\W3SVC4" /grant "IIS AppPool\YourAppPoolName:(OI)(CI)R"
+   ```
+3. **Configure the sources** in `config.local.php` (an empty `log_dir` disables a source):
+   ```php
+   define('ANALYTICS_LOG_SOURCES', [
+       'intranet' => ['label' => 'Learning (Intranet)', 'host' => 'gww.bcpublicservice.gov.bc.ca',
+                      'log_dir' => 'E:\\LogFiles\\W3SVC2', 'authenticated' => true],
+       'public'   => ['label' => 'Public (NonSSO)', 'host' => 'learn.bcpublicservice.gov.bc.ca',
+                      'log_dir' => 'E:\\LogFiles\\NON-SSO\\W3SVC4', 'authenticated' => false],
+   ]);
+   ```
+4. **Create the database and backfill:**
+   ```
+   php tools/migrate_analytics.php
+   php tools/analytics-ingest.php --status     # readable? newest file?
+   php tools/analytics-ingest.php --loop       # first catch-up; then the scheduled task (every 5 min) keeps up
+   ```
+   The ingester needs `LSAPP_ENCRYPTION_KEY` (the visitor-key pepper is stored
+   encrypted in `app_settings`). Files older than the 400-day retention window
+   are skipped without being read — `E:\LogFiles\W3SVC2` also holds ~14 GB of
+   daily logs from April–May 2021 that are deliberately ignored.
+5. **Prune the raw IIS logs.** IIS never deletes its own logs and the intranet
+   site is busy. Once ingestion is running, 30–60 days of raw logs is plenty
+   (the analytics database keeps 400 days of hits and rollups indefinitely). A
+   daily Task Scheduler entry, e.g.
+   `forfiles /P E:\LogFiles\W3SVC2 /M u_ex*.log /D -45 /C "cmd /c del @path"`
+   (and the same for `NON-SSO\W3SVC4`), keeps the disk in check.
+
+---
+
 ## 12. Scheduled Tasks (Windows Task Scheduler)
 
 Background jobs run through the **unified task scheduler**, not individual

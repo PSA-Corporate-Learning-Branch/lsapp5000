@@ -48,6 +48,10 @@ function getSecondaryDb(string $name): PDO
             'constant' => 'SURVEYS_DB_PATH',
             'test_env' => 'LSAPP_TEST_SURVEYS_DB_PATH',
         ],
+        'analytics' => [
+            'constant' => 'ANALYTICS_DB_PATH',
+            'test_env' => 'LSAPP_TEST_ANALYTICS_DB_PATH',
+        ],
     ];
 
     if (!isset($pathMap[$name])) {

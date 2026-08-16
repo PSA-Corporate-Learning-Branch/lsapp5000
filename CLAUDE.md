@@ -116,10 +116,16 @@ Standalone directories with own auth/header/footer:
 - `feedback/`: Page feedback system — pinned-note UI on documentation pages, kanban/table dashboard, thread detail with comments, GitHub Issues two-way sync, file attachments, thread relationships. See [Page Feedback guide](docs/guides/page-feedback.md).
 - `surveys/`: CHEFS survey integration — survey config, API sync, response reports, CSV export (separate SQLite: `surveys.db`). See [Surveys guide](docs/guides/surveys.md).
 - `timeoff/`: Leave calendar — team absence visibility, personal time-off entry, flex schedule (EDO) auto-rendering, stat holiday overlay, spreadsheet import. See [Leave Calendar Guide](docs/guides/leave-calendar.md).
+- `analytics/`: Front-end analytics (#424) — traffic to course content parsed from the IIS access logs of both hosts (no drop-ins on served content), attributed to courses by URL path prefix (`course_paths`, auto-derived from course links/paths/legacy folder/published slug + manual rules), stored in a separate SQLite (`analytics.db`). Primary UI is the **Front-end Stats** tab on `course.php` (`includes/analytics_course_tab.php`); the sub-app has overview, pages, unattributed worklist, and attribution rules. Read access role 0, rule editing admin. Privacy is structural: hits carry an HMAC visitor key, the plaintext IDIR lives only in `visitors.idir_pending` until the demographic resolver (Phase 2) stores the ministry and deletes it; `cs(Cookie)`/`c-ip` never leave the parser. See [Front-end Analytics guide](docs/guides/analytics.md) and [design](docs/development/analytics-design.md).
 
 ### Helper Libraries (`includes/`)
 
 - `audit_service.php`: Audit logging service
+- `analytics_service.php`: Front-end analytics engine (#424) — W3C log parsing (`#Fields:`-directive driven; discards `cs(Cookie)`/`c-ip`), hit classification/normalization, HMAC visitor keys, longest-prefix course attribution (`analyticsAttribute`, `analyticsCompileRules`), auto rule derivation from course records (`analyticsDeriveCoursePathRules`, `analyticsUrlToHostPrefix` for URL/UNC/FS paths via `CONTENT_INVENTORY_SOURCES` + `ANALYTICS_PATH_ALIASES`), the budgeted/resumable ingest runner (`analyticsIngestRunOnce`, per-file byte cursors in `log_files`), and the read-side queries the tab and sub-app use
+- `analytics_db.php`: `getAnalyticsDb()` — `getSecondaryDb('analytics')` + lazy `analyticsEnsureSchema()`
+- `analytics_chart.php`: `analyticsRenderChart()` — two-series SVG line chart (hits + unique visitors) over day/week/month buckets, with a collapsed data table
+- `analytics_course_tab.php`: `analyticsRenderCourseTab()` — the course page's Front-end Stats tab body (function with explicit params, not a scope-coupled partial)
+- `analytics_pages.php`: shared helpers for `analytics/` pages — range/source state, query-string builder, course-name lookup, sidebar
 - `calendar_token_service.php`: Per-user, revocable bearer tokens for the public iCal feed — generate/revoke/list and the publish-eligibility query; tokens stored sha256-hashed (plaintext shown once)
 - `ches_client.php`: CHES email service client
 - `class_calendar.php`: Class calendar rendering
@@ -188,6 +194,7 @@ The SQLite database schema is defined in `database/schema.sql`. Main table group
 - **Learner tracking**: `learners` (BCPS employees taking courses, keyed by BC Gov GUID), `enrollments`, `completions`, `cohorts` (completion_mode: content/attendance/hybrid), `cohort_sessions`, `cohort_enrollments`, `session_attendance`, `cohort_completions`, `scorm_data` (SCORM 1.2 runtime), `facilitators`, `sessions`
 - **GitHub repo index** (#307): `github_repos` (org inventory + `pushed_at`-equality reindex cursor), `repo_files` + `repo_files_fts` (indexed text content), `repo_links` (per-occurrence links with byte offsets, `normalized_target` shared with `file_links`), `repo_index_runs`. Machine-written cache, no audit triggers
 - **Other**: `resource_reviews`, `saved_queries`, `github_docs`, `github_docs_fts`, `documentation_write_limits`, `scheduled_tasks`, `course_repo_conversion_jobs` (async legacy-folder→GitHub-repo conversion queue)
+- **Front-end analytics** (separate `analytics.db`, schema in `analyticsEnsureSchema()`, no audit triggers): `hits` (one row per countable request; `visitor_key` HMAC, `course_id` attributed at ingest, denormalized `ministry`/`division`/`branch`), `visitors` (`visitor_key` PK; `idir_pending` is the only plaintext identity and is nulled after resolution), `course_paths` (host + path_prefix → course, `origin` auto:*|manual), `log_files` (per-file byte cursors), `ingest_runs`
 
 ### Directory Structure
 
@@ -301,6 +308,7 @@ Existing service files and their scope:
 | Service | Scope |
 |---------|-------|
 | `includes/course_service.php` | Course notes, links, team members (CRUD + ownership) |
+| `includes/analytics_service.php` | Front-end analytics — IIS log ingest, hit→course attribution rules (auto + manual, with re-attribution), read queries |
 | `includes/class_service.php` | Service requests, class notes, facilitator/assigned lists |
 | `includes/course_edit_service.php` | Course form validation (`validateCourseForm`) and persistence (`saveCourse`) |
 | `includes/course_publish_service.php` | Course repo publishing — download/extract GitHub repo zip, deploy to private/public publish dirs, publish/unpublish state |
@@ -376,7 +384,7 @@ $errors = array_merge($errors, validateIntRange($min, $max, 'Min enrollment', 'M
 
 ### Secondary databases
 
-Use `getSecondaryDb($name)` from `includes/secondary_db.php` for new secondary databases. Existing convenience wrappers (`getNewsletterDb()`, `getContentInventoryDb()`, `getSurveysDb()`) delegate to this function.
+Use `getSecondaryDb($name)` from `includes/secondary_db.php` for new secondary databases. Existing convenience wrappers (`getNewsletterDb()`, `getContentInventoryDb()`, `getSurveysDb()`, `getAnalyticsDb()`) delegate to this function.
 
 ### Adding new scheduled tasks
 

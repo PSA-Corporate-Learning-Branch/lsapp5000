@@ -1,0 +1,1902 @@
+<?php
+
+/**
+ * Front-end analytics engine (#424).
+ *
+ * Turns IIS W3C access-log lines (and, later, beacon lines recorded in those
+ * same logs) into `hits` rows in the analytics database, attributes each hit
+ * to a course by longest path-prefix match, and answers the aggregate queries
+ * the course "Front-end Stats" tab and the analytics/ sub-app render.
+ *
+ * Design: docs/development/analytics-design.md. The load-bearing privacy rule
+ * is enforced here: the plaintext username read from a log line is used to
+ * derive an HMAC visitor key and, for authenticated sources, parked in
+ * `visitors.idir_pending` for the demographic resolver — it is never written to
+ * `hits`, and `cs(Cookie)` / `c-ip` never leave the parser at all.
+ *
+ * Layers (top to bottom), pure unless they take a PDO:
+ *   - analyticsParseFieldsDirective / analyticsParseLogLine  — W3C format
+ *   - analyticsNormalizePath / analyticsClassifyPath / analyticsIsBot / analyticsVisitorKey
+ *   - analyticsBuildHit                                     — one log row → hit or drop reason
+ *   - analyticsCompileRules / analyticsAttribute            — hit → course_id
+ *   - analyticsUrlToHostPrefix / analyticsDeriveCoursePathRules — course fields → auto rules
+ *   - analyticsIngestRunOnce                                — budgeted, resumable runner
+ *   - analyticsCourse* / analyticsOverview* / analyticsTopPages …  — read side
+ */
+
+require_once __DIR__ . '/config.php';
+
+// ---------------------------------------------------------------------------
+// Schema
+// ---------------------------------------------------------------------------
+
+/**
+ * Create the analytics tables if missing. Idempotent; safe on every connect.
+ */
+function analyticsEnsureSchema(PDO $db): void
+{
+    $db->exec("CREATE TABLE IF NOT EXISTS hits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        via TEXT NOT NULL DEFAULT 'log' CHECK(via IN ('log', 'beacon')),
+        ts_utc TEXT NOT NULL,
+        date_local TEXT NOT NULL,
+        host TEXT NOT NULL,
+        path TEXT NOT NULL,
+        hit_type TEXT NOT NULL CHECK(hit_type IN ('page', 'download')),
+        status INTEGER NOT NULL,
+        title TEXT,
+        referrer_host TEXT,
+        referrer_path TEXT,
+        site_key TEXT,
+        course_id TEXT,
+        visitor_key TEXT,
+        ministry TEXT,
+        division TEXT,
+        branch TEXT,
+        ua_browser TEXT,
+        ua_os TEXT,
+        ua_device TEXT
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_hits_course_date ON hits(course_id, date_local)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_hits_date_source ON hits(date_local, source)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_hits_host_path_date ON hits(host, path, date_local)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_hits_visitor ON hits(visitor_key)");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS visitors (
+        visitor_key TEXT PRIMARY KEY,
+        idir_pending TEXT,
+        ministry TEXT,
+        division TEXT,
+        branch TEXT,
+        classification TEXT,
+        empl_status TEXT,
+        resolved_at TEXT,
+        resolve_attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        first_seen TEXT NOT NULL,
+        last_seen TEXT NOT NULL
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_visitors_pending ON visitors(idir_pending) WHERE idir_pending IS NOT NULL");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS course_paths (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        course_id TEXT NOT NULL,
+        host TEXT NOT NULL,
+        path_prefix TEXT NOT NULL,
+        origin TEXT NOT NULL DEFAULT 'manual',
+        created_by_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        UNIQUE(host, path_prefix, course_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_course_paths_course ON course_paths(course_id)");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS log_files (
+        source TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        byte_offset INTEGER NOT NULL DEFAULT 0,
+        size_seen INTEGER NOT NULL DEFAULT 0,
+        fields_json TEXT,
+        last_ts TEXT,
+        completed_at TEXT,
+        updated_at TEXT,
+        PRIMARY KEY (source, filename)
+    )");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS ingest_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        source TEXT NOT NULL,
+        lines_read INTEGER NOT NULL DEFAULT 0,
+        hits_stored INTEGER NOT NULL DEFAULT 0,
+        dropped_status INTEGER NOT NULL DEFAULT 0,
+        dropped_method INTEGER NOT NULL DEFAULT 0,
+        dropped_asset INTEGER NOT NULL DEFAULT 0,
+        dropped_bot INTEGER NOT NULL DEFAULT 0,
+        dropped_ignored INTEGER NOT NULL DEFAULT 0,
+        dropped_beacon INTEGER NOT NULL DEFAULT 0,
+        dropped_malformed INTEGER NOT NULL DEFAULT 0,
+        partial_206 INTEGER NOT NULL DEFAULT 0,
+        files_touched INTEGER NOT NULL DEFAULT 0,
+        budget_exhausted INTEGER NOT NULL DEFAULT 0,
+        error TEXT
+    )");
+}
+
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
+
+/**
+ * Read an array-valued config constant defensively (config.local.php may
+ * override the defaults with anything), as a wide type.
+ *
+ * @return array<string, mixed>
+ */
+function analyticsConfigArray(string $name): array
+{
+    if (!defined($name)) {
+        return [];
+    }
+    $v = constant($name);
+    return is_array($v) ? $v : [];
+}
+
+/**
+ * Registered log sources (ANALYTICS_LOG_SOURCES), keyed by source key.
+ *
+ * @return array<string, array{label: string, host: string, log_dir: string, authenticated: bool}>
+ */
+function analyticsLogSources(): array
+{
+    $sources = analyticsConfigArray('ANALYTICS_LOG_SOURCES');
+    $out = [];
+    foreach ($sources as $key => $cfg) {
+        if (!is_array($cfg)) {
+            continue;
+        }
+        $out[(string)$key] = [
+            'label' => (string)($cfg['label'] ?? $key),
+            'host' => strtolower(trim((string)($cfg['host'] ?? ''))),
+            'log_dir' => (string)($cfg['log_dir'] ?? ''),
+            'authenticated' => !empty($cfg['authenticated']),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Hosts we serve ourselves — used to keep referrer paths for internal referrers
+ * and to recognise "our" URLs when deriving attribution rules.
+ *
+ * @return list<string>
+ */
+function analyticsOwnHosts(): array
+{
+    $hosts = [];
+    foreach (analyticsLogSources() as $s) {
+        if ($s['host'] !== '') {
+            $hosts[] = $s['host'];
+        }
+    }
+    return array_values(array_unique($hosts));
+}
+
+/**
+ * Filter/classification defaults. Overridable per call (tests) or, later, from
+ * settings. Everything is matched against the *normalized* (lowercased) path.
+ *
+ * @return array<string, mixed>
+ */
+function analyticsDefaultOptions(): array
+{
+    $base = defined('APP_BASE_PATH') ? rtrim((string)APP_BASE_PATH, '/') : '';
+    return [
+        'countable_statuses' => [200, 304],
+        'page_extensions' => ['', 'htm', 'html', 'xhtml', 'shtml', 'aspx', 'asp', 'php', 'cshtml', 'jsp'],
+        'download_extensions' => [
+            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pps', 'ppsx', 'csv', 'zip', '7z', 'rar',
+            'mp4', 'm4v', 'mp3', 'm4a', 'mov', 'wmv', 'avi', 'webm', 'ogg', 'ogv', 'wav',
+            'epub', 'rtf', 'pub', 'vsd', 'vsdx', 'xps', 'odt', 'ods', 'odp', 'one', 'msg', 'ics',
+        ],
+        // Substrings (case-insensitive) that mark machine traffic. An empty UA is machine traffic too.
+        'bot_patterns' => [
+            'bot', 'crawl', 'spider', 'slurp', 'monitor', 'pingdom', 'uptime', 'headless', 'phantomjs',
+            'python-requests', 'python/', 'curl/', 'wget', 'go-http-client', 'java/', 'okhttp', 'libwww',
+            'siteimprove', 'facebookexternalhit', 'microsoft exchange', 'microsoft office', 'ms-office',
+            'outlook', 'scan', 'lighthouse', 'axios', 'node-fetch', 'powershell', 'winhttp',
+        ],
+        // Path prefixes never counted (matched on the normalized path). LSApp itself is
+        // a different question from content reach — decided 2026-08-15.
+        'ignore_path_prefixes' => [($base !== '' ? $base : '/lsapp') . '/'],
+        // Normalized usernames (domain\user, lowercase) never counted — service accounts.
+        'ignore_usernames' => [],
+        // Request paths whose query string carries a beacon (plane B).
+        'collector_paths' => [
+            ($base !== '' ? $base : '/lsapp') . '/analytics/collect.php',
+            ($base !== '' ? $base : '/lsapp') . '/analytics/collect.gif',
+        ],
+        'max_title_length' => 200,
+        'stale_visitor_days' => 180,
+        'timezone' => 'America/Vancouver',
+    ];
+}
+
+// ---------------------------------------------------------------------------
+// W3C parsing
+// ---------------------------------------------------------------------------
+
+/**
+ * '#Fields: date time cs-method …' → ['date', 'time', 'cs-method', …]. Any other
+ * directive (or a data line) yields [].
+ *
+ * @return list<string>
+ */
+function analyticsParseFieldsDirective(string $line): array
+{
+    if (!str_starts_with($line, '#Fields:')) {
+        return [];
+    }
+    $rest = trim(substr($line, strlen('#Fields:')));
+    if ($rest === '') {
+        return [];
+    }
+    return array_values(array_filter(preg_split('/\s+/', $rest) ?: [], fn($f) => $f !== ''));
+}
+
+/**
+ * Split one W3C data line into field => value using the current #Fields layout.
+ *
+ * W3C values are single-space delimited; IIS writes '+' for spaces inside a
+ * value and '-' for empty. Returns null for directive lines, blank lines, or a
+ * token count that does not match the layout (a truncated line mid-write, or a
+ * layout change we have not seen the directive for yet).
+ *
+ * `cs(Cookie)` and `c-ip` are deliberately dropped here — session tokens and
+ * client addresses never reach the hit builder, so no downstream code path can
+ * persist them.
+ *
+ * @param list<string> $fields
+ * @return array<string, string|null>|null
+ */
+function analyticsParseLogLine(string $line, array $fields): ?array
+{
+    $line = rtrim($line, "\r\n");
+    if ($line === '' || $line[0] === '#' || $fields === []) {
+        return null;
+    }
+    $parts = explode(' ', $line);
+    if (count($parts) !== count($fields)) {
+        return null;
+    }
+    $row = [];
+    foreach ($fields as $i => $name) {
+        if ($name === 'cs(Cookie)' || $name === 'c-ip') {
+            continue;
+        }
+        $v = $parts[$i];
+        if ($v === '-' || $v === '') {
+            $row[$name] = null;
+            continue;
+        }
+        // IIS substitutes '+' for a space inside any logged value.
+        if ($name === 'cs(User-Agent)' || $name === 'cs(Referer)') {
+            $v = str_replace('+', ' ', $v);
+        }
+        $row[$name] = $v;
+    }
+    return $row;
+}
+
+// ---------------------------------------------------------------------------
+// Normalization / classification
+// ---------------------------------------------------------------------------
+
+/**
+ * Canonical page path for grouping and attribution: percent-decoded, lowercased
+ * (IIS is case-insensitive), duplicate slashes collapsed, query dropped, and a
+ * default document folded into its folder.
+ */
+function analyticsNormalizePath(string $path): string
+{
+    $path = trim($path);
+    if (($q = strpos($path, '?')) !== false) {
+        $path = substr($path, 0, $q);
+    }
+    if (($h = strpos($path, '#')) !== false) {
+        $path = substr($path, 0, $h);
+    }
+    $path = str_replace('+', ' ', rawurldecode($path));
+    $path = str_replace('\\', '/', $path);
+    $path = preg_replace('#/{2,}#', '/', $path) ?? $path;
+    $path = strtolower($path);
+    if ($path === '' || $path[0] !== '/') {
+        $path = '/' . $path;
+    }
+    // Control characters have no business in a path; strip rather than store.
+    $path = preg_replace('/[\x00-\x1F\x7F]/', '', $path) ?? $path;
+    $path = preg_replace('#/(index|default)\.(html?|aspx?|php)$#', '/', $path) ?? $path;
+    return $path;
+}
+
+/**
+ * 'page' | 'download' | 'asset' from the normalized path's extension.
+ *
+ * @param array<string, mixed> $opts
+ */
+function analyticsClassifyPath(string $path, array $opts): string
+{
+    if ($path === '' || str_ends_with($path, '/')) {
+        return 'page';
+    }
+    $last = substr($path, strrpos($path, '/') + 1);
+    $dot = strrpos($last, '.');
+    $ext = $dot === false ? '' : strtolower(substr($last, $dot + 1));
+    if (in_array($ext, $opts['page_extensions'] ?? [], true)) {
+        return 'page';
+    }
+    if (in_array($ext, $opts['download_extensions'] ?? [], true)) {
+        return 'download';
+    }
+    return 'asset';
+}
+
+/**
+ * Machine traffic by user agent. No UA at all counts as machine traffic.
+ *
+ * @param array<string, mixed> $opts
+ */
+function analyticsIsBot(?string $ua, array $opts): bool
+{
+    if ($ua === null || trim($ua) === '') {
+        return true;
+    }
+    $needle = strtolower($ua);
+    foreach ($opts['bot_patterns'] ?? [] as $p) {
+        if ($p !== '' && str_contains($needle, strtolower($p))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * 'IDIR\AHaggett' → 'idir\ahaggett'; '-'/empty → null.
+ */
+function analyticsNormalizeUsername(?string $raw): ?string
+{
+    if ($raw === null) {
+        return null;
+    }
+    $raw = trim($raw);
+    if ($raw === '' || $raw === '-') {
+        return null;
+    }
+    return strtolower(str_replace('/', '\\', $raw));
+}
+
+/**
+ * The bare IDIR from a normalized username, or null when the account is not in
+ * the IDIR domain (service accounts, other domains, domain-less names).
+ */
+function analyticsIdirFromUsername(?string $normalized): ?string
+{
+    if ($normalized === null) {
+        return null;
+    }
+    if (!str_starts_with($normalized, 'idir\\')) {
+        return null;
+    }
+    $idir = substr($normalized, 5);
+    return $idir !== '' ? $idir : null;
+}
+
+/**
+ * Pseudonymous, stable visitor key: HMAC-SHA256(pepper, normalized username).
+ * The pepper is a secret so a low-entropy IDIR cannot be dictionary-reversed
+ * from the key alone; rotating it orphans every existing key.
+ */
+function analyticsVisitorKey(string $pepper, ?string $rawUsername): ?string
+{
+    $u = analyticsNormalizeUsername($rawUsername);
+    if ($u === null) {
+        return null;
+    }
+    return hash_hmac('sha256', $u, $pepper);
+}
+
+/**
+ * Local calendar date for a UTC W3C timestamp.
+ */
+function analyticsLocalDate(string $date, string $time, string $tz): string
+{
+    static $cache = [];
+    $key = $date . ' ' . substr($time, 0, 5) . '|' . $tz;
+    if (!isset($cache[$key])) {
+        try {
+            $dt = new DateTimeImmutable($date . ' ' . $time, new DateTimeZone('UTC'));
+            $cache[$key] = $dt->setTimezone(new DateTimeZone($tz))->format('Y-m-d');
+        } catch (Exception $e) {
+            $cache[$key] = $date;
+        }
+        if (count($cache) > 5000) {
+            $cache = [$key => $cache[$key]];
+        }
+    }
+    return $cache[$key];
+}
+
+/**
+ * Split a referrer URL into host (lowercased) and, for our own hosts, a
+ * normalized path. External referrers keep the host only.
+ *
+ * @param list<string> $ownHosts
+ * @return array{0: string|null, 1: string|null}
+ */
+function analyticsSplitReferrer(?string $referer, array $ownHosts): array
+{
+    if ($referer === null || $referer === '') {
+        return [null, null];
+    }
+    $parts = @parse_url($referer);
+    if (!is_array($parts) || empty($parts['host'])) {
+        return [null, null];
+    }
+    $host = strtolower($parts['host']);
+    if (in_array($host, $ownHosts, true)) {
+        return [$host, analyticsNormalizePath($parts['path'] ?? '/')];
+    }
+    return [$host, null];
+}
+
+// ---------------------------------------------------------------------------
+// Hit building
+// ---------------------------------------------------------------------------
+
+/**
+ * One parsed log row → ['hit' => [...]] or ['drop' => reason].
+ *
+ * Drop reasons (each counted separately by the runner): 'malformed', 'method',
+ * 'status', 'ignored', 'asset', 'bot', 'beacon'. The 'hit' carries a transient
+ * 'username' (normalized) that the runner uses for the visitors upsert and
+ * never inserts into `hits`.
+ *
+ * @param array<string, string|null>|null $row
+ * @param array{label: string, host: string, log_dir: string, authenticated: bool} $source
+ * @param array<string, mixed> $opts
+ * @return array{hit?: array<string, mixed>, drop?: string, status?: int}
+ */
+function analyticsBuildHit(?array $row, string $sourceKey, array $source, array $opts, string $pepper): array
+{
+    if ($row === null) {
+        return ['drop' => 'malformed'];
+    }
+    $method = strtoupper((string)($row['cs-method'] ?? ''));
+    $status = (int)($row['sc-status'] ?? 0);
+    $stem = (string)($row['cs-uri-stem'] ?? '');
+    if ($stem === '') {
+        return ['drop' => 'malformed'];
+    }
+
+    if ($method !== 'GET') {
+        return ['drop' => 'method', 'status' => $status];
+    }
+    if (!in_array($status, $opts['countable_statuses'] ?? [200, 304], true)) {
+        return ['drop' => 'status', 'status' => $status];
+    }
+
+    $ownHosts = analyticsOwnHosts();
+    if ($source['host'] !== '' && !in_array($source['host'], $ownHosts, true)) {
+        $ownHosts[] = $source['host'];
+    }
+
+    $requestPath = analyticsNormalizePath($stem);
+    $isBeacon = false;
+    foreach ($opts['collector_paths'] ?? [] as $cp) {
+        if ($requestPath === strtolower($cp)) {
+            $isBeacon = true;
+            break;
+        }
+    }
+
+    // Explicit ignore rules win over heuristics, so their counters stay honest.
+    if (!$isBeacon) {
+        foreach ($opts['ignore_path_prefixes'] ?? [] as $prefix) {
+            if ($prefix !== '' && str_starts_with($requestPath, strtolower($prefix))) {
+                return ['drop' => 'ignored'];
+            }
+        }
+    }
+    $username = analyticsNormalizeUsername($row['cs-username'] ?? null);
+    if ($username !== null && in_array($username, $opts['ignore_usernames'] ?? [], true)) {
+        return ['drop' => 'ignored'];
+    }
+
+    $ua = $row['cs(User-Agent)'] ?? null;
+    if (analyticsIsBot($ua, $opts)) {
+        return ['drop' => 'bot'];
+    }
+
+    $via = 'log';
+    $title = null;
+    $siteKey = null;
+    $refHost = null;
+    $refPath = null;
+
+    if ($isBeacon) {
+        $via = 'beacon';
+        $q = [];
+        parse_str((string)($row['cs-uri-query'] ?? ''), $q);
+        $u = is_string($q['u'] ?? null) ? trim($q['u']) : '';
+        $parts = $u !== '' ? @parse_url($u) : false;
+        if (
+            !is_array($parts) || empty($parts['host'])
+            || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
+        ) {
+            return ['drop' => 'beacon'];
+        }
+        $host = strtolower($parts['host']);
+        $path = analyticsNormalizePath($parts['path'] ?? '/');
+        $t = is_string($q['t'] ?? null) ? trim($q['t']) : '';
+        if ($t !== '') {
+            $t = preg_replace('/[\x00-\x1F\x7F]/u', '', $t) ?? $t;
+            $title = mb_substr($t, 0, (int)($opts['max_title_length'] ?? 200));
+        }
+        $s = is_string($q['s'] ?? null) ? trim($q['s']) : '';
+        if ($s !== '' && preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $s)) {
+            $siteKey = $s;
+        }
+        $r = is_string($q['r'] ?? null) ? trim($q['r']) : '';
+        [$refHost, $refPath] = analyticsSplitReferrer($r !== '' ? $r : ($row['cs(Referer)'] ?? null), $ownHosts);
+    } else {
+        $host = strtolower(trim((string)($row['cs-host'] ?? '')));
+        if ($host === '') {
+            $host = $source['host'];
+        }
+        // Strip a port if a proxy put one on cs-host.
+        if (($c = strpos($host, ':')) !== false) {
+            $host = substr($host, 0, $c);
+        }
+        $path = $requestPath;
+        [$refHost, $refPath] = analyticsSplitReferrer($row['cs(Referer)'] ?? null, $ownHosts);
+    }
+
+    $type = analyticsClassifyPath($path, $opts);
+    if ($type === 'asset') {
+        return ['drop' => 'asset'];
+    }
+
+    $date = (string)($row['date'] ?? '');
+    $time = (string)($row['time'] ?? '00:00:00');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{2}:\d{2}:\d{2}$/', $time)) {
+        return ['drop' => 'malformed'];
+    }
+
+    return ['hit' => [
+        'source' => $sourceKey,
+        'via' => $via,
+        'ts_utc' => $date . ' ' . $time,
+        'date_local' => analyticsLocalDate($date, $time, (string)($opts['timezone'] ?? 'America/Vancouver')),
+        'host' => $host,
+        'path' => $path,
+        'hit_type' => $type,
+        'status' => $status,
+        'title' => $title,
+        'referrer_host' => $refHost,
+        'referrer_path' => $refPath,
+        'site_key' => $siteKey,
+        'visitor_key' => analyticsVisitorKey($pepper, $username),
+        'username' => $username,
+        'authenticated' => $source['authenticated'],
+    ]];
+}
+
+// ---------------------------------------------------------------------------
+// Attribution
+// ---------------------------------------------------------------------------
+
+/**
+ * Compile course_paths rows into a lookup: host → list of [prefix, course_id]
+ * sorted longest-prefix first; the '*' host holds beacon site keys.
+ *
+ * @param list<array{course_id: string, host: string, path_prefix: string}> $rows
+ * @return array<string, list<array{0: string, 1: string}>>
+ */
+function analyticsCompileRules(array $rows): array
+{
+    $byHost = [];
+    foreach ($rows as $r) {
+        $host = strtolower((string)$r['host']);
+        $prefix = (string)$r['path_prefix'];
+        if ($host !== '*') {
+            $prefix = strtolower($prefix);
+        }
+        $byHost[$host][] = [$prefix, (string)$r['course_id']];
+    }
+    foreach ($byHost as &$list) {
+        usort($list, fn($a, $b) => strlen($b[0]) <=> strlen($a[0]) ?: strcmp($a[0], $b[0]) ?: strcmp($a[1], $b[1]));
+    }
+    unset($list);
+    return $byHost;
+}
+
+/**
+ * Course for a hit: exact site-key match first, then the longest matching path
+ * prefix on the hit's host. Null when nothing matches.
+ *
+ * @param array<string, list<array{0: string, 1: string}>> $rules
+ */
+function analyticsAttribute(string $host, string $path, ?string $siteKey, array $rules): ?string
+{
+    if ($siteKey !== null && $siteKey !== '' && isset($rules['*'])) {
+        foreach ($rules['*'] as [$key, $courseId]) {
+            if ($key === $siteKey) {
+                return $courseId;
+            }
+        }
+    }
+    $host = strtolower($host);
+    if (!isset($rules[$host])) {
+        return null;
+    }
+    $path = strtolower($path);
+    foreach ($rules[$host] as [$prefix, $courseId]) {
+        if (str_starts_with($path, $prefix)) {
+            return $courseId;
+        }
+    }
+    return null;
+}
+
+/**
+ * Load and compile the current rules.
+ *
+ * @return array<string, list<array{0: string, 1: string}>>
+ */
+function analyticsLoadRules(PDO $aDb): array
+{
+    $rows = $aDb->query("SELECT course_id, host, path_prefix FROM course_paths")->fetchAll(PDO::FETCH_ASSOC);
+    return analyticsCompileRules($rows);
+}
+
+/**
+ * Normalize a user-entered or derived prefix: lowercase, leading and trailing
+ * slash. Returns null when it would be too broad to be a rule (bare '/').
+ */
+function analyticsNormalizePrefix(string $prefix): ?string
+{
+    $p = analyticsNormalizePath($prefix);
+    if (!str_ends_with($p, '/')) {
+        $last = substr($p, strrpos($p, '/') + 1);
+        if (preg_match('/\.[a-z0-9]{1,5}$/', $last)) {
+            // A file was given: attribute its folder.
+            $p = substr($p, 0, strrpos($p, '/') + 1);
+        } else {
+            // A folder without its trailing slash.
+            $p .= '/';
+        }
+    }
+    if ($p === '/' || $p === '') {
+        return null;
+    }
+    return $p;
+}
+
+/**
+ * URL/UNC/filesystem-path aliases used to turn what a course record already
+ * holds into (host, prefix). Config-supplied ANALYTICS_PATH_ALIASES first, then
+ * the content-inventory sources (scan_root ↔ base_url), then bare host roots.
+ *
+ * @return list<array{match: string, host: string, base: string}>
+ */
+function analyticsPathAliases(): array
+{
+    $aliases = [];
+    foreach (analyticsConfigArray('ANALYTICS_PATH_ALIASES') as $a) {
+        if (is_array($a) && !empty($a['match']) && !empty($a['host'])) {
+            $aliases[] = ['match' => (string)$a['match'], 'host' => strtolower((string)$a['host']), 'base' => (string)($a['base'] ?? '/')];
+        }
+    }
+    foreach (analyticsConfigArray('CONTENT_INVENTORY_SOURCES') as $src) {
+        if (!is_array($src) || empty($src['base_url'])) {
+            continue;
+        }
+        $u = @parse_url((string)$src['base_url']);
+        if (!is_array($u) || empty($u['host'])) {
+            continue;
+        }
+        $host = strtolower($u['host']);
+        $base = rtrim((string)($u['path'] ?? '/'), '/') . '/';
+        if (!empty($src['scan_root'])) {
+            $aliases[] = ['match' => rtrim((string)$src['scan_root'], '/\\') . '/', 'host' => $host, 'base' => $base];
+        }
+        $aliases[] = ['match' => 'https://' . $host . '/', 'host' => $host, 'base' => '/'];
+    }
+    foreach (analyticsOwnHosts() as $host) {
+        $aliases[] = ['match' => 'https://' . $host . '/', 'host' => $host, 'base' => '/'];
+    }
+    return $aliases;
+}
+
+/**
+ * Map a URL, UNC path or filesystem path from a course record to
+ * [host, path_prefix], or null when it is not on a host we log or would be too
+ * broad (a bare host root or an alias base alone).
+ *
+ * @param list<array{match: string, host: string, base: string}> $aliases
+ * @return array{0: string, 1: string}|null
+ */
+function analyticsUrlToHostPrefix(string $value, array $aliases): ?array
+{
+    $value = trim($value);
+    if ($value === '') {
+        return null;
+    }
+    $result = analyticsUrlToHostPrefixRaw($value, $aliases);
+    if ($result === null) {
+        return null;
+    }
+    // Any alias base on that host (e.g. /learning/ — the whole intranet tree) is
+    // too broad to be one course's rule, whichever alias happened to match.
+    foreach ($aliases as $a) {
+        if ($a['host'] === $result[0] && strtolower(rtrim($a['base'], '/') . '/') === $result[1]) {
+            return null;
+        }
+    }
+    return $result;
+}
+
+/**
+ * @param list<array{match: string, host: string, base: string}> $aliases
+ * @return array{0: string, 1: string}|null
+ */
+function analyticsUrlToHostPrefixRaw(string $value, array $aliases): ?array
+{
+
+    if (preg_match('#^https?://#i', $value)) {
+        $u = @parse_url($value);
+        if (!is_array($u) || empty($u['host'])) {
+            return null;
+        }
+        $host = strtolower($u['host']);
+        $path = analyticsNormalizePath($u['path'] ?? '/');
+        foreach ($aliases as $a) {
+            if (!preg_match('#^https?://#i', $a['match'])) {
+                continue;
+            }
+            $am = @parse_url($a['match']);
+            if (!is_array($am) || strtolower((string)($am['host'] ?? '')) !== $host) {
+                continue;
+            }
+            $abase = strtolower(rtrim((string)($am['path'] ?? '/'), '/') . '/');
+            if (!str_starts_with($path, $abase)) {
+                continue;
+            }
+            $rest = substr($path, strlen($abase));
+            return analyticsPrefixFromRest($a['host'], rtrim($a['base'], '/') . '/' . $rest, $a['base']);
+        }
+        return null;
+    }
+
+    // UNC or filesystem path: compare with normalized separators, case-insensitively.
+    $norm = rtrim(strtolower(str_replace('\\', '/', $value)), '/');
+    foreach ($aliases as $a) {
+        if (preg_match('#^https?://#i', $a['match'])) {
+            continue;
+        }
+        $m = rtrim(strtolower(str_replace('\\', '/', $a['match'])), '/');
+        if ($norm !== $m && !str_starts_with($norm, $m . '/')) {
+            continue;
+        }
+        $rest = ltrim(substr($norm, strlen($m)), '/');
+        return analyticsPrefixFromRest($a['host'], rtrim($a['base'], '/') . '/' . $rest, $a['base']);
+    }
+    return null;
+}
+
+/**
+ * @return array{0: string, 1: string}|null
+ */
+function analyticsPrefixFromRest(string $host, string $candidate, string $base): ?array
+{
+    $prefix = analyticsNormalizePrefix($candidate);
+    if ($prefix === null) {
+        return null;
+    }
+    $baseNorm = strtolower(rtrim($base, '/') . '/');
+    if ($prefix === $baseNorm) {
+        return null; // the alias base alone (e.g. /learning/) is the whole tree
+    }
+    return [$host, $prefix];
+}
+
+/**
+ * Derive auto attribution rules from what courses already record: URLs in
+ * courses_links on our hosts, path_live (URL, UNC or FS path), the legacy
+ * content folder, and the published course-site slug.
+ *
+ * @param list<array{match: string, host: string, base: string}> $aliases
+ * @param array{private?: string, public?: string} $publishHosts host per repo_publish_target
+ * @return list<array{course_id: string, host: string, path_prefix: string, origin: string}>
+ */
+function analyticsDeriveCoursePathRules(PDO $mainDb, array $aliases, array $publishHosts): array
+{
+    $rules = [];
+    $seen = [];
+    $add = function (string $courseId, ?array $hp, string $origin) use (&$rules, &$seen): void {
+        if ($hp === null) {
+            return;
+        }
+        $key = $courseId . '|' . $hp[0] . '|' . $hp[1];
+        if (isset($seen[$key])) {
+            return;
+        }
+        $seen[$key] = true;
+        $rules[] = ['course_id' => $courseId, 'host' => $hp[0], 'path_prefix' => $hp[1], 'origin' => $origin];
+    };
+
+    // Which content-inventory source key maps to which alias base? For the
+    // legacy folder we need base per source; derive from aliases where the
+    // match is a filesystem root (best effort) or fall back to config sources.
+    $legacyBases = [];
+    foreach (analyticsConfigArray('CONTENT_INVENTORY_SOURCES') as $k => $src) {
+        $u = is_array($src) && !empty($src['base_url']) ? @parse_url((string)$src['base_url']) : false;
+        if (is_array($u) && !empty($u['host'])) {
+            $legacyBases[(string)$k] = ['host' => strtolower($u['host']), 'base' => rtrim((string)($u['path'] ?? '/'), '/') . '/'];
+        }
+    }
+    if ($legacyBases === []) {
+        // Tests / minimal config: 'learning' → first alias whose base is /learning/, 'public' → first '/' base.
+        foreach ($aliases as $a) {
+            if (!isset($legacyBases['learning']) && $a['base'] === '/learning/') {
+                $legacyBases['learning'] = ['host' => $a['host'], 'base' => '/learning/'];
+            }
+            if (!isset($legacyBases['public']) && $a['base'] === '/' && str_contains($a['host'], 'learn.')) {
+                $legacyBases['public'] = ['host' => $a['host'], 'base' => '/'];
+            }
+        }
+    }
+
+    $courses = $mainDb->query("SELECT course_id, path_live, legacy_content_folder, legacy_content_source, course_name_slug, repo_publish_target, repo_published_at FROM courses")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($courses as $c) {
+        $cid = (string)$c['course_id'];
+
+        if (!empty($c['path_live'])) {
+            $add($cid, analyticsUrlToHostPrefix((string)$c['path_live'], $aliases), 'auto:path_live');
+        }
+
+        $folder = trim((string)($c['legacy_content_folder'] ?? ''), " \t/\\");
+        $srcKey = (string)($c['legacy_content_source'] ?? '');
+        if ($folder !== '' && isset($legacyBases[$srcKey])) {
+            $b = $legacyBases[$srcKey];
+            $prefix = analyticsNormalizePrefix($b['base'] . str_replace('\\', '/', $folder) . '/');
+            if ($prefix !== null && $prefix !== strtolower($b['base'])) {
+                $add($cid, [$b['host'], $prefix], 'auto:legacy_folder');
+            }
+        }
+
+        $target = (string)($c['repo_publish_target'] ?? '');
+        $slug = trim((string)($c['course_name_slug'] ?? ''));
+        if ($target !== '' && $slug !== '' && !empty($c['repo_published_at']) && isset($publishHosts[$target])) {
+            $prefix = analyticsNormalizePrefix('/courses/' . $slug . '/');
+            if ($prefix !== null) {
+                $add($cid, [strtolower($publishHosts[$target]), $prefix], 'auto:published');
+            }
+        }
+    }
+
+    $links = $mainDb->query("SELECT course_id, url FROM courses_links WHERE url IS NOT NULL AND url <> ''")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($links as $l) {
+        $add((string)$l['course_id'], analyticsUrlToHostPrefix((string)$l['url'], $aliases), 'auto:links');
+    }
+
+    return $rules;
+}
+
+/**
+ * Hosts for published course sites per repo_publish_target, from the source
+ * registry: 'private' → the authenticated source's host, 'public' → the first
+ * unauthenticated one.
+ *
+ * @return array{private?: string, public?: string}
+ */
+function analyticsPublishHosts(): array
+{
+    $out = [];
+    foreach (analyticsLogSources() as $s) {
+        if ($s['host'] === '') {
+            continue;
+        }
+        if ($s['authenticated'] && !isset($out['private'])) {
+            $out['private'] = $s['host'];
+        }
+        if (!$s['authenticated'] && !isset($out['public'])) {
+            $out['public'] = $s['host'];
+        }
+    }
+    return $out;
+}
+
+/**
+ * Replace every auto:* rule with the freshly derived set, leaving manual rules
+ * untouched. Runs at the top of each ingest (cheap: a few hundred courses).
+ *
+ * @param list<array{match: string, host: string, base: string}>|null $aliases
+ * @param array{private?: string, public?: string}|null $publishHosts
+ * @return array{auto_rules: int, changed: bool, reattributed?: int}
+ */
+function analyticsSyncAutoCoursePaths(PDO $aDb, PDO $mainDb, ?array $aliases = null, ?array $publishHosts = null): array
+{
+    $aliases ??= analyticsPathAliases();
+    $publishHosts ??= analyticsPublishHosts();
+    $rules = analyticsDeriveCoursePathRules($mainDb, $aliases, $publishHosts);
+
+    $current = $aDb->query("SELECT course_id, host, path_prefix, origin FROM course_paths WHERE origin LIKE 'auto:%' ORDER BY course_id, host, path_prefix, origin")->fetchAll(PDO::FETCH_ASSOC);
+    $want = $rules;
+    usort($want, fn($a, $b) => [$a['course_id'], $a['host'], $a['path_prefix'], $a['origin']] <=> [$b['course_id'], $b['host'], $b['path_prefix'], $b['origin']]);
+    if ($current === $want) {
+        return ['auto_rules' => count($rules), 'changed' => false];
+    }
+
+    $aDb->beginTransaction();
+    try {
+        $aDb->exec("DELETE FROM course_paths WHERE origin LIKE 'auto:%'");
+        $ins = $aDb->prepare("INSERT OR IGNORE INTO course_paths (course_id, host, path_prefix, origin) VALUES (?, ?, ?, ?)");
+        foreach ($rules as $r) {
+            $ins->execute([$r['course_id'], $r['host'], $r['path_prefix'], $r['origin']]);
+        }
+        $aDb->commit();
+    } catch (Throwable $e) {
+        $aDb->rollBack();
+        throw $e;
+    }
+
+    // Re-attribute stored hits under every prefix that appeared or disappeared,
+    // so tying a course to a folder claims its existing traffic too — bounded by
+    // the changed prefixes, never the whole table.
+    $key = fn(array $r): string => $r['host'] . '|' . $r['path_prefix'];
+    $before = array_fill_keys(array_map($key, $current), true);
+    $after = array_fill_keys(array_map($key, $want), true);
+    $touched = array_keys(array_diff_key($before, $after) + array_diff_key($after, $before));
+    // A prefix whose course changed (same host+prefix, different course) is in neither diff; catch it too.
+    $courseBefore = [];
+    foreach ($current as $r) {
+        $courseBefore[$key($r)][] = $r['course_id'];
+    }
+    foreach ($want as $r) {
+        $k = $key($r);
+        if (isset($courseBefore[$k]) && !in_array($r['course_id'], $courseBefore[$k], true)) {
+            $touched[] = $k;
+        }
+    }
+    $reattributed = 0;
+    foreach (array_unique($touched) as $k) {
+        [$host, $prefix] = explode('|', $k, 2);
+        $reattributed += $host === '*' ? analyticsReattributeSiteKey($aDb, $prefix) : analyticsReattributePrefix($aDb, $host, $prefix);
+    }
+    return ['auto_rules' => count($rules), 'changed' => true, 'reattributed' => $reattributed];
+}
+
+/**
+ * Re-run attribution for every stored hit under (host, prefix). Bounded by the
+ * prefix, so adding/removing one rule never touches the whole table.
+ *
+ * @return int rows updated
+ */
+function analyticsReattributePrefix(PDO $aDb, string $host, string $prefix): int
+{
+    $rules = analyticsLoadRules($aDb);
+    $host = strtolower($host);
+    $like = analyticsLikeEscape(strtolower($prefix)) . '%';
+    $sel = $aDb->prepare("SELECT id, path, site_key, course_id FROM hits WHERE host = ? AND path LIKE ? ESCAPE '\\'");
+    $sel->execute([$host, $like]);
+    $upd = $aDb->prepare("UPDATE hits SET course_id = ? WHERE id = ?");
+    $n = 0;
+    $aDb->beginTransaction();
+    try {
+        while ($row = $sel->fetch(PDO::FETCH_ASSOC)) {
+            $new = analyticsAttribute($host, (string)$row['path'], $row['site_key'] !== null ? (string)$row['site_key'] : null, $rules);
+            if ($new !== $row['course_id']) {
+                $upd->execute([$new, $row['id']]);
+                $n++;
+            }
+        }
+        $aDb->commit();
+    } catch (Throwable $e) {
+        $aDb->rollBack();
+        throw $e;
+    }
+    return $n;
+}
+
+function analyticsLikeEscape(string $s): string
+{
+    return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $s);
+}
+
+/**
+ * Add a manual attribution rule and re-attribute existing hits under it.
+ *
+ * @return array{message: string, type: string}
+ */
+function analyticsAddCoursePath(PDO $aDb, string $courseId, string $host, string $prefix, ?int $createdById): array
+{
+    $courseId = trim($courseId);
+    $host = strtolower(trim($host));
+    if ($courseId === '' || $host === '') {
+        return ['message' => 'Course and host are required.', 'type' => 'danger'];
+    }
+    if ($host !== '*' && !preg_match('/^[a-z0-9.-]+$/', $host)) {
+        return ['message' => 'That does not look like a host name.', 'type' => 'danger'];
+    }
+    if ($host === '*') {
+        $key = trim($prefix);
+        if (!preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $key)) {
+            return ['message' => 'Site keys may contain letters, digits, dots, dashes, underscores and colons (max 80).', 'type' => 'danger'];
+        }
+        $norm = $key;
+    } else {
+        $norm = analyticsNormalizePrefix($prefix);
+        if ($norm === null) {
+            return ['message' => 'A path prefix must name a folder below the host root — a bare / would count the whole site.', 'type' => 'danger'];
+        }
+    }
+    $exists = $aDb->prepare("SELECT id FROM course_paths WHERE host = ? AND path_prefix = ? AND course_id = ?");
+    $exists->execute([$host, $norm, $courseId]);
+    if ($exists->fetchColumn()) {
+        return ['message' => 'That rule already exists.', 'type' => 'warning'];
+    }
+    $ins = $aDb->prepare("INSERT INTO course_paths (course_id, host, path_prefix, origin, created_by_id) VALUES (?, ?, ?, 'manual', ?)");
+    $ins->execute([$courseId, $host, $norm, $createdById]);
+    $n = $host === '*' ? analyticsReattributeSiteKey($aDb, $norm) : analyticsReattributePrefix($aDb, $host, $norm);
+    return ['message' => "Rule added; $n existing hit" . ($n === 1 ? '' : 's') . ' re-attributed.', 'type' => 'success'];
+}
+
+/**
+ * Re-run attribution for hits carrying a beacon site key.
+ */
+function analyticsReattributeSiteKey(PDO $aDb, string $siteKey): int
+{
+    $rules = analyticsLoadRules($aDb);
+    $sel = $aDb->prepare("SELECT id, host, path, course_id FROM hits WHERE site_key = ?");
+    $sel->execute([$siteKey]);
+    $upd = $aDb->prepare("UPDATE hits SET course_id = ? WHERE id = ?");
+    $n = 0;
+    while ($row = $sel->fetch(PDO::FETCH_ASSOC)) {
+        $new = analyticsAttribute((string)$row['host'], (string)$row['path'], $siteKey, $rules);
+        if ($new !== $row['course_id']) {
+            $upd->execute([$new, $row['id']]);
+            $n++;
+        }
+    }
+    return $n;
+}
+
+/**
+ * Delete a rule (any origin) and re-attribute the hits it covered.
+ *
+ * @return array{message: string, type: string}
+ */
+function analyticsDeleteCoursePath(PDO $aDb, int $id): array
+{
+    $sel = $aDb->prepare("SELECT * FROM course_paths WHERE id = ?");
+    $sel->execute([$id]);
+    $rule = $sel->fetch(PDO::FETCH_ASSOC);
+    if (!$rule) {
+        return ['message' => 'Rule not found.', 'type' => 'warning'];
+    }
+    $aDb->prepare("DELETE FROM course_paths WHERE id = ?")->execute([$id]);
+    $n = $rule['host'] === '*'
+        ? analyticsReattributeSiteKey($aDb, (string)$rule['path_prefix'])
+        : analyticsReattributePrefix($aDb, (string)$rule['host'], (string)$rule['path_prefix']);
+    return ['message' => "Rule removed; $n hit" . ($n === 1 ? '' : 's') . ' re-attributed.', 'type' => 'success'];
+}
+
+/**
+ * Rules for one course, auto and manual.
+ *
+ * @return list<array<string, mixed>>
+ */
+function analyticsCourseRules(PDO $aDb, string $courseId): array
+{
+    $st = $aDb->prepare("SELECT * FROM course_paths WHERE course_id = ? ORDER BY origin = 'manual' DESC, host, path_prefix");
+    $st->execute([$courseId]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// ---------------------------------------------------------------------------
+// Ingest runner
+// ---------------------------------------------------------------------------
+
+/**
+ * List a source's log files, oldest first by name (IIS names sort by date).
+ *
+ * @return list<string> filenames (basename)
+ */
+function analyticsListLogFiles(string $dir): array
+{
+    $files = [];
+    $dh = @opendir($dir);
+    if ($dh === false) {
+        return [];
+    }
+    while (($f = readdir($dh)) !== false) {
+        if (preg_match('/^u_ex.*\.log$/i', $f) && is_file($dir . DIRECTORY_SEPARATOR . $f)) {
+            $files[] = $f;
+        }
+    }
+    closedir($dh);
+    // Natural sort: daily names (u_exYYMMDD.log) sort by date either way, and
+    // size-based/unlimited rollover names (u_extend2.log … u_extend10.log) keep
+    // sequence order so the newest file is really the newest.
+    usort($files, 'strnatcasecmp');
+    return $files;
+}
+
+/**
+ * Ingest a budgeted slice of every enabled source's logs. Resumable: byte
+ * cursors per file in `log_files`; the newest file per source is re-tailed each
+ * run and older files are marked complete once fully read.
+ *
+ * $config: sources (key => source cfg; defaults to analyticsLogSources()),
+ * pepper (required), options (analyticsDefaultOptions() overrides),
+ * max_seconds (default 45), batch_size (default 500), sync_rules (bool,
+ * default true when $mainDb given).
+ *
+ * @param array<string, mixed> $config
+ * @return array{sources: array<string, array<string, mixed>>, budget_exhausted: bool, started_at: string, finished_at: string, elapsed: float, auto_rules?: int}
+ */
+function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
+{
+    $t0 = microtime(true);
+    $startedAt = gmdate('Y-m-d H:i:s');
+    $sources = $config['sources'] ?? analyticsLogSources();
+    $pepper = (string)($config['pepper'] ?? '');
+    if ($pepper === '') {
+        throw new InvalidArgumentException('analyticsIngestRunOnce: a pepper is required to key visitors');
+    }
+    $opts = array_replace(analyticsDefaultOptions(), $config['options'] ?? []);
+    $maxSeconds = (float)($config['max_seconds'] ?? 45);
+    $batchSize = max(50, (int)($config['batch_size'] ?? 500));
+    // Files last modified before this are never read: older than the raw-hit
+    // retention window, they would only be pruned again (and W3SVC2 holds ~14 GB
+    // of 2021 logs from before logging was switched off).
+    $ignoreBefore = isset($config['ignore_before'])
+        ? (int)strtotime((string)$config['ignore_before'])
+        : time() - 86400 * (int)($config['retention_days'] ?? 400);
+    $result = ['sources' => [], 'budget_exhausted' => false, 'started_at' => $startedAt];
+
+    if ($mainDb !== null && ($config['sync_rules'] ?? true)) {
+        $sync = analyticsSyncAutoCoursePaths($aDb, $mainDb);
+        $result['auto_rules'] = $sync['auto_rules'];
+    }
+    $rules = analyticsLoadRules($aDb);
+
+    $insHit = $aDb->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status, title, referrer_host, referrer_path, site_key, course_id, visitor_key)
+        VALUES (:source, :via, :ts_utc, :date_local, :host, :path, :hit_type, :status, :title, :referrer_host, :referrer_path, :site_key, :course_id, :visitor_key)");
+    $upsertVisitor = $aDb->prepare("INSERT INTO visitors (visitor_key, idir_pending, first_seen, last_seen)
+        VALUES (:key, :idir, :seen, :seen)
+        ON CONFLICT(visitor_key) DO UPDATE SET
+            last_seen = CASE WHEN excluded.last_seen > visitors.last_seen THEN excluded.last_seen ELSE visitors.last_seen END,
+            first_seen = CASE WHEN excluded.first_seen < visitors.first_seen THEN excluded.first_seen ELSE visitors.first_seen END,
+            idir_pending = CASE
+                WHEN visitors.resolved_at IS NOT NULL AND visitors.resolved_at >= :stale THEN visitors.idir_pending
+                ELSE COALESCE(visitors.idir_pending, excluded.idir_pending)
+            END");
+    $denorm = $aDb->prepare("UPDATE hits SET
+            ministry = (SELECT v.ministry FROM visitors v WHERE v.visitor_key = hits.visitor_key),
+            division = (SELECT v.division FROM visitors v WHERE v.visitor_key = hits.visitor_key),
+            branch = (SELECT v.branch FROM visitors v WHERE v.visitor_key = hits.visitor_key)
+        WHERE id BETWEEN :lo AND :hi AND visitor_key IS NOT NULL
+          AND EXISTS (SELECT 1 FROM visitors v WHERE v.visitor_key = hits.visitor_key AND v.resolved_at IS NOT NULL)");
+    $selCursor = $aDb->prepare("SELECT byte_offset, size_seen, fields_json, completed_at FROM log_files WHERE source = ? AND filename = ?");
+    $upCursor = $aDb->prepare("INSERT INTO log_files (source, filename, byte_offset, size_seen, fields_json, last_ts, completed_at, updated_at)
+        VALUES (:source, :filename, :offset, :size, :fields, :last_ts, :completed, :updated)
+        ON CONFLICT(source, filename) DO UPDATE SET byte_offset = excluded.byte_offset, size_seen = excluded.size_seen,
+            fields_json = excluded.fields_json, last_ts = COALESCE(excluded.last_ts, log_files.last_ts),
+            completed_at = excluded.completed_at, updated_at = excluded.updated_at");
+    $insRun = $aDb->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, dropped_status, dropped_method, dropped_asset, dropped_bot, dropped_ignored, dropped_beacon, dropped_malformed, partial_206, files_touched, budget_exhausted, error)
+        VALUES (:started_at, :finished_at, :source, :lines_read, :hits_stored, :dropped_status, :dropped_method, :dropped_asset, :dropped_bot, :dropped_ignored, :dropped_beacon, :dropped_malformed, :partial_206, :files_touched, :budget_exhausted, :error)");
+
+    $staleCutoff = gmdate('Y-m-d H:i:s', time() - 86400 * (int)($opts['stale_visitor_days'] ?? 180));
+    $overBudget = fn(): bool => (microtime(true) - $t0) >= $maxSeconds;
+
+    foreach ($sources as $key => $src) {
+        $src = array_replace(['label' => $key, 'host' => '', 'log_dir' => '', 'authenticated' => false], $src);
+        $src['host'] = strtolower((string)$src['host']);
+        if ((string)$src['log_dir'] === '') {
+            continue; // disabled
+        }
+        $stats = [
+            'lines_read' => 0, 'hits_stored' => 0, 'dropped_status' => 0, 'dropped_method' => 0, 'dropped_asset' => 0,
+            'dropped_bot' => 0, 'dropped_ignored' => 0, 'dropped_beacon' => 0, 'dropped_malformed' => 0,
+            'partial_206' => 0, 'files_touched' => 0, 'files_skipped_old' => 0, 'error' => null,
+        ];
+        $dir = rtrim((string)$src['log_dir'], '/\\');
+        if (!is_dir($dir) || !is_readable($dir)) {
+            $stats['error'] = "Log directory not readable: $dir";
+            $result['sources'][$key] = $stats;
+            analyticsRecordRun($insRun, $startedAt, (string)$key, $stats, false);
+            continue;
+        }
+
+        $files = analyticsListLogFiles($dir);
+        $newest = $files !== [] ? $files[count($files) - 1] : null;
+
+        foreach ($files as $filename) {
+            if ($result['budget_exhausted']) {
+                break;
+            }
+            $path = $dir . DIRECTORY_SEPARATOR . $filename;
+            $selCursor->execute([$key, $filename]);
+            $cur = $selCursor->fetch(PDO::FETCH_ASSOC) ?: null;
+            if ($cur && $cur['completed_at'] !== null) {
+                continue;
+            }
+            $size = @filesize($path);
+            if ($size === false) {
+                continue;
+            }
+            $mtime = (int)@filemtime($path);
+            if ($cur === null && $mtime > 0 && $mtime < $ignoreBefore) {
+                // Older than the retention window: record it as done without reading.
+                $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => 0, ':size' => $size,
+                    ':fields' => null, ':last_ts' => null, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s')]);
+                $stats['files_skipped_old'] = ($stats['files_skipped_old'] ?? 0) + 1;
+                continue;
+            }
+            $offset = $cur ? (int)$cur['byte_offset'] : 0;
+            $fields = $cur && $cur['fields_json'] ? (json_decode((string)$cur['fields_json'], true) ?: []) : [];
+            if ($offset > $size) {
+                // Truncated/replaced file: start over.
+                $offset = 0;
+                $fields = [];
+            }
+            $isNewest = ($filename === $newest);
+            if ($offset === $size) {
+                // Nothing new. Older files that are fully read and quiet get closed out.
+                if (!$isNewest && (time() - (int)@filemtime($path)) > 300) {
+                    $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => $offset, ':size' => $size,
+                        ':fields' => json_encode($fields), ':last_ts' => null, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s')]);
+                }
+                continue;
+            }
+
+            $fh = @fopen($path, 'rb');
+            if ($fh === false) {
+                $stats['error'] = "Cannot open $filename";
+                continue;
+            }
+            $stats['files_touched']++;
+            if ($offset > 0) {
+                fseek($fh, $offset);
+            }
+
+            $batch = [];
+            $batchBytes = 0;
+            $lastTs = null;
+            $eof = false;
+            /**
+             * Write a batch of hits + the cursor in one transaction.
+             * @param list<array<string, mixed>> $rows
+             */
+            $flush = function (array $rows, int $bytes, int $newOffset, array $fieldsNow, ?string $lastTsNow) use (&$stats, $aDb, $insHit, $upsertVisitor, $denorm, $upCursor, $key, $filename, $size, $staleCutoff): void {
+                if ($rows === [] && $bytes === 0) {
+                    return;
+                }
+                $aDb->beginTransaction();
+                try {
+                    $lo = null;
+                    $hi = null;
+                    $visitors = [];
+                    foreach ($rows as $h) {
+                        $insHit->execute([
+                            ':source' => $h['source'], ':via' => $h['via'], ':ts_utc' => $h['ts_utc'], ':date_local' => $h['date_local'],
+                            ':host' => $h['host'], ':path' => $h['path'], ':hit_type' => $h['hit_type'], ':status' => $h['status'],
+                            ':title' => $h['title'], ':referrer_host' => $h['referrer_host'], ':referrer_path' => $h['referrer_path'],
+                            ':site_key' => $h['site_key'], ':course_id' => $h['course_id'], ':visitor_key' => $h['visitor_key'],
+                        ]);
+                        $id = (int)$aDb->lastInsertId();
+                        $lo ??= $id;
+                        $hi = $id;
+                        if ($h['visitor_key'] !== null) {
+                            $vk = $h['visitor_key'];
+                            $idir = $h['authenticated'] ? analyticsIdirFromUsername($h['username']) : null;
+                            if (!isset($visitors[$vk])) {
+                                $visitors[$vk] = ['idir' => $idir, 'first' => $h['ts_utc'], 'last' => $h['ts_utc']];
+                            } else {
+                                $visitors[$vk]['first'] = min($visitors[$vk]['first'], $h['ts_utc']);
+                                $visitors[$vk]['last'] = max($visitors[$vk]['last'], $h['ts_utc']);
+                                $visitors[$vk]['idir'] ??= $idir;
+                            }
+                        }
+                    }
+                    foreach ($visitors as $vk => $v) {
+                        // first_seen/last_seen use one bound value each way; SQLite picks min/max in the upsert.
+                        $upsertVisitor->execute([':key' => $vk, ':idir' => $v['idir'], ':seen' => $v['first'], ':stale' => $staleCutoff]);
+                        if ($v['last'] !== $v['first']) {
+                            $upsertVisitor->execute([':key' => $vk, ':idir' => $v['idir'], ':seen' => $v['last'], ':stale' => $staleCutoff]);
+                        }
+                    }
+                    if ($lo !== null) {
+                        $denorm->execute([':lo' => $lo, ':hi' => $hi]);
+                    }
+                    $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => $newOffset, ':size' => $size,
+                        ':fields' => json_encode($fieldsNow), ':last_ts' => $lastTsNow, ':completed' => null, ':updated' => gmdate('Y-m-d H:i:s')]);
+                    $aDb->commit();
+                } catch (Throwable $e) {
+                    $aDb->rollBack();
+                    throw $e;
+                }
+                $stats['hits_stored'] += count($rows);
+            };
+
+            while (true) {
+                $line = fgets($fh);
+                if ($line === false) {
+                    $eof = true;
+                    break;
+                }
+                if (!str_ends_with($line, "\n")) {
+                    // Partial line still being written — leave it for next run.
+                    $eof = true;
+                    break;
+                }
+                $len = strlen($line);
+                if ($line[0] === '#') {
+                    $f = analyticsParseFieldsDirective(rtrim($line, "\r\n"));
+                    if ($f !== []) {
+                        $fields = $f;
+                    }
+                    $offset += $len;
+                    $batchBytes += $len;
+                } else {
+                    $stats['lines_read']++;
+                    $row = analyticsParseLogLine($line, $fields);
+                    $built = analyticsBuildHit($row, (string)$key, $src, $opts, $pepper);
+                    if (isset($built['hit'])) {
+                        $h = $built['hit'];
+                        $h['course_id'] = analyticsAttribute($h['host'], $h['path'], $h['site_key'], $rules);
+                        $batch[] = $h;
+                        $lastTs = $h['ts_utc'];
+                    } else {
+                        $reason = $built['drop'] ?? 'malformed';
+                        $stats['dropped_' . $reason] = ($stats['dropped_' . $reason] ?? 0) + 1;
+                        if ($reason === 'status' && ($built['status'] ?? 0) === 206) {
+                            $stats['partial_206']++;
+                        }
+                    }
+                    $offset += $len;
+                    $batchBytes += $len;
+                }
+
+                if (count($batch) >= $batchSize || $batchBytes >= 4 * 1024 * 1024) {
+                    $flush($batch, $batchBytes, $offset, $fields, $lastTs);
+                    $batch = [];
+                    $batchBytes = 0;
+                    if ($overBudget()) {
+                        $result['budget_exhausted'] = true;
+                        break;
+                    }
+                }
+            }
+            $flush($batch, $batchBytes, $offset, $fields, $lastTs);
+            $batch = [];
+            $batchBytes = 0;
+            fclose($fh);
+
+            if ($eof && !$isNewest && !$result['budget_exhausted'] && (time() - (int)@filemtime($path)) > 300) {
+                $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => $offset, ':size' => $size,
+                    ':fields' => json_encode($fields), ':last_ts' => $lastTs, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s')]);
+            }
+            if (!$result['budget_exhausted'] && $overBudget()) {
+                $result['budget_exhausted'] = true;
+            }
+        }
+
+        $result['sources'][$key] = $stats;
+        analyticsRecordRun($insRun, $startedAt, (string)$key, $stats, $result['budget_exhausted']);
+    }
+
+    $result['finished_at'] = gmdate('Y-m-d H:i:s');
+    $result['elapsed'] = round(microtime(true) - $t0, 3);
+    return $result;
+}
+
+/**
+ * @param array<string, mixed> $stats
+ */
+function analyticsRecordRun(PDOStatement $insRun, string $startedAt, string $source, array $stats, bool $budgetExhausted): void
+{
+    if (($stats['lines_read'] ?? 0) === 0 && ($stats['files_touched'] ?? 0) === 0 && empty($stats['error'])) {
+        return; // quiet no-op tick: don't clutter the run log
+    }
+    $insRun->execute([
+        ':started_at' => $startedAt,
+        ':finished_at' => gmdate('Y-m-d H:i:s'),
+        ':source' => $source,
+        ':lines_read' => (int)($stats['lines_read'] ?? 0),
+        ':hits_stored' => (int)($stats['hits_stored'] ?? 0),
+        ':dropped_status' => (int)($stats['dropped_status'] ?? 0),
+        ':dropped_method' => (int)($stats['dropped_method'] ?? 0),
+        ':dropped_asset' => (int)($stats['dropped_asset'] ?? 0),
+        ':dropped_bot' => (int)($stats['dropped_bot'] ?? 0),
+        ':dropped_ignored' => (int)($stats['dropped_ignored'] ?? 0),
+        ':dropped_beacon' => (int)($stats['dropped_beacon'] ?? 0),
+        ':dropped_malformed' => (int)($stats['dropped_malformed'] ?? 0),
+        ':partial_206' => (int)($stats['partial_206'] ?? 0),
+        ':files_touched' => (int)($stats['files_touched'] ?? 0),
+        ':budget_exhausted' => $budgetExhausted ? 1 : 0,
+        ':error' => $stats['error'] ?? null,
+    ]);
+}
+
+/**
+ * Per-source status for the settings/overview pages: is the folder readable,
+ * how many files, newest file and its mtime, last ingested timestamp, last run.
+ *
+ * @param array<string, array<string, mixed>>|null $sources
+ * @return array<string, array<string, mixed>>
+ */
+function analyticsSourceStatus(PDO $aDb, ?array $sources = null): array
+{
+    $sources ??= analyticsLogSources();
+    $out = [];
+    $lastTs = $aDb->prepare("SELECT MAX(last_ts) FROM log_files WHERE source = ?");
+    $lastRun = $aDb->prepare("SELECT * FROM ingest_runs WHERE source = ? ORDER BY id DESC LIMIT 1");
+    $hitCount = $aDb->prepare("SELECT COUNT(*) FROM hits WHERE source = ?");
+    foreach ($sources as $key => $src) {
+        $dir = rtrim((string)($src['log_dir'] ?? ''), '/\\');
+        $row = ['key' => $key, 'label' => $src['label'] ?? $key, 'host' => $src['host'] ?? '', 'log_dir' => $dir,
+            'enabled' => $dir !== '', 'readable' => false, 'file_count' => 0, 'newest_file' => null, 'newest_mtime' => null,
+            'last_ingested_ts' => null, 'hits' => 0, 'last_run' => null];
+        if ($dir !== '' && is_dir($dir) && is_readable($dir)) {
+            $row['readable'] = true;
+            $files = analyticsListLogFiles($dir);
+            $row['file_count'] = count($files);
+            if ($files !== []) {
+                $n = $files[count($files) - 1];
+                $row['newest_file'] = $n;
+                $mt = @filemtime($dir . DIRECTORY_SEPARATOR . $n);
+                $row['newest_mtime'] = $mt ? gmdate('Y-m-d H:i:s', $mt) : null;
+            }
+        }
+        $lastTs->execute([$key]);
+        $row['last_ingested_ts'] = $lastTs->fetchColumn() ?: null;
+        $lastRun->execute([$key]);
+        $row['last_run'] = $lastRun->fetch(PDO::FETCH_ASSOC) ?: null;
+        $hitCount->execute([$key]);
+        $row['hits'] = (int)$hitCount->fetchColumn();
+        $out[$key] = $row;
+    }
+    return $out;
+}
+
+// ---------------------------------------------------------------------------
+// Pepper
+// ---------------------------------------------------------------------------
+
+/**
+ * The visitor-key pepper: 32 random bytes kept encrypted in app_settings,
+ * generated on first use. Needs the main DB connection (global $db via
+ * app_settings.php) and LSAPP_ENCRYPTION_KEY.
+ */
+function analyticsPepper(): string
+{
+    require_once __DIR__ . '/app_settings.php';
+    $p = getAppSetting('analytics_pepper_encrypted');
+    if (is_string($p) && $p !== '') {
+        return $p;
+    }
+    if (!isEncryptionConfigured()) {
+        throw new RuntimeException('Analytics needs LSAPP_ENCRYPTION_KEY to store the visitor-key pepper.');
+    }
+    $new = base64_encode(random_bytes(32));
+    if (!setAppSetting('analytics_pepper_encrypted', $new)) {
+        throw new RuntimeException('Could not store the analytics pepper in app_settings.');
+    }
+    return $new;
+}
+
+// ---------------------------------------------------------------------------
+// Read side
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve a date-range preset ('30d', '90d', '365d', 'all', 'custom') into
+ * from/to (inclusive, local dates).
+ *
+ * @return array{preset: string, from: string, to: string, label: string}
+ */
+function analyticsRange(string $preset, ?string $from, ?string $to, ?string $today = null): array
+{
+    $today ??= date('Y-m-d');
+    $presets = ['30d' => [30, 'Last 30 days'], '90d' => [90, 'Last 90 days'], '365d' => [365, 'Last 12 months']];
+    if ($preset === 'custom') {
+        $ok = fn(?string $d): bool => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1 && strtotime($d) !== false;
+        if ($ok($from) && $ok($to) && $from <= $to) {
+            return ['preset' => 'custom', 'from' => (string)$from, 'to' => (string)$to, 'label' => date('j M Y', strtotime((string)$from)) . ' – ' . date('j M Y', strtotime((string)$to))];
+        }
+        $preset = '30d';
+    }
+    if ($preset === 'all') {
+        return ['preset' => 'all', 'from' => '1970-01-01', 'to' => $today, 'label' => 'All time'];
+    }
+    if (!isset($presets[$preset])) {
+        $preset = '30d';
+    }
+    [$days, $label] = $presets[$preset];
+    $fromDate = date('Y-m-d', strtotime($today . ' -' . ($days - 1) . ' days'));
+    return ['preset' => $preset, 'from' => $fromDate, 'to' => $today, 'label' => $label];
+}
+
+/**
+ * @return array{page_hits: int, download_hits: int, hits: int, visitors: int, anonymous_hits: int, active_days: int, first_hit: ?string, last_hit: ?string}
+ */
+function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string $to): array
+{
+    $st = $aDb->prepare("SELECT
+            SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits,
+            SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits,
+            COUNT(*) AS hits,
+            COUNT(DISTINCT visitor_key) AS visitors,
+            SUM(CASE WHEN visitor_key IS NULL THEN 1 ELSE 0 END) AS anonymous_hits,
+            COUNT(DISTINCT date_local) AS active_days,
+            MIN(date_local) AS first_hit, MAX(date_local) AS last_hit
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?");
+    $st->execute([$courseId, $from, $to]);
+    $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
+    return [
+        'page_hits' => (int)($r['page_hits'] ?? 0),
+        'download_hits' => (int)($r['download_hits'] ?? 0),
+        'hits' => (int)($r['hits'] ?? 0),
+        'visitors' => (int)($r['visitors'] ?? 0),
+        'anonymous_hits' => (int)($r['anonymous_hits'] ?? 0),
+        'active_days' => (int)($r['active_days'] ?? 0),
+        'first_hit' => $r['first_hit'] ?? null,
+        'last_hit' => $r['last_hit'] ?? null,
+    ];
+}
+
+/**
+ * Dense daily series (zero-filled) of hits and unique visitors for a course.
+ *
+ * @return array<string, array{hits: int, visitors: int}>
+ */
+function analyticsCourseDaily(PDO $aDb, string $courseId, string $from, string $to): array
+{
+    $st = $aDb->prepare("SELECT date_local, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ? GROUP BY date_local");
+    $st->execute([$courseId, $from, $to]);
+    $rows = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $rows[$r['date_local']] = ['hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors']];
+    }
+    return analyticsDenseDays($rows, $from, $to);
+}
+
+/**
+ * Zero-fill a date => stats map across [from, to]. For 'all' ranges the series
+ * starts at the first day with data.
+ *
+ * @param array<string, array{hits: int, visitors: int}> $rows
+ * @return array<string, array{hits: int, visitors: int}>
+ */
+function analyticsDenseDays(array $rows, string $from, string $to): array
+{
+    if ($from === '1970-01-01') {
+        $from = $rows === [] ? $to : min(array_keys($rows));
+    }
+    $out = [];
+    $d = strtotime($from);
+    $end = strtotime($to);
+    if ($d === false || $end === false) {
+        return $rows;
+    }
+    // Guard against pathological ranges: cap at ~3 years of days.
+    $limit = 1100;
+    while ($d <= $end && $limit-- > 0) {
+        $k = date('Y-m-d', $d);
+        $out[$k] = $rows[$k] ?? ['hits' => 0, 'visitors' => 0];
+        $d = strtotime('+1 day', $d);
+    }
+    return $out;
+}
+
+/**
+ * Collapse a daily series into weekly or monthly buckets when it is too long
+ * to chart day-by-day.
+ *
+ * @param array<string, array{hits: int, visitors: int}> $daily
+ * @return array{labels: list<string>, hits: list<int>, visitors: list<int>, unit: string}
+ */
+function analyticsBucketSeries(array $daily): array
+{
+    $n = count($daily);
+    $unit = $n <= 62 ? 'day' : ($n <= 400 ? 'week' : 'month');
+    $buckets = [];
+    foreach ($daily as $date => $v) {
+        $ts = strtotime($date) ?: 0;
+        $key = match ($unit) {
+            'day' => $date,
+            'week' => date('Y-m-d', strtotime('monday this week', $ts)),
+            default => date('Y-m', $ts),
+        };
+        if (!isset($buckets[$key])) {
+            $buckets[$key] = ['hits' => 0, 'visitors' => 0];
+        }
+        $buckets[$key]['hits'] += $v['hits'];
+        // Visitors are not additive across days; a bucket's figure is the max daily
+        // uniques inside it — honest lower bound, labelled as such by the caller.
+        $buckets[$key]['visitors'] = max($buckets[$key]['visitors'], $v['visitors']);
+    }
+    return [
+        'labels' => array_keys($buckets),
+        'hits' => array_values(array_map(fn($b) => $b['hits'], $buckets)),
+        'visitors' => array_values(array_map(fn($b) => $b['visitors'], $buckets)),
+        'unit' => $unit,
+    ];
+}
+
+/**
+ * @return list<array{host: string, path: string, hit_type: string, hits: int, visitors: int, last_hit: string}>
+ */
+function analyticsCourseTopPages(PDO $aDb, string $courseId, string $from, string $to, int $limit = 25): array
+{
+    $st = $aDb->prepare("SELECT host, path, hit_type, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, MAX(date_local) AS last_hit
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?
+        GROUP BY host, path, hit_type ORDER BY hits DESC, path LIMIT ?");
+    $st->bindValue(1, $courseId);
+    $st->bindValue(2, $from);
+    $st->bindValue(3, $to);
+    $st->bindValue(4, $limit, PDO::PARAM_INT);
+    $st->execute();
+    return array_map(fn($r) => ['host' => $r['host'], 'path' => $r['path'], 'hit_type' => $r['hit_type'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'last_hit' => (string)$r['last_hit']], $st->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/**
+ * @return list<array{referrer_host: string, referrer_path: ?string, hits: int}>
+ */
+function analyticsCourseReferrers(PDO $aDb, string $courseId, string $from, string $to, int $limit = 15): array
+{
+    $st = $aDb->prepare("SELECT referrer_host, referrer_path, COUNT(*) AS hits
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ? AND referrer_host IS NOT NULL
+        GROUP BY referrer_host, referrer_path ORDER BY hits DESC LIMIT ?");
+    $st->bindValue(1, $courseId);
+    $st->bindValue(2, $from);
+    $st->bindValue(3, $to);
+    $st->bindValue(4, $limit, PDO::PARAM_INT);
+    $st->execute();
+    return array_map(fn($r) => ['referrer_host' => (string)$r['referrer_host'], 'referrer_path' => $r['referrer_path'], 'hits' => (int)$r['hits']], $st->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/**
+ * Ministry breakdown for a course (Phase 2 fills the dimension; the query is
+ * ready). Unresolved/anonymous rows report as null ministry.
+ *
+ * @return list<array{ministry: ?string, hits: int, visitors: int}>
+ */
+function analyticsCourseMinistries(PDO $aDb, string $courseId, string $from, string $to, int $limit = 30): array
+{
+    $st = $aDb->prepare("SELECT ministry, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?
+        GROUP BY ministry ORDER BY visitors DESC, hits DESC LIMIT ?");
+    $st->bindValue(1, $courseId);
+    $st->bindValue(2, $from);
+    $st->bindValue(3, $to);
+    $st->bindValue(4, $limit, PDO::PARAM_INT);
+    $st->execute();
+    return array_map(fn($r) => ['ministry' => $r['ministry'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors']], $st->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/**
+ * Site-wide totals for a range, per source.
+ *
+ * @return array{total: array<string, int>, by_source: array<string, array<string, int>>}
+ */
+function analyticsOverviewTotals(PDO $aDb, string $from, string $to): array
+{
+    $st = $aDb->prepare("SELECT source,
+            COUNT(*) AS hits,
+            SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits,
+            SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits,
+            COUNT(DISTINCT visitor_key) AS visitors,
+            SUM(CASE WHEN course_id IS NULL THEN 1 ELSE 0 END) AS unattributed,
+            COUNT(DISTINCT course_id) AS courses
+        FROM hits WHERE date_local BETWEEN ? AND ? GROUP BY source");
+    $st->execute([$from, $to]);
+    $bySource = [];
+    $total = ['hits' => 0, 'page_hits' => 0, 'download_hits' => 0, 'visitors' => 0, 'unattributed' => 0, 'courses' => 0];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $row = ['hits' => (int)$r['hits'], 'page_hits' => (int)$r['page_hits'], 'download_hits' => (int)$r['download_hits'],
+            'visitors' => (int)$r['visitors'], 'unattributed' => (int)$r['unattributed'], 'courses' => (int)$r['courses']];
+        $bySource[$r['source']] = $row;
+        foreach (['hits', 'page_hits', 'download_hits', 'unattributed'] as $k) {
+            $total[$k] += $row[$k];
+        }
+    }
+    // Distinct visitors/courses across sources need their own pass.
+    $st2 = $aDb->prepare("SELECT COUNT(DISTINCT visitor_key) AS visitors, COUNT(DISTINCT course_id) AS courses FROM hits WHERE date_local BETWEEN ? AND ?");
+    $st2->execute([$from, $to]);
+    $r2 = $st2->fetch(PDO::FETCH_ASSOC) ?: [];
+    $total['visitors'] = (int)($r2['visitors'] ?? 0);
+    $total['courses'] = (int)($r2['courses'] ?? 0);
+    return ['total' => $total, 'by_source' => $bySource];
+}
+
+/**
+ * Site-wide dense daily series.
+ *
+ * @return array<string, array{hits: int, visitors: int}>
+ */
+function analyticsOverviewDaily(PDO $aDb, string $from, string $to, ?string $source = null): array
+{
+    $sql = "SELECT date_local, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors FROM hits WHERE date_local BETWEEN ? AND ?";
+    $params = [$from, $to];
+    if ($source !== null && $source !== '') {
+        $sql .= " AND source = ?";
+        $params[] = $source;
+    }
+    $sql .= " GROUP BY date_local";
+    $st = $aDb->prepare($sql);
+    $st->execute($params);
+    $rows = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $rows[$r['date_local']] = ['hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors']];
+    }
+    return analyticsDenseDays($rows, $from, $to);
+}
+
+/**
+ * Courses ranked by traffic in a range.
+ *
+ * @return list<array{course_id: string, hits: int, visitors: int, pages: int}>
+ */
+function analyticsTopCourses(PDO $aDb, string $from, string $to, int $limit = 25): array
+{
+    $st = $aDb->prepare("SELECT course_id, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, COUNT(DISTINCT host || path) AS pages
+        FROM hits WHERE course_id IS NOT NULL AND date_local BETWEEN ? AND ?
+        GROUP BY course_id ORDER BY hits DESC LIMIT ?");
+    $st->bindValue(1, $from);
+    $st->bindValue(2, $to);
+    $st->bindValue(3, $limit, PDO::PARAM_INT);
+    $st->execute();
+    return array_map(fn($r) => ['course_id' => (string)$r['course_id'], 'hits' => (int)$r['hits'], 'visitors' => (int)$r['visitors'], 'pages' => (int)$r['pages']], $st->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/**
+ * Pages browse: filter by source/host/path prefix/type/attribution, sorted.
+ *
+ * @param array{source?: string, host?: string, prefix?: string, type?: string, attributed?: string, course_id?: string} $filters
+ * @return array{rows: list<array<string, mixed>>, total: int}
+ */
+function analyticsTopPages(PDO $aDb, string $from, string $to, array $filters, string $sort, string $dir, int $limit, int $offset): array
+{
+    $where = ["date_local BETWEEN ? AND ?"];
+    $params = [$from, $to];
+    if (!empty($filters['source'])) {
+        $where[] = "source = ?";
+        $params[] = $filters['source'];
+    }
+    if (!empty($filters['host'])) {
+        $where[] = "host = ?";
+        $params[] = strtolower($filters['host']);
+    }
+    if (!empty($filters['prefix'])) {
+        $where[] = "path LIKE ? ESCAPE '\\'";
+        $params[] = analyticsLikeEscape(strtolower($filters['prefix'])) . '%';
+    }
+    if (!empty($filters['type']) && in_array($filters['type'], ['page', 'download'], true)) {
+        $where[] = "hit_type = ?";
+        $params[] = $filters['type'];
+    }
+    if (($filters['attributed'] ?? '') === 'yes') {
+        $where[] = "course_id IS NOT NULL";
+    } elseif (($filters['attributed'] ?? '') === 'no') {
+        $where[] = "course_id IS NULL";
+    }
+    if (!empty($filters['course_id'])) {
+        $where[] = "course_id = ?";
+        $params[] = $filters['course_id'];
+    }
+    $w = implode(' AND ', $where);
+    $orderCol = match ($sort) {
+        'path' => 'path',
+        'visitors' => 'visitors',
+        'last_hit' => 'last_hit',
+        default => 'hits',
+    };
+    $orderDir = strtolower($dir) === 'asc' ? 'ASC' : 'DESC';
+
+    $countSt = $aDb->prepare("SELECT COUNT(*) FROM (SELECT 1 FROM hits WHERE $w GROUP BY host, path, hit_type)");
+    $countSt->execute($params);
+    $total = (int)$countSt->fetchColumn();
+
+    $st = $aDb->prepare("SELECT host, path, hit_type, course_id, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, MAX(date_local) AS last_hit
+        FROM hits WHERE $w GROUP BY host, path, hit_type ORDER BY $orderCol $orderDir, path LIMIT ? OFFSET ?");
+    $i = 1;
+    foreach ($params as $p) {
+        $st->bindValue($i++, $p);
+    }
+    $st->bindValue($i++, $limit, PDO::PARAM_INT);
+    $st->bindValue($i, $offset, PDO::PARAM_INT);
+    $st->execute();
+    return ['rows' => $st->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
+}
+
+/**
+ * Unattributed traffic grouped by folder (path up to the last '/'), then
+ * bucketed to $depth segments in PHP so a course folder with sub-folders
+ * shows as one line. Sorted by hits.
+ *
+ * @return list<array{host: string, prefix: string, hits: int, visitors: int, pages: int}>
+ */
+function analyticsUnattributedFolders(PDO $aDb, string $from, string $to, int $depth = 3, int $limit = 100, ?string $source = null): array
+{
+    $sql = "SELECT host, path, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors
+        FROM hits WHERE course_id IS NULL AND date_local BETWEEN ? AND ?";
+    $params = [$from, $to];
+    if ($source !== null && $source !== '') {
+        $sql .= " AND source = ?";
+        $params[] = $source;
+    }
+    $sql .= " GROUP BY host, path ORDER BY hits DESC LIMIT 5000";
+    $st = $aDb->prepare($sql);
+    $st->execute($params);
+    $buckets = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $segments = array_values(array_filter(explode('/', (string)$r['path']), fn($s) => $s !== ''));
+        // Folder = all but the last segment when the last looks like a file; else all.
+        $last = $segments === [] ? '' : $segments[count($segments) - 1];
+        if ($last !== '' && str_contains($last, '.') && !str_ends_with((string)$r['path'], '/')) {
+            array_pop($segments);
+        }
+        $segments = array_slice($segments, 0, max(1, $depth));
+        $prefix = '/' . implode('/', $segments) . ($segments === [] ? '' : '/');
+        $k = $r['host'] . '|' . $prefix;
+        if (!isset($buckets[$k])) {
+            $buckets[$k] = ['host' => (string)$r['host'], 'prefix' => $prefix, 'hits' => 0, 'visitors' => 0, 'pages' => 0];
+        }
+        $buckets[$k]['hits'] += (int)$r['hits'];
+        $buckets[$k]['visitors'] = max($buckets[$k]['visitors'], (int)$r['visitors']);
+        $buckets[$k]['pages']++;
+    }
+    usort($buckets, fn($a, $b) => $b['hits'] <=> $a['hits'] ?: strcmp($a['prefix'], $b['prefix']));
+    return array_slice($buckets, 0, $limit);
+}
+
+/**
+ * All rules with per-rule traffic in a range and overlap flags (a prefix that
+ * sits inside another course's prefix on the same host).
+ *
+ * @return list<array<string, mixed>>
+ */
+function analyticsAllRulesWithTraffic(PDO $aDb, string $from, string $to): array
+{
+    $rules = $aDb->query("SELECT * FROM course_paths ORDER BY host, path_prefix")->fetchAll(PDO::FETCH_ASSOC);
+    $cnt = $aDb->prepare("SELECT COUNT(*) FROM hits WHERE course_id = ? AND host = ? AND path LIKE ? ESCAPE '\\' AND date_local BETWEEN ? AND ?");
+    $cntKey = $aDb->prepare("SELECT COUNT(*) FROM hits WHERE course_id = ? AND site_key = ? AND date_local BETWEEN ? AND ?");
+    foreach ($rules as &$r) {
+        if ($r['host'] === '*') {
+            $cntKey->execute([$r['course_id'], $r['path_prefix'], $from, $to]);
+            $r['hits'] = (int)$cntKey->fetchColumn();
+        } else {
+            $cnt->execute([$r['course_id'], $r['host'], analyticsLikeEscape((string)$r['path_prefix']) . '%', $from, $to]);
+            $r['hits'] = (int)$cnt->fetchColumn();
+        }
+        $r['overlaps'] = [];
+    }
+    unset($r);
+    foreach ($rules as $i => $a) {
+        foreach ($rules as $j => $b) {
+            if ($i === $j || $a['host'] !== $b['host'] || $a['host'] === '*' || $a['course_id'] === $b['course_id']) {
+                continue;
+            }
+            if (str_starts_with((string)$a['path_prefix'], (string)$b['path_prefix'])) {
+                $rules[$i]['overlaps'][] = $b['course_id'];
+            }
+        }
+    }
+    return $rules;
+}

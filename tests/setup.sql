@@ -927,7 +927,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
     ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
     ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22),
-    ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23);
+    ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23),
+    ('analytics_ingest',         'Analytics Log Ingest',          'tools/analytics-ingest.php',                  '*/5 * * * *', 'any',     24);
 
 CREATE TABLE IF NOT EXISTS course_repo_conversion_jobs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

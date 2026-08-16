@@ -45,6 +45,7 @@ function sitemapGroups(): array
 {
     return [
         ['key' => 'root', 'dir' => '', 'label' => 'Main pages (root)', 'recursive' => false],
+        ['key' => 'analytics', 'dir' => 'analytics', 'label' => 'Front-end Analytics', 'recursive' => true],
         ['key' => 'audit', 'dir' => 'audit', 'label' => 'Audit Log', 'recursive' => true],
         ['key' => 'content-inventory', 'dir' => 'content-inventory', 'label' => 'Content Inventory', 'recursive' => true],
         ['key' => 'course-changes', 'dir' => 'course-changes', 'label' => 'Course Change Requests', 'recursive' => true],
