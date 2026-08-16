@@ -152,6 +152,34 @@ The rule is: **the IDIR is transient input, never a stored dimension.**
 - There is **no per-person view anywhere** — no visitor lists, no visitor
   filter, no raw-hit export.
 
+## Real usage in the content inventory
+
+The nightly maintenance job also maps the last 12 months of hits onto
+content-inventory files (host → source, path → `files.full_path`; folder hits
+resolve to the folder's default document) and stores an aggregate beside them.
+The inventory then shows real usage instead of NTFS timestamps — which, on the
+server, mostly record when a file was copied there, not whether anyone opens
+it:
+
+- **File browser** — *Hits (12 mo)* and *Last hit* columns; sort by most hits
+  or most recently hit; a **No hits in 12 months** category filter (pages and
+  downloads only — assets never register hits).
+- **Folder pages** — hits in 12 months / 30 days, last hit, and *N of M
+  pages/downloads with no hits* linking to that filter.
+- **Deletion queue** — each batch shows its traffic; batches containing files
+  hit in the last 90 days carry a warning, and the batch view highlights those
+  files, so nobody approves a purge of something people are still using.
+- **Inventory dashboard** — a *No Hits in 12 Months* card (files + size), the
+  honest replacement for "not accessed since…".
+
+Only the scanned trees can be mapped; published course sites and beacon hits
+stay in analytics only. The feed needs a completed scan run per source and is
+rebuilt nightly (`php tools/analytics-maintenance.php --content-feed` runs it
+on demand).
+
+The dashboard's **Content traffic** widget shows the last 30 days site-wide
+with the five busiest courses.
+
 ### Reading the ≈ figures
 
 Inside the horizon, "unique visitors" is exact. For a range that reaches

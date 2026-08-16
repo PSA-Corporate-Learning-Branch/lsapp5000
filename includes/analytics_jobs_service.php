@@ -19,6 +19,7 @@
  */
 
 require_once __DIR__ . '/analytics_service.php';
+require_once __DIR__ . '/analytics_content_feed_service.php';
 
 // ---------------------------------------------------------------------------
 // Job history
@@ -251,10 +252,11 @@ function analyticsResolverStatus(PDO $aDb): array
 
 /**
  * Nightly maintenance. $opts: horizon_days (35), retention_days (400),
- * runs_keep_days (90), require_ingest_caught_up (true).
+ * runs_keep_days (90), require_ingest_caught_up (true), content_db (PDO —
+ * when given, the content-inventory `file_hits` feed is rebuilt too).
  *
  * @param array<string, mixed> $opts
- * @return array{skipped: bool, skip_reason: ?string, months_rolled: int, days_rolled: int, deidentified: int, pruned_hits: int, pruned_visitors: int, identifiable_from: string, elapsed: float}
+ * @return array{skipped: bool, skip_reason: ?string, months_rolled: int, days_rolled: int, deidentified: int, pruned_hits: int, pruned_visitors: int, identifiable_from: string, elapsed: float, content_feed?: array<string, mixed>}
  */
 function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = null): array
 {
@@ -304,6 +306,16 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
     $keepBefore = gmdate('Y-m-d H:i:s', (int)strtotime($today . ' -' . $keepRuns . ' days'));
     $aDb->prepare("DELETE FROM ingest_runs WHERE started_at < ?")->execute([$keepBefore]);
     $aDb->prepare("DELETE FROM job_runs WHERE ran_at < ?")->execute([$keepBefore]);
+
+    // Content-inventory feed (independent of rollups; needs the content DB).
+    if (($opts['content_db'] ?? null) instanceof PDO) {
+        try {
+            $feed = analyticsRebuildFileHits($aDb, $opts['content_db'], $today, $opts['content_feed'] ?? []);
+            $result['content_feed'] = ['paths' => $feed['paths'], 'mapped' => $feed['mapped'], 'unmapped' => $feed['unmapped'], 'files' => $feed['files'], 'sources' => $feed['sources']];
+        } catch (Throwable $e) {
+            $result['content_feed'] = ['error' => $e->getMessage()];
+        }
+    }
 
     $result['elapsed'] = round(microtime(true) - $t0, 3);
     // Real runs stamp UTC now; a caller-supplied "today" (tests, --today) stamps that date.

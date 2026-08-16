@@ -1,6 +1,6 @@
 # Front-end Analytics — Design
 
-**Status:** Agreed 2026-08-15; **Phases 1–3 built** (log plane, attribution, Front-end Stats tab, sub-app; resolver, rollups + de-identification, settings; beacon collector + drop-in + snippet + Beacon page) — Phase 4 pending.
+**Status:** Agreed 2026-08-15; **Phases 1–4 built** (log plane, attribution, Front-end Stats tab, sub-app; resolver, rollups + de-identification, settings; beacon collector + drop-in + snippet + Beacon page; content-inventory `file_hits` feed + dashboard widget).
 **Tracking issue:** [#424](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/issues/424).
 
 ## What we want

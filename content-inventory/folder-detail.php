@@ -12,6 +12,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 require_once __DIR__ . '/../includes/content_inventory_service.php';
+require_once __DIR__ . '/../includes/analytics_content_feed_service.php';
 
 requireAuth(false);
 
@@ -107,6 +108,12 @@ $bindSubtree($deadStmt);
 $deadStmt->execute();
 $deadTech = $deadStmt->fetch();
 
+// Real usage from the analytics feed (#424): subtree totals + per-file rows.
+analyticsContentFeedEnsureSchema($liDb);
+$traffic = analyticsFileHitsSubtreeTotals($liDb, $subtreeSql, $bindSubtree);
+$fileHits = analyticsFileHitsFor($liDb, array_map(fn($f) => (int)$f['id'], $directFiles));
+$feedUpdatedAt = analyticsContentFeedUpdatedAt($liDb);
+
 // Breadcrumb trail: cumulative relative paths.
 $crumbs = [];
 $cum = '';
@@ -158,6 +165,19 @@ include __DIR__ . '/../includes/header.php';
                 <li class="mb-1"><strong><?= number_format($totalFiles) ?></strong> files (incl. subfolders)</li>
                 <li class="mb-1"><strong><?= formatSizeHuman($totalBytes) ?></strong> total size</li>
                 <li class="mb-1"><strong><?= count($subdirs) ?></strong> subfolders</li>
+                <li class="mb-1 mt-2">
+                    <strong><?= number_format($traffic['hits_365d']) ?></strong> hits in 12 months
+                    <?php if ($traffic['hits_30d'] > 0) : ?>(<?= number_format($traffic['hits_30d']) ?> in 30 days)<?php endif; ?>
+                    <?php if ($traffic['last_hit_at']) : ?><br>last hit <?= htmlspecialchars(date('M j, Y', strtotime($traffic['last_hit_at'] . ' UTC'))) ?><?php endif; ?>
+                    <?php if ($feedUpdatedAt === null) : ?><br><span class="fst-italic">traffic feed has not run yet</span><?php endif; ?>
+                </li>
+                <?php if ($traffic['countable_files'] > 0) : ?>
+                <li class="mb-1">
+                    <a href="<?= $base ?>/content-inventory/files.php?folder=<?= urlencode($rootFolder) ?>&dir=<?= urlencode($currentDir) ?>&filter=nohits<?= $sourceQsAmp ?>" class="text-decoration-none">
+                        <strong><?= number_format($traffic['countable_no_hits']) ?></strong> of <?= number_format($traffic['countable_files']) ?> pages/downloads with no hits
+                    </a>
+                </li>
+                <?php endif; ?>
                 <?php if ($deadTech['files'] > 0) : ?>
                 <li class="mb-1">
                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= number_format($deadTech['files']) ?> dead tech files</span>
@@ -330,6 +350,7 @@ include __DIR__ . '/../includes/header.php';
                                     <th><?= contentSortHeaderLink('Name', 'name', $fileSort, $fileDir, 'file_sort', 'file_dir', 'files') ?></th>
                                     <th class="text-end"><?= contentSortHeaderLink('Size', 'size', $fileSort, $fileDir, 'file_sort', 'file_dir', 'files', 'desc') ?></th>
                                     <th><?= contentSortHeaderLink('Modified', 'modified', $fileSort, $fileDir, 'file_sort', 'file_dir', 'files', 'desc') ?></th>
+                                    <th class="text-end"><abbr title="Requests recorded by front-end analytics in the last 12 months (pages and downloads only)" class="text-decoration-none">Hits (12 mo)</abbr></th>
                                     <th>Flags</th>
                                 </tr>
                             </thead>
@@ -357,6 +378,12 @@ include __DIR__ . '/../includes/header.php';
                                     </td>
                                     <td class="text-end text-nowrap"><?= formatSizeHuman($file['size_bytes']) ?></td>
                                     <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
+                                    <?php $fhRow = $fileHits[(int)$file['id']] ?? null; ?>
+                                    <?php if (analyticsIsCountableExtension($file['extension'])) : ?>
+                                    <td class="text-end small text-nowrap"><?= number_format($fhRow['hits_365d'] ?? 0) ?><?php if ($fhRow && $fhRow['last_hit_at']) : ?><br><span class="text-body-secondary">last <?= htmlspecialchars(date('M j', strtotime($fhRow['last_hit_at'] . ' UTC'))) ?></span><?php endif; ?></td>
+                                    <?php else : ?>
+                                    <td class="text-end small text-body-secondary" title="Assets are not counted (only pages and downloads)">—</td>
+                                    <?php endif; ?>
                                     <td>
                                         <?php if ($queued) : ?>
                                             <span class="badge bg-<?= $queued === 'pending' ? 'info' : 'danger' ?>-subtle text-<?= $queued === 'pending' ? 'info' : 'danger' ?>-emphasis"><?= $queued ?></span>

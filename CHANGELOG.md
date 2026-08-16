@@ -149,6 +149,15 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Front-end analytics — Phase 4: real usage in the content inventory, and a
+  dashboard widget.** (#424) Nightly maintenance now maps the last 12 months
+  of hits onto content-inventory files (`file_hits`), so the inventory shows
+  real usage instead of NTFS timestamps: *Hits (12 mo)* / *Last hit* columns
+  and a **No hits in 12 months** filter in the file browser, folder traffic
+  totals on folder pages, a warning on deletion-queue batches containing files
+  hit in the last 90 days (and per-file hits in the batch view), and a *No
+  Hits in 12 Months* card on the inventory dashboard. New **Content traffic**
+  dashboard widget (last 30 days site-wide + busiest courses).
 - **Front-end analytics — Phase 3: drop-in tracking for content hosted
   elsewhere.** (#424) `analytics/a.js` (~15 lines, no dependencies) reports a
   page view to `analytics/collect.php` as an image request; the collector
