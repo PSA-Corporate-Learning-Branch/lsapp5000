@@ -159,9 +159,21 @@ function analyticsEnsureSchema(PDO $db): void
  */
 function analyticsEnsureColumn(PDO $db, string $table, string $column, string $definition): void
 {
-    $cols = array_column($db->query("PRAGMA table_info($table)")->fetchAll(PDO::FETCH_ASSOC), 'name');
+    // Identifiers cannot be bound in SQLite. Callers pass internal literals,
+    // but validate and quote them anyway so this can never become a vector.
+    foreach ([$table, $column] as $ident) {
+        if (!preg_match('/^[a-z_][a-z0-9_]{0,63}$/', $ident)) {
+            throw new InvalidArgumentException("Invalid SQL identifier: $ident");
+        }
+    }
+    if (!preg_match('/^[A-Za-z0-9 _()\'.-]{1,80}$/', $definition)) {
+        throw new InvalidArgumentException("Invalid column definition: $definition");
+    }
+    $pragma = sprintf('PRAGMA table_info("%s")', $table);
+    $cols = array_column($db->query($pragma)->fetchAll(PDO::FETCH_ASSOC), 'name');
     if (!in_array($column, $cols, true)) {
-        $db->exec("ALTER TABLE $table ADD COLUMN $column $definition");
+        $ddl = sprintf('ALTER TABLE "%s" ADD COLUMN "%s" %s', $table, $column, $definition);
+        $db->exec($ddl);
     }
 }
 
