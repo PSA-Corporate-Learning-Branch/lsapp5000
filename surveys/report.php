@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/surveys_db.php';
+require_once __DIR__ . '/../includes/survey_sync.php';
 
 requireAuth();
 
@@ -58,35 +59,8 @@ $classCodes = $sDb->prepare("SELECT DISTINCT class_code FROM responses WHERE sur
 $classCodes->execute([$id]);
 $classCodes = $classCodes->fetchAll(PDO::FETCH_COLUMN);
 
-// Compile responses by question
-$compiled = [];
-foreach ($responses as $row) {
-    $data = json_decode($row['response_json'], true);
-    if (!$data) {
-        continue;
-    }
-    foreach ($questions as $key => $q) {
-        $value = $data[$key] ?? null;
-        if ($value === null || $value === '') {
-            continue;
-        }
-        if (!isset($compiled[$key])) {
-            $compiled[$key] = ['total' => 0, 'values' => []];
-        }
-        $compiled[$key]['total']++;
-        if ($q['inputType'] === 'text') {
-            $compiled[$key]['values'][] = $value;
-        } elseif ($q['inputType'] === 'checkbox') {
-            foreach ($value as $responseKey => $responseValue) {
-                if ($responseValue == true) {
-                    $compiled[$key]['values'][$responseKey] = ($compiled[$key]['values'][$responseKey] ?? 0) + 1;
-                }
-            }
-        } else {
-            $compiled[$key]['values'][$value] = ($compiled[$key]['values'][$value] ?? 0) + 1;
-        }
-    }
-}
+// Compile responses by question.
+$compiled = compileSurveyResponses($responses, $questions);
 
 // Set array of colors for charts and progress bars
 $chartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
@@ -216,7 +190,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                     <?php else : ?>
-                <!-- Radio/Select question -->
+                <!-- Radio/Select/Checkbox question -->
                 <div class="card mb-3">
                     <div class="card-header">
                         <h2 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h2>

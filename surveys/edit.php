@@ -170,7 +170,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </dl>
                 </div>
             </div>
-            
+
             <?php if ($survey['status'] === 'active' && $survey['form_secret_encrypted']) : ?>
                 <?php if (isSuperUser()) : ?>
                     <form method="post" action="<?= $base ?>/surveys/sync.php">
@@ -182,7 +182,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </button>
                     </form>
                     <div class="alert alert-info" role="alert">
-                        Sync everything, including form version. For use while while we add question types
+                        Sync everything, including form version. For use while we add question types
                         that exist in the response data, but are not fully supported.
                     </div>
                 <?php endif; ?>
