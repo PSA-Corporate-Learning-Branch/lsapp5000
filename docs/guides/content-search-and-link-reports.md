@@ -1,6 +1,6 @@
 # Content Search & Link Reports
 
-LSApp indexes the *content* of the production learning sites — not just their file listings — and every link written inside that content. That powers three things in the Content Inventory sub-app (super-only for now):
+LSApp indexes the *content* of the production learning sites — not just their file listings — and every link written inside that content. That powers three things in the Content Inventory sub-app (admin-level):
 
 - **Search Content** — full-text search across everything on the Learning (intranet) and Public (NonSSO) shares
 - **Link Reports** — dead URLs, missing files, external domains

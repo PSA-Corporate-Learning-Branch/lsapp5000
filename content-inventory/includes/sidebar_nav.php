@@ -66,7 +66,7 @@ $sources = CONTENT_INVENTORY_SOURCES;
     <a href="<?= $base ?>/content-inventory/scan-changes.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'scan-changes' ? 'active' : '' ?>">
         <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Scan Changes
     </a>
-    <?php if (isSuperUser()) : ?>
+    <?php if (isAdmin()) : ?>
     <a href="<?= $base ?>/content-inventory/search.php<?= $sourceQs ?>" class="list-group-item list-group-item-action <?= $activePage === 'search' ? 'active' : '' ?>">
         <i class="bi bi-search me-1" aria-hidden="true"></i> Search Content
     </a>

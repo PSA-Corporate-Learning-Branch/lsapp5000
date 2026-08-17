@@ -5,7 +5,7 @@
  *
  * Reports over the extracted link graph: broken internal links (grouped by
  * target and drillable to occurrences), external domains, and a "who links
- * to this URL?" lookup. Super-only while the index beds in.
+ * to this URL?" lookup. Admin-level (#426).
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -15,7 +15,7 @@ require_once __DIR__ . '/../includes/content_inventory_service.php';
 require_once __DIR__ . '/../includes/content_index_service.php';
 require_once __DIR__ . '/../includes/link_search_service.php';
 
-requireAuth(true);
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
