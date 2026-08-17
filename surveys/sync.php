@@ -11,6 +11,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/surveys_db.php';
 require_once __DIR__ . '/../includes/app_settings.php';
+require_once __DIR__ . '/../includes/survey_sync.php';
 
 requireAuth(1);
 
@@ -22,13 +23,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 requireCSRFToken();
 
 $base = APP_BASE_PATH;
-$sDb = getSurveysDb();
 
 $id = (int)($_POST['id'] ?? 0);
 if (!$id) {
     header("Location: $base/surveys/");
     exit;
 }
+$fullSync = isFullSurveySyncRequested($_POST);
+if ($fullSync) {
+    requireAuth(2);
+}
+
+$sDb = getSurveysDb();
 
 $survey = $sDb->prepare("SELECT * FROM surveys WHERE id = ?");
 $survey->execute([$id]);
@@ -82,13 +88,13 @@ try {
             }
         }
 
-        if ($publishedVersion && ($publishedVersion['version'] ?? 0) !== ($survey['published_version'] ?? 0)) {
+        if ($publishedVersion !== null && shouldRefreshSurveyQuestions($publishedVersion, $survey['published_version'] ?? null, $fullSync)) {
             // Fetch version schema for questions
             $versionUrl = "https://submit.digital.gov.bc.ca/app/api/v1/forms/$formId/versions/" . $publishedVersion['id'];
             $versionData = chefsApiGet($versionUrl, $authHeader);
             if ($versionData && isset($versionData['schema']['components'])) {
                 $questionsMap = [];
-                extractQuestions($versionData['schema']['components'], $questionsMap);
+                extractSurveyQuestions($versionData['schema']['components'], $questionsMap);
                 $updates['questions_json'] = json_encode($questionsMap);
             }
             $updates['published_version'] = $publishedVersion['version'];
@@ -194,62 +200,4 @@ function chefsApiGet(string $url, string $authHeader): ?array
     }
 
     return json_decode($response, true);
-}
-
-/**
- * Recursively extract questions from a CHEFS form schema.
- * Preserves the logic from the legacy evaluation-sync.php processVersionQuestions().
- */
-function extractQuestions(array $components, array &$map): void
-{
-    foreach ($components as $component) {
-        $type = $component['type'] ?? '';
-        $key = $component['key'] ?? '';
-
-        if (in_array($type, ['radio', 'simpletextfield', 'textarea', 'textfield'])) {
-            $entry = [
-                'label' => $component['label'] ?? $key,
-                'inputType' => $type === 'radio' ? 'radio' : 'text',
-                'values' => [],
-            ];
-            if ($type === 'radio' && !empty($component['values'])) {
-                foreach ($component['values'] as $v) {
-                    $entry['values'][$v['value']] = $v['label'];
-                }
-            }
-            $map[$key] = $entry;
-        } elseif ($type === 'simpleselectadvanced' || $type === 'select') {
-            $entry = [
-                'label' => $component['label'] ?? $key,
-                'inputType' => 'select',
-                'values' => [],
-            ];
-            $items = $component['data']['values'] ?? $component['values'] ?? [];
-            foreach ($items as $v) {
-                $entry['values'][$v['value']] = $v['label'];
-            }
-            $map[$key] = $entry;
-        }
-
-        // Recurse into nested components
-        if (!empty($component['components'])) {
-            extractQuestions($component['components'], $map);
-        }
-        if (!empty($component['columns'])) {
-            foreach ($component['columns'] as $col) {
-                if (!empty($col['components'])) {
-                    extractQuestions($col['components'], $map);
-                }
-            }
-        }
-        if (!empty($component['rows'])) {
-            foreach ($component['rows'] as $row) {
-                foreach ($row as $cell) {
-                    if (!empty($cell['components'])) {
-                        extractQuestions($cell['components'], $map);
-                    }
-                }
-            }
-        }
-    }
 }
