@@ -4,8 +4,7 @@
  * Content Inventory — Content Search (#307 Phase 2)
  *
  * Full-text search over the indexed content of production files (FTS5 with
- * ranked snippets) plus a case-sensitive exact-match mode. Super-only while
- * the index beds in.
+ * ranked snippets) plus a case-sensitive exact-match mode. Admin-level (#426).
  */
 
 require_once __DIR__ . '/../includes/auth.php';
@@ -13,7 +12,7 @@ require_once __DIR__ . '/../includes/content_inventory_db.php';
 require_once __DIR__ . '/../includes/content_inventory_service.php';
 require_once __DIR__ . '/../includes/content_index_service.php';
 
-requireAuth(true);
+requireAuth(1);
 
 $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();

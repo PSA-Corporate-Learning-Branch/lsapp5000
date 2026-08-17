@@ -390,8 +390,8 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
-            <!-- Content Index (#307, super-only while it beds in) -->
-            <?php if (isSuperUser()) :
+            <!-- Content Index (#307; admin-level since #426) -->
+            <?php if (isAdmin()) :
                 require_once __DIR__ . '/../includes/content_index_service.php';
                 $ciStats = contentIndexStats($liDb, $source);
                 ?>

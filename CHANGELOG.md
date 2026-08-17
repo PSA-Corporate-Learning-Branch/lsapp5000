@@ -65,6 +65,14 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Content Inventory no longer requires superuser access.** (#426) Content search,
+  link reports and the deletion queue were gated to super while the content index
+  bedded in (#307 Phase 2); all three are now admin, along with approving and
+  rejecting deletion batches and the Content Index card on the inventory dashboard.
+  Nothing became *more* restrictive — browsing, exporting, inspecting duplicates,
+  viewing scan changes and flagging files for deletion stay open to any
+  authenticated user. `ContentInventoryAccessTest` pins the levels against the real
+  source files so they can't drift back.
 - **Docs landing: the Unfiled bucket is grouped by type.** (#372) Rather than one
   long flat list, unfiled pages (no function, team, or section) are now grouped by
   their **type** (Guide / Reference / …) as collapsed sections, matching the

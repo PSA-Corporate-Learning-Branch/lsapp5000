@@ -33,10 +33,10 @@ if (!str_starts_with($returnUrl, $base)) {
     $returnUrl = $base . '/content-inventory/queue.php';
 }
 
-// Deletion approval actions are super-only; flagging is open to any authenticated user.
+// Deletion approval actions are admin-only (#426); flagging is open to any authenticated user.
 $approvalActions = ['approve', 'reject', 'approve_batch', 'reject_batch'];
-if (in_array($action, $approvalActions, true) && !isSuperUser()) {
-    setFlash('Only super users can approve or reject deletion requests.', 'warning');
+if (in_array($action, $approvalActions, true) && !isAdmin()) {
+    setFlash('Only admins can approve or reject deletion requests.', 'warning');
     header('Location: ' . $returnUrl);
     exit;
 }

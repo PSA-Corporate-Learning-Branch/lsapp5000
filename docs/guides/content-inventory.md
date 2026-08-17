@@ -5,8 +5,9 @@ Content Inventory tracks configured production content sources separately from t
 ## Access
 
 - **Users** can browse, export, inspect duplicates, and flag files or folders for deletion.
-- **Admins** can also assign or unassign a content folder to a course.
-- **Superusers** can review, approve, or reject deletion batches.
+- **Admins** can also assign or unassign a content folder to a course, search indexed content, run link reports, and review, approve, or reject deletion batches.
+
+No part of Content Inventory requires superuser access.
 
 ## Main Views
 
@@ -30,13 +31,13 @@ The duplicate report groups live files with the same source, filename, and size.
 
 ### Deletion Queue
 
-Users flag individual files or an entire folder subtree and provide a reason. Superusers review the resulting batch before any filesystem action occurs.
+Users flag individual files or an entire folder subtree and provide a reason. Admins review the resulting batch before any filesystem action occurs.
 
 ## Deletion Workflow
 
 1. A scheduled scan records files in `content_inventory.db`.
 2. A user flags files or a folder subtree.
-3. A superuser approves or rejects the batch.
+3. An admin approves or rejects the batch.
 4. The trash task moves approved files to dated staging.
 5. The purge task permanently removes staged files after the retention period.
 
