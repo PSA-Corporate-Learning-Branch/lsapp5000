@@ -68,7 +68,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php foreach ($known as $r) : ?>
                             <tr>
                                 <td><?= htmlspecialchars($r['ministry']) ?></td>
-                                <td class="text-end" data-sort-value="<?= $r['visitors'] ?>"><?= $r['visitors_approx'] ? '≈' : '' ?><?= number_format($r['visitors']) ?></td>
+                                <td class="text-end" data-sort-value="<?= $r['visitors'] ?>"><?= analyticsVisitorsCell($r, $state['approx_note']) ?></td>
                                 <td class="text-end" data-sort-value="<?= $totalVisitors > 0 ? round(1000 * $r['visitors'] / $totalVisitors) : 0 ?>">
                                     <?php $pct = $totalVisitors > 0 ? 100 * $r['visitors'] / $totalVisitors : 0; ?>
                                     <div class="d-flex align-items-center justify-content-end gap-2">
@@ -92,7 +92,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php foreach ($unknown as $u) : ?>
                             <tr>
                                 <td class="text-body-secondary">Unknown — anonymous, not yet matched, or not in the directory</td>
-                                <td class="text-end text-body-secondary"><?= $u['visitors_approx'] ? '≈' : '' ?><?= number_format($u['visitors']) ?></td>
+                                <td class="text-end text-body-secondary"><?= analyticsVisitorsCell($u, $state['approx_note']) ?></td>
                                 <td></td>
                                 <td class="text-end text-body-secondary"><?= number_format($u['hits']) ?></td>
                             </tr>

@@ -266,16 +266,16 @@ class AnalyticsJobsTest extends TestCase
         $identifiableFrom = '2026-07-11';
 
         $exact = analyticsVisitorsFor($db, 'course', 'C1', '2026-07-11', '2026-08-15', $identifiableFrom);
-        $this->assertSame(['visitors' => 1, 'approx' => false], $exact);
+        $this->assertSame(['visitors' => 1, 'approx' => false, 'known' => true], $exact);
 
         // Beyond the horizon: June's frozen month rollup (2) + the de-identified head of
         // July (Jul 1–10, day rollups: none) + exact from Jul 11 (v1) — v1 counted in June and again
         // in the exact part, hence ≈ 3 for a true 2.
         $approx = analyticsVisitorsFor($db, 'course', 'C1', '2026-06-01', '2026-08-15', $identifiableFrom);
-        $this->assertSame(['visitors' => 3, 'approx' => true], $approx);
+        $this->assertSame(['visitors' => 3, 'approx' => true, 'known' => true], $approx);
         // A range that starts mid-June uses day rollups for June's covered days only.
         $mid = analyticsVisitorsFor($db, 'course', 'C1', '2026-06-11', '2026-08-15', $identifiableFrom);
-        $this->assertSame(['visitors' => 2, 'approx' => true], $mid, 'Jun 11 (v2) + exact (v1); Jun 10 is outside the range');
+        $this->assertSame(['visitors' => 2, 'approx' => true, 'known' => true], $mid, 'Jun 11 (v2) + exact (v1); Jun 10 is outside the range');
 
         $summary = analyticsCourseSummary($db, 'C1', '2026-06-01', '2026-08-15', $identifiableFrom);
         $this->assertSame(3, $summary['visitors']);
@@ -303,13 +303,13 @@ class AnalyticsJobsTest extends TestCase
 
         // Boundary month July: month uniques (2) − exact tail uniques (vB → 1) = vA; exact from Jul 11: vB, vC → 3 = the truth.
         $r = analyticsVisitorsFor($db, 'course', 'C1', '2026-07-01', '2026-08-15', '2026-07-11');
-        $this->assertSame(['visitors' => 3, 'approx' => true], $r);
+        $this->assertSame(['visitors' => 3, 'approx' => true, 'known' => true], $r);
         // Hit-less months before (May, June) contribute nothing and do not derail the plan.
         $r = analyticsVisitorsFor($db, 'course', 'C1', '2026-05-01', '2026-08-15', '2026-07-11');
-        $this->assertSame(['visitors' => 3, 'approx' => true], $r);
+        $this->assertSame(['visitors' => 3, 'approx' => true, 'known' => true], $r);
         // Site scope, same answer.
         $r = analyticsVisitorsFor($db, 'site', '', '2026-05-01', '2026-08-15', '2026-07-11');
-        $this->assertSame(['visitors' => 3, 'approx' => true], $r);
+        $this->assertSame(['visitors' => 3, 'approx' => true, 'known' => true], $r);
         // Table rows: the batch adds the head-only estimate on top of the row's own distinct count.
         $rows = analyticsTopCourses($db, '2026-05-01', '2026-08-15', 10, '2026-07-11');
         $this->assertSame(3, $rows[0]['visitors']);
@@ -318,7 +318,7 @@ class AnalyticsJobsTest extends TestCase
         $fresh = $this->memDb();
         $this->seedHit($fresh, '2026-06-01', 'v1');
         $this->seedHit($fresh, '2026-08-01', 'v2');
-        $this->assertSame(['visitors' => 2, 'approx' => false], analyticsVisitorsFor($fresh, 'course', 'C1', '2026-05-01', '2026-08-15', '2026-07-11'));
+        $this->assertSame(['visitors' => 2, 'approx' => false, 'known' => true], analyticsVisitorsFor($fresh, 'course', 'C1', '2026-05-01', '2026-08-15', '2026-07-11'));
     }
 
     // ----- user agent classifier ---------------------------------------------

@@ -25,6 +25,17 @@ $db = getAnalyticsDb();
 $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
 echo 'Tables: ' . implode(', ', $tables) . "\n";
 
+// Frozen-month state: analyticsEnsureSchema() reconstructs this from the data
+// for databases that rolled months up before month_state existed, so an
+// operator can confirm the freeze facts survived the upgrade.
+$frozen = (int)$db->query("SELECT COUNT(*) FROM month_state WHERE deidentified_at IS NOT NULL")->fetchColumn();
+$tracked = (int)$db->query("SELECT COUNT(*) FROM month_state")->fetchColumn();
+echo "Month state: $tracked month(s) tracked, $frozen frozen (de-identified — never recomputed)\n";
+$unknown = (int)$db->query("SELECT COUNT(*) FROM rollups WHERE visitors_known = 0")->fetchColumn();
+if ($unknown > 0) {
+    echo "  note: $unknown rollup row(s) hold unique counts that could not be recomputed after their data changed; they render as unknown.\n";
+}
+
 $sources = analyticsLogSources();
 $enabled = array_filter($sources, fn($s) => $s['log_dir'] !== '');
 echo 'Log sources configured: ' . count($sources) . ' (' . count($enabled) . " with a log_dir set)\n";

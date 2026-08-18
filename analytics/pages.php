@@ -137,7 +137,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end"><?= number_format((int)$r['hits']) ?></td>
-                                <td class="text-end"><?= !empty($r['visitors_approx']) ? '≈' : '' ?><?= number_format((int)$r['visitors']) ?></td>
+                                <td class="text-end"><?= analyticsVisitorsCell($r, $state['approx_note']) ?></td>
                                 <td class="text-end text-nowrap"><?= htmlspecialchars(date('j M Y', strtotime((string)$r['last_hit']))) ?></td>
                             </tr>
                         <?php endforeach; ?>

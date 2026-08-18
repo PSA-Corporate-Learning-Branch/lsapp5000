@@ -65,6 +65,20 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: the frozen-month rule is now derived from the data, not from the
+  current settings.** (#424) A month's unique-visitor figures stop being
+  recomputable the moment de-identification destroys the keys behind them, so
+  "frozen" is recorded as a fact (`month_state.deidentified_at`) rather than
+  re-derived from the horizon each night. Previously, widening the horizon — an
+  ordinary settings change — un-froze already de-identified months and rewrote
+  their unique counts as zero, irreversibly. Three related failures go with it:
+  de-identification is now gated on a per-row watermark, so a late-arriving hit
+  can never have its key destroyed before anything counted it; freezing waits
+  until every source has ingested past the month end (bounded by a grace window,
+  so a dormant source cannot stall it); and re-attribution now invalidates the
+  rollups it invalidates — a still-keyed month is recomputed, while a frozen one
+  has its hit counts recomputed exactly and its uniques marked **unknown** and
+  rendered as "—" rather than left silently wrong.
 - **Content Inventory no longer requires superuser access.** (#426) Content search,
   link reports and the deletion queue were gated to super while the content index
   bedded in (#307 Phase 2); all three are now admin, along with approving and

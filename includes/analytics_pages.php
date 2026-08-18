@@ -47,6 +47,24 @@ function analyticsApproxMark(bool $approx, string $note): string
 }
 
 /**
+ * Render a unique-visitor figure.
+ *
+ * Three states, and the third is the point: a count whose underlying visitor
+ * keys were destroyed before the data behind it changed cannot be recomputed,
+ * so we show "unknown" rather than a number we know the data no longer
+ * supports. `$row['visitors_known'] === false` marks those (see month_state).
+ *
+ * @param array<string, mixed> $row
+ */
+function analyticsVisitorsCell(array $row, string $approxNote = ''): string
+{
+    if (array_key_exists('visitors_known', $row) && $row['visitors_known'] === false) {
+        return '<abbr title="Attribution for part of this range changed after those hits were de-identified, so unique visitors can no longer be computed for it. Hit counts are unaffected." class="text-decoration-none text-body-secondary">&mdash;</abbr>';
+    }
+    return analyticsApproxMark(!empty($row['visitors_approx']), $approxNote) . number_format((int)$row['visitors']);
+}
+
+/**
  * Query string carrying the current range/source, with overrides.
  *
  * @param array{range: array{preset: string, from: string, to: string, label: string}, source: string} $state

@@ -65,7 +65,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div></div></div>
                         <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body py-2">
                             <div class="text-body-secondary small">Unique visitors</div>
-                            <div class="fs-4 fw-semibold"><?= analyticsApproxMark((bool)$shown['visitors_approx'], $state['approx_note']) ?><?= number_format((int)$shown['visitors']) ?></div>
+                            <div class="fs-4 fw-semibold"><?= analyticsVisitorsCell($shown, $state['approx_note']) ?></div>
                         </div></div></div>
                         <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body py-2">
                             <div class="text-body-secondary small">Courses with traffic</div>
@@ -97,7 +97,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <tr>
                                         <td><a href="<?= $base ?>/course.php?id=<?= urlencode($c['course_id']) ?>&tab=stats&<?= htmlspecialchars(analyticsQs($state, ['source' => null])) ?>"><?= htmlspecialchars($courseNames[$c['course_id']] ?? $c['course_id']) ?></a></td>
                                         <td class="text-end"><?= number_format($c['hits']) ?></td>
-                                        <td class="text-end"><?= $c['visitors_approx'] ? '≈' : '' ?><?= number_format($c['visitors']) ?></td>
+                                        <td class="text-end"><?= analyticsVisitorsCell($c, $state['approx_note']) ?></td>
                                         <td class="text-end"><?= number_format($c['pages']) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -130,7 +130,7 @@ require_once __DIR__ . '/../includes/header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end"><?= number_format((int)$p['hits']) ?></td>
-                                        <td class="text-end"><?= !empty($p['visitors_approx']) ? '≈' : '' ?><?= number_format((int)$p['visitors']) ?></td>
+                                        <td class="text-end"><?= analyticsVisitorsCell($p, $state['approx_note']) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                                 </tbody>
@@ -179,7 +179,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="text-end"><?= number_format($t['hits']) ?></td>
                                 <td class="text-end"><?= number_format($t['page_hits']) ?></td>
                                 <td class="text-end"><?= number_format($t['download_hits']) ?></td>
-                                <td class="text-end"><?= !empty($t['visitors_approx']) ? '≈' : '' ?><?= number_format((int)$t['visitors']) ?></td>
+                                <td class="text-end"><?= analyticsVisitorsCell($t, $state['approx_note']) ?></td>
                                 <td class="text-end"><?= $t['hits'] > 0 ? round(100 * $t['unattributed'] / $t['hits']) . '%' : '—' ?></td>
                             </tr>
                         <?php endforeach; ?>

@@ -97,7 +97,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
         <div class="col-6 col-md-3">
             <div class="card h-100"><div class="card-body py-2">
                 <div class="text-body-secondary small">Unique visitors</div>
-                <div class="fs-4 fw-semibold"><?php if ($summary['visitors_approx']) : ?><abbr title="<?= htmlspecialchars($approxNote) ?>" class="text-decoration-none">≈</abbr><?php endif; ?><?= number_format($summary['visitors']) ?></div>
+                <div class="fs-4 fw-semibold"><?= analyticsVisitorsCell($summary, $approxNote) ?></div>
                 <?php if ($summary['visitors_approx']) : ?>
                 <div class="text-body-secondary small">approximate beyond <?= htmlspecialchars(date('j M', strtotime($identifiableFrom))) ?></div>
                 <?php elseif ($summary['anonymous_hits'] > 0) : ?>
@@ -154,7 +154,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                                     <?php if (count($hostOptions) > 1) : ?><div class="text-body-secondary small"><?= htmlspecialchars($p['host']) ?></div><?php endif; ?>
                                 </td>
                                 <td class="text-end" data-sort-value="<?= $p['hits'] ?>"><?= number_format($p['hits']) ?></td>
-                                <td class="text-end" data-sort-value="<?= $p['visitors'] ?>"><?= !empty($p['visitors_approx']) ? '≈' : '' ?><?= number_format($p['visitors']) ?></td>
+                                <td class="text-end" data-sort-value="<?= $p['visitors'] ?>"><?= analyticsVisitorsCell($p, $approxNote) ?></td>
                                 <td class="text-end text-nowrap" data-sort-value="<?= htmlspecialchars($p['last_hit']) ?>"><?= htmlspecialchars(date('j M', strtotime($p['last_hit']))) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -184,7 +184,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                         <?php foreach ($ministries as $m) : ?>
                             <tr>
                                 <td><?= $m['ministry'] !== null ? htmlspecialchars($m['ministry']) : '<span class="text-body-secondary">Unknown / not yet matched</span>' ?></td>
-                                <td class="text-end"><?= !empty($m['visitors_approx']) ? '≈' : '' ?><?= number_format($m['visitors']) ?></td>
+                                <td class="text-end"><?= analyticsVisitorsCell($m, $approxNote) ?></td>
                                 <td class="text-end"><?= number_format($m['hits']) ?></td>
                             </tr>
                         <?php endforeach; ?>

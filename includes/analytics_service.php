@@ -26,6 +26,13 @@
 
 require_once __DIR__ . '/config.php';
 
+// How long after a month ends we still treat it as possibly filling, before
+// freezing it regardless. Bounds the freeze-eligibility wait so a dormant
+// source can never stall de-identification indefinitely.
+if (!defined('ANALYTICS_FREEZE_GRACE_DAYS')) {
+    define('ANALYTICS_FREEZE_GRACE_DAYS', 7);
+}
+
 // ---------------------------------------------------------------------------
 // Schema
 // ---------------------------------------------------------------------------
@@ -151,6 +158,158 @@ function analyticsEnsureSchema(PDO $db): void
         budget_exhausted INTEGER NOT NULL DEFAULT 0,
         error TEXT
     )");
+
+    // Per-month freeze state. A month's `visitors` figures stop being
+    // recomputable the moment its keys are destroyed, so "is this month
+    // frozen?" must be a fact recorded about the data — never re-derived from
+    // whatever the horizon setting happens to say today, which would let a
+    // settings change resurrect and overwrite unrecoverable history.
+    //   max_hit_id      the hits.id watermark the rollup was computed from, so
+    //                   a row that arrived later is never stripped before it
+    //                   has been counted
+    //   deidentified_at set the first time any key in the month is destroyed
+    //   stale_reason    set by re-attribution; cleared when acted on
+    $db->exec("CREATE TABLE IF NOT EXISTS month_state (
+        period_key TEXT PRIMARY KEY,
+        rolled_at TEXT,
+        max_hit_id INTEGER NOT NULL DEFAULT 0,
+        deidentified_at TEXT,
+        stale_reason TEXT
+    )");
+    // 0 = this figure could not be recomputed after the data behind it changed.
+    // Rendered as "unknown", never as a number we know to be wrong.
+    analyticsEnsureColumn($db, 'rollups', 'visitors_known', 'INTEGER NOT NULL DEFAULT 1');
+
+    analyticsBackfillMonthState($db);
+}
+
+/**
+ * Reconstruct `month_state` for a database that rolled months up before the
+ * table existed. Without this, every historical month would look recomputable
+ * on the next maintenance pass — and would be rewritten from destroyed keys to
+ * zero.
+ *
+ * The freeze fact is recoverable from the data alone: a month is frozen iff its
+ * stored unique count EXCEEDS what can still be recounted from its hits.
+ * Destroying keys can only lower a COUNT(DISTINCT visitor_key), so a stored
+ * figure larger than today's recount is proof that keys are gone; equality is
+ * proof that none are.
+ *
+ * Note the tempting wrong test: "the month has a hit with a NULL key". Hits
+ * from an unauthenticated source (the public NonSSO host) are never keyed in
+ * the first place, so that would mark every public-traffic month frozen and
+ * freeze months that are perfectly safe to recompute.
+ *
+ * Idempotent, and never overwrites state that is already recorded.
+ */
+function analyticsBackfillMonthState(PDO $db): void
+{
+    $rolled = $db->query("SELECT period_key, MAX(computed_at) AS computed_at FROM rollups WHERE period_type = 'month' AND scope_type = 'site' GROUP BY period_key")->fetchAll(PDO::FETCH_ASSOC);
+    if ($rolled === []) {
+        return;
+    }
+    $seen = $db->query("SELECT period_key FROM month_state");
+    $known = array_fill_keys(array_map('strval', $seen->fetchAll(PDO::FETCH_COLUMN)), true);
+    $ins = $db->prepare("INSERT INTO month_state (period_key, rolled_at, max_hit_id, deidentified_at) VALUES (?, ?, ?, ?)");
+    $probe = $db->prepare("SELECT COALESCE(MAX(id), 0) AS max_id, COUNT(DISTINCT visitor_key) AS recountable FROM hits WHERE substr(date_local, 1, 7) = ?");
+    $stored = $db->prepare("SELECT COALESCE(MAX(visitors), 0) FROM rollups WHERE period_type = 'month' AND scope_type = 'site' AND period_key = ?");
+    foreach ($rolled as $row) {
+        $m = (string)$row['period_key'];
+        if (isset($known[$m])) {
+            continue;
+        }
+        $probe->execute([$m]);
+        $p = $probe->fetch(PDO::FETCH_ASSOC) ?: ['max_id' => 0, 'recountable' => 0];
+        $stored->execute([$m]);
+        $lost = (int)$stored->fetchColumn() > (int)$p['recountable'];
+        $ins->execute([$m, $row['computed_at'], (int)$p['max_id'], $lost ? (string)$row['computed_at'] : null]);
+    }
+}
+
+/**
+ * Per-month freeze state, keyed by 'YYYY-MM'.
+ *
+ * @return array<string, array{rolled_at: ?string, max_hit_id: int, deidentified_at: ?string, stale_reason: ?string}>
+ */
+function analyticsMonthStateMap(PDO $db): array
+{
+    $out = [];
+    $st = $db->query("SELECT period_key, rolled_at, max_hit_id, deidentified_at, stale_reason FROM month_state");
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $out[(string)$r['period_key']] = [
+            'rolled_at' => $r['rolled_at'] !== null ? (string)$r['rolled_at'] : null,
+            'max_hit_id' => (int)$r['max_hit_id'],
+            'deidentified_at' => $r['deidentified_at'] !== null ? (string)$r['deidentified_at'] : null,
+            'stale_reason' => $r['stale_reason'] !== null ? (string)$r['stale_reason'] : null,
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Flag months whose hits were mutated (re-attribution) so the next maintenance
+ * pass either recomputes them or, if they are already frozen, marks the figures
+ * it can no longer recompute as unknown.
+ *
+ * @param list<string> $months 'YYYY-MM' keys
+ */
+function analyticsMarkMonthsStale(PDO $db, array $months, string $reason): void
+{
+    $months = array_values(array_unique(array_filter($months)));
+    if ($months === []) {
+        return;
+    }
+    $ins = $db->prepare("INSERT INTO month_state (period_key, max_hit_id, stale_reason) VALUES (?, 0, ?)
+        ON CONFLICT(period_key) DO UPDATE SET stale_reason = excluded.stale_reason");
+    foreach ($months as $m) {
+        $ins->execute([$m, $reason]);
+    }
+}
+
+/**
+ * Sources whose most recent ingest run did not finish cleanly. A run that
+ * errored (an unreadable log share, say) stores budget_exhausted = 0, so
+ * testing only the budget flag reads a broken source as caught up.
+ *
+ * @return list<string>
+ */
+function analyticsSourcesBehind(PDO $db): array
+{
+    $sql = "SELECT source FROM ingest_runs r
+            WHERE id = (SELECT MAX(id) FROM ingest_runs WHERE source = r.source)
+              AND (budget_exhausted = 1 OR error IS NOT NULL OR finished_at IS NULL)";
+    return array_map('strval', $db->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
+ * May $month be frozen yet?
+ *
+ * A month that is still filling must not be frozen — freezing strips keys, and
+ * a row that arrives afterwards can never be counted into the uniques. So the
+ * normal answer is "once every source has demonstrably ingested past the month
+ * end".
+ *
+ * That test alone would stall forever, though: a decommissioned source's
+ * MAX(date_local) stops advancing, and every later month would be blocked
+ * behind it — keys retained indefinitely, which is the privacy failure this
+ * whole subsystem exists to prevent. $graceDays bounds the wait: once a month
+ * ended longer ago than that, it freezes regardless. The guard delays, it
+ * never stalls.
+ */
+function analyticsMonthFreezeEligible(PDO $db, string $month, string $today, int $graceDays = ANALYTICS_FREEZE_GRACE_DAYS): bool
+{
+    $monthEnd = date('Y-m-t', (int)strtotime($month . '-01'));
+    if ($today > date('Y-m-d', (int)strtotime($monthEnd . ' +' . max(0, $graceDays) . ' days'))) {
+        return true;
+    }
+    $latest = $db->query("SELECT source, MAX(date_local) AS latest FROM hits GROUP BY source");
+    $rows = $latest->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $r) {
+        if ((string)$r['latest'] <= $monthEnd) {
+            return false;
+        }
+    }
+    return $rows !== [];
 }
 
 /**
@@ -1189,19 +1348,23 @@ function analyticsReattributePrefix(PDO $aDb, string $host, string $prefix): int
     $rules = analyticsLoadRules($aDb);
     $host = strtolower($host);
     $like = analyticsLikeEscape(strtolower($prefix)) . '%';
-    $sel = $aDb->prepare("SELECT id, path, site_key, course_id FROM hits WHERE host = ? AND path LIKE ? ESCAPE '\\'");
+    $sel = $aDb->prepare("SELECT id, path, site_key, course_id, substr(date_local, 1, 7) AS m FROM hits WHERE host = ? AND path LIKE ? ESCAPE '\\'");
     $sel->execute([$host, $like]);
     $upd = $aDb->prepare("UPDATE hits SET course_id = ? WHERE id = ?");
     $n = 0;
+    $touchedMonths = [];
     $aDb->beginTransaction();
     try {
         while ($row = $sel->fetch(PDO::FETCH_ASSOC)) {
             $new = analyticsAttribute($host, (string)$row['path'], $row['site_key'] !== null ? (string)$row['site_key'] : null, $rules);
             if ($new !== $row['course_id']) {
                 $upd->execute([$new, $row['id']]);
+                $touchedMonths[(string)$row['m']] = true;
                 $n++;
             }
         }
+        // Course rollups computed before this no longer describe the data.
+        analyticsMarkMonthsStale($aDb, array_keys($touchedMonths), 'reattributed prefix ' . $host . $prefix);
         $aDb->commit();
     } catch (Throwable $e) {
         $aDb->rollBack();
@@ -1259,17 +1422,20 @@ function analyticsAddCoursePath(PDO $aDb, string $courseId, string $host, string
 function analyticsReattributeSiteKey(PDO $aDb, string $siteKey): int
 {
     $rules = analyticsLoadRules($aDb);
-    $sel = $aDb->prepare("SELECT id, host, path, course_id FROM hits WHERE site_key = ?");
+    $sel = $aDb->prepare("SELECT id, host, path, course_id, substr(date_local, 1, 7) AS m FROM hits WHERE site_key = ?");
     $sel->execute([$siteKey]);
     $upd = $aDb->prepare("UPDATE hits SET course_id = ? WHERE id = ?");
     $n = 0;
+    $touchedMonths = [];
     while ($row = $sel->fetch(PDO::FETCH_ASSOC)) {
         $new = analyticsAttribute((string)$row['host'], (string)$row['path'], $siteKey, $rules);
         if ($new !== $row['course_id']) {
             $upd->execute([$new, $row['id']]);
+            $touchedMonths[(string)$row['m']] = true;
             $n++;
         }
     }
+    analyticsMarkMonthsStale($aDb, array_keys($touchedMonths), 'reattributed site key ' . $siteKey);
     return $n;
 }
 
@@ -1921,20 +2087,35 @@ function analyticsApproxPlan(PDO $aDb, string $from, string $to, string $identif
 /**
  * Rollup-based part of the uniques estimate for one scope, per the plan.
  *
+ * @return array{sum: int, known: bool} known = false when a contributing month
+ *         could not be recomputed after its data changed (see month_state)
+ *
  * @param array{exact_from: string, full_months: list<string>, partials: list<array{0: string, 1: string, 2: string}>, boundary: ?array{month: string, tail_from: string, tail_to: string, head_from: string, head_to: string, starts_mid: bool}} $plan
  */
-function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array $plan): int
+function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array $plan): array
 {
     $hasDays = in_array($scopeType, ['site', 'source', 'course'], true);
-    $month = function (string $m) use ($aDb, $scopeType, $scopeKey): int {
-        $st = $aDb->prepare("SELECT COALESCE(SUM(visitors), 0) FROM rollups WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key = ?");
+    // Any contributing figure that could not be recomputed after its data
+    // changed poisons the whole sum: we would be adding a number we know the
+    // data no longer supports. Surfaced as unknown instead.
+    $unknown = false;
+    $month = function (string $m) use ($aDb, $scopeType, $scopeKey, &$unknown): int {
+        $st = $aDb->prepare("SELECT COALESCE(SUM(visitors), 0) AS v, COALESCE(MIN(visitors_known), 1) AS known FROM rollups WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key = ?");
         $st->execute([$scopeType, $scopeKey, $m]);
-        return (int)$st->fetchColumn();
+        $r = $st->fetch(PDO::FETCH_ASSOC) ?: ['v' => 0, 'known' => 1];
+        if ((int)$r['known'] === 0) {
+            $unknown = true;
+        }
+        return (int)$r['v'];
     };
-    $days = function (string $d1, string $d2) use ($aDb, $scopeType, $scopeKey): int {
-        $st = $aDb->prepare("SELECT COALESCE(SUM(visitors), 0) FROM rollups WHERE period_type = 'day' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
+    $days = function (string $d1, string $d2) use ($aDb, $scopeType, $scopeKey, &$unknown): int {
+        $st = $aDb->prepare("SELECT COALESCE(SUM(visitors), 0) AS v, COALESCE(MIN(visitors_known), 1) AS known FROM rollups WHERE period_type = 'day' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
         $st->execute([$scopeType, $scopeKey, $d1, $d2]);
-        return (int)$st->fetchColumn();
+        $r = $st->fetch(PDO::FETCH_ASSOC) ?: ['v' => 0, 'known' => 1];
+        if ((int)$r['known'] === 0) {
+            $unknown = true;
+        }
+        return (int)$r['v'];
     };
     $sum = 0;
     foreach ($plan['full_months'] as $m) {
@@ -1954,7 +2135,7 @@ function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array
         }
         $sum += $headOnly;
     }
-    return $sum;
+    return ['sum' => $sum, 'known' => !$unknown];
 }
 
 /**
@@ -1962,7 +2143,7 @@ function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array
  * the still-keyed part, plus the rollup-based estimate for the de-identified
  * part. Flagged approximate whenever the estimate contributed.
  *
- * @return array{visitors: int, approx: bool}
+ * @return array{visitors: int, approx: bool, known: bool}
  */
 function analyticsVisitorsFor(PDO $aDb, string $scopeType, string $scopeKey, string $from, string $to, ?string $identifiableFrom): array
 {
@@ -1976,9 +2157,10 @@ function analyticsVisitorsFor(PDO $aDb, string $scopeType, string $scopeKey, str
         $exact = (int)$st->fetchColumn();
     }
     if ($plan === null) {
-        return ['visitors' => $exact, 'approx' => false];
+        return ['visitors' => $exact, 'approx' => false, 'known' => true];
     }
-    return ['visitors' => $exact + analyticsApproxSum($aDb, $scopeType, $scopeKey, $plan), 'approx' => true];
+    $part = analyticsApproxSum($aDb, $scopeType, $scopeKey, $plan);
+    return ['visitors' => $exact + $part['sum'], 'approx' => true, 'known' => $part['known']];
 }
 
 /**
@@ -1988,7 +2170,7 @@ function analyticsVisitorsFor(PDO $aDb, string $scopeType, string $scopeKey, str
  * for the boundary month's tail, which the boundary term subtracts itself.
  *
  * @param list<string> $keys
- * @return array<string, int>
+ * @return array<string, array{sum: int, known: bool}>
  */
 function analyticsApproxVisitorsBatch(PDO $aDb, string $scopeType, array $keys, string $from, string $to, ?string $identifiableFrom): array
 {
@@ -2020,7 +2202,7 @@ function analyticsMonthUniques(PDO $aDb, string $scopeType, string $scopeKey, st
 }
 
 /**
- * @return array{page_hits: int, download_hits: int, hits: int, visitors: int, visitors_approx: bool, anonymous_hits: int, active_days: int, first_hit: ?string, last_hit: ?string}
+ * @return array{page_hits: int, download_hits: int, hits: int, visitors: int, visitors_approx: bool, visitors_known: bool, anonymous_hits: int, active_days: int, first_hit: ?string, last_hit: ?string}
  */
 function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string $to, ?string $identifiableFrom = null): array
 {
@@ -2041,6 +2223,7 @@ function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string
         'hits' => (int)($r['hits'] ?? 0),
         'visitors' => $v['visitors'],
         'visitors_approx' => $v['approx'],
+        'visitors_known' => $v['known'],
         // De-identified hits are not "anonymous"; only count rows never keyed. Approximate
         // by subtracting nothing — anonymity is judged on the identifiable window only.
         'anonymous_hits' => (int)($r['anonymous_hits'] ?? 0),
@@ -2201,8 +2384,10 @@ function analyticsApplyApproxToRows(PDO $aDb, array $rows, string $scopeType, ca
     $approx = analyticsApproxVisitorsBatch($aDb, $scopeType, array_map($keyOf, $rows), $from, $to, $identifiableFrom);
     foreach ($rows as &$r) {
         $k = $keyOf($r);
-        $r['visitors'] = (int)$r['visitors'] + ($approx[$k] ?? 0);
+        $part = $approx[$k] ?? ['sum' => 0, 'known' => true];
+        $r['visitors'] = (int)$r['visitors'] + $part['sum'];
         $r['visitors_approx'] = true;
+        $r['visitors_known'] = $part['known'];
     }
     unset($r);
     return $rows;

@@ -269,12 +269,13 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
     $identifiableFrom = date('Y-m-d', strtotime($today . ' -' . $horizon . ' days'));
     $retentionDate = date('Y-m-d', strtotime($today . ' -' . $retention . ' days'));
     $result = ['skipped' => false, 'skip_reason' => null, 'months_rolled' => 0, 'days_rolled' => 0, 'deidentified' => 0,
+        'late_hits' => 0, 'unknown_scopes' => 0,
         'pruned_hits' => 0, 'pruned_visitors' => 0, 'identifiable_from' => $identifiableFrom, 'elapsed' => 0.0];
 
     // Rollups must be computed from complete data: if any source's latest ingest
     // run stopped on budget, older months may still be filling — wait.
     if ($opts['require_ingest_caught_up'] ?? true) {
-        $behind = $aDb->query("SELECT source FROM ingest_runs r WHERE id = (SELECT MAX(id) FROM ingest_runs WHERE source = r.source) AND budget_exhausted = 1")->fetchAll(PDO::FETCH_COLUMN);
+        $behind = analyticsSourcesBehind($aDb);
         if ($behind !== []) {
             $result['skipped'] = true;
             $result['skip_reason'] = 'ingest still catching up on: ' . implode(', ', $behind);
@@ -290,13 +291,9 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
         $r = analyticsRefreshRollups($aDb, $identifiableFrom, $today);
         $result['months_rolled'] = $r['months'];
         $result['days_rolled'] = $r['days'];
-
-        // De-identify only where a month rollup guarantees the uniques were captured.
-        $st = $aDb->prepare("UPDATE hits SET visitor_key = NULL
-            WHERE date_local < ? AND visitor_key IS NOT NULL
-              AND substr(date_local, 1, 7) IN (SELECT period_key FROM rollups WHERE period_type = 'month' AND scope_type = 'site')");
-        $st->execute([$identifiableFrom]);
-        $result['deidentified'] = $st->rowCount();
+        $result['late_hits'] = $r['late_hits'];
+        $result['unknown_scopes'] = $r['unknown_scopes'];
+        $result['deidentified'] = analyticsDeidentify($aDb, $identifiableFrom, $today, (int)($opts['freeze_grace_days'] ?? ANALYTICS_FREEZE_GRACE_DAYS));
     }
 
     // Housekeeping (safe regardless).
@@ -324,50 +321,141 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
 }
 
 /**
+ * Destroy visitor keys past the horizon.
+ *
+ * Two guards, both of which the month-membership test this replaced was
+ * missing. A row is only stripped when
+ *
+ *   1. its month has been rolled up AND the row is at or below the watermark
+ *      those figures were computed from — so a hit that arrived after the
+ *      rollup is never stripped before anything has counted it; and
+ *   2. its month is freeze-eligible: every source has ingested past the month
+ *      end, so the month is not still filling.
+ *
+ * The first row stripped in a month stamps `deidentified_at`, which is what
+ * makes the month frozen from then on — regardless of what the horizon is
+ * later changed to.
+ *
+ * @return int rows de-identified
+ */
+function analyticsDeidentify(PDO $aDb, string $identifiableFrom, string $today, int $graceDays = ANALYTICS_FREEZE_GRACE_DAYS): int
+{
+    $now = gmdate('Y-m-d H:i:s');
+    $total = 0;
+    $strip = $aDb->prepare("UPDATE hits SET visitor_key = NULL
+        WHERE substr(date_local, 1, 7) = ? AND date_local < ? AND visitor_key IS NOT NULL AND id <= ?");
+    $stamp = $aDb->prepare("UPDATE month_state SET deidentified_at = ? WHERE period_key = ? AND deidentified_at IS NULL");
+
+    foreach (analyticsMonthStateMap($aDb) as $m => $st) {
+        if ($st['rolled_at'] === null || $st['max_hit_id'] <= 0) {
+            continue; // never rolled up: nothing has counted these hits yet
+        }
+        if ($st['deidentified_at'] === null && !analyticsMonthFreezeEligible($aDb, $m, $today, $graceDays)) {
+            continue; // the month can still grow
+        }
+        $strip->execute([$m, $identifiableFrom, $st['max_hit_id']]);
+        $n = $strip->rowCount();
+        if ($n > 0) {
+            $total += $n;
+            $stamp->execute([$now, $m]);
+        }
+    }
+    return $total;
+}
+
+/**
  * (Re)compute rollups.
  *
- * Month rollups (site/source/course/page/ministry) for every complete month
- * that either starts on/after $identifiableFrom (all its hits still keyed →
- * safe to recompute) or has no rollup yet (never de-identified → safe once).
- * A month with a rollup that starts before the horizon is FROZEN and never
- * touched again. Day rollups (site/source/course) follow the same rule per
- * month; for the current, incomplete month every complete day is recomputed.
+ * A month is FROZEN once its visitor keys have actually been destroyed
+ * (`month_state.deidentified_at`) — a fact about the data, not a function of
+ * the current horizon setting. A frozen month's `visitors` can never be
+ * recomputed, only preserved; its hit counts always can, since they need no
+ * keys. So:
  *
- * @return array{months: int, days: int}
+ *   not frozen        → full recompute, and record the hits.id watermark the
+ *                       figures were computed from
+ *   frozen, unchanged → left completely alone
+ *   frozen, changed   → hit counts recomputed exactly; the figures that depend
+ *                       on destroyed keys are marked UNKNOWN rather than
+ *                       silently rewritten as zero
+ *
+ * "Changed" means either late-arriving hits (id above the watermark) or a
+ * re-attribution that moved hits between courses (`stale_reason`).
+ *
+ * Day rollups (site/source/course) follow the month; for the current,
+ * incomplete month every complete day is recomputed.
+ *
+ * @return array{months: int, days: int, late_hits: int, unknown_scopes: int}
  */
 function analyticsRefreshRollups(PDO $aDb, string $identifiableFrom, string $today): array
 {
     $now = gmdate('Y-m-d H:i:s');
     $thisMonth = substr($today, 0, 7);
     $months = $aDb->query("SELECT DISTINCT substr(date_local, 1, 7) AS m FROM hits ORDER BY m")->fetchAll(PDO::FETCH_COLUMN);
-    $rolled = $aDb->query("SELECT DISTINCT period_key FROM rollups WHERE period_type = 'month' AND scope_type = 'site'")->fetchAll(PDO::FETCH_COLUMN);
-    $rolledSet = array_fill_keys(array_map('strval', $rolled), true);
+    $state = analyticsMonthStateMap($aDb);
     $del = $aDb->prepare("DELETE FROM rollups WHERE period_type = ? AND period_key LIKE ?");
+    $maxId = $aDb->prepare("SELECT COALESCE(MAX(id), 0) FROM hits WHERE substr(date_local, 1, 7) = ?");
+    $lateCount = $aDb->prepare("SELECT COUNT(*) FROM hits WHERE substr(date_local, 1, 7) = ? AND id > ?");
+    $putState = $aDb->prepare("INSERT INTO month_state (period_key, rolled_at, max_hit_id, stale_reason) VALUES (?, ?, ?, NULL)
+        ON CONFLICT(period_key) DO UPDATE SET rolled_at = excluded.rolled_at, max_hit_id = excluded.max_hit_id, stale_reason = NULL");
     $monthsDone = 0;
     $daysDone = 0;
+    $lateHits = 0;
+    $unknownScopes = 0;
 
     foreach ($months as $m) {
         $m = (string)$m;
         $monthStart = $m . '-01';
         $monthEnd = date('Y-m-t', strtotime($monthStart));
         $complete = $m < $thisMonth;
-        $identifiable = $monthStart >= $identifiableFrom;
-        $frozen = isset($rolledSet[$m]) && !$identifiable;
+        $st = $state[$m] ?? null;
+        $frozen = $st !== null && $st['deidentified_at'] !== null;
 
-        if ($complete && !$frozen) {
+        if ($complete && $frozen) {
+            // Keys are gone. Only touch this month if its data actually moved.
+            $maxId->execute([$m]);
+            $nowMax = (int)$maxId->fetchColumn();
+            $lateCount->execute([$m, $st['max_hit_id']]);
+            $late = (int)$lateCount->fetchColumn();
+            $stale = $st['stale_reason'];
+            if ($late === 0 && $stale === null) {
+                continue;
+            }
+            $lateHits += $late;
+            // A late arrival casts doubt on every scope (the new visitor may or
+            // may not be among those already counted); a re-attribution only
+            // moves course_id, so only the course scope becomes unknowable.
+            $scopes = $late > 0 ? ['site', 'source', 'course', 'page', 'ministry'] : ['course'];
             $aDb->beginTransaction();
             try {
-                $del->execute(['month', $m]);
-                $del->execute(['day', $m . '-%']);
-                analyticsWriteMonthRollup($aDb, $m, $monthStart, $monthEnd, $now);
-                $daysDone += analyticsWriteDayRollups($aDb, $monthStart, $monthEnd, $now);
+                $unknownScopes += analyticsRecountFrozenMonth($aDb, $m, $monthStart, $monthEnd, $scopes, $now);
+                $putState->execute([$m, $now, $nowMax]);
                 $aDb->commit();
             } catch (Throwable $e) {
                 $aDb->rollBack();
                 throw $e;
             }
             $monthsDone++;
-        } elseif (!$complete) {
+            continue;
+        }
+
+        if ($complete) {
+            $maxId->execute([$m]);
+            $nowMax = (int)$maxId->fetchColumn();
+            $aDb->beginTransaction();
+            try {
+                $del->execute(['month', $m]);
+                $del->execute(['day', $m . '-%']);
+                analyticsWriteMonthRollup($aDb, $m, $monthStart, $monthEnd, $now);
+                $daysDone += analyticsWriteDayRollups($aDb, $monthStart, $monthEnd, $now);
+                $putState->execute([$m, $now, $nowMax]);
+                $aDb->commit();
+            } catch (Throwable $e) {
+                $aDb->rollBack();
+                throw $e;
+            }
+            $monthsDone++;
+        } else {
             // Current month: complete days only, always recomputed (its month
             // rollup does not exist, so none of its hits are de-identified).
             $lastComplete = date('Y-m-d', strtotime($today . ' -1 day'));
@@ -384,13 +472,63 @@ function analyticsRefreshRollups(PDO $aDb, string $identifiableFrom, string $tod
             }
         }
     }
-    return ['months' => $monthsDone, 'days' => $daysDone];
+    return ['months' => $monthsDone, 'days' => $daysDone, 'late_hits' => $lateHits, 'unknown_scopes' => $unknownScopes];
 }
 
 /**
- * Month rollup rows for every scope.
+ * Rewrite the given scopes of a FROZEN month.
+ *
+ * Hit counts are recomputed exactly — they never needed keys. `visitors`
+ * cannot be: the keys behind the stored figure are gone, so recomputing would
+ * yield ~0 and re-deriving it is impossible. The previously stored value is
+ * therefore preserved as the best record we have, and the row is marked
+ * `visitors_known = 0` so the read side renders it as unknown instead of
+ * presenting a figure we know the data can no longer support.
+ *
+ * @param list<string> $scopeTypes
+ * @return int rows marked unknown
  */
-function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, string $to, string $now): void
+function analyticsRecountFrozenMonth(PDO $aDb, string $m, string $monthStart, string $monthEnd, array $scopeTypes, string $now): int
+{
+    $dayScopes = ['site', 'source', 'course'];
+    $marked = 0;
+    foreach ($scopeTypes as $scope) {
+        // Remember what each scope key was last known to be worth.
+        $prev = [];
+        $sel = $aDb->prepare("SELECT period_type, period_key, scope_key, visitors, visitors_known FROM rollups WHERE scope_type = ? AND (period_key = ? OR period_key LIKE ?)");
+        $sel->execute([$scope, $m, $m . '-%']);
+        foreach ($sel->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $prev[$r['period_type'] . "\x1f" . $r['period_key'] . "\x1f" . $r['scope_key']] = ['v' => (int)$r['visitors'], 'k' => (int)$r['visitors_known']];
+        }
+
+        $aDb->prepare("DELETE FROM rollups WHERE scope_type = ? AND period_type = 'month' AND period_key = ?")->execute([$scope, $m]);
+        if (in_array($scope, $dayScopes, true)) {
+            $aDb->prepare("DELETE FROM rollups WHERE scope_type = ? AND period_type = 'day' AND period_key LIKE ?")->execute([$scope, $m . '-%']);
+        }
+
+        analyticsWriteMonthRollup($aDb, $m, $monthStart, $monthEnd, $now, [$scope]);
+        if (in_array($scope, $dayScopes, true)) {
+            analyticsWriteDayRollups($aDb, $monthStart, $monthEnd, $now, [$scope]);
+        }
+
+        // Restore the last known uniques and flag them as no longer verifiable.
+        $upd = $aDb->prepare("UPDATE rollups SET visitors = ?, visitors_known = 0 WHERE period_type = ? AND period_key = ? AND scope_type = ? AND scope_key = ?");
+        $sel->execute([$scope, $m, $m . '-%']);
+        foreach ($sel->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $k = $r['period_type'] . "\x1f" . $r['period_key'] . "\x1f" . $r['scope_key'];
+            $upd->execute([$prev[$k]['v'] ?? 0, $r['period_type'], $r['period_key'], $scope, $r['scope_key']]);
+            $marked++;
+        }
+    }
+    return $marked;
+}
+
+/**
+ * Month rollup rows for every scope, or only $only when given.
+ *
+ * @param list<string> $only
+ */
+function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, string $to, string $now, array $only = []): void
 {
     $ins = $aDb->prepare("INSERT OR REPLACE INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at)
         VALUES ('month', :period, :scope_type, :scope_key, :hits, :page_hits, :download_hits, :visitors, :now)");
@@ -402,6 +540,9 @@ function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, st
         'page' => ["host || '|' || path AS k", '1 = 1'],
         'ministry' => ["COALESCE(ministry, '') AS k", '1 = 1'],
     ];
+    if ($only !== []) {
+        $scopes = array_intersect_key($scopes, array_fill_keys($only, true));
+    }
     foreach ($scopes as $type => [$keyExpr, $where]) {
         $st = $aDb->prepare("SELECT $keyExpr, $agg FROM hits WHERE date_local BETWEEN ? AND ? AND $where GROUP BY k");
         $st->execute([$from, $to]);
@@ -413,11 +554,13 @@ function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, st
 }
 
 /**
- * Day rollup rows (site/source/course) for every day in [from, to] with hits.
+ * Day rollup rows (site/source/course) for every day in [from, to] with hits,
+ * or only $only when given.
  *
+ * @param list<string> $only
  * @return int days written
  */
-function analyticsWriteDayRollups(PDO $aDb, string $from, string $to, string $now): int
+function analyticsWriteDayRollups(PDO $aDb, string $from, string $to, string $now, array $only = []): int
 {
     $ins = $aDb->prepare("INSERT OR REPLACE INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at)
         VALUES ('day', :period, :scope_type, :scope_key, :hits, :page_hits, :download_hits, :visitors, :now)");
@@ -427,6 +570,9 @@ function analyticsWriteDayRollups(PDO $aDb, string $from, string $to, string $no
         'source' => ['source AS k', '1 = 1'],
         'course' => ['course_id AS k', 'course_id IS NOT NULL'],
     ];
+    if ($only !== []) {
+        $scopes = array_intersect_key($scopes, array_fill_keys($only, true));
+    }
     $days = [];
     foreach ($scopes as $type => [$keyExpr, $where]) {
         $st = $aDb->prepare("SELECT date_local AS d, $keyExpr, $agg FROM hits WHERE date_local BETWEEN ? AND ? AND $where GROUP BY d, k");
