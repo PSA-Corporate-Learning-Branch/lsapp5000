@@ -65,6 +65,23 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: four correctness fixes from the #424 review.** (#424) Unique
+  visitors on the Pages and Ministries views were badly inflated for any range
+  that started mid-month — day rollups exist only for the site/source/course
+  scopes, so a partially covered month contributed its *entire* unique count
+  (a page with 2 real visitors read as ≈42). Partial months are now capped by
+  the hit count in the covered window, which is an exact ceiling needing no
+  visitor keys. Where two courses claim the same URL prefix, a hand-written
+  rule now outranks a derived one instead of the tie breaking on whichever
+  course id sorted first with no way to override it, and the attribution page
+  distinguishes an identical-prefix collision (one course takes all the
+  traffic) from a merely nested prefix, which the old "longest prefix wins"
+  note explained wrongly. `tools/analytics-ingest.php` now takes the
+  scheduler's per-task lock, so the documented first backfill can no longer
+  run concurrently with the every-5-minutes scheduled ingest and silently
+  double-count. And `analytics.db` joined the backup registry — its frozen
+  rollups hold unique counts that exist nowhere else and cannot be rebuilt by
+  re-ingesting.
 - **Analytics: the frozen-month rule is now derived from the data, not from the
   current settings.** (#424) A month's unique-visitor figures stop being
   recomputable the moment de-identification destroys the keys behind them, so

@@ -26,7 +26,9 @@ ini_set('memory_limit', '-1');
  *   php tools/analytics-ingest.php --no-sync-rules       # Skip the auto attribution-rule refresh
  *   php tools/analytics-ingest.php --status              # Print per-source status and exit
  *
- * Scheduled via the unified task scheduler every 5 minutes.
+ * Scheduled via the unified task scheduler every 5 minutes. Takes the same
+ * per-task lock the scheduler uses, so a hand-run backfill and the scheduled
+ * pass can never ingest concurrently — see the lock note below.
  */
 
 $options = getopt('', ['loop', 'status', 'no-sync-rules', 'source:', 'batch:', 'max-seconds:', 'ignore-before:']);
@@ -34,6 +36,24 @@ $options = getopt('', ['loop', 'status', 'no-sync-rules', 'source:', 'batch:', '
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/analytics_db.php';
+require_once __DIR__ . '/../includes/scheduler.php';
+
+// Two ingests running at once double-count silently. The byte cursor is read
+// outside the write transaction and written inside it, so both processes start
+// from the same offset and both insert; `hits` has no unique constraint, and
+// WAL just serializes the writes rather than erroring. The duplicates are
+// indistinguishable afterwards and get frozen into rollups.
+//
+// The scheduler's per-task flock() does not cover this: a hand-run CLI never
+// acquires it. The documented first backfill (`--loop`) is exactly the case —
+// the scheduled task is seeded enabled at */5 while the operator runs it. So
+// take the same lock here, under the same key, and exit quietly if the
+// scheduled pass already holds it.
+$ingestLock = acquireScheduledTaskLock(STORAGE_DIR . 'scheduler/locks/', 'analytics_ingest');
+if ($ingestLock === false) {
+    echo "Another analytics ingest is already running (scheduled task or a second CLI run); exiting.\n";
+    exit(0);
+}
 
 $aDb = getAnalyticsDb();
 $sources = analyticsLogSources();

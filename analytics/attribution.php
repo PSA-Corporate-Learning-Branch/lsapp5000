@@ -33,6 +33,7 @@ $courseNames = analyticsCourseNames($db, array_merge(array_column($rules, 'cours
 $hostOptions = array_values(array_unique(array_filter(array_map(fn($s) => $s['host'], $state['sources']))));
 $allCourses = $canEdit ? $db->query("SELECT course_id, course_name, status FROM courses ORDER BY course_name")->fetchAll(PDO::FETCH_ASSOC) : [];
 $overlapCount = count(array_filter($rules, fn($r) => $r['overlaps'] !== []));
+$collisionCount = count(array_filter($rules, fn($r) => $r['collides'] !== []));
 $returnQs = analyticsQs($state, ['course_id' => $courseFilter !== '' ? $courseFilter : null]);
 
 $page_title = 'Analytics — Attribution rules';
@@ -118,6 +119,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php if ($overlapCount > 0) : ?>
                     <span class="badge bg-warning-subtle text-warning-emphasis"><?= $overlapCount ?> nested inside another course's prefix</span>
                     <?php endif; ?>
+                    <?php if ($collisionCount > 0) : ?>
+                    <span class="badge bg-danger-subtle text-danger-emphasis"><?= $collisionCount ?> claiming an identical prefix</span>
+                    <?php endif; ?>
                 </div>
                 <?php if ($rules === []) : ?>
                 <div class="card-body text-body-secondary">No rules yet<?= $courseFilter !== '' ? ' for this course' : '' ?>.</div>
@@ -140,6 +144,13 @@ require_once __DIR__ . '/../includes/header.php';
                                     <code><?= $r['host'] === '*' ? 'beacon data-site="' . htmlspecialchars($r['path_prefix']) . '"' : htmlspecialchars($r['host'] . $r['path_prefix']) ?></code>
                                     <?php if ($r['overlaps'] !== []) : ?>
                                     <div class="small text-warning-emphasis">inside <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['overlaps']))) ?> — longest prefix wins</div>
+                                    <?php endif; ?>
+                                    <?php if ($r['collides'] !== []) : ?>
+                                    <div class="small text-danger-emphasis">
+                                        same prefix as <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['collides']))) ?> —
+                                        only one course can be credited, so all this traffic goes to a single one of them.
+                                        <?php if ($r['origin'] !== 'manual') : ?>Add a manual rule to choose which.<?php endif; ?>
+                                    </div>
                                     <?php endif; ?>
                                 </td>
                                 <td><a href="<?= $base ?>/course.php?id=<?= urlencode($r['course_id']) ?>&tab=stats"><?= htmlspecialchars($courseNames[$r['course_id']] ?? $r['course_id']) ?></a></td>

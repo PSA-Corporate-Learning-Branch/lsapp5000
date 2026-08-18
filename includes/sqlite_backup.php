@@ -23,6 +23,7 @@ function sqliteBackupRegistry(): array
     $testNewsletterPath = $isTest ? (getenv('LSAPP_TEST_NEWSLETTER_DB_PATH') ?: '') : '';
     $testContentPath = $isTest ? (getenv('LSAPP_TEST_CONTENT_INVENTORY_DB_PATH') ?: '') : '';
     $testSurveysPath = $isTest ? (getenv('LSAPP_TEST_SURVEYS_DB_PATH') ?: '') : '';
+    $testAnalyticsPath = $isTest ? (getenv('LSAPP_TEST_ANALYTICS_DB_PATH') ?: '') : '';
 
     return [
         'main' => [
@@ -47,6 +48,16 @@ function sqliteBackupRegistry(): array
             'label' => 'Surveys Database',
             'path' => $testSurveysPath ?: SURVEYS_DB_PATH,
             'required_tables' => ['surveys', 'responses', 'sync_runs'],
+            'required' => false,
+        ],
+        // Frozen rollups hold unique-visitor counts that exist nowhere else:
+        // the keys behind them are destroyed by design and were never in the
+        // IIS logs, so this database cannot be rebuilt by re-ingesting. It is
+        // the one secondary database with genuinely unrecoverable content.
+        'analytics' => [
+            'label' => 'Front-end Analytics Database',
+            'path' => $testAnalyticsPath ?: ANALYTICS_DB_PATH,
+            'required_tables' => ['hits', 'rollups', 'month_state'],
             'required' => false,
         ],
     ];

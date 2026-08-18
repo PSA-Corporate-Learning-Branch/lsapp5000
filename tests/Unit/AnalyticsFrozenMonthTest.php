@@ -331,6 +331,90 @@ class AnalyticsFrozenMonthTest extends TestCase
         $this->assertTrue($clean['known']);
     }
 
+    // ----- the partial-month cap --------------------------------------------
+
+    public function testAPartiallyCoveredFrozenMonthCannotContributeMoreUniquesThanItHasHits(): void
+    {
+        // Day rollups are only written for site/source/course, so the
+        // min($days, $month) cap silently degraded to the bare month for the
+        // page and ministry scopes — a range covering three days of a busy
+        // month contributed the WHOLE month's uniques.
+        $db = $this->memDb();
+        for ($i = 1; $i <= 40; $i++) {
+            $day = str_pad((string)(($i % 25) + 1), 2, '0', STR_PAD_LEFT);
+            $this->seedHit($db, '2026-06-' . $day, 'v' . $i, 'C1', '/p1');
+        }
+        // Only two people touched the page in the last three days of June.
+        $this->seedHit($db, '2026-06-29', 'x1', 'C1', '/p1');
+        $this->seedHit($db, '2026-06-30', 'x2', 'C1', '/p1');
+        $this->seedHit($db, '2026-08-14', 'v1', 'C1', '/p1');
+        $this->seedIngestRun($db, 'intranet');
+        analyticsMaintenanceRun($db, $this->opts(), '2026-08-15');
+
+        $monthUniques = (int)$db->query("SELECT visitors FROM rollups WHERE period_type='month' AND period_key='2026-06' AND scope_type='page' AND scope_key='h|/p1'")->fetchColumn();
+        $this->assertGreaterThan(30, $monthUniques, 'precondition: June is a busy month for this page');
+
+        $r = analyticsVisitorsFor($db, 'page', 'h|/p1', '2026-06-28', '2026-06-30', '2026-07-12');
+        $this->assertLessThanOrEqual(
+            2,
+            $r['visitors'],
+            'three days holding 2 hits cannot contain more than 2 unique visitors, whatever the month total is'
+        );
+    }
+
+    // ----- rule precedence when two courses claim one prefix ----------------
+
+    public function testAManualRuleBeatsAnAutoRuleForTheSamePrefix(): void
+    {
+        // Two courses genuinely sharing a folder cannot both be credited by a
+        // path rule, so some arbitration is unavoidable. The defect was that
+        // `origin` took no part in it: the tie broke on the lexically smallest
+        // course_id, and analyticsLoadRules did not even select origin — so an
+        // admin adding a manual rule to correct it had no lever at all.
+        $rules = analyticsCompileRules([
+            ['course_id' => 'ZZZ', 'host' => 'h', 'path_prefix' => '/shared/', 'origin' => 'manual'],
+            ['course_id' => 'AAA', 'host' => 'h', 'path_prefix' => '/shared/', 'origin' => 'auto:path_live'],
+        ]);
+        $this->assertSame('ZZZ', analyticsAttribute('h', '/shared/x.html', null, $rules), 'the hand-written rule must win, despite the later course_id');
+    }
+
+    public function testEqualAutoRulesStillBreakTheTieDeterministically(): void
+    {
+        $a = analyticsCompileRules([
+            ['course_id' => 'B', 'host' => 'h', 'path_prefix' => '/s/', 'origin' => 'auto:links'],
+            ['course_id' => 'A', 'host' => 'h', 'path_prefix' => '/s/', 'origin' => 'auto:path_live'],
+        ]);
+        $b = analyticsCompileRules([
+            ['course_id' => 'A', 'host' => 'h', 'path_prefix' => '/s/', 'origin' => 'auto:path_live'],
+            ['course_id' => 'B', 'host' => 'h', 'path_prefix' => '/s/', 'origin' => 'auto:links'],
+        ]);
+        $this->assertSame(
+            analyticsAttribute('h', '/s/x', null, $a),
+            analyticsAttribute('h', '/s/x', null, $b),
+            'row order must not change the answer'
+        );
+    }
+
+    public function testLongestPrefixStillWinsRegardlessOfOrigin(): void
+    {
+        // Specificity outranks origin: a manual rule on a shorter prefix must
+        // not swallow a more specific auto rule.
+        $rules = analyticsCompileRules([
+            ['course_id' => 'BROAD', 'host' => 'h', 'path_prefix' => '/c/', 'origin' => 'manual'],
+            ['course_id' => 'DEEP', 'host' => 'h', 'path_prefix' => '/c/deep/', 'origin' => 'auto:links'],
+        ]);
+        $this->assertSame('DEEP', analyticsAttribute('h', '/c/deep/a.html', null, $rules));
+        $this->assertSame('BROAD', analyticsAttribute('h', '/c/other.html', null, $rules));
+    }
+
+    public function testRulesLoadedFromTheDatabaseCarryTheirOrigin(): void
+    {
+        $db = $this->memDb();
+        $db->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin, created_at) VALUES ('ZZZ','h','/shared/','manual','2026-08-17')");
+        $db->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin, created_at) VALUES ('AAA','h','/shared/','auto:path_live','2026-08-17')");
+        $this->assertSame('ZZZ', analyticsAttribute('h', '/shared/x.html', null, analyticsLoadRules($db)), 'origin must survive the round trip through the database');
+    }
+
     // ----- migration of an existing database --------------------------------
 
     public function testBackfillDoesNotMistakeUnauthenticatedTrafficForDeidentification(): void

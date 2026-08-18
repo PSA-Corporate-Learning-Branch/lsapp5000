@@ -953,8 +953,8 @@ function analyticsBuildHit(?array $row, string $sourceKey, array $source, array 
  * Compile course_paths rows into a lookup: host → list of [prefix, course_id]
  * sorted longest-prefix first; the '*' host holds beacon site keys.
  *
- * @param list<array{course_id: string, host: string, path_prefix: string}> $rows
- * @return array<string, list<array{0: string, 1: string}>>
+ * @param list<array{course_id: string, host: string, path_prefix: string, origin?: string}> $rows
+ * @return array<string, list<array{0: string, 1: string, 2: int}>> prefix, course_id, origin rank (0 = manual)
  */
 function analyticsCompileRules(array $rows): array
 {
@@ -965,10 +965,22 @@ function analyticsCompileRules(array $rows): array
         if ($host !== '*') {
             $prefix = strtolower($prefix);
         }
-        $byHost[$host][] = [$prefix, (string)$r['course_id']];
+        // A hand-written rule outranks a derived one for the same prefix. Two
+        // courses really can share a folder, so *some* arbitration is
+        // unavoidable — but without origin in the sort the tie broke on
+        // whichever course_id sorted first, and an admin adding a manual rule
+        // to correct it had no lever at all.
+        $manual = ((string)($r['origin'] ?? 'manual')) === 'manual' ? 0 : 1;
+        $byHost[$host][] = [$prefix, (string)$r['course_id'], $manual];
     }
     foreach ($byHost as &$list) {
-        usort($list, fn($a, $b) => strlen($b[0]) <=> strlen($a[0]) ?: strcmp($a[0], $b[0]) ?: strcmp($a[1], $b[1]));
+        // Specificity first (a longer prefix is a better answer than a
+        // hand-written broader one), then origin, then course_id so the result
+        // never depends on row order.
+        usort($list, fn($a, $b) => strlen($b[0]) <=> strlen($a[0])
+            ?: strcmp($a[0], $b[0])
+            ?: ($a[2] <=> $b[2])
+            ?: strcmp($a[1], $b[1]));
     }
     unset($list);
     return $byHost;
@@ -1005,12 +1017,12 @@ function analyticsAttribute(string $host, string $path, ?string $siteKey, array 
 /**
  * Load and compile the current rules.
  *
- * @return array<string, list<array{0: string, 1: string}>>
+ * @return array<string, list<array{0: string, 1: string, 2: int}>> prefix, course_id, origin rank (0 = manual)
  */
 function analyticsLoadRules(PDO $aDb): array
 {
-    $rows = $aDb->query("SELECT course_id, host, path_prefix FROM course_paths")->fetchAll(PDO::FETCH_ASSOC);
-    return analyticsCompileRules($rows);
+    $st = $aDb->query("SELECT course_id, host, path_prefix, origin FROM course_paths");
+    return analyticsCompileRules($st->fetchAll(PDO::FETCH_ASSOC));
 }
 
 /**
@@ -2117,12 +2129,25 @@ function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array
         }
         return (int)$r['v'];
     };
+    // A hard ceiling that needs no keys and no rollups: a window cannot hold
+    // more unique visitors than it holds hits. Day rollups only exist for
+    // site/source/course, so without this the page and ministry scopes fell
+    // back to adding a partially covered month WHOLE — a three-day window over
+    // a busy month contributing that month's entire unique count.
+    $hitsIn = function (string $d1, string $d2) use ($aDb, $scopeType, $scopeKey): int {
+        [$w, $p] = analyticsScopeWhere($scopeType, $scopeKey);
+        $st = $aDb->prepare("SELECT COUNT(*) FROM hits WHERE $w AND date_local BETWEEN ? AND ?");
+        $st->execute(array_merge($p, [$d1, $d2]));
+        return (int)$st->fetchColumn();
+    };
+
     $sum = 0;
     foreach ($plan['full_months'] as $m) {
         $sum += $month($m);
     }
     foreach ($plan['partials'] as [$dFrom, $dTo, $m]) {
-        $sum += $hasDays ? min($days($dFrom, $dTo), $month($m)) : $month($m);
+        $capped = min($month($m), $hitsIn($dFrom, $dTo));
+        $sum += $hasDays ? min($days($dFrom, $dTo), $capped) : $capped;
     }
     if ($plan['boundary'] !== null) {
         $b = $plan['boundary'];
@@ -2130,6 +2155,7 @@ function analyticsApproxSum(PDO $aDb, string $scopeType, string $scopeKey, array
         $st = $aDb->prepare("SELECT COUNT(DISTINCT visitor_key) FROM hits WHERE $where AND date_local BETWEEN ? AND ?");
         $st->execute(array_merge($params, [$b['tail_from'], $b['tail_to']]));
         $headOnly = max(0, $month($b['month']) - (int)$st->fetchColumn());
+        $headOnly = min($headOnly, $hitsIn($b['head_from'], $b['head_to']));
         if ($b['starts_mid'] && $hasDays) {
             $headOnly = min($headOnly, $days($b['head_from'], $b['head_to']));
         }
@@ -2700,6 +2726,7 @@ function analyticsAllRulesWithTraffic(PDO $aDb, string $from, string $to): array
             $r['hits'] = (int)$cnt->fetchColumn();
         }
         $r['overlaps'] = [];
+        $r['collides'] = [];
     }
     unset($r);
     foreach ($rules as $i => $a) {
@@ -2707,7 +2734,13 @@ function analyticsAllRulesWithTraffic(PDO $aDb, string $from, string $to): array
             if ($i === $j || $a['host'] !== $b['host'] || $a['host'] === '*' || $a['course_id'] === $b['course_id']) {
                 continue;
             }
-            if (str_starts_with((string)$a['path_prefix'], (string)$b['path_prefix'])) {
+            // Equal prefixes are a different situation from nested ones and
+            // need a different explanation: "longest prefix wins" is no answer
+            // when the prefixes are the same length. One course takes all the
+            // traffic and the other reports zero.
+            if ((string)$a['path_prefix'] === (string)$b['path_prefix']) {
+                $rules[$i]['collides'][] = $b['course_id'];
+            } elseif (str_starts_with((string)$a['path_prefix'], (string)$b['path_prefix'])) {
                 $rules[$i]['overlaps'][] = $b['course_id'];
             }
         }
