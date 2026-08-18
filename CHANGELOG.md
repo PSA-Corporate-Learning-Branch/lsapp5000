@@ -65,6 +65,15 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: forged beacons can no longer inflate stats or suppress a
+  deletion warning.** (#424) `analytics/collect.php` is public by design, and
+  every course auto-accepts its own id as a site key — an id any authenticated
+  user knows. A beacon naming one of our own hosts is now rejected: those hosts
+  are already covered by their access logs, so accepting one was double
+  counting even before considering forgery. The content-inventory traffic feed
+  is also restricted to hits parsed from the web server's own logs, since it
+  decides whether a file looks abandoned enough to delete and must not be
+  writable by anyone who can send an HTTP request.
 - **Analytics: the visitor-key pepper is no longer silently replaceable, and
   maintenance cannot stall unnoticed.** (#424) `getAppSetting()` returns null
   both for "no such setting" and for "stored but could not be decrypted", so a

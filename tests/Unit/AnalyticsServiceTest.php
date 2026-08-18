@@ -529,6 +529,33 @@ class AnalyticsServiceTest extends TestCase
         $this->assertSame(1, (int)$a->query("SELECT COUNT(*) FROM course_paths WHERE origin = 'manual'")->fetchColumn());
     }
 
+    public function testABeaconClaimingOneOfOurOwnHostsIsRejected(): void
+    {
+        // collect.php is public by design, and any authenticated user knows a
+        // course id — which every course auto-accepts as its own site key. A
+        // forged beacon naming one of our own hosts would both pollute that
+        // course's stats and, because the content-inventory feed counts hits by
+        // (host, path), suppress the "no traffic in 12 months" warning that
+        // guards a deletion. Our own hosts are already covered by the access
+        // logs, so a beacon claiming one is either a mistake or an attack;
+        // either way it is double counting.
+        $line = '2026-08-15 16:39:15 W3SVC4 Kepler 142.34.143.247 GET /lsapp/analytics/collect.php '
+            . 'u=https%3A%2F%2Flearn.bcpublicservice.gov.bc.ca%2Fembc%2FResources%2Findex.html&s=C1 443 - 142.34.194.9 HTTP/1.1 '
+            . 'Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Chrome/150.0.0.0 - - learn.bcpublicservice.gov.bc.ca 200 0 0 43 538 156';
+        $row = analyticsParseLogLine($line, $this->fields());
+        $r = analyticsBuildHit($row, 'public', self::SOURCE_PUBLIC, $this->opts(), 'pep');
+        $this->assertSame('beacon', $r['drop'] ?? null, 'a beacon naming a host we already read logs for must be dropped');
+    }
+
+    public function testABeaconForContentHostedElsewhereIsStillAccepted(): void
+    {
+        // The whole point of the beacon plane: content we do NOT serve.
+        $row = analyticsParseLogLine(self::LINE_BEACON, $this->fields());
+        $r = analyticsBuildHit($row, 'intranet', self::SOURCE_INTRANET, $this->opts(), 'pep');
+        $this->assertArrayHasKey('hit', $r, json_encode($r));
+        $this->assertSame('learning.gov.bc.ca', $r['hit']['host']);
+    }
+
     public function testSyncAutoCoursePathsIsANoOpWhenNothingChanged(): void
     {
         // The "nothing changed" fast path compared a SQLite ORDER BY (BINARY
@@ -939,7 +966,7 @@ class AnalyticsServiceTest extends TestCase
         // otherwise.
         $line = '2026-08-15 16:39:15 W3SVC4 Kepler 142.34.143.247 GET /lsapp/analytics/collect.php s=COURSE1 443 - 142.34.194.9 HTTP/1.1 '
             . 'Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/150.0.0.0+Safari/537.36 - '
-            . 'https://learn.bcpublicservice.gov.bc.ca/embc/Resources/index.html learn.bcpublicservice.gov.bc.ca 200 0 0 43 538 156';
+            . 'https://learning.gov.bc.ca/embc/Resources/index.html learn.bcpublicservice.gov.bc.ca 200 0 0 43 538 156';
         $row = analyticsParseLogLine($line, analyticsParseFieldsDirective(self::FIELDS_LINE));
         $this->assertNotNull($row);
 
@@ -948,7 +975,7 @@ class AnalyticsServiceTest extends TestCase
         $this->assertArrayHasKey('hit', $r, 'the no-JS pixel must be recorded, not dropped: ' . json_encode($r));
         $hit = $r['hit'];
         $this->assertSame('beacon', $hit['via']);
-        $this->assertSame('learn.bcpublicservice.gov.bc.ca', $hit['host']);
+        $this->assertSame('learning.gov.bc.ca', $hit['host'], 'the beacon plane is for content we do not serve');
         $this->assertSame('/embc/resources/', $hit['path'], 'the page comes from the Referer when u= is absent (index.html folded, as always)');
         $this->assertSame('COURSE1', $hit['site_key']);
     }

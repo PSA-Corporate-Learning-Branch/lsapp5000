@@ -995,6 +995,17 @@ function analyticsBuildHit(?array $row, string $sourceKey, array $source, array 
             return ['drop' => 'beacon'];
         }
         $host = strtolower($parts['host']);
+        // The beacon plane exists for content we do NOT serve. A beacon naming
+        // one of our own hosts is already covered by that host's access log, so
+        // accepting it double counts — and collect.php is public while every
+        // course auto-accepts its own id as a site key, which any authenticated
+        // user knows. Without this, a forged request can inflate a course's
+        // stats and, because the content-inventory feed counts hits by
+        // (host, path), suppress the "no traffic in 12 months" warning that
+        // guards a deletion.
+        if (in_array($host, $ownHosts, true)) {
+            return ['drop' => 'beacon'];
+        }
         $path = analyticsNormalizePath($parts['path'] ?? '/');
         $t = is_string($q['t'] ?? null) ? trim($q['t']) : '';
         if ($t !== '') {

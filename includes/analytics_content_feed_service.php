@@ -176,12 +176,16 @@ function analyticsRebuildFileHits(PDO $aDb, PDO $cDb, ?string $today = null, arr
         }
     }
 
+    // via = 'log' only. This feed decides whether a file looks abandoned enough
+    // to delete, so it must be built from the web server's own access logs —
+    // the one source a forged request cannot write to. Beacon rows are
+    // self-asserted and would let anyone suppress a deletion warning.
     $agg = $aDb->prepare("SELECT host, path,
             COUNT(*) AS hits_365d,
             SUM(CASE WHEN date_local >= :recent THEN 1 ELSE 0 END) AS hits_30d,
             COUNT(DISTINCT CASE WHEN date_local >= :recent THEN visitor_key END) AS visitors_30d,
             MAX(ts_utc) AS last_hit
-        FROM hits WHERE date_local >= :since GROUP BY host, path");
+        FROM hits WHERE via = 'log' AND date_local >= :since GROUP BY host, path");
     $agg->execute([':recent' => $recentSince, ':since' => $since]);
 
     $lookup = $cDb->prepare("SELECT id FROM files WHERE source = ? AND lower(replace(full_path, '\\', '/')) = ? LIMIT 1");
