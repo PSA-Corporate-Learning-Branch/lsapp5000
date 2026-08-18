@@ -138,6 +138,10 @@ function analyticsEnsureSchema(PDO $db): void
         updated_at TEXT,
         PRIMARY KEY (source, filename)
     )");
+    // 'too_old' marks a file closed out WITHOUT being read, so widening
+    // --ignore-before can reopen it. A file read to the end stays closed.
+    analyticsEnsureColumn($db, 'log_files', 'skip_reason', 'TEXT');
+    analyticsMigrateLogFilesKey($db);
 
     $db->exec("CREATE TABLE IF NOT EXISTS ingest_runs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -181,6 +185,71 @@ function analyticsEnsureSchema(PDO $db): void
     analyticsEnsureColumn($db, 'rollups', 'visitors_known', 'INTEGER NOT NULL DEFAULT 1');
 
     analyticsBackfillMonthState($db);
+}
+
+/**
+ * Bring `log_files` onto a per-directory key.
+ *
+ * The cursor was keyed (source, filename), so repointing a source's log_dir at
+ * a folder using the same daily filenames made every file look already-read:
+ * the historical window was silently skipped while new dailies ingested
+ * normally, so the source looked healthy. Keying on the directory as well
+ * fixes that, and also makes repointing reversible instead of re-reading (and
+ * duplicating) whatever the other directory already yielded.
+ *
+ * Existing cursors are stamped with their source's CURRENTLY configured
+ * directory — which is by definition the directory they were read from. Losing
+ * that association would reset every cursor to zero and re-ingest every log,
+ * and `hits` has no unique constraint to catch the duplicates.
+ *
+ * @param array<string, string>|null $dirs source key => log_dir, for callers
+ *        running against injected sources rather than the configured ones.
+ */
+function analyticsMigrateLogFilesKey(PDO $db, ?array $dirs = null): void
+{
+    // Self-contained: a table predating skip_reason must still migrate.
+    analyticsEnsureColumn($db, 'log_files', 'skip_reason', 'TEXT');
+
+    $info = $db->query('PRAGMA table_info("log_files")')->fetchAll(PDO::FETCH_ASSOC);
+    $pk = [];
+    foreach ($info as $c) {
+        if ((int)$c['pk'] > 0) {
+            $pk[(int)$c['pk']] = (string)$c['name'];
+        }
+    }
+    if (in_array('log_dir', $pk, true)) {
+        return; // already migrated
+    }
+
+    if ($dirs === null) {
+        $dirs = [];
+        foreach (analyticsLogSources() as $key => $src) {
+            $dirs[(string)$key] = rtrim((string)$src['log_dir'], '/\\');
+        }
+    }
+
+    $db->exec("CREATE TABLE log_files_new (
+        source TEXT NOT NULL,
+        log_dir TEXT NOT NULL DEFAULT '',
+        filename TEXT NOT NULL,
+        byte_offset INTEGER NOT NULL DEFAULT 0,
+        size_seen INTEGER NOT NULL DEFAULT 0,
+        fields_json TEXT,
+        last_ts TEXT,
+        completed_at TEXT,
+        updated_at TEXT,
+        skip_reason TEXT,
+        PRIMARY KEY (source, log_dir, filename)
+    )");
+    $rows = $db->query("SELECT source, filename, byte_offset, size_seen, fields_json, last_ts, completed_at, updated_at, skip_reason FROM log_files")->fetchAll(PDO::FETCH_ASSOC);
+    $ins = $db->prepare("INSERT OR REPLACE INTO log_files_new (source, log_dir, filename, byte_offset, size_seen, fields_json, last_ts, completed_at, updated_at, skip_reason)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    foreach ($rows as $r) {
+        $ins->execute([$r['source'], $dirs[(string)$r['source']] ?? '', $r['filename'], (int)$r['byte_offset'], (int)$r['size_seen'],
+            $r['fields_json'], $r['last_ts'], $r['completed_at'], $r['updated_at'], $r['skip_reason'] ?? null]);
+    }
+    $db->exec("DROP TABLE log_files");
+    $db->exec("ALTER TABLE log_files_new RENAME TO log_files");
 }
 
 /**
@@ -877,12 +946,29 @@ function analyticsBuildHit(?array $row, string $sourceKey, array $source, array 
         $via = 'beacon';
         $q = [];
         parse_str((string)($row['cs-uri-query'] ?? ''), $q);
+        $usable = static function (string $candidate): array|false {
+            $parts = $candidate !== '' ? @parse_url($candidate) : false;
+            if (
+                !is_array($parts) || empty($parts['host'])
+                || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
+            ) {
+                return false;
+            }
+            return $parts;
+        };
         $u = is_string($q['u'] ?? null) ? trim($q['u']) : '';
-        $parts = $u !== '' ? @parse_url($u) : false;
-        if (
-            !is_array($parts) || empty($parts['host'])
-            || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
-        ) {
+        // The <noscript> pixel cannot know its own page URL — it sends only
+        // ?s=<key> — so with NO u= at all, fall back to the Referer, which for
+        // an <img> is the page that embedded it. Dropping here unconditionally
+        // is what made the documented no-JS fallback record nothing, while
+        // a.js, the guide and the snippet shown in two UIs promised otherwise.
+        //
+        // Only an absent u= falls back. A u= that is present but unusable
+        // (`javascript:`, a bare word) is a malformed or hostile beacon, and
+        // quietly substituting a different source for it would launder exactly
+        // the input we rejected.
+        $parts = $u === '' ? $usable(trim((string)($row['cs(Referer)'] ?? ''))) : $usable($u);
+        if ($parts === false) {
             return ['drop' => 'beacon'];
         }
         $host = strtolower($parts['host']);
@@ -1647,12 +1733,13 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
             branch = (SELECT v.branch FROM visitors v WHERE v.visitor_key = hits.visitor_key)
         WHERE id BETWEEN :lo AND :hi AND visitor_key IS NOT NULL
           AND EXISTS (SELECT 1 FROM visitors v WHERE v.visitor_key = hits.visitor_key AND v.resolved_at IS NOT NULL)");
-    $selCursor = $aDb->prepare("SELECT byte_offset, size_seen, fields_json, completed_at FROM log_files WHERE source = ? AND filename = ?");
-    $upCursor = $aDb->prepare("INSERT INTO log_files (source, filename, byte_offset, size_seen, fields_json, last_ts, completed_at, updated_at)
-        VALUES (:source, :filename, :offset, :size, :fields, :last_ts, :completed, :updated)
-        ON CONFLICT(source, filename) DO UPDATE SET byte_offset = excluded.byte_offset, size_seen = excluded.size_seen,
+    $selCursor = $aDb->prepare("SELECT byte_offset, size_seen, fields_json, completed_at, skip_reason FROM log_files WHERE source = ? AND log_dir = ? AND filename = ?");
+    $upCursor = $aDb->prepare("INSERT INTO log_files (source, log_dir, filename, byte_offset, size_seen, fields_json, last_ts, completed_at, updated_at, skip_reason)
+        VALUES (:source, :log_dir, :filename, :offset, :size, :fields, :last_ts, :completed, :updated, :skip_reason)
+        ON CONFLICT(source, log_dir, filename) DO UPDATE SET byte_offset = excluded.byte_offset, size_seen = excluded.size_seen,
             fields_json = excluded.fields_json, last_ts = COALESCE(excluded.last_ts, log_files.last_ts),
-            completed_at = excluded.completed_at, updated_at = excluded.updated_at");
+            completed_at = excluded.completed_at, updated_at = excluded.updated_at,
+            skip_reason = excluded.skip_reason");
     $insRun = $aDb->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, dropped_status, dropped_method, dropped_asset, dropped_bot, dropped_ignored, dropped_beacon, dropped_malformed, partial_206, files_touched, budget_exhausted, error)
         VALUES (:started_at, :finished_at, :source, :lines_read, :hits_stored, :dropped_status, :dropped_method, :dropped_asset, :dropped_bot, :dropped_ignored, :dropped_beacon, :dropped_malformed, :partial_206, :files_touched, :budget_exhausted, :error)");
 
@@ -1686,9 +1773,9 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
                 break;
             }
             $path = $dir . DIRECTORY_SEPARATOR . $filename;
-            $selCursor->execute([$key, $filename]);
+            $selCursor->execute([$key, $dir, $filename]);
             $cur = $selCursor->fetch(PDO::FETCH_ASSOC) ?: null;
-            if ($cur && $cur['completed_at'] !== null) {
+            if ($cur && $cur['completed_at'] !== null && ($cur['skip_reason'] ?? null) !== 'too_old') {
                 continue;
             }
             $size = @filesize($path);
@@ -1696,10 +1783,13 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
                 continue;
             }
             $mtime = (int)@filemtime($path);
-            if ($cur === null && $mtime > 0 && $mtime < $ignoreBefore) {
-                // Older than the retention window: record it as done without reading.
+            if (($cur === null || ($cur['skip_reason'] ?? null) === 'too_old') && $mtime > 0 && $mtime < $ignoreBefore) {
+                // Older than the retention window: record it as done without
+                // reading, and record WHY — so widening --ignore-before later
+                // can reopen it (the branch above lets a 'too_old' cursor back
+                // through, unlike one that was genuinely read to the end).
                 $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => 0, ':size' => $size,
-                    ':fields' => null, ':last_ts' => null, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s')]);
+                    ':fields' => null, ':last_ts' => null, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s'), ':log_dir' => $dir, ':skip_reason' => 'too_old']);
                 $stats['files_skipped_old'] = ($stats['files_skipped_old'] ?? 0) + 1;
                 continue;
             }
@@ -1715,7 +1805,7 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
                 // Nothing new. Older files that are fully read and quiet get closed out.
                 if (!$isNewest && (time() - (int)@filemtime($path)) > 300) {
                     $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => $offset, ':size' => $size,
-                        ':fields' => json_encode($fields), ':last_ts' => null, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s')]);
+                        ':fields' => json_encode($fields), ':last_ts' => null, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s'), ':log_dir' => $dir, ':skip_reason' => null]);
                 }
                 continue;
             }
@@ -1738,7 +1828,7 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
              * Write a batch of hits + the cursor in one transaction.
              * @param list<array<string, mixed>> $rows
              */
-            $flush = function (array $rows, int $bytes, int $newOffset, array $fieldsNow, ?string $lastTsNow) use (&$stats, $aDb, $insHit, $upsertVisitor, $denorm, $upCursor, $key, $filename, $size, $staleCutoff): void {
+            $flush = function (array $rows, int $bytes, int $newOffset, array $fieldsNow, ?string $lastTsNow) use (&$stats, $aDb, $insHit, $upsertVisitor, $denorm, $upCursor, $key, $filename, $size, $staleCutoff, $dir): void {
                 if ($rows === [] && $bytes === 0) {
                     return;
                 }
@@ -1782,7 +1872,7 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
                         $denorm->execute([':lo' => $lo, ':hi' => $hi]);
                     }
                     $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => $newOffset, ':size' => $size,
-                        ':fields' => json_encode($fieldsNow), ':last_ts' => $lastTsNow, ':completed' => null, ':updated' => gmdate('Y-m-d H:i:s')]);
+                        ':fields' => json_encode($fieldsNow), ':last_ts' => $lastTsNow, ':completed' => null, ':updated' => gmdate('Y-m-d H:i:s'), ':log_dir' => $dir, ':skip_reason' => null]);
                     $aDb->commit();
                 } catch (Throwable $e) {
                     $aDb->rollBack();
@@ -1847,7 +1937,7 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
 
             if ($eof && !$isNewest && !$result['budget_exhausted'] && (time() - (int)@filemtime($path)) > 300) {
                 $upCursor->execute([':source' => $key, ':filename' => $filename, ':offset' => $offset, ':size' => $size,
-                    ':fields' => json_encode($fields), ':last_ts' => $lastTs, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s')]);
+                    ':fields' => json_encode($fields), ':last_ts' => $lastTs, ':completed' => gmdate('Y-m-d H:i:s'), ':updated' => gmdate('Y-m-d H:i:s'), ':log_dir' => $dir, ':skip_reason' => null]);
             }
             if (!$result['budget_exhausted'] && $overBudget()) {
                 $result['budget_exhausted'] = true;

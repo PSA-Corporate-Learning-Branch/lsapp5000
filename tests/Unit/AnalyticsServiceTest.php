@@ -723,10 +723,130 @@ class AnalyticsServiceTest extends TestCase
         $this->assertNotNull($old['completed_at'], 'recorded as done so it is never re-examined');
         $this->assertSame(0, (int)$old['byte_offset']);
 
-        // An explicit ignore_before can pull old files back in.
+        // An explicit ignore_before can pull old files back in — on a FRESH
+        // database. See testWideningIgnoreBeforeReopensFilesSkippedAsTooOld for
+        // the case that actually matters: the same database, already carrying
+        // the skip.
         $b = $this->memDb();
         $res2 = analyticsIngestRunOnce($b, null, $cfg + ['ignore_before' => '2020-01-01']);
         $this->assertSame(3, $res2['sources']['public']['hits_stored']);
+    }
+
+    public function testWideningIgnoreBeforeReopensFilesSkippedAsTooOld(): void
+    {
+        // The CLI help offers --ignore-before as a way to widen the window, but
+        // a file auto-skipped as too old was recorded completed_at, and the
+        // completed short-circuit ran before the retention branch — which was
+        // itself gated on there being no cursor at all. So the flag could only
+        // ever narrow. A file skipped without being read must be reconsidered
+        // once the window would include it.
+        $dir = $this->tempDir();
+        $this->writeLog($dir, 'u_ex210514.log', [self::LINE_PAGE, self::LINE_PAGE]);
+        touch($dir . '/u_ex210514.log', strtotime('2021-05-14 17:00:00'));
+        $a = $this->memDb();
+        $cfg = ['sources' => ['public' => array_replace(self::SOURCE_PUBLIC, ['log_dir' => $dir])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
+
+        $first = analyticsIngestRunOnce($a, null, $cfg);
+        $this->assertSame(0, $first['sources']['public']['hits_stored'], 'precondition: skipped as too old');
+        $this->assertSame(1, $first['sources']['public']['files_skipped_old']);
+
+        // Same database, widened window.
+        $second = analyticsIngestRunOnce($a, null, $cfg + ['ignore_before' => '2020-01-01']);
+        $this->assertSame(2, $second['sources']['public']['hits_stored'], 'the skipped file must be read once the window includes it');
+
+        // And it stays read — not re-read on the next pass.
+        $third = analyticsIngestRunOnce($a, null, $cfg + ['ignore_before' => '2020-01-01']);
+        $this->assertSame(0, $third['sources']['public']['hits_stored'], 'no duplicates on a repeat pass');
+        $this->assertSame(2, (int)$a->query("SELECT COUNT(*) FROM hits")->fetchColumn());
+    }
+
+    public function testRepointingASourcesLogDirDoesNotSilentlySkipTheNewFiles(): void
+    {
+        // log_files was keyed on (source, filename) with no directory, so
+        // same-named files in a new folder looked already-complete. Daily files
+        // would ingest normally while the historical window was silently
+        // skipped — the source appears to be working.
+        $old = $this->tempDir();
+        $this->writeLog($old, 'u_ex260815.log', [self::LINE_PAGE]);
+        $a = $this->memDb();
+        $cfgOld = ['sources' => ['public' => array_replace(self::SOURCE_PUBLIC, ['log_dir' => $old])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
+        $this->assertSame(1, analyticsIngestRunOnce($a, null, $cfgOld)['sources']['public']['hits_stored']);
+
+        // Operator repoints the source at the real log share, which happens to
+        // use the same daily filenames.
+        $new = $this->tempDir();
+        $this->writeLog($new, 'u_ex260815.log', [self::LINE_PAGE, self::LINE_DOCX]);
+        $cfgNew = ['sources' => ['public' => array_replace(self::SOURCE_PUBLIC, ['log_dir' => $new])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
+
+        $res = analyticsIngestRunOnce($a, null, $cfgNew);
+        $this->assertSame(2, $res['sources']['public']['hits_stored'], 'a different directory is a different file: read it');
+        $this->assertSame(3, (int)$a->query("SELECT COUNT(*) FROM hits")->fetchColumn());
+
+        // Repointing back does not re-read what that directory already yielded.
+        $this->assertSame(0, analyticsIngestRunOnce($a, null, $cfgOld)['sources']['public']['hits_stored']);
+    }
+
+    public function testMigratingLogFilesKeepsExistingCursorsSoNothingIsReingested(): void
+    {
+        // The re-key must not orphan existing cursors. If it did, every log
+        // would be read again from offset 0 — and `hits` has no unique
+        // constraint, so the duplicates would be silent and permanent.
+        $dir = $this->tempDir();
+        $this->writeLog($dir, 'u_ex260815.log', [self::LINE_PAGE, self::LINE_DOCX]);
+        $a = $this->memDb();
+
+        // Rebuild the OLD shape, keyed (source, filename) with no directory,
+        // holding a cursor that says this file is fully read.
+        $size = filesize($dir . '/u_ex260815.log');
+        $a->exec("DROP TABLE log_files");
+        $a->exec("CREATE TABLE log_files (source TEXT NOT NULL, filename TEXT NOT NULL, byte_offset INTEGER NOT NULL DEFAULT 0,
+            size_seen INTEGER NOT NULL DEFAULT 0, fields_json TEXT, last_ts TEXT, completed_at TEXT, updated_at TEXT,
+            PRIMARY KEY (source, filename))");
+        $a->exec("INSERT INTO log_files (source, filename, byte_offset, size_seen, updated_at) VALUES ('public', 'u_ex260815.log', $size, $size, '2026-08-15 12:00:00')");
+
+        $cfg = ['sources' => ['public' => array_replace(self::SOURCE_PUBLIC, ['log_dir' => $dir])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
+        analyticsMigrateLogFilesKey($a, ['public' => $dir]);
+
+        $row = $a->query("SELECT log_dir, byte_offset FROM log_files WHERE filename = 'u_ex260815.log'")->fetch();
+        $this->assertSame($dir, $row['log_dir'], 'a legacy cursor belongs to the directory its source is configured to read');
+        $this->assertSame($size, (int)$row['byte_offset'], 'and keeps its offset');
+
+        $res = analyticsIngestRunOnce($a, null, $cfg);
+        $this->assertSame(0, $res['sources']['public']['hits_stored'], 'nothing may be re-ingested');
+        $this->assertSame(0, (int)$a->query("SELECT COUNT(*) FROM hits")->fetchColumn());
+    }
+
+    public function testTheNoScriptBeaconPixelIsRecordedViaTheReferer(): void
+    {
+        // The generated <noscript> pixel sends only ?s=<key> — it has no way to
+        // know its own page URL without JS. The beacon branch returned
+        // ['drop' => 'beacon'] on a missing u= before ever consulting
+        // cs(Referer), so the documented no-JS fallback recorded nothing at
+        // all, while a.js, the guide and the snippet in two UIs all promised
+        // otherwise.
+        $line = '2026-08-15 16:39:15 W3SVC4 Kepler 142.34.143.247 GET /lsapp/analytics/collect.php s=COURSE1 443 - 142.34.194.9 HTTP/1.1 '
+            . 'Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/150.0.0.0+Safari/537.36 - '
+            . 'https://learn.bcpublicservice.gov.bc.ca/embc/Resources/index.html learn.bcpublicservice.gov.bc.ca 200 0 0 43 538 156';
+        $row = analyticsParseLogLine($line, analyticsParseFieldsDirective(self::FIELDS_LINE));
+        $this->assertNotNull($row);
+
+        $r = analyticsBuildHit($row, 'public', self::SOURCE_PUBLIC, $this->opts(), 'pep');
+
+        $this->assertArrayHasKey('hit', $r, 'the no-JS pixel must be recorded, not dropped: ' . json_encode($r));
+        $hit = $r['hit'];
+        $this->assertSame('beacon', $hit['via']);
+        $this->assertSame('learn.bcpublicservice.gov.bc.ca', $hit['host']);
+        $this->assertSame('/embc/resources/', $hit['path'], 'the page comes from the Referer when u= is absent (index.html folded, as always)');
+        $this->assertSame('COURSE1', $hit['site_key']);
+    }
+
+    public function testABeaconWithNeitherUrlNorRefererIsStillDropped(): void
+    {
+        $line = '2026-08-15 16:39:15 W3SVC4 Kepler 142.34.143.247 GET /lsapp/analytics/collect.php s=COURSE1 443 - 142.34.194.9 HTTP/1.1 '
+            . 'Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Chrome/150.0.0.0 - - learn.bcpublicservice.gov.bc.ca 200 0 0 43 538 156';
+        $row = analyticsParseLogLine($line, analyticsParseFieldsDirective(self::FIELDS_LINE));
+        $r = analyticsBuildHit($row, 'public', self::SOURCE_PUBLIC, $this->opts(), 'pep');
+        $this->assertSame('beacon', $r['drop'] ?? null, 'nothing identifies the page: there is no hit to record');
     }
 
     // ----- manual rules + reattribution -----------------------------------

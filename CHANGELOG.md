@@ -65,6 +65,21 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: ingest cursors are per-directory, and the no-JS beacon works.**
+  (#424) `log_files` was keyed on `(source, filename)` with no directory, so
+  repointing a source's `log_dir` at a share using the same daily filenames
+  made every file look already-read — the historical window was silently
+  skipped while new dailies ingested normally, so the source looked healthy.
+  The cursor is now keyed on the directory too; existing cursors are migrated
+  onto their source's configured directory rather than reset, since resetting
+  would re-ingest every log and `hits` has no unique constraint to catch the
+  duplicates. `--ignore-before` can now widen the window as its help has always
+  claimed: a file closed out *without being read* is recorded as such and
+  reconsidered, where previously the "already complete" check ran first and the
+  flag could only ever narrow. And the documented `<noscript>` beacon pixel is
+  no longer discarded on arrival — it sends only a site key, so it now falls
+  back to the Referer for the page URL, while a beacon carrying an unusable
+  `u=` is still dropped rather than quietly substituting a different source.
 - **Analytics: data minimisation and a crash guard.** (#424) De-identification
   now drops `division` and `branch` from a hit along with its visitor key.
   Nulling only the key left `(ministry, division, branch)` on every row at full
