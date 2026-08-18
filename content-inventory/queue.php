@@ -321,7 +321,9 @@ include __DIR__ . '/../includes/header.php';
                                         <?php if (analyticsIsCountableExtension($bf['extension'])) : ?>
                                         <td class="text-end small text-nowrap <?= !empty($bf['last_hit_at']) && $bf['last_hit_at'] >= $recentHitSince ? 'text-warning-emphasis fw-semibold' : '' ?>">
                                             <?= number_format((int)($bf['hits_365d'] ?? 0)) ?>
-                                            <?php if (!empty($bf['last_hit_at'])) : ?><br><span class="text-body-secondary fw-normal">last <?= htmlspecialchars(date('M j', strtotime($bf['last_hit_at'] . ' UTC'))) ?></span><?php endif; ?>
+                                            <?php if (!empty($bf['last_hit_at'])) :
+                                                ?><br><span class="text-body-secondary fw-normal">last <?= htmlspecialchars(date('M j', strtotime($bf['last_hit_at'] . ' UTC'))) ?></span><?php
+                                            endif; ?>
                                         </td>
                                         <?php else : ?>
                                         <td class="text-end small text-body-secondary" title="Assets are not counted (only pages and downloads)">—</td>

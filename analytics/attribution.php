@@ -149,7 +149,9 @@ require_once __DIR__ . '/../includes/header.php';
                                     <div class="small text-danger-emphasis">
                                         same prefix as <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['collides']))) ?> —
                                         only one course can be credited, so all this traffic goes to a single one of them.
-                                        <?php if ($r['origin'] !== 'manual') : ?>Add a manual rule to choose which.<?php endif; ?>
+                                        <?php if ($r['origin'] !== 'manual') :
+                                            ?>Add a manual rule to choose which.<?php
+                                        endif; ?>
                                     </div>
                                     <?php endif; ?>
                                 </td>

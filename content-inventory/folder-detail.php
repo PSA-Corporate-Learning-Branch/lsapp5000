@@ -167,9 +167,15 @@ include __DIR__ . '/../includes/header.php';
                 <li class="mb-1"><strong><?= count($subdirs) ?></strong> subfolders</li>
                 <li class="mb-1 mt-2">
                     <strong><?= number_format($traffic['hits_365d']) ?></strong> hits in 12 months
-                    <?php if ($traffic['hits_30d'] > 0) : ?>(<?= number_format($traffic['hits_30d']) ?> in 30 days)<?php endif; ?>
-                    <?php if ($traffic['last_hit_at']) : ?><br>last hit <?= htmlspecialchars(date('M j, Y', strtotime($traffic['last_hit_at'] . ' UTC'))) ?><?php endif; ?>
-                    <?php if ($feedUpdatedAt === null) : ?><br><span class="fst-italic">traffic feed has not run yet</span><?php endif; ?>
+                    <?php if ($traffic['hits_30d'] > 0) :
+                        ?>(<?= number_format($traffic['hits_30d']) ?> in 30 days)<?php
+                    endif; ?>
+                    <?php if ($traffic['last_hit_at']) :
+                        ?><br>last hit <?= htmlspecialchars(date('M j, Y', strtotime($traffic['last_hit_at'] . ' UTC'))) ?><?php
+                    endif; ?>
+                    <?php if ($feedUpdatedAt === null) :
+                        ?><br><span class="fst-italic">traffic feed has not run yet</span><?php
+                    endif; ?>
                 </li>
                 <?php if ($traffic['countable_files'] > 0) : ?>
                 <li class="mb-1">
@@ -380,7 +386,9 @@ include __DIR__ . '/../includes/header.php';
                                     <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
                                     <?php $fhRow = $fileHits[(int)$file['id']] ?? null; ?>
                                     <?php if (analyticsIsCountableExtension($file['extension'])) : ?>
-                                    <td class="text-end small text-nowrap"><?= number_format($fhRow['hits_365d'] ?? 0) ?><?php if ($fhRow && $fhRow['last_hit_at']) : ?><br><span class="text-body-secondary">last <?= htmlspecialchars(date('M j', strtotime($fhRow['last_hit_at'] . ' UTC'))) ?></span><?php endif; ?></td>
+                                    <td class="text-end small text-nowrap"><?= number_format($fhRow['hits_365d'] ?? 0) ?><?php if ($fhRow && $fhRow['last_hit_at']) :
+                                        ?><br><span class="text-body-secondary">last <?= htmlspecialchars(date('M j', strtotime($fhRow['last_hit_at'] . ' UTC'))) ?></span><?php
+                                                                           endif; ?></td>
                                     <?php else : ?>
                                     <td class="text-end small text-body-secondary" title="Assets are not counted (only pages and downloads)">—</td>
                                     <?php endif; ?>

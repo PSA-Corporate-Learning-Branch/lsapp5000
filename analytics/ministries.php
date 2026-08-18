@@ -48,7 +48,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="card-body text-body-secondary">
                     No matched visitors in this range yet.
                     <?php if ($resolver['pending'] > 0) : ?>
-                    <?= number_format($resolver['pending']) ?> visitor<?= $resolver['pending'] === 1 ? ' is' : 's are' ?> waiting to be matched by the background resolver.
+                        <?= number_format($resolver['pending']) ?> visitor<?= $resolver['pending'] === 1 ? ' is' : 's are' ?> waiting to be matched by the background resolver.
                     <?php elseif ($resolver['total'] === 0) : ?>
                     Matching starts once authenticated traffic has been ingested.
                     <?php endif; ?>
@@ -103,7 +103,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="card-footer small text-body-secondary">
                     Share is of matched visitors. <?= number_format($totalHits) ?> hits in range;
                     resolver: <?= number_format($resolver['resolved']) ?> matched, <?= number_format($resolver['not_found']) ?> not in directory, <?= number_format($resolver['pending']) ?> pending.
-                    <?php if ($anyApprox) : ?><br><?= htmlspecialchars($state['approx_note']) ?><?php endif; ?>
+                    <?php if ($anyApprox) :
+                        ?><br><?= htmlspecialchars($state['approx_note']) ?><?php
+                    endif; ?>
                 </div>
                 <?php endif; ?>
             </div>

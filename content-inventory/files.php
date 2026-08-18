@@ -478,7 +478,9 @@ include __DIR__ . '/../includes/header.php';
                                     </td>
                                     <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
                                     <?php if (analyticsIsCountableExtension($file['extension'])) : ?>
-                                    <td class="text-end small text-nowrap"><?= number_format((int)($file['hits_365d'] ?? 0)) ?><?php if ((int)($file['hits_30d'] ?? 0) > 0) : ?> <span class="text-body-secondary">(<?= number_format((int)$file['hits_30d']) ?> · 30d)</span><?php endif; ?></td>
+                                    <td class="text-end small text-nowrap"><?= number_format((int)($file['hits_365d'] ?? 0)) ?><?php if ((int)($file['hits_30d'] ?? 0) > 0) :
+                                        ?> <span class="text-body-secondary">(<?= number_format((int)$file['hits_30d']) ?> · 30d)</span><?php
+                                                                           endif; ?></td>
                                     <td class="small text-nowrap"><?= !empty($file['last_hit_at']) ? date('M j, Y', strtotime($file['last_hit_at'] . ' UTC')) : '<span class="text-body-secondary">none</span>' ?></td>
                                     <?php else : ?>
                                     <td class="text-end small text-body-secondary" title="Assets are not counted (only pages and downloads)">—</td>

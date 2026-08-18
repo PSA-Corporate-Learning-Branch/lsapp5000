@@ -109,10 +109,10 @@ function analyticsRenderChart(array $labels, array $hits, ?array $visitors, stri
         <summary class="text-body-secondary">Data table</summary>
         <div class="table-responsive" style="max-height: 16rem;">
             <table class="table table-sm table-striped mb-0">
-                <thead><tr><th scope="col"><?= ucfirst($unit) ?></th><th scope="col" class="text-end">Hits</th><?php if ($visitors !== null) : ?><th scope="col" class="text-end">Visitors</th><?php endif; ?></tr></thead>
+                <thead><tr><th scope="col"><?= ucfirst($unit) ?></th><th scope="col" class="text-end">Hits</th><?= $visitors !== null ? '<th scope="col" class="text-end">Visitors</th>' : '' ?></tr></thead>
                 <tbody>
                 <?php foreach ($labels as $i => $l) : ?>
-                    <tr><td><?= htmlspecialchars($fmt($l)) ?></td><td class="text-end"><?= number_format((int)$hits[$i]) ?></td><?php if ($visitors !== null) : ?><td class="text-end"><?= number_format((int)$visitors[$i]) ?></td><?php endif; ?></tr>
+                    <tr><td><?= htmlspecialchars($fmt($l)) ?></td><td class="text-end"><?= number_format((int)$hits[$i]) ?></td><?= $visitors !== null ? '<td class="text-end">' . number_format((int)$visitors[$i]) . '</td>' : '' ?></tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>

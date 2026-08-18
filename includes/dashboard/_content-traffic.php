@@ -80,15 +80,15 @@ function dashboardRenderContentTraffic(array $data, array $ctx): void
                 <span class="text-body-secondary"><?= $data['unattributed_pct'] ?>% not tied to a course</span>
                 <?php endif; ?>
             </div>
-            <?php analyticsRenderChart($data['series']['labels'], $data['series']['hits'], $data['series']['visitors'], $data['series']['unit'], 'content traffic'); ?>
-            <?php if ($data['top'] !== []) : ?>
+                <?php analyticsRenderChart($data['series']['labels'], $data['series']['hits'], $data['series']['visitors'], $data['series']['unit'], 'content traffic'); ?>
+                <?php if ($data['top'] !== []) : ?>
             <h3 class="h6 mt-3 mb-1">Busiest courses</h3>
             <ol class="small mb-0 ps-3">
-                <?php foreach ($data['top'] as $c) : ?>
+                    <?php foreach ($data['top'] as $c) : ?>
                 <li><a href="<?= $base ?>/course.php?id=<?= urlencode($c['course_id']) ?>&tab=stats"><?= htmlspecialchars($c['name']) ?></a> <span class="text-body-secondary">— <?= number_format($c['hits']) ?> hits</span></li>
-                <?php endforeach; ?>
+                    <?php endforeach; ?>
             </ol>
-            <?php endif; ?>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>

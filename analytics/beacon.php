@@ -14,16 +14,35 @@ $status = analyticsSourceStatus($aDb, $state['sources']);
 
 $siteKeyInput = trim((string)($_GET['site'] ?? ''));
 $siteKeyValid = $siteKeyInput !== '' && preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $siteKeyInput) === 1;
-$fallback = trim((string)($_GET['fallback'] ?? ''));
-$snippet = analyticsBeaconSnippet($siteKeyValid ? $siteKeyInput : 'SITE-KEY', ($fallback !== '' && validateUrl($fallback) !== null) ? $fallback : null);
+// Hold only a validated http(s) URL. This value is echoed back into the form
+// and pasted into the snippet the operator copies, so raw request text should
+// never reach either: an unusable value is dropped rather than reflected.
+$fallbackRaw = trim((string)($_GET['fallback'] ?? ''));
+$fallback = $fallbackRaw !== '' ? (validateUrl($fallbackRaw) ?? '') : '';
+$snippet = analyticsBeaconSnippet($siteKeyValid ? $siteKeyInput : 'SITE-KEY', $fallback !== '' ? $fallback : null);
 $sites = analyticsBeaconSites($aDb, $range['from'], $range['to']);
 $hosts = analyticsBeaconHosts($aDb, $range['from'], $range['to']);
 $courseNames = analyticsCourseNames($db, array_column($sites, 'course_id'));
 $publicHost = null;
-foreach ($state['sources'] as $s) {
+// Read the source registry directly rather than through $state: the hosts are
+// configuration, not page state, and taking them off a $_GET-derived array
+// makes them look request-influenced to a reader and to the taint scanners.
+foreach (analyticsLogSources() as $s) {
     if (empty($s['authenticated']) && $s['host'] !== '') {
         $publicHost = $s['host'];
         break;
+    }
+}
+
+// Display-only example of the public collector URL, shown as the field's
+// placeholder. Built from the CONFIGURED public host — never from the request —
+// and validated as a whole, so what reaches the page can only be a well-formed
+// http(s) URL. The server never fetches this; it is a hint for the operator.
+$collectorExample = 'https://public-host' . $base . '/analytics/collect.php';
+if ($publicHost !== null && $publicHost !== '') {
+    $candidate = validateUrl('https://' . $publicHost . $base . '/analytics/collect.php');
+    if ($candidate !== null) {
+        $collectorExample = $candidate;
     }
 }
 
@@ -56,7 +75,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                         <div class="col-md-5">
                             <label for="b-fallback" class="form-label small mb-1">Optional public fallback collector</label>
-                            <input type="url" id="b-fallback" name="fallback" class="form-control form-control-sm" value="<?= htmlspecialchars($fallback) ?>" placeholder="<?= $publicHost ? 'https://' . htmlspecialchars($publicHost) . htmlspecialchars($base) . '/analytics/collect.php' : 'https://public-host/lsapp/analytics/collect.php' ?>">
+                            <input type="url" id="b-fallback" name="fallback" class="form-control form-control-sm" value="<?= htmlspecialchars($fallback) ?>" placeholder="<?= htmlspecialchars($collectorExample) ?>">
                             <div class="form-text">Retried anonymously when the intranet collector is unreachable (learner off-network). Needs the collector junctioned onto the public host.</div>
                         </div>
                         <div class="col-md-3">
@@ -91,10 +110,14 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?php foreach ($sites as $s) : ?>
                                     <tr>
                                         <td><code><?= $s['site_key'] !== null ? htmlspecialchars($s['site_key']) : '<span class="text-body-secondary">(none)</span>' ?></code></td>
-                                        <td><?php if ($s['course_id']) : ?><a href="<?= $base ?>/course.php?id=<?= urlencode($s['course_id']) ?>&tab=stats"><?= htmlspecialchars($courseNames[$s['course_id']] ?? $s['course_id']) ?></a><?php else : ?><span class="text-body-secondary">— (not a course)</span><?php endif; ?></td>
-                                        <td class="text-end" data-sort-value="<?= $s['hits'] ?>"><?= number_format($s['hits']) ?></td>
-                                        <td class="text-end" data-sort-value="<?= $s['visitors'] ?>"><?= number_format($s['visitors']) ?></td>
-                                        <td class="text-end" data-sort-value="<?= $s['hosts'] ?>"><?= number_format($s['hosts']) ?></td>
+                                        <td><?php if ($s['course_id']) :
+                                            ?><a href="<?= $base ?>/course.php?id=<?= htmlspecialchars(urlencode($s['course_id'])) ?>&tab=stats"><?= htmlspecialchars($courseNames[$s['course_id']] ?? $s['course_id']) ?></a><?php
+                                            else :
+                                                ?><span class="text-body-secondary">— (not a course)</span><?php
+                                            endif; ?></td>
+                                        <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['hits']) ?>"><?= htmlspecialchars(number_format((int)$s['hits'])) ?></td>
+                                        <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['visitors']) ?>"><?= htmlspecialchars(number_format((int)$s['visitors'])) ?></td>
+                                        <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['hosts']) ?>"><?= htmlspecialchars(number_format((int)$s['hosts'])) ?></td>
                                         <td class="text-end text-nowrap" data-sort-value="<?= htmlspecialchars($s['last_hit']) ?>"><?= htmlspecialchars(date('j M', strtotime($s['last_hit']))) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -115,7 +138,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <thead><tr><th scope="col">Host</th><th scope="col" class="text-end">Hits</th><th scope="col" class="text-end">Pages</th></tr></thead>
                                 <tbody>
                                 <?php foreach ($hosts as $h) : ?>
-                                    <tr><td class="text-break"><?= htmlspecialchars($h['host']) ?></td><td class="text-end"><?= number_format($h['hits']) ?></td><td class="text-end"><?= number_format($h['pages']) ?></td></tr>
+                                    <tr><td class="text-break"><?= htmlspecialchars($h['host']) ?></td><td class="text-end"><?= htmlspecialchars(number_format((int)$h['hits'])) ?></td><td class="text-end"><?= htmlspecialchars(number_format((int)$h['pages'])) ?></td></tr>
                                 <?php endforeach; ?>
                                 </tbody>
                             </table>

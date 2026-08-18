@@ -115,10 +115,14 @@ include __DIR__ . '/../includes/header.php';
                                     <td><strong><?= htmlspecialchars($s['label']) ?></strong><br><span class="text-body-secondary small"><?= htmlspecialchars($s['host']) ?><?= !empty($sources[$key]['authenticated']) ? ' · IDIR' : ' · anonymous' ?></span></td>
                                     <td class="small"><code><?= $s['log_dir'] !== '' ? htmlspecialchars($s['log_dir']) : '—' ?></code></td>
                                     <td>
-                                        <?php if (!$s['enabled']) : ?><span class="badge bg-secondary">Not configured</span>
-                                        <?php elseif (!$s['readable']) : ?><span class="badge bg-danger">Folder not readable</span>
-                                        <?php elseif (!empty($s['last_run']['error'])) : ?><span class="badge bg-warning text-dark">Error</span> <span class="small"><?= htmlspecialchars((string)$s['last_run']['error']) ?></span>
-                                        <?php else : ?><span class="badge bg-success">OK</span> <span class="small text-body-secondary"><?= $s['file_count'] ?> file<?= $s['file_count'] === 1 ? '' : 's' ?></span>
+                                        <?php if (!$s['enabled']) :
+                                            ?><span class="badge bg-secondary">Not configured</span>
+                                        <?php elseif (!$s['readable']) :
+                                            ?><span class="badge bg-danger">Folder not readable</span>
+                                        <?php elseif (!empty($s['last_run']['error'])) :
+                                            ?><span class="badge bg-warning text-dark">Error</span> <span class="small"><?= htmlspecialchars((string)$s['last_run']['error']) ?></span>
+                                        <?php else :
+                                            ?><span class="badge bg-success">OK</span> <span class="small text-body-secondary"><?= $s['file_count'] ?> file<?= $s['file_count'] === 1 ? '' : 's' ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="small"><?= $s['newest_file'] ? htmlspecialchars($s['newest_file']) . '<br><span class="text-body-secondary">' . htmlspecialchars((string)$s['newest_mtime']) . ' UTC</span>' : '—' ?></td>
@@ -212,7 +216,9 @@ include __DIR__ . '/../includes/header.php';
                             Visitor keys are an HMAC of the username with a secret pepper. Rotating the pepper means keys recorded from now on cannot be
                             linked to earlier ones — the "anonymize properly" lever. Unique-visitor counts restart at the rotation; nothing already
                             stored becomes more identifiable.
-                            <?php if ($pepperRotatedAt) : ?><br>Last rotated <?= htmlspecialchars($pepperRotatedAt) ?> UTC.<?php endif; ?>
+                            <?php if ($pepperRotatedAt) :
+                                ?><br>Last rotated <?= htmlspecialchars($pepperRotatedAt) ?> UTC.<?php
+                            endif; ?>
                         </p>
                         <form method="post" action="<?= $base ?>/settings/analytics.php" class="d-flex flex-wrap align-items-end gap-2">
                             <?= csrfField() ?>

@@ -117,7 +117,10 @@ require_once __DIR__ . '/../includes/header.php';
                                 <th scope="col"><?= $sortLink('path', 'Page') ?></th>
                                 <th scope="col">Course</th>
                                 <th scope="col" class="text-end"><?= $sortLink('hits', 'Hits') ?></th>
-                                <th scope="col" class="text-end"><?= $sortLink('visitors', 'Visitors') ?><?php if ($range['from'] < $state['identifiable_from']) : ?> <?= analyticsApproxMark(true, $state['approx_note']) ?><?php endif; ?></th>
+                                <?php $visitorsApproxMark = $range['from'] < $state['identifiable_from']
+                                    ? ' ' . analyticsApproxMark(true, $state['approx_note'])
+                                    : ''; ?>
+                                <th scope="col" class="text-end"><?= $sortLink('visitors', 'Visitors') ?><?= $visitorsApproxMark ?></th>
                                 <th scope="col" class="text-end"><?= $sortLink('last_hit', 'Last hit') ?></th>
                             </tr>
                         </thead>
@@ -127,7 +130,9 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="text-break">
                                     <span class="text-body-secondary small"><?= htmlspecialchars($r['host']) ?></span><br>
                                     <a href="https://<?= htmlspecialchars($r['host'] . $r['path']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($r['path']) ?><i class="bi bi-box-arrow-up-right ms-1 small opacity-50" aria-hidden="true"></i></a>
-                                    <?php if ($r['hit_type'] === 'download') : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">download</span><?php endif; ?>
+                                    <?php if ($r['hit_type'] === 'download') :
+                                        ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">download</span><?php
+                                    endif; ?>
                                 </td>
                                 <td>
                                     <?php if ($r['course_id']) : ?>
@@ -144,7 +149,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </tbody>
                     </table>
                 </div>
-                <?php if ($pageCount > 1) : ?>
+                    <?php if ($pageCount > 1) : ?>
                 <div class="card-footer d-flex justify-content-between align-items-center small">
                     <span>Page <?= $pageNo ?> of <?= $pageCount ?></span>
                     <nav aria-label="Pages pagination">
@@ -154,7 +159,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </ul>
                     </nav>
                 </div>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         </div>

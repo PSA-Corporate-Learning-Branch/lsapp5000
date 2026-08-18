@@ -188,7 +188,9 @@ function analyticsRenderSidebar(string $base, string $active, array $state, arra
             <button type="submit" class="btn btn-sm btn-primary">Apply</button>
         </form>
 
-        <h3 class="h6 mb-2">Sources<?php if (isSuperUser()) : ?> <a href="<?= $base ?>/settings/analytics.php" class="small fw-normal ms-1">settings</a><?php endif; ?></h3>
+        <h3 class="h6 mb-2">Sources<?php if (isSuperUser()) :
+            ?> <a href="<?= $base ?>/settings/analytics.php" class="small fw-normal ms-1">settings</a><?php
+                                   endif; ?></h3>
         <ul class="list-unstyled small mb-0">
             <?php foreach ($status as $key => $s) : ?>
             <li class="mb-2">

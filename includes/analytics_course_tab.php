@@ -154,8 +154,12 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                                     <a href="https://<?= htmlspecialchars($p['host'] . $p['path']) ?>" target="_blank" rel="noopener" class="text-decoration-none">
                                         <?= htmlspecialchars($p['path']) ?><i class="bi bi-box-arrow-up-right ms-1 small opacity-50" aria-hidden="true"></i>
                                     </a>
-                                    <?php if ($p['hit_type'] === 'download') : ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">download</span><?php endif; ?>
-                                    <?php if (count($hostOptions) > 1) : ?><div class="text-body-secondary small"><?= htmlspecialchars($p['host']) ?></div><?php endif; ?>
+                                    <?php if ($p['hit_type'] === 'download') :
+                                        ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">download</span><?php
+                                    endif; ?>
+                                    <?php if (count($hostOptions) > 1) :
+                                        ?><div class="text-body-secondary small"><?= htmlspecialchars($p['host']) ?></div><?php
+                                    endif; ?>
                                 </td>
                                 <td class="text-end" data-sort-value="<?= $p['hits'] ?>"><?= number_format($p['hits']) ?></td>
                                 <td class="text-end" data-sort-value="<?= $p['visitors'] ?>"><?= analyticsVisitorsCell($p, $approxNote) ?></td>
@@ -195,9 +199,9 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                         </tbody>
                     </table>
                 </div>
-                <?php if (!empty($ministries[0]['visitors_approx'])) : ?>
+                    <?php if (!empty($ministries[0]['visitors_approx'])) : ?>
                 <div class="card-footer small text-body-secondary">≈ visitors per ministry for this course are counted within the last <?= (int)$settings['horizon_days'] ?> days only.</div>
-                <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
             <div class="card">
@@ -291,7 +295,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                 identified the same way as intranet traffic; off-network the request fails silently and nothing is counted.
             </p>
             <pre class="bg-body-tertiary border rounded p-2 small mb-2" style="white-space: pre-wrap; word-break: break-all;"><code><?= htmlspecialchars($snippet['script']) ?>
-<?= htmlspecialchars($snippet['noscript']) ?></code></pre>
+    <?= htmlspecialchars($snippet['noscript']) ?></code></pre>
             <p class="small text-body-secondary mb-0">The host page's Content-Security-Policy must allow <code>script-src</code> and <code>img-src</code> for <code><?= htmlspecialchars(parse_url($snippet['script_url'], PHP_URL_HOST) ?: 'this host') ?></code>.</p>
         </div>
     </div>
