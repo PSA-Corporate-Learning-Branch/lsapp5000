@@ -12,13 +12,17 @@
 
 require_once __DIR__ . '/analytics_db.php';
 require_once __DIR__ . '/analytics_chart.php';
+// analyticsVisitorsCell() lives here: the course tab renders the same three
+// visitor states (exact / approximate / unknown) as the sub-app pages and must
+// agree with them.
+require_once __DIR__ . '/analytics_pages.php';
 
 /**
  * @param array<string, mixed> $query  $_GET
  */
 function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, array $query, bool $canEditRules): void
 {
-    $range = analyticsRange((string)($query['range'] ?? '30d'), $query['from'] ?? null, $query['to'] ?? null);
+    $range = analyticsRange((string)($query['range'] ?? '30d'), analyticsDateParam($query['from'] ?? null), analyticsDateParam($query['to'] ?? null));
     $settings = analyticsLoadSettings();
     $identifiableFrom = analyticsIdentifiableFrom(null, $settings['horizon_days']);
     $summary = analyticsCourseSummary($aDb, $courseId, $range['from'], $range['to'], $identifiableFrom);

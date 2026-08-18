@@ -1983,6 +1983,19 @@ function analyticsRotatePepper(): array
 // ---------------------------------------------------------------------------
 
 /**
+ * A date query parameter, or null if it is anything else.
+ *
+ * `?from[]=1` arrives as an array, and PHP's string type declarations reject
+ * it with an uncaught TypeError — a 500 on every analytics page and on the
+ * course stats tab, reachable by any authenticated user and without even
+ * needing a valid range preset.
+ */
+function analyticsDateParam(mixed $value): ?string
+{
+    return is_string($value) ? $value : null;
+}
+
+/**
  * Resolve a date-range preset ('30d', '90d', '365d', 'all', 'custom') into
  * from/to (inclusive, local dates).
  *

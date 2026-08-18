@@ -65,6 +65,20 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: data minimisation and a crash guard.** (#424) De-identification
+  now drops `division` and `branch` from a hit along with its visitor key.
+  Nulling only the key left `(ministry, division, branch)` on every row at full
+  second precision, and a real `level3_branch` is a handful of people — so
+  grouping de-identified rows on that tuple reconstructed the individual trail
+  the horizon exists to destroy. Ministry, the actual reporting dimension,
+  is unaffected. Job title (`jobcode_desc`) and employment status are no longer
+  collected at all — nothing ever read them, and job title beside ministry and
+  branch is close to a direct identifier; values already stored are cleared on
+  the next maintenance run. The beacon now sends origin and path only, instead
+  of full URLs whose query strings landed verbatim in the collector's access
+  log next to the username. And an array-valued `?from[]=`/`?to[]=` no longer
+  throws an uncaught TypeError on the six analytics pages and the course stats
+  tab.
 - **Analytics: four correctness fixes from the #424 review.** (#424) Unique
   visitors on the Pages and Ministries views were badly inflated for any range
   that started mid-month — day rollups exist only for the site/source/course

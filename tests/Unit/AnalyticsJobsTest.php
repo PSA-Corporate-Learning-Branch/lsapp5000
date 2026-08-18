@@ -85,8 +85,11 @@ class AnalyticsJobsTest extends TestCase
         $this->assertSame('BC Public Service Agency', $v['ministry']);
         $this->assertSame('Corporate Learning', $v['division']);
         $this->assertSame('Corp Learning - Ops & Tech', $v['branch']);
-        $this->assertSame('Info Sys R24', $v['classification']);
-        $this->assertSame('A', $v['empl_status']);
+        // Job title and employment status are deliberately not collected —
+        // nothing reads them and they narrow an individual too far. See
+        // AnalyticsFrozenMonthTest::testJobTitleIsNeitherCollectedNorRetained.
+        $this->assertNull($v['classification']);
+        $this->assertNull($v['empl_status']);
         $this->assertSame('2026-08-15 12:00:00', $v['resolved_at']);
         $this->assertSame(1, (int)$v['resolve_attempts']);
         $this->assertNull($v['last_error']);

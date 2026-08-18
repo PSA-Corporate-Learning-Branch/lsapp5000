@@ -415,6 +415,67 @@ class AnalyticsFrozenMonthTest extends TestCase
         $this->assertSame('ZZZ', analyticsAttribute('h', '/shared/x.html', null, analyticsLoadRules($db)), 'origin must survive the round trip through the database');
     }
 
+    // ----- data minimisation -------------------------------------------------
+
+    public function testDeidentificationAlsoDropsTheQuasiIdentifyingDimensions(): void
+    {
+        // Nulling only visitor_key left (ministry, division, branch) on the hit
+        // at full second precision. A real level3_branch is a handful of
+        // people, so grouping de-identified rows on that tuple reconstructs the
+        // per-person trail the horizon exists to destroy. Ministry is kept —
+        // it is the reporting dimension; division and branch are read by
+        // nothing at all.
+        $db = $this->memDb();
+        $this->seedHit($db, '2026-06-10', 'v1');
+        $this->seedHit($db, '2026-06-11', 'v2');
+        $this->seedHit($db, '2026-08-14', 'v1');
+        $db->exec("UPDATE hits SET ministry = 'Ministry of Health', division = 'Division D', branch = 'Branch 6'");
+        $this->seedIngestRun($db, 'intranet');
+
+        analyticsMaintenanceRun($db, $this->opts(), '2026-08-15');
+
+        $row = $db->query("SELECT ministry, division, branch FROM hits WHERE date_local = '2026-06-10'")->fetch();
+        $this->assertSame('Ministry of Health', $row['ministry'], 'ministry is the reporting dimension and survives');
+        $this->assertNull($row['division'], 'division re-links a trail and is read by nothing');
+        $this->assertNull($row['branch'], 'branch is the small-population quasi-identifier');
+
+        // Inside the horizon nothing is stripped.
+        $recent = $db->query("SELECT branch FROM hits WHERE date_local = '2026-08-14'")->fetch();
+        $this->assertSame('Branch 6', $recent['branch']);
+    }
+
+    public function testJobTitleIsNeitherCollectedNorRetained(): void
+    {
+        // classification (jobcode_desc) and empl_status were stored for every
+        // resolved visitor and read by nothing — collection beyond purpose, and
+        // job title + branch + ministry is close to a direct identifier.
+        $dims = analyticsDimensionsFromRecord([
+            'Organization' => 'Ministry of Health',
+            'level2_division' => 'Division D',
+            'level3_branch' => 'Branch 6',
+            'jobcode_desc' => 'Info Sys R24',
+            'EMPL_STATUS' => 'A',
+        ]);
+        $this->assertSame('Ministry of Health', $dims['ministry']);
+        $this->assertArrayNotHasKey('classification', $dims, 'job title must not be collected');
+        $this->assertArrayNotHasKey('empl_status', $dims);
+    }
+
+    public function testMaintenanceDrainsJobTitlesAlreadyStored(): void
+    {
+        $db = $this->memDb();
+        $db->exec("INSERT INTO visitors (visitor_key, ministry, classification, empl_status, first_seen, last_seen) VALUES ('v1','Ministry of Health','Clerk R9','A','2026-06-10 09:00:00','2026-08-14 09:00:00')");
+        $this->seedHit($db, '2026-08-14', 'v1');
+        $this->seedIngestRun($db, 'intranet');
+
+        analyticsMaintenanceRun($db, $this->opts(), '2026-08-15');
+
+        $v = $db->query("SELECT ministry, classification, empl_status FROM visitors WHERE visitor_key = 'v1'")->fetch();
+        $this->assertNull($v['classification'], 'previously collected job titles must be cleared, not just left');
+        $this->assertNull($v['empl_status']);
+        $this->assertSame('Ministry of Health', $v['ministry']);
+    }
+
     // ----- migration of an existing database --------------------------------
 
     public function testBackfillDoesNotMistakeUnauthenticatedTrafficForDeidentification(): void

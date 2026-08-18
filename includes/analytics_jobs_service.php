@@ -94,8 +94,16 @@ function analyticsRecordField(array $record, string $name): ?string
 /**
  * Map a demographic record to the dimensions we keep.
  *
+ * Ministry is the reporting dimension. Division and branch are kept only
+ * inside the identifiable window (de-identification drops them, because a
+ * level3_branch is a handful of people and the tuple re-links a trail).
+ *
+ * Job title (`jobcode_desc`) and `EMPL_STATUS` are deliberately NOT collected:
+ * nothing reads them, and job title alongside ministry and branch is close to
+ * a direct identifier. The columns remain so existing rows can be drained.
+ *
  * @param array<string, mixed> $record
- * @return array{ministry: ?string, division: ?string, branch: ?string, classification: ?string, empl_status: ?string}
+ * @return array{ministry: ?string, division: ?string, branch: ?string}
  */
 function analyticsDimensionsFromRecord(array $record): array
 {
@@ -103,8 +111,6 @@ function analyticsDimensionsFromRecord(array $record): array
         'ministry' => analyticsRecordField($record, 'Organization'),
         'division' => analyticsRecordField($record, 'level2_division'),
         'branch' => analyticsRecordField($record, 'level3_branch'),
-        'classification' => analyticsRecordField($record, 'jobcode_desc'),
-        'empl_status' => analyticsRecordField($record, 'EMPL_STATUS'),
     ];
 }
 
@@ -154,7 +160,7 @@ function analyticsResolvePendingVisitors(PDO $aDb, callable $lookup, array $opts
     $pending = $sel->fetchAll(PDO::FETCH_ASSOC);
 
     $updOk = $aDb->prepare("UPDATE visitors SET ministry = :ministry, division = :division, branch = :branch,
-            classification = :classification, empl_status = :empl_status, resolved_at = :now,
+            classification = NULL, empl_status = NULL, resolved_at = :now,
             resolve_attempts = resolve_attempts + 1, last_error = NULL, idir_pending = NULL, idir_pending_since = NULL
         WHERE visitor_key = :key");
     $updMiss = $aDb->prepare("UPDATE visitors SET resolved_at = :now, resolve_attempts = resolve_attempts + 1,
@@ -196,7 +202,7 @@ function analyticsResolvePendingVisitors(PDO $aDb, callable $lookup, array $opts
             $aDb->beginTransaction();
             try {
                 $updOk->execute([':ministry' => $dims['ministry'], ':division' => $dims['division'], ':branch' => $dims['branch'],
-                    ':classification' => $dims['classification'], ':empl_status' => $dims['empl_status'], ':now' => $now, ':key' => $key]);
+                    ':now' => $now, ':key' => $key]);
                 if ($dims['ministry'] !== null || $dims['division'] !== null || $dims['branch'] !== null) {
                     $backfill->execute([':ministry' => $dims['ministry'], ':division' => $dims['division'], ':branch' => $dims['branch'], ':key' => $key]);
                 }
@@ -297,6 +303,9 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
     }
 
     // Housekeeping (safe regardless).
+    // Drain job titles collected before they stopped being gathered.
+    $aDb->exec("UPDATE visitors SET classification = NULL, empl_status = NULL WHERE classification IS NOT NULL OR empl_status IS NOT NULL");
+
     $st = $aDb->prepare("DELETE FROM visitors WHERE idir_pending IS NULL AND last_seen < ?");
     $st->execute([$retentionDate . ' 00:00:00']);
     $result['pruned_visitors'] = $st->rowCount();
@@ -342,7 +351,12 @@ function analyticsDeidentify(PDO $aDb, string $identifiableFrom, string $today, 
 {
     $now = gmdate('Y-m-d H:i:s');
     $total = 0;
-    $strip = $aDb->prepare("UPDATE hits SET visitor_key = NULL
+    // division and branch go with the key. Ministry stays — it is what the
+    // reporting is for. Keeping the finer two would leave (ministry, division,
+    // branch) at second precision on every row, and a real level3_branch is
+    // small enough that grouping on it reconstructs an individual's trail,
+    // which is precisely what the horizon is supposed to make impossible.
+    $strip = $aDb->prepare("UPDATE hits SET visitor_key = NULL, division = NULL, branch = NULL
         WHERE substr(date_local, 1, 7) = ? AND date_local < ? AND visitor_key IS NOT NULL AND id <= ?");
     $stamp = $aDb->prepare("UPDATE month_state SET deidentified_at = ? WHERE period_key = ? AND deidentified_at IS NULL");
 

@@ -28,7 +28,7 @@ function analyticsPageState(array $query): array
     $settings = analyticsLoadSettings();
     $identifiableFrom = analyticsIdentifiableFrom(null, $settings['horizon_days']);
     return [
-        'range' => analyticsRange((string)($query['range'] ?? '30d'), $query['from'] ?? null, $query['to'] ?? null),
+        'range' => analyticsRange((string)($query['range'] ?? '30d'), analyticsDateParam($query['from'] ?? null), analyticsDateParam($query['to'] ?? null)),
         'source' => $source,
         'sources' => $sources,
         'settings' => $settings,

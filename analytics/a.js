@@ -37,13 +37,25 @@
     if (!script || !script.src) {
         return;
     }
+    function stripQuery(url) {
+        if (!url) { return ''; }
+        var cut = url.indexOf('?');
+        if (cut > -1) { url = url.slice(0, cut); }
+        cut = url.indexOf('#');
+        return cut > -1 ? url.slice(0, cut) : url;
+    }
+
     var base = script.src.replace(/a\.js(\?.*)?$/, '');
     if (base === script.src) {
         return;
     }
     var params = [
-        'u=' + encodeURIComponent(location.href.split('#')[0]),
-        'r=' + encodeURIComponent(document.referrer || ''),
+        // Origin + path only. The parser discards query strings anyway, but the
+        // raw request still lands verbatim in the collector's IIS log beside
+        // cs-username — outside the de-identification horizon and the retention
+        // prune. Moodle and CHEFS URLs carry ids and email addresses.
+        'u=' + encodeURIComponent(location.origin + location.pathname),
+        'r=' + encodeURIComponent(stripQuery(document.referrer)),
         't=' + encodeURIComponent((document.title || '').slice(0, 200)),
         's=' + encodeURIComponent(script.getAttribute('data-site') || ''),
         '_=' + Date.now()
