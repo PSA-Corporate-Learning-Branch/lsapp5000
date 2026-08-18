@@ -416,19 +416,10 @@ function getCachedRepoStats(string $owner, string $repo): ?array
     return $stats;
 }
 
-/**
- * Parse owner and repo from a GitHub URL.
- *
- * @param string $url e.g. "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000"
- * @return array|null ['owner' => string, 'repo' => string] or null
- */
-function parseGitHubRepoUrl(string $url): ?array
-{
-    if (preg_match('/github\.com\/([^\/]+)\/([^\/?.#]+)/i', $url, $matches)) {
-        return ['owner' => $matches[1], 'repo' => rtrim($matches[2], '.git')];
-    }
-    return null;
-}
+// parseGitHubRepoUrl() moved to includes/helpers.php: it is pure string
+// parsing, and leaving it here forced every caller through this file's
+// app_settings -> db_connection chain just to read a repo name off a URL.
+
 
 /**
  * Stream a repo zipball (the GitHub /zipball endpoint) straight to $destPath

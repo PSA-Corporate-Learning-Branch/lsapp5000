@@ -626,3 +626,34 @@ function updateQueryString($var, $newValue)
     $queryParams[$var] = $newValue;
     return http_build_query($queryParams);
 }
+
+/**
+ * Parse owner and repo from a GitHub URL.
+ *
+ * @param string $url e.g. "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000"
+ * @return array{owner: string, repo: string}|null
+ */
+function parseGitHubRepoUrl(string $url): ?array
+{
+    if (preg_match('/github\.com\/([^\/]+)\/([^\/?.#]+)/i', $url, $matches)) {
+        return ['owner' => $matches[1], 'repo' => rtrim($matches[2], '.git')];
+    }
+    return null;
+}
+
+/**
+ * Derive the published folder name from a course's repository URL.
+ * The repo name must be a single safe path segment.
+ */
+function coursePublishSlug(string $repositoryUrl): ?string
+{
+    $parsed = parseGitHubRepoUrl($repositoryUrl);
+    if ($parsed === null) {
+        return null;
+    }
+    $repo = $parsed['repo'];
+    if ($repo === '' || $repo === '.' || $repo === '..' || !preg_match('/^[A-Za-z0-9._-]+$/', $repo)) {
+        return null;
+    }
+    return $repo;
+}

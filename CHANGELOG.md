@@ -65,6 +65,22 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: attribution rules stop churning, and published courses get
+  attributed at all.** (#424) The auto-rule sync's "nothing changed" check
+  compared a SQLite `ORDER BY` (binary collation) against a PHP sort (which
+  compares numeric strings numerically), and course ids are 14-digit numeric
+  strings of differing lengths — so the check essentially never matched and the
+  entire ~900-row rule set was deleted and reinserted every five minutes.
+  Re-attribution now compares the full set of courses claiming each prefix
+  rather than only which prefixes exist, so a folder that two courses claimed
+  and one abandons no longer leaves its hits credited to the course that walked
+  away. And the `auto:published` rule now uses the GitHub repo name the
+  publisher actually deploys to instead of the course-name slug — two different
+  namespaces, so the rule had matched nothing and a published course site
+  recorded no traffic. `parseGitHubRepoUrl()` and `coursePublishSlug()` moved to
+  `includes/helpers.php`: they are pure string parsing, and living behind
+  `github_client.php` forced every caller through a database connection just to
+  read a repo name off a URL.
 - **Analytics: ingest cursors are per-directory, and the no-JS beacon works.**
   (#424) `log_files` was keyed on `(source, filename)` with no directory, so
   repointing a source's `log_dir` at a share using the same daily filenames

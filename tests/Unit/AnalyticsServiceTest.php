@@ -90,7 +90,7 @@ class AnalyticsServiceTest extends TestCase
         $db->exec("CREATE TABLE courses (
             course_id TEXT PRIMARY KEY, course_name TEXT, status TEXT,
             path_live TEXT, legacy_content_folder TEXT, legacy_content_source TEXT,
-            course_name_slug TEXT, repo_publish_target TEXT, repo_published_at TEXT
+            course_name_slug TEXT, repository_url TEXT, repo_publish_target TEXT, repo_published_at TEXT
         )");
         $db->exec("CREATE TABLE link_types (id INTEGER PRIMARY KEY, name TEXT)");
         $db->exec("CREATE TABLE courses_links (id INTEGER PRIMARY KEY, course_id TEXT, url TEXT, link_type_id INTEGER)");
@@ -408,14 +408,17 @@ class AnalyticsServiceTest extends TestCase
     {
         $m = $this->mainDb();
         $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path'), (2, 'ELM Direct Link'), (3, 'Kepler (NIK) Path')");
-        $m->exec("INSERT INTO courses (course_id, course_name, status, path_live, legacy_content_folder, legacy_content_source, course_name_slug, repo_publish_target, repo_published_at) VALUES
-            ('C1', 'Cert', 'Active', 'https://gww.bcpublicservice.gov.bc.ca/learning/hiring/courses/cert/index.html', NULL, NULL, NULL, NULL, NULL),
-            ('C2', 'PCMP', 'Active', '\\\\kepler.dmz\\Learning\\pcmp\\courses\\pcmp100', NULL, NULL, NULL, NULL, NULL),
-            ('C3', 'Legacy', 'Active', 'TESTING', 'im/courses/im117', 'learning', NULL, NULL, NULL),
-            ('C4', 'Published', 'Active', NULL, NULL, NULL, 'my-course', 'private', '2026-08-01 00:00:00'),
-            ('C5', 'PubPublic', 'Active', NULL, NULL, NULL, 'open-course', 'public', '2026-08-01 00:00:00'),
-            ('C6', 'Unpublished', 'Active', NULL, NULL, NULL, 'draft', 'private', NULL),
-            ('C7', 'ElmOnly', 'Active', 'https://learning.gov.bc.ca/psc/x', NULL, NULL, NULL, NULL, NULL)");
+        // repository_url drives the published prefix: the publisher deploys to
+        // /courses/<github-repo-name>/, which is a different namespace from
+        // course_name_slug. C4/C5 deliberately differ in the two.
+        $m->exec("INSERT INTO courses (course_id, course_name, status, path_live, legacy_content_folder, legacy_content_source, course_name_slug, repository_url, repo_publish_target, repo_published_at) VALUES
+            ('C1', 'Cert', 'Active', 'https://gww.bcpublicservice.gov.bc.ca/learning/hiring/courses/cert/index.html', NULL, NULL, NULL, NULL, NULL, NULL),
+            ('C2', 'PCMP', 'Active', '\\\\kepler.dmz\\Learning\\pcmp\\courses\\pcmp100', NULL, NULL, NULL, NULL, NULL, NULL),
+            ('C3', 'Legacy', 'Active', 'TESTING', 'im/courses/im117', 'learning', NULL, NULL, NULL, NULL),
+            ('C4', 'Published', 'Active', NULL, NULL, NULL, 'my-course', 'https://github.com/PSA-Corporate-Learning-Branch/my-course-repo', 'private', '2026-08-01 00:00:00'),
+            ('C5', 'PubPublic', 'Active', NULL, NULL, NULL, 'open-course', 'https://github.com/PSA-Corporate-Learning-Branch/open-course-repo', 'public', '2026-08-01 00:00:00'),
+            ('C6', 'Unpublished', 'Active', NULL, NULL, NULL, 'draft', 'https://github.com/PSA-Corporate-Learning-Branch/draft-repo', 'private', NULL),
+            ('C7', 'ElmOnly', 'Active', 'https://learning.gov.bc.ca/psc/x', NULL, NULL, NULL, NULL, NULL, NULL)");
         $m->exec("INSERT INTO courses_links (course_id, url, link_type_id) VALUES
             ('C1', 'https://learn.bcpublicservice.gov.bc.ca/hiring/courses/cert/', 1),
             ('C1', 'https://learning.gov.bc.ca/psc/CHIPSPLM/x', 2),
@@ -437,8 +440,8 @@ class AnalyticsServiceTest extends TestCase
             "C1|$l|/hiring/courses/cert/|auto:links",
             "C2|$g|/learning/pcmp/courses/pcmp100/|auto:path_live",
             "C3|$g|/learning/im/courses/im117/|auto:legacy_folder",
-            "C4|$g|/courses/my-course/|auto:published",
-            "C5|$l|/courses/open-course/|auto:published",
+            "C4|$g|/courses/my-course-repo/|auto:published",
+            "C5|$l|/courses/open-course-repo/|auto:published",
             "C7|$g|/learning/elm/courses/elmonly/|auto:links",
             "C7|$g|/learning/elm/courses/elmonly/mobile/|auto:links",
         ];
@@ -467,6 +470,79 @@ class AnalyticsServiceTest extends TestCase
             ['course_id' => 'C1', 'path_prefix' => 'C1', 'origin' => 'auto:site_key'],
             ['course_id' => 'C9', 'path_prefix' => '/learning/manual/', 'origin' => 'manual'],
         ], $rows);
+    }
+
+    public function testPublishedCourseRuleUsesTheRepoSlugThePublisherActuallyDeploysTo(): void
+    {
+        // auto:published built /courses/<course_name_slug>/, but the publish
+        // pipeline deploys to /courses/<github-repo-name>/ (coursePublishSlug()
+        // off repository_url, and course.php builds the live link the same
+        // way). Two different namespaces — so the rule matched nothing and a
+        // published course site recorded no attributed traffic at all.
+        $m = $this->mainDb();
+        $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path')");
+        $m->exec("INSERT INTO courses (course_id, course_name, status, course_name_slug, repository_url, repo_publish_target, repo_published_at)
+            VALUES ('C1', 'Respectful Workplace', 'Active', 'respectful-workplace', 'https://github.com/PSA-Corporate-Learning-Branch/briw-101', 'public', '2026-08-01 10:00:00')");
+
+        $rules = analyticsDeriveCoursePathRules($m, $this->aliases(), ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca']);
+        $published = array_values(array_filter($rules, fn($r) => $r['origin'] === 'auto:published'));
+
+        $this->assertCount(1, $published);
+        $this->assertSame('/courses/briw-101/', $published[0]['path_prefix'], 'the prefix must be the repo slug the publisher deploys to, not the course-name slug');
+        $this->assertSame('learn.bcpublicservice.gov.bc.ca', $published[0]['host']);
+    }
+
+    public function testSyncAutoCoursePathsIsANoOpWhenNothingChanged(): void
+    {
+        // The "nothing changed" fast path compared a SQLite ORDER BY (BINARY
+        // collation) against a PHP usort (which compares numeric strings
+        // NUMERICALLY). Real course ids are 14-digit numeric strings of
+        // differing lengths, so the two orders almost never agreed and every
+        // ingest tick — every 5 minutes — deleted and reinserted the whole auto
+        // rule set, churning created_at and the AUTOINCREMENT counter. The
+        // fixture that "proved" the no-op used a single non-numeric id.
+        $a = $this->memDb();
+        $m = $this->mainDb();
+        $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path')");
+        foreach (['20230321115946', '9', '20260409121548', '100'] as $i => $id) {
+            $m->exec("INSERT INTO courses (course_id, course_name, status, path_live) VALUES ('$id', 'Course $i', 'Active', 'https://gww.bcpublicservice.gov.bc.ca/learning/c$i/')");
+        }
+        $hosts = ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca'];
+
+        $first = analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), $hosts);
+        $this->assertTrue($first['changed'], 'precondition: the first sync writes the rules');
+        $ids = $a->query("SELECT MAX(id) FROM course_paths")->fetchColumn();
+
+        $second = analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), $hosts);
+        $this->assertFalse($second['changed'], 'an unchanged catalog must not rewrite the rule set');
+        $this->assertSame($ids, $a->query("SELECT MAX(id) FROM course_paths")->fetchColumn(), 'no rows were reinserted');
+    }
+
+    public function testSyncReattributesWhenOneOfTwoClaimantsStopsClaimingAPrefix(): void
+    {
+        // $touched was keyed on host|prefix, so a key that survived with a
+        // SHRINKING claimant set appeared in neither diff — and the catch-up
+        // loop only fired when a course appeared that was not there before.
+        // Result: hits stayed attributed to a course that no longer claims the
+        // folder, permanently.
+        $a = $this->memDb();
+        $m = $this->mainDb();
+        $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path')");
+        $m->exec("INSERT INTO courses (course_id, course_name, status, path_live) VALUES ('AAA', 'Keeper', 'Active', 'https://gww.bcpublicservice.gov.bc.ca/learning/shared/')");
+        $m->exec("INSERT INTO courses (course_id, course_name, status, path_live) VALUES ('BBB', 'Leaver', 'Active', 'https://gww.bcpublicservice.gov.bc.ca/learning/shared/')");
+        $hosts = ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca'];
+        $a->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status) VALUES ('intranet','log','2026-08-01 10:00:00','2026-08-01','gww.bcpublicservice.gov.bc.ca',?,'page',200)")
+            ->execute(['/learning/shared/a.html']);
+
+        analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), $hosts);
+        $owner = $a->query("SELECT course_id FROM hits")->fetchColumn();
+        $this->assertContains($owner, ['AAA', 'BBB'], 'precondition: attributed to one of the claimants');
+
+        // The loser of the tie stops claiming the folder.
+        $m->exec("UPDATE courses SET path_live = 'https://gww.bcpublicservice.gov.bc.ca/learning/elsewhere/' WHERE course_id = '" . $owner . "'");
+        analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), $hosts);
+
+        $this->assertNotSame($owner, $a->query("SELECT course_id FROM hits")->fetchColumn(), 'the hit must move off the course that stopped claiming the prefix');
     }
 
     public function testSyncAutoCoursePathsReattributesExistingHitsUnderChangedPrefixes(): void

@@ -24,6 +24,9 @@
  *   - analyticsCourse* / analyticsOverview* / analyticsTopPages …  — read side
  */
 
+// config.php auto-loads helpers.php, which is where coursePublishSlug() lives —
+// the single source of truth for where a published course site lands, so the
+// auto:published rule cannot drift from the publisher again.
 require_once __DIR__ . '/config.php';
 
 // How long after a month ends we still treat it as possibly filling, before
@@ -1309,7 +1312,8 @@ function analyticsDeriveCoursePathRules(PDO $mainDb, array $aliases, array $publ
         }
     }
 
-    $courses = $mainDb->query("SELECT course_id, path_live, legacy_content_folder, legacy_content_source, course_name_slug, repo_publish_target, repo_published_at FROM courses")->fetchAll(PDO::FETCH_ASSOC);
+    $sel = $mainDb->query("SELECT course_id, path_live, legacy_content_folder, legacy_content_source, course_name_slug, repository_url, repo_publish_target, repo_published_at FROM courses");
+    $courses = $sel->fetchAll(PDO::FETCH_ASSOC);
     foreach ($courses as $c) {
         $cid = (string)$c['course_id'];
 
@@ -1333,8 +1337,13 @@ function analyticsDeriveCoursePathRules(PDO $mainDb, array $aliases, array $publ
             }
         }
 
+        // The publisher deploys to <COURSES_PUBLISH_DIR>{private,public}/<repo>/
+        // where <repo> is the GitHub repository name — NOT course_name_slug,
+        // which is a different namespace entirely. Using the wrong one produced
+        // a rule matching nothing, so a published course site recorded no
+        // attributed traffic. course.php builds its live link the same way.
         $target = (string)($c['repo_publish_target'] ?? '');
-        $slug = trim((string)($c['course_name_slug'] ?? ''));
+        $slug = coursePublishSlug((string)($c['repository_url'] ?? '')) ?? '';
         if ($target !== '' && $slug !== '' && !empty($c['repo_published_at']) && isset($publishHosts[$target])) {
             $prefix = analyticsNormalizePrefix('/courses/' . $slug . '/');
             if ($prefix !== null) {
@@ -1389,10 +1398,26 @@ function analyticsSyncAutoCoursePaths(PDO $aDb, PDO $mainDb, ?array $aliases = n
     $publishHosts ??= analyticsPublishHosts();
     $rules = analyticsDeriveCoursePathRules($mainDb, $aliases, $publishHosts);
 
-    $current = $aDb->query("SELECT course_id, host, path_prefix, origin FROM course_paths WHERE origin LIKE 'auto:%' ORDER BY course_id, host, path_prefix, origin")->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $aDb->query("SELECT course_id, host, path_prefix, origin FROM course_paths WHERE origin LIKE 'auto:%'");
+    $current = $rows->fetchAll(PDO::FETCH_ASSOC);
     $want = $rules;
-    usort($want, fn($a, $b) => [$a['course_id'], $a['host'], $a['path_prefix'], $a['origin']] <=> [$b['course_id'], $b['host'], $b['path_prefix'], $b['origin']]);
-    if ($current === $want) {
+
+    // Compare as sorted strings under one comparator. Sorting each side its own
+    // way does not work: SQLite's ORDER BY uses BINARY collation while PHP's
+    // <=> compares numeric strings NUMERICALLY, and course ids are 14-digit
+    // numeric strings of differing lengths. The two orders essentially never
+    // agreed, so this fast path never fired and every ingest tick deleted and
+    // reinserted the entire auto rule set — ~900 rows every 5 minutes, with
+    // created_at permanently "just now" and the AUTOINCREMENT climbing.
+    $canon = static function (array $set): array {
+        $out = array_map(
+            static fn(array $r): string => $r['course_id'] . "\x1f" . $r['host'] . "\x1f" . $r['path_prefix'] . "\x1f" . $r['origin'],
+            $set
+        );
+        sort($out, SORT_STRING);
+        return $out;
+    };
+    if ($canon($current) === $canon($want)) {
         return ['auto_rules' => count($rules), 'changed' => false];
     }
 
@@ -1412,18 +1437,29 @@ function analyticsSyncAutoCoursePaths(PDO $aDb, PDO $mainDb, ?array $aliases = n
     // Re-attribute stored hits under every prefix that appeared or disappeared,
     // so tying a course to a folder claims its existing traffic too — bounded by
     // the changed prefixes, never the whole table.
+    // Compare the full CLAIMANT SET per host|prefix, not merely which keys
+    // exist. A key that survives with a shrinking set — two courses claimed a
+    // folder, one stopped — appears in no key diff and gains no new course, so
+    // the old checks both missed it and the hits stayed attributed to a course
+    // that no longer claims the folder, permanently. Set equality subsumes
+    // appearances, disappearances and swaps in one test.
     $key = fn(array $r): string => $r['host'] . '|' . $r['path_prefix'];
-    $before = array_fill_keys(array_map($key, $current), true);
-    $after = array_fill_keys(array_map($key, $want), true);
-    $touched = array_keys(array_diff_key($before, $after) + array_diff_key($after, $before));
-    // A prefix whose course changed (same host+prefix, different course) is in neither diff; catch it too.
-    $courseBefore = [];
-    foreach ($current as $r) {
-        $courseBefore[$key($r)][] = $r['course_id'];
-    }
-    foreach ($want as $r) {
-        $k = $key($r);
-        if (isset($courseBefore[$k]) && !in_array($r['course_id'], $courseBefore[$k], true)) {
+    $claimants = static function (array $set) use ($key): array {
+        $out = [];
+        foreach ($set as $r) {
+            $out[$key($r)][$r['course_id']] = true;
+        }
+        foreach ($out as &$ids) {
+            $ids = array_keys($ids);
+            sort($ids, SORT_STRING);
+        }
+        return $out;
+    };
+    $before = $claimants($current);
+    $after = $claimants($want);
+    $touched = [];
+    foreach (array_keys($before + $after) as $k) {
+        if (($before[$k] ?? []) !== ($after[$k] ?? [])) {
             $touched[] = $k;
         }
     }
