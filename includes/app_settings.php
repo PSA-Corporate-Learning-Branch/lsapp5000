@@ -117,6 +117,28 @@ function getAppSetting(string $key): ?string
 }
 
 /**
+ * Does a setting row exist?
+ *
+ * getAppSetting() returns null both for "no such key" and for "stored but
+ * could not be decrypted", which are very different situations for a secret:
+ * the first invites minting a new one, the second means the key is wrong and
+ * minting would destroy whatever the old value protected.
+ */
+function appSettingExists(string $key): bool
+{
+    global $db;
+
+    try {
+        $stmt = $db->prepare("SELECT 1 FROM app_settings WHERE key = :key");
+        $stmt->execute([':key' => $key]);
+        return $stmt->fetchColumn() !== false;
+    } catch (PDOException $e) {
+        app_log('error', 'Failed to check app setting', ['key' => $key, 'error' => $e->getMessage()]);
+        return false;
+    }
+}
+
+/**
  * Set an application setting value
  *
  * Keys ending in '_encrypted' are automatically encrypted before storage.

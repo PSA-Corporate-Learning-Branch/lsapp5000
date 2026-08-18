@@ -459,7 +459,10 @@ class AnalyticsServiceTest extends TestCase
         $m = $this->mainDb();
         $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path')");
         $m->exec("INSERT INTO courses (course_id, course_name, status, path_live) VALUES ('C1', 'Cert', 'Active', 'https://gww.bcpublicservice.gov.bc.ca/learning/hiring/courses/cert/')");
-        $a->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES ('C9', 'gww.bcpublicservice.gov.bc.ca', '/learning/manual/', 'manual')");
+        // The manual rule points at a course that EXISTS: one pointing at a
+        // deleted course is now retired, which
+        // testManualRulesForADeletedCourseAreRetiredAndTheirHitsFreed covers.
+        $a->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES ('C1', 'gww.bcpublicservice.gov.bc.ca', '/learning/manual/', 'manual')");
         $a->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES ('C8', 'gww.bcpublicservice.gov.bc.ca', '/learning/stale/', 'auto:links')");
 
         $res = analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca']);
@@ -468,7 +471,7 @@ class AnalyticsServiceTest extends TestCase
         $this->assertSame([
             ['course_id' => 'C1', 'path_prefix' => '/learning/hiring/courses/cert/', 'origin' => 'auto:path_live'],
             ['course_id' => 'C1', 'path_prefix' => 'C1', 'origin' => 'auto:site_key'],
-            ['course_id' => 'C9', 'path_prefix' => '/learning/manual/', 'origin' => 'manual'],
+            ['course_id' => 'C1', 'path_prefix' => '/learning/manual/', 'origin' => 'manual'],
         ], $rows);
     }
 
@@ -490,6 +493,40 @@ class AnalyticsServiceTest extends TestCase
         $this->assertCount(1, $published);
         $this->assertSame('/courses/briw-101/', $published[0]['path_prefix'], 'the prefix must be the repo slug the publisher deploys to, not the course-name slug');
         $this->assertSame('learn.bcpublicservice.gov.bc.ca', $published[0]['host']);
+    }
+
+    public function testManualRulesForADeletedCourseAreRetiredAndTheirHitsFreed(): void
+    {
+        // A manual rule is validated against the catalog on insert only, and
+        // there is no foreign key across database files. Delete the course and
+        // the rule lives on: its traffic stays attributed to an id that no
+        // longer exists, so it is invisible both on the course page (there
+        // isn't one) and on the unattributed worklist.
+        $a = $this->memDb();
+        $m = $this->mainDb();
+        $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path')");
+        $m->exec("INSERT INTO courses (course_id, course_name, status) VALUES ('ALIVE', 'Still here', 'Active')");
+        $a->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES ('GONE', 'gww.bcpublicservice.gov.bc.ca', '/learning/ghost/', 'manual')");
+        $a->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status, course_id) VALUES ('intranet','log','2026-08-01 10:00:00','2026-08-01','gww.bcpublicservice.gov.bc.ca',?,'page',200,'GONE')")
+            ->execute(['/learning/ghost/a.html']);
+
+        analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca']);
+
+        $this->assertSame(0, (int)$a->query("SELECT COUNT(*) FROM course_paths WHERE course_id = 'GONE'")->fetchColumn(), 'a rule pointing at a course that no longer exists cannot ever be right');
+        $this->assertNull($a->query("SELECT course_id FROM hits")->fetchColumn(), 'and its traffic becomes unattributed, so it shows up on the worklist');
+    }
+
+    public function testManualRulesForLiveCoursesSurviveTheSync(): void
+    {
+        $a = $this->memDb();
+        $m = $this->mainDb();
+        $m->exec("INSERT INTO link_types (id, name) VALUES (1, 'Production Path')");
+        $m->exec("INSERT INTO courses (course_id, course_name, status) VALUES ('ALIVE', 'Still here', 'Active')");
+        $a->exec("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES ('ALIVE', 'gww.bcpublicservice.gov.bc.ca', '/learning/keep/', 'manual')");
+
+        analyticsSyncAutoCoursePaths($a, $m, $this->aliases(), ['private' => 'gww.bcpublicservice.gov.bc.ca', 'public' => 'learn.bcpublicservice.gov.bc.ca']);
+
+        $this->assertSame(1, (int)$a->query("SELECT COUNT(*) FROM course_paths WHERE origin = 'manual'")->fetchColumn());
     }
 
     public function testSyncAutoCoursePathsIsANoOpWhenNothingChanged(): void

@@ -476,6 +476,55 @@ class AnalyticsFrozenMonthTest extends TestCase
         $this->assertSame('Ministry of Health', $v['ministry']);
     }
 
+    // ----- the ingest-behind skip ------------------------------------------
+
+    public function testADecommissionedSourceDoesNotBlockMaintenanceForever(): void
+    {
+        // The behind check was not restricted to configured sources, so a
+        // source removed from ANALYTICS_LOG_SOURCES kept its last
+        // budget_exhausted row and blocked rollups — and therefore
+        // de-identification — site-wide, indefinitely, while the retention
+        // prune carried on regardless.
+        $db = $this->memDb();
+        $this->seedHit($db, '2026-06-10', 'v1');
+        $this->seedHit($db, '2026-08-14', 'v1');
+        $this->seedIngestRun($db, 'intranet');
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:45','retired-source',0,0,0,1,NULL)");
+
+        $res = analyticsMaintenanceRun($db, $this->opts(['sources' => ['intranet']]), '2026-08-15');
+        $this->assertFalse($res['skipped'], 'a source that is no longer configured cannot hold maintenance hostage');
+    }
+
+    public function testAConfiguredSourceThatIsBehindStillBlocksAndIsReported(): void
+    {
+        $db = $this->memDb();
+        $this->seedHit($db, '2026-06-10', 'v1');
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:45','intranet',0,0,0,1,NULL)");
+
+        $res = analyticsMaintenanceRun($db, $this->opts(['sources' => ['intranet']]), '2026-08-15');
+        $this->assertTrue($res['skipped']);
+        $this->assertStringContainsString('intranet', (string)$res['skip_reason']);
+        $this->assertSame(0, (int)$db->query("SELECT COUNT(*) FROM hits WHERE visitor_key IS NULL")->fetchColumn(), 'nothing de-identified while rollups are unsafe');
+    }
+
+    public function testAProlongedSkipIsSurfacedRatherThanSilent(): void
+    {
+        // Skipping is correct, but skipping unboundedly and quietly is not:
+        // keys are retained past the horizon for as long as it lasts.
+        $db = $this->memDb();
+        $this->seedHit($db, '2026-06-10', 'v1');
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-01 03:00:00','2026-08-01 03:00:45','intranet',0,0,0,1,NULL)");
+
+        for ($d = 1; $d <= 4; $d++) {
+            $res = analyticsMaintenanceRun($db, $this->opts(['sources' => ['intranet']]), '2026-08-0' . $d);
+        }
+
+        $this->assertTrue($res['skipped']);
+        $this->assertArrayHasKey('skipped_days', $res, 'the run reports how long this has been going on');
+        $this->assertGreaterThanOrEqual(3, (int)$res['skipped_days']);
+        $this->assertTrue((bool)($res['skip_escalated'] ?? false), 'a prolonged skip is escalated, not left to be noticed');
+    }
+
     // ----- migration of an existing database --------------------------------
 
     public function testBackfillDoesNotMistakeUnauthenticatedTrafficForDeidentification(): void

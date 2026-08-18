@@ -281,10 +281,23 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
     // Rollups must be computed from complete data: if any source's latest ingest
     // run stopped on budget, older months may still be filling — wait.
     if ($opts['require_ingest_caught_up'] ?? true) {
-        $behind = analyticsSourcesBehind($aDb);
+        $behind = analyticsSourcesBehind($aDb, $opts['sources'] ?? null);
         if ($behind !== []) {
             $result['skipped'] = true;
             $result['skip_reason'] = 'ingest still catching up on: ' . implode(', ', $behind);
+            // Skipping is correct — rollups computed from incomplete data would
+            // be frozen wrong — but skipping quietly is not: visitor keys are
+            // retained past the horizon for as long as it lasts. Count the run
+            // of consecutive skips so a stuck ingest is visible rather than
+            // waiting to be noticed.
+            $result['skipped_days'] = analyticsConsecutiveSkippedRuns($aDb) + 1;
+            $result['skip_escalated'] = $result['skipped_days'] >= (int)($opts['skip_escalate_after'] ?? 3);
+            if ($result['skip_escalated']) {
+                app_log('error', 'Analytics maintenance has been skipped repeatedly; visitor keys are being retained past the de-identification horizon', [
+                    'consecutive_skips' => $result['skipped_days'],
+                    'sources_behind' => $behind,
+                ]);
+            }
         }
     }
 
@@ -327,6 +340,23 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
     // Real runs stamp UTC now; a caller-supplied "today" (tests, --today) stamps that date.
     analyticsRecordJobRun($aDb, 'maintenance', $result, $todayGiven ? $today . ' ' . gmdate('H:i:s') : null);
     return $result;
+}
+
+/**
+ * How many maintenance runs in a row have skipped, most recent first.
+ */
+function analyticsConsecutiveSkippedRuns(PDO $aDb): int
+{
+    $st = $aDb->query("SELECT summary_json FROM job_runs WHERE job = 'maintenance' ORDER BY id DESC LIMIT 60");
+    $n = 0;
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) {
+        $s = json_decode((string)$json, true);
+        if (!is_array($s) || empty($s['skipped'])) {
+            break;
+        }
+        $n++;
+    }
+    return $n;
 }
 
 /**

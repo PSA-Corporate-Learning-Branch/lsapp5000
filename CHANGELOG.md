@@ -65,6 +65,21 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: the visitor-key pepper is no longer silently replaceable, and
+  maintenance cannot stall unnoticed.** (#424) `getAppSetting()` returns null
+  both for "no such setting" and for "stored but could not be decrypted", so a
+  missing or mismatched `LSAPP_ENCRYPTION_KEY` looked exactly like a first run
+  and the pepper was quietly regenerated — orphaning every visitor key ever
+  recorded, with no rotation stamp and no log line. It now refuses, and leaves
+  the stored value alone since it is still good with the right key. The
+  "ingest is behind" skip no longer counts sources that are no longer
+  configured (a decommissioned source's last stalled run blocked
+  de-identification site-wide and indefinitely while the retention prune
+  carried on), and a run of consecutive skips is now counted, reported and
+  logged as an error rather than left to be noticed. Manual attribution rules
+  pointing at a deleted course are retired so their traffic falls back to the
+  unattributed worklist instead of being credited to an id that no longer
+  exists. New `appSettingExists()` in `includes/app_settings.php`.
 - **Analytics: attribution rules stop churning, and published courses get
   attributed at all.** (#424) The auto-rule sync's "nothing changed" check
   compared a SQLite `ORDER BY` (binary collation) against a PHP sort (which

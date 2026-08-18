@@ -343,14 +343,23 @@ function analyticsMarkMonthsStale(PDO $db, array $months, string $reason): void
  * errored (an unreadable log share, say) stores budget_exhausted = 0, so
  * testing only the budget flag reads a broken source as caught up.
  *
+ * @param list<string>|null $configured source keys we still ingest; defaults to
+ *        the configured set. A decommissioned source cannot be "behind".
  * @return list<string>
  */
-function analyticsSourcesBehind(PDO $db): array
+function analyticsSourcesBehind(PDO $db, ?array $configured = null): array
 {
     $sql = "SELECT source FROM ingest_runs r
             WHERE id = (SELECT MAX(id) FROM ingest_runs WHERE source = r.source)
               AND (budget_exhausted = 1 OR error IS NOT NULL OR finished_at IS NULL)";
-    return array_map('strval', $db->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+    $st = $db->query($sql);
+    $behind = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    // Only a source we still ingest can be "behind". A decommissioned one keeps
+    // its last exhausted/errored run forever, and without this filter that stale
+    // row blocks rollups — and therefore de-identification — site-wide and
+    // indefinitely, while the retention prune carries on regardless.
+    $configured ??= array_keys(analyticsLogSources());
+    return array_values(array_intersect($behind, array_map('strval', $configured)));
 }
 
 /**
@@ -404,7 +413,18 @@ function analyticsEnsureColumn(PDO $db, string $table, string $column, string $d
     $cols = array_column($db->query($pragma)->fetchAll(PDO::FETCH_ASSOC), 'name');
     if (!in_array($column, $cols, true)) {
         $ddl = sprintf('ALTER TABLE "%s" ADD COLUMN "%s" %s', $table, $column, $definition);
-        $db->exec($ddl);
+        try {
+            $db->exec($ddl);
+        } catch (PDOException $e) {
+            // PRAGMA-then-ALTER is check-then-act and SQLite offers no atomic
+            // form. analyticsEnsureSchema() runs on every connection, web and
+            // CLI, so two workers upgrading the same database concurrently can
+            // both see the column missing — and the loser threw. Losing the
+            // race means the column now exists, which is the desired end state.
+            if (!str_contains(strtolower($e->getMessage()), 'duplicate column')) {
+                throw $e;
+            }
+        }
     }
 }
 
@@ -1417,7 +1437,23 @@ function analyticsSyncAutoCoursePaths(PDO $aDb, PDO $mainDb, ?array $aliases = n
         sort($out, SORT_STRING);
         return $out;
     };
-    if ($canon($current) === $canon($want)) {
+    // A manual rule is validated against the catalog on insert only, and there
+    // is no foreign key across database files. If the course is later deleted
+    // the rule survives, and its traffic stays credited to an id that no longer
+    // exists — invisible on the course page (there isn't one) and absent from
+    // the unattributed worklist, so nobody can act on it. Retire those rules
+    // and let their hits fall back to whatever now applies.
+    $live = array_fill_keys(array_map('strval', $mainDb->query("SELECT course_id FROM courses")->fetchAll(PDO::FETCH_COLUMN)), true);
+    $orphans = $aDb->query("SELECT id, course_id, host, path_prefix FROM course_paths WHERE origin = 'manual'")->fetchAll(PDO::FETCH_ASSOC);
+    $retired = [];
+    foreach ($orphans as $o) {
+        if (!isset($live[(string)$o['course_id']])) {
+            $aDb->prepare("DELETE FROM course_paths WHERE id = ?")->execute([(int)$o['id']]);
+            $retired[] = $o['host'] . '|' . $o['path_prefix'];
+        }
+    }
+
+    if ($retired === [] && $canon($current) === $canon($want)) {
         return ['auto_rules' => count($rules), 'changed' => false];
     }
 
@@ -1457,7 +1493,7 @@ function analyticsSyncAutoCoursePaths(PDO $aDb, PDO $mainDb, ?array $aliases = n
     };
     $before = $claimants($current);
     $after = $claimants($want);
-    $touched = [];
+    $touched = $retired;
     foreach (array_keys($before + $after) as $k) {
         if (($before[$k] ?? []) !== ($after[$k] ?? [])) {
             $touched[] = $k;
@@ -2073,6 +2109,19 @@ function analyticsPepper(): string
     $p = getAppSetting('analytics_pepper_encrypted');
     if (is_string($p) && $p !== '') {
         return $p;
+    }
+    // A stored pepper that will not decrypt is NOT a first run. getAppSetting()
+    // reports both as null, so minting here would silently replace the secret
+    // every existing visitor_key was derived from — orphaning the lot, with no
+    // rotation stamp and no log line, until the numbers quietly changed. The
+    // stored value is left untouched: with the right LSAPP_ENCRYPTION_KEY it is
+    // still good.
+    if (appSettingExists('analytics_pepper_encrypted')) {
+        throw new RuntimeException(
+            'The analytics visitor-key pepper is stored but could not be decrypted. '
+            . 'LSAPP_ENCRYPTION_KEY is missing or does not match the one it was written with. '
+            . 'Refusing to mint a replacement: that would orphan every visitor key recorded so far.'
+        );
     }
     if (!isEncryptionConfigured()) {
         throw new RuntimeException('Analytics needs LSAPP_ENCRYPTION_KEY to store the visitor-key pepper.');
