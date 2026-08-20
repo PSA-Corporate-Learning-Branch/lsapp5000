@@ -52,6 +52,17 @@ history and closed PRs.
   world-writable file.
 
 ### Fixed
+- **Images in Word imports pointed at the conversion server's own hard drive.**
+  (#434) Pandoc rewrites every image reference using the `--extract-media` path
+  exactly as it was handed to it, and the documentation importer handed it an
+  absolute one — so a page imported from Word committed links like
+  `E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\<id>\media\...`,
+  which resolve on the conversion host and nowhere else. The pictures themselves
+  uploaded correctly the whole time; only the links were wrong. The importer now
+  strips the work directory out of pandoc's output before anything downstream
+  touches it, so the preview and the committed page both use repo-relative
+  `media/` links. **Pages already imported keep their broken links** — re-upload
+  the Word document over the page (Update from Word) to repair them.
 - **Weekly stats update was missing external partner offerings.** (#375) The
   enrolment sync matched each ELM offering to an LSApp class and updated its
   numbers, discarding everything that didn't match — so partner offerings with

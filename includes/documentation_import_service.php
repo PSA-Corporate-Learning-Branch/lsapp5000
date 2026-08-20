@@ -695,7 +695,8 @@ function convertDocumentationDocx(
     if ($rawMarkdown === false) {
         return ['ok' => false, 'error' => 'conversion_failed', 'message' => 'Could not read converted Markdown.'];
     }
-    $markdown = normalizeDocumentationImportMarkdown($rawMarkdown);
+    $markdown = documentationImportStripWorkPaths($rawMarkdown, $workDirectory);
+    $markdown = normalizeDocumentationImportMarkdown($markdown);
     if (file_put_contents($outputPath, $markdown) === false) {
         return ['ok' => false, 'error' => 'storage_failed', 'message' => 'Could not save converted Markdown.'];
     }
@@ -706,6 +707,41 @@ function convertDocumentationDocx(
     }
 
     return ['ok' => true, 'markdown' => $markdown, 'media' => $media['media']];
+}
+
+/**
+ * Strip the conversion work directory out of pandoc's output.
+ *
+ * `--extract-media=DIR` makes pandoc rewrite every image reference as
+ * `DIR/media/<file>`, reusing DIR *exactly as it was given* — and we give it
+ * an absolute path. Everything downstream (media collection, the preview
+ * rewrite, the commit rewrite) keys off paths relative to the work directory,
+ * so the leftover prefix survived into GitHub as
+ * `E:\WebSites\...\docs-conversion\<id>\media\<file>`: a link that resolves on
+ * the conversion host and nowhere else (#434).
+ *
+ * The work directory is `<uploads>/docs-conversion/<32 hex chars>`, unique per
+ * import, so removing it cannot collide with document text. Both separator
+ * spellings are handled because pandoc joins its own segments with `/` even
+ * when DIR arrived with Windows separators.
+ */
+function documentationImportStripWorkPaths(string $markdown, string $workDirectory): string
+{
+    $base = rtrim($workDirectory, '/\\');
+    if ($base === '') {
+        return $markdown;
+    }
+
+    $prefixes = [];
+    foreach ([str_replace('\\', '/', $base), str_replace('/', '\\', $base)] as $spelling) {
+        foreach (['/', '\\'] as $separator) {
+            $prefix = $spelling . $separator;
+            $prefixes[$prefix] = true;
+            $prefixes[str_replace(' ', '%20', $prefix)] = true;
+        }
+    }
+
+    return str_replace(array_keys($prefixes), '', $markdown);
 }
 
 function normalizeDocumentationImportMarkdown(string $markdown): string
