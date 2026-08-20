@@ -124,6 +124,7 @@ $query = "
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people assignee ON assignee.id = cc.assign_to_id
+    LEFT JOIN people creator ON creator.id = cc.created_by_id
     $whereClause
     ORDER BY $orderBy
 ";

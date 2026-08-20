@@ -116,8 +116,7 @@ if (!empty($request['category'])) {
     $guidance = $guidanceRow['guidance'] ?? '';
 }
 
-// Load course team
-$courseTeamByRole = [];
+// Load course team, collapsed to one entry per person with their roles collected.
 $courseTeamById = [];
 $hasSteward = false;
 $hasDeveloper = false;
@@ -130,22 +129,20 @@ if (!empty($request['courseid'])) {
         ORDER BY cp.role, cp.date DESC
     ");
     $teamStmt->execute([$request['courseid']]);
-    $courseTeam = $teamStmt->fetchAll();
-    foreach ($courseTeam as $m) {
-        $courseTeamByRole[$m['role']][] = $m;
-    }
 
-    foreach ($courseTeam as $person) {
-        if ($person['role'] == 'Course Steward') {
+    foreach ($teamStmt->fetchAll() as $person) {
+        if ($person['role'] === 'Course Steward') {
             $hasSteward = true;
-        } elseif ($person['role'] == 'Developer') {
+        } elseif ($person['role'] === 'Developer') {
             $hasDeveloper = true;
         }
-        if (!$courseTeamById[$person['person_id']]) {
+
+        $personId = $person['person_id'];
+        if (!isset($courseTeamById[$personId])) {
             $person['role'] = [$person['role']];
-            $courseTeamById[$person['person_id']] = $person;
+            $courseTeamById[$personId] = $person;
         } else {
-            $courseTeamById[$person['person_id']]['role'][] = $person['role'];
+            $courseTeamById[$personId]['role'][] = $person['role'];
         }
     }
 }
@@ -204,9 +201,10 @@ include __DIR__ . '/../includes/header.php';
                         $additionalPopover = '';
                         if (count($contactRoles) <= 2) {
                             foreach ($contactRoles as $i => $role) {
+                                $roleLabel = htmlspecialchars($role);
                                 $additionalProfile .= <<<HTML
                                     <div class="d-flex flex-wrap gap-1">
-                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto mt-$i">$role</span>
+                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto mt-$i">$roleLabel</span>
                                     </div>
                                 HTML;
                             }
@@ -216,8 +214,9 @@ include __DIR__ . '/../includes/header.php';
                             HTML;
                         }
                         foreach ($contactRoles as $role) {
+                            $roleLabel = htmlspecialchars($role);
                             $additionalPopover .= <<<HTML
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis me-1 mb-1">$role</span>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis me-1 mb-1">$roleLabel</span>
                             HTML;
                         }
                         ?>
@@ -352,7 +351,7 @@ include __DIR__ . '/../includes/header.php';
                                             $requestedProfileImage
                                         ); ?>
                                     <?php else : ?>
-                                        <span class="text-body-secondary">\xE2\x80\x94</span>
+                                        <span class="text-body-secondary">&mdash;</span>
                                     <?php endif; ?>
                                 </div>
                             </div>

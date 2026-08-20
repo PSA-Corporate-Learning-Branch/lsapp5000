@@ -9,39 +9,49 @@ require_once __DIR__ . '/auth.php';
  * contact card via createPersonPopover if email or idir provided.
 */
 
-$base = APP_BASE_PATH;
-
 /**
  * Create person popover contact card.
  *
  * The card will include links to email and teams message, and if they exist in the people table, a link to their profile.
  * Teams message will only be shown for @gov emails.
  *
- * @param string $id            value from the activating element's popovertarget attribute
- * @param string $name          person's full name, having been passed through displayName if required fields are available
- * @param string $title         *optional* person's title if available
- * @param string $email         *optional* person's email if available
- * @param string $idir          *optional* the person's idir if they exist in the people table so we can link to their profile
- * @param string $profileImage  *optional* person's profile image from people table
-*  @param string $additional    *optional* additional html to include in the person popover, such as badges
+ * Callers pass raw (unescaped) values: this function does its own escaping.
+ *
+ * @param string  $id           value from the activating element's popovertarget attribute
+ * @param ?string $name         person's full name, having been passed through displayName if required fields are available
+ * @param ?string $title        *optional* person's title if available
+ * @param ?string $email        *optional* person's email if available
+ * @param ?string $idir         *optional* the person's idir if they exist in the people table so we can link to their profile
+ * @param ?string $profileImage *optional* person's profile image from people table
+ * @param string  $additional   *optional* additional html to include in the person popover, such as badges
  *
  * @return string $html         creates the popover html for the contact card and ties to the profile's interestfor & popovertarget attributes
  */
-function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $profileImage = '', $additional = '')
-{
-    global $base;
+function createPersonPopover(
+    string $id,
+    ?string $name,
+    ?string $title = '',
+    ?string $email = '',
+    ?string $idir = '',
+    ?string $profileImage = '',
+    string $additional = ''
+): string {
+    $base = APP_BASE_PATH;
+    $name = (string)$name;
+    $title = (string)$title;
+    $email = (string)$email;
     $popName = htmlspecialchars($name);
     $popTitle = htmlspecialchars($title);
     $popEmail = htmlspecialchars($email);
-    $popMessage = $email && str_ends_with($email, '@gov.bc.ca') ? htmlspecialchars($email) : '';
-    $popIdir = urlencode($idir);
+    $popMessage = $email && str_ends_with(strtolower($email), '@gov.bc.ca') ? rawurlencode($email) : '';
+    $popIdir = urlencode((string)$idir);
     if ($profileImage) {
         $popImage = <<<HTML
             <img src="$base/profile-image.php?id=$popIdir" 
             alt="" class="rounded-circle" width="50" height="50" style="object-fit: cover;">
         HTML;
     } else {
-        $popImage = profilePlaceholder($popName, 50);
+        $popImage = profilePlaceholder($name, 50);
     }
 
     $html = <<<HTML
@@ -94,24 +104,37 @@ function createPersonPopover($id, $name, $title = '', $email = '', $idir = '', $
  *
  * Note: idir should only be provided from the people table as it's used to link to their profile
  *
- * @param string $personName        person's full name, having been passed through displayName if required fields are available
- * @param string $personTitle       *optional* person's title if available
- * @param string $personEmail       *optional* person's email if available
- * @param string $personIdir        *optional* the person's idir if they exist in the people table so we can link to their profile
- * @param string $personProfileImage *optional* person's profile image from people table
- * @param string $additional        *optional* additional html to include in the profile card, such as a button
+ * Callers pass raw (unescaped) values: this function does its own escaping, and
+ * hands the raw values on to createPersonPopover() so nothing is escaped twice.
  *
- * @return string $html             creates the person profile html, with contact popover if fields included
+ * @param ?string $personName         person's full name, having been passed through displayName if required fields are available
+ * @param ?string $personTitle        *optional* person's title if available
+ * @param ?string $personEmail        *optional* person's email if available
+ * @param ?string $personIdir         *optional* the person's idir if they exist in the people table so we can link to their profile
+ * @param ?string $personProfileImage *optional* person's profile image from people table
+ * @param string  $additionalProfile  *optional* additional html to include in the profile card, such as a button
+ * @param string  $additionalPopover  *optional* additional html to include in the popover, such as badges
+ *
+ * @return string $html               creates the person profile html, with contact popover if fields included
  */
-function createPersonProfile($personName, $personTitle = '', $personEmail = '', $personIdir = '', $personProfileImage = '', $additionalProfile = '', $additionalPopover = '')
-{
-    global $base;
+function createPersonProfile(
+    ?string $personName,
+    ?string $personTitle = '',
+    ?string $personEmail = '',
+    ?string $personIdir = '',
+    ?string $personProfileImage = '',
+    string $additionalProfile = '',
+    string $additionalPopover = ''
+): string {
+    $base = APP_BASE_PATH;
     static $profileCounter = 0;
     $id = $profileCounter++;
-    $name = htmlspecialchars($personName);
-    $title = htmlspecialchars($personTitle);
-    $email = filter_var($personEmail, FILTER_VALIDATE_EMAIL) ? trim((string)$personEmail) : '';
-    $idir = urlencode($personIdir);
+    $rawName = (string)$personName;
+    $rawTitle = (string)$personTitle;
+    $name = htmlspecialchars($rawName);
+    $title = htmlspecialchars($rawTitle);
+    $email = filter_var((string)$personEmail, FILTER_VALIDATE_EMAIL) ? trim((string)$personEmail) : '';
+    $idir = urlencode((string)$personIdir);
     $image = $personProfileImage;
 
 
@@ -139,7 +162,7 @@ function createPersonProfile($personName, $personTitle = '', $personEmail = '', 
             alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
         HTML;
     } else {
-        $html .= profilePlaceholder($name, 36);
+        $html .= profilePlaceholder($rawName, 36);
     }
     $html .= '</span>';
 
@@ -164,7 +187,7 @@ function createPersonProfile($personName, $personTitle = '', $personEmail = '', 
     // Closing tag
     if ($email || $idir) {
         $html .= '</button>';
-        $html .= createPersonPopover($id, $name, $title, $email, $personIdir, $personProfileImage, $additionalPopover);
+        $html .= createPersonPopover((string)$id, $rawName, $rawTitle, $email, $personIdir, $personProfileImage, $additionalPopover);
     } else {
         $html .= '</span>';
     }
