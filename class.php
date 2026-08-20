@@ -460,7 +460,7 @@ include 'includes/header.php';
 
                 <!-- Class Details -->
                 <div class="small mb-3" data-pf-anchor="class-details">
-                    <table class="table table-sm table-borderless mb-0">
+                    <table class="table table-sm table-borderless align-middle mb-0">
                         <tbody>
                             <?php if ($class['status']) : ?>
                             <tr>
@@ -473,7 +473,7 @@ include 'includes/header.php';
                                 <td class="text-body-secondary ps-2">Item Code</td>
                                 <td class="text-end pe-2">
                                     <code><?= htmlspecialchars($class['item_code']) ?></code>
-                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($class['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                    <copy-text copy-value="<?= htmlspecialchars($class['item_code']) ?>" aria-label="Copy item code"></copy-text>
                                 </td>
                             </tr>
                             <?php endif; ?>
@@ -722,32 +722,30 @@ include 'includes/header.php';
                                 $postWorkUrl = isSafeExternalUrl(trim((string)($class['post_work'] ?? ''))) ? trim((string)$class['post_work']) : '';
                                 ?>
                                 <?php if ($class['webinar_link'] || $surveyFormUrl || $preWorkUrl || $postWorkUrl) : ?>
-                                <div class="mt-3 d-flex flex-wrap gap-2">
+                                <div class="mt-3 d-flex flex-wrap gap-1 align-items-center">
                                     <?php if ($class['webinar_link']) : ?>
-                                    <a href="<?= htmlspecialchars($class['webinar_link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
-                                        <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
-                                    </a>
-                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($class['webinar_link']) ?>" aria-label="Copy webinar link">
-                                        <i class="bi bi-clipboard me-1" aria-hidden="true" title="Copy Link"></i>
-                                    </button>
+                                        <a href="<?= htmlspecialchars($class['webinar_link']) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                            <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join Webinar
+                                        </a>
+                                        <copy-text copy-value="<?= htmlspecialchars($class['webinar_link']) ?>" aria-label="Copy webinar link"></copy-text>
                                     <?php endif; ?>
                                     <?php if ($surveyFormUrl) : ?>
-                                    <a href="<?= htmlspecialchars($surveyFormUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-success">
-                                        <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Evaluation Form
-                                    </a>
-                                    <button type="button" class="btn btn-outline-secondary copy-btn" data-copy="<?= htmlspecialchars($surveyFormUrl) ?>" aria-label="Copy survey form link">
-                                        <i class="bi bi-clipboard me-1" aria-hidden="true" title="Copy Link"></i>
-                                    </button>
+                                        <a href="<?= htmlspecialchars($surveyFormUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-success">
+                                            <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Evaluation Form
+                                        </a>
+                                        <copy-text copy-value="<?= htmlspecialchars($surveyFormUrl) ?>" aria-label="Copy survey form link"></copy-text>
                                     <?php endif; ?>
                                     <?php if ($preWorkUrl) : ?>
-                                    <a href="<?= htmlspecialchars($preWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
-                                        <i class="bi bi-journal-arrow-up me-1" aria-hidden="true"></i>Pre-work
-                                    </a>
+                                        <a href="<?= htmlspecialchars($preWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                            <i class="bi bi-journal-arrow-up me-1" aria-hidden="true"></i>Pre-work
+                                        </a>
+                                        <copy-text copy-value="<?= htmlspecialchars($preWorkUrl) ?>" aria-label="Copy pre-work link"></copy-text>
                                     <?php endif; ?>
                                     <?php if ($postWorkUrl) : ?>
-                                    <a href="<?= htmlspecialchars($postWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
-                                        <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Post-work
-                                    </a>
+                                        <a href="<?= htmlspecialchars($postWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                                            <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Post-work
+                                        </a>
+                                        <copy-text copy-value="<?= htmlspecialchars($postWorkUrl) ?>" aria-label="Copy post-work link"></copy-text>
                                     <?php endif; ?>
                                 </div>
                                 <?php endif; ?>
@@ -1078,21 +1076,10 @@ include 'includes/header.php';
     });
 })();
 </script>
-<script>
-document.querySelectorAll('.copy-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-        var text = this.getAttribute('data-copy');
-        navigator.clipboard.writeText(text).then(function () {
-            var icon = btn.querySelector('i');
-            icon.className = 'bi bi-check2';
-            setTimeout(function () { icon.className = 'bi bi-clipboard'; }, 1500);
-        });
-    });
-});
-</script>
 <script type="module">
     import { applyShowHide } from './assets/js/text-utils.js';
     applyShowHide();
 </script>
+<script type="module" src="./assets/js/copy-text.js"></script>
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>
