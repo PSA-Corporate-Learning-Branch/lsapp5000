@@ -168,10 +168,13 @@ class DocumentationImportServiceTest extends TestCase
                 $mediaArg . DIRECTORY_SEPARATOR . 'media' . DIRECTORY_SEPARATOR . 'image1.png',
                 $this->minimalPng()
             );
+            // Pandoc rewrites the reference using the --extract-media value
+            // exactly as it was given, so an absolute argument comes back as
+            // an absolute src. Anything else is a fiction (#434).
             file_put_contents(
                 $outputArg,
                 "# Imported Guide\r\n\r\n"
-                . '<img src="media/media/image1.png" style="width:2in" alt="Process map" />'
+                . '<img src="' . $mediaArg . '/media/image1.png" style="width:2in" alt="Process map" />'
                 . "\r\n\r\n\r\nBody.\r\n"
             );
             return ['code' => 0, 'stdout' => '', 'stderr' => '', 'timed_out' => false];
@@ -189,6 +192,7 @@ class DocumentationImportServiceTest extends TestCase
         $this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $result['id']);
         $this->assertSame('Imported Guide', $result['title']);
         $this->assertStringContainsString('![Process map](media/media/image1.png)', $result['markdown']);
+        $this->assertStringNotContainsString($this->workRoot, $result['markdown']);
         $this->assertStringNotContainsString('<img', $result['markdown']);
         $this->assertStringNotContainsString("\r", $result['markdown']);
         $this->assertStringNotContainsString("\n\n\n", $result['markdown']);
@@ -208,6 +212,93 @@ class DocumentationImportServiceTest extends TestCase
         $this->assertContains('+RTS', $captured['command']);
         $this->assertContains('-M512M', $captured['command']);
         $this->assertLessThanOrEqual(60, $captured['timeout']);
+    }
+
+    /**
+     * #434: pandoc echoes the `--extract-media` path back into every image
+     * reference verbatim. We hand it an absolute path, so the conversion host's
+     * own filesystem layout used to leak into the committed Markdown — the
+     * uploaded page rendered ten broken images pointing at
+     * `E:\WebSites\...\docs-conversion\<id>\media\...`.
+     */
+    public function testAbsoluteExtractMediaPathNeverReachesThePreviewOrTheCommit(): void
+    {
+        $docx = $this->makeDocx();
+        $png = $this->minimalPng();
+        $runner = function (array $command, int $timeout) use ($png): array {
+            $outputArg = $this->commandOption($command, '--output=');
+            $mediaArg = $this->commandOption($command, '--extract-media=');
+            mkdir($mediaArg . DIRECTORY_SEPARATOR . 'media', 0777, true);
+            file_put_contents(
+                $mediaArg . DIRECTORY_SEPARATOR . 'media' . DIRECTORY_SEPARATOR . 'image1.png',
+                $png
+            );
+            file_put_contents(
+                $outputArg,
+                "# Before Your Class\n\n" . '![](' . $mediaArg . '/media/image1.png)' . "\n"
+            );
+            return ['code' => 0, 'stdout' => '', 'stderr' => '', 'timed_out' => false];
+        };
+
+        $import = createDocumentationImport(
+            $this->uploadFor($docx, 'Before Your Class.docx'),
+            'IDIR\\TEST001',
+            $this->workRoot,
+            'E:/LSAppTools/pandoc/pandoc.exe',
+            $runner
+        );
+
+        $this->assertTrue($import['ok']);
+        $this->assertSame("# Before Your Class\n\n![](media/media/image1.png)\n", $import['markdown']);
+
+        $preview = documentationImportPreviewMarkdown(
+            (string)$import['markdown'],
+            (string)$import['id'],
+            $import['media'],
+            '/lsapp'
+        );
+        $this->assertStringContainsString(
+            '](/lsapp/documentation/import-media.php?id=' . $import['id'],
+            $preview
+        );
+        $this->assertStringNotContainsString($this->workRoot, $preview);
+
+        $rewritten = rewriteDocumentationImportMedia(
+            (string)$import['markdown'],
+            $import['media'],
+            'docs/guides',
+            'before-your-class'
+        );
+
+        $expected = 'media/before-your-class-' . substr(hash('sha256', $png), 0, 12) . '.png';
+        $this->assertTrue($rewritten['ok']);
+        $this->assertSame("# Before Your Class\n\n![](" . $expected . ")\n", $rewritten['markdown']);
+        $this->assertStringNotContainsString($this->workRoot, $rewritten['markdown']);
+        $this->assertSame('docs/guides/' . $expected, $rewritten['files'][0]['repo_path']);
+    }
+
+    /**
+     * The production host is Windows, so the work directory reaches pandoc with
+     * backslashes while pandoc joins its own trailing segments with forward
+     * slashes — the mixed spelling that shipped the broken links in #434. Every
+     * other test here runs on POSIX paths and would never see it.
+     */
+    public function testWindowsWorkPathsAreStrippedFromPandocOutput(): void
+    {
+        $work = 'E:\\WebSites\\keplerlms-data\\storage\\uploads\\docs-conversion'
+            . '\\28fce896cd40f757b9afc8c1ba05e6c3';
+
+        $this->assertSame(
+            "![](media/media/image1.png)\n",
+            documentationImportStripWorkPaths('![](' . $work . '\\media/media/image1.png)' . "\n", $work)
+        );
+        $this->assertSame(
+            "![](media/media/image1.png)\n",
+            documentationImportStripWorkPaths(
+                '![](' . str_replace('\\', '/', $work) . '/media/media/image1.png)' . "\n",
+                $work
+            )
+        );
     }
 
     public function testCreateImportRemovesWorkDirectoryWhenPandocFails(): void

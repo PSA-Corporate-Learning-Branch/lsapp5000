@@ -412,10 +412,12 @@ if ($output === '' || $media === '') {
 mkdir($media . DIRECTORY_SEPARATOR . 'media', 0777, true);
 $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg==');
 file_put_contents($media . DIRECTORY_SEPARATOR . 'media' . DIRECTORY_SEPARATOR . 'image1.png', $png);
+// Pandoc rewrites image references using the --extract-media value exactly as
+// it was given, so an absolute argument comes back as an absolute src (#434).
 file_put_contents(
     $output,
     "# Imported from Word\n\n"
-    . '<img src="media/media/image1.png" style="width:2in" alt="Process map" />'
+    . '<img src="' . $media . '/media/image1.png" style="width:2in" alt="Process map" />'
     . "\n\nConverted body.\n"
 );
 PHP;
