@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
+require_once __DIR__ . '/../includes/person_profile_service.php';
 
 requireAuth();
 
@@ -20,8 +21,23 @@ $stmt = $db->prepare("
         c.course_name,
         c.course_id,
         creator.name AS created_by_name,
+        creator.last_name AS created_by_last_name,
+        creator.preferred_name AS created_by_preferred_name,
+        creator.idir AS created_by_idir,
+        creator.title AS created_by_title,
+        creator.profile_image AS created_by_profile_image,
+        creator.email AS created_by_email,
         modifier.name AS modified_by_name,
-        assignee.name AS assigned_to_name
+        modifier.last_name AS modified_by_last_name,
+        modifier.preferred_name AS modified_by_preferred_name,
+        modifier.idir AS modified_by_idir,
+        assignee.name AS assigned_to_name,
+        assignee.last_name AS assigned_to_last_name,
+        assignee.preferred_name AS assigned_to_preferred_name,
+        assignee.idir AS assigned_to_idir,
+        assignee.title AS assigned_to_title,
+        assignee.profile_image AS assigned_to_profile_image,
+        assignee.email AS assigned_to_email
     FROM courses_changes cc
     LEFT JOIN courses c ON cc.courseid = c.course_id
     LEFT JOIN people creator ON creator.id = cc.created_by_id
@@ -48,7 +64,7 @@ $links = $linksStmt->fetchAll();
 
 // Get associated files
 $filesStmt = $db->prepare("
-    SELECT f.*, u.name AS uploaded_by_name
+    SELECT f.*, u.name, u.last_name, u.preferred_name, u.idir
     FROM courses_changes_files f
     LEFT JOIN people u ON u.id = f.uploaded_by_id
     WHERE f.changeid = ?
@@ -59,7 +75,11 @@ $files = $filesStmt->fetchAll();
 
 // Get timeline entries
 $timelineStmt = $db->prepare("
-    SELECT t.*, ch.name AS changed_by_name
+    SELECT t.*,
+    ch.name,
+    ch.last_name,
+    ch.preferred_name,
+    ch.idir
     FROM courses_changes_timeline t
     LEFT JOIN people ch ON ch.id = t.changed_by_id
     WHERE t.changeid = ?
@@ -68,9 +88,20 @@ $timelineStmt = $db->prepare("
 $timelineStmt->execute([$id]);
 $timeline = $timelineStmt->fetchAll();
 
-// Comments live in their own table (single source of truth); the Timeline card
-// above shows only non-comment events. (#106)
-$comments = fetchChangeComments($db, $id);
+// Comments with additional name values
+$commentStmt = $db->prepare("
+    SELECT cmt.*,
+    p.name,
+    p.last_name,
+    p.preferred_name,
+    p.idir
+    FROM courses_changes_comments cmt
+    LEFT JOIN people p ON p.id = cmt.created_by_id
+    WHERE cmt.changeid = ?
+    ORDER BY cmt.created_at DESC, cmt.id DESC
+    ");
+$commentStmt->execute([$id]);
+$comments = $commentStmt->fetchAll();
 
 // Load guidance for the category from database
 $guidance = '';
@@ -85,23 +116,36 @@ if (!empty($request['category'])) {
     $guidance = $guidanceRow['guidance'] ?? '';
 }
 
-// Load course team
-$courseTeamByRole = [];
+// Load course team, collapsed to one entry per person with their roles collected.
+$courseTeamById = [];
+$hasSteward = false;
+$hasDeveloper = false;
 if (!empty($request['courseid'])) {
     $teamStmt = $db->prepare("
-        SELECT cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name
+        SELECT cp.person_id, cp.role, p.idir, cp.date, p.name, p.email, p.preferred_name, p.last_name, p.profile_image, p.title
         FROM courses_people cp
         JOIN people p ON p.id = cp.person_id
         WHERE cp.course_id = ? AND cp.ended_at IS NULL
         ORDER BY cp.role, cp.date DESC
     ");
     $teamStmt->execute([$request['courseid']]);
-    foreach ($teamStmt->fetchAll() as $m) {
-        $courseTeamByRole[$m['role']][] = $m;
+
+    foreach ($teamStmt->fetchAll() as $person) {
+        if ($person['role'] === 'Course Steward') {
+            $hasSteward = true;
+        } elseif ($person['role'] === 'Developer') {
+            $hasDeveloper = true;
+        }
+
+        $personId = $person['person_id'];
+        if (!isset($courseTeamById[$personId])) {
+            $person['role'] = [$person['role']];
+            $courseTeamById[$personId] = $person;
+        } else {
+            $courseTeamById[$personId]['role'][] = $person['role'];
+        }
     }
 }
-$hasSteward = isset($courseTeamByRole['Course Steward']);
-$hasDeveloper = isset($courseTeamByRole['Developer']);
 
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
@@ -143,31 +187,52 @@ include __DIR__ . '/../includes/header.php';
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No Developer
                 </div>
             <?php endif; ?>
-            <?php if (!empty($courseTeamByRole)) : ?>
-                <?php foreach ($courseTeamByRole as $role => $members) :
-                    $current = $members[0];
-                    $previous = array_slice($members, 1);
-                    ?>
-                <div class="mb-2 p-2 bg-body-secondary rounded">
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars($role) ?></span>
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($current['idir']) ?>" class="text-decoration-none fw-semibold ms-1"><?= htmlspecialchars(displayName($current)) ?></a>
-                    <div class="small text-body-secondary">
-                        <?php if ($current['email']) : ?>
-                            <a href="mailto:<?= htmlspecialchars($current['email']) ?>" class="text-decoration-none d-inline-block py-1"><?= htmlspecialchars($current['email']) ?></a>
-                        <?php endif; ?>
-                    </div>
-                    <?php if (!empty($previous)) : ?>
-                    <details class="mt-1">
-                        <summary class="text-body-secondary small">Previous (<?= count($previous) ?>)</summary>
-                        <?php foreach ($previous as $prev) : ?>
-                        <div class="small text-body-secondary ms-3">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($prev['idir']) ?>" class="text-decoration-none"><?= htmlspecialchars(displayName($prev)) ?></a>
-                        </div>
-                        <?php endforeach; ?>
-                    </details>
-                    <?php endif; ?>
+            
+            <?php if (!empty($courseTeamById)) : ?>
+                <div class="list-group list-group-flush d-flex mt-2">
+                    <?php foreach ($courseTeamById as $person) :
+                        $contactName = displayName($person);
+                        $contactTitle = $person['title'] ?? '';
+                        $contactEmail = $person['email'] ?? '';
+                        $contactIdir = $person['idir'] ?? '';
+                        $contactProfileImage = $person['profile_image'] ?? '';
+                        $contactRoles = $person['role'];
+                        $additionalProfile = '';
+                        $additionalPopover = '';
+                        if (count($contactRoles) <= 2) {
+                            foreach ($contactRoles as $i => $role) {
+                                $roleLabel = htmlspecialchars($role);
+                                $additionalProfile .= <<<HTML
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto mt-$i">$roleLabel</span>
+                                    </div>
+                                HTML;
+                            }
+                        } else {
+                            $additionalProfile = <<<HTML
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Multiple</span>
+                            HTML;
+                        }
+                        foreach ($contactRoles as $role) {
+                            $roleLabel = htmlspecialchars($role);
+                            $additionalPopover .= <<<HTML
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis me-1 mb-1">$roleLabel</span>
+                            HTML;
+                        }
+                        ?>
+                        
+                        <?= createPersonProfile(
+                            $contactName,
+                            $contactTitle,
+                            $contactEmail,
+                            $contactIdir,
+                            $contactProfileImage,
+                            $additionalProfile,
+                            $additionalPopover
+                        ); ?>
+
+                    <?php endforeach; ?>
                 </div>
-                <?php endforeach; ?>
             <?php else : ?>
                 <p class="text-body-secondary small">No team members assigned.</p>
             <?php endif; ?>
@@ -179,7 +244,7 @@ include __DIR__ . '/../includes/header.php';
                 <a href="guidance.php" class="btn btn-sm btn-outline-secondary">Manage</a>
             </div>
             <?php if (!empty($guidance)) : ?>
-                <details open>
+                <details>
                     <summary class="fw-semibold small mb-2"><?= htmlspecialchars($request['category']) ?> guidance</summary>
                     <?= $parsedown->text($guidance) ?>
                 </details>
@@ -265,15 +330,86 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
 
+                    <div class="row mb-1">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <strong class="text-body-secondary">Requested By:</strong><br>
+                                <div class="list-group list-group-flush d-flex">
+                                    <?php
+                                        $requestedName = displayName(personFromPrefix($request, 'created_by_'));
+                                        $requestedTitle = $request['created_by_title'] ?? '';
+                                        $requestedEmail = $request['created_by_email'] ?? '';
+                                        $requestedIdir = $request['created_by_idir'] ?? '';
+                                        $requestedProfileImage = $request['created_by_profile_image'] ?? '';
+                                    ?>
+                                    <?php if ($requestedName) : ?>
+                                        <?= createPersonProfile(
+                                            $requestedName,
+                                            $requestedTitle,
+                                            $requestedEmail,
+                                            $requestedIdir,
+                                            $requestedProfileImage
+                                        ); ?>
+                                    <?php else : ?>
+                                        <span class="text-body-secondary">&mdash;</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <strong class="text-body-secondary">Assigned To:</strong><br>
+                                <?php
+                                $assignedName = displayName(personFromPrefix($request, 'assigned_to_'));
+                                $assignedTitle = $request['assigned_to_title'] ?? '';
+                                $assignedEmail = $request['assigned_to_email'] ?? '';
+                                $assignedIdir = $request['assigned_to_idir'] ?? '';
+                                $assignedProfileImage = $request['assigned_to_profile_image'] ?? '';
+                                $currentUser = getAuthenticatedUser();
+                                if (strtolower($assignedIdir) == strtolower($currentUser)) {
+                                    $assignedAdditional = '';
+                                } else {
+                                    $claimId = htmlspecialchars($request['changeid']);
+                                    $assignedAdditional = <<<HTML
+                                        <button class="btn btn-success btn-sm ms-2" id="claim-button" data-changeid="$claimId">
+                                            Claim
+                                        </button>
+                                    HTML;
+                                }
+                                ?>
+                                <?php if ($assignedName) : ?>
+                                    <?= createPersonProfile(
+                                        $assignedName,
+                                        $assignedTitle,
+                                        $assignedEmail,
+                                        $assignedIdir,
+                                        $assignedProfileImage,
+                                        $assignedAdditional
+                                    ); ?>
+                                <?php else : ?>
+                                    <div class="d-flex px-2 py-2 my-2 align-items-center">
+                                        <span class="text-body-secondary">Unassigned</span>
+                                        <button class="btn btn-success btn-sm ms-5" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
+                                            Claim
+                                        </button>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                    </div> <!-- /row -->
+
                     <div class="row mb-3">
+
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <strong class="text-body-secondary">Scope:</strong><br>
                                 <?php
                                 $scopeClass = match ($request['scope']) {
-                                    'Minor' => 'bg-success',
-                                    'Moderate' => 'bg-warning',
-                                    'Major' => 'bg-danger',
+                                    'Minor' => 'bg-success-subtle text-success-emphasis',
+                                    'Moderate' => 'bg-warning-subtle text-warning-emphasis',
+                                    'Major' => 'bg-danger-subtle text-danger-emphasis',
                                     default => 'bg-secondary-subtle text-body-emphasis'
                                 };
                                 ?>
@@ -282,26 +418,31 @@ include __DIR__ . '/../includes/header.php';
                                 </span>
                             </div>
                         </div>
-
-                        <div class="col-md-6">
+                        
+                         <div class="col-md-6">
                             <div class="mb-3">
-                                <strong class="text-body-secondary">Assigned To:</strong><br>
-                                <?php if ($request['assigned_to_name']) : ?>
-                                    <span class="badge bg-primary"><?= htmlspecialchars($request['assigned_to_name']) ?></span>
-                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                        Claim
-                                    </button>
-                                <?php else : ?>
-                                    <span class="text-body-secondary">Unassigned</span>
-                                    <button class="btn btn-success ms-2" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                        Claim
-                                    </button>
-                                <?php endif; ?>
+                                <strong class="text-body-secondary">Progress:</strong><br>
+                                <?php
+                                $progressClass = match ($request['progress']) {
+                                    'Not Started' => 'bg-secondary-subtle text-body-emphasis',
+                                    'In Progress' => 'bg-success-subtle text-success-emphasis',
+                                    'In Review' => 'bg-success-subtle text-success-emphasis',
+                                    'Ready to Publish' => 'bg-success-subtle text-success-emphasis',
+                                    'Closed' => 'bg-dark',
+                                    default => 'bg-secondary-subtle text-body-emphasis'
+                                };
+                                ?>
+                                <span class="badge <?= $progressClass ?>">
+                                    <?= htmlspecialchars($request['progress'] ?: 'Unknown') ?>
+                                </span>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="mb-3 p-3 bg-body-tertiary-subtle rounded">
+                        
+                    </div> <!-- /row -->
+                    
+                    <strong class="text-body-secondary">Description:</strong><br>
+                    <div class="mb-3 p-3 border border-secondary-subtle rounded">
                         <?= $parsedown->text((string)$request['description']) ?>
                     </div>
 
@@ -314,14 +455,18 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     <?php endif; ?>
 
-                    <div class="row mt-4">
+                </div> <!-- /card body -->
+
+                <div class="card-footer">
+                    <div class="row">
                         <div class="col-md-6">
                             <?php if ($request['date_created']) : ?>
-                                <div class="mb-2">
-                                    <strong class="text-body-secondary">Created:</strong><br>
+                                <div class="text-body-secondary my-1">
+                                    Created 
                                     <?= date('F j, Y g:i A', $request['date_created']) ?>
-                                    <?php if ($request['created_by_name']) : ?>
-                                        by <?= htmlspecialchars($request['created_by_name']) ?>
+                                    <?php $requestedNameShort = displayName(personFromPrefix($request, 'created_by_'), 'short'); ?>
+                                    <?php if ($requestedNameShort) : ?>
+                                        by <?= htmlspecialchars($requestedNameShort) ?>
                                     <?php endif; ?>
                                 </div>
                             <?php endif; ?>
@@ -329,15 +474,19 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="col-md-6">
                             <?php if ($request['date_modified']) : ?>
-                                <div class="mb-2">
-                                    <strong class="text-body-secondary">Last Modified:</strong><br>
+                                <div class="text-body-secondary my-1">
+                                    Last Modified 
                                     <?= date('F j, Y g:i A', $request['date_modified']) ?>
+                                    <?php $ModifiedNameShort = displayName(personFromPrefix($request, 'modified_by_'), 'short'); ?>
+                                    <?php if ($ModifiedNameShort) : ?>
+                                        by <?= htmlspecialchars($ModifiedNameShort) ?>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
                         </div>
                     </div>
-
                 </div>
+
             </div>
 
             <!-- Links Section -->
@@ -354,6 +503,7 @@ include __DIR__ . '/../includes/header.php';
                                         <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener noreferrer">
                                             <?= htmlspecialchars($link['description'] ?: $link['url']) ?>
                                         </a>
+                                        <div class="text-body-secondary"><small><?= htmlspecialchars($link['url']) ?></small></div>
                                     <?php else : ?>
                                         <span class="text-body-secondary"><?= htmlspecialchars($link['description'] ?: 'Invalid link removed') ?></span>
                                     <?php endif; ?>
@@ -381,8 +531,9 @@ include __DIR__ . '/../includes/header.php';
                                         <br>
                                         <small class="text-body-secondary">
                                             Uploaded <?= date('M j, Y g:i A', $file['uploaded_at']) ?>
-                                            <?php if ($file['uploaded_by_name']) : ?>
-                                                by <?= htmlspecialchars($file['uploaded_by_name']) ?>
+                                            <?php $uploadedBy = displayName($file, 'short'); ?>
+                                            <?php if ($uploadedBy) : ?>
+                                                by <?= htmlspecialchars($uploadedBy) ?>
                                             <?php endif; ?>
                                         </small>
                                     </div>
@@ -414,8 +565,9 @@ include __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                     <div class="text-body-secondary small">
                                         <?= date('M j, Y g:i A', $entry['changed_at']) ?>
-                                        <?php if ($entry['changed_by_name']) : ?>
-                                            by <?= htmlspecialchars($entry['changed_by_name']) ?>
+                                        <?php $changedByNameShort = displayName($entry, 'short'); ?>
+                                        <?php if ($changedByNameShort) : ?>
+                                            by <?= htmlspecialchars($changedByNameShort) ?>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -465,7 +617,7 @@ include __DIR__ . '/../includes/header.php';
                 <div class="card mb-2">
                     <div class="card-body py-2 px-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong class="small"><?= htmlspecialchars($comment['created_by_name'] ?? 'Unknown') ?></strong>
+                            <strong class="small"><?= htmlspecialchars(displayName($comment, 'short') ?: 'Unknown') ?></strong>
                             <small class="text-body-secondary"><?= date('M j, Y g:i A', $comment['created_at']) ?></small>
                         </div>
                         <div class="small"><?= $parsedown->text((string)$comment['comment']) ?></div>
