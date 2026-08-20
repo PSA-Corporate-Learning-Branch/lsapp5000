@@ -9,7 +9,8 @@ tempted to skip it, and the slow work happens where nobody has to watch it.
 | **2** | `git push` | `composer ci:fast` — lint, PHPStan, security, audit triggers, Unit suite | ~2 min |
 | **3** | Pull request | `composer ci` — everything above **plus** the Integration suite | ~7 min, on Actions |
 | **3** | Push to `main` | Same as PR — catches pairs of changes that were each green alone | ~7 min, on Actions |
-| **4** | Daily 12:00 UTC | axe-core + keyboard/focus + Pa11y accessibility audit | ~7 min, on Actions |
+| **4** | Daily 16:05 UTC | axe-core + keyboard/focus + Pa11y accessibility audit | ~7 min, on Actions |
+| **4** | Daily 17:20 UTC | Nuclei dynamic vulnerability scan against the running app | ~20 min, on Actions |
 
 The governing rule: **a check that can't hold its tier's budget moves up a
 tier.** A gate long enough to be worth bypassing is a gate that has stopped
@@ -68,11 +69,12 @@ a `LogicException` naming the class and the property to set, or an
 
 | Workflow | Trigger | What It Does |
 |----------|---------|-------------|
-| **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check |
+| **Tests** (`tests.yml`) | **PR into `main`**, push to `main`, manual | Runs PHPUnit + PHP syntax check. Clover coverage uploads as a `coverage-clover` artifact (30 days) — the Codecov upload it replaced had never succeeded, since Codecov requires a token and `fail_ci_if_error: false` hid the error. |
 | **Static Analysis** (`static-analysis.yml`) | **PR into `main`**, push to `main`, manual | PHPStan level 5 type checking |
 | **Lint** (`lint.yml`) | **PR into `main`**, push to `main`, manual | PHP CodeSniffer PSR-12 validation |
-| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer audit, secret scanning, OWASP Top 10 checks, Nuclei + Semgrep |
-| **axe-core** (`axe.yml`) | **Daily 12:00 UTC**, push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes. Opens a tracking issue on failure. Reusable via `workflow_call`. |
+| **Security** (`security.yml`) | **PR into `main`**, push to `main`, weekly cron, manual | Composer dependency audit + Semgrep. Semgrep gates on findings a PR **introduces** (`--baseline-commit`), not the pre-existing set — see [Why Semgrep is baselined](#why-semgrep-is-baselined). Secrets, dangerous functions, SQL injection, and XSS are covered by `scripts/security-scan.php` at tiers 2 and 3 — see [Why the grep job was removed](#why-the-grep-job-was-removed). |
+| **Nuclei** (`nuclei.yml`) | **Daily 17:20 UTC**, manual, and PR/push touching its own config | Dynamic vulnerability scan against a running instance. Tier 4 because it takes ~20 min — see [Why Nuclei is nightly](#why-nuclei-is-nightly). Opens a tracking issue on failure. |
+| **axe-core** (`axe.yml`) | **Daily 16:05 UTC**, push to `main` (UI file changes), manual | WCAG 2.2 AA compliance in light, dark, and forced-colors modes. Opens a tracking issue on failure. Reusable via `workflow_call`. |
 | **Lighthouse** (`lighthouse.yml`) | Manual | Lighthouse accessibility audit (standalone). Superseded by axe-core as the a11y gate — Lighthouse's accessibility category is a subset of axe-core's ruleset — and intentionally **not** bundled into CI (full). |
 | **CI (full)** (`ci.yml`) | Manual (`workflow_dispatch`) | One-click full sweep: runs the entire `composer ci` gate (lint + PHPStan + security + audit-trigger check + tests) **and** the axe-core audit in parallel, without needing a push to trigger it. |
 | **Screenshots** (`screenshots.yml`) | Manual trigger only | Captures page screenshots for documentation |
@@ -105,6 +107,185 @@ At ~7 min per run, the daily cadence is roughly **210 Actions minutes/month**
 — about 10% of a private repo's free allowance. This is a deliberate first
 claim on the budget. **If minutes get tight, cut elsewhere before cutting
 this.** `composer a11y` runs the same audit locally as a last resort.
+
+### Testing the failure-reporting path
+
+Both nightly workflows report a failure by opening a GitHub issue, and that
+step is gated on `if: failure()`. Which means it can only ever execute during a
+real incident — so if it breaks (a `github-script` major bump, a permissions
+change, a typo in the script), nothing surfaces the break until the moment it
+is needed. The symptom is the worst kind: scans that look perfectly healthy
+while silently reporting nothing.
+
+Both workflows therefore take a `simulate_failure` input on
+`workflow_dispatch`:
+
+```bash
+gh workflow run nuclei.yml -f simulate_failure=true
+gh workflow run axe.yml    -f simulate_failure=true
+```
+
+The reporting step then runs on a **green** run. It genuinely creates an issue
+— a read-only dry run would leave `issues.create`, the call that actually
+matters, unproven — under a distinct `test:` title, then closes it immediately,
+so a passing self-test leaves nothing behind. Look for
+`Failure-reporting path OK — opened and closed #N` in the step log.
+
+Simulate mode **skips the scan itself**: the job reduces to checkout plus the
+reporting step, so it finishes in well under a minute instead of ~20 (Nuclei)
+or ~7 (axe). The scan result is irrelevant to what is being tested, and the
+same logic that governs the tiers applies here — a self-test expensive enough
+to avoid is a self-test nobody runs. A useful side effect is that with no
+results files present, `summarize()` takes its "no results file — the scan did
+not complete" branch, which is exactly the message a real crash produces.
+
+Worth running after any bump to `actions/github-script`, any change to the
+workflow `permissions:` block, and any edit to the script bodies themselves.
+
+### Why Nuclei is nightly
+
+Nuclei was a Tier 3 job on every PR into `main`, and it looked free: it
+finished in seconds and reported "No medium/high/critical vulnerabilities
+found." It had never scanned anything. `reports/` is gitignored, so the
+directory did not exist after checkout, nuclei aborted trying to create its
+output file, the `| tail -20` pipe discarded the non-zero exit status, and the
+"is the results file non-empty?" test then read the missing file as *nothing
+found* (#395).
+
+Fixed, it scans for real: ~13 min for the severity sweep plus ~6 min for the
+injection sweep, against a Tier 3 budget of ~7 min for everything. Per the
+governing rule it moved up a tier rather than making Tier 3 slower, and now
+runs nightly, opening a **"security: nuclei vulnerability scan is failing"**
+issue (labelled `security`) on failure — same dedupe behaviour as the a11y
+audit above.
+
+It still runs on PRs and `main` pushes that touch **its own configuration**
+(`nuclei.yml`, the CI router, the seed script), so a change to the targets or
+gating logic is exercised by the thing it configures. Ordinary code changes
+don't trigger it; that's the point of the move.
+
+The general lesson, worth applying to any scanner: **a check that reports
+"clean" without proving it ran is worse than no check**, because it also
+consumes the attention that would have gone to a real one. An empty results
+file is evidence of a clean scan only once the scan is known to have
+completed.
+
+### Why the grep job was removed
+
+`security.yml` used to carry a `security-checks` job: four grep steps —
+hardcoded secrets, dangerous PHP functions, SQL injection, XSS — plus a
+world-writable file check. It was removed in #395.
+
+It ran the same four checks as `scripts/security-scan.php`, worse:
+
+- **It could not fail.** Every branch was `echo "::warning::"`; there was no
+  `exit 1` anywhere in the job. The scanner exits non-zero, and runs via
+  `@security` in both `composer ci:fast` (tier 2, pre-push) and `composer ci`
+  (tier 3) — so those four checks already gate twice before a PR opens.
+- **Its greps were noisier.** The scanner carries allowlists tuned to this
+  codebase (`$execAllowedPrefixes` for CLI tools and backend infra,
+  `$safeSqlInterpolationFiles` for known-safe interpolation) and matches more
+  patterns (`print` and `<?=` for XSS, superglobals in INSERT/UPDATE/DELETE).
+  The raw greps had neither, so they flagged PDO's `$db->exec("INSERT INTO
+  courses_fts...")` as shell `exec()` on every single run — a permanent
+  warning nobody read.
+- **Its one unique check could not fire.** `find -perm /o+w` is meaningless on
+  a runner: git records only the executable bit, so a fresh `actions/checkout`
+  produces `0644`/`0755` per the umask and a world-writable file cannot exist
+  to be found. That check belongs on a deployed server, not in CI.
+
+The reason to delete rather than leave it: a green "Security Checks" on the PR
+page reads as coverage while providing none. That is the same failure mode as
+the nuclei bug that opened #395, just quieter — and it costs the attention
+that would otherwise go to a real check.
+
+### Why Semgrep is baselined
+
+Semgrep reports **287 findings** against this repo — 47 already silenced with
+`nosemgrep` comments, **240 active** — and, on a pull request, gates only on
+the ones the branch **introduces** (`--baseline-commit`).
+
+Two things kept it from gating at all. It carried `continue-on-error: true`,
+and — the part that actually mattered — **Semgrep exits 0 on findings unless
+`--error` is passed**, so removing `continue-on-error` alone would have
+changed nothing. The "244 blocking" in the log is a report label, not an exit
+code.
+
+Gating on the whole set was not an option, because essentially all of it is
+noise. The active set breaks down as:
+
+| count | rule | verdict |
+|-------|------|---------|
+| 179 | `echoed-request` | false positive — output already escaped, URL-encoded, or numeric |
+| 32 | `github-actions-mutable-action-tag` | **was real** — fixed by pinning every action to a SHA |
+| 13 | `tainted-sql-string` | false positive — allowlisted identifiers, bound values |
+| 10 | `tainted-callable` | false positive — same lines as the above |
+| 6 | `tainted-filename` | false positive — `realpath()` containment, manifest lookups, prepared statements |
+
+Every active `tainted-sql-string` has been read. The codebase consistently
+interpolates only **allowlist-guarded identifiers** — table names through
+`in_array($tab, [...], true)` with a literal fallback, column names and sort
+directions through `match` expressions — while binding every value. Semgrep's
+taint engine cannot see through an `in_array` or `match` guard, so it flags
+each one. The individual verdicts are recorded in
+[SECURITY.md](../../SECURITY.md#false-positives-in-scans).
+
+The baseline is the **merge base** with the target branch, computed at run
+time — deliberately not `github.event.pull_request.base.sha`, which Semgrep's
+own docs suggest. That value is the base branch tip *when the PR was created*
+and never moves as `main` advances; since CI checks out the PR merge commit,
+diffing against it counts everything `main` has gained since the branch was cut
+as "introduced by this PR". PR #385 was blocked that way by a finding in a file
+it did not touch, which had landed on `main` two weeks after its branch point.
+A gate that fails on someone else's code teaches people the gate is noise.
+
+So the pre-existing set is reported, not enforced, and anything new fails the
+PR. On pushes to `main`, the weekly cron, and manual runs there is no
+meaningful baseline — `main` *is* the baseline — so those run ungated for
+reporting only. **That ungated main run is how you get the full list**: it
+uploads the complete finding set as an artifact.
+
+Results upload as a **`semgrep-results` artifact** (SARIF, 30-day retention).
+This was previously `github/codeql-action/upload-sarif`, which had never
+succeeded once: code scanning requires GitHub Advanced Security, which is not
+enabled on this repo, so every run 403'd silently behind its own
+`continue-on-error` — the findings were neither gating nor recorded anywhere.
+If Advanced Security is ever enabled, switching back is a two-line change.
+
+Note that the SARIF artifact includes `nosemgrep`-suppressed findings (marked
+with a `suppressions` array), while the console output hides them. A local run
+and the artifact will therefore disagree on the total; filter on
+`suppressions` before comparing.
+
+The baseline has already earned its keep twice, both times on new code and
+neither a false positive: the mutable action tags above, and a missing
+Dependabot `cooldown` window on the very PR that added the pins.
+
+### How action updates arrive
+
+Actions are pinned to commit SHAs, which means nothing bumps them on its own —
+so `.github/dependabot.yml` keeps them moving, deliberately shaped:
+
+- **Patches and minors are grouped** into a single weekly PR, mergeable on sight.
+- **Majors are not grouped.** Each gets its own PR, so it can be taken one at a
+  time — and each self-tests, since every job in the PR runs through the action
+  being bumped.
+- **A 7-day `cooldown`** applies to everything. Pinning exists so we do not
+  execute code the moment its author publishes it; proposing a release on day
+  zero would hand that straight back. A compromised release is normally yanked
+  well inside a week.
+
+The instinct to just ignore majors is worth resisting: it recreates the exact
+problem pinning solved. These workflows sat on `@v4` while upstream reached v7,
+and nothing ever surfaced the gap because the alias kept moving underneath.
+That backlog is the **Node 20 → 24 runtime migration**, so it is a deadline
+rather than a preference — GitHub currently force-runs Node 20 actions on Node
+24 and will eventually stop.
+
+`actions/github-script` is the one to read carefully when its major lands: it
+executes the failure-issue JavaScript in both `axe.yml` and `nuclei.yml`, so a
+silent break there means the nightly scans stop reporting — the same class of
+problem as everything else in this section.
 
 ## Running Locally
 

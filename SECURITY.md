@@ -111,11 +111,35 @@ Full detail, source-to-sink traces, and remediation steps are in [`docs/assessme
 
 ### False Positives in Scans
 
-The following Semgrep findings are false positives:
+Semgrep reports **287 findings**: 47 already carry `nosemgrep` comments, and of
+the **240 active**, the only real class was `github-actions-mutable-action-tag`
+(now fixed — every action is pinned to a commit SHA). Everything else below has
+been read and cleared. CI gates only on findings a PR *introduces*, so this
+list is why the pre-existing set does not fail the build; see
+[Why Semgrep is baselined](docs/development/ci-cd.md#why-semgrep-is-baselined).
 
-1. **"tainted-sql-string" in `controller.php`** — these are `header('Location:')` redirects with `urlencode()`, not SQL queries.
-2. **"echoed-request" in JSON API endpoints** — `json_encode()` properly escapes for the JSON context (Content-Type `application/json`).
-3. **"echoed-request" in Parsedown-rendered pages** — `setSafeMode(true)` sanitizes the HTML output.
+**The recurring pattern:** the codebase interpolates only **allowlist-guarded
+identifiers** into SQL — table names through `in_array($tab, [...], true)` with
+a literal fallback, column names and sort directions through `match`
+expressions — while binding every value as a parameter. Semgrep's taint engine
+cannot see through an `in_array` or `match` guard, so it flags each one.
+
+1. **`tainted-sql-string` in `controller.php`** — `header('Location:')` redirects with `urlencode()`, not SQL queries.
+2. **`echoed-request` in JSON API endpoints** — `json_encode()` escapes for the JSON context (Content-Type `application/json`).
+3. **`echoed-request` in Parsedown-rendered pages** — `setSafeMode(true)` sanitizes the HTML output.
+4. **`tainted-sql-string` / `tainted-callable` in `admin.php`** — the `ORDER BY` column comes from `$options[$sort]['column']` after `array_key_exists($sort, $options)` with a fallback to a literal, so the interpolated string is always developer-authored.
+5. **`tainted-sql-string` / `tainted-callable` in `taxonomy.php`** — `{$activeTab}` is `in_array`-checked against ten literal table names (fallback `'topics'`); `{$fkColumn}` comes from a `match` returning literal column names. Values are bound.
+6. **`tainted-sql-string` in `surveys/index.php`** — `ORDER BY $orderBy $sqlDir`. `$orderBy` is a `match` with a literal `default`; `$sqlDir` is `strtoupper($sortDir)`, and while `strtoupper()` sanitizes nothing, `$sortDir` is `in_array`-restricted to `asc|desc` beforehand. The other hit is `IN ($ph)` where `$ph` is generated placeholders.
+7. **`echoed-request` in `content-inventory/` and `documentation/` pagination** — `dupQueryString()` / `contentLinksQueryString()` / `contentSearchQueryString()` return `http_build_query($_GET)`, which URL-encodes everything before it reaches an `href`.
+8. **`echoed-request` in `content-inventory/search.php`** — `contentSearchRenderSnippet()` runs `htmlspecialchars()` first, then reintroduces only `<mark>` tags.
+9. **`tainted-filename` in `documentation/export.php`** — `$_GET['path']` only ever reaches a prepared statement against `github_docs.path`; it never touches the filesystem. The streamed file is server-generated, and the download filename is slugified.
+10. **`tainted-filename` in `documentation/import-media.php`** — the requested path is `hash_equals`-matched against a server-side manifest scoped to the authenticated owner; the absolute path comes from the manifest, not the request.
+11. **`tainted-filename` in `dev_router.php`** — resolves with `realpath()` and verifies the result is still under the publish root before serving. Dev-only besides.
+12. **`tainted-filename` in `tools/import_course_objectives.php`** — CLI-only via `runtime_guard.php`; the path is the operator's own argv.
+
+**Not yet individually read:** roughly 43 `echoed-request` beyond the sample
+reviewed above, and `taxonomy.php:231` (`tainted-callable`). Same rule families
+as the cleared entries, but recorded here rather than implied clean.
 
 ## Reporting Security Issues
 
@@ -127,8 +151,20 @@ If you discover a security vulnerability, please report it via:
 ## Security Updates
 
 - Dependencies checked via `composer audit` in the local-first CI bundle and the `main` backstop.
-- Security scan results reviewed before each push.
+- `scripts/security-scan.php` (`composer security`) gates at tier 2 (pre-push) and tier 3 (PR): secrets, dangerous functions, SQL injection, XSS. It **exits non-zero** on findings.
+- Semgrep runs on every PR, gating on findings the branch **introduces**; the full set uploads as a `semgrep-results` artifact from the ungated `main` run.
+- Nuclei scans a running instance nightly and opens a tracking issue on failure.
+- GitHub Actions are pinned to commit SHAs, with Dependabot bumping them weekly behind a 7-day cooldown so a freshly published (or compromised) release is never proposed on day zero. Patches and minors arrive grouped; majors arrive individually so each can be reviewed and self-tested. See [How action updates arrive](docs/development/ci-cd.md#how-action-updates-arrive).
+- The Codecov upload was **removed**, not upgraded: it had never succeeded (`Token required - not valid tokenless upload`) and `fail_ci_if_error: false` reported that failure as success. Removing it also drops the highest-risk third-party action in the pipeline — Codecov's uploader was the subject of a supply-chain compromise in 2021 — and coverage now uploads as a plain artifact instead.
 - Critical vulnerabilities addressed promptly.
+
+> **A note on scanners that pass.** Both the Nuclei and Semgrep jobs once
+> reported green while gating on nothing — Nuclei crashed on startup and its
+> silence was read as "no vulnerabilities", and Semgrep exits 0 on findings
+> unless `--error` is passed (#395). A check that reports "clean" without
+> proving it ran is worse than no check, because it also consumes the attention
+> a real one would have got. Treat an empty result as evidence only once the
+> scan is known to have completed.
 
 ## Production Deployment Security
 

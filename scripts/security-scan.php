@@ -327,8 +327,22 @@ function runCommand(string $command): array
 function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests']): array
 {
     $files = [];
+
+    // Prune dot-directories before descending into them. SKIP_DOTS only drops
+    // `.` and `..`, so without this the walk enters `.git` (dead weight) and
+    // `.claude/worktrees/<name>`, which holds a complete second checkout of
+    // this repo. Every allowlisted finding then re-reports under a path the
+    // prefix allowlists below cannot match — `.claude/worktrees/x/tools/foo.php`
+    // does not start with `tools/` — and the pre-push gate fails on a clean
+    // tree (#425). phpcs.xml already excludes `.claude/*` and PHPStan skips
+    // dot-directories by default; this keeps the third walker consistent.
     $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS)
+        new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS),
+            static function (SplFileInfo $current): bool {
+                return !($current->isDir() && str_starts_with($current->getFilename(), '.'));
+            }
+        )
     );
 
     foreach ($iterator as $file) {

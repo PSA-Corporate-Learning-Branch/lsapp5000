@@ -53,6 +53,11 @@ on:
       - 'scripts/seed-lighthouse-data.php'
       - '.github/workflows/axe.yml'
   workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Exercise the failure-reporting path without a real failure (opens and immediately closes a test issue)'
+        type: boolean
+        default: false
   # Callable from the aggregate "CI (full)" workflow (ci.yml).
   workflow_call:
 
@@ -75,21 +80,28 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        # Skipped in simulate mode: the self-test exercises the reporting
+        # step below, and the audit result is irrelevant to it. Running the
+        # full audit would make the self-test cost ~7 min (and Playwright
+        # downloads), which is a self-test nobody runs.
+        if: ${{ !inputs.simulate_failure }}
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
           extensions: sqlite3, pdo_sqlite
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        if: ${{ !inputs.simulate_failure }}
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '20'
 
       - name: Cache Node modules
-        uses: actions/cache@v5
+        if: ${{ !inputs.simulate_failure }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: ${{ runner.os }}-node-${{ hashFiles('**/package.json') }}
@@ -97,15 +109,20 @@ jobs:
             ${{ runner.os }}-node-
 
       - name: Install Node dependencies
+        if: ${{ !inputs.simulate_failure }}
         run: npm install
 
       - name: Install Playwright browsers
+        if: ${{ !inputs.simulate_failure }}
         run: npx playwright install --with-deps chromium
 
       - name: Initialize test database
+        if: ${{ !inputs.simulate_failure }}
         run: php scripts/seed-lighthouse-data.php
 
       - name: Start PHP server
+        if: ${{ !inputs.simulate_failure }}
+        id: server
         run: |
           # Start PHP server with test database and CI router for auth
           DATABASE_PATH=${{ github.workspace }}/storage/test_course_management.db \
@@ -126,6 +143,7 @@ jobs:
           fi
 
       - name: Run axe-core accessibility audit
+        if: ${{ !inputs.simulate_failure }}
         run: npm run axe
         env:
           AXE_BASE_URL: http://localhost:8000
@@ -135,6 +153,12 @@ jobs:
         # The operational half axe is blind to — keyboard reachability, visible
         # focus, focus order/traps, and focus management after htmx swaps. Shares
         # the same server + env (reuses AXE_BASE_URL/AXE_BASE_PATH).
+        #
+        # Runs even when axe failed: these are independent signals, and letting a
+        # static-DOM failure suppress the operational audit means one broken page
+        # hides every keyboard regression on the site. Gated on the server rather
+        # than always(), so it stays skipped when there is nothing to audit.
+        if: '!cancelled() && steps.server.outcome == ''success'''
         run: npm run keyboard
         env:
           AXE_BASE_URL: http://localhost:8000
@@ -145,6 +169,9 @@ jobs:
         # misses (and vice-versa). Advisory — PA11Y_GATING unset, so it reports to
         # reports/pa11y-results.json and never fails the build. continue-on-error
         # is belt-and-suspenders. Reuses Playwright's Chromium (already installed).
+        # Same reasoning as the keyboard audit: an axe failure must not suppress
+        # a second engine whose whole value is catching what axe misses.
+        if: '!cancelled() && steps.server.outcome == ''success'''
         run: npm run pa11y
         continue-on-error: true
         env:
@@ -152,8 +179,8 @@ jobs:
           AXE_BASE_PATH: ''
 
       - name: Upload audit results
-        uses: actions/upload-artifact@v4
-        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ always() && !inputs.simulate_failure }}
         with:
           name: a11y-results
           path: |
@@ -168,11 +195,21 @@ jobs:
         # tracking issue — that reaches watchers by email, which is the point.
         # Manual and workflow_call runs are skipped: whoever triggered those is
         # already watching.
-        if: failure() && (github.event_name == 'schedule' || github.event_name == 'push')
-        uses: actions/github-script@v7
+        #
+        # The second clause makes this path testable. Gated on `failure()`
+        # alone it can only ever run during a real incident, so a break in it
+        # stays invisible until the moment it is needed — and the symptom is an
+        # audit that looks healthy while silently reporting nothing.
+        if: >-
+          (failure() && (github.event_name == 'schedule' || github.event_name == 'push'))
+          || (github.event_name == 'workflow_dispatch' && inputs.simulate_failure)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SIMULATE: ${{ github.event_name == 'workflow_dispatch' && inputs.simulate_failure }}
         with:
           script: |
             const fs = require('fs');
+            const simulate = process.env.SIMULATE === 'true';
 
             const read = (p) => {
               try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
@@ -206,8 +243,12 @@ jobs:
               ? 'the daily scheduled run'
               : `a push to \`main\` (${context.sha.substring(0, 7)})`;
 
+            const headline = simulate
+              ? 'Self-test of the a11y failure-reporting path. **No real failure** — this issue closes itself, and exists only to prove that a genuine failure would reach a human.'
+              : `The accessibility audit failed on ${trigger}.`;
+
             const body = [
-              `The accessibility audit failed on ${trigger}.`,
+              headline,
               '',
               ...lines,
               '',
@@ -216,7 +257,11 @@ jobs:
               'Reproduce locally with `composer a11y` (needs the dev server on :8383).',
             ].join('\n');
 
-            const title = 'a11y: accessibility audit is failing';
+            // A simulated run must never look like a real outage, so it uses
+            // its own title and cleans up after itself below.
+            const title = simulate
+              ? 'test: a11y failure-reporting path check (auto-closed)'
+              : 'a11y: accessibility audit is failing';
             const label = 'accessibility';
 
             // Dedupe: one open issue per outage, commented on for repeat failures,
@@ -230,6 +275,7 @@ jobs:
             });
 
             const open = existing.data.find(i => i.title === title);
+            let touched;
 
             if (open) {
               await github.rest.issues.createComment({
@@ -238,12 +284,28 @@ jobs:
                 issue_number: open.number,
                 body,
               });
+              touched = open.number;
             } else {
-              await github.rest.issues.create({
+              const created = await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 title,
                 body,
                 labels: [label],
               });
+              touched = created.data.number;
+            }
+
+            // A simulated run exists to prove the write actually works — a
+            // read-only dry run would leave `issues.create` unproven, which is
+            // the call that matters. So it really does create, then closes
+            // immediately: a passing self-test leaves nothing behind.
+            if (simulate) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: touched,
+                state: 'closed',
+              });
+              core.info(`Failure-reporting path OK — opened and closed #${touched}.`);
             }

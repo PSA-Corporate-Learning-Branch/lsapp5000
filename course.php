@@ -1754,14 +1754,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                         <span class="small text-body-secondary d-inline-flex flex-wrap align-items-baseline gap-1">
                                             <?php if (!empty($course['item_code'])) : ?>
                                                 <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
-                                                <button type="button" class="btn btn-sm btn-link p-0 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                                <copy-text copy-value="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"></copy-text>
                                             <?php else : ?>
                                                 <span class="text-warning-emphasis">not set</span>
                                             <?php endif; ?>
                                             <span class="ms-2">Course ID</span>
                                             <?php if (!empty($course['elm_course_id'])) : ?>
                                                 <code class="text-body-emphasis"><?= htmlspecialchars($course['elm_course_id']) ?></code>
-                                                <button type="button" class="btn btn-sm btn-link p-0 text-body-secondary copy-btn" data-copy="<?= htmlspecialchars($course['elm_course_id']) ?>" aria-label="Copy course ID"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                                                <copy-text copy-value="<?= htmlspecialchars($course['elm_course_id']) ?>" aria-label="Copy course ID"></copy-text>
                                             <?php else : ?>
                                                 <span class="text-warning-emphasis">not set</span>
                                             <?php endif; ?>
@@ -3300,22 +3300,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
-<script>
-document.querySelectorAll('.copy-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-        var text = this.getAttribute('data-copy');
-        navigator.clipboard.writeText(text).then(function () {
-            var icon = btn.querySelector('i');
-            icon.className = 'bi bi-check2';
-            setTimeout(function () { icon.className = 'bi bi-clipboard'; }, 1500);
-        });
-    });
-});
-</script>
 <script type="module">
     import { applyShowHide } from './assets/js/text-utils.js';
     applyShowHide();
 </script>
-
+<script type="module" src="./assets/js/copy-text.js"></script>
 
 <?php include 'includes/footer.php'; ?>

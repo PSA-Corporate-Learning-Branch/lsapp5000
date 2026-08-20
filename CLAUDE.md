@@ -50,8 +50,11 @@ Checks are tiered by speed — each tier is fast enough not to be worth skipping
 |------|------|------|--------|
 | 1 | `git commit` | PSR-12 on staged files | ~1s |
 | 2 | `git push` | `composer ci:fast` (lint + PHPStan + security + audit triggers + **Unit** suite) | ~2 min |
-| 3 | PR into `main`, and push to `main` | `composer ci` (adds the **Integration** suite) | ~7 min, Actions |
-| 4 | Daily 12:00 UTC | axe-core + keyboard + Pa11y a11y audit; opens an issue on failure | ~7 min, Actions |
+| 3 | PR into `main`, and push to `main` | `composer ci` (adds the **Integration** suite), plus Semgrep gating on findings the PR *introduces* | ~7 min, Actions |
+| 4 | Daily 16:05 UTC | axe-core + keyboard + Pa11y a11y audit; opens an issue on failure | ~7 min, Actions |
+| 4 | Daily 17:20 UTC | Nuclei dynamic vulnerability scan; opens an issue on failure | ~20 min, Actions |
+
+All GitHub Actions are pinned to commit SHAs (`@<sha> # v4.4.0`), not mutable tags; Dependabot bumps them weekly with a 7-day cooldown. Keep new workflows pinned — Semgrep gates on it.
 
 ```bash
 git config core.hooksPath .githooks   # one-time per clone (setup.sh does this for new clones)
@@ -276,9 +279,10 @@ Sub-app (`content-inventory/`) for managing the production content folders — `
 - **Multi-source**: `files`, `scan_runs`, and the summary tables carry a `source` column (`learning` | `public`); roots/base URLs live in the `CONTENT_INVENTORY_SOURCES` registry in `config.php` (override in `config.local.php`)
 - **Dashboard**: Summary cards, folder/extension breakdowns, modification/access year tables
 - **File browser**: Filterable, paginated, with breadcrumb drill-down
-- **Soft-delete pipeline**: Flag → Review → Trash (`_trash/YYYY-MM-DD/`) → Purge (30 days)
+- **Soft-delete pipeline**: Flag → Review → Trash (`_trash/YYYY-MM-DD/`) → Purge (30 days). Flagging is open to any authenticated user; approve/reject is admin (#426)
+- **Access**: nothing in the sub-app requires super — admin (`role_level >= 1`) is the ceiling. `ContentInventoryAccessTest` pins this against the real source via `buildAccessSiteMap()`
 - **Content index** (#307): `includes/content_index_service.php` + `tools/content-index.php` store text-file content (external-content FTS5, `courses_fts`-form triggers) and outbound links with byte offsets (`file_contents`, `file_contents_fts`, `file_links`, `content_change_log`, `content_index_runs`). JS is links-only by default. No `files`/scanner changes — the worklist is derived (LEFT JOIN + `modified_at` equality vs `mtime_at_index`); indexing is gated on a completed scan run per source. Scheduled task `content_index` (every 10 min, Windows)
-- **Content search + link reports** (#307 Phase 2, super-only): `content-inventory/search.php` (ranked FTS with snippets + case-sensitive exact mode) and `content-inventory/links.php` (broken links grouped by target with drill-down, external domains, "who links to this URL?" lookup via resolution so every spelling is found). Query layer lives in `content_index_service.php` (`contentIndexSearch`, `contentIndexStats`, `contentIndexBrokenLink*`, `contentIndexExternalDomains`, `contentIndexUrlLookup`); dashboard shows a Content Index card
+- **Content search + link reports** (#307 Phase 2, admin): `content-inventory/search.php` (ranked FTS with snippets + case-sensitive exact mode) and `content-inventory/links.php` (broken links grouped by target with drill-down, external domains, "who links to this URL?" lookup via resolution so every spelling is found). Query layer lives in `content_index_service.php` (`contentIndexSearch`, `contentIndexStats`, `contentIndexBrokenLink*`, `contentIndexExternalDomains`, `contentIndexUrlLookup`); dashboard shows a Content Index card
 - **CLI tools**: `content-folder-scan.php` (resumable scanner, every 5 min), `content-index.php` (content/link indexer, every 10 min), `content-inventory-trash.php`, `content-inventory-purge.php`
 
 ## Guidance for writing code

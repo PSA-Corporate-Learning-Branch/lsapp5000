@@ -581,8 +581,13 @@ include 'includes/header.php';
                     </details>
 
                     <!-- Completion Model -->
-                    <details class="mb-4" <?= !empty($models) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Completion Model<?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?></summary>
+                    <!-- The help icon is a sibling of <details>, not a child of
+                         <summary>: <summary> is itself an interactive control, so a
+                         focusable descendant trips axe's nested-interactive rule and
+                         leaves the inner button unreachable for some AT. (#389) -->
+                    <div class="mb-4 d-flex align-items-start gap-1">
+                    <details class="flex-grow-1" <?= !empty($models) ? 'open' : '' ?>>
+                        <summary class="form-label fw-semibold mb-2">Completion Model</summary>
                         <?php foreach ($modelOptions as $m) : ?>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="models[]"
@@ -595,6 +600,8 @@ include 'includes/header.php';
                         </div>
                         <?php endforeach; ?>
                     </details>
+                    <?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
+                    </div>
 
                     <!-- Audience -->
                     <details class="mb-4" <?= !empty($audiences) ? 'open' : '' ?>>
@@ -866,7 +873,7 @@ include 'includes/header.php';
                                             <span class="d-inline-flex align-items-center gap-1 text-nowrap">
                                                 <?php if ($colIndex > 0) : ?>
                                                 <a href="<?= htmlspecialchars(moveColumnUrl($colKey, 'left', $selectedColumns)) ?>"
-                                                   class="text-decoration-none text-body-secondary"
+                                                   class="text-decoration-none text-body-secondary col-move"
                                                    aria-label="Move <?= htmlspecialchars($colDef['label']) ?> column left"
                                                    title="Move <?= htmlspecialchars($colDef['label']) ?> left">
                                                     <i class="bi bi-chevron-left small" aria-hidden="true"></i>
@@ -881,7 +888,7 @@ include 'includes/header.php';
                                                 <?php endif; ?>
                                                 <?php if ($colIndex < $lastIndex) : ?>
                                                 <a href="<?= htmlspecialchars(moveColumnUrl($colKey, 'right', $selectedColumns)) ?>"
-                                                   class="text-decoration-none text-body-secondary"
+                                                   class="text-decoration-none text-body-secondary col-move"
                                                    aria-label="Move <?= htmlspecialchars($colDef['label']) ?> column right"
                                                    title="Move <?= htmlspecialchars($colDef['label']) ?> right">
                                                     <i class="bi bi-chevron-right small" aria-hidden="true"></i>

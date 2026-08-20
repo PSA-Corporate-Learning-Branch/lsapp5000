@@ -11,6 +11,12 @@ $currentUser = reviewGetCurrentUser();
     <link rel="icon" type="image/x-icon" href="<?= APP_BASE_PATH ?>/favicon.ico">
     <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Must load AFTER Bootstrap: basic.css wins on source order at equal
+         specificity. This sub-app was previously missing it entirely, so it
+         shipped every Bootstrap button/focus contrast failure that the main app
+         had already patched — .btn-outline-danger at 3.4:1 on the dark body was
+         the one an audited page happened to expose. (#389) -->
+    <link href="<?= APP_BASE_PATH ?>/assets/css/basic.css" rel="stylesheet">
     <script src="<?= APP_BASE_PATH ?>/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script>
         (function() {

@@ -464,6 +464,27 @@ async function main() {
     const pages = buildKeyboardPages();
     const browser = await chromium.launch();
     const context = await browser.newContext();
+
+    // Same policy as axe-audit.js: abort anything not served by the app under
+    // test. This harness also navigates with `waitUntil: 'networkidle'`, so an
+    // unreachable third-party subresource would hang it the same way. Applied
+    // here for consistency even though no current keyboard route pulls one —
+    // the next one added shouldn't have to rediscover this. (#389)
+    const appOrigin = new URL(BASE_URL).origin;
+    await context.route('**', (route) => {
+        const url = route.request().url();
+        if (/^(data|blob|about|filesystem):/.test(url)) {
+            return route.continue();
+        }
+        let origin;
+        try {
+            origin = new URL(url).origin;
+        } catch {
+            return route.continue();
+        }
+        return origin === appOrigin ? route.continue() : route.abort();
+    });
+
     const page = await context.newPage();
 
     const results = [];

@@ -1,0 +1,54 @@
+# Dependabot version updates.
+#
+# Security updates are already enabled on this repository and run without a
+# config file, but they only fire when there is a published advisory. A GitHub
+# Action pinned to a commit SHA that is merely stale carries no advisory, so
+# nothing would ever nudge it — pinning without this file trades a
+# supply-chain risk for a patch-lag risk (#399).
+#
+# Deliberately quiet: `github-actions` only, weekly, and grouped so that eight
+# stale actions produce one pull request rather than eight. Composer is left
+# out on purpose — security updates already cover the case that matters there,
+# and unsolicited major-version bumps have not been wanted before.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Wait a week before proposing a newly published version. The whole point
+    # of pinning is that we do not execute code the moment its author publishes
+    # it; auto-proposing a release on day zero would hand that back. A
+    # compromised release is usually yanked well inside this window, so it
+    # never reaches a pull request. (Semgrep's dependabot-missing-cooldown
+    # caught the absence of this on the very PR that added the pins.)
+    cooldown:
+      default-days: 7
+    groups:
+      # Group only the low-risk updates. Patches and minors arrive as one PR
+      # that can be merged on sight; majors deliberately fall outside the group
+      # and get an individual PR each.
+      #
+      # The alternative — ignoring majors entirely — recreates the problem the
+      # pinning was meant to solve. These workflows sat on `@v4` while upstream
+      # reached v7, and nothing surfaced the gap because the alias kept moving
+      # underneath. Those majors are the Node 20 -> 24 runtime migration, so
+      # they are a deadline rather than a preference: GitHub currently forces
+      # Node 20 actions onto Node 24 and will eventually stop.
+      #
+      # One PR per major also means each one self-tests, since every job in the
+      # PR runs through the action being bumped.
+      actions-minor:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "security"
+    # Back to 3 now the Node 20 -> 24 major backlog is cleared (#404-#408).
+    # It was temporarily 6 so those five ungrouped majors were visible at once.
+    open-pull-requests-limit: 3

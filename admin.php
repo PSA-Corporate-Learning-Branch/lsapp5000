@@ -167,7 +167,7 @@ if (!empty($adminTeamIds)) {
         JOIN courses ON cc.courseid = courses.course_id
         JOIN people AS assigned ON cc.assign_to_id = assigned.id
         JOIN people AS requester ON cc.created_by_id = requester.id
-        WHERE cc.approval_status = 'Approved'
+        WHERE cc.approval_status IN ('Approved', 'Not Required')
         AND cc.progress != 'Closed'
         AND assigned.id IN ($adminTeamPlaceholders)
         ORDER BY {$courseChangeOptions[$courseChangeSort]['column']}
