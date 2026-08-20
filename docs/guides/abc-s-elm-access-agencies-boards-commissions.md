@@ -14,7 +14,7 @@ ABC’s will need to change their learning environment from their default to the
 
 ![](/media/abc-s-elm-access-agencies-boards-commissions-c1e73fad2cb3.png)
 
-![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-1fcefd1307c3.png)
+![](/media/abc-s-elm-access-agencies-boards-commissions-1fcefd1307c3.png)
 
 - Then enter IDIR\\ (backslash) and their IDIR and their password
 
