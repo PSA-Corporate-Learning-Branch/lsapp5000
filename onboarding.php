@@ -22,10 +22,14 @@ if (!$username) {
     exit;
 }
 
-// If they're already in the people table, redirect to the app
+// If they're already in the people table, redirect to the app. Partner
+// administrators go straight to the LearningHUB — sending them to '/' would
+// just bounce off requireAuth() a second time (#453). Onboarding is also the
+// path that could otherwise launder a partner into a staff account: they land
+// here, file an access_requests row, and come out the other side at level 0.
 $existingUser = getUserData($username);
 if ($existingUser) {
-    header('Location: ' . $base . '/');
+    header('Location: ' . onboardingDestinationFor($existingUser, $base, LEARNINGHUB_BASE_PATH));
     exit;
 }
 

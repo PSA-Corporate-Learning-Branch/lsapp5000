@@ -68,7 +68,7 @@ if (!$apiUrl || !$apiToken) {
 // Priority: never-audited first (NULL), then oldest audited
 $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 $stmt = $db->prepare("
-    SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, last_audited_at, audit_flag
+    SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, last_audited_at, audit_flag, account_type
     FROM people
     WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND is_external = 0 AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
     ORDER BY
@@ -160,8 +160,14 @@ foreach ($people as $i => $person) {
     $apiJobcode = $record['jobcode_desc'] ?? '';
     $apiGuid = $record['GUID'] ?? '';
 
-    // Resolve team assignment from branch
-    $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $person['role'] ?? null) : null;
+    // Resolve team assignment from branch. Partner administrators are audited so
+    // their name, email, and title stay current from the directory — they are
+    // real BC Gov employees — but they are not CLB staff, so branch-to-team
+    // resolution must not file them into a Corporate Learning team (#453).
+    $isPartnerAccount = ($person['account_type'] ?? 'staff') === 'partner';
+    $resolvedRole = ($apiBranch && !$isPartnerAccount)
+        ? resolveTeamFromBranch($apiBranch, $person['role'] ?? null)
+        : null;
     $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
     // Compare and detect changes

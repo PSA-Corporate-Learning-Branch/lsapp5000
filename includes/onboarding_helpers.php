@@ -32,3 +32,20 @@ function shouldAutoApproveOnboarding(array $profile): bool
 {
     return ($profile['division'] ?? '') === 'Corporate Learning';
 }
+
+/**
+ * Where an already-onboarded person belongs when they land on onboarding.php.
+ *
+ * Partner administrators hold a people row (#453) but no standing in the
+ * internal app, so sending them to the app base would only bounce off
+ * requireAuth() a second time. Pure so the choice is testable without a session
+ * or a redirect — CLI drops headers, so the redirect itself is unobservable.
+ *
+ * @param array<string, mixed> $person A people row, or any subset carrying account_type.
+ */
+function onboardingDestinationFor(array $person, string $appBase, string $hubBase): string
+{
+    return ($person['account_type'] ?? 'staff') === 'partner'
+        ? rtrim($hubBase, '/') . '/'
+        : rtrim($appBase, '/') . '/';
+}

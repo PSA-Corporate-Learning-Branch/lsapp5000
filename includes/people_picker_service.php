@@ -71,7 +71,8 @@ function personDisplayName(PDO $db, ?int $id): ?string
  *                       or 'branch:<level3_branch>' (Active staff in one branch).
  *                       Externals are excluded from every scope unless
  *                       $includeExternal is true.
- * @param bool   $includeExternal Include is_external shell rows (ranked last).
+ * @param bool   $includeExternal Include external shell rows (ranked last).
+ *                       Partner accounts are excluded either way.
  * @return list<array{id:int,idir:string,name:string,title:?string,is_external:int}>
  */
 function searchAssignablePeople(
@@ -84,8 +85,18 @@ function searchAssignablePeople(
     $where = [];
     $params = [];
 
+    // Partner administrators hold people rows (#453) but are never assignment
+    // candidates — they are not staff, and offering them in a type-ahead invites
+    // an accidental assignment. They are excluded from every scope.
+    $where[] = "account_type <> 'partner'";
+
+    // Externals are gated on BOTH axes while account_type and is_external
+    // coexist. Reading only one would let a row written through the other drift
+    // into an assignment picker; is_external retires in phase 3 and this
+    // collapses back to a single term.
     if (!$includeExternal) {
-        $where[] = 'is_external = 0';
+        $where[] = "is_external = 0";
+        $where[] = "account_type <> 'external'";
     }
 
     if (str_starts_with($scope, 'branch:')) {
@@ -107,11 +118,11 @@ function searchAssignablePeople(
         array_push($params, $like, $like, $like, $like);
     }
 
-    $sql = 'SELECT id, idir, name, preferred_name, last_name, title, is_external FROM people';
-    if ($where) {
-        $sql .= ' WHERE ' . implode(' AND ', $where);
-    }
-    $sql .= ' ORDER BY is_external, name COLLATE NOCASE LIMIT ?';
+    // $where always holds at least the partner exclusion, so the clause is
+    // unconditional — a guard here would be dead code.
+    $sql = 'SELECT id, idir, name, preferred_name, last_name, title, is_external FROM people'
+         . ' WHERE ' . implode(' AND ', $where)
+         . ' ORDER BY is_external, name COLLATE NOCASE LIMIT ?';
     $params[] = max(1, $limit);
 
     $stmt = $db->prepare($sql);
@@ -185,7 +196,8 @@ function findOrCreateExternalPerson(PDO $db, string $name, string $email, string
     }
 
     $insert = $db->prepare(
-        "INSERT INTO people (idir, name, email, status, is_external) VALUES (?, ?, ?, 'Active', 1)"
+        "INSERT INTO people (idir, name, email, status, is_external, account_type) "
+        . "VALUES (?, ?, ?, 'Active', 1, 'external')"
     );
     $insert->execute([$idir, $name, $email]);
     return (int)$db->lastInsertId();
