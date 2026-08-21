@@ -3,12 +3,19 @@
 /**
  * LearningHUB Partner Authentication
  *
- * Partners authenticate via IDIR (same REMOTE_USER mechanism) but authorization
- * is checked against the partner_contacts table rather than the people table.
+ * Partners authenticate via IDIR (same REMOTE_USER mechanism). Authorization is
+ * checked against partner_contacts, but note the join runs THROUGH the people
+ * table: hubGetUserPartners() and hubCanManagePartner() both match on
+ * partner_contacts.person_id, so a contact row whose person_id is NULL grants
+ * nothing at all, whatever its idir column says (#453).
  *
  * Access model:
- * - A user is authorized for a partner if their IDIR appears in partner_contacts for that partner
- * - LSApp super users can access any partner dashboard (admin override)
+ * - A user is authorized for a partner if a partner_contacts row for that
+ *   partner resolves to their people row via person_id
+ * - LSApp ADMINS (role_level >= 1) can access any partner dashboard. This said
+ *   "super users" for a long time while hubIsAdmin() called isAdmin(); the code
+ *   is the intended behaviour — admins manage partners — and the comment was
+ *   simply wrong.
  * - Unauthenticated users can access the new partner request form
  */
 
@@ -91,6 +98,9 @@ function hubGetAuthenticatedIdir(): ?string
 
 /**
  * Check if the current user is an LSApp admin (role_level >= 1).
+ *
+ * Named for what it does. The file header used to describe this as a super-user
+ * override, which it never was.
  */
 function hubIsAdmin(): bool
 {

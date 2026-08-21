@@ -36,6 +36,62 @@ function normalizePartnerContactRole(?string $role): string
 }
 
 /**
+ * Is this contact row a legacy import placeholder rather than a real person?
+ *
+ * The pre-normalization data gave every partner a contact, defaulting to
+ * 'unknown' / 'unknown@gov.bc.ca' where none was known (#69). Those rows cannot
+ * become `people` rows: `people` has a UNIQUE index on idir COLLATE NOCASE and
+ * 'unknown' appears as an IDIR 14 times, so the second one would collide.
+ *
+ * An UPPERCASE idir is deliberately NOT a placeholder. That was #445's
+ * misdiagnosis of the person_id problem, and treating those rows as junk would
+ * delete real partner administrators.
+ *
+ * @param array<string, mixed> $contact A partner_contacts row, or any subset.
+ */
+function isPlaceholderPartnerContact(array $contact): bool
+{
+    $idir = strtolower(trim((string)($contact['idir'] ?? '')));
+    $email = strtolower(trim((string)($contact['email'] ?? '')));
+    $name = strtolower(trim((string)($contact['name'] ?? '')));
+
+    return $idir === ''
+        || $idir === 'unknown'
+        || $email === 'unknown@gov.bc.ca'
+        || $name === ''
+        || $name === 'unknown';
+}
+
+/**
+ * Normalize added_at to the app's `Y-m-d H:i:s` form.
+ *
+ * The legacy import left three shapes in this column, including ISO-8601 with a
+ * trailing Z. The wall-clock reading is preserved rather than converted: these
+ * are import artefacts whose stated offset is not trustworthy, and shifting them
+ * would silently move every historical timestamp.
+ *
+ * Anything unrecognized is returned untouched — a hygiene pass must not destroy
+ * a value it does not understand.
+ */
+function normalizePartnerContactAddedAt(?string $addedAt): ?string
+{
+    $addedAt = trim((string)$addedAt);
+    if ($addedAt === '') {
+        return null;
+    }
+
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $addedAt)) {
+        return $addedAt;
+    }
+
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})/', $addedAt, $m)) {
+        return $m[1] . ' ' . $m[2];
+    }
+
+    return $addedAt;
+}
+
+/**
  * Insert a new contact for a partner.
  *
  * @param array{name?:string,email?:string,title?:string,role?:string,idir?:string} $data

@@ -40,6 +40,7 @@ enforceCliOnly();
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/demographic_client.php';
+require_once __DIR__ . '/../includes/partner_service.php';
 
 $apply = in_array('--apply', $argv, true);
 $limit = 0;
@@ -55,20 +56,6 @@ foreach ($argv as $arg) {
 
 if (!$apply) {
     echo "DRY RUN — nothing will be written. Re-run with --apply to commit.\n\n";
-}
-
-/** Legacy import placeholders that must not become people rows (#69). */
-function isPlaceholderContact(array $contact): bool
-{
-    $idir = strtolower(trim((string)($contact['idir'] ?? '')));
-    $email = strtolower(trim((string)($contact['email'] ?? '')));
-    $name = strtolower(trim((string)($contact['name'] ?? '')));
-
-    return $idir === ''
-        || $idir === 'unknown'
-        || $email === 'unknown@gov.bc.ca'
-        || $name === ''
-        || $name === 'unknown';
 }
 
 $sql = "
@@ -101,6 +88,8 @@ $createPerson = $db->prepare("
 ");
 
 $stats = ['linked_existing' => 0, 'created' => 0, 'skipped_placeholder' => 0, 'unresolved' => 0];
+/** IDIRs this run has already decided to create, so a dry run does not double-count. */
+$plannedPeople = [];
 $placeholders = [];
 $unresolved = [];
 
@@ -115,7 +104,7 @@ foreach ($contacts as $i => $contact) {
     );
     echo $label;
 
-    if (isPlaceholderContact($contact)) {
+    if (isPlaceholderPartnerContact($contact)) {
         echo "SKIP (placeholder — delete this row)\n";
         $stats['skipped_placeholder']++;
         $placeholders[] = $contact;
@@ -123,6 +112,17 @@ foreach ($contacts as $i => $contact) {
     }
 
     $idir = trim((string)$contact['idir']);
+
+    // Two contact rows can name the same person across different partners. Under
+    // --apply the second finds the row the first just created; in a dry run
+    // nothing was written, so track it here or the dry run reports a CREATE that
+    // the real run will not perform — and a dry run whose counts do not match
+    // the apply is worse than none.
+    if (!$apply && isset($plannedPeople[strtolower($idir)])) {
+        echo "LINK person planned earlier in this run (same IDIR, another partner)\n";
+        $stats['linked_existing']++;
+        continue;
+    }
 
     // Rule 1: an existing person is linked, never rewritten. Their account_type
     // stays whatever it is — several partner contacts are CLB staff, and one is
@@ -186,6 +186,7 @@ foreach ($contacts as $i => $contact) {
     }
 
     echo "CREATE partner account for {$name} <{$email}>\n";
+    $plannedPeople[strtolower($idir)] = true;
     $stats['created']++;
 
     if ($i < count($contacts) - 1 && $delaySeconds > 0) {
