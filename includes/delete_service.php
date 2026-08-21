@@ -482,7 +482,9 @@ function deleteNoDependentCounts(PDO $db, string $id): array
  */
 function deleteDescribeAccessRequest(PDO $db, string $id): ?array
 {
-    $stmt = $db->prepare("SELECT id, idir, name, status FROM access_requests WHERE id = ?");
+    // Deliberately not filtered by kind: both staff and partner requests are
+    // deletable, and the subtitle below names which is which.
+    $stmt = $db->prepare("SELECT id, idir, name, status, kind FROM access_requests WHERE id = ?");
     $stmt->execute([$id]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($row === false) {
@@ -492,7 +494,8 @@ function deleteDescribeAccessRequest(PDO $db, string $id): ?array
     return [
         'exists'   => true,
         'title'    => $name !== '' ? $name : (string)$row['idir'],
-        'subtitle' => 'IDIR ' . (string)$row['idir'] . ' — ' . (string)$row['status'],
+        'subtitle' => 'IDIR ' . (string)$row['idir'] . ' — ' . (string)$row['status']
+            . (($row['kind'] ?? 'staff') === 'partner_contact' ? ' — partner contact request' : ' — staff access request'),
     ];
 }
 

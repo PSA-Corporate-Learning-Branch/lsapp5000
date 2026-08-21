@@ -190,6 +190,138 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
 }
 
 /**
+ * Partner contact requests — the queue a prospective CLPA files from the
+ * LearningHUB, reviewed on the partners admin Requests tab.
+ *
+ * These lived in storage/partner_contact_requests.json until #453 phase 4. That
+ * file was approved by ARRAY INDEX (`req_index` + `array_splice`), so two
+ * reviewers acting at once spliced the wrong row, dismissed requests vanished
+ * without trace, and nothing was audited.
+ *
+ * They now share `access_requests` with staff onboarding, separated by `kind`.
+ * That separation is load-bearing: approving a 'staff' request grants an
+ * internal LSApp account, so a 'partner_contact' row surfacing in the staff
+ * queue on people.php would let an admin grant internal access by mistake.
+ * Every read filters on kind — there is no unfiltered accessor here on purpose.
+ *
+ * @param array{idir?:string,name?:string,email?:string,title?:string} $data
+ * @return array{message:string,type:string,request_id?:int}
+ */
+function createPartnerContactRequest(PDO $db, int $partnerId, array $data): array
+{
+    $idir = strtolower(trim((string)($data['idir'] ?? '')));
+    $name = sanitizeText(trim((string)($data['name'] ?? '')));
+    $email = trim((string)($data['email'] ?? ''));
+
+    if ($name === '' || ($idir === '' && validateEmail($email) === null)) {
+        return ['message' => 'A name and either an IDIR or an email address are required.', 'type' => 'danger'];
+    }
+
+    $existing = $db->prepare(
+        "SELECT id, status FROM access_requests
+          WHERE kind = 'partner_contact' AND partner_id = ? AND idir = ? COLLATE NOCASE"
+    );
+    $existing->execute([$partnerId, $idir]);
+    $row = $existing->fetch(PDO::FETCH_ASSOC);
+    if ($row !== false) {
+        return [
+            'message' => $row['status'] === 'Pending'
+                ? 'A request for this person and partner is already waiting for review.'
+                : 'This person has already been reviewed for this partner.',
+            'type' => 'warning',
+            'request_id' => (int)$row['id'],
+        ];
+    }
+
+    $db->prepare(
+        "INSERT INTO access_requests (idir, kind, partner_id, name, email, title, status)
+         VALUES (?, 'partner_contact', ?, ?, ?, ?, 'Pending')"
+    )->execute([$idir, $partnerId, $name, $email, sanitizeText(trim((string)($data['title'] ?? '')))]);
+
+    return ['message' => 'Request submitted.', 'type' => 'success', 'request_id' => (int)$db->lastInsertId()];
+}
+
+/**
+ * Pending partner contact requests, oldest first, with the partner name resolved
+ * for display. Never returns staff onboarding requests.
+ *
+ * @return list<array<string, mixed>>
+ */
+function listPendingPartnerContactRequests(PDO $db): array
+{
+    return $db->query(
+        "SELECT ar.*, p.name AS partner_name
+           FROM access_requests ar
+           LEFT JOIN partners p ON p.id = ar.partner_id
+          WHERE ar.kind = 'partner_contact' AND ar.status = 'Pending'
+          ORDER BY ar.created_at, ar.id"
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Approve one request by id, creating the person and the contact together.
+ *
+ * The request is only marked Approved once the grant actually exists. The JSON
+ * queue spliced the entry out unconditionally, so a failed approval lost the
+ * request AND granted nothing, with no way to retry.
+ *
+ * @return array{message:string,type:string}
+ */
+function approvePartnerContactRequest(PDO $db, int $requestId, string $reviewedBy): array
+{
+    $stmt = $db->prepare(
+        "SELECT * FROM access_requests
+          WHERE id = ? AND kind = 'partner_contact' AND status = 'Pending'"
+    );
+    $stmt->execute([$requestId]);
+    $request = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($request === false) {
+        return ['message' => 'That request is no longer pending — someone may have reviewed it already.', 'type' => 'warning'];
+    }
+
+    $link = createLinkedPartnerContact($db, (int)$request['partner_id'], [
+        'idir' => $request['idir'],
+        'name' => $request['name'],
+        'email' => $request['email'],
+        'title' => $request['title'],
+    ]);
+
+    if ($link['type'] !== 'success') {
+        return $link;
+    }
+
+    $db->prepare(
+        "UPDATE access_requests
+            SET status = 'Approved', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
+          WHERE id = ?"
+    )->execute([$reviewedBy, $requestId]);
+
+    return ['message' => 'Contact approved.', 'type' => 'success'];
+}
+
+/**
+ * Deny one request by id. Marked Denied rather than deleted — the JSON queue
+ * simply lost dismissed requests, so there was no record that anyone had asked.
+ *
+ * @return array{message:string,type:string}
+ */
+function dismissPartnerContactRequest(PDO $db, int $requestId, string $reviewedBy): array
+{
+    $stmt = $db->prepare(
+        "UPDATE access_requests
+            SET status = 'Denied', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
+          WHERE id = ? AND kind = 'partner_contact' AND status = 'Pending'"
+    );
+    $stmt->execute([$reviewedBy, $requestId]);
+
+    if ($stmt->rowCount() === 0) {
+        return ['message' => 'That request is no longer pending.', 'type' => 'warning'];
+    }
+
+    return ['message' => 'Request dismissed.', 'type' => 'success'];
+}
+
+/**
  * Resolve an IDIR to a `people` row id, creating a partner account if there is
  * none. Returns null when the IDIR is unusable.
  *

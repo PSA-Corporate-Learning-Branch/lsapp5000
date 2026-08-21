@@ -23,8 +23,6 @@ class PartnerContactApprovalTest extends TestCase
     /** Renders pages in a subprocess, which needs a file-backed database (#387). */
     protected bool $usesFileDatabase = true;
 
-    private string $requestsFile;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -36,51 +34,41 @@ class PartnerContactApprovalTest extends TestCase
              VALUES (970, 'Ministry of Widgets', 'ministry-of-widgets', 'active')"
         );
 
-        $this->requestsFile = sys_get_temp_dir() . '/lsapp-tests/partner_contact_requests.json';
-        @mkdir(dirname($this->requestsFile), 0777, true);
-        $this->writeQueue([[
-            'partner_id' => 970,
-            'partner_slug' => 'ministry-of-widgets',
-            'partner_name' => 'Ministry of Widgets',
-            'name' => 'Tanya Testcase',
-            'email' => 'tanya.testcase@gov.bc.ca',
-            'idir' => 'ttestcase',
-            'title' => 'Learning Specialist',
-            'timestamp' => '2026-08-21T00:00:00+00:00',
-        ]]);
+        $this->seedRequest('ttestcase', 'Tanya Testcase', 'tanya.testcase@gov.bc.ca');
     }
 
-    protected function tearDown(): void
+    private function seedRequest(string $idir, string $name, string $email, int $partnerId = 970): int
     {
-        @unlink($this->requestsFile);
-        parent::tearDown();
-    }
+        $this->db->prepare(
+            "INSERT INTO access_requests (idir, kind, partner_id, name, email, title, status, created_at)
+             VALUES (?, 'partner_contact', ?, ?, ?, 'Learning Specialist', 'Pending', '2026-08-21 00:00:00')"
+        )->execute([$idir, $partnerId, $name, $email]);
 
-    /** @param list<array<string, mixed>> $requests */
-    private function writeQueue(array $requests): void
-    {
-        file_put_contents($this->requestsFile, json_encode($requests, JSON_PRETTY_PRINT));
+        return (int)$this->db->lastInsertId();
     }
 
     /** @return list<array<string, mixed>> */
-    private function readQueue(): array
+    private function pendingRequests(): array
     {
-        return json_decode((string)file_get_contents($this->requestsFile), true) ?: [];
+        return $this->db->query(
+            "SELECT * FROM access_requests WHERE kind = 'partner_contact' AND status = 'Pending'"
+        )->fetchAll(\PDO::FETCH_ASSOC);
     }
 
-    private function approve(int $index = 0): array
+    private function approve(?int $requestId = null): array
     {
+        $requestId ??= (int)$this->pendingRequests()[0]['id'];
+
         return $this->requestPage(
             'partners/index.php',
             ['tab' => 'requests'],
             [
                 'action' => 'approve_contact_request',
-                'req_index' => (string)$index,
+                'request_id' => (string)$requestId,
                 'csrf_token' => 'tok',
             ],
             ['REMOTE_USER' => 'IDIR\\TEST001'],
-            ['csrf_token' => 'tok'],
-            ['STORAGE_DIR' => dirname($this->requestsFile) . '/']
+            ['csrf_token' => 'tok']
         );
     }
 
@@ -128,7 +116,12 @@ class PartnerContactApprovalTest extends TestCase
     {
         $this->approve();
 
-        $this->assertSame([], $this->readQueue(), 'an approved request must not linger');
+        $this->assertSame([], $this->pendingRequests(), 'an approved request must not stay pending');
+        $this->assertSame(
+            'Approved',
+            $this->db->query("SELECT status FROM access_requests WHERE idir = 'ttestcase'")->fetchColumn(),
+            'and is kept as a record rather than deleted'
+        );
     }
 
     /**
@@ -138,19 +131,12 @@ class PartnerContactApprovalTest extends TestCase
      */
     public function testAFailedApprovalKeepsTheRequestAndWritesNoContact(): void
     {
-        $this->writeQueue([[
-            'partner_id' => 970,
-            'partner_name' => 'Ministry of Widgets',
-            'name' => 'Unknown',
-            'email' => 'unknown@gov.bc.ca',
-            'idir' => 'unknown',
-            'title' => '',
-            'timestamp' => '2026-08-21T00:00:00+00:00',
-        ]]);
+        $this->db->exec("DELETE FROM access_requests WHERE kind = 'partner_contact'");
+        $this->seedRequest('unknown', 'Unknown', 'unknown@gov.bc.ca');
 
         $this->approve();
 
-        $this->assertCount(1, $this->readQueue(), 'the request must stay in the queue');
+        $this->assertCount(1, $this->pendingRequests(), 'the request must stay pending');
         $this->assertSame(
             0,
             (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 970")->fetchColumn(),
@@ -164,15 +150,8 @@ class PartnerContactApprovalTest extends TestCase
      */
     public function testApprovingExistingStaffLinksWithoutDemotingThem(): void
     {
-        $this->writeQueue([[
-            'partner_id' => 970,
-            'partner_name' => 'Ministry of Widgets',
-            'name' => 'Test User 1',
-            'email' => 'test1@example.com',
-            'idir' => 'TEST001',
-            'title' => 'Admin',
-            'timestamp' => '2026-08-21T00:00:00+00:00',
-        ]]);
+        $this->db->exec("DELETE FROM access_requests WHERE kind = 'partner_contact'");
+        $this->seedRequest('test001', 'Test User 1', 'test1@example.com');
 
         $this->approve();
 

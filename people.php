@@ -188,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($requestId && in_array($action, ['approve_request', 'deny_request']) && isAdmin()) {
-        $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND status = 'Pending'");
+        $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND kind = 'staff' AND status = 'Pending'");
         $reqStmt->execute([':id' => $requestId]);
         $request = $reqStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -261,7 +261,7 @@ $lastAuditAt = $lastAuditRow['last_audit'] ?? null;
 // Load pending access requests
 $pendingRequests = [];
 try {
-    $pendingRequests = $db->query("SELECT * FROM access_requests WHERE status = 'Pending' ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $pendingRequests = $db->query("SELECT * FROM access_requests WHERE kind = 'staff' AND status = 'Pending' ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     // Table may not exist yet
 }
@@ -273,7 +273,7 @@ try {
 $deniedRequests = [];
 if (isSuperUser()) {
     try {
-        $deniedRequests = $db->query("SELECT * FROM access_requests WHERE status = 'Denied' ORDER BY reviewed_at DESC")->fetchAll(PDO::FETCH_ASSOC);
+        $deniedRequests = $db->query("SELECT * FROM access_requests WHERE kind = 'staff' AND status = 'Denied' ORDER BY reviewed_at DESC")->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         // Table may not exist yet
     }

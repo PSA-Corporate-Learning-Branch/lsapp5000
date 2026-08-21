@@ -300,17 +300,16 @@ $pendingRequestExists = false;
 $prefill = null; // null = needs API lookup; array = ready to show
 $needsApiLookup = false;
 if ($accessDenied) {
-    $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
-    if (file_exists($requestsFile)) {
-        $allRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
-        foreach ($allRequests as $r) {
-            if (($r['partner_id'] ?? '') == $partnerId
-                && !empty($r['idir'])
-                && strtolower($r['idir']) === strtolower($currentUser ?? '')) {
-                $pendingRequestExists = true;
-                break;
-            }
-        }
+    // Pending request lookup (#453 phase 4 — was a scan of a JSON file).
+    if ($currentUser) {
+        $pendingStmt = $db->prepare(
+            "SELECT 1 FROM access_requests
+              WHERE kind = 'partner_contact' AND status = 'Pending'
+                AND partner_id = ? AND idir = ? COLLATE NOCASE
+              LIMIT 1"
+        );
+        $pendingStmt->execute([$partnerId, $currentUser]);
+        $pendingRequestExists = (bool)$pendingStmt->fetchColumn();
     }
 
     // Pre-fill from existing contact record on another partner (fast DB lookup)

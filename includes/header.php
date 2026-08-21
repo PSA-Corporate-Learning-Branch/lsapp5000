@@ -149,7 +149,13 @@ $base = APP_BASE_PATH;
 
                     $pendingAccessCount = 0;
                     try {
-                        $pendingAccessCount = (int)$db->query("SELECT COUNT(*) FROM access_requests WHERE status = 'Pending'")->fetchColumn();
+                        // Staff onboarding only. This badge links to people.php's
+                        // approval queue, which grants internal accounts. Partner
+                        // contact requests share the table but are reviewed on the
+                        // partners admin Requests tab (#453 phase 4).
+                        $pendingAccessCount = (int)$db->query(
+                            "SELECT COUNT(*) FROM access_requests WHERE kind = 'staff' AND status = 'Pending'"
+                        )->fetchColumn();
                     } catch (PDOException $e) {
                         // Table may not exist yet
                     }
