@@ -83,7 +83,7 @@ class PartnerContactEditRequestTest extends TestCase
         $this->assertSame('updated@example.com', $row['email']);
         $this->assertSame('Manager', $row['title']);
         $this->assertSame('CLP Admin', $row['role']);
-        $this->assertSame('TEST003', $row['idir']);
+        $this->assertSame('test003', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
         $this->assertSame(3, (int)$row['person_id'], 'person_id must be recomputed from the new IDIR');
     }
 

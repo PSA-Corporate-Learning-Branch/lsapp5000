@@ -18,6 +18,8 @@
 
 require_once __DIR__ . '/text_sanitizer.php';
 require_once __DIR__ . '/logger.php';
+require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/people_picker_service.php';
 
 /**
  * Canonical partner-contact roles. Anything else submitted from the Role
@@ -188,6 +190,173 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
 }
 
 /**
+ * Resolve an IDIR to a `people` row id, creating a partner account if there is
+ * none. Returns null when the IDIR is unusable.
+ *
+ * Shared by createLinkedPartnerContact() and updatePartnerContact() so both
+ * halves of "a contact always points at a person" use the same rule. An existing
+ * person is returned untouched — never rewritten, never demoted (#453 phase 4).
+ *
+ * @param array{name?:string,email?:string,title?:string} $profile Used only when creating.
+ */
+function resolveOrCreatePartnerPerson(PDO $db, string $idir, array $profile): ?int
+{
+    $idir = strtolower(trim($idir));
+    $name = sanitizeText(trim((string)($profile['name'] ?? '')));
+    $email = trim((string)($profile['email'] ?? ''));
+
+    if ($name === '') {
+        return null;
+    }
+
+    // No IDIR means a non-employee contact — a case the schema has always
+    // supported (display-only: shown on course.php and partner_view.php, never
+    // signs in). Give them an external shell row rather than refusing, so the
+    // capability survives AND person_id is still never NULL. A shell has no real
+    // IDIR to match REMOTE_USER against, so it grants no access by construction.
+    if ($idir === '' || $idir === 'unknown') {
+        if (validateEmail($email) === null) {
+            return null;
+        }
+        try {
+            return findOrCreateExternalPerson($db, $name, $email, 'partner-contact');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    $find = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
+    $find->execute([$idir]);
+    $existing = $find->fetchColumn();
+    if ($existing !== false) {
+        return (int)$existing;
+    }
+
+    $db->prepare(
+        "INSERT INTO people (idir, name, email, title, status, role_level, account_type)
+         VALUES (?, ?, ?, ?, 'Active', 0, 'partner')"
+    )->execute([
+        $idir,
+        $name,
+        $email,
+        sanitizeText(trim((string)($profile['title'] ?? ''))),
+    ]);
+
+    return (int)$db->lastInsertId();
+}
+
+/**
+ * Create a partner contact together with the `people` row it points at, in one
+ * transaction — or create nothing.
+ *
+ * This is the fix for the defect that stranded 48 contacts (#453 phase 4). Every
+ * writer used to resolve the link with
+ *     person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+ * which yields NULL when the person is not in `people`. Partner administrators
+ * are by definition not Branch staff, so approving one produced a contact row
+ * that looked right and granted nothing: LearningHUB authorization INNER JOINs
+ * people on person_id, so a NULL is simply no access. The INSERT succeeded and
+ * the UI said "Contact added", which is why it went unnoticed for so long.
+ *
+ * Rules, in priority order:
+ *  1. An EXISTING person is linked, never rewritten. Several partner contacts
+ *     are Branch staff and one is a super user who contacts three partners —
+ *     stamping account_type='partner' over them would demote them out of their
+ *     own app.
+ *  2. A person who does not exist is created as account_type='partner',
+ *     role_level 0, with a lowercased idir.
+ *  3. Anything without a usable identity is refused outright. A half-created
+ *     row is the exact failure mode this exists to prevent, so it fails loudly
+ *     rather than writing a contact that grants nothing.
+ *
+ * Callers that already hold a resolved person id do not need this.
+ *
+ * @param array{idir?:string,name?:string,email?:string,title?:string,role?:string} $data
+ * @return array{message:string,type:string,contact_id?:int,person_id?:int}
+ */
+function createLinkedPartnerContact(PDO $db, int $partnerId, array $data): array
+{
+    $idir = strtolower(trim((string)($data['idir'] ?? '')));
+    $name = sanitizeText(trim((string)($data['name'] ?? '')));
+    $email = trim((string)($data['email'] ?? ''));
+
+    if ($name === '') {
+        return ['message' => 'Contact name is required.', 'type' => 'danger'];
+    }
+    // A placeholder identity is refused outright — those are the legacy import
+    // artefacts (#69) that cannot become people rows. A missing IDIR is NOT a
+    // placeholder: it means a non-employee contact, handled below via a shell.
+    if (isPlaceholderPartnerContact(['idir' => $idir ?: 'x', 'name' => $name, 'email' => $email])) {
+        return [
+            'message' => 'That looks like a placeholder rather than a real person. Enter a genuine name and email.',
+            'type' => 'danger',
+        ];
+    }
+    if ($idir === '' && validateEmail($email) === null) {
+        return [
+            'message' => 'Enter an IDIR, or an email address for a non-employee contact — '
+                . 'without one the contact cannot be linked to a person and would have no access.',
+            'type' => 'danger',
+        ];
+    }
+
+    $ownTransaction = !$db->inTransaction();
+    if ($ownTransaction) {
+        $db->beginTransaction();
+    }
+
+    try {
+        $personId = resolveOrCreatePartnerPerson($db, $idir, [
+            'name' => $name,
+            'email' => $email,
+            'title' => $data['title'] ?? '',
+        ]);
+        if ($personId === null) {
+            throw new PDOException('Could not resolve or create a person for IDIR ' . $idir);
+        }
+
+        $insert = $db->prepare(
+            "INSERT INTO partner_contacts (partner_id, person_id, name, email, title, role, idir, added_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))"
+        );
+        $insert->execute([
+            $partnerId,
+            $personId,
+            $name,
+            $email,
+            sanitizeText(trim((string)($data['title'] ?? ''))),
+            normalizePartnerContactRole($data['role'] ?? ''),
+            $idir,
+        ]);
+        $contactId = (int)$db->lastInsertId();
+
+        if ($ownTransaction) {
+            $db->commit();
+        }
+
+        return [
+            'message' => 'Contact added.',
+            'type' => 'success',
+            'contact_id' => $contactId,
+            'person_id' => $personId,
+        ];
+    } catch (PDOException $e) {
+        if ($ownTransaction && $db->inTransaction()) {
+            $db->rollBack();
+        }
+        app_log('error', 'Linked partner contact create failed', [
+            'partner_id' => $partnerId,
+            'idir' => $idir,
+            'error' => $e->getMessage(),
+        ]);
+        return [
+            'message' => 'Could not add that contact — nothing was saved. Check the IDIR and try again.',
+            'type' => 'danger',
+        ];
+    }
+}
+
+/**
  * Insert a new contact for a partner.
  *
  * @param array{name?:string,email?:string,title?:string,role?:string,idir?:string} $data
@@ -195,27 +364,9 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
  */
 function addPartnerContact(PDO $db, int $partnerId, array $data): array
 {
-    $name = sanitizeText(trim($data['name'] ?? ''));
-    if ($name === '') {
-        return ['message' => 'Contact name is required.', 'type' => 'danger'];
-    }
-
-    $idir = trim($data['idir'] ?? '');
-    $stmt = $db->prepare(
-        "INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))"
-    );
-    $stmt->execute([
-        $partnerId,
-        $name,
-        trim($data['email'] ?? ''),
-        sanitizeText(trim($data['title'] ?? '')),
-        normalizePartnerContactRole($data['role'] ?? ''),
-        $idir,
-        $idir,
-    ]);
-
-    return ['message' => 'Contact added.', 'type' => 'success'];
+    // Delegates so there is exactly one path that creates a contact, and it is
+    // the one that cannot leave person_id NULL (#453 phase 4).
+    return createLinkedPartnerContact($db, $partnerId, $data);
 }
 
 /**
@@ -232,20 +383,35 @@ function updatePartnerContact(PDO $db, int $partnerId, int $contactId, array $da
         return ['message' => 'Contact name is required.', 'type' => 'danger'];
     }
 
-    $idir = trim($data['idir'] ?? '');
+    $idir = strtolower(trim($data['idir'] ?? ''));
+    $email = trim($data['email'] ?? '');
+    // Correcting an IDIR must re-point at a real person, not blank the link.
+    // The old scalar subquery quietly wrote NULL when the IDIR was not already
+    // in `people`, which is how editing a stranded contact left it stranded.
+    $personId = resolveOrCreatePartnerPerson($db, $idir, [
+        'name' => $name,
+        'email' => $email,
+        'title' => $data['title'] ?? '',
+    ]);
+    if ($personId === null) {
+        return [
+            'message' => 'Could not resolve that IDIR to a person — nothing was changed.',
+            'type' => 'danger',
+        ];
+    }
+
     $stmt = $db->prepare(
         "UPDATE partner_contacts
-            SET name = ?, email = ?, title = ?, role = ?, idir = ?,
-                person_id = (SELECT id FROM people WHERE idir = ? COLLATE NOCASE)
+            SET name = ?, email = ?, title = ?, role = ?, idir = ?, person_id = ?
           WHERE id = ? AND partner_id = ?"
     );
     $stmt->execute([
         $name,
-        trim($data['email'] ?? ''),
+        $email,
         sanitizeText(trim($data['title'] ?? '')),
         normalizePartnerContactRole($data['role'] ?? ''),
         $idir,
-        $idir,
+        $personId,
         $contactId,
         $partnerId,
     ]);
