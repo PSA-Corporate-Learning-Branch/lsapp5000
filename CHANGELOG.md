@@ -26,6 +26,17 @@ history and closed PRs.
   Learning team, and are labelled **Partner** in the people directory. Nobody
   holds a `partner` account until the backfill runs — this change only makes it
   safe to create one. Run `tools/migrate_people_account_type.php`.
+
+### Fixed
+- **Legacy `partner_contacts` import artefacts cleaned up.** (#453, closes #69)
+  14 placeholder contacts left by the legacy import (`unknown` /
+  `unknown@gov.bc.ca`) are removed — a partner with no contact is more useful
+  than one with a fake contact, because it is visibly missing and can be
+  chased. Mixed-case IDIRs are lowercased and the two `added_at` formats
+  normalized so the column sorts chronologically. Deletions are recorded by the
+  existing audit triggers with full prior state. Run
+  `tools/partner_contacts_hygiene.php` (dry run by default, `--apply` to
+  commit).
 - **Two CI security scanners were passing without checking anything.** (#395,
   #396) The Nuclei job had never scanned: `reports/` is gitignored so the
   directory did not exist after checkout, Nuclei aborted trying to create its
