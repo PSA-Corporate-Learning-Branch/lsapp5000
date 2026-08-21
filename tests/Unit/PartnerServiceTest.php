@@ -60,15 +60,34 @@ class PartnerServiceTest extends TestCase
 
         $row = $this->db->query("SELECT * FROM partner_contacts WHERE name = 'Jane Doe'")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('CLP Admin', $row['role']);
-        $this->assertSame('TEST001', $row['idir']);
+        $this->assertSame('test001', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
         $this->assertSame(1, (int)$row['person_id']);
     }
 
     public function testAddPartnerContactDropsUnknownRole(): void
     {
-        addPartnerContact($this->db, 50, ['name' => 'No Role', 'role' => 'Director']);
+        addPartnerContact($this->db, 50, [
+            'name' => 'No Role',
+            'role' => 'Director',
+            'email' => 'no.role@example.org',
+        ]);
         $row = $this->db->query("SELECT role FROM partner_contacts WHERE name = 'No Role'")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('', $row['role']);
+    }
+
+    /**
+     * A contact with neither an IDIR nor an email has no resolvable identity, so
+     * it can never be linked to a person and would grant nothing. Since #453
+     * phase 4 that is refused rather than written (it is how 48 contacts ended up
+     * stranded).
+     */
+    public function testAddPartnerContactRefusesAnUnidentifiableContact(): void
+    {
+        $result = addPartnerContact($this->db, 50, ['name' => 'Ghost']);
+
+        $this->assertSame('danger', $result['type']);
+        $count = (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE name = 'Ghost'")->fetchColumn();
+        $this->assertSame(0, $count);
     }
 
     public function testAddPartnerContactRejectsEmptyName(): void
@@ -99,22 +118,40 @@ class PartnerServiceTest extends TestCase
         $this->assertSame('new@example.com', $row['email']);
         $this->assertSame('Boss', $row['title']);
         $this->assertSame('CLP Committee member', $row['role']);
-        $this->assertSame('TEST002', $row['idir']);
+        $this->assertSame('test002', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
         $this->assertSame(2, (int)$row['person_id'], 'person_id must be recomputed from the new IDIR');
     }
 
-    public function testUpdatePartnerContactClearsPersonIdForUnknownIdir(): void
+    /**
+     * This used to assert that an unrecognised IDIR CLEARED person_id — which was
+     * the bug, not the behaviour: editing a stranded contact left it stranded,
+     * and the UI reported success. An unknown IDIR now creates the partner
+     * account and links it (#453 phase 4).
+     */
+    public function testUpdatePartnerContactCreatesAndLinksAnUnknownIdir(): void
     {
         $id = $this->insertContact(50, 'Internal', 'TEST001', 1);
-        updatePartnerContact($this->db, 50, $id, ['name' => 'Internal', 'idir' => 'nobody']);
-        $row = $this->fetchContact($id);
-        $this->assertNull($row['person_id']);
+
+        $result = updatePartnerContact($this->db, 50, $id, ['name' => 'Internal', 'idir' => 'nobody']);
+        $this->assertSame('success', $result['type']);
+
+        $personId = $this->fetchContact($id)['person_id'];
+        $this->assertNotNull($personId, 'person_id must never be blanked');
+
+        $person = $this->db->query("SELECT idir, account_type FROM people WHERE id = " . (int)$personId)
+            ->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('nobody', $person['idir']);
+        $this->assertSame('partner', $person['account_type']);
     }
 
     public function testUpdatePartnerContactDropsUnknownRole(): void
     {
         $id = $this->insertContact(50, 'X', '', null, 'CLP Admin');
-        updatePartnerContact($this->db, 50, $id, ['name' => 'X', 'role' => 'Whatever']);
+        updatePartnerContact($this->db, 50, $id, [
+            'name' => 'X',
+            'role' => 'Whatever',
+            'email' => 'x@example.org',
+        ]);
         $this->assertSame('', $this->fetchContact($id)['role']);
     }
 

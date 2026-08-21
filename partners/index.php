@@ -76,15 +76,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             // Insert initial contact if provided
             $contactName = sanitizeText($_POST['contact_name'] ?? '');
             if ($contactName) {
-                $contactIdir = trim($_POST['contact_idir'] ?? '');
-                $contactStmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
-                $contactStmt->execute([
-                    $newId,
-                    $contactName,
-                    trim($_POST['contact_email'] ?? ''),
-                    sanitizeText($_POST['contact_title'] ?? ''),
-                    $contactIdir,
-                    $contactIdir,
+                // Goes through the service so the contact can never be written
+                // without a linked people row (#453 phase 4).
+                createLinkedPartnerContact($db, (int)$newId, [
+                    'idir' => $_POST['contact_idir'] ?? '',
+                    'name' => $contactName,
+                    'email' => $_POST['contact_email'] ?? '',
+                    'title' => $_POST['contact_title'] ?? '',
                 ]);
             }
 
@@ -220,33 +218,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $reqIdir = $req['idir'] ?? '';
             $reqTitle = $req['title'] ?? '';
 
-            // Insert into partner_contacts
-            $stmt = $db->prepare("INSERT INTO partner_contacts (partner_id, name, email, title, idir, person_id, added_at) VALUES (?, ?, ?, ?, ?, (SELECT id FROM people WHERE idir = ? COLLATE NOCASE), datetime('now', 'localtime'))");
-            $stmt->execute([$reqPartnerId, $reqName, $reqEmail, $reqTitle, $reqIdir, $reqIdir]);
+            // Create the person and the contact together, or neither. This is the
+            // call that stranded CIRMO's administrator: the old scalar subquery
+            // wrote NULL for anyone not already in `people` — which every partner
+            // administrator is — and the approval reported success while granting
+            // nothing (#453 phase 4).
+            $linkResult = createLinkedPartnerContact($db, $reqPartnerId, [
+                'idir' => $reqIdir,
+                'name' => $reqName,
+                'email' => $reqEmail,
+                'title' => $reqTitle,
+            ]);
 
-            // Remove from JSON
-            array_splice($allRequests, $reqIndex, 1);
-            file_put_contents($requestsFile, json_encode($allRequests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            if ($linkResult['type'] !== 'success') {
+                // Leave the request in the queue so it can be corrected and retried
+                // rather than silently disappearing with nothing granted.
+                $message = 'Could not approve ' . htmlspecialchars($reqName) . ': ' . $linkResult['message'];
+                $messageType = 'danger';
+            } else {
+                // Remove from the queue only once the grant actually exists.
+                array_splice($allRequests, $reqIndex, 1);
+                file_put_contents($requestsFile, json_encode($allRequests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
-            // Send approval emails
-            require_once __DIR__ . '/../includes/email_service.php';
-            $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
-            $pStmt->execute([$reqPartnerId]);
-            $partnerRow = $pStmt->fetch();
-            $authUser = getCurrentUser();
-            $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
-            $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId);
+                // Send approval emails
+                require_once __DIR__ . '/../includes/email_service.php';
+                $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
+                $pStmt->execute([$reqPartnerId]);
+                $partnerRow = $pStmt->fetch();
+                $authUser = getCurrentUser();
+                $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
+                $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId);
 
-            $emailResults = triggerEmailEvent('partner.contact_approved', [
-                'partner_name' => $partnerRow['name'] ?? '',
-                'requester_name' => $reqName,
-                'requester_email' => $reqEmail,
-                'approved_by' => $userName,
-                'dashboard_url' => $dashboardUrl,
-            ], [$reqEmail]);
+                $emailResults = triggerEmailEvent('partner.contact_approved', [
+                    'partner_name' => $partnerRow['name'] ?? '',
+                    'requester_name' => $reqName,
+                    'requester_email' => $reqEmail,
+                    'approved_by' => $userName,
+                    'dashboard_url' => $dashboardUrl,
+                ], [$reqEmail]);
 
-            $message = "Contact $reqName approved for " . htmlspecialchars($partnerRow['name'] ?? '') . '. ' . summarizeEmailTriggerResults($emailResults);
-            $messageType = 'success';
+                $message = "Contact $reqName approved for " . htmlspecialchars($partnerRow['name'] ?? '') . '. ' . summarizeEmailTriggerResults($emailResults);
+                $messageType = 'success';
+            }
         }
     } elseif ($action === 'dismiss_contact_request') {
         $reqIndex = (int)($_POST['req_index'] ?? -1);
