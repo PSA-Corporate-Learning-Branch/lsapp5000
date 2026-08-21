@@ -332,6 +332,11 @@ $orderBy = match ($sortOrder) {
     default => "p.name $sqlDir",
 };
 
+require_once __DIR__ . '/includes/partner_service.php';
+// Partner administrators hold people rows (#453) and are otherwise
+// indistinguishable from staff in this list (#458). One query, not one per row.
+$partnerAffiliations = partnerAffiliationsByPerson($db);
+
 $query = "SELECT p.*, t.name AS team_name, t.is_branch AS team_is_branch
           FROM people p
           LEFT JOIN teams t ON t.id = p.role
@@ -613,7 +618,7 @@ include 'includes/header.php';
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
                                                     <?php if (($person['account_type'] ?? 'staff') === 'partner') : ?>
                                                         <span class="badge bg-info-subtle text-info-emphasis"
-                                                              title="Learning partner administrator — manages their own courses in the LearningHUB, with no access to this app.">Partner</span>
+                                                              title="Corporate Learning Partner Administrator — manages their own courses in the LearningHUB, with no access to this app.">CLPA</span>
                                                     <?php elseif ($rl >= 2) : ?>
                                                         <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
                                                     <?php elseif ($rl >= 1) : ?>
@@ -667,6 +672,11 @@ include 'includes/header.php';
                                                     <?php if (!empty($person['contractor_org'])) : ?>
                                                         <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($person['contractor_org']) ?></span>
                                                     <?php endif; ?>
+                                                    <?php foreach ($partnerAffiliations[(int)$person['id']] ?? [] as $aff) : ?>
+                                                        <a class="badge bg-info-subtle text-info-emphasis text-decoration-none"
+                                                           href="<?= APP_BASE_PATH ?>/partner_view.php?id=<?= (int)$aff['partner_id'] ?>"
+                                                           title="Learning partner<?= $aff['role_label'] !== '' ? ' — ' . htmlspecialchars($aff['role_label']) : '' ?>"><?= htmlspecialchars($aff['partner_name']) ?></a>
+                                                    <?php endforeach; ?>
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                                                     <?php endif; ?>
@@ -687,7 +697,7 @@ include 'includes/header.php';
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
                                                     <?php if (($person['account_type'] ?? 'staff') === 'partner') : ?>
                                                         <span class="badge bg-info-subtle text-info-emphasis"
-                                                              title="Learning partner administrator — manages their own courses in the LearningHUB, with no access to this app.">Partner</span>
+                                                              title="Corporate Learning Partner Administrator — manages their own courses in the LearningHUB, with no access to this app.">CLPA</span>
                                                     <?php elseif ($rl >= 2) : ?>
                                                         <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
                                                     <?php elseif ($rl >= 1) : ?>

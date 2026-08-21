@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/vacation_service.php';
 require_once __DIR__ . '/includes/documentation_bookmark_service.php';
 require_once __DIR__ . '/includes/documentation_owner_service.php';
+require_once __DIR__ . '/includes/partner_service.php';
 
 // Require authentication to view person details
 requireAuth();
@@ -272,6 +273,10 @@ $functionsStmt = $db->prepare("
 ");
 $functionsStmt->execute([$idir]);
 $personFunctions = $functionsStmt->fetchAll();
+
+// Partner administrators hold people rows (#453), so without this a CLPA's
+// profile is indistinguishable from a colleague's (#458).
+$partnerAffiliations = personPartnerAffiliations($db, (int)$person['id']);
 
 // GitHub stats from database (populated by people audit sync)
 $githubStats = null;
@@ -555,6 +560,36 @@ if (!empty($person['role'])) {
                                 <?php if (!empty($person['phone'])) : ?>
                                 <dt class="col-sm-4">Phone</dt>
                                 <dd class="col-sm-8"><a href="tel:<?= htmlspecialchars($person['phone']) ?>"><?= htmlspecialchars($person['phone']) ?></a></dd>
+                                <?php endif; ?>
+
+                                <?php
+                                // account_type is the durable fact; the affiliation list is not.
+                                // Retiring someone's last contact row must not turn their profile
+                                // back into a staff-looking one (#458).
+                                $isPartnerProfile = ($person['account_type'] ?? 'staff') === 'partner';
+                                if (!empty($partnerAffiliations) || $isPartnerProfile) :
+                                    ?>
+                                <dt class="col-sm-4">Partner</dt>
+                                <dd class="col-sm-8">
+                                    <?php foreach ($partnerAffiliations as $aff) : ?>
+                                        <div class="mb-1">
+                                            <a href="<?= APP_BASE_PATH ?>/partner_view.php?id=<?= (int)$aff['partner_id'] ?>">
+                                                <?= htmlspecialchars($aff['partner_name']) ?>
+                                            </a>
+                                            <?php if ($aff['role_label'] !== '') : ?>
+                                                <span class="badge bg-info-subtle text-info-emphasis ms-1"><?= htmlspecialchars($aff['role_label']) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                    <?php if (empty($partnerAffiliations)) : ?>
+                                        <span class="text-body-secondary">No current partner assignment</span>
+                                    <?php endif; ?>
+                                    <?php if ($isPartnerProfile) : ?>
+                                        <p class="small text-body-secondary mb-0">
+                                            Manages partner courses in the LearningHUB. Not a Corporate Learning Branch employee.
+                                        </p>
+                                    <?php endif; ?>
+                                </dd>
                                 <?php endif; ?>
 
                                 <?php if ($teamName) : ?>
