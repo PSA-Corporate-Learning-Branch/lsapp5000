@@ -13,6 +13,17 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Partner administrators are identified as such in the people directory and on
+  their profiles.** (#458) Since #453 moved them into the `people` table they
+  have been indistinguishable from Corporate Learning Branch staff. A profile
+  now names the partner organization(s) the person administers, links through to
+  the partner, and says plainly that they are not a Branch employee; the people
+  list shows the organization name beside a **CLPA** badge rather than a bare
+  flag. The role label follows the stored role, so a CLP Committee member is not
+  described as an administrator and legacy `Unknown` values are not rendered at
+  all.
+
 ### Security
 - **Learning-partner administrators are now a distinct kind of account.** (#453)
   Partner admins are moving into the shared `people` table so the app keeps one
