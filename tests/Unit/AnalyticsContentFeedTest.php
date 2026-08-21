@@ -148,4 +148,62 @@ class AnalyticsContentFeedTest extends TestCase
         $this->assertNull(analyticsContentFeedUpdatedAt($c));
         $this->assertSame(0, analyticsFileHitsSummary($c)['countable_files']);
     }
+
+    // ----- the feed gates a deletion, so it must never publish a guess -------
+
+    public function testMaintenanceDoesNotRepublishTheFeedWhileIngestIsBehind(): void
+    {
+        // The feed decides whether a file looks abandoned enough to purge, and
+        // the inventory reads a MISSING row as "no traffic". Rebuilding from an
+        // incomplete ingest therefore replaces a known-good snapshot with one
+        // that marks live content as untouched.
+        require_once __DIR__ . '/../../includes/analytics_jobs_service.php';
+        $a = $this->analyticsDb();
+        $c = $this->contentDb();
+        $c->exec("INSERT INTO scan_runs (source, status) VALUES ('learning', 'completed')");
+        $fileId = $this->addFile($c, 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/briw/index.html', 'learning');
+        $this->addHit($a, '2026-08-14', 'gww.bcpublicservice.gov.bc.ca', '/learning/briw/index.html');
+        $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:01','intranet',10,10,1,0,NULL)")->execute();
+
+        // A healthy run publishes a good snapshot.
+        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-15');
+        $good = (int)$c->query("SELECT hits_365d FROM file_hits WHERE file_id = $fileId")->fetchColumn();
+        $this->assertGreaterThan(0, $good, 'precondition: the file has recorded traffic');
+
+        // Now ingest falls behind and the hits table is not yet complete.
+        $a->exec("DELETE FROM hits");
+        $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-16 03:00:00','2026-08-16 03:00:45','intranet',10,5,1,1,NULL)")->execute();
+
+        $res = analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-16');
+
+        $this->assertTrue($res['skipped']);
+        $this->assertSame($good, (int)$c->query("SELECT hits_365d FROM file_hits WHERE file_id = $fileId")->fetchColumn(), 'the last healthy snapshot must be retained, not replaced with zeroes');
+        $this->assertSame('skipped', $res['content_feed']['status'] ?? null, 'and the run must say it did not republish');
+    }
+
+    public function testTheFeedReportsItsOwnFreshnessAndCompleteness(): void
+    {
+        require_once __DIR__ . '/../../includes/analytics_jobs_service.php';
+        $a = $this->analyticsDb();
+        $c = $this->contentDb();
+        $c->exec("INSERT INTO scan_runs (source, status) VALUES ('learning', 'completed')");
+        $this->addFile($c, 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/briw/index.html', 'learning');
+        $this->addHit($a, '2026-08-14', 'gww.bcpublicservice.gov.bc.ca', '/learning/briw/index.html');
+        $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:01','intranet',10,10,1,0,NULL)")->execute();
+
+        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-15');
+        $ok = analyticsContentFeedStatus($c);
+        $this->assertTrue($ok['complete'], 'a healthy rebuild is complete');
+        $this->assertNotNull($ok['generated_at']);
+
+        // Behind: the stored status must flip so a reviewer can see the numbers
+        // are older than they look.
+        $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-16 03:00:00','2026-08-16 03:00:45','intranet',10,5,1,1,NULL)")->execute();
+        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-16');
+
+        $stale = analyticsContentFeedStatus($c);
+        $this->assertFalse($stale['complete'], 'the feed is now older than the data it describes');
+        $this->assertSame($ok['generated_at'], $stale['generated_at'], 'and still carries the timestamp of the last good rebuild');
+        $this->assertNotSame('', (string)$stale['note']);
+    }
 }

@@ -525,6 +525,143 @@ class AnalyticsFrozenMonthTest extends TestCase
         $this->assertTrue((bool)($res['skip_escalated'] ?? false), 'a prolonged skip is escalated, not left to be noticed');
     }
 
+    // ----- a source must be able to stop being behind ------------------------
+
+    public function testACleanNoOpPassClearsAStuckBudgetExhaustedFlag(): void
+    {
+        // A run that stops exactly on the batch boundary records
+        // budget_exhausted = 1 even though it finished the file. The next pass
+        // has nothing to read, and quiet no-op ticks are deliberately not
+        // recorded — so the exhausted row stays the latest one forever and
+        // rollups, de-identification and the content feed are all blocked
+        // indefinitely by a source that is in fact caught up.
+        $db = $this->memDb();
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:45','intranet',500,500,1,1,NULL)");
+        $this->assertSame(['intranet'], analyticsSourcesBehind($db, ['intranet']), 'precondition: marked behind');
+
+        // A clean pass over the same source that reads nothing new.
+        analyticsRecordCaughtUp($db, 'intranet');
+
+        $this->assertSame([], analyticsSourcesBehind($db, ['intranet']), 'a source with nothing left to read is not behind');
+    }
+
+    public function testClearingIsScopedToTheSourceThatCaughtUp(): void
+    {
+        $db = $this->memDb();
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:45','intranet',500,500,1,1,NULL)");
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:45','public',500,500,1,1,NULL)");
+
+        analyticsRecordCaughtUp($db, 'intranet');
+
+        $this->assertSame(['public'], analyticsSourcesBehind($db, ['intranet', 'public']), 'the other source really is still behind');
+    }
+
+    public function testAnAlreadyHealthySourceIsNotSpammedWithNoOpRuns(): void
+    {
+        $db = $this->memDb();
+        $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:01','intranet',10,10,1,0,NULL)");
+        $before = (int)$db->query("SELECT COUNT(*) FROM ingest_runs")->fetchColumn();
+
+        analyticsRecordCaughtUp($db, 'intranet');
+        analyticsRecordCaughtUp($db, 'intranet');
+
+        $this->assertSame($before, (int)$db->query("SELECT COUNT(*) FROM ingest_runs")->fetchColumn(), 'nothing to clear, nothing to write — the run log stays readable');
+    }
+
+    // ----- reporting correctness (PR #442 review, items 5-8) -----------------
+
+    public function testTheHitThatTriggersAStaleRefreshGetsTheNewMinistry(): void
+    {
+        // Ingest re-arms resolution after 180 days but denormalises the
+        // PREVIOUS dimensions onto the triggering hit, and the resolver
+        // back-fills only rows where ministry IS NULL — so that hit kept the
+        // old ministry forever, which is precisely the hit that proved the
+        // person had moved.
+        $db = $this->memDb();
+        $db->exec("INSERT INTO visitors (visitor_key, idir_pending, idir_pending_since, ministry, division, branch, resolved_at, first_seen, last_seen)
+            VALUES ('v1', 'ahaggett', '2026-08-14 09:00:00', 'Old Ministry', 'Old Div', 'Old Branch', '2026-01-01 09:00:00', '2026-01-01 09:00:00', '2026-08-14 09:00:00')");
+        $db->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status, visitor_key, ministry, division, branch)
+            VALUES ('intranet','log','2026-08-14 12:00:00','2026-08-14','h','/c1/a.html','page',200,'v1','Old Ministry','Old Div','Old Branch')")->execute();
+
+        analyticsResolvePendingVisitors($db, fn() => [
+            'status' => 'ok',
+            'record' => ['Organization' => 'New Ministry', 'level2_division' => 'New Div', 'level3_branch' => 'New Branch'],
+        ], ['now' => '2026-08-15 09:00:00', 'delay_ms' => 0]);
+
+        $this->assertSame('New Ministry', $db->query("SELECT ministry FROM hits")->fetchColumn(), 'the hit that triggered the refresh must be corrected too');
+        $this->assertSame('New Branch', $db->query("SELECT branch FROM hits")->fetchColumn());
+    }
+
+    public function testAnAllTimeSummaryDoesNotMixPrunedHitsWithRetainedRollups(): void
+    {
+        // Hit totals come from retained `hits`; visitor totals can come from
+        // frozen rollups. After retention pruning that produced "0 hits,
+        // approximately 1 visitor" for the same period.
+        $db = $this->memDb();
+        $db->exec("INSERT INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at)
+            VALUES ('month','2024-01','course','C1',12,12,0,3,'2024-02-02 03:00:00')");
+        $db->exec("INSERT INTO month_state (period_key, rolled_at, max_hit_id, deidentified_at) VALUES ('2024-01','2024-02-02 03:00:00',1,'2024-02-02 03:00:00')");
+        // Every raw hit for that month has since been pruned.
+
+        $summary = analyticsCourseSummary($db, 'C1', '2024-01-01', '2026-08-15', '2026-07-11');
+
+        $this->assertFalse(
+            $summary['hits'] === 0 && $summary['visitors'] > 0,
+            'a period cannot hold zero hits and some visitors: ' . json_encode($summary)
+        );
+        $this->assertSame(12, $summary['hits'], 'hit counts survive in the rollup and must be used once the raw rows are gone');
+    }
+
+    public function testOverviewTotalsPropagateUnknownVisitorState(): void
+    {
+        $db = $this->memDb();
+        $this->seedAndFreeze($db);
+        $this->seedHit($db, '2026-06-20', 'v9', 'C1', '/c1/late.html');
+        analyticsMaintenanceRun($db, $this->opts(), '2026-08-16');
+
+        $totals = analyticsOverviewTotals($db, '2026-06-01', '2026-08-16', '2026-07-12');
+        $this->assertArrayHasKey('visitors_known', $totals['total'], 'the overview must carry the unknown state, not silently drop it');
+        $this->assertFalse($totals['total']['visitors_known'], 'June is unknown, so a range covering June is unknown');
+    }
+
+    public function testChartMonthUniquesReportUnknownRatherThanAStaleNumber(): void
+    {
+        $db = $this->memDb();
+        $this->seedAndFreeze($db);
+        $db->exec("UPDATE rollups SET visitors = 7, visitors_known = 0 WHERE period_type='month' AND period_key='2026-06' AND scope_type='site'");
+
+        $months = analyticsMonthUniques($db, 'site', '', '2026-06-01', '2026-08-16');
+        $this->assertArrayHasKey('2026-06', $months);
+        $this->assertNull($months['2026-06'], 'a figure the data can no longer support must not be charted as 7');
+        $this->assertNotNull($months['2026-07'] ?? null, 'an untouched month still reports its number');
+    }
+
+    public function testThePagesReportNeverAttributesOneRowToAnArbitraryCourse(): void
+    {
+        // Beacon URLs intentionally drop query strings, so several LMS courses
+        // can share one path. Grouping by host/path while selecting a bare
+        // course_id let SQLite pick whichever it liked, and the row linked to
+        // it as though that were the answer.
+        $db = $this->memDb();
+        foreach (['C1', 'C2'] as $course) {
+            $db->prepare("INSERT INTO hits (source, via, ts_utc, date_local, host, path, hit_type, status, course_id, visitor_key)
+                VALUES ('intranet','log','2026-08-14 12:00:00','2026-08-14','h','/shared/page.html','page',200,?,?)")
+                ->execute([$course, 'v-' . $course]);
+        }
+
+        $result = analyticsTopPages($db, '2026-08-01', '2026-08-16', [], 'hits', 'desc', 10, 0, null);
+        $row = null;
+        foreach ($result['rows'] ?? $result as $r) {
+            if (($r['path'] ?? '') === '/shared/page.html') {
+                $row = $r;
+            }
+        }
+        $this->assertNotNull($row, 'the page should still be reported');
+        $this->assertSame(2, (int)$row['hits']);
+        $this->assertNull($row['course_id'], 'mixed attribution must be represented as mixed, not as one arbitrary winner');
+        $this->assertSame(2, (int)($row['course_count'] ?? 0), 'and the report should say how many courses share the path');
+    }
+
     // ----- migration of an existing database --------------------------------
 
     public function testBackfillDoesNotMistakeUnauthenticatedTrafficForDeidentification(): void

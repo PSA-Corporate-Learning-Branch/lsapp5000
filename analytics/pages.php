@@ -137,6 +137,8 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td>
                                     <?php if ($r['course_id']) : ?>
                                     <a href="<?= $base ?>/course.php?id=<?= urlencode($r['course_id']) ?>&tab=stats"><?= htmlspecialchars($courseNames[$r['course_id']] ?? $r['course_id']) ?></a>
+                                    <?php elseif ((int)($r['course_count'] ?? 0) > 1) : ?>
+                                    <abbr title="Several courses are served from this path — beacon URLs omit query strings, so their traffic cannot be told apart here." class="text-decoration-none text-body-secondary"><?= (int)$r['course_count'] ?> courses</abbr>
                                     <?php else : ?>
                                     <span class="text-body-secondary">—</span>
                                     <?php endif; ?>

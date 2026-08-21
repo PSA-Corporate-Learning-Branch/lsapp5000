@@ -36,6 +36,17 @@ function analyticsContentFeedEnsureSchema(PDO $cDb): void
     )");
     $cDb->exec("CREATE INDEX IF NOT EXISTS idx_file_hits_365 ON file_hits(hits_365d)");
     $cDb->exec("CREATE INDEX IF NOT EXISTS idx_file_hits_last ON file_hits(last_hit_at)");
+    // Provenance for the numbers above. A reviewer about to purge a file needs
+    // to know not just when the feed was built but whether the run that built
+    // it saw complete data — a missing file_hits row reads as "no traffic",
+    // which is the answer that authorises deletion.
+    $cDb->exec("CREATE TABLE IF NOT EXISTS file_hits_status (
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        generated_at TEXT,
+        complete INTEGER NOT NULL DEFAULT 0,
+        checked_at TEXT,
+        note TEXT
+    )");
 }
 
 /**
@@ -234,7 +245,9 @@ function analyticsRebuildFileHits(PDO $aDb, PDO $cDb, ?string $today = null, arr
         $cDb->rollBack();
         throw $e;
     }
+    analyticsContentFeedRecordStatus($cDb, true, $now, '');
     $result['files'] = count($perFile);
+    $result['status'] = 'rebuilt';
     $result['elapsed'] = round(microtime(true) - $t0, 3);
     return $result;
 }
@@ -274,6 +287,56 @@ function analyticsContentFeedTableExists(PDO $cDb): bool
 /**
  * When the feed last ran (max updated_at), or null.
  */
+/**
+ * Record whether the stored feed reflects complete data.
+ *
+ * $complete = false leaves file_hits and generated_at alone: the point is to
+ * keep the last good snapshot while making clear it is no longer current.
+ */
+function analyticsContentFeedRecordStatus(PDO $cDb, bool $complete, ?string $generatedAt, string $note): void
+{
+    analyticsContentFeedEnsureSchema($cDb);
+    $now = gmdate('Y-m-d H:i:s');
+    if ($complete) {
+        $st = $cDb->prepare("INSERT INTO file_hits_status (id, generated_at, complete, checked_at, note) VALUES (1, ?, 1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET generated_at = excluded.generated_at, complete = 1, checked_at = excluded.checked_at, note = excluded.note");
+        $st->execute([$generatedAt, $now, $note]);
+        return;
+    }
+    $st = $cDb->prepare("INSERT INTO file_hits_status (id, generated_at, complete, checked_at, note) VALUES (1, NULL, 0, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET complete = 0, checked_at = excluded.checked_at, note = excluded.note");
+    $st->execute([$now, $note]);
+}
+
+/**
+ * @return array{generated_at: ?string, complete: bool, checked_at: ?string, note: string}
+ */
+function analyticsContentFeedStatus(PDO $cDb): array
+{
+    $blank = ['generated_at' => null, 'complete' => false, 'checked_at' => null, 'note' => ''];
+    if (!analyticsContentFeedTableExists($cDb)) {
+        return $blank;
+    }
+    $tbl = $cDb->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'file_hits_status'")->fetchColumn();
+    if ($tbl === false) {
+        // Feed written before provenance was tracked: fall back to the row
+        // timestamps rather than claiming to know nothing.
+        $at = analyticsContentFeedUpdatedAt($cDb);
+        return ['generated_at' => $at, 'complete' => $at !== null, 'checked_at' => $at, 'note' => ''];
+    }
+    $r = $cDb->query("SELECT generated_at, complete, checked_at, note FROM file_hits_status WHERE id = 1")->fetch(PDO::FETCH_ASSOC);
+    if (!$r) {
+        $at = analyticsContentFeedUpdatedAt($cDb);
+        return ['generated_at' => $at, 'complete' => $at !== null, 'checked_at' => $at, 'note' => ''];
+    }
+    return [
+        'generated_at' => $r['generated_at'] !== null ? (string)$r['generated_at'] : null,
+        'complete' => (int)$r['complete'] === 1,
+        'checked_at' => $r['checked_at'] !== null ? (string)$r['checked_at'] : null,
+        'note' => (string)($r['note'] ?? ''),
+    ];
+}
+
 function analyticsContentFeedUpdatedAt(PDO $cDb): ?string
 {
     if (!analyticsContentFeedTableExists($cDb)) {

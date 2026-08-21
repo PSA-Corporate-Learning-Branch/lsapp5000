@@ -339,6 +339,36 @@ function analyticsMarkMonthsStale(PDO $db, array $months, string $reason): void
 }
 
 /**
+ * Record that a source has nothing left to read.
+ *
+ * Quiet no-op ticks are deliberately kept out of the run log, but that left no
+ * way to STOP being behind: a pass that stopped exactly on the batch boundary
+ * records budget_exhausted = 1 even though it finished the file, and every
+ * later pass is a no-op that writes nothing — so the exhausted row stays the
+ * most recent one forever and blocks rollups, de-identification and the
+ * content feed for a source that is in fact caught up.
+ *
+ * Writes a single closing row, and only when there is actually something to
+ * clear, so the run log stays readable.
+ */
+function analyticsRecordCaughtUp(PDO $aDb, string $source): void
+{
+    $st = $aDb->prepare("SELECT budget_exhausted, error, finished_at FROM ingest_runs
+        WHERE source = ? ORDER BY id DESC LIMIT 1");
+    $st->execute([$source]);
+    $last = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$last) {
+        return;
+    }
+    if ((int)$last['budget_exhausted'] === 0 && $last['error'] === null && $last['finished_at'] !== null) {
+        return; // already healthy
+    }
+    $now = gmdate('Y-m-d H:i:s');
+    $aDb->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error)
+        VALUES (?, ?, ?, 0, 0, 0, 0, NULL)")->execute([$now, $now, $source]);
+}
+
+/**
  * Sources whose most recent ingest run did not finish cleanly. A run that
  * errored (an unreadable log share, say) stores budget_exhausted = 0, so
  * testing only the budget flag reads a broken source as caught up.
@@ -1815,7 +1845,16 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
             division = (SELECT v.division FROM visitors v WHERE v.visitor_key = hits.visitor_key),
             branch = (SELECT v.branch FROM visitors v WHERE v.visitor_key = hits.visitor_key)
         WHERE id BETWEEN :lo AND :hi AND visitor_key IS NOT NULL
-          AND EXISTS (SELECT 1 FROM visitors v WHERE v.visitor_key = hits.visitor_key AND v.resolved_at IS NOT NULL)");
+          AND EXISTS (SELECT 1 FROM visitors v WHERE v.visitor_key = hits.visitor_key
+                        AND v.resolved_at IS NOT NULL
+                        -- Skip while a refresh is pending. These dimensions are
+                        -- the ones we are re-checking precisely because they may
+                        -- be out of date; stamping them onto the hit that
+                        -- triggered the refresh froze the OLD ministry onto the
+                        -- very row that proved the person had moved, and the
+                        -- resolver back-fills only rows where ministry IS NULL,
+                        -- so it was never corrected.
+                        AND v.idir_pending IS NULL)");
     $selCursor = $aDb->prepare("SELECT byte_offset, size_seen, fields_json, completed_at, skip_reason FROM log_files WHERE source = ? AND log_dir = ? AND filename = ?");
     $upCursor = $aDb->prepare("INSERT INTO log_files (source, log_dir, filename, byte_offset, size_seen, fields_json, last_ts, completed_at, updated_at, skip_reason)
         VALUES (:source, :log_dir, :filename, :offset, :size, :fields, :last_ts, :completed, :updated, :skip_reason)
@@ -2029,6 +2068,16 @@ function analyticsIngestRunOnce(PDO $aDb, ?PDO $mainDb, array $config): array
 
         $result['sources'][$key] = $stats;
         analyticsRecordRun($insRun, $startedAt, (string)$key, $stats, $result['budget_exhausted']);
+        // A pass that read nothing and hit no budget has caught this source up.
+        // analyticsRecordRun() drops quiet ticks, so without this a source that
+        // once stopped on the batch boundary would stay marked behind forever.
+        if (
+            !$result['budget_exhausted']
+            && ($stats['lines_read'] ?? 0) === 0
+            && empty($stats['error'])
+        ) {
+            analyticsRecordCaughtUp($aDb, (string)$key);
+        }
     }
 
     $result['finished_at'] = gmdate('Y-m-d H:i:s');
@@ -2296,6 +2345,41 @@ function analyticsApproxPlan(PDO $aDb, string $from, string $to, string $identif
 }
 
 /**
+ * Hit totals held only in the rollups: months inside [from, to] that have a
+ * month rollup for this scope but no raw hits left, because retention pruned
+ * them. A month that still has any raw row is left alone, so these never
+ * double-count.
+ *
+ * @return array{hits: int, page_hits: int, download_hits: int, first_month: ?string}
+ */
+function analyticsPrunedMonthTotals(PDO $aDb, string $scopeType, string $scopeKey, string $from, string $to): array
+{
+    [$where, $params] = analyticsScopeWhere($scopeType, $scopeKey);
+    $st = $aDb->prepare("SELECT DISTINCT substr(date_local, 1, 7) AS m FROM hits WHERE $where AND date_local BETWEEN ? AND ?");
+    $st->execute(array_merge($params, [$from, $to]));
+    $withRaw = array_fill_keys(array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+
+    $rs = $aDb->prepare("SELECT period_key, hits, page_hits, download_hits FROM rollups
+        WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
+    $rs->execute([$scopeType, $scopeKey, substr($from, 0, 7), substr($to, 0, 7)]);
+
+    $out = ['hits' => 0, 'page_hits' => 0, 'download_hits' => 0, 'first_month' => null];
+    foreach ($rs->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $m = (string)$row['period_key'];
+        if (isset($withRaw[$m])) {
+            continue;
+        }
+        $out['hits'] += (int)$row['hits'];
+        $out['page_hits'] += (int)$row['page_hits'];
+        $out['download_hits'] += (int)$row['download_hits'];
+        if ($out['first_month'] === null || $m < $out['first_month']) {
+            $out['first_month'] = $m;
+        }
+    }
+    return $out;
+}
+
+/**
  * Rollup-based part of the uniques estimate for one scope, per the plan.
  *
  * @return array{sum: int, known: bool} known = false when a contributing month
@@ -2413,15 +2497,18 @@ function analyticsApproxVisitorsBatch(PDO $aDb, string $scopeType, array $keys, 
 /**
  * Frozen monthly uniques for a scope, 'Y-m' => visitors, for chart buckets.
  *
- * @return array<string, int>
+ * @return array<string, int|null> null = the month's uniques are no longer knowable
  */
 function analyticsMonthUniques(PDO $aDb, string $scopeType, string $scopeKey, string $from, string $to): array
 {
-    $st = $aDb->prepare("SELECT period_key, visitors FROM rollups WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
+    $st = $aDb->prepare("SELECT period_key, visitors, visitors_known FROM rollups WHERE period_type = 'month' AND scope_type = ? AND scope_key = ? AND period_key BETWEEN ? AND ?");
     $st->execute([$scopeType, $scopeKey, substr($from, 0, 7), substr($to, 0, 7)]);
     $out = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $out[(string)$r['period_key']] = (int)$r['visitors'];
+        // NULL, not the stored figure: a month whose data changed after its
+        // keys were destroyed has a number we know is no longer supported.
+        // Charting it anyway is the one thing the unknown state exists to stop.
+        $out[(string)$r['period_key']] = (int)$r['visitors_known'] === 0 ? null : (int)$r['visitors'];
     }
     return $out;
 }
@@ -2442,6 +2529,20 @@ function analyticsCourseSummary(PDO $aDb, string $courseId, string $from, string
     $st->execute([$courseId, $from, $to]);
     $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
     $v = analyticsVisitorsFor($aDb, 'course', $courseId, $from, $to, $identifiableFrom);
+
+    // Visitor totals already fall back to rollups once raw hits age out, so hit
+    // totals have to as well — otherwise an all-time range reports zero hits
+    // alongside a positive visitor estimate for the same period, which is not a
+    // rounding difference but a self-contradiction. Only months with NO raw
+    // hits left are taken from the rollup, so nothing is counted twice.
+    $rolled = analyticsPrunedMonthTotals($aDb, 'course', $courseId, $from, $to);
+    $r['hits'] = (int)($r['hits'] ?? 0) + $rolled['hits'];
+    $r['page_hits'] = (int)($r['page_hits'] ?? 0) + $rolled['page_hits'];
+    $r['download_hits'] = (int)($r['download_hits'] ?? 0) + $rolled['download_hits'];
+    if (($r['first_hit'] ?? null) === null || ($rolled['first_month'] !== null && $rolled['first_month'] . '-01' < (string)$r['first_hit'])) {
+        $r['first_hit'] = $rolled['first_month'] !== null ? $rolled['first_month'] . '-01' : ($r['first_hit'] ?? null);
+    }
+
     return [
         'page_hits' => (int)($r['page_hits'] ?? 0),
         'download_hits' => (int)($r['download_hits'] ?? 0),
@@ -2535,7 +2636,7 @@ function analyticsDenseDays(array $rows, string $from, string $to): array
  * to chart day-by-day.
  *
  * @param array<string, array{hits: int, visitors: int}> $daily
- * @param array<string, int> $monthUniques 'Y-m' => exact monthly uniques (frozen rollups) where known
+ * @param array<string, int|null> $monthUniques null = that month's uniques are no longer knowable 'Y-m' => exact monthly uniques (frozen rollups) where known
  * @return array{labels: list<string>, hits: list<int>, visitors: list<int>, unit: string}
  */
 function analyticsBucketSeries(array $daily, array $monthUniques = []): array
@@ -2561,7 +2662,12 @@ function analyticsBucketSeries(array $daily, array $monthUniques = []): array
     }
     if ($unit === 'month') {
         foreach ($buckets as $key => &$b) {
-            if (isset($monthUniques[$key])) {
+            // A null month is one whose uniques are no longer knowable. Leave
+            // the bucket on its max-daily lower bound rather than charting a
+            // figure the data cannot support — isset() already skips nulls, but
+            // say so, because that is a behaviour we depend on rather than a
+            // side effect.
+            if (array_key_exists($key, $monthUniques) && $monthUniques[$key] !== null) {
                 $b['visitors'] = max($b['visitors'], $monthUniques[$key]);
             }
         }
@@ -2735,7 +2841,8 @@ function analyticsOverviewTotals(PDO $aDb, string $from, string $to, ?string $id
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $v = analyticsVisitorsFor($aDb, 'source', (string)$r['source'], $from, $to, $identifiableFrom);
         $row = ['hits' => (int)$r['hits'], 'page_hits' => (int)$r['page_hits'], 'download_hits' => (int)$r['download_hits'],
-            'visitors' => $v['visitors'], 'visitors_approx' => $v['approx'], 'unattributed' => (int)$r['unattributed'], 'courses' => (int)$r['courses']];
+            'visitors' => $v['visitors'], 'visitors_approx' => $v['approx'], 'visitors_known' => $v['known'],
+            'unattributed' => (int)$r['unattributed'], 'courses' => (int)$r['courses']];
         $bySource[$r['source']] = $row;
         foreach (['hits', 'page_hits', 'download_hits', 'unattributed'] as $k) {
             $total[$k] += $row[$k];
@@ -2748,6 +2855,7 @@ function analyticsOverviewTotals(PDO $aDb, string $from, string $to, ?string $id
     $v = analyticsVisitorsFor($aDb, 'site', '', $from, $to, $identifiableFrom);
     $total['visitors'] = $v['visitors'];
     $total['visitors_approx'] = $v['approx'];
+    $total['visitors_known'] = $v['known'];
     $total['courses'] = (int)($r2['courses'] ?? 0);
     return ['total' => $total, 'by_source' => $bySource];
 }
@@ -2846,7 +2954,16 @@ function analyticsTopPages(PDO $aDb, string $from, string $to, array $filters, s
     $countSt->execute($params);
     $total = (int)$countSt->fetchColumn();
 
-    $st = $aDb->prepare("SELECT host, path, hit_type, course_id, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, MAX(date_local) AS last_hit
+    // course_id must be an aggregate, not a bare column: beacon URLs drop query
+    // strings by design, so several LMS courses can share one path. Selecting a
+    // non-grouped course_id let SQLite return whichever row it happened to
+    // visit, and the report linked to that course as though it were the answer.
+    // Report the single course when there is exactly one, and NULL plus a count
+    // when the path is genuinely shared.
+    $st = $aDb->prepare("SELECT host, path, hit_type,
+            CASE WHEN COUNT(DISTINCT course_id) = 1 THEN MIN(course_id) ELSE NULL END AS course_id,
+            COUNT(DISTINCT course_id) AS course_count,
+            COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, MAX(date_local) AS last_hit
         FROM hits WHERE $w GROUP BY host, path, hit_type ORDER BY $orderCol $orderDir, path LIMIT ? OFFSET ?");
     $i = 1;
     foreach ($params as $p) {

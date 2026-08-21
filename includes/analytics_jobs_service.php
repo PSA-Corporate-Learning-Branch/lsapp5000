@@ -153,7 +153,7 @@ function analyticsResolvePendingVisitors(PDO $aDb, callable $lookup, array $opts
     $stats['expired'] = $exp->rowCount();
 
     // 2. Oldest / least-attempted first.
-    $sel = $aDb->prepare("SELECT visitor_key, idir_pending FROM visitors WHERE idir_pending IS NOT NULL
+    $sel = $aDb->prepare("SELECT visitor_key, idir_pending, idir_pending_since FROM visitors WHERE idir_pending IS NOT NULL
         ORDER BY resolve_attempts ASC, idir_pending_since ASC LIMIT ?");
     $sel->bindValue(1, $max, PDO::PARAM_INT);
     $sel->execute();
@@ -167,8 +167,14 @@ function analyticsResolvePendingVisitors(PDO $aDb, callable $lookup, array $opts
             last_error = 'not_found', idir_pending = NULL, idir_pending_since = NULL
         WHERE visitor_key = :key");
     $updErr = $aDb->prepare("UPDATE visitors SET resolve_attempts = resolve_attempts + 1, last_error = :err WHERE visitor_key = :key");
+    // Two cases. `ministry IS NULL` covers a first resolution. `ts_utc >= :since`
+    // covers a REFRESH: dimensions go stale when someone changes ministry, and
+    // any hit recorded since the refresh was armed still carries the previous
+    // values — including the hit that triggered the refresh, which is exactly
+    // the row proving they had moved. Older hits keep the dimensions of their
+    // own era: a refresh corrects the present, it does not rewrite history.
     $backfill = $aDb->prepare("UPDATE hits SET ministry = :ministry, division = :division, branch = :branch
-        WHERE visitor_key = :key AND ministry IS NULL");
+        WHERE visitor_key = :key AND (ministry IS NULL OR (:since IS NOT NULL AND ts_utc >= :since))");
 
     $i = 0;
     foreach ($pending as $row) {
@@ -204,7 +210,8 @@ function analyticsResolvePendingVisitors(PDO $aDb, callable $lookup, array $opts
                 $updOk->execute([':ministry' => $dims['ministry'], ':division' => $dims['division'], ':branch' => $dims['branch'],
                     ':now' => $now, ':key' => $key]);
                 if ($dims['ministry'] !== null || $dims['division'] !== null || $dims['branch'] !== null) {
-                    $backfill->execute([':ministry' => $dims['ministry'], ':division' => $dims['division'], ':branch' => $dims['branch'], ':key' => $key]);
+                    $backfill->execute([':ministry' => $dims['ministry'], ':division' => $dims['division'], ':branch' => $dims['branch'],
+                        ':key' => $key, ':since' => $row['idir_pending_since'] ?? null]);
                 }
                 $aDb->commit();
             } catch (Throwable $e) {
@@ -319,20 +326,52 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
     // Drain job titles collected before they stopped being gathered.
     $aDb->exec("UPDATE visitors SET classification = NULL, empl_status = NULL WHERE classification IS NOT NULL OR empl_status IS NOT NULL");
 
+    // A visitor row exists to give a keyed hit its dimensions. Once every hit
+    // referencing it has been de-identified it is a standing per-person record
+    // — pseudonym plus ministry, division, branch, first_seen and last_seen —
+    // serving no purpose, and it previously survived until the 400-day raw
+    // retention cutoff. That outlives the 35-day promise by a year. Retire it
+    // as soon as nothing needs it; a row still holding an unresolved IDIR is
+    // left to the resolver's own TTL rather than yanked mid-resolution.
+    $st = $aDb->prepare("DELETE FROM visitors
+        WHERE idir_pending IS NULL
+          AND NOT EXISTS (SELECT 1 FROM hits h WHERE h.visitor_key = visitors.visitor_key)");
+    $st->execute();
+    $result['pruned_visitors'] = $st->rowCount();
+
+    // Backstop for anything the above cannot reach (e.g. a row whose hits were
+    // pruned wholesale rather than de-identified).
     $st = $aDb->prepare("DELETE FROM visitors WHERE idir_pending IS NULL AND last_seen < ?");
     $st->execute([$retentionDate . ' 00:00:00']);
-    $result['pruned_visitors'] = $st->rowCount();
+    $result['pruned_visitors'] += $st->rowCount();
     $keepBefore = gmdate('Y-m-d H:i:s', (int)strtotime($today . ' -' . $keepRuns . ' days'));
     $aDb->prepare("DELETE FROM ingest_runs WHERE started_at < ?")->execute([$keepBefore]);
     $aDb->prepare("DELETE FROM job_runs WHERE ran_at < ?")->execute([$keepBefore]);
 
-    // Content-inventory feed (independent of rollups; needs the content DB).
+    // Content-inventory feed. NOT independent of the skip: this feed decides
+    // whether a file looks abandoned enough to purge, and the inventory reads a
+    // missing file_hits row as "no traffic". Rebuilding it from a hits table we
+    // have just established is incomplete replaces a known-good snapshot with
+    // one that marks live content as untouched — the failure mode that ends in
+    // deleting something people are using. Keep the last healthy snapshot and
+    // record that it is no longer current.
     if (($opts['content_db'] ?? null) instanceof PDO) {
-        try {
-            $feed = analyticsRebuildFileHits($aDb, $opts['content_db'], $today, $opts['content_feed'] ?? []);
-            $result['content_feed'] = ['paths' => $feed['paths'], 'mapped' => $feed['mapped'], 'unmapped' => $feed['unmapped'], 'files' => $feed['files'], 'sources' => $feed['sources']];
-        } catch (Throwable $e) {
-            $result['content_feed'] = ['error' => $e->getMessage()];
+        if ($result['skipped']) {
+            analyticsContentFeedRecordStatus(
+                $opts['content_db'],
+                false,
+                null,
+                'Not rebuilt on ' . $today . ': ' . (string)$result['skip_reason']
+            );
+            $result['content_feed'] = ['status' => 'skipped', 'reason' => $result['skip_reason']];
+        } else {
+            try {
+                $feed = analyticsRebuildFileHits($aDb, $opts['content_db'], $today, $opts['content_feed'] ?? []);
+                $result['content_feed'] = ['status' => 'rebuilt', 'paths' => $feed['paths'], 'mapped' => $feed['mapped'], 'unmapped' => $feed['unmapped'], 'files' => $feed['files'], 'sources' => $feed['sources']];
+            } catch (Throwable $e) {
+                analyticsContentFeedRecordStatus($opts['content_db'], false, null, 'Rebuild failed on ' . $today . ': ' . $e->getMessage());
+                $result['content_feed'] = ['status' => 'error', 'error' => $e->getMessage()];
+            }
         }
     }
 

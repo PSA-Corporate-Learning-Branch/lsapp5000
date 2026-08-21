@@ -19,6 +19,7 @@ $liDb = getContentInventoryDb();
 // "this file had traffic last month" before approving a purge.
 analyticsContentFeedEnsureSchema($liDb);
 $feedUpdatedAt = analyticsContentFeedUpdatedAt($liDb);
+$feedStatus = analyticsContentFeedStatus($liDb);
 $recentHitSince = gmdate('Y-m-d H:i:s', strtotime('-90 days'));
 
 /**
@@ -226,6 +227,22 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
 
+            <?php if (!$feedStatus['complete']) : ?>
+                <div class="alert alert-warning mt-3" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                    <strong>Traffic figures below are not current.</strong>
+                    The analytics feed was last rebuilt from complete data
+                    <?= $feedStatus['generated_at'] !== null
+                        ? 'on ' . htmlspecialchars(date('M j, Y', strtotime($feedStatus['generated_at'] . ' UTC')))
+                        : '(never)' ?>.
+                    Anything showing &ldquo;no recorded traffic&rdquo; may simply not have been counted yet, so treat it as
+                    unknown rather than unused before approving a deletion.
+                    <?php if ($feedStatus['note'] !== '') : ?>
+                        <span class="d-block small mt-1 text-body-secondary"><?= htmlspecialchars($feedStatus['note']) ?></span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <!-- Confirmation dialog -->
             <?php if ($confirmAction && $confirmBatch) :
                 $confirmStmt = $liDb->prepare("
@@ -395,7 +412,7 @@ include __DIR__ . '/../includes/header.php';
                             <?php elseif ((int)($batch['hits_365d'] ?? 0) > 0) : ?>
                             <p class="small text-body-secondary mb-1"><?= number_format((int)$batch['hits_365d']) ?> hits in 12 months, none in the last 90 days</p>
                             <?php elseif ($feedUpdatedAt !== null) : ?>
-                            <p class="small text-body-secondary mb-1">No recorded traffic in 12 months</p>
+                            <p class="small text-body-secondary mb-1">No recorded traffic in 12 months<?= $feedStatus['complete'] ? '' : ' (as of the last complete feed — see the notice above)' ?></p>
                             <?php endif; ?>
                             <p class="small text-body-secondary mb-0">
                                 Flagged by <strong><?= htmlspecialchars($batch['flagged_by']) ?></strong>

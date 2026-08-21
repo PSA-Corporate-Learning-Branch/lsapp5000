@@ -65,6 +65,29 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: privacy horizons now hold in the backup set and the visitors
+  table, and the deletion-safety feed refuses to publish a guess.** (#424)
+  Backup snapshots of `analytics.db` are reduced before they are kept — the
+  visitors table is dropped and visitor keys, division and branch are cleared,
+  then the file is VACUUMed so the deleted pages are actually gone — because a
+  monthly snapshot retained for 12 months would otherwise preserve a plaintext
+  IDIR and live visitor keys for a year past the 7- and 35-day promises. What
+  the snapshot exists to protect is untouched: frozen rollups, freeze state,
+  ingest cursors and attribution rules. Visitor rows are now retired as soon as
+  no keyed hit still needs them, instead of surviving to the 400-day raw
+  retention cutoff as a standing per-person record. The content-inventory
+  traffic feed is no longer rebuilt when maintenance detects that ingest is
+  behind — it replaced a known-good snapshot with one that marked live content
+  as untouched, and the inventory reads a missing row as "no traffic", which is
+  the answer that authorises a deletion. The last healthy snapshot is retained,
+  its provenance is recorded, and the deletion queue shows a warning when the
+  figures are not current. Also: a source that stopped exactly on a batch
+  boundary could stay flagged behind forever, blocking rollups and
+  de-identification; the hit that triggered a stale-visitor refresh kept the old
+  ministry; all-time summaries could report zero hits alongside a positive
+  visitor estimate once raw hits were pruned; unknown visitor counts were
+  dropped in overview totals and charts; and the Pages report could merge
+  several courses sharing a path and link to an arbitrary one of them.
 - **Analytics: forged beacons can no longer inflate stats or suppress a
   deletion warning.** (#424) `analytics/collect.php` is public by design, and
   every course auto-accepts its own id as a site key — an id any authenticated

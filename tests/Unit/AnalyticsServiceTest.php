@@ -989,6 +989,36 @@ class AnalyticsServiceTest extends TestCase
         $this->assertSame('beacon', $r['drop'] ?? null, 'nothing identifies the page: there is no hit to record');
     }
 
+    public function testASourceThatStopsOnTheBatchBoundaryDoesNotStayBehindForever(): void
+    {
+        // Reproduces the reported case end to end: a file whose line count is
+        // an exact multiple of the batch size makes the runner stop having read
+        // everything, and it records budget_exhausted = 1. The next pass has
+        // nothing to read and writes no run row, so the exhausted row stayed
+        // the most recent one — blocking rollups, de-identification and the
+        // content feed for a source that was actually caught up.
+        $dir = $this->tempDir();
+        $this->writeLog($dir, 'u_ex260815.log', array_fill(0, 4, self::LINE_PAGE));
+        $a = $this->memDb();
+        $cfg = [
+            'sources' => ['public' => array_replace(self::SOURCE_PUBLIC, ['log_dir' => $dir])],
+            'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30,
+            'batch_size' => 50,
+        ];
+
+        analyticsIngestRunOnce($a, null, $cfg);
+        // Force the reported state: the last run says exhausted even though the
+        // file was fully read.
+        $a->exec("UPDATE ingest_runs SET budget_exhausted = 1 WHERE id = (SELECT MAX(id) FROM ingest_runs)");
+        $this->assertSame(['public'], analyticsSourcesBehind($a, ['public']), 'precondition: stuck behind');
+
+        // A second, clean pass: nothing new to read.
+        $second = analyticsIngestRunOnce($a, null, $cfg);
+        $this->assertSame(0, $second['sources']['public']['lines_read']);
+
+        $this->assertSame([], analyticsSourcesBehind($a, ['public']), 'the clean pass must clear the stuck flag');
+    }
+
     // ----- manual rules + reattribution -----------------------------------
 
     public function testManualRuleAddAndDeleteReattributeExistingHits(): void
