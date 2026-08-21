@@ -172,7 +172,7 @@ Standalone directories with own auth/header/footer:
 
 The SQLite database schema is defined in `database/schema.sql`. Main table groups:
 
-- **Core**: `people` (incl. `dashboard_widgets`: per-person dashboard layout as a `slug:width` CSV — NULL = never customized → default layout, `'none'` = every widget removed → empty dashboard), `venues`, `courses` (incl. `repo_publish_target`/`repo_published_at`/`repo_published_ref` for course-site publishing), `classes`, `courses_people`, `courses_notes`, `courses_links`
+- **Core**: `people` (incl. `account_type`: `staff` | `partner` | `external` — see Access Control; and `dashboard_widgets`: per-person dashboard layout as a `slug:width` CSV — NULL = never customized → default layout, `'none'` = every widget removed → empty dashboard), `venues`, `courses` (incl. `repo_publish_target`/`repo_published_at`/`repo_published_ref` for course-site publishing), `classes`, `courses_people`, `courses_notes`, `courses_links`
 - **Taxonomies**: `topics`, `audiences`, `delivery_methods`, `link_types` (each with `description`, `slug`, `display_order`)
 - **Partners/platforms**: `partners`, `partner_aliases`, `partner_contacts`, `platforms`, `development_partners`, `courses_development_partners`
 - **Teams/functions**: `teams` (with `level3_branch`, `parent_team_id`), `functions`, `functions_people`, `functions_teams`
@@ -216,13 +216,25 @@ Three-tier RBAC stored as `role_level` INTEGER on `people`:
 | 1 | Admin | Edit courses, classes, people, taxonomy, teams, partners, newsletters, email templates, links, audit logs |
 | 2 | Super | Settings, saved queries, sync, content inventory, role_level management, destructive operations |
 
+`role_level` answers *what may this account do*. A second, orthogonal axis — `account_type` TEXT on `people` — answers *what kind of account is this* (#453):
+
+| Value | Meaning |
+|-------|---------|
+| `staff` | Directory staff. The historical meaning of a `people` row; the default. |
+| `partner` | Learning-partner administrator. Authenticates, but `requireAuth()` redirects them to the LearningHUB — they have no standing in the internal app at any `role_level`. |
+| `external` | Shell row for an external assignee who never signs in. Supersedes `is_external` (#108), which is retained until partner_contacts is narrowed to an edge table. |
+
+**Both axes matter.** A partner admin sits at `role_level = 0` exactly like an ordinary staff user, so any query that means "internal staff" must filter on `account_type`, not on `role_level`. Partner accounts are excluded from assignment pickers (`people_picker_service.php`), audited for name/email/title but never assigned a Corporate Learning team (`people-audit.php`), and badged **Partner** in `people.php`.
+
 **Auth functions** in `includes/auth.php`:
 - `getUserRoleLevel()` — returns -1 (unauth) or 0/1/2
 - `isAdmin()` — `role_level >= 1`
 - `isSuperUser()` — `role_level >= 2`
-- `requireAuth(bool|int)` — `false`/`0` = any auth user, `1` = admin, `2`/`true` = super
+- `getAccountType()` — `'staff'` | `'partner'` | `'external'`; defaults to `'staff'` for an unauthenticated or pre-migration session
+- `isPartnerAccount()` — `account_type === 'partner'`
+- `requireAuth(bool|int)` — `false`/`0` = any auth user, `1` = admin, `2`/`true` = super. **Bounces partner accounts to the LearningHUB before the level check** — this is the single chokepoint keeping them out of the internal app, so new pages must go through it rather than hand-rolling an `isAuthenticated()` check.
 
-**UI indicators**: Header shows "Super" badge (red) for level 2, "Admin" badge (amber) for level 1. `people.php` has sortable Access column.
+**UI indicators**: Header shows "Super" badge (red) for level 2, "Admin" badge (amber) for level 1. `people.php` has sortable Access column and shows a "Partner" badge for `account_type = 'partner'`.
 
 ## People Audit
 
@@ -230,7 +242,7 @@ Reconciles people records against the PSA demographic API (`Datamart_ELM_peoples
 
 **Entry points**: CLI tool (`tools/people-audit.php`, batch with rate limiting), batch button on `people.php` (super), single refresh on `person.php` (all users).
 
-**Syncs**: Name, Email, Title, `level3_branch`, team assignment. (Phone is **not** synced — no audit `UPDATE` writes it.) Contractors (`contractor_org` set) are skipped.
+**Syncs**: Name, Email, Title, `level3_branch`, team assignment. (Phone is **not** synced — no audit `UPDATE` writes it.) Contractors (`contractor_org` set) are skipped. Partner accounts (`account_type = 'partner'`) are audited for identity but **never** assigned a team — they are BC Gov employees, but not CLB staff.
 
 **EMPL_STATUS**: `A` = active (clear flag), `P` = on hold (no flag), other = flagged as `empl_status_<value>`. Not found = `audit_flag = 'not_found'`. Logic in `resolveEmplStatus()` in `includes/demographic_client.php`.
 

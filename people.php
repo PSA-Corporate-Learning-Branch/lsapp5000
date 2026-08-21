@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, audit_flag
+            SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, audit_flag, account_type
             FROM people
             WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
@@ -110,7 +110,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiBranch = $record['level3_branch'] ?? '';
                 $apiJobcode = $record['jobcode_desc'] ?? '';
                 $apiGuid = $record['GUID'] ?? '';
-                $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['role'] ?? null) : null;
+                // Partner administrators are audited for identity but never filed
+                // into a Corporate Learning team — they are not CLB staff (#453).
+                $resolvedRole = ($apiBranch && ($p['account_type'] ?? 'staff') !== 'partner')
+                    ? resolveTeamFromBranch($apiBranch, $p['role'] ?? null)
+                    : null;
                 $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
                 $hasChanges = ($apiName && $apiName !== ($p['name'] ?? ''))
@@ -607,7 +611,10 @@ include 'includes/header.php';
                                                 <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['director']) ?></span></td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
-                                                    <?php if ($rl >= 2) : ?>
+                                                    <?php if (($person['account_type'] ?? 'staff') === 'partner') : ?>
+                                                        <span class="badge bg-info-subtle text-info-emphasis"
+                                                              title="Learning partner administrator — manages their own courses in the LearningHUB, with no access to this app.">Partner</span>
+                                                    <?php elseif ($rl >= 2) : ?>
                                                         <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
                                                     <?php elseif ($rl >= 1) : ?>
                                                         <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
@@ -678,7 +685,10 @@ include 'includes/header.php';
                                                 </td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
-                                                    <?php if ($rl >= 2) : ?>
+                                                    <?php if (($person['account_type'] ?? 'staff') === 'partner') : ?>
+                                                        <span class="badge bg-info-subtle text-info-emphasis"
+                                                              title="Learning partner administrator — manages their own courses in the LearningHUB, with no access to this app.">Partner</span>
+                                                    <?php elseif ($rl >= 2) : ?>
                                                         <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
                                                     <?php elseif ($rl >= 1) : ?>
                                                         <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>

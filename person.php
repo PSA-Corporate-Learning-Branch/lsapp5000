@@ -49,12 +49,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'audit
         $apiJobcode = $record['jobcode_desc'] ?? '';
         $apiGuid = $record['GUID'] ?? '';
 
-        // Look up current role for sub-team preservation
-        $currentRow = $db->prepare("SELECT role FROM people WHERE idir = ?");
+        // Look up current role for sub-team preservation, and account_type so a
+        // partner administrator is never assigned a Corporate Learning team.
+        $currentRow = $db->prepare("SELECT role, account_type FROM people WHERE idir = ?");
         $currentRow->execute([$idir]);
-        $existingRole = $currentRow->fetchColumn();
+        $currentPersonRow = $currentRow->fetch(PDO::FETCH_ASSOC) ?: [];
+        $existingRole = $currentPersonRow['role'] ?? false;
+        $currentAccountType = $currentPersonRow['account_type'] ?? 'staff';
 
-        $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $existingRole ?: null) : null;
+        // Partner administrators are refreshed from the directory but never filed
+        // into a Corporate Learning team — they are not CLB staff (#453). This is
+        // the third caller that writes a team from level3_branch; the others are
+        // people.php's batch audit and tools/people-audit.php.
+        $isPartnerAccount = $currentAccountType === 'partner';
+        $resolvedRole = ($apiBranch && !$isPartnerAccount)
+            ? resolveTeamFromBranch($apiBranch, $existingRole ?: null)
+            : null;
         $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
         $stmt = $db->prepare("

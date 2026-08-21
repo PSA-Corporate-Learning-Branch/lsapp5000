@@ -45,6 +45,16 @@ CREATE TABLE people (
     email_notification_mode TEXT NOT NULL DEFAULT 'instant' CHECK(email_notification_mode IN ('instant', 'daily_digest')),
     annual_vacation_days INTEGER NOT NULL DEFAULT 20,
     is_external INTEGER NOT NULL DEFAULT 0 CHECK(is_external IN (0, 1)),
+    -- What KIND of account this is, orthogonal to role_level (what it may DO).
+    -- 'staff'    directory staff — the historical meaning of a people row
+    -- 'partner'  learning-partner administrator; authenticates, but requireAuth()
+    --            bounces them to the LearningHUB instead of the internal app
+    -- 'external' shell row for an external assignee who never signs in
+    -- Introduced by #453 so partner admins can share one identity store with
+    -- everyone else without inheriting role_level 0's reach. Supersedes
+    -- is_external, which is retained one more phase for its existing readers.
+    account_type TEXT NOT NULL DEFAULT 'staff'
+        CHECK(account_type IN ('staff', 'partner', 'external')),
     -- Personal dashboard layout: `slug:width` CSV in display order (#264).
     dashboard_widgets TEXT
 );
@@ -1703,6 +1713,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
             'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
             'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external,
+            'account_type', NEW.account_type,
             'dashboard_widgets', NEW.dashboard_widgets));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
@@ -1719,6 +1730,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
                 'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
                 'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external,
+                'account_type', OLD.account_type,
                 'dashboard_widgets', OLD.dashboard_widgets),
             json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
                 'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
@@ -1730,6 +1742,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
                 'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
                 'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external,
+                'account_type', NEW.account_type,
                 'dashboard_widgets', NEW.dashboard_widgets)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
@@ -1745,6 +1758,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
             'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
             'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external,
+            'account_type', OLD.account_type,
             'dashboard_widgets', OLD.dashboard_widgets));
 END;
 

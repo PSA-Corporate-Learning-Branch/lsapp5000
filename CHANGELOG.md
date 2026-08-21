@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Security
+- **Learning-partner administrators are now a distinct kind of account.** (#453)
+  Partner admins are moving into the shared `people` table so the app keeps one
+  identity store instead of two, but a `people` row has always meant "internal
+  staff" and grants `role_level` 0 — which is the whole internal app. A new
+  `people.account_type` (`staff` | `partner` | `external`) separates *what kind
+  of account this is* from *what it may do*, and `requireAuth()` sends a
+  `partner` account to the LearningHUB rather than into the app. Partner
+  accounts are excluded from assignment pickers, are audited against the
+  employee directory for name/email/title but never filed into a Corporate
+  Learning team, and are labelled **Partner** in the people directory. Nobody
+  holds a `partner` account until the backfill runs — this change only makes it
+  safe to create one. Run `tools/migrate_people_account_type.php`.
 - **Two CI security scanners were passing without checking anything.** (#395,
   #396) The Nuclei job had never scanned: `reports/` is gitignored so the
   directory did not exist after checkout, Nuclei aborted trying to create its
