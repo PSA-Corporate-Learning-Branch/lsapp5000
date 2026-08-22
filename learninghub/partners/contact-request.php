@@ -28,31 +28,45 @@ foreach ($requiredFields as $field) {
 
 $request = [
     'partner_id' => (int)$_POST['partner_id'],
-    'partner_slug' => trim($_POST['partner_slug'] ?? ''),
     'partner_name' => sanitizeText($_POST['partner_name']),
     'name' => sanitizeText($_POST['name']),
     'email' => validateEmail($_POST['email']) ?? trim($_POST['email']),
     'idir' => trim($_POST['idir']),
     'title' => sanitizeText($_POST['title'] ?? ''),
-    'timestamp' => date('c'),
 ];
 
-// Store the request in a JSON file in the storage directory
-$file = STORAGE_DIR . 'partner_contact_requests.json';
-$requests = [];
+// Stored in access_requests alongside staff onboarding, separated by `kind`
+// (#453 phase 4). The JSON file this replaced was approved by array index, had
+// no audit trail, and lost dismissed requests entirely.
+require_once hubIncludesDir() . '/db_connection.php';
+require_once hubIncludesDir() . '/partner_service.php';
 
-if (file_exists($file)) {
-    $json = file_get_contents($file);
-    $requests = json_decode($json, true) ?? [];
+$stored = createPartnerContactRequest($db, $request['partner_id'], [
+    'idir' => $request['idir'],
+    'name' => $request['name'],
+    'email' => $request['email'],
+    'title' => $request['title'],
+]);
+
+if ($stored['type'] === 'danger') {
+    http_response_code(400);
+    echo htmlspecialchars($stored['message']);
+    exit;
 }
 
-$requests[] = $request;
-file_put_contents($file, json_encode($requests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+$hubBase = LEARNINGHUB_BASE_PATH;
+
+// Notify only when the queue actually changed. An already-Pending or
+// already-Approved applicant re-submitting used to reach this unconditionally,
+// sending administrators a request that was not in the queue to review.
+if (empty($stored['queued'])) {
+    $referer = $_SERVER['HTTP_REFERER'] ?? ($hubBase . '/partners/dashboard.php?partnerid=' . $request['partner_id']);
+    header('Location: ' . $referer);
+    exit;
+}
 
 // Send email notification
 require_once hubIncludesDir() . '/email_service.php';
-
-$hubBase = LEARNINGHUB_BASE_PATH;
 
 triggerEmailEvent('partner.contact_requested', [
     'partner_name' => $request['partner_name'],

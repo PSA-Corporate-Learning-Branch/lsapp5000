@@ -659,7 +659,17 @@ CREATE TABLE IF NOT EXISTS app_settings (
 -- Access Requests (onboarding)
 CREATE TABLE IF NOT EXISTS access_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    idir TEXT NOT NULL UNIQUE,
+    idir TEXT NOT NULL,
+    -- What is being requested (#453 phase 4). 'staff' is the original onboarding
+    -- flow: somebody wants an LSApp account. 'partner_contact' is a request to
+    -- administer one learning partner in the LearningHUB, and carries partner_id.
+    -- The two queues are reviewed in different places and grant different things,
+    -- so every read MUST filter on kind — a partner request surfacing in the
+    -- staff approval queue would let an admin grant an internal account by
+    -- mistake.
+    kind TEXT NOT NULL DEFAULT 'staff'
+        CHECK(kind IN ('staff', 'partner_contact')),
+    partner_id INTEGER REFERENCES partners(id),
     name TEXT,
     email TEXT,
     title TEXT,
@@ -677,6 +687,18 @@ CREATE TABLE IF NOT EXISTS access_requests (
 
 CREATE INDEX IF NOT EXISTS idx_access_requests_status ON access_requests(status);
 CREATE INDEX IF NOT EXISTS idx_access_requests_idir ON access_requests(idir);
+CREATE INDEX IF NOT EXISTS idx_access_requests_kind ON access_requests(kind, status);
+-- A person gets one staff request, and one request per partner. `idir` alone was
+-- UNIQUE, which cannot express that: it would block a CLPA administering two
+-- partners, and collide a partner request with that same person's staff
+-- onboarding request.
+--
+-- COALESCE is load-bearing. A plain UNIQUE(idir, kind, partner_id) would NOT
+-- constrain staff rows at all, because SQLite treats NULLs as distinct in a
+-- unique index — two staff requests for the same person would both be accepted,
+-- and onboarding.php reads its single row with LIMIT 1.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_access_requests_scope
+    ON access_requests(idir COLLATE NOCASE, kind, COALESCE(partner_id, 0));
 
 -- Calendar subscription tokens (see database/schema.sql for the canonical
 -- definition + rationale). token_hash stores sha256(plaintext); plaintext is
@@ -2633,22 +2655,26 @@ END;
 CREATE TRIGGER audit_access_requests_ins AFTER INSERT ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('access_request.inserted', 'access_requests', NEW.id, 'insert', audit_actor(), audit_ip(),
-        json_object('idir', NEW.idir, 'name', NEW.name, 'email', NEW.email,
+        json_object('idir', NEW.idir, 'kind', NEW.kind, 'partner_id', NEW.partner_id,
+            'name', NEW.name, 'email', NEW.email,
             'division', NEW.division, 'status', NEW.status));
 END;
 CREATE TRIGGER audit_access_requests_upd AFTER UPDATE ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('access_request.updated', 'access_requests', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status,
+            json_object('idir', OLD.idir, 'kind', OLD.kind, 'partner_id', OLD.partner_id,
+                'name', OLD.name, 'status', OLD.status,
                 'reviewed_by', OLD.reviewed_by, 'reviewed_at', OLD.reviewed_at),
-            json_object('idir', NEW.idir, 'name', NEW.name, 'status', NEW.status,
+            json_object('idir', NEW.idir, 'kind', NEW.kind, 'partner_id', NEW.partner_id,
+                'name', NEW.name, 'status', NEW.status,
                 'reviewed_by', NEW.reviewed_by, 'reviewed_at', NEW.reviewed_at)));
 END;
 CREATE TRIGGER audit_access_requests_del AFTER DELETE ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('access_request.deleted', 'access_requests', OLD.id, 'delete', audit_actor(), audit_ip(),
-        json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status));
+        json_object('idir', OLD.idir, 'kind', OLD.kind, 'partner_id', OLD.partner_id,
+            'name', OLD.name, 'status', OLD.status));
 END;
 
 -- page_feedback_threads

@@ -23,12 +23,11 @@ $tabPendingCourseCount = (int)$db->query("
 
 $tabPendingRequestCount = (int)$db->query("SELECT COUNT(*) FROM partners WHERE status = 'requested'")->fetchColumn();
 
-$tabContactRequestCount = 0;
-$tabContactRequestsFile = STORAGE_DIR . 'partner_contact_requests.json';
-if (is_file($tabContactRequestsFile)) {
-    $tabContactRequestsDecoded = json_decode((string)file_get_contents($tabContactRequestsFile), true);
-    $tabContactRequestCount = is_array($tabContactRequestsDecoded) ? count($tabContactRequestsDecoded) : 0;
-}
+// Pending partner contact requests (#453 phase 4 — was a JSON file). Scoped to
+// kind so staff onboarding requests never inflate the partners tab badge.
+$tabContactRequestCount = (int)$db->query(
+    "SELECT COUNT(*) FROM access_requests WHERE kind = 'partner_contact' AND status = 'Pending'"
+)->fetchColumn();
 $tabRequestBadge = $tabPendingRequestCount + $tabContactRequestCount;
 ?>
 <ul class="nav nav-tabs mb-4">

@@ -204,76 +204,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $messageType = 'success';
         }
     } elseif ($action === 'approve_contact_request') {
-        $reqIndex = (int)($_POST['req_index'] ?? -1);
-        $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
-        $allRequests = [];
-        if (file_exists($requestsFile)) {
-            $allRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
-        }
-        if (isset($allRequests[$reqIndex])) {
-            $req = $allRequests[$reqIndex];
-            $reqPartnerId = (int)($req['partner_id'] ?? 0);
-            $reqName = $req['name'] ?? '';
-            $reqEmail = $req['email'] ?? '';
-            $reqIdir = $req['idir'] ?? '';
-            $reqTitle = $req['title'] ?? '';
+        // Addressed by request id, not array position. The JSON queue used
+        // req_index + array_splice, so two reviewers acting at once approved the
+        // wrong person (#453 phase 4).
+        $requestId = (int)($_POST['request_id'] ?? 0);
+        $authUser = getCurrentUser();
+        $reviewer = $authUser['idir'] ?? 'admin';
 
-            // Create the person and the contact together, or neither. This is the
-            // call that stranded CIRMO's administrator: the old scalar subquery
-            // wrote NULL for anyone not already in `people` — which every partner
-            // administrator is — and the approval reported success while granting
-            // nothing (#453 phase 4).
-            $linkResult = createLinkedPartnerContact($db, $reqPartnerId, [
-                'idir' => $reqIdir,
-                'name' => $reqName,
-                'email' => $reqEmail,
-                'title' => $reqTitle,
-            ]);
+        $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = ? AND kind = 'partner_contact'");
+        $reqStmt->execute([$requestId]);
+        $req = $reqStmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
-            if ($linkResult['type'] !== 'success') {
-                // Leave the request in the queue so it can be corrected and retried
-                // rather than silently disappearing with nothing granted.
-                $message = 'Could not approve ' . htmlspecialchars($reqName) . ': ' . $linkResult['message'];
-                $messageType = 'danger';
-            } else {
-                // Remove from the queue only once the grant actually exists.
-                array_splice($allRequests, $reqIndex, 1);
-                file_put_contents($requestsFile, json_encode($allRequests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        $result = approvePartnerContactRequest($db, $requestId, $reviewer);
+        $message = $result['message'];
+        $messageType = $result['type'];
 
-                // Send approval emails
-                require_once __DIR__ . '/../includes/email_service.php';
-                $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
-                $pStmt->execute([$reqPartnerId]);
-                $partnerRow = $pStmt->fetch();
-                $authUser = getCurrentUser();
-                $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
-                $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . $reqPartnerId);
+        if ($result['type'] === 'success') {
+            require_once __DIR__ . '/../includes/email_service.php';
+            $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
+            $pStmt->execute([(int)($req['partner_id'] ?? 0)]);
+            $partnerRow = $pStmt->fetch();
+            $userName = $authUser['name'] ?? $reviewer;
+            $dashboardUrl = absoluteUrl(
+                LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=' . (int)($req['partner_id'] ?? 0)
+            );
 
-                $emailResults = triggerEmailEvent('partner.contact_approved', [
-                    'partner_name' => $partnerRow['name'] ?? '',
-                    'requester_name' => $reqName,
-                    'requester_email' => $reqEmail,
-                    'approved_by' => $userName,
-                    'dashboard_url' => $dashboardUrl,
-                ], [$reqEmail]);
+            $emailResults = triggerEmailEvent('partner.contact_approved', [
+                'partner_name' => $partnerRow['name'] ?? '',
+                'requester_name' => $req['name'] ?? '',
+                'requester_email' => $req['email'] ?? '',
+                'approved_by' => $userName,
+                'dashboard_url' => $dashboardUrl,
+            ], [$req['email'] ?? '']);
 
-                $message = "Contact $reqName approved for " . htmlspecialchars($partnerRow['name'] ?? '') . '. ' . summarizeEmailTriggerResults($emailResults);
-                $messageType = 'success';
-            }
+            $message = 'Contact ' . htmlspecialchars((string)($req['name'] ?? '')) . ' approved for '
+                . htmlspecialchars($partnerRow['name'] ?? '') . '. ' . summarizeEmailTriggerResults($emailResults);
         }
     } elseif ($action === 'dismiss_contact_request') {
-        $reqIndex = (int)($_POST['req_index'] ?? -1);
-        $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
-        $allRequests = [];
-        if (file_exists($requestsFile)) {
-            $allRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
-        }
-        if (isset($allRequests[$reqIndex])) {
-            array_splice($allRequests, $reqIndex, 1);
-            file_put_contents($requestsFile, json_encode($allRequests, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-            $message = 'Contact request dismissed.';
-            $messageType = 'success';
-        }
+        $authUser = getCurrentUser();
+        $result = dismissPartnerContactRequest(
+            $db,
+            (int)($_POST['request_id'] ?? 0),
+            $authUser['idir'] ?? 'admin'
+        );
+        $message = $result['message'];
+        $messageType = $result['type'];
     }
 }
 
@@ -368,14 +343,8 @@ if ($isAdmin) {
     $rejectedPartners = $rejectedStmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// Load pending contact access requests from JSON
-$contactRequests = [];
-if ($isAdmin) {
-    $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
-    if (file_exists($requestsFile)) {
-        $contactRequests = json_decode(file_get_contents($requestsFile), true) ?? [];
-    }
-}
+// Pending contact access requests (#453 phase 4 — was a JSON file)
+$contactRequests = $isAdmin ? listPendingPartnerContactRequests($db) : [];
 
 // Load pending course submissions from partners
 $pendingCourses = [];
@@ -1266,7 +1235,7 @@ include __DIR__ . '/../includes/header.php';
                                     <td colspan="6" class="text-center text-body-secondary py-4">No contact requests match &ldquo;<?= htmlspecialchars($search) ?>&rdquo;.</td>
                                 </tr>
                                 <?php endif; ?>
-                                <?php foreach ($visibleContactRequests as $ci => $cr) : ?>
+                                <?php foreach ($visibleContactRequests as $cr) : ?>
                                 <tr>
                                     <td>
                                         <strong><?= htmlspecialchars($cr['name'] ?? '') ?></strong>
@@ -1275,19 +1244,19 @@ include __DIR__ . '/../includes/header.php';
                                     <td><a href="<?= $base ?>/partners/?edit=<?= (int)($cr['partner_id'] ?? 0) ?>"><?= htmlspecialchars($cr['partner_name'] ?? '') ?></a></td>
                                     <td><?= htmlspecialchars($cr['email'] ?? '') ?></td>
                                     <td><?= htmlspecialchars($cr['title'] ?? '') ?></td>
-                                    <td><small><?= !empty($cr['timestamp']) ? date('M j, Y', strtotime($cr['timestamp'])) : '' ?></small></td>
+                                    <td><small><?= !empty($cr['created_at']) ? date('M j, Y', strtotime($cr['created_at'])) : '' ?></small></td>
                                     <td>
                                         <div class="d-flex gap-1">
                                             <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="approve_contact_request">
-                                                <input type="hidden" name="req_index" value="<?= $ci ?>">
+                                                <input type="hidden" name="request_id" value="<?= (int)($cr['id'] ?? 0) ?>">
                                                 <button type="submit" class="btn btn-sm btn-success">Approve</button>
                                             </form>
                                             <form method="post" action="<?= $base ?>/partners/?tab=requests" class="d-inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="dismiss_contact_request">
-                                                <input type="hidden" name="req_index" value="<?= $ci ?>">
+                                                <input type="hidden" name="request_id" value="<?= (int)($cr['id'] ?? 0) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Dismiss</button>
                                             </form>
                                         </div>

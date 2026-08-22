@@ -190,6 +190,231 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
 }
 
 /**
+ * Partner contact requests — the queue a prospective CLPA files from the
+ * LearningHUB, reviewed on the partners admin Requests tab.
+ *
+ * These lived in storage/partner_contact_requests.json until #453 phase 4. That
+ * file was approved by ARRAY INDEX (`req_index` + `array_splice`), so two
+ * reviewers acting at once spliced the wrong row, dismissed requests vanished
+ * without trace, and nothing was audited.
+ *
+ * They now share `access_requests` with staff onboarding, separated by `kind`.
+ * That separation is load-bearing: approving a 'staff' request grants an
+ * internal LSApp account, so a 'partner_contact' row surfacing in the staff
+ * queue on people.php would let an admin grant internal access by mistake.
+ * Every read filters on kind — there is no unfiltered accessor here on purpose.
+ *
+ * @param array{idir?:string,name?:string,email?:string,title?:string} $data
+ * `queued` reports whether the pending queue actually changed. Callers must
+ * only notify administrators when it did — otherwise a re-submission by an
+ * already-reviewed applicant sends a ghost request with nothing to review.
+ *
+ * @return array{message:string,type:string,queued?:bool,request_id?:int}
+ */
+function createPartnerContactRequest(PDO $db, int $partnerId, array $data): array
+{
+    $idir = strtolower(trim((string)($data['idir'] ?? '')));
+    $name = sanitizeText(trim((string)($data['name'] ?? '')));
+    $email = trim((string)($data['email'] ?? ''));
+
+    if ($name === '' || ($idir === '' && validateEmail($email) === null)) {
+        return [
+            'message' => 'A name and either an IDIR or an email address are required.',
+            'type' => 'danger',
+            'queued' => false,
+        ];
+    }
+
+    $title = sanitizeText(trim((string)($data['title'] ?? '')));
+
+    $existing = $db->prepare(
+        "SELECT id, status FROM access_requests
+          WHERE kind = 'partner_contact' AND partner_id = ? AND idir = ? COLLATE NOCASE"
+    );
+    $existing->execute([$partnerId, $idir]);
+    $row = $existing->fetch(PDO::FETCH_ASSOC);
+
+    if ($row !== false) {
+        // A denial is not permanent — circumstances change and people reapply.
+        // Reopen the row rather than leaving the applicant stuck: the dashboard
+        // only hides the form for Pending, so a Denied person sees it again, and
+        // before this they could submit into a void while the caller still
+        // notified administrators about a request that was not in the queue.
+        if ($row['status'] === 'Denied') {
+            $db->prepare(
+                "UPDATE access_requests
+                    SET status = 'Pending', name = ?, email = ?, title = ?,
+                        reviewed_by = NULL, reviewed_at = NULL,
+                        created_at = datetime('now', 'localtime')
+                  WHERE id = ?"
+            )->execute([$name, $email, $title, (int)$row['id']]);
+
+            return [
+                'message' => 'Request submitted.',
+                'type' => 'success',
+                'queued' => true,
+                'request_id' => (int)$row['id'],
+            ];
+        }
+
+        // Already Pending, or already Approved. Neither changes the queue, so the
+        // caller must not send a "new request" notification. An Approved person
+        // who still cannot get in has a broken grant, which is worth surfacing
+        // rather than burying under a fresh request.
+        return [
+            'message' => $row['status'] === 'Pending'
+                ? 'A request for this person and partner is already waiting for review.'
+                : 'This person has already been approved for this partner. '
+                    . 'If they still cannot access it, contact the Corporate Learning team.',
+            'type' => 'warning',
+            'queued' => false,
+            'request_id' => (int)$row['id'],
+        ];
+    }
+
+    $db->prepare(
+        "INSERT INTO access_requests (idir, kind, partner_id, name, email, title, status)
+         VALUES (?, 'partner_contact', ?, ?, ?, ?, 'Pending')"
+    )->execute([$idir, $partnerId, $name, $email, $title]);
+
+    return [
+        'message' => 'Request submitted.',
+        'type' => 'success',
+        'queued' => true,
+        'request_id' => (int)$db->lastInsertId(),
+    ];
+}
+
+/**
+ * Pending partner contact requests, oldest first, with the partner name resolved
+ * for display. Never returns staff onboarding requests.
+ *
+ * @return list<array<string, mixed>>
+ */
+function listPendingPartnerContactRequests(PDO $db): array
+{
+    return $db->query(
+        "SELECT ar.*, p.name AS partner_name
+           FROM access_requests ar
+           LEFT JOIN partners p ON p.id = ar.partner_id
+          WHERE ar.kind = 'partner_contact' AND ar.status = 'Pending'
+          ORDER BY ar.created_at, ar.id"
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Approve one request by id, creating the person and the contact together.
+ *
+ * The request is only marked Approved once the grant actually exists. The JSON
+ * queue spliced the entry out unconditionally, so a failed approval lost the
+ * request AND granted nothing, with no way to retry.
+ *
+ * @return array{message:string,type:string}
+ */
+function approvePartnerContactRequest(PDO $db, int $requestId, string $reviewedBy): array
+{
+    // The grant and the queue transition are one unit. createLinkedPartnerContact()
+    // opens its own transaction only when none is active, so taking the write
+    // transaction here keeps the contact and the status change atomic. Without it
+    // the contact committed first and the UPDATE that followed checked neither
+    // kind nor status — so a reviewer who denied the request in between had their
+    // denial silently overwritten, and two simultaneous approvals each granted a
+    // contact.
+    $ownTransaction = !$db->inTransaction();
+    if ($ownTransaction) {
+        $db->beginTransaction();
+    }
+
+    try {
+        $stmt = $db->prepare(
+            "SELECT * FROM access_requests
+              WHERE id = ? AND kind = 'partner_contact' AND status = 'Pending'"
+        );
+        $stmt->execute([$requestId]);
+        $request = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($request === false) {
+            if ($ownTransaction) {
+                $db->rollBack();
+            }
+            return [
+                'message' => 'That request is no longer pending — someone may have reviewed it already.',
+                'type' => 'warning',
+            ];
+        }
+
+        $link = createLinkedPartnerContact($db, (int)$request['partner_id'], [
+            'idir' => $request['idir'],
+            'name' => $request['name'],
+            'email' => $request['email'],
+            'title' => $request['title'],
+        ]);
+
+        if ($link['type'] !== 'success') {
+            if ($ownTransaction) {
+                $db->rollBack();
+            }
+            return $link;
+        }
+
+        // Transition only a request that is STILL pending, and insist on exactly
+        // one row. Anything else means someone else reviewed it first.
+        $transition = $db->prepare(
+            "UPDATE access_requests
+                SET status = 'Approved', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
+              WHERE id = ? AND kind = 'partner_contact' AND status = 'Pending'"
+        );
+        $transition->execute([$reviewedBy, $requestId]);
+
+        if ($transition->rowCount() !== 1) {
+            if ($ownTransaction) {
+                $db->rollBack();
+            }
+            return [
+                'message' => 'That request was reviewed by someone else while you were approving it. Nothing was changed.',
+                'type' => 'warning',
+            ];
+        }
+
+        if ($ownTransaction) {
+            $db->commit();
+        }
+
+        return ['message' => 'Contact approved.', 'type' => 'success'];
+    } catch (PDOException $e) {
+        if ($ownTransaction && $db->inTransaction()) {
+            $db->rollBack();
+        }
+        app_log('error', 'Partner contact approval failed', [
+            'request_id' => $requestId,
+            'error' => $e->getMessage(),
+        ]);
+        return ['message' => 'Could not approve that request — nothing was changed.', 'type' => 'danger'];
+    }
+}
+
+/**
+ * Deny one request by id. Marked Denied rather than deleted — the JSON queue
+ * simply lost dismissed requests, so there was no record that anyone had asked.
+ *
+ * @return array{message:string,type:string}
+ */
+function dismissPartnerContactRequest(PDO $db, int $requestId, string $reviewedBy): array
+{
+    $stmt = $db->prepare(
+        "UPDATE access_requests
+            SET status = 'Denied', reviewed_by = ?, reviewed_at = datetime('now', 'localtime')
+          WHERE id = ? AND kind = 'partner_contact' AND status = 'Pending'"
+    );
+    $stmt->execute([$reviewedBy, $requestId]);
+
+    if ($stmt->rowCount() === 0) {
+        return ['message' => 'That request is no longer pending.', 'type' => 'warning'];
+    }
+
+    return ['message' => 'Request dismissed.', 'type' => 'success'];
+}
+
+/**
  * Resolve an IDIR to a `people` row id, creating a partner account if there is
  * none. Returns null when the IDIR is unusable.
  *
@@ -509,6 +734,13 @@ function deletePartner(PDO $db, int $id): array
         $db->beginTransaction();
         $db->prepare("DELETE FROM partner_aliases WHERE partner_id = ?")->execute([$id]);
         $db->prepare("DELETE FROM partner_contacts WHERE partner_id = ?")->execute([$id]);
+        // access_requests.partner_id became a foreign key in #453 phase 4, so any
+        // request history — Pending, Approved or Denied — blocks the partner
+        // delete with "FOREIGN KEY constraint failed" unless it goes first.
+        // Scoped to partner_contact rows: staff onboarding requests carry a NULL
+        // partner_id and are nothing to do with this partner.
+        $db->prepare("DELETE FROM access_requests WHERE kind = 'partner_contact' AND partner_id = ?")
+           ->execute([$id]);
         $db->prepare("DELETE FROM partners WHERE id = ?")->execute([$id]);
         $db->commit();
     } catch (PDOException $e) {
