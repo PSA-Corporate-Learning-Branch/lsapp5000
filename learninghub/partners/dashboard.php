@@ -314,12 +314,8 @@ if ($accessDenied) {
 
     // Pre-fill from existing contact record on another partner (fast DB lookup)
     if (!$pendingRequestExists && $currentUser) {
-        $existingContact = $db->prepare("
-            SELECT name, email, title FROM partner_contacts
-            WHERE LOWER(idir) = LOWER(?) AND retired_at IS NULL LIMIT 1
-        ");
-        $existingContact->execute([$currentUser]);
-        $existing = $existingContact->fetch(PDO::FETCH_ASSOC);
+        require_once hubIncludesDir() . '/partner_service.php';
+        $existing = partnerContactIdentityByIdir($db, (string)$currentUser);
 
         if ($existing) {
             $prefill = [

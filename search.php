@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/partner_service.php';
 
 requireAuth();
 
@@ -175,18 +176,9 @@ if (strlen($q) >= 2) {
     $results['partners'] = $stmt->fetchAll();
 
     // --- Partner Contacts ---
-    $stmt = $db->prepare("
-        SELECT pc.name, pc.email, pc.title, pc.role, p.name AS partner_name, p.id AS partner_id
-        FROM partner_contacts pc
-        JOIN partners p ON pc.partner_id = p.id
-        WHERE (pc.name LIKE :q OR pc.email LIKE :q OR pc.title LIKE :q) AND pc.retired_at IS NULL
-        ORDER BY pc.name
-        LIMIT :lim
-    ");
-    $stmt->bindValue(':q', $like, PDO::PARAM_STR);
-    $stmt->bindValue(':lim', $resultFetchCap, PDO::PARAM_INT);
-    $stmt->execute();
-    $results['partner_contacts'] = $stmt->fetchAll();
+    // Matches the directory identity, not a copy held on partner_contacts
+    // (#453 phase 3b) — so a contact is found by their current name and title.
+    $results['partner_contacts'] = searchPartnerContacts($db, $q, $resultFetchCap);
 
     // --- Change Requests (course changes) ---
     $stmt = $db->prepare("

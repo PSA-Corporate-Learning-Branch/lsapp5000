@@ -276,7 +276,8 @@ include 'includes/header.php';
                     $pStmt->execute([':id' => $course['learninghub_partner_id']]);
                     $partnerName = $pStmt->fetchColumn() ?: '';
                     if ($partnerName && $partnerName !== 'PSA Corporate Learning Branch') {
-                        $cStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE partner_id = :id AND retired_at IS NULL ORDER BY name");
+                        // Identity resolves from `people` (#453 phase 3b).
+                        $cStmt = $db->prepare("SELECT pe.name, pe.email, pe.title FROM partner_contacts pc INNER JOIN people pe ON pe.id = pc.person_id WHERE pc.partner_id = :id AND pc.retired_at IS NULL ORDER BY pe.name");
                         $cStmt->execute([':id' => $course['learninghub_partner_id']]);
                         $partnerContacts = $cStmt->fetchAll(PDO::FETCH_ASSOC);
                     }

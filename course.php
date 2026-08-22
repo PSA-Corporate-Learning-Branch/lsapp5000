@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/partner_service.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/github_client.php';
 require_once __DIR__ . '/includes/surveys_db.php';
@@ -812,24 +813,22 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             $isExternalPartner = $course['partner_name'] && $course['partner_name'] !== 'PSA Corporate Learning Branch';
             if ($isExternalPartner) :
                 // Show partner contacts instead of course team
-                $partnerContactStmt = $db->prepare("
-                    SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
-                    FROM partner_contacts pc
-                    LEFT JOIN people p ON p.id = pc.person_id
-                    WHERE pc.partner_id = ? AND pc.retired_at IS NULL
-                    ORDER BY pc.name
-                ");
-                $partnerContactStmt->execute([(int)$course['learninghub_partner_id']]);
-                $partnerContacts = $partnerContactStmt->fetchAll();
+                // Identity resolves from `people`; partner_contacts is an edge
+                // table now (#453 phase 3b).
+                $partnerContacts = partnerContactsForDisplay($db, (int)$course['learninghub_partner_id']);
                 ?>
             <div data-pf-anchor="course-partner-contacts">
             <h3 class="h6 text-body-secondary mt-3 mb-2">Partner Contacts<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h3>
             <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
                 <?php if (!empty($partnerContacts)) : ?>
                     <?php foreach ($partnerContacts as $contact) :
+                        // Identity is the directory's now, so there is no second
+                        // copy to fall back to and no 'Unknown' placeholder to
+                        // filter out (#453 phase 3b). Every contact resolves to a
+                        // person, so the profile link is always available.
                         $contactName = $contact['name'];
-                        $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
-                        $hasPersonLink = !empty($contact['people_idir']);
+                        $contactTitle = $contact['title'] ?? '';
+                        $hasPersonLink = !empty($contact['idir']);
                         $contactIdir = $contact['idir'] ?? '';
                         ?>
                 <div class="mb-2 p-2 bg-body-secondary rounded">

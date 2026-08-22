@@ -182,9 +182,10 @@ function hubGetPartner(int $partnerId): array|false
 function hubGetPartnerContacts(int $partnerId): array
 {
     global $db;
-    $stmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = :id AND retired_at IS NULL ORDER BY name");
-    $stmt->execute([':id' => $partnerId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Identity resolves from `people` — partner_contacts is an edge table since
+    // #453 phase 3b and no longer carries name/email/title/idir.
+    require_once LSAPP_INCLUDES_DIR . '/partner_service.php';
+    return partnerContactsForDisplay($db, $partnerId);
 }
 
 /**

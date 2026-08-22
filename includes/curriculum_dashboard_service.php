@@ -269,10 +269,13 @@ function cmRecentPartners(PDO $db, int $limit = 10): array
 function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
 {
     $stmt = $db->prepare(
-        "SELECT pc.id, pc.name, pc.email, pc.title, pc.role, pc.added_at,
-                pc.idir, pc.person_id,
+        // Identity resolves from `people` — partner_contacts is an edge table
+        // since #453 phase 3b and no longer carries name/email/title/idir.
+        "SELECT pc.id, pc.role, pc.added_at, pc.person_id,
+                pe.name, pe.email, pe.title, pe.idir,
                 pt.id AS partner_id, pt.name AS partner_name
          FROM partner_contacts pc
+         INNER JOIN people pe ON pe.id = pc.person_id
          LEFT JOIN partners pt ON pt.id = pc.partner_id
          WHERE pc.retired_at IS NULL
          ORDER BY (pc.added_at IS NULL), pc.added_at DESC, pc.id DESC

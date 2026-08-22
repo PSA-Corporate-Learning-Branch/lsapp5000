@@ -113,11 +113,18 @@ class CurriculumDashboardServiceTest extends TestCase
             UPDATE courses SET learninghub_partner_id = 10 WHERE course_id = 'EXT1';
         ");
 
-        // Partner contacts (administrators).
+        // Partner contacts (administrators). Identity lives on `people` since
+        // #453 phase 3b, so each contact must resolve to a person — an unlinked
+        // contact grants nothing and is no longer displayed anywhere.
         $this->db->exec("
-            INSERT INTO partner_contacts (id, partner_id, idir, name, email, title, role, added_at) VALUES
-            (100, 10, 'cadmin', 'Carol Admin', 'carol@x.ca', 'Lead', 'Administrator', '2026-06-01 10:00:00'),
-            (101, 11, NULL, 'Dan Contact', 'dan@x.ca', 'Coord', 'Contact', '2026-06-07 10:00:00');
+            INSERT INTO people (id, idir, name, email, title, status, role_level, account_type) VALUES
+            (30, 'cadmin', 'Carol Admin', 'carol@x.ca', 'Lead', 'Active', 0, 'partner'),
+            (31, 'dcontact', 'Dan Contact', 'dan@x.ca', 'Coord', 'Active', 0, 'partner');
+        ");
+        $this->db->exec("
+            INSERT INTO partner_contacts (id, partner_id, person_id, idir, name, email, title, role, added_at) VALUES
+            (100, 10, 30, 'cadmin', 'Carol Admin', 'carol@x.ca', 'Lead', 'Administrator', '2026-06-01 10:00:00'),
+            (101, 11, 31, 'dcontact', 'Dan Contact', 'dan@x.ca', 'Coord', 'Contact', '2026-06-07 10:00:00');
         ");
 
         // Resource reviews: one open, one completed.

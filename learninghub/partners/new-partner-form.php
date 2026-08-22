@@ -119,9 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
     require_once hubIncludesDir() . '/db_connection.php';
 
     // Fast: check partner_contacts
-    $prefillStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE LOWER(idir) = LOWER(?) AND retired_at IS NULL LIMIT 1");
-    $prefillStmt->execute([$currentUser]);
-    $existing = $prefillStmt->fetch(PDO::FETCH_ASSOC);
+    require_once hubIncludesDir() . '/partner_service.php';
+    $existing = partnerContactIdentityByIdir($db, (string)$currentUser);
 
     if ($existing) {
         $contactPrefill = [

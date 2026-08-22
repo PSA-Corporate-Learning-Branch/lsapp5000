@@ -53,7 +53,10 @@ class PartnerContactEditRequestTest extends TestCase
         $this->assertStringContainsString('value="retire_contact"', $html, 'Retire button must be present');
         $this->assertStringContainsString('CLP Admin', $html, 'Role dropdown option must be present');
         $this->assertStringContainsString('CLP Committee member', $html, 'Role dropdown option must be present');
-        $this->assertStringContainsString('value="Original Name"', $html, 'Existing name must be pre-filled into the editable field');
+        // The name shown is the DIRECTORY's, not a copy held on partner_contacts:
+        // the fixture links this contact to people id 2 (Test User 2). Editing a
+        // person's name belongs on person_edit.php now (#453 phase 3b).
+        $this->assertStringContainsString('Test User 2', $html, 'The linked person\'s name must be shown');
         $this->assertStringNotContainsString('>Filters<', $html, 'The list filter sidebar must not appear in the single-partner edit view');
     }
 
@@ -140,6 +143,8 @@ class PartnerContactEditRequestTest extends TestCase
         );
 
         $this->assertSame(403, $response['status']);
+        // partner_contacts.name is vestigial in phase 3b-1 and is dropped in 3b-2;
+        // what matters is that a rejected update changed nothing.
         $this->assertSame('Original Name', $this->db->query("SELECT name FROM partner_contacts WHERE id = $cid")->fetchColumn());
     }
 }

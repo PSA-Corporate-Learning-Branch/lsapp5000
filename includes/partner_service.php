@@ -92,6 +92,162 @@ function personPartnerAffiliations(PDO $db, int $personId): array
 }
 
 /**
+ * Active contacts for one partner, with identity resolved from `people`.
+ *
+ * Shared by course.php, partner_view.php and the partners admin (#453 phase 3b).
+ * Each of those carried its own near-identical query plus its own join back to
+ * people, which is how `partner_contacts` kept a second copy of name/email/title
+ * alive long after `people` became the source of truth.
+ *
+ * The join is INNER on purpose: after phase 3b every contact has a person_id,
+ * and a row without one grants nothing anyway — LearningHUB authorization joins
+ * through the same column. Surfacing such a row would advertise a contact who
+ * cannot actually act.
+ *
+ * @return list<array<string, mixed>>
+ */
+function partnerContactsForDisplay(PDO $db, int $partnerId): array
+{
+    $stmt = $db->prepare(
+        "SELECT pc.id, pc.partner_id, pc.person_id, pc.role, pc.added_at,
+                pe.idir, pe.name, pe.preferred_name, pe.last_name, pe.email,
+                pe.title, pe.profile_image, pe.account_type
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ? AND pc.retired_at IS NULL
+          ORDER BY pe.name COLLATE NOCASE"
+    );
+    $stmt->execute([$partnerId]);
+
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $row['role_label'] = normalizePartnerContactRole((string)($row['role'] ?? ''));
+        $out[] = $row;
+    }
+
+    return $out;
+}
+
+/**
+ * Identity of an existing contact, found by IDIR across any partner.
+ *
+ * Used by the LearningHUB to pre-fill a request form without an API round trip.
+ * Resolves through `people` rather than the copy that used to sit on
+ * partner_contacts (#453 phase 3b) — which also means it now finds anyone in the
+ * directory pattern-matched by IDIR, current as of the last audit.
+ *
+ * @return array{name:string,email:string,title:string,idir:string}|null
+ */
+function partnerContactIdentityByIdir(PDO $db, string $idir): ?array
+{
+    $idir = trim($idir);
+    if ($idir === '') {
+        return null;
+    }
+
+    $stmt = $db->prepare(
+        "SELECT pe.name, pe.email, pe.title, pe.idir
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pe.idir = ? COLLATE NOCASE AND pc.retired_at IS NULL
+          LIMIT 1"
+    );
+    $stmt->execute([$idir]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+
+    return [
+        'name' => (string)($row['name'] ?? ''),
+        'email' => (string)($row['email'] ?? ''),
+        'title' => (string)($row['title'] ?? ''),
+        'idir' => (string)($row['idir'] ?? ''),
+    ];
+}
+
+/**
+ * Active contact email addresses for a partner, for notification recipients.
+ *
+ * Reads the directory address rather than the copy that used to sit on
+ * partner_contacts (#453 phase 3b), so approval emails follow the person even
+ * when their address changes.
+ *
+ * @return list<string>
+ */
+function partnerContactEmails(PDO $db, int $partnerId): array
+{
+    $stmt = $db->prepare(
+        "SELECT pe.email
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ? AND pc.retired_at IS NULL
+            AND pe.email IS NOT NULL AND TRIM(pe.email) != ''"
+    );
+    $stmt->execute([$partnerId]);
+
+    return array_values(array_unique($stmt->fetchAll(PDO::FETCH_COLUMN)));
+}
+
+/**
+ * Every contact for a partner including retired ones, for the admin edit view.
+ *
+ * partnerContactsForDisplay() deliberately hides retired contacts; this is the
+ * one caller that needs them, to offer a restore.
+ *
+ * @return list<array<string, mixed>>
+ */
+function partnerContactsForAdmin(PDO $db, int $partnerId): array
+{
+    $stmt = $db->prepare(
+        "SELECT pc.id, pc.partner_id, pc.person_id, pc.role, pc.added_at, pc.retired_at,
+                pe.idir, pe.name, pe.email, pe.title, pe.profile_image, pe.account_type
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ?
+          ORDER BY (pc.retired_at IS NOT NULL), pe.name COLLATE NOCASE"
+    );
+    $stmt->execute([$partnerId]);
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Partner contacts matching a search term, for search.php.
+ *
+ * Matches the directory identity rather than the copy that used to live on
+ * partner_contacts — so someone is found by their current name and title, not by
+ * whatever was typed when the contact was created. One row per affiliation: a
+ * person contacting several partners should appear under each.
+ *
+ * @return list<array<string, mixed>>
+ */
+function searchPartnerContacts(PDO $db, string $term, int $limit = 50): array
+{
+    $term = trim($term);
+    if ($term === '') {
+        return [];
+    }
+
+    $stmt = $db->prepare(
+        "SELECT pe.name, pe.email, pe.title, pe.idir, pc.role,
+                p.name AS partner_name, p.id AS partner_id
+           FROM partner_contacts pc
+           INNER JOIN partners p ON p.id = pc.partner_id
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.retired_at IS NULL
+            AND (pe.name LIKE :q OR pe.email LIKE :q OR pe.title LIKE :q)
+          ORDER BY pe.name COLLATE NOCASE
+          LIMIT :lim"
+    );
+    $stmt->bindValue(':q', '%' . $term . '%', PDO::PARAM_STR);
+    $stmt->bindValue(':lim', max(1, $limit), PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
  * Every active partner affiliation in the app, keyed by person id.
  *
  * The list form of personPartnerAffiliations() for callers rendering many people

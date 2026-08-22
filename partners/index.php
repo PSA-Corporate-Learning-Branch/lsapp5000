@@ -35,9 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
         $pStmt->execute([$id]);
         $approvedPartner = $pStmt->fetch();
-        $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL AND email IS NOT NULL AND email != ''");
-        $contactStmt->execute([$id]);
-        $contactEmails = array_column($contactStmt->fetchAll(), 'email');
+        $contactEmails = partnerContactEmails($db, (int)$id);
         $authUser = getCurrentUser();
         $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
         $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/');
@@ -175,9 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $courseData = $courseStmt->fetch(PDO::FETCH_ASSOC);
 
             if ($courseData && $courseData['learninghub_partner_id']) {
-                $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL AND email IS NOT NULL AND email != ''");
-                $contactStmt->execute([$courseData['learninghub_partner_id']]);
-                $contactEmails = array_column($contactStmt->fetchAll(), 'email');
+                $contactEmails = partnerContactEmails($db, (int)$courseData['learninghub_partner_id']);
 
                 $authUser = getCurrentUser();
                 $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
@@ -293,7 +289,7 @@ $conditions = ["p.status = :status"];
 $params = [':status' => $statusFilter];
 
 if ($search) {
-    $conditions[] = "(p.name LIKE :search OR p.description LIKE :search OR p.employee_facing_contact LIKE :search OR p.id IN (SELECT partner_id FROM partner_contacts WHERE name LIKE :search_contacts))";
+    $conditions[] = "(p.name LIKE :search OR p.description LIKE :search OR p.employee_facing_contact LIKE :search OR p.id IN (SELECT pc.partner_id FROM partner_contacts pc INNER JOIN people pe ON pe.id = pc.person_id WHERE pe.name LIKE :search_contacts))";
     $params[':search'] = '%' . $search . '%';
     $params[':search_contacts'] = '%' . $search . '%';
 }
@@ -414,9 +410,7 @@ if ($isAdmin && isset($_GET['edit'])) {
     $editPartner = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($editPartner) {
-        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY (retired_at IS NOT NULL), name");
-        $contactStmt->execute([$editId]);
-        $allEditContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
+        $allEditContacts = partnerContactsForAdmin($db, $editId);
         $editContacts = array_values(array_filter($allEditContacts, static fn (array $c): bool => $c['retired_at'] === null));
         $editRetiredContacts = array_values(array_filter($allEditContacts, static fn (array $c): bool => $c['retired_at'] !== null));
     }
@@ -432,9 +426,7 @@ if ($isAdmin && isset($_GET['view'])) {
     $viewRequest = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($viewRequest) {
-        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL ORDER BY name");
-        $contactStmt->execute([$viewId]);
-        $viewContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
+        $viewContacts = partnerContactsForDisplay($db, (int)$viewId);
     }
 }
 
