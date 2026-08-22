@@ -45,6 +45,9 @@ if (!file_exists($dbFile)) {
 
 $db = new PDO("sqlite:$dbFile");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+// Without this a stale partner_id from the legacy file imports cleanly while
+// pointing at a partner that no longer exists.
+$db->exec('PRAGMA foreign_keys = ON');
 
 $db->sqliteCreateFunction('audit_actor', fn () => 'migrate_access_requests_kind', 0);
 $db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
@@ -70,10 +73,33 @@ if (!$columns) {
 }
 
 $alreadyMigrated = in_array('kind', $columns, true);
+
+// Fail closed on the legacy file. `json_decode(...) ?: []` made malformed or
+// unreadable JSON indistinguishable from a valid empty queue, so --apply could
+// report "0 imported", succeed, and leave the deployed code no longer reading
+// the file — losing every pending request with nothing to show for it.
 $requestsFile = STORAGE_DIR . 'partner_contact_requests.json';
 $pending = [];
 if (file_exists($requestsFile)) {
-    $pending = json_decode((string)file_get_contents($requestsFile), true) ?: [];
+    $raw = file_get_contents($requestsFile);
+    if ($raw === false) {
+        fwrite(STDERR, "Could not read {$requestsFile}. Aborting rather than importing nothing.\n");
+        exit(1);
+    }
+    if (trim($raw) === '') {
+        $pending = [];
+    } else {
+        $decoded = json_decode($raw, true);
+        if ($decoded === null && json_last_error() !== JSON_ERROR_NONE) {
+            fwrite(STDERR, "{$requestsFile} is not valid JSON (" . json_last_error_msg() . "). Aborting.\n");
+            exit(1);
+        }
+        if (!is_array($decoded)) {
+            fwrite(STDERR, "{$requestsFile} does not contain a list of requests. Aborting.\n");
+            exit(1);
+        }
+        $pending = $decoded;
+    }
 }
 
 echo ($apply ? 'APPLY' : 'DRY-RUN') . " — access_requests fold (#453 phase 4)\n";
@@ -187,6 +213,7 @@ END
         "SELECT COUNT(*) FROM access_requests
           WHERE kind = 'partner_contact' AND partner_id = ? AND idir = ? COLLATE NOCASE"
     );
+    $partnerExists = $db->prepare("SELECT COUNT(*) FROM partners WHERE id = ?");
 
     foreach ($pending as $req) {
         $idir = strtolower(trim((string)($req['idir'] ?? '')));
@@ -194,7 +221,13 @@ END
         $name = trim((string)($req['name'] ?? ''));
 
         if ($idir === '' || $partnerId === 0 || $name === '') {
-            $skipped[] = $req;
+            $skipped[] = ['reason' => 'missing idir, partner_id or name', 'row' => $req];
+            continue;
+        }
+
+        $partnerExists->execute([$partnerId]);
+        if ((int)$partnerExists->fetchColumn() === 0) {
+            $skipped[] = ['reason' => "partner {$partnerId} does not exist", 'row' => $req];
             continue;
         }
         $dupe->execute([$partnerId, $idir]);
@@ -216,14 +249,28 @@ END
         $imported++;
     }
 
+    // Scoped to the table this migration touches, NOT the whole database. A bare
+    // `PRAGMA foreign_key_check` walks every table, and production carries
+    // pre-existing orphans in classes_people, classes_notes and
+    // courses_hosting_platforms — unrelated to this change, but enough to roll
+    // back a migration that is otherwise perfectly correct. Verified: the
+    // unscoped form aborts on a copy of production.
+    $violations = $db->query("PRAGMA foreign_key_check('access_requests')")->fetchAll(PDO::FETCH_ASSOC);
+    if ($violations) {
+        $db->rollBack();
+        fwrite(STDERR, 'access_requests foreign key violations after migration, rolled back: '
+            . json_encode($violations) . "\n");
+        exit(1);
+    }
+
     $db->commit();
 
     echo "\nMigration complete.\n";
     echo "  JSON requests imported: {$imported}\n";
     if ($skipped) {
         echo '  Skipped (incomplete)  : ' . count($skipped) . "\n";
-        foreach ($skipped as $row) {
-            echo '    - ' . json_encode($row) . "\n";
+        foreach ($skipped as $entry) {
+            echo '    - ' . $entry['reason'] . ': ' . json_encode($entry['row']) . "\n";
         }
     }
     $counts = $db->query("SELECT kind, status, COUNT(*) n FROM access_requests GROUP BY kind, status")

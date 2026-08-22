@@ -48,18 +48,25 @@ $stored = createPartnerContactRequest($db, $request['partner_id'], [
     'title' => $request['title'],
 ]);
 
-// A duplicate is not an error worth blocking on — the partner just gets sent
-// back with the request already recorded.
 if ($stored['type'] === 'danger') {
     http_response_code(400);
     echo htmlspecialchars($stored['message']);
     exit;
 }
 
+$hubBase = LEARNINGHUB_BASE_PATH;
+
+// Notify only when the queue actually changed. An already-Pending or
+// already-Approved applicant re-submitting used to reach this unconditionally,
+// sending administrators a request that was not in the queue to review.
+if (empty($stored['queued'])) {
+    $referer = $_SERVER['HTTP_REFERER'] ?? ($hubBase . '/partners/dashboard.php?partnerid=' . $request['partner_id']);
+    header('Location: ' . $referer);
+    exit;
+}
+
 // Send email notification
 require_once hubIncludesDir() . '/email_service.php';
-
-$hubBase = LEARNINGHUB_BASE_PATH;
 
 triggerEmailEvent('partner.contact_requested', [
     'partner_name' => $request['partner_name'],

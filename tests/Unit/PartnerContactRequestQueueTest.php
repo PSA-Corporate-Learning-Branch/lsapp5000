@@ -191,6 +191,150 @@ class PartnerContactRequestQueueTest extends TestCase
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts")->fetchColumn());
     }
 
+    // ---- review findings on PR #461 ------------------------------------
+
+    /**
+     * The grant and the queue transition must be one unit. createLinkedPartnerContact()
+     * commits its own transaction when none is open, so the contact used to be durable
+     * before the status UPDATE — and that UPDATE checked neither kind nor status. A
+     * reviewer dismissing between the SELECT and the UPDATE had their denial silently
+     * overwritten with 'Approved'.
+     */
+    public function testApprovalDoesNotOverwriteADenialThatLandedFirst(): void
+    {
+        createPartnerContactRequest($this->db, 980, ['idir' => 'raced', 'name' => 'Raced Person', 'email' => 'raced@gov.bc.ca']);
+        $id = (int)listPendingPartnerContactRequests($this->db)[0]['id'];
+
+        // Another reviewer denies it before this approval commits.
+        dismissPartnerContactRequest($this->db, $id, 'other-reviewer');
+
+        $result = approvePartnerContactRequest($this->db, $id, 'reviewer');
+
+        $this->assertNotSame('success', $result['type']);
+        $this->assertSame(
+            'Denied',
+            $this->db->query("SELECT status FROM access_requests WHERE id = $id")->fetchColumn(),
+            'the denial must stand'
+        );
+        $this->assertSame(
+            0,
+            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE idir = 'raced'")->fetchColumn(),
+            'and no contact may be granted'
+        );
+    }
+
+    /**
+     * Approving twice must not produce two contacts for the same person and partner.
+     */
+    public function testApprovingTheSameRequestTwiceGrantsOnlyOneContact(): void
+    {
+        createPartnerContactRequest($this->db, 980, ['idir' => 'once', 'name' => 'Once Only', 'email' => 'once@gov.bc.ca']);
+        $id = (int)listPendingPartnerContactRequests($this->db)[0]['id'];
+
+        $first = approvePartnerContactRequest($this->db, $id, 'reviewer');
+        $second = approvePartnerContactRequest($this->db, $id, 'reviewer');
+
+        $this->assertSame('success', $first['type']);
+        $this->assertNotSame('success', $second['type'], 'the second approval must not succeed');
+        $this->assertSame(
+            1,
+            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE idir = 'once' AND partner_id = 980")->fetchColumn()
+        );
+    }
+
+    /**
+     * A denied applicant must be able to reapply. Previously the service returned
+     * 'warning' for the existing Denied row, nothing re-entered the queue, and the
+     * caller still fired the "contact requested" email — so an administrator got a
+     * ghost request with nothing to review and the applicant got no feedback.
+     */
+    public function testADeniedApplicantCanReapplyAndTheRequestReopens(): void
+    {
+        createPartnerContactRequest($this->db, 980, ['idir' => 'secondchance', 'name' => 'Second Chance', 'email' => 'sc@gov.bc.ca']);
+        $id = (int)listPendingPartnerContactRequests($this->db)[0]['id'];
+        dismissPartnerContactRequest($this->db, $id, 'reviewer');
+
+        $again = createPartnerContactRequest($this->db, 980, [
+            'idir' => 'secondchance',
+            'name' => 'Second Chance',
+            'email' => 'sc@gov.bc.ca',
+        ]);
+
+        $this->assertSame('success', $again['type'], 'reapplying must reopen the request');
+        $this->assertTrue($again['queued'], 'and must report that the queue actually changed');
+        $this->assertCount(1, listPendingPartnerContactRequests($this->db));
+    }
+
+    /**
+     * An already-approved person is a different case: re-queueing them hides a
+     * broken grant. Report it instead, and do not claim the queue changed.
+     */
+    public function testAnApprovedApplicantIsNotSilentlyRequeued(): void
+    {
+        createPartnerContactRequest($this->db, 980, ['idir' => 'alreadyin', 'name' => 'Already In', 'email' => 'ai@gov.bc.ca']);
+        $id = (int)listPendingPartnerContactRequests($this->db)[0]['id'];
+        approvePartnerContactRequest($this->db, $id, 'reviewer');
+
+        $again = createPartnerContactRequest($this->db, 980, [
+            'idir' => 'alreadyin',
+            'name' => 'Already In',
+            'email' => 'ai@gov.bc.ca',
+        ]);
+
+        $this->assertSame('warning', $again['type']);
+        $this->assertFalse($again['queued'], 'nothing entered the queue, so no notification may be sent');
+        $this->assertSame([], listPendingPartnerContactRequests($this->db));
+    }
+
+    /**
+     * A still-pending duplicate must not re-notify either.
+     */
+    public function testAPendingDuplicateReportsThatNothingWasQueued(): void
+    {
+        createPartnerContactRequest($this->db, 980, ['idir' => 'pend', 'name' => 'Pend Ing', 'email' => 'p@gov.bc.ca']);
+        $again = createPartnerContactRequest($this->db, 980, ['idir' => 'pend', 'name' => 'Pend Ing', 'email' => 'p@gov.bc.ca']);
+
+        $this->assertFalse($again['queued']);
+    }
+
+    /**
+     * access_requests.partner_id is a new foreign key, so partner teardown has to
+     * account for it or deleting a partner with any request history fails with
+     * "FOREIGN KEY constraint failed" (reproduced on PR #461).
+     */
+    public function testDeletingAPartnerAlsoRemovesItsRequestHistory(): void
+    {
+        $this->db->exec('PRAGMA foreign_keys = ON');
+        createPartnerContactRequest($this->db, 981, ['idir' => 'histperson', 'name' => 'Hist Person', 'email' => 'h@gov.bc.ca']);
+        $id = (int)listPendingPartnerContactRequests($this->db)[0]['id'];
+        dismissPartnerContactRequest($this->db, $id, 'reviewer');
+
+        $result = deletePartner($this->db, 981);
+
+        $this->assertSame('success', $result['type'], $result['message']);
+        $this->assertSame(
+            0,
+            (int)$this->db->query("SELECT COUNT(*) FROM access_requests WHERE partner_id = 981")->fetchColumn()
+        );
+    }
+
+    /**
+     * Staff onboarding rows carry a NULL partner_id and must survive untouched.
+     */
+    public function testDeletingAPartnerLeavesStaffRequestsAlone(): void
+    {
+        $this->db->exec('PRAGMA foreign_keys = ON');
+        $this->seedStaffRequest('untouched');
+        createPartnerContactRequest($this->db, 981, ['idir' => 'goes', 'name' => 'Goes Away', 'email' => 'g@gov.bc.ca']);
+
+        deletePartner($this->db, 981);
+
+        $this->assertSame(
+            1,
+            (int)$this->db->query("SELECT COUNT(*) FROM access_requests WHERE idir = 'untouched'")->fetchColumn()
+        );
+    }
+
     public function testDismissMarksDeniedRatherThanDeleting(): void
     {
         createPartnerContactRequest($this->db, 980, ['idir' => 'nope', 'name' => 'No Pe', 'email' => 'nope@gov.bc.ca']);
