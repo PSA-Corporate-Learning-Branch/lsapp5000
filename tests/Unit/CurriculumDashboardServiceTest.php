@@ -122,9 +122,9 @@ class CurriculumDashboardServiceTest extends TestCase
             (31, 'dcontact', 'Dan Contact', 'dan@x.ca', 'Coord', 'Active', 0, 'partner');
         ");
         $this->db->exec("
-            INSERT INTO partner_contacts (id, partner_id, person_id, idir, name, email, title, role, added_at) VALUES
-            (100, 10, 30, 'cadmin', 'Carol Admin', 'carol@x.ca', 'Lead', 'Administrator', '2026-06-01 10:00:00'),
-            (101, 11, 31, 'dcontact', 'Dan Contact', 'dan@x.ca', 'Coord', 'Contact', '2026-06-07 10:00:00');
+            INSERT INTO partner_contacts (id, partner_id, person_id, role, added_at) VALUES
+            (100, 10, 30, 'Administrator', '2026-06-01 10:00:00'),
+            (101, 11, 31, 'Contact', '2026-06-07 10:00:00');
         ");
 
         // Resource reviews: one open, one completed.

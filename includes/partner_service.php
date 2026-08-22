@@ -696,18 +696,17 @@ function createLinkedPartnerContact(PDO $db, int $partnerId, array $data): array
             throw new PDOException('Could not resolve or create a person for IDIR ' . $idir);
         }
 
+        // The edge carries only the relationship: identity is the person's
+        // (#453 phase 3b). Any name/email/title supplied here has already been
+        // used to create or match that person above.
         $insert = $db->prepare(
-            "INSERT INTO partner_contacts (partner_id, person_id, name, email, title, role, idir, added_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))"
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (?, ?, ?, datetime('now', 'localtime'))"
         );
         $insert->execute([
             $partnerId,
             $personId,
-            $name,
-            $email,
-            sanitizeText(trim((string)($data['title'] ?? ''))),
             normalizePartnerContactRole($data['role'] ?? ''),
-            $idir,
         ]);
         $contactId = (int)$db->lastInsertId();
 
@@ -751,48 +750,28 @@ function addPartnerContact(PDO $db, int $partnerId, array $data): array
 }
 
 /**
- * Update an existing contact. Scoped by partner: the update only applies when
- * the contact belongs to $partnerId. person_id is recomputed from the IDIR.
+ * Update a contact's partner-scoped role.
  *
- * @param array{name?:string,email?:string,title?:string,role?:string,idir?:string} $data
+ * Since #453 phase 3b this edits the RELATIONSHIP only. Name, email, title and
+ * IDIR are the person's, live on `people`, and are edited on person_edit.php —
+ * writing them through here would let an edit to one partner's contact list
+ * rewrite somebody's directory record, including a staff member's.
+ *
+ * Changing WHO the contact is is retire-then-add, not an update: the two are
+ * different relationships and the history should show that.
+ *
+ * Scoped by partner, so an id from another partner cannot be edited.
+ *
+ * @param array{role?:string} $data
  * @return array{message:string,type:string}
  */
 function updatePartnerContact(PDO $db, int $partnerId, int $contactId, array $data): array
 {
-    $name = sanitizeText(trim($data['name'] ?? ''));
-    if ($name === '') {
-        return ['message' => 'Contact name is required.', 'type' => 'danger'];
-    }
-
-    $idir = strtolower(trim($data['idir'] ?? ''));
-    $email = trim($data['email'] ?? '');
-    // Correcting an IDIR must re-point at a real person, not blank the link.
-    // The old scalar subquery quietly wrote NULL when the IDIR was not already
-    // in `people`, which is how editing a stranded contact left it stranded.
-    $personId = resolveOrCreatePartnerPerson($db, $idir, [
-        'name' => $name,
-        'email' => $email,
-        'title' => $data['title'] ?? '',
-    ]);
-    if ($personId === null) {
-        return [
-            'message' => 'Could not resolve that IDIR to a person — nothing was changed.',
-            'type' => 'danger',
-        ];
-    }
-
     $stmt = $db->prepare(
-        "UPDATE partner_contacts
-            SET name = ?, email = ?, title = ?, role = ?, idir = ?, person_id = ?
-          WHERE id = ? AND partner_id = ?"
+        "UPDATE partner_contacts SET role = ? WHERE id = ? AND partner_id = ?"
     );
     $stmt->execute([
-        $name,
-        $email,
-        sanitizeText(trim($data['title'] ?? '')),
         normalizePartnerContactRole($data['role'] ?? ''),
-        $idir,
-        $personId,
         $contactId,
         $partnerId,
     ]);

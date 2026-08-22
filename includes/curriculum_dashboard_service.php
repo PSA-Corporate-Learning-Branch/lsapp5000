@@ -297,15 +297,21 @@ function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
 function cmRetiredPartnerAdmins(PDO $db, int $limit = 10): array
 {
     $stmt = $db->prepare(
+        // The delete snapshot holds person_id, not a name: identity came off
+        // partner_contacts in #453 phase 3b, so the trigger records the link and
+        // the person is resolved here. That is strictly better — a removed
+        // contact now shows the person's CURRENT name rather than whatever was
+        // copied onto the row when it was created.
         "SELECT al.id, al.created_at, al.actor,
-                json_extract(al.context_json, '$.name') AS name,
-                json_extract(al.context_json, '$.email') AS email,
+                pe.name AS name,
+                pe.email AS email,
+                pe.idir AS idir,
                 json_extract(al.context_json, '$.role') AS role,
-                json_extract(al.context_json, '$.idir') AS idir,
                 json_extract(al.context_json, '$.partner_id') AS partner_id,
                 pt.name AS partner_name
          FROM audit_log al
          LEFT JOIN partners pt ON pt.id = json_extract(al.context_json, '$.partner_id')
+         LEFT JOIN people pe ON pe.id = json_extract(al.context_json, '$.person_id')
          WHERE al.entity_type = 'partner_contacts' AND al.action = 'delete'
          ORDER BY al.created_at DESC
          LIMIT :limit"

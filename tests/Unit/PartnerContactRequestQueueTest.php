@@ -150,7 +150,10 @@ class PartnerContactRequestQueueTest extends TestCase
 
         $this->assertSame('success', $result['type'], $result['message']);
         $contact = $this->db->query(
-            "SELECT pc.idir, pc.person_id FROM partner_contacts pc WHERE pc.partner_id = 981"
+            "SELECT pe.idir, pc.person_id
+               FROM partner_contacts pc
+               INNER JOIN people pe ON pe.id = pc.person_id
+              WHERE pc.partner_id = 981"
         )->fetch(\PDO::FETCH_ASSOC);
         $this->assertSame('second', $contact['idir'], 'the right person must be approved');
         $this->assertNotNull($contact['person_id']);
@@ -218,7 +221,10 @@ class PartnerContactRequestQueueTest extends TestCase
         );
         $this->assertSame(
             0,
-            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE idir = 'raced'")->fetchColumn(),
+            (int)$this->db->query(
+                "SELECT COUNT(*) FROM partner_contacts pc
+                   INNER JOIN people pe ON pe.id = pc.person_id WHERE pe.idir = 'raced'"
+            )->fetchColumn(),
             'and no contact may be granted'
         );
     }
@@ -238,7 +244,11 @@ class PartnerContactRequestQueueTest extends TestCase
         $this->assertNotSame('success', $second['type'], 'the second approval must not succeed');
         $this->assertSame(
             1,
-            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE idir = 'once' AND partner_id = 980")->fetchColumn()
+            (int)$this->db->query(
+                "SELECT COUNT(*) FROM partner_contacts pc
+                   INNER JOIN people pe ON pe.id = pc.person_id
+                  WHERE pe.idir = 'once' AND pc.partner_id = 980"
+            )->fetchColumn()
         );
     }
 

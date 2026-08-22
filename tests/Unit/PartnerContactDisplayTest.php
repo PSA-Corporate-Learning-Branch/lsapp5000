@@ -121,6 +121,83 @@ class PartnerContactDisplayTest extends TestCase
         $this->assertSame('Ministry of Widgets', $hit['partner_name']);
     }
 
+    // ---- the narrowed shape (#453 phase 3b part 2) ---------------------
+
+    /**
+     * The identity columns are gone. partner_contacts is (partner_id, person_id,
+     * role, added_at, retired_at) and nothing else — anything reintroducing a
+     * second copy of a person's name belongs on `people`.
+     */
+    public function testTheIdentityColumnsAreGone(): void
+    {
+        $columns = array_column(
+            $this->db->query("PRAGMA table_info(partner_contacts)")->fetchAll(\PDO::FETCH_ASSOC),
+            'name'
+        );
+
+        foreach (['idir', 'name', 'email', 'title'] as $dropped) {
+            $this->assertNotContains($dropped, $columns, "partner_contacts.$dropped must not exist");
+        }
+        $this->assertContains('person_id', $columns);
+        $this->assertContains('role', $columns);
+    }
+
+    /**
+     * person_id NOT NULL is the whole point. A contact resolving to nobody
+     * grants nothing — hub authorization joins this column — so a NULL was never
+     * a valid state, only an undetected one, and it locked out 48 people.
+     */
+    public function testPersonIdIsNotNullable(): void
+    {
+        $col = null;
+        foreach ($this->db->query("PRAGMA table_info(partner_contacts)")->fetchAll(\PDO::FETCH_ASSOC) as $c) {
+            if ($c['name'] === 'person_id') {
+                $col = $c;
+            }
+        }
+
+        $this->assertNotNull($col);
+        $this->assertSame(1, (int)$col['notnull'], 'person_id must be NOT NULL');
+    }
+
+    public function testAnUnlinkedContactCannotBeInserted(): void
+    {
+        $this->expectException(\PDOException::class);
+        $this->db->exec(
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (990, NULL, 'CLP Admin', '2026-01-01 00:00:00')"
+        );
+    }
+
+    /**
+     * Re-adding somebody who is already an active contact should be a no-op, not
+     * a second row that doubles them in every display and every notification.
+     */
+    public function testAPersonCannotBeAnActiveContactTwiceForOnePartner(): void
+    {
+        $this->link(851);
+
+        $this->expectException(\PDOException::class);
+        $this->link(851);
+    }
+
+    /**
+     * But retiring and re-adding must work — the partial index only covers
+     * active rows, so history does not block a genuine return.
+     */
+    public function testAPersonCanBeReAddedAfterBeingRetired(): void
+    {
+        $this->link(851, 'CLP Admin', '2026-02-01 00:00:00');
+        $this->link(851);
+
+        $this->assertCount(1, partnerContactsForDisplay($this->db, 990), 'only the active row shows');
+        $this->assertSame(
+            2,
+            (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE person_id = 851")->fetchColumn(),
+            'the retired row is kept as history'
+        );
+    }
+
     /**
      * One person can contact several partners, so search must return a row per
      * affiliation rather than collapsing them.

@@ -22,8 +22,8 @@ class PartnerContactEditRequestTest extends TestCase
         $this->db->exec("UPDATE people SET role_level = 2, Super = '1' WHERE IDIR = 'TEST001'");
         $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (60, 'Edit Partner', 'edit-partner', 'active')");
         $this->db->exec(
-            "INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at)
-             VALUES (60, 'Original Name', 'orig@example.com', 'Coordinator', '', 'TEST002', 2, datetime('now','localtime'))"
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (60, 2, '', datetime('now','localtime'))"
         );
     }
 
@@ -81,13 +81,17 @@ class PartnerContactEditRequestTest extends TestCase
             'contact_idir' => 'TEST003',
         ]);
 
+        // Saving a contact edits the RELATIONSHIP only (#453 phase 3b). Name,
+        // email, title and IDIR are the person's and are edited on
+        // person_edit.php — posting them here must not rewrite the directory,
+        // and must not re-point the contact at somebody else.
         $row = $this->db->query("SELECT * FROM partner_contacts WHERE id = $cid")->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame('Updated Name', $row['name']);
-        $this->assertSame('updated@example.com', $row['email']);
-        $this->assertSame('Manager', $row['title']);
-        $this->assertSame('CLP Admin', $row['role']);
-        $this->assertSame('test003', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
-        $this->assertSame(3, (int)$row['person_id'], 'person_id must be recomputed from the new IDIR');
+        $this->assertSame('CLP Admin', $row['role'], 'the role is what this form changes');
+        $this->assertSame(2, (int)$row['person_id'], 'the contact must still point at the same person');
+
+        $person = $this->db->query("SELECT name, email FROM people WHERE id = 2")->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotSame('Updated Name', $person['name'], 'the directory record must be untouched');
+        $this->assertNotSame('updated@example.com', $person['email']);
     }
 
     public function testUpdateContactDropsNonCanonicalRole(): void
@@ -143,8 +147,10 @@ class PartnerContactEditRequestTest extends TestCase
         );
 
         $this->assertSame(403, $response['status']);
-        // partner_contacts.name is vestigial in phase 3b-1 and is dropped in 3b-2;
-        // what matters is that a rejected update changed nothing.
-        $this->assertSame('Original Name', $this->db->query("SELECT name FROM partner_contacts WHERE id = $cid")->fetchColumn());
+        $this->assertSame(
+            '',
+            $this->db->query("SELECT role FROM partner_contacts WHERE id = $cid")->fetchColumn(),
+            'a rejected update must change nothing'
+        );
     }
 }

@@ -331,8 +331,10 @@ class FeedPublishTest extends TestCase
             VALUES (100, 'Feed Partner', 'feed-partner', 'active', 'learner@gov.bc.ca')
         ");
         $this->db->exec("
-            INSERT INTO partner_contacts (partner_id, idir, email, name, title, role, added_at)
-            VALUES (100, 'ADMIN001', 'admin@gov.bc.ca', 'Admin User', 'Manager', 'Owner', datetime('now'))
+            INSERT INTO people (id, idir, name, email, title, status, account_type)
+            VALUES (770, 'admin001', 'Admin User', 'admin@gov.bc.ca', 'Manager', 'Active', 'partner');
+            INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+            VALUES (100, 770, 'Owner', datetime('now'))
         ");
 
         $stmt = $this->db->query("

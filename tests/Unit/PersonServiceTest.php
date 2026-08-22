@@ -52,18 +52,28 @@ class PersonServiceTest extends TestCase
         $this->assertSame(1, (int)$class['assigned_person_id']);
     }
 
-    public function testRenameUpdatesPartnerContactsForLinkedPerson(): void
+    /**
+     * This used to assert that a rename CASCADED into partner_contacts.idir, and
+     * that an unlinked contact kept the stale value. Since #453 phase 3b the
+     * edge holds no idir at all — it joins through person_id — so a rename is
+     * simply invisible to it, and there is no second copy left to go stale.
+     */
+    public function testRenameIsInvisibleToPartnerContacts(): void
     {
         $this->db->exec("INSERT INTO partners (id, name) VALUES (1, 'Test Partner')");
-        $this->db->exec("INSERT INTO partner_contacts (partner_id, idir, person_id, name) VALUES (1, 'TEST001', 1, 'Internal Contact')");
-        $this->db->exec("INSERT INTO partner_contacts (partner_id, idir, person_id, name) VALUES (1, 'TEST001', NULL, 'External Contact')");
+        $this->db->exec(
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (1, 1, 'CLP Admin', '2026-01-01 00:00:00')"
+        );
 
-        renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
+        $result = renamePersonIdir($this->db, 1, 'TEST001A', 'TEST002');
+        $this->assertSame('success', $result['type'], $result['message']);
 
-        $internal = $this->db->query("SELECT idir FROM partner_contacts WHERE name = 'Internal Contact'")->fetchColumn();
-        $external = $this->db->query("SELECT idir FROM partner_contacts WHERE name = 'External Contact'")->fetchColumn();
-        $this->assertSame('TEST001A', $internal);
-        $this->assertSame('TEST001', $external);
+        require_once __DIR__ . '/../../includes/partner_service.php';
+        $contacts = partnerContactsForDisplay($this->db, 1);
+
+        $this->assertCount(1, $contacts, 'the contact still resolves after the rename');
+        $this->assertSame('TEST001A', $contacts[0]['idir'], 'and follows the new IDIR automatically');
     }
 
     public function testRenameDoesNotRewriteAuditLogActor(): void
@@ -124,16 +134,19 @@ class PersonServiceTest extends TestCase
         $this->assertSame('danger', $result['type']);
     }
 
-    public function testRenameLeavesPartnerContactsUnchangedOnFailure(): void
+    public function testRenameLeavesTheIdirUnchangedOnFailure(): void
     {
         $this->db->exec("INSERT INTO partners (id, name) VALUES (1, 'Test Partner')");
-        $this->db->exec("INSERT INTO partner_contacts (partner_id, idir, person_id, name) VALUES (1, 'TEST001', 1, 'X')");
+        $this->db->exec(
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (1, 1, 'CLP Admin', '2026-01-01 00:00:00')"
+        );
 
         $result = renamePersonIdir($this->db, 1, 'test002', 'TEST002');
         $this->assertSame('danger', $result['type']);
 
-        $idir = $this->db->query("SELECT idir FROM partner_contacts WHERE name = 'X'")->fetchColumn();
-        $this->assertSame('TEST001', $idir, 'Validation failure must not touch partner_contacts.idir');
+        $idir = $this->db->query("SELECT idir FROM people WHERE id = 1")->fetchColumn();
+        $this->assertSame('TEST001', $idir, 'a rejected rename must not touch the person');
     }
 
     // ----- createPerson (#281: admin Add Person) -------------------------
