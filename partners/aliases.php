@@ -7,8 +7,8 @@ require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../sync/includes/sync_warnings.php';
 
 requireAuth();
-if (!isSuperUser()) {
-    showAccessDenied('Access Denied', 'Only super users can manage partner aliases.');
+if (!isAdmin()) {
+    showAccessDenied('Access Denied', 'Only administrators can manage partner aliases.');
     exit;
 }
 

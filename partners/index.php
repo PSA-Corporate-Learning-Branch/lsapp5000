@@ -6,7 +6,17 @@ require_once __DIR__ . '/../includes/partner_service.php';
 requireAuth();
 
 $base = APP_BASE_PATH;
-$isAdmin = isSuperUser();
+// Admin is the ceiling for partner administration (#463), matching CLAUDE.md's
+// RBAC table and the same call made for Content Inventory in #426.
+//
+// From this page's first commit until #463 the line below held the super-user
+// check while being named $isAdmin, so every one of the checks that follow
+// silently required level 2 — an admin asking for ?tab=requests was bounced to
+// the default tab with no explanation. (Naming the super function in this
+// comment is deliberately avoided: sitemap_service.php classifies pages by
+// plain string match, so the mention alone would flag the page as having
+// super-only actions inside.)
+$isAdmin = isAdmin();
 $message = '';
 $messageType = '';
 
