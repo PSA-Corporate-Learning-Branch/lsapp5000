@@ -151,9 +151,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'restore_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $contactId = (int)($_POST['contact_id'] ?? 0);
-        restorePartnerContact($db, $partnerId, $contactId);
-        header("Location: {$base}/partners/?edit=$partnerId&contact_restored=1");
-        exit;
+        $result = restorePartnerContact($db, $partnerId, $contactId);
+        if ($result['type'] === 'success') {
+            header("Location: {$base}/partners/?edit=$partnerId&contact_restored=1");
+            exit;
+        }
+        $message = $result['message'];
+        $messageType = $result['type'];
     } elseif ($action === 'delete_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $contactId = (int)($_POST['contact_id'] ?? 0);
@@ -288,7 +292,7 @@ $conditions = ["p.status = :status"];
 $params = [':status' => $statusFilter];
 
 if ($search) {
-    $conditions[] = "(p.name LIKE :search OR p.description LIKE :search OR p.employee_facing_contact LIKE :search OR p.id IN (SELECT pc.partner_id FROM partner_contacts pc INNER JOIN people pe ON pe.id = pc.person_id WHERE pe.name LIKE :search_contacts))";
+    $conditions[] = "(p.name LIKE :search OR p.description LIKE :search OR p.employee_facing_contact LIKE :search OR p.id IN (SELECT pc.partner_id FROM partner_contacts pc INNER JOIN people pe ON pe.id = pc.person_id WHERE pe.name LIKE :search_contacts OR pe.preferred_name LIKE :search_contacts OR pe.last_name LIKE :search_contacts OR (COALESCE(pe.preferred_name, '') || ' ' || COALESCE(pe.last_name, '')) LIKE :search_contacts))";
     $params[':search'] = '%' . $search . '%';
     $params[':search_contacts'] = '%' . $search . '%';
 }

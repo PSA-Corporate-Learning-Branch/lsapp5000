@@ -38,6 +38,34 @@ function normalizePartnerContactRole(?string $role): string
 }
 
 /**
+ * Apply the app's preferred-name convention to a person-shaped row.
+ *
+ * Kept local to this service rather than loading auth.php (which opens the
+ * application database and starts a session). This mirrors displayName():
+ * preferred name + last name when both are available, otherwise the directory
+ * name, with IDIR as the final fallback.
+ *
+ * @param array<string, mixed> $person
+ */
+function partnerContactDisplayName(array $person): string
+{
+    $preferred = trim((string)($person['preferred_name'] ?? ''));
+    $lastName = trim((string)($person['last_name'] ?? ''));
+    $fullName = trim((string)($person['name'] ?? ''));
+
+    if ($lastName === '' && str_contains($fullName, ' ')) {
+        $parts = explode(' ', $fullName);
+        $lastName = (string)array_pop($parts);
+    }
+
+    if ($preferred !== '' && $lastName !== '') {
+        return $preferred . ' ' . $lastName;
+    }
+
+    return $fullName !== '' ? $fullName : (string)($person['idir'] ?? '');
+}
+
+/**
  * Every active partner a person administers or sits on a committee for.
  *
  * Partner administrators hold `people` rows (#453), so they surface throughout
@@ -121,9 +149,15 @@ function partnerContactsForDisplay(PDO $db, int $partnerId): array
 
     $out = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $row['name'] = partnerContactDisplayName($row);
         $row['role_label'] = normalizePartnerContactRole((string)($row['role'] ?? ''));
         $out[] = $row;
     }
+
+    usort($out, static function (array $left, array $right): int {
+        return strcasecmp((string)$left['name'], (string)$right['name'])
+            ?: ((int)$left['person_id'] <=> (int)$right['person_id']);
+    });
 
     return $out;
 }
@@ -146,7 +180,7 @@ function partnerContactIdentityByIdir(PDO $db, string $idir): ?array
     }
 
     $stmt = $db->prepare(
-        "SELECT pe.name, pe.email, pe.title, pe.idir
+        "SELECT pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir
            FROM partner_contacts pc
            INNER JOIN people pe ON pe.id = pc.person_id
           WHERE pe.idir = ? COLLATE NOCASE AND pc.retired_at IS NULL
@@ -159,7 +193,7 @@ function partnerContactIdentityByIdir(PDO $db, string $idir): ?array
     }
 
     return [
-        'name' => (string)($row['name'] ?? ''),
+        'name' => partnerContactDisplayName($row),
         'email' => (string)($row['email'] ?? ''),
         'title' => (string)($row['title'] ?? ''),
         'idir' => (string)($row['idir'] ?? ''),
@@ -201,7 +235,8 @@ function partnerContactsForAdmin(PDO $db, int $partnerId): array
 {
     $stmt = $db->prepare(
         "SELECT pc.id, pc.partner_id, pc.person_id, pc.role, pc.added_at, pc.retired_at,
-                pe.idir, pe.name, pe.email, pe.title, pe.profile_image, pe.account_type
+                pe.idir, pe.name, pe.preferred_name, pe.last_name, pe.email,
+                pe.title, pe.profile_image, pe.account_type
            FROM partner_contacts pc
            INNER JOIN people pe ON pe.id = pc.person_id
           WHERE pc.partner_id = ?
@@ -209,7 +244,20 @@ function partnerContactsForAdmin(PDO $db, int $partnerId): array
     );
     $stmt->execute([$partnerId]);
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $out = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($out as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    usort($out, static function (array $left, array $right): int {
+        $retiredOrder = ($left['retired_at'] !== null) <=> ($right['retired_at'] !== null);
+        return $retiredOrder !== 0
+            ? $retiredOrder
+            : strcasecmp((string)$left['name'], (string)$right['name']);
+    });
+
+    return $out;
 }
 
 /**
@@ -230,21 +278,40 @@ function searchPartnerContacts(PDO $db, string $term, int $limit = 50): array
     }
 
     $stmt = $db->prepare(
-        "SELECT pe.name, pe.email, pe.title, pe.idir, pc.role,
+        "SELECT pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir,
+                pc.person_id, pc.role,
                 p.name AS partner_name, p.id AS partner_id
            FROM partner_contacts pc
            INNER JOIN partners p ON p.id = pc.partner_id
            INNER JOIN people pe ON pe.id = pc.person_id
           WHERE pc.retired_at IS NULL
-            AND (pe.name LIKE :q OR pe.email LIKE :q OR pe.title LIKE :q)
-          ORDER BY pe.name COLLATE NOCASE
+            AND (pe.name LIKE :q OR pe.preferred_name LIKE :q OR pe.last_name LIKE :q
+                 OR (COALESCE(pe.preferred_name, '') || ' ' || COALESCE(pe.last_name, '')) LIKE :q
+                 OR pe.email LIKE :q OR pe.title LIKE :q)
+          ORDER BY CASE
+                       WHEN TRIM(COALESCE(pe.preferred_name, '')) != ''
+                        AND TRIM(COALESCE(pe.last_name, '')) != ''
+                       THEN pe.preferred_name || ' ' || pe.last_name
+                       ELSE pe.name
+                   END COLLATE NOCASE
           LIMIT :lim"
     );
     $stmt->bindValue(':q', '%' . $term . '%', PDO::PARAM_STR);
     $stmt->bindValue(':lim', max(1, $limit), PDO::PARAM_INT);
     $stmt->execute();
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $out = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($out as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    usort($out, static function (array $left, array $right): int {
+        return strcasecmp((string)$left['name'], (string)$right['name'])
+            ?: ((int)$left['partner_id'] <=> (int)$right['partner_id']);
+    });
+
+    return $out;
 }
 
 /**
@@ -809,11 +876,49 @@ function restorePartnerContact(PDO $db, int $partnerId, int $contactId): array
 {
     $stmt = $db->prepare(
         "UPDATE partner_contacts SET retired_at = NULL
-          WHERE id = ? AND partner_id = ?"
+          WHERE id = ? AND partner_id = ? AND retired_at IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM partner_contacts active
+                 WHERE active.partner_id = partner_contacts.partner_id
+                   AND active.person_id = partner_contacts.person_id
+                   AND active.id <> partner_contacts.id
+                   AND active.retired_at IS NULL
+            )"
     );
     $stmt->execute([$contactId, $partnerId]);
 
-    return ['message' => 'Contact restored.', 'type' => 'success'];
+    if ($stmt->rowCount() === 1) {
+        return ['message' => 'Contact restored.', 'type' => 'success'];
+    }
+
+    $check = $db->prepare(
+        "SELECT retired_at,
+                EXISTS (
+                    SELECT 1 FROM partner_contacts active
+                     WHERE active.partner_id = partner_contacts.partner_id
+                       AND active.person_id = partner_contacts.person_id
+                       AND active.id <> partner_contacts.id
+                       AND active.retired_at IS NULL
+                ) AS has_active_replacement
+           FROM partner_contacts WHERE id = ? AND partner_id = ?"
+    );
+    $check->execute([$contactId, $partnerId]);
+    $contact = $check->fetch(PDO::FETCH_ASSOC);
+
+    if ($contact === false) {
+        return ['message' => 'Contact not found.', 'type' => 'danger'];
+    }
+    if ($contact['retired_at'] === null) {
+        return ['message' => 'That contact is already active.', 'type' => 'warning'];
+    }
+    if ((int)$contact['has_active_replacement'] === 1) {
+        return [
+            'message' => 'This person already has an active contact record for this partner.',
+            'type' => 'warning',
+        ];
+    }
+
+    return ['message' => 'Contact could not be restored.', 'type' => 'danger'];
 }
 
 /**

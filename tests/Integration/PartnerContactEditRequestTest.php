@@ -67,6 +67,23 @@ class PartnerContactEditRequestTest extends TestCase
         $this->assertStringContainsString('>Filters<', $response['body'], 'The list view keeps the filter sidebar');
     }
 
+    public function testListSearchMatchesAContactsFullPreferredName(): void
+    {
+        $this->db->exec(
+            "UPDATE people SET preferred_name = 'Taylor', last_name = 'Tester' WHERE id = 2"
+        );
+
+        $response = $this->requestPage(
+            'partners/index.php',
+            ['search' => 'Taylor Tester'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Edit Partner', $response['body']);
+    }
+
     public function testUpdateContactPersists(): void
     {
         $cid = $this->contactId();
@@ -126,6 +143,35 @@ class PartnerContactEditRequestTest extends TestCase
         $this->assertNull(
             $this->db->query("SELECT retired_at FROM partner_contacts WHERE id = $cid")->fetchColumn(),
             'Restore must clear retired_at'
+        );
+    }
+
+    public function testRestoreConflictShowsAWarningInsteadOfThrowing(): void
+    {
+        $retiredId = $this->contactId();
+        $this->post([
+            'action' => 'retire_contact',
+            'partner_id' => '60',
+            'contact_id' => (string)$retiredId,
+        ]);
+        $this->db->exec(
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (60, 2, 'CLP Admin', datetime('now','localtime'))"
+        );
+
+        $response = $this->post([
+            'action' => 'restore_contact',
+            'partner_id' => '60',
+            'contact_id' => (string)$retiredId,
+        ]);
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString(
+            'already has an active contact record',
+            $response['body']
+        );
+        $this->assertNotNull(
+            $this->db->query("SELECT retired_at FROM partner_contacts WHERE id = $retiredId")->fetchColumn()
         );
     }
 

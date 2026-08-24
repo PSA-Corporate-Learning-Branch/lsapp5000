@@ -196,8 +196,23 @@ class PartnerServiceTest extends TestCase
     {
         $id = $this->insertContact(50, 'Back', 'TEST001', 1);
         retirePartnerContact($this->db, 50, $id);
-        restorePartnerContact($this->db, 50, $id);
+        $result = restorePartnerContact($this->db, 50, $id);
+        $this->assertSame('success', $result['type']);
         $this->assertNull($this->fetchContact($id)['retired_at']);
+    }
+
+    public function testRestoreRefusesWhenThePersonHasAnActiveReplacement(): void
+    {
+        $retiredId = $this->insertContact(50, 'Original', 'TEST001', 1);
+        retirePartnerContact($this->db, 50, $retiredId);
+        $activeId = $this->insertContact(50, 'Replacement', 'TEST001', 1);
+
+        $result = restorePartnerContact($this->db, 50, $retiredId);
+
+        $this->assertSame('warning', $result['type']);
+        $this->assertStringContainsString('already has an active', $result['message']);
+        $this->assertNotNull($this->fetchContact($retiredId)['retired_at']);
+        $this->assertNull($this->fetchContact($activeId)['retired_at']);
     }
 
     public function testRetireScopedByPartner(): void

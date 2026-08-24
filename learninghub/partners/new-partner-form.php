@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once hubIncludesDir() . '/partner_service.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
 $currentUser = hubGetAuthenticatedIdir();
@@ -68,20 +69,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $newPartnerId = $db->lastInsertId();
 
-            // Add the primary contact
-            $stmt = $db->prepare("
-                INSERT INTO partner_contacts (partner_id, name, email, idir, person_id, title, added_at)
-                VALUES (:partner_id, :name, :email, :idir, (SELECT id FROM people WHERE idir = :idir_lookup COLLATE NOCASE), :title, :added_at)
-            ");
-            $stmt->execute([
-                ':partner_id' => $newPartnerId,
-                ':name' => $contactName,
-                ':email' => $contactEmail,
-                ':idir' => $contactIdir,
-                ':idir_lookup' => $contactIdir,
-                ':title' => $contactTitle,
-                ':added_at' => date('Y-m-d H:i:s'),
+            // Create/link the person and add the edge in the same transaction as
+            // the partner request. partner_contacts no longer carries identity
+            // columns, and person_id is required (#453 phase 3b).
+            $contactResult = createLinkedPartnerContact($db, (int)$newPartnerId, [
+                'name' => $contactName,
+                'email' => $contactEmail,
+                'idir' => $contactIdir,
+                'title' => $contactTitle,
             ]);
+            if ($contactResult['type'] !== 'success') {
+                throw new RuntimeException($contactResult['message']);
+            }
 
             $db->commit();
 
@@ -100,8 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $message = 'Thank you for your partnership request. We will review it and get back to you as soon as possible.';
             $messageType = 'success';
-        } catch (PDOException $e) {
-            $db->rollBack();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             app_log('error', 'Partner request error', ['error' => $e->getMessage()]);
             $message = 'An error occurred while submitting your request. Please try again.';
             $messageType = 'danger';
@@ -119,7 +120,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $currentUser) {
     require_once hubIncludesDir() . '/db_connection.php';
 
     // Fast: check partner_contacts
-    require_once hubIncludesDir() . '/partner_service.php';
     $existing = partnerContactIdentityByIdir($db, (string)$currentUser);
 
     if ($existing) {

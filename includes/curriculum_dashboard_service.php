@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/course_role_service.php';
+require_once __DIR__ . '/partner_service.php';
 
 /**
  * Canonical progress lifecycle for course change requests, in display order.
@@ -272,7 +273,7 @@ function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
         // Identity resolves from `people` — partner_contacts is an edge table
         // since #453 phase 3b and no longer carries name/email/title/idir.
         "SELECT pc.id, pc.role, pc.added_at, pc.person_id,
-                pe.name, pe.email, pe.title, pe.idir,
+                pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir,
                 pt.id AS partner_id, pt.name AS partner_name
          FROM partner_contacts pc
          INNER JOIN people pe ON pe.id = pc.person_id
@@ -284,7 +285,13 @@ function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
     $stmt->execute();
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    return $rows;
 }
 
 /**
@@ -304,6 +311,8 @@ function cmRetiredPartnerAdmins(PDO $db, int $limit = 10): array
         // copied onto the row when it was created.
         "SELECT al.id, al.created_at, al.actor,
                 pe.name AS name,
+                pe.preferred_name AS preferred_name,
+                pe.last_name AS last_name,
                 pe.email AS email,
                 pe.idir AS idir,
                 json_extract(al.context_json, '$.role') AS role,
@@ -319,7 +328,13 @@ function cmRetiredPartnerAdmins(PDO $db, int $limit = 10): array
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
     $stmt->execute();
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    return $rows;
 }
 
 /**

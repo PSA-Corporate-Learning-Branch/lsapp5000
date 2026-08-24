@@ -300,10 +300,11 @@ class CurriculumDashboardServiceTest extends TestCase
 
     public function testRecentPartnerAdmins(): void
     {
+        $this->db->exec("UPDATE people SET preferred_name = 'Danny', last_name = 'Contact' WHERE id = 31");
         $rows = cmRecentPartnerAdmins($this->db, 10);
 
         // Dan added 06-07 is newer than Carol added 06-01.
-        $this->assertSame('Dan Contact', $rows[0]['name']);
+        $this->assertSame('Danny Contact', $rows[0]['name']);
         $this->assertSame('Beta Partner', $rows[0]['partner_name']);
         $this->assertSame('Carol Admin', $rows[1]['name']);
         $this->assertSame('Alpha Partner', $rows[1]['partner_name']);
@@ -311,13 +312,14 @@ class CurriculumDashboardServiceTest extends TestCase
 
     public function testRetiredPartnerAdmins(): void
     {
+        $this->db->exec("UPDATE people SET preferred_name = 'Carrie', last_name = 'Admin' WHERE id = 30");
         // Deleting a contact fires the audit delete trigger.
         $this->db->exec("DELETE FROM partner_contacts WHERE id = 100;");
 
         $rows = cmRetiredPartnerAdmins($this->db, 10);
 
         $this->assertCount(1, $rows);
-        $this->assertSame('Carol Admin', $rows[0]['name']);
+        $this->assertSame('Carrie Admin', $rows[0]['name']);
         $this->assertSame('Administrator', $rows[0]['role']);
         $this->assertSame('Alpha Partner', $rows[0]['partner_name']);
     }

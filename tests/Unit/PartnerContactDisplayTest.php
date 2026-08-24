@@ -56,6 +56,33 @@ class PartnerContactDisplayTest extends TestCase
         $this->assertSame('zoe.jpg', $contacts[0]['profile_image']);
     }
 
+    public function testPreferredNameIsUsedForDisplayLookupOrderingAndSearch(): void
+    {
+        $this->db->exec(
+            "UPDATE people SET preferred_name = 'Aaron', last_name = 'Zebra' WHERE id = 851"
+        );
+        $this->link(851);
+        $this->link(852);
+
+        $display = partnerContactsForDisplay($this->db, 990);
+        $this->assertSame(
+            ['Aaron Zebra', 'Amy Aardvark'],
+            array_column($display, 'name'),
+            'contacts must be displayed and sorted by preferred name'
+        );
+
+        $identity = partnerContactIdentityByIdir($this->db, 'zoe');
+        $this->assertNotNull($identity);
+        $this->assertSame('Aaron Zebra', $identity['name'], 'LearningHUB pre-fill must use the preferred name');
+
+        $admin = partnerContactsForAdmin($this->db, 990);
+        $this->assertSame('Aaron Zebra', $admin[0]['name'], 'the admin contact list must use the preferred name');
+
+        $search = searchPartnerContacts($this->db, 'Aaron Zebra');
+        $this->assertCount(1, $search, 'a contact must be searchable by preferred name');
+        $this->assertSame('Aaron Zebra', $search[0]['name']);
+    }
+
     public function testRoleStaysOnTheEdgeAndIsNormalizedForDisplay(): void
     {
         $this->link(851, 'CLP Admin');
