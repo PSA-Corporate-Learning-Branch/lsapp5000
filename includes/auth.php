@@ -234,24 +234,69 @@ function isSuperUser(): bool
     return getUserRoleLevel() >= 2;
 }
 
+/**
+ * Page-feedback capabilities.
+ *
+ * These are the app's other front door. feedback/api.php is a JSON controller
+ * and never calls requireAuth() — a redirect would break its response contract —
+ * so these functions, not requireAuth(), are what gate it. They were written as
+ * a bare isAuthenticated(), which asks only "is there a people row?" — exactly
+ * the assumption #453 invalidates. A partner administrator holds a people row
+ * and would otherwise read and write every internal feedback thread.
+ *
+ * Partner accounts are excluded here rather than in the controller so that every
+ * caller is covered at once, including feedback/index.php, thread.php, and
+ * attachments.php.
+ */
 function canViewPageFeedback(): bool
 {
-    return isAuthenticated();
+    return isAuthenticated() && !isPartnerAccount();
 }
 
 function canCreatePageFeedback(): bool
 {
-    return isAuthenticated();
+    return isAuthenticated() && !isPartnerAccount();
 }
 
 function canModeratePageFeedback(): bool
 {
-    return getUserRoleLevel() >= 1;
+    return getUserRoleLevel() >= 1 && !isPartnerAccount();
 }
 
 function canAdminPageFeedback(): bool
 {
-    return getUserRoleLevel() >= 2;
+    return getUserRoleLevel() >= 2 && !isPartnerAccount();
+}
+
+/**
+ * What KIND of account the current user holds, orthogonal to role_level.
+ *
+ * Returns 'staff' for anyone unauthenticated or for a session cached before the
+ * account_type column existed. Defaulting to 'staff' is the failure mode we
+ * want: it is only ever read to *withhold* access, so an unknown value must not
+ * be able to lock a legitimate staff user out of the app. Nobody carries
+ * 'partner' until the #453 backfill runs, so the stale-session window is empty
+ * in practice.
+ */
+function getAccountType(): string
+{
+    if (!isAuthenticated()) {
+        return 'staff';
+    }
+    $type = $_SESSION['user_data']['account_type'] ?? 'staff';
+    return in_array($type, ['staff', 'partner', 'external'], true) ? $type : 'staff';
+}
+
+/**
+ * Is the current user a learning-partner administrator?
+ *
+ * Partner admins share the people table with everyone else (#453) so there is a
+ * single identity store, but they are not internal users: requireAuth() sends
+ * them to the LearningHUB rather than into the app.
+ */
+function isPartnerAccount(): bool
+{
+    return getAccountType() === 'partner';
 }
 
 /**
@@ -290,6 +335,21 @@ function requireAuth(bool|int $requiredLevel = false): void
         session_start();
 
         showAccessDenied("Authentication Required", "You must be authenticated to access this resource. Please ensure you are logged in with your IDIR credentials.");
+        exit;
+    }
+
+    // Partner administrators authenticate against the same people table as staff
+    // (#453) but have no standing in the internal app — role_level 0 would
+    // otherwise hand them the staff directory, teams, and the leave calendar.
+    // This runs before the level check rather than alongside it: there is no
+    // required level low enough for a partner to satisfy. It is the main gate but
+    // NOT the only one — JSON controllers that cannot redirect gate on capability
+    // functions instead (see canViewPageFeedback), so a new endpoint must go
+    // through one or the other. The LearningHUB never calls requireAuth()
+    // — it authenticates via hubGetAuthenticatedIdir() — so this cannot bounce
+    // them out of the one app they are meant to use.
+    if (isPartnerAccount()) {
+        header('Location: ' . LEARNINGHUB_BASE_PATH . '/');
         exit;
     }
 

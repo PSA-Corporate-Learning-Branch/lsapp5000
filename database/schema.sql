@@ -48,6 +48,16 @@ CREATE TABLE people (
     -- rather than via status because the status CHECK only allows Active/Inactive/
     -- On Hold. Excluded from active-staff pickers and the people audit. (#108)
     is_external INTEGER NOT NULL DEFAULT 0 CHECK(is_external IN (0, 1)),
+    -- What KIND of account this is, orthogonal to role_level (what it may DO).
+    -- 'staff'    directory staff — the historical meaning of a people row
+    -- 'partner'  learning-partner administrator; authenticates, but requireAuth()
+    --            bounces them to the LearningHUB instead of the internal app
+    -- 'external' shell row for an external assignee who never signs in
+    -- Introduced by #453 so partner admins can share one identity store with
+    -- everyone else without inheriting role_level 0's reach. Supersedes
+    -- is_external, which is retained one more phase for its existing readers.
+    account_type TEXT NOT NULL DEFAULT 'staff'
+        CHECK(account_type IN ('staff', 'partner', 'external')),
     -- Personal dashboard layout: a `slug:width` CSV in display order, e.g.
     -- 'week-calendar:12,top-facilitators:6'. NULL means "never customized" and
     -- renders defaultDashboardLayout(); the string 'none' means "removed every
@@ -1201,7 +1211,17 @@ CREATE INDEX IF NOT EXISTS idx_notification_digest_items_person
 
 CREATE TABLE IF NOT EXISTS access_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    idir TEXT NOT NULL UNIQUE,
+    idir TEXT NOT NULL,
+    -- What is being requested (#453 phase 4). 'staff' is the original onboarding
+    -- flow: somebody wants an LSApp account. 'partner_contact' is a request to
+    -- administer one learning partner in the LearningHUB, and carries partner_id.
+    -- The two queues are reviewed in different places and grant different things,
+    -- so every read MUST filter on kind — a partner request surfacing in the
+    -- staff approval queue would let an admin grant an internal account by
+    -- mistake.
+    kind TEXT NOT NULL DEFAULT 'staff'
+        CHECK(kind IN ('staff', 'partner_contact')),
+    partner_id INTEGER REFERENCES partners(id),
     name TEXT,
     email TEXT,
     title TEXT,
@@ -1219,6 +1239,18 @@ CREATE TABLE IF NOT EXISTS access_requests (
 
 CREATE INDEX IF NOT EXISTS idx_access_requests_status ON access_requests(status);
 CREATE INDEX IF NOT EXISTS idx_access_requests_idir ON access_requests(idir);
+CREATE INDEX IF NOT EXISTS idx_access_requests_kind ON access_requests(kind, status);
+-- A person gets one staff request, and one request per partner. `idir` alone was
+-- UNIQUE, which cannot express that: it would block a CLPA administering two
+-- partners, and collide a partner request with that same person's staff
+-- onboarding request.
+--
+-- COALESCE is load-bearing. A plain UNIQUE(idir, kind, partner_id) would NOT
+-- constrain staff rows at all, because SQLite treats NULLs as distinct in a
+-- unique index — two staff requests for the same person would both be accepted,
+-- and onboarding.php reads its single row with LIMIT 1.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_access_requests_scope
+    ON access_requests(idir COLLATE NOCASE, kind, COALESCE(partner_id, 0));
 
 -- Calendar subscription tokens: per-user, revocable bearer credentials for the
 -- public iCal class feed. Replaces embedding IDIR/network passwords in the
@@ -2149,6 +2181,7 @@ CREATE TRIGGER audit_people_ins AFTER INSERT ON people BEGIN
             'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
             'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
             'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external,
+            'account_type', NEW.account_type,
             'dashboard_widgets', NEW.dashboard_widgets));
 END;
 CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
@@ -2165,6 +2198,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
                 'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
                 'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external,
+                'account_type', OLD.account_type,
                 'dashboard_widgets', OLD.dashboard_widgets),
             json_object('id', NEW.id, 'idir', NEW.idir, 'role', NEW.role, 'name', NEW.name, 'preferred_name', NEW.preferred_name, 'email', NEW.email,
                 'status', NEW.status, 'phone', NEW.phone, 'title', NEW.title, 'super', NEW.super,
@@ -2176,6 +2210,7 @@ CREATE TRIGGER audit_people_upd AFTER UPDATE ON people BEGIN
                 'github_handle', NEW.github_handle, 'contractor_org', NEW.contractor_org, 'role_level', NEW.role_level,
                 'flex_schedule', NEW.flex_schedule, 'email_notification_mode', NEW.email_notification_mode,
                 'annual_vacation_days', NEW.annual_vacation_days, 'is_external', NEW.is_external,
+                'account_type', NEW.account_type,
                 'dashboard_widgets', NEW.dashboard_widgets)));
 END;
 CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
@@ -2191,6 +2226,7 @@ CREATE TRIGGER audit_people_del AFTER DELETE ON people BEGIN
             'github_handle', OLD.github_handle, 'contractor_org', OLD.contractor_org, 'role_level', OLD.role_level,
             'flex_schedule', OLD.flex_schedule, 'email_notification_mode', OLD.email_notification_mode,
             'annual_vacation_days', OLD.annual_vacation_days, 'is_external', OLD.is_external,
+            'account_type', OLD.account_type,
             'dashboard_widgets', OLD.dashboard_widgets));
 END;
 
@@ -3047,22 +3083,26 @@ END;
 CREATE TRIGGER audit_access_requests_ins AFTER INSERT ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('access_request.inserted', 'access_requests', NEW.id, 'insert', audit_actor(), audit_ip(),
-        json_object('idir', NEW.idir, 'name', NEW.name, 'email', NEW.email,
+        json_object('idir', NEW.idir, 'kind', NEW.kind, 'partner_id', NEW.partner_id,
+            'name', NEW.name, 'email', NEW.email,
             'division', NEW.division, 'status', NEW.status));
 END;
 CREATE TRIGGER audit_access_requests_upd AFTER UPDATE ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
     VALUES ('access_request.updated', 'access_requests', NEW.id, 'update', audit_actor(), audit_ip(),
         audit_diff(
-            json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status,
+            json_object('idir', OLD.idir, 'kind', OLD.kind, 'partner_id', OLD.partner_id,
+                'name', OLD.name, 'status', OLD.status,
                 'reviewed_by', OLD.reviewed_by, 'reviewed_at', OLD.reviewed_at),
-            json_object('idir', NEW.idir, 'name', NEW.name, 'status', NEW.status,
+            json_object('idir', NEW.idir, 'kind', NEW.kind, 'partner_id', NEW.partner_id,
+                'name', NEW.name, 'status', NEW.status,
                 'reviewed_by', NEW.reviewed_by, 'reviewed_at', NEW.reviewed_at)));
 END;
 CREATE TRIGGER audit_access_requests_del AFTER DELETE ON access_requests BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
     VALUES ('access_request.deleted', 'access_requests', OLD.id, 'delete', audit_actor(), audit_ip(),
-        json_object('idir', OLD.idir, 'name', OLD.name, 'status', OLD.status));
+        json_object('idir', OLD.idir, 'kind', OLD.kind, 'partner_id', OLD.partner_id,
+            'name', OLD.name, 'status', OLD.status));
 END;
 
 -- page_feedback_threads

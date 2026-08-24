@@ -22,15 +22,19 @@ if (!$username) {
     exit;
 }
 
-// If they're already in the people table, redirect to the app
+// If they're already in the people table, redirect to the app. Partner
+// administrators go straight to the LearningHUB — sending them to '/' would
+// just bounce off requireAuth() a second time (#453). Onboarding is also the
+// path that could otherwise launder a partner into a staff account: they land
+// here, file an access_requests row, and come out the other side at level 0.
 $existingUser = getUserData($username);
 if ($existingUser) {
-    header('Location: ' . $base . '/');
+    header('Location: ' . onboardingDestinationFor($existingUser, $base, LEARNINGHUB_BASE_PATH));
     exit;
 }
 
 // Check for existing access request
-$stmt = $db->prepare("SELECT * FROM access_requests WHERE LOWER(idir) = LOWER(:idir) LIMIT 1");
+$stmt = $db->prepare("SELECT * FROM access_requests WHERE kind = 'staff' AND LOWER(idir) = LOWER(:idir) LIMIT 1");
 $stmt->execute([':idir' => $username]);
 $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -191,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$existingRequest) {
                 ], ['corporate.learning.admin@gov.bc.ca']);
 
                 // Reload the existing request to show the pending state
-                $stmt = $db->prepare("SELECT * FROM access_requests WHERE LOWER(idir) = LOWER(:idir) LIMIT 1");
+                $stmt = $db->prepare("SELECT * FROM access_requests WHERE kind = 'staff' AND LOWER(idir) = LOWER(:idir) LIMIT 1");
                 $stmt->execute([':idir' => $username]);
                 $existingRequest = $stmt->fetch(PDO::FETCH_ASSOC);
             } catch (Exception $e) {

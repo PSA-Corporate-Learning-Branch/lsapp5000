@@ -13,7 +13,41 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **Partner administrators are identified as such in the people directory and on
+  their profiles.** (#458) Since #453 moved them into the `people` table they
+  have been indistinguishable from Corporate Learning Branch staff. A profile
+  now names the partner organization(s) the person administers, links through to
+  the partner, and says plainly that they are not a Branch employee; the people
+  list shows the organization name beside a **CLPA** badge rather than a bare
+  flag. The role label follows the stored role, so a CLP Committee member is not
+  described as an administrator and legacy `Unknown` values are not rendered at
+  all.
+
 ### Security
+- **Learning-partner administrators are now a distinct kind of account.** (#453)
+  Partner admins are moving into the shared `people` table so the app keeps one
+  identity store instead of two, but a `people` row has always meant "internal
+  staff" and grants `role_level` 0 — which is the whole internal app. A new
+  `people.account_type` (`staff` | `partner` | `external`) separates *what kind
+  of account this is* from *what it may do*, and `requireAuth()` sends a
+  `partner` account to the LearningHUB rather than into the app. Partner
+  accounts are excluded from assignment pickers, are audited against the
+  employee directory for name/email/title but never filed into a Corporate
+  Learning team, and are labelled **Partner** in the people directory. Nobody
+  holds a `partner` account until the backfill runs — this change only makes it
+  safe to create one. Run `tools/migrate_people_account_type.php`.
+
+### Fixed
+- **Legacy `partner_contacts` import artefacts cleaned up.** (#453, closes #69)
+  14 placeholder contacts left by the legacy import (`unknown` /
+  `unknown@gov.bc.ca`) are removed — a partner with no contact is more useful
+  than one with a fake contact, because it is visibly missing and can be
+  chased. Mixed-case IDIRs are lowercased and the two `added_at` formats
+  normalized so the column sorts chronologically. Deletions are recorded by the
+  existing audit triggers with full prior state. Run
+  `tools/partner_contacts_hygiene.php` (dry run by default, `--apply` to
+  commit).
 - **Two CI security scanners were passing without checking anything.** (#395,
   #396) The Nuclei job had never scanned: `reports/` is gitignored so the
   directory did not exist after checkout, Nuclei aborted trying to create its
@@ -52,6 +86,17 @@ history and closed PRs.
   world-writable file.
 
 ### Fixed
+- **Images in Word imports pointed at the conversion server's own hard drive.**
+  (#434) Pandoc rewrites every image reference using the `--extract-media` path
+  exactly as it was handed to it, and the documentation importer handed it an
+  absolute one — so a page imported from Word committed links like
+  `E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\<id>\media\...`,
+  which resolve on the conversion host and nowhere else. The pictures themselves
+  uploaded correctly the whole time; only the links were wrong. The importer now
+  strips the work directory out of pandoc's output before anything downstream
+  touches it, so the preview and the committed page both use repo-relative
+  `media/` links. **Pages already imported keep their broken links** — re-upload
+  the Word document over the page (Update from Word) to repair them.
 - **Weekly stats update was missing external partner offerings.** (#375) The
   enrolment sync matched each ELM offering to an LSApp class and updated its
   numbers, discarding everything that didn't match — so partner offerings with

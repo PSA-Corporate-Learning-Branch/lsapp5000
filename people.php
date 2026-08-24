@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$staleDays} days"));
 
         $batchStmt = $db->prepare("
-            SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, audit_flag
+            SELECT idir, name, first_name, last_name, email, title, phone, status, role, level1_program, level2_division, level3_branch, jobcode_desc, guid, audit_flag, account_type
             FROM people
             WHERE status IN ('Active', 'On Hold') AND contractor_org IS NULL AND (last_audited_at IS NULL OR last_audited_at < :cutoff)
             ORDER BY CASE WHEN last_audited_at IS NULL THEN 0 ELSE 1 END, last_audited_at ASC
@@ -110,7 +110,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $apiBranch = $record['level3_branch'] ?? '';
                 $apiJobcode = $record['jobcode_desc'] ?? '';
                 $apiGuid = $record['GUID'] ?? '';
-                $resolvedRole = $apiBranch ? resolveTeamFromBranch($apiBranch, $p['role'] ?? null) : null;
+                // Partner administrators are audited for identity but never filed
+                // into a Corporate Learning team — they are not CLB staff (#453).
+                $resolvedRole = ($apiBranch && ($p['account_type'] ?? 'staff') !== 'partner')
+                    ? resolveTeamFromBranch($apiBranch, $p['role'] ?? null)
+                    : null;
                 $emplStatus = resolveEmplStatus($record['EMPL_STATUS'] ?? 'A');
 
                 $hasChanges = ($apiName && $apiName !== ($p['name'] ?? ''))
@@ -184,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($requestId && in_array($action, ['approve_request', 'deny_request']) && isAdmin()) {
-        $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND status = 'Pending'");
+        $reqStmt = $db->prepare("SELECT * FROM access_requests WHERE id = :id AND kind = 'staff' AND status = 'Pending'");
         $reqStmt->execute([':id' => $requestId]);
         $request = $reqStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -257,7 +261,7 @@ $lastAuditAt = $lastAuditRow['last_audit'] ?? null;
 // Load pending access requests
 $pendingRequests = [];
 try {
-    $pendingRequests = $db->query("SELECT * FROM access_requests WHERE status = 'Pending' ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $pendingRequests = $db->query("SELECT * FROM access_requests WHERE kind = 'staff' AND status = 'Pending' ORDER BY created_at ASC")->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     // Table may not exist yet
 }
@@ -269,7 +273,7 @@ try {
 $deniedRequests = [];
 if (isSuperUser()) {
     try {
-        $deniedRequests = $db->query("SELECT * FROM access_requests WHERE status = 'Denied' ORDER BY reviewed_at DESC")->fetchAll(PDO::FETCH_ASSOC);
+        $deniedRequests = $db->query("SELECT * FROM access_requests WHERE kind = 'staff' AND status = 'Denied' ORDER BY reviewed_at DESC")->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         // Table may not exist yet
     }
@@ -327,6 +331,11 @@ $orderBy = match ($sortOrder) {
     'access' => "p.role_level $sqlDir, p.name ASC",
     default => "p.name $sqlDir",
 };
+
+require_once __DIR__ . '/includes/partner_service.php';
+// Partner administrators hold people rows (#453) and are otherwise
+// indistinguishable from staff in this list (#458). One query, not one per row.
+$partnerAffiliations = partnerAffiliationsByPerson($db);
 
 $query = "SELECT p.*, t.name AS team_name, t.is_branch AS team_is_branch
           FROM people p
@@ -607,7 +616,10 @@ include 'includes/header.php';
                                                 <td><span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($person['director']) ?></span></td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
-                                                    <?php if ($rl >= 2) : ?>
+                                                    <?php if (($person['account_type'] ?? 'staff') === 'partner') : ?>
+                                                        <span class="badge bg-info-subtle text-info-emphasis"
+                                                              title="Corporate Learning Partner Administrator — manages their own courses in the LearningHUB, with no access to this app.">CLPA</span>
+                                                    <?php elseif ($rl >= 2) : ?>
                                                         <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
                                                     <?php elseif ($rl >= 1) : ?>
                                                         <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
@@ -660,6 +672,11 @@ include 'includes/header.php';
                                                     <?php if (!empty($person['contractor_org'])) : ?>
                                                         <span class="badge bg-info-subtle text-info-emphasis"><?= htmlspecialchars($person['contractor_org']) ?></span>
                                                     <?php endif; ?>
+                                                    <?php foreach ($partnerAffiliations[(int)$person['id']] ?? [] as $aff) : ?>
+                                                        <a class="badge bg-info-subtle text-info-emphasis text-decoration-none"
+                                                           href="<?= APP_BASE_PATH ?>/partner_view.php?id=<?= (int)$aff['partner_id'] ?>"
+                                                           title="Learning partner<?= $aff['role_label'] !== '' ? ' — ' . htmlspecialchars($aff['role_label']) : '' ?>"><?= htmlspecialchars($aff['partner_name']) ?></a>
+                                                    <?php endforeach; ?>
                                                     <?php if (!empty($person['audit_flag'])) : ?>
                                                         <span class="badge bg-warning text-dark"><?= htmlspecialchars($person['audit_flag']) ?></span>
                                                     <?php endif; ?>
@@ -678,7 +695,10 @@ include 'includes/header.php';
                                                 </td>
                                                 <td>
                                                     <?php $rl = (int)($person['role_level'] ?? 0); ?>
-                                                    <?php if ($rl >= 2) : ?>
+                                                    <?php if (($person['account_type'] ?? 'staff') === 'partner') : ?>
+                                                        <span class="badge bg-info-subtle text-info-emphasis"
+                                                              title="Corporate Learning Partner Administrator — manages their own courses in the LearningHUB, with no access to this app.">CLPA</span>
+                                                    <?php elseif ($rl >= 2) : ?>
                                                         <span class="badge bg-danger-subtle text-danger-emphasis">Super</span>
                                                     <?php elseif ($rl >= 1) : ?>
                                                         <span class="badge bg-warning-subtle text-warning-emphasis">Admin</span>
