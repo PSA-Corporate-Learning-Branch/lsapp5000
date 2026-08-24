@@ -434,7 +434,9 @@ CREATE TABLE partner_aliases (
 );
 CREATE INDEX idx_partner_aliases_partner ON partner_aliases(partner_id);
 
--- Partner Contacts table (normalized from JSON)
+-- Partner Contacts edge table (normalized from JSON). Employees, partner
+-- accounts absent from the demographic API, and no-IDIR external contacts all
+-- have people rows; this table stores only their relationship to a partner.
 CREATE TABLE partner_contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     partner_id INTEGER,
@@ -4194,4 +4196,3 @@ CREATE TRIGGER audit_course_repo_conversion_jobs_del AFTER DELETE ON course_repo
             'repo_url', OLD.repo_url, 'requested_by', OLD.requested_by, 'job_type', OLD.job_type,
             'created_at', OLD.created_at, 'started_at', OLD.started_at, 'finished_at', OLD.finished_at));
 END;
-
