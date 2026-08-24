@@ -590,7 +590,7 @@ include 'includes/header.php';
                                         <?php if ($isElmCourse) :
                                             ?><input type="hidden" name="status" value="<?= htmlspecialchars($course['status'] ?? '') ?>"><?php
                                         endif; ?>
-                                        <select class="form-select" id="status" name="<?= $isElmCourse ? '' : 'status' ?>" required<?= $elmLock ?>>
+                                        <select class="form-select" id="status" name="<?= $isElmCourse ? '' : 'status' ?>" required>
                                             <option value="">Select status...</option>
                                             <option value="Active" <?= ($course['status'] ?? '') === 'Active' ? 'selected' : '' ?>>Active</option>
                                             <option value="Inactive" <?= ($course['status'] ?? '') === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
@@ -771,7 +771,7 @@ include 'includes/header.php';
                                                 <?php if ($isElmCourse) :
                                                     ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['platform'] ?? '') ?>"><?php
                                                 endif; ?>
-                                                <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>"<?= $elmLock ?>>
+                                                <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>">
                                                     <option value="">— Select —</option>
                                                     <?php
                                                     $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
