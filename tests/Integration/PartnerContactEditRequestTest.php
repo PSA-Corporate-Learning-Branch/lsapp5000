@@ -22,8 +22,8 @@ class PartnerContactEditRequestTest extends TestCase
         $this->db->exec("UPDATE people SET role_level = 2, Super = '1' WHERE IDIR = 'TEST001'");
         $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (60, 'Edit Partner', 'edit-partner', 'active')");
         $this->db->exec(
-            "INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at)
-             VALUES (60, 'Original Name', 'orig@example.com', 'Coordinator', '', 'TEST002', 2, datetime('now','localtime'))"
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (60, 2, '', datetime('now','localtime'))"
         );
     }
 
@@ -53,7 +53,10 @@ class PartnerContactEditRequestTest extends TestCase
         $this->assertStringContainsString('value="retire_contact"', $html, 'Retire button must be present');
         $this->assertStringContainsString('CLP Admin', $html, 'Role dropdown option must be present');
         $this->assertStringContainsString('CLP Committee member', $html, 'Role dropdown option must be present');
-        $this->assertStringContainsString('value="Original Name"', $html, 'Existing name must be pre-filled into the editable field');
+        // The name shown is the DIRECTORY's, not a copy held on partner_contacts:
+        // the fixture links this contact to people id 2 (Test User 2). Editing a
+        // person's name belongs on person_edit.php now (#453 phase 3b).
+        $this->assertStringContainsString('Test User 2', $html, 'The linked person\'s name must be shown');
         $this->assertStringNotContainsString('>Filters<', $html, 'The list filter sidebar must not appear in the single-partner edit view');
     }
 
@@ -62,6 +65,23 @@ class PartnerContactEditRequestTest extends TestCase
         $response = $this->requestPage('partners/index.php', [], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
         $this->assertPageRenders($response);
         $this->assertStringContainsString('>Filters<', $response['body'], 'The list view keeps the filter sidebar');
+    }
+
+    public function testListSearchMatchesAContactsFullPreferredName(): void
+    {
+        $this->db->exec(
+            "UPDATE people SET preferred_name = 'Taylor', last_name = 'Tester' WHERE id = 2"
+        );
+
+        $response = $this->requestPage(
+            'partners/index.php',
+            ['search' => 'Taylor Tester'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Edit Partner', $response['body']);
     }
 
     public function testUpdateContactPersists(): void
@@ -78,13 +98,17 @@ class PartnerContactEditRequestTest extends TestCase
             'contact_idir' => 'TEST003',
         ]);
 
+        // Saving a contact edits the RELATIONSHIP only (#453 phase 3b). Name,
+        // email, title and IDIR are the person's and are edited on
+        // person_edit.php — posting them here must not rewrite the directory,
+        // and must not re-point the contact at somebody else.
         $row = $this->db->query("SELECT * FROM partner_contacts WHERE id = $cid")->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame('Updated Name', $row['name']);
-        $this->assertSame('updated@example.com', $row['email']);
-        $this->assertSame('Manager', $row['title']);
-        $this->assertSame('CLP Admin', $row['role']);
-        $this->assertSame('test003', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
-        $this->assertSame(3, (int)$row['person_id'], 'person_id must be recomputed from the new IDIR');
+        $this->assertSame('CLP Admin', $row['role'], 'the role is what this form changes');
+        $this->assertSame(2, (int)$row['person_id'], 'the contact must still point at the same person');
+
+        $person = $this->db->query("SELECT name, email FROM people WHERE id = 2")->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotSame('Updated Name', $person['name'], 'the directory record must be untouched');
+        $this->assertNotSame('updated@example.com', $person['email']);
     }
 
     public function testUpdateContactDropsNonCanonicalRole(): void
@@ -122,6 +146,35 @@ class PartnerContactEditRequestTest extends TestCase
         );
     }
 
+    public function testRestoreConflictShowsAWarningInsteadOfThrowing(): void
+    {
+        $retiredId = $this->contactId();
+        $this->post([
+            'action' => 'retire_contact',
+            'partner_id' => '60',
+            'contact_id' => (string)$retiredId,
+        ]);
+        $this->db->exec(
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (60, 2, 'CLP Admin', datetime('now','localtime'))"
+        );
+
+        $response = $this->post([
+            'action' => 'restore_contact',
+            'partner_id' => '60',
+            'contact_id' => (string)$retiredId,
+        ]);
+
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString(
+            'already has an active contact record',
+            $response['body']
+        );
+        $this->assertNotNull(
+            $this->db->query("SELECT retired_at FROM partner_contacts WHERE id = $retiredId")->fetchColumn()
+        );
+    }
+
     public function testInvalidCsrfBlocksContactUpdate(): void
     {
         $cid = $this->contactId();
@@ -140,6 +193,10 @@ class PartnerContactEditRequestTest extends TestCase
         );
 
         $this->assertSame(403, $response['status']);
-        $this->assertSame('Original Name', $this->db->query("SELECT name FROM partner_contacts WHERE id = $cid")->fetchColumn());
+        $this->assertSame(
+            '',
+            $this->db->query("SELECT role FROM partner_contacts WHERE id = $cid")->fetchColumn(),
+            'a rejected update must change nothing'
+        );
     }
 }

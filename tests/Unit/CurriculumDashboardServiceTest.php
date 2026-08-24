@@ -113,11 +113,18 @@ class CurriculumDashboardServiceTest extends TestCase
             UPDATE courses SET learninghub_partner_id = 10 WHERE course_id = 'EXT1';
         ");
 
-        // Partner contacts (administrators).
+        // Partner contacts (administrators). Identity lives on `people` since
+        // #453 phase 3b, so each contact must resolve to a person — an unlinked
+        // contact grants nothing and is no longer displayed anywhere.
         $this->db->exec("
-            INSERT INTO partner_contacts (id, partner_id, idir, name, email, title, role, added_at) VALUES
-            (100, 10, 'cadmin', 'Carol Admin', 'carol@x.ca', 'Lead', 'Administrator', '2026-06-01 10:00:00'),
-            (101, 11, NULL, 'Dan Contact', 'dan@x.ca', 'Coord', 'Contact', '2026-06-07 10:00:00');
+            INSERT INTO people (id, idir, name, email, title, status, role_level, account_type) VALUES
+            (30, 'cadmin', 'Carol Admin', 'carol@x.ca', 'Lead', 'Active', 0, 'partner'),
+            (31, 'dcontact', 'Dan Contact', 'dan@x.ca', 'Coord', 'Active', 0, 'partner');
+        ");
+        $this->db->exec("
+            INSERT INTO partner_contacts (id, partner_id, person_id, role, added_at) VALUES
+            (100, 10, 30, 'Administrator', '2026-06-01 10:00:00'),
+            (101, 11, 31, 'Contact', '2026-06-07 10:00:00');
         ");
 
         // Resource reviews: one open, one completed.
@@ -293,10 +300,11 @@ class CurriculumDashboardServiceTest extends TestCase
 
     public function testRecentPartnerAdmins(): void
     {
+        $this->db->exec("UPDATE people SET preferred_name = 'Danny', last_name = 'Contact' WHERE id = 31");
         $rows = cmRecentPartnerAdmins($this->db, 10);
 
         // Dan added 06-07 is newer than Carol added 06-01.
-        $this->assertSame('Dan Contact', $rows[0]['name']);
+        $this->assertSame('Danny Contact', $rows[0]['name']);
         $this->assertSame('Beta Partner', $rows[0]['partner_name']);
         $this->assertSame('Carol Admin', $rows[1]['name']);
         $this->assertSame('Alpha Partner', $rows[1]['partner_name']);
@@ -304,13 +312,14 @@ class CurriculumDashboardServiceTest extends TestCase
 
     public function testRetiredPartnerAdmins(): void
     {
+        $this->db->exec("UPDATE people SET preferred_name = 'Carrie', last_name = 'Admin' WHERE id = 30");
         // Deleting a contact fires the audit delete trigger.
         $this->db->exec("DELETE FROM partner_contacts WHERE id = 100;");
 
         $rows = cmRetiredPartnerAdmins($this->db, 10);
 
         $this->assertCount(1, $rows);
-        $this->assertSame('Carol Admin', $rows[0]['name']);
+        $this->assertSame('Carrie Admin', $rows[0]['name']);
         $this->assertSame('Administrator', $rows[0]['role']);
         $this->assertSame('Alpha Partner', $rows[0]['partner_name']);
     }

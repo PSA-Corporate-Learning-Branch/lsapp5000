@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/course_role_service.php';
+require_once __DIR__ . '/partner_service.php';
 
 /**
  * Canonical progress lifecycle for course change requests, in display order.
@@ -269,10 +270,13 @@ function cmRecentPartners(PDO $db, int $limit = 10): array
 function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
 {
     $stmt = $db->prepare(
-        "SELECT pc.id, pc.name, pc.email, pc.title, pc.role, pc.added_at,
-                pc.idir, pc.person_id,
+        // Identity resolves from `people` — partner_contacts is an edge table
+        // since #453 phase 3b and no longer carries name/email/title/idir.
+        "SELECT pc.id, pc.role, pc.added_at, pc.person_id,
+                pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir,
                 pt.id AS partner_id, pt.name AS partner_name
          FROM partner_contacts pc
+         INNER JOIN people pe ON pe.id = pc.person_id
          LEFT JOIN partners pt ON pt.id = pc.partner_id
          WHERE pc.retired_at IS NULL
          ORDER BY (pc.added_at IS NULL), pc.added_at DESC, pc.id DESC
@@ -281,7 +285,13 @@ function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
     $stmt->execute();
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    return $rows;
 }
 
 /**
@@ -294,15 +304,23 @@ function cmRecentPartnerAdmins(PDO $db, int $limit = 10): array
 function cmRetiredPartnerAdmins(PDO $db, int $limit = 10): array
 {
     $stmt = $db->prepare(
+        // The delete snapshot holds person_id, not a name: identity came off
+        // partner_contacts in #453 phase 3b, so the trigger records the link and
+        // the person is resolved here. That is strictly better — a removed
+        // contact now shows the person's CURRENT name rather than whatever was
+        // copied onto the row when it was created.
         "SELECT al.id, al.created_at, al.actor,
-                json_extract(al.context_json, '$.name') AS name,
-                json_extract(al.context_json, '$.email') AS email,
+                pe.name AS name,
+                pe.preferred_name AS preferred_name,
+                pe.last_name AS last_name,
+                pe.email AS email,
+                pe.idir AS idir,
                 json_extract(al.context_json, '$.role') AS role,
-                json_extract(al.context_json, '$.idir') AS idir,
                 json_extract(al.context_json, '$.partner_id') AS partner_id,
                 pt.name AS partner_name
          FROM audit_log al
          LEFT JOIN partners pt ON pt.id = json_extract(al.context_json, '$.partner_id')
+         LEFT JOIN people pe ON pe.id = json_extract(al.context_json, '$.person_id')
          WHERE al.entity_type = 'partner_contacts' AND al.action = 'delete'
          ORDER BY al.created_at DESC
          LIMIT :limit"
@@ -310,7 +328,13 @@ function cmRetiredPartnerAdmins(PDO $db, int $limit = 10): array
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
     $stmt->execute();
 
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    return $rows;
 }
 
 /**

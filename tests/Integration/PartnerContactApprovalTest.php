@@ -81,7 +81,9 @@ class PartnerContactApprovalTest extends TestCase
         $this->approve();
 
         $contact = $this->db->query(
-            "SELECT * FROM partner_contacts WHERE partner_id = 970 AND idir = 'ttestcase'"
+            "SELECT pc.*, pe.idir FROM partner_contacts pc
+               INNER JOIN people pe ON pe.id = pc.person_id
+              WHERE pc.partner_id = 970 AND pe.idir = 'ttestcase'"
         )->fetch(\PDO::FETCH_ASSOC);
 
         $this->assertNotFalse($contact, 'the contact must exist');

@@ -49,11 +49,10 @@ function renamePersonIdir(PDO $db, int $personId, string $newIdir, string $actor
         $update = $db->prepare("UPDATE people SET idir = ? WHERE id = ?");
         $update->execute([$newIdir, $personId]);
 
-        // All courses/classes person columns are now *_person_id FKs (rename-immune
-        // by design). partner_contacts.idir is the only remaining denormalized IDIR
-        // copy; it's gated on issue #78 phase 5.
-        $stmt = $db->prepare("UPDATE partner_contacts SET idir = ? WHERE person_id = ?");
-        $stmt->execute([$newIdir, $personId]);
+        // Nothing to cascade any more. All courses/classes person columns are
+        // *_person_id FKs (rename-immune by design), and partner_contacts lost
+        // its denormalized idir copy when it became an edge table in #453 phase
+        // 3b — it joins through person_id, so a rename is invisible to it.
 
         $audit = $db->prepare("
             INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)

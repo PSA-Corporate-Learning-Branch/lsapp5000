@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/completion_model_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/course_repo_scaffold_service.php';
+require_once __DIR__ . '/includes/partner_service.php';
 
 // Require super user authentication to edit courses
 requireAuth(1);
@@ -276,9 +277,10 @@ include 'includes/header.php';
                     $pStmt->execute([':id' => $course['learninghub_partner_id']]);
                     $partnerName = $pStmt->fetchColumn() ?: '';
                     if ($partnerName && $partnerName !== 'PSA Corporate Learning Branch') {
-                        $cStmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE partner_id = :id AND retired_at IS NULL ORDER BY name");
-                        $cStmt->execute([':id' => $course['learninghub_partner_id']]);
-                        $partnerContacts = $cStmt->fetchAll(PDO::FETCH_ASSOC);
+                        $partnerContacts = partnerContactsForDisplay(
+                            $db,
+                            (int)$course['learninghub_partner_id']
+                        );
                     }
                 }
                 if ($partnerName && $partnerName !== 'PSA Corporate Learning Branch') : ?>

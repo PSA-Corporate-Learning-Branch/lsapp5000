@@ -18,13 +18,18 @@ class PartnerServiceTest extends TestCase
         $this->db->exec("INSERT INTO partners (id, name, slug, status) VALUES (51, 'Other Partner', 'other', 'active')");
     }
 
-    private function insertContact(int $partnerId, string $name, string $idir = '', ?int $personId = null, string $role = ''): int
+    /**
+     * partner_contacts is an edge table since #453 phase 3b: person_id is NOT
+     * NULL and there is no name or idir on the row. The $name/$idir parameters
+     * are kept only so existing call sites stay readable about who they mean.
+     */
+    private function insertContact(int $partnerId, string $name, string $idir, int $personId, string $role = ''): int
     {
         $stmt = $this->db->prepare(
-            "INSERT INTO partner_contacts (partner_id, name, email, title, role, idir, person_id, added_at)
-             VALUES (?, ?, '', '', ?, ?, ?, datetime('now','localtime'))"
+            "INSERT INTO partner_contacts (partner_id, role, person_id, added_at)
+             VALUES (?, ?, ?, datetime('now','localtime'))"
         );
-        $stmt->execute([$partnerId, $name, $role, $idir, $personId]);
+        $stmt->execute([$partnerId, $role, $personId]);
         return (int)$this->db->lastInsertId();
     }
 
@@ -58,10 +63,14 @@ class PartnerServiceTest extends TestCase
         ]);
         $this->assertSame('success', $result['type']);
 
-        $row = $this->db->query("SELECT * FROM partner_contacts WHERE name = 'Jane Doe'")->fetch(PDO::FETCH_ASSOC);
+        $row = $this->db->query(
+            "SELECT pc.*, pe.idir FROM partner_contacts pc
+               INNER JOIN people pe ON pe.id = pc.person_id
+              WHERE pe.idir = 'TEST001' COLLATE NOCASE"
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row, 'the contact must resolve to the existing person');
         $this->assertSame('CLP Admin', $row['role']);
-        $this->assertSame('test001', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
-        $this->assertSame(1, (int)$row['person_id']);
+        $this->assertSame(1, (int)$row['person_id'], 'an existing person is linked, not duplicated');
     }
 
     public function testAddPartnerContactDropsUnknownRole(): void
@@ -71,7 +80,10 @@ class PartnerServiceTest extends TestCase
             'role' => 'Director',
             'email' => 'no.role@example.org',
         ]);
-        $row = $this->db->query("SELECT role FROM partner_contacts WHERE name = 'No Role'")->fetch(PDO::FETCH_ASSOC);
+        $row = $this->db->query(
+            "SELECT pc.role FROM partner_contacts pc
+               INNER JOIN people pe ON pe.id = pc.person_id WHERE pe.name = 'No Role'"
+        )->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('', $row['role']);
     }
 
@@ -86,7 +98,10 @@ class PartnerServiceTest extends TestCase
         $result = addPartnerContact($this->db, 50, ['name' => 'Ghost']);
 
         $this->assertSame('danger', $result['type']);
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM partner_contacts WHERE name = 'Ghost'")->fetchColumn();
+        $count = (int)$this->db->query(
+            "SELECT COUNT(*) FROM partner_contacts pc
+               LEFT JOIN people pe ON pe.id = pc.person_id WHERE pe.name = 'Ghost'"
+        )->fetchColumn();
         $this->assertSame(0, $count);
     }
 
@@ -98,78 +113,73 @@ class PartnerServiceTest extends TestCase
         $this->assertSame(0, $count);
     }
 
-    // ---- update ---------------------------------------------------------
+    // ---- update (role only, #453 phase 3b) -------------------------------
 
-    public function testUpdatePartnerContactUpdatesFieldsAndRecomputesPersonId(): void
+    /**
+     * Saving a contact edits the RELATIONSHIP. Identity is the person's, lives on
+     * `people`, and is edited on person_edit.php — accepting it here would let an
+     * edit to one partner's contact list rewrite somebody's directory record,
+     * including a staff member's.
+     */
+    public function testUpdatePartnerContactChangesTheRole(): void
     {
         $id = $this->insertContact(50, 'Old Name', 'TEST001', 1, 'CLP Admin');
 
-        $result = updatePartnerContact($this->db, 50, $id, [
-            'name' => 'New Name',
-            'email' => 'new@example.com',
-            'title' => 'Boss',
-            'role' => 'CLP Committee member',
-            'idir' => 'TEST002',
-        ]);
+        $result = updatePartnerContact($this->db, 50, $id, ['role' => 'CLP Committee member']);
         $this->assertSame('success', $result['type']);
 
-        $row = $this->fetchContact($id);
-        $this->assertSame('New Name', $row['name']);
-        $this->assertSame('new@example.com', $row['email']);
-        $this->assertSame('Boss', $row['title']);
-        $this->assertSame('CLP Committee member', $row['role']);
-        $this->assertSame('test002', $row['idir'], 'IDIRs are stored lowercased (#453 phase 4)');
-        $this->assertSame(2, (int)$row['person_id'], 'person_id must be recomputed from the new IDIR');
+        $this->assertSame('CLP Committee member', $this->fetchContact($id)['role']);
     }
 
-    /**
-     * This used to assert that an unrecognised IDIR CLEARED person_id — which was
-     * the bug, not the behaviour: editing a stranded contact left it stranded,
-     * and the UI reported success. An unknown IDIR now creates the partner
-     * account and links it (#453 phase 4).
-     */
-    public function testUpdatePartnerContactCreatesAndLinksAnUnknownIdir(): void
+    public function testUpdatePartnerContactLeavesTheLinkedPersonAlone(): void
     {
-        $id = $this->insertContact(50, 'Internal', 'TEST001', 1);
+        $id = $this->insertContact(50, 'Old Name', 'TEST001', 1, 'CLP Admin');
+        $before = $this->db->query("SELECT name, email, idir FROM people WHERE id = 1")->fetch(PDO::FETCH_ASSOC);
 
-        $result = updatePartnerContact($this->db, 50, $id, ['name' => 'Internal', 'idir' => 'nobody']);
-        $this->assertSame('success', $result['type']);
+        // Identity fields are ignored even when supplied.
+        updatePartnerContact($this->db, 50, $id, [
+            'role' => 'CLP Admin',
+            'name' => 'Hijacked',
+            'email' => 'hijack@example.org',
+            'idir' => 'someoneelse',
+        ]);
 
-        $personId = $this->fetchContact($id)['person_id'];
-        $this->assertNotNull($personId, 'person_id must never be blanked');
-
-        $person = $this->db->query("SELECT idir, account_type FROM people WHERE id = " . (int)$personId)
-            ->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame('nobody', $person['idir']);
-        $this->assertSame('partner', $person['account_type']);
+        $after = $this->db->query("SELECT name, email, idir FROM people WHERE id = 1")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame($before, $after, 'the directory record must be untouched');
+        $this->assertSame(1, (int)$this->fetchContact($id)['person_id'], 'and the contact must not be re-pointed');
     }
 
     public function testUpdatePartnerContactDropsUnknownRole(): void
     {
-        $id = $this->insertContact(50, 'X', '', null, 'CLP Admin');
-        updatePartnerContact($this->db, 50, $id, [
-            'name' => 'X',
-            'role' => 'Whatever',
-            'email' => 'x@example.org',
-        ]);
+        $id = $this->insertContact(50, 'X', 'TEST001', 1, 'CLP Admin');
+
+        updatePartnerContact($this->db, 50, $id, ['role' => 'Whatever']);
+
         $this->assertSame('', $this->fetchContact($id)['role']);
     }
 
-    public function testUpdatePartnerContactRejectsEmptyName(): void
+    public function testUpdatePartnerContactIsScopedToItsPartner(): void
     {
-        $id = $this->insertContact(50, 'Keep', 'TEST001', 1);
-        $result = updatePartnerContact($this->db, 50, $id, ['name' => '']);
+        $id = $this->insertContact(50, 'Scoped', 'TEST001', 1, 'CLP Admin');
+
+        $result = updatePartnerContact($this->db, 51, $id, ['role' => 'CLP Committee member']);
+
         $this->assertSame('danger', $result['type']);
-        $this->assertSame('Keep', $this->fetchContact($id)['name'], 'Row must be untouched on validation failure');
+        $this->assertSame('CLP Admin', $this->fetchContact($id)['role'], 'the contact must be unchanged');
     }
+
 
     public function testUpdatePartnerContactScopedByPartner(): void
     {
-        $id = $this->insertContact(50, 'Owned', 'TEST001', 1);
+        $id = $this->insertContact(50, 'Owned', 'TEST001', 1, 'CLP Admin');
         // Attempt to update via the wrong partner id.
-        $result = updatePartnerContact($this->db, 51, $id, ['name' => 'Hijacked']);
+        $result = updatePartnerContact($this->db, 51, $id, ['role' => 'CLP Committee member']);
         $this->assertSame('danger', $result['type']);
-        $this->assertSame('Owned', $this->fetchContact($id)['name'], 'Cross-partner update must not modify the row');
+        $this->assertSame(
+            'CLP Admin',
+            $this->fetchContact($id)['role'],
+            'Cross-partner update must not modify the row'
+        );
     }
 
     // ---- retire / restore ----------------------------------------------
@@ -186,8 +196,23 @@ class PartnerServiceTest extends TestCase
     {
         $id = $this->insertContact(50, 'Back', 'TEST001', 1);
         retirePartnerContact($this->db, 50, $id);
-        restorePartnerContact($this->db, 50, $id);
+        $result = restorePartnerContact($this->db, 50, $id);
+        $this->assertSame('success', $result['type']);
         $this->assertNull($this->fetchContact($id)['retired_at']);
+    }
+
+    public function testRestoreRefusesWhenThePersonHasAnActiveReplacement(): void
+    {
+        $retiredId = $this->insertContact(50, 'Original', 'TEST001', 1);
+        retirePartnerContact($this->db, 50, $retiredId);
+        $activeId = $this->insertContact(50, 'Replacement', 'TEST001', 1);
+
+        $result = restorePartnerContact($this->db, 50, $retiredId);
+
+        $this->assertSame('warning', $result['type']);
+        $this->assertStringContainsString('already has an active', $result['message']);
+        $this->assertNotNull($this->fetchContact($retiredId)['retired_at']);
+        $this->assertNull($this->fetchContact($activeId)['retired_at']);
     }
 
     public function testRetireScopedByPartner(): void
@@ -204,11 +229,15 @@ class PartnerServiceTest extends TestCase
         retirePartnerContact($this->db, 50, $retired);
 
         $names = $this->db->query(
-            "SELECT name FROM partner_contacts WHERE partner_id = 50 AND retired_at IS NULL ORDER BY name"
+            "SELECT pe.name FROM partner_contacts pc
+               INNER JOIN people pe ON pe.id = pc.person_id
+              WHERE pc.partner_id = 50 AND pc.retired_at IS NULL ORDER BY pe.name"
         )->fetchAll(PDO::FETCH_COLUMN);
 
-        $this->assertContains('Active One', $names);
-        $this->assertNotContains('Retired One', $names);
+        // Names are the linked people's now: person 1 is Test User 1, person 2 is
+        // Test User 2 (basic_data.sql). The contact row carries no name at all.
+        $this->assertContains('Test User 1', $names, 'the active contact resolves and is listed');
+        $this->assertNotContains('Test User 2', $names, 'the retired contact is excluded');
     }
 
     // ---- delete ---------------------------------------------------------
@@ -254,8 +283,8 @@ class PartnerServiceTest extends TestCase
 
     public function testDeletePartnerRemovesAliasesContactsAndPartner(): void
     {
-        $this->insertContact(50, 'Contact A');
-        $this->insertContact(50, 'Contact B');
+        $this->insertContact(50, 'Contact A', 'TEST001', 1);
+        $this->insertContact(50, 'Contact B', 'TEST002', 2);
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alt', 50)");
 
@@ -272,7 +301,7 @@ class PartnerServiceTest extends TestCase
         // The live bug: the handler deleted contacts then partners, skipping
         // partner_aliases, so this threw an uncaught FK violation *after* the
         // contacts were already gone — with no transaction to roll back.
-        $this->insertContact(50, 'Contact A');
+        $this->insertContact(50, 'Contact A', 'TEST001', 1);
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
 
         $result = deletePartner($this->db, 50);
@@ -284,7 +313,7 @@ class PartnerServiceTest extends TestCase
     public function testDeletePartnerIsBlockedWhenCoursesAreLinked(): void
     {
         $this->db->exec("INSERT INTO courses (course_id, course_name, learninghub_partner_id) VALUES ('C-271', 'Linked Course', 50)");
-        $this->insertContact(50, 'Contact A');
+        $this->insertContact(50, 'Contact A', 'TEST001', 1);
 
         $result = deletePartner($this->db, 50);
 
@@ -304,7 +333,7 @@ class PartnerServiceTest extends TestCase
         // contacts must survive. A course row referencing the partner is added
         // *after* the course guard would have run, via a trigger-free direct
         // FK, so the partners DELETE throws mid-transaction.
-        $this->insertContact(50, 'Contact A');
+        $this->insertContact(50, 'Contact A', 'TEST001', 1);
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
         // A second table with a NO ACTION FK we deliberately do not tear down.
         $this->db->exec("INSERT INTO courses (course_id, course_name, learninghub_partner_id) VALUES ('C-271b', 'Sneaky', 50)");
@@ -335,8 +364,8 @@ class PartnerServiceTest extends TestCase
 
     public function testDeletePartnerScopesTeardownToTheTargetPartner(): void
     {
-        $this->insertContact(50, 'Doomed');
-        $this->insertContact(51, 'Bystander');
+        $this->insertContact(50, 'Doomed', 'TEST001', 1);
+        $this->insertContact(51, 'Bystander', 'TEST002', 2);
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('pilot-alias', 50)");
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('other-alias', 51)");
 

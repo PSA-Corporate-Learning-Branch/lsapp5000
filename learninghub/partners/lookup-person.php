@@ -38,9 +38,8 @@ if (!$idir) {
 $prefill = ['name' => '', 'email' => '', 'idir' => $idir, 'title' => ''];
 
 // Try partner_contacts first (fast, no API call)
-$stmt = $db->prepare("SELECT name, email, title FROM partner_contacts WHERE LOWER(idir) = LOWER(?) AND retired_at IS NULL LIMIT 1");
-$stmt->execute([$idir]);
-$existing = $stmt->fetch(PDO::FETCH_ASSOC);
+require_once hubIncludesDir() . '/partner_service.php';
+$existing = partnerContactIdentityByIdir($db, $idir);
 
 if ($existing) {
     $prefill['name'] = $existing['name'] ?? '';

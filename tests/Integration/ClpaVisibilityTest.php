@@ -33,8 +33,8 @@ class ClpaVisibilityTest extends TestCase
              VALUES (951, 'Ministry of Widgets', 'ministry-of-widgets', 'active')"
         );
         $this->db->exec(
-            "INSERT INTO partner_contacts (partner_id, person_id, name, role, added_at)
-             VALUES (951, 701, 'Pat Partner', 'CLP Admin', '2026-01-01 00:00:00')"
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (951, 701, 'CLP Admin', '2026-01-01 00:00:00')"
         );
     }
 

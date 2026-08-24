@@ -38,6 +38,34 @@ function normalizePartnerContactRole(?string $role): string
 }
 
 /**
+ * Apply the app's preferred-name convention to a person-shaped row.
+ *
+ * Kept local to this service rather than loading auth.php (which opens the
+ * application database and starts a session). This mirrors displayName():
+ * preferred name + last name when both are available, otherwise the directory
+ * name, with IDIR as the final fallback.
+ *
+ * @param array<string, mixed> $person
+ */
+function partnerContactDisplayName(array $person): string
+{
+    $preferred = trim((string)($person['preferred_name'] ?? ''));
+    $lastName = trim((string)($person['last_name'] ?? ''));
+    $fullName = trim((string)($person['name'] ?? ''));
+
+    if ($lastName === '' && str_contains($fullName, ' ')) {
+        $parts = explode(' ', $fullName);
+        $lastName = (string)array_pop($parts);
+    }
+
+    if ($preferred !== '' && $lastName !== '') {
+        return $preferred . ' ' . $lastName;
+    }
+
+    return $fullName !== '' ? $fullName : (string)($person['idir'] ?? '');
+}
+
+/**
  * Every active partner a person administers or sits on a committee for.
  *
  * Partner administrators hold `people` rows (#453), so they surface throughout
@@ -87,6 +115,201 @@ function personPartnerAffiliations(PDO $db, int $personId): array
             'is_admin' => $label === 'CLP Admin',
         ];
     }
+
+    return $out;
+}
+
+/**
+ * Active contacts for one partner, with identity resolved from `people`.
+ *
+ * Shared by course.php, partner_view.php and the partners admin (#453 phase 3b).
+ * Each of those carried its own near-identical query plus its own join back to
+ * people, which is how `partner_contacts` kept a second copy of name/email/title
+ * alive long after `people` became the source of truth.
+ *
+ * The join is INNER on purpose: after phase 3b every contact has a person_id,
+ * and a row without one grants nothing anyway — LearningHUB authorization joins
+ * through the same column. Surfacing such a row would advertise a contact who
+ * cannot actually act.
+ *
+ * @return list<array<string, mixed>>
+ */
+function partnerContactsForDisplay(PDO $db, int $partnerId): array
+{
+    $stmt = $db->prepare(
+        "SELECT pc.id, pc.partner_id, pc.person_id, pc.role, pc.added_at,
+                pe.idir, pe.name, pe.preferred_name, pe.last_name, pe.email,
+                pe.title, pe.profile_image, pe.account_type
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ? AND pc.retired_at IS NULL
+          ORDER BY pe.name COLLATE NOCASE"
+    );
+    $stmt->execute([$partnerId]);
+
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $row['name'] = partnerContactDisplayName($row);
+        $row['role_label'] = normalizePartnerContactRole((string)($row['role'] ?? ''));
+        $out[] = $row;
+    }
+
+    usort($out, static function (array $left, array $right): int {
+        return strcasecmp((string)$left['name'], (string)$right['name'])
+            ?: ((int)$left['person_id'] <=> (int)$right['person_id']);
+    });
+
+    return $out;
+}
+
+/**
+ * Identity of an existing contact, found by IDIR across any partner.
+ *
+ * Used by the LearningHUB to pre-fill a request form without an API round trip.
+ * Resolves through `people` rather than the copy that used to sit on
+ * partner_contacts (#453 phase 3b) — which also means it now finds anyone in the
+ * directory pattern-matched by IDIR, current as of the last audit.
+ *
+ * @return array{name:string,email:string,title:string,idir:string}|null
+ */
+function partnerContactIdentityByIdir(PDO $db, string $idir): ?array
+{
+    $idir = trim($idir);
+    if ($idir === '') {
+        return null;
+    }
+
+    $stmt = $db->prepare(
+        "SELECT pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pe.idir = ? COLLATE NOCASE AND pc.retired_at IS NULL
+          LIMIT 1"
+    );
+    $stmt->execute([$idir]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return null;
+    }
+
+    return [
+        'name' => partnerContactDisplayName($row),
+        'email' => (string)($row['email'] ?? ''),
+        'title' => (string)($row['title'] ?? ''),
+        'idir' => (string)($row['idir'] ?? ''),
+    ];
+}
+
+/**
+ * Active contact email addresses for a partner, for notification recipients.
+ *
+ * Reads the directory address rather than the copy that used to sit on
+ * partner_contacts (#453 phase 3b), so approval emails follow the person even
+ * when their address changes.
+ *
+ * @return list<string>
+ */
+function partnerContactEmails(PDO $db, int $partnerId): array
+{
+    $stmt = $db->prepare(
+        "SELECT pe.email
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ? AND pc.retired_at IS NULL
+            AND pe.email IS NOT NULL AND TRIM(pe.email) != ''"
+    );
+    $stmt->execute([$partnerId]);
+
+    return array_values(array_unique($stmt->fetchAll(PDO::FETCH_COLUMN)));
+}
+
+/**
+ * Every contact for a partner including retired ones, for the admin edit view.
+ *
+ * partnerContactsForDisplay() deliberately hides retired contacts; this is the
+ * one caller that needs them, to offer a restore.
+ *
+ * @return list<array<string, mixed>>
+ */
+function partnerContactsForAdmin(PDO $db, int $partnerId): array
+{
+    $stmt = $db->prepare(
+        "SELECT pc.id, pc.partner_id, pc.person_id, pc.role, pc.added_at, pc.retired_at,
+                pe.idir, pe.name, pe.preferred_name, pe.last_name, pe.email,
+                pe.title, pe.profile_image, pe.account_type
+           FROM partner_contacts pc
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ?
+          ORDER BY (pc.retired_at IS NOT NULL), pe.name COLLATE NOCASE"
+    );
+    $stmt->execute([$partnerId]);
+
+    $out = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($out as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    usort($out, static function (array $left, array $right): int {
+        $retiredOrder = ($left['retired_at'] !== null) <=> ($right['retired_at'] !== null);
+        return $retiredOrder !== 0
+            ? $retiredOrder
+            : strcasecmp((string)$left['name'], (string)$right['name']);
+    });
+
+    return $out;
+}
+
+/**
+ * Partner contacts matching a search term, for search.php.
+ *
+ * Matches the directory identity rather than the copy that used to live on
+ * partner_contacts — so someone is found by their current name and title, not by
+ * whatever was typed when the contact was created. One row per affiliation: a
+ * person contacting several partners should appear under each.
+ *
+ * @return list<array<string, mixed>>
+ */
+function searchPartnerContacts(PDO $db, string $term, int $limit = 50): array
+{
+    $term = trim($term);
+    if ($term === '') {
+        return [];
+    }
+
+    $stmt = $db->prepare(
+        "SELECT pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir,
+                pc.person_id, pc.role,
+                p.name AS partner_name, p.id AS partner_id
+           FROM partner_contacts pc
+           INNER JOIN partners p ON p.id = pc.partner_id
+           INNER JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.retired_at IS NULL
+            AND (pe.name LIKE :q OR pe.preferred_name LIKE :q OR pe.last_name LIKE :q
+                 OR (COALESCE(pe.preferred_name, '') || ' ' || COALESCE(pe.last_name, '')) LIKE :q
+                 OR pe.email LIKE :q OR pe.title LIKE :q)
+          ORDER BY CASE
+                       WHEN TRIM(COALESCE(pe.preferred_name, '')) != ''
+                        AND TRIM(COALESCE(pe.last_name, '')) != ''
+                       THEN pe.preferred_name || ' ' || pe.last_name
+                       ELSE pe.name
+                   END COLLATE NOCASE
+          LIMIT :lim"
+    );
+    $stmt->bindValue(':q', '%' . $term . '%', PDO::PARAM_STR);
+    $stmt->bindValue(':lim', max(1, $limit), PDO::PARAM_INT);
+    $stmt->execute();
+
+    $out = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($out as &$row) {
+        $row['name'] = partnerContactDisplayName($row);
+    }
+    unset($row);
+
+    usort($out, static function (array $left, array $right): int {
+        return strcasecmp((string)$left['name'], (string)$right['name'])
+            ?: ((int)$left['partner_id'] <=> (int)$right['partner_id']);
+    });
 
     return $out;
 }
@@ -540,18 +763,17 @@ function createLinkedPartnerContact(PDO $db, int $partnerId, array $data): array
             throw new PDOException('Could not resolve or create a person for IDIR ' . $idir);
         }
 
+        // The edge carries only the relationship: identity is the person's
+        // (#453 phase 3b). Any name/email/title supplied here has already been
+        // used to create or match that person above.
         $insert = $db->prepare(
-            "INSERT INTO partner_contacts (partner_id, person_id, name, email, title, role, idir, added_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))"
+            "INSERT INTO partner_contacts (partner_id, person_id, role, added_at)
+             VALUES (?, ?, ?, datetime('now', 'localtime'))"
         );
         $insert->execute([
             $partnerId,
             $personId,
-            $name,
-            $email,
-            sanitizeText(trim((string)($data['title'] ?? ''))),
             normalizePartnerContactRole($data['role'] ?? ''),
-            $idir,
         ]);
         $contactId = (int)$db->lastInsertId();
 
@@ -595,48 +817,28 @@ function addPartnerContact(PDO $db, int $partnerId, array $data): array
 }
 
 /**
- * Update an existing contact. Scoped by partner: the update only applies when
- * the contact belongs to $partnerId. person_id is recomputed from the IDIR.
+ * Update a contact's partner-scoped role.
  *
- * @param array{name?:string,email?:string,title?:string,role?:string,idir?:string} $data
+ * Since #453 phase 3b this edits the RELATIONSHIP only. Name, email, title and
+ * IDIR are the person's, live on `people`, and are edited on person_edit.php —
+ * writing them through here would let an edit to one partner's contact list
+ * rewrite somebody's directory record, including a staff member's.
+ *
+ * Changing WHO the contact is is retire-then-add, not an update: the two are
+ * different relationships and the history should show that.
+ *
+ * Scoped by partner, so an id from another partner cannot be edited.
+ *
+ * @param array{role?:string} $data
  * @return array{message:string,type:string}
  */
 function updatePartnerContact(PDO $db, int $partnerId, int $contactId, array $data): array
 {
-    $name = sanitizeText(trim($data['name'] ?? ''));
-    if ($name === '') {
-        return ['message' => 'Contact name is required.', 'type' => 'danger'];
-    }
-
-    $idir = strtolower(trim($data['idir'] ?? ''));
-    $email = trim($data['email'] ?? '');
-    // Correcting an IDIR must re-point at a real person, not blank the link.
-    // The old scalar subquery quietly wrote NULL when the IDIR was not already
-    // in `people`, which is how editing a stranded contact left it stranded.
-    $personId = resolveOrCreatePartnerPerson($db, $idir, [
-        'name' => $name,
-        'email' => $email,
-        'title' => $data['title'] ?? '',
-    ]);
-    if ($personId === null) {
-        return [
-            'message' => 'Could not resolve that IDIR to a person — nothing was changed.',
-            'type' => 'danger',
-        ];
-    }
-
     $stmt = $db->prepare(
-        "UPDATE partner_contacts
-            SET name = ?, email = ?, title = ?, role = ?, idir = ?, person_id = ?
-          WHERE id = ? AND partner_id = ?"
+        "UPDATE partner_contacts SET role = ? WHERE id = ? AND partner_id = ?"
     );
     $stmt->execute([
-        $name,
-        $email,
-        sanitizeText(trim($data['title'] ?? '')),
         normalizePartnerContactRole($data['role'] ?? ''),
-        $idir,
-        $personId,
         $contactId,
         $partnerId,
     ]);
@@ -674,11 +876,49 @@ function restorePartnerContact(PDO $db, int $partnerId, int $contactId): array
 {
     $stmt = $db->prepare(
         "UPDATE partner_contacts SET retired_at = NULL
-          WHERE id = ? AND partner_id = ?"
+          WHERE id = ? AND partner_id = ? AND retired_at IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM partner_contacts active
+                 WHERE active.partner_id = partner_contacts.partner_id
+                   AND active.person_id = partner_contacts.person_id
+                   AND active.id <> partner_contacts.id
+                   AND active.retired_at IS NULL
+            )"
     );
     $stmt->execute([$contactId, $partnerId]);
 
-    return ['message' => 'Contact restored.', 'type' => 'success'];
+    if ($stmt->rowCount() === 1) {
+        return ['message' => 'Contact restored.', 'type' => 'success'];
+    }
+
+    $check = $db->prepare(
+        "SELECT retired_at,
+                EXISTS (
+                    SELECT 1 FROM partner_contacts active
+                     WHERE active.partner_id = partner_contacts.partner_id
+                       AND active.person_id = partner_contacts.person_id
+                       AND active.id <> partner_contacts.id
+                       AND active.retired_at IS NULL
+                ) AS has_active_replacement
+           FROM partner_contacts WHERE id = ? AND partner_id = ?"
+    );
+    $check->execute([$contactId, $partnerId]);
+    $contact = $check->fetch(PDO::FETCH_ASSOC);
+
+    if ($contact === false) {
+        return ['message' => 'Contact not found.', 'type' => 'danger'];
+    }
+    if ($contact['retired_at'] === null) {
+        return ['message' => 'That contact is already active.', 'type' => 'warning'];
+    }
+    if ((int)$contact['has_active_replacement'] === 1) {
+        return [
+            'message' => 'This person already has an active contact record for this partner.',
+            'type' => 'warning',
+        ];
+    }
+
+    return ['message' => 'Contact could not be restored.', 'type' => 'danger'];
 }
 
 /**

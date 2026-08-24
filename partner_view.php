@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/partner_service.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/person_profile_service.php';
 
@@ -29,16 +30,8 @@ if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
     exit('Partner not found');
 }
 
-// Get partner contacts (left join people to get profile image and link)
-$contactStmt = $db->prepare("
-    SELECT pc.*, p.profile_image, p.idir as people_idir, p.title as people_title
-    FROM partner_contacts pc
-    LEFT JOIN people p ON p.id = pc.person_id
-    WHERE pc.partner_id = ? AND pc.retired_at IS NULL
-    ORDER BY pc.name
-");
-$contactStmt->execute([$partner_id]);
-$contacts = $contactStmt->fetchAll();
+// Partner contacts, identity resolved from `people` (#453 phase 3b).
+$contacts = partnerContactsForDisplay($db, (int)$partner_id);
 
 // Get associated courses
 $courseStmt = $db->prepare("
@@ -156,9 +149,12 @@ include 'includes/header.php';
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Partner Contacts</h2>
                     <div class="list-group list-group-flush d-flex mt-2">
                         <?php foreach ($contacts as $contact) :
+                            // Identity is the directory's now — no second copy to
+                            // fall back to, and the 'Unknown'/'unknown@gov.bc.ca'
+                            // placeholders were deleted in phase 1 (#453 phase 3b).
                             $contactName = $contact['name'];
-                            $contactTitle = ($contact['title'] && $contact['title'] !== 'Unknown') ? $contact['title'] : ($contact['people_title'] ?? '');
-                            $hasPersonEmail = !empty($contact['email']) && $contact['email'] !== 'unknown@gov.bc.ca';
+                            $contactTitle = $contact['title'] ?? '';
+                            $hasPersonEmail = !empty($contact['email']);
                             $contactEmail = $hasPersonEmail ? $contact['email'] : '';
                             ?>
 
@@ -166,7 +162,7 @@ include 'includes/header.php';
                                 $contactName,
                                 $contactTitle,
                                 $contactEmail,
-                                $contact['people_idir'],
+                                $contact['idir'],
                                 $contact['profile_image']
                             ); ?>
                             

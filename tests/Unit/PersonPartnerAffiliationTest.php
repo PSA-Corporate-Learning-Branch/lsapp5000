@@ -35,11 +35,11 @@ class PersonPartnerAffiliationTest extends TestCase
         );
     }
 
-    private function addContact(int $partnerId, ?int $personId, string $role = '', ?string $retiredAt = null): void
+    private function addContact(int $partnerId, int $personId, string $role = '', ?string $retiredAt = null): void
     {
         $this->db->prepare(
-            "INSERT INTO partner_contacts (partner_id, person_id, name, role, retired_at, added_at)
-             VALUES (?, ?, 'Contact', ?, ?, '2026-01-01 00:00:00')"
+            "INSERT INTO partner_contacts (partner_id, person_id, role, retired_at, added_at)
+             VALUES (?, ?, ?, ?, '2026-01-01 00:00:00')"
         )->execute([$partnerId, $personId, $role, $retiredAt]);
     }
 
@@ -80,11 +80,22 @@ class PersonPartnerAffiliationTest extends TestCase
         $this->assertSame([], personPartnerAffiliations($this->db, 601));
     }
 
-    public function testUnlinkedContactRowsDoNotLeakIntoAnotherPersonsAffiliations(): void
+    /**
+     * This used to insert a contact with a NULL person_id and assert it did not
+     * leak. Since #453 phase 3b that row cannot exist — person_id is NOT NULL,
+     * and PartnerContactDisplayTest pins the constraint itself. What is still
+     * worth asserting is the scoping: one person's affiliations must never
+     * include another's.
+     */
+    public function testAnotherPersonsAffiliationsDoNotLeakIn(): void
     {
-        $this->addContact(901, null, 'CLP Admin');
+        $this->addContact(901, 601, 'CLP Admin');
+        $this->addContact(902, 602, 'CLP Admin');
 
-        $this->assertSame([], personPartnerAffiliations($this->db, 601));
+        $mine = personPartnerAffiliations($this->db, 601);
+
+        $this->assertCount(1, $mine);
+        $this->assertSame('Zed Ministry', $mine[0]['partner_name']);
     }
 
     /**

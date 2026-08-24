@@ -35,9 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
         $pStmt = $db->prepare("SELECT name FROM partners WHERE id = ?");
         $pStmt->execute([$id]);
         $approvedPartner = $pStmt->fetch();
-        $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL AND email IS NOT NULL AND email != ''");
-        $contactStmt->execute([$id]);
-        $contactEmails = array_column($contactStmt->fetchAll(), 'email');
+        $contactEmails = partnerContactEmails($db, (int)$id);
         $authUser = getCurrentUser();
         $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
         $dashboardUrl = absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/');
@@ -132,12 +130,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'update_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $contactId = (int)($_POST['contact_id'] ?? 0);
+        // Role only — identity is the person's and is edited on person_edit.php
+        // (#453 phase 3b). Accepting name/email/title here would let an edit to
+        // one partner's contact list rewrite somebody's directory record.
         $result = updatePartnerContact($db, $partnerId, $contactId, [
-            'name' => $_POST['contact_name'] ?? '',
-            'email' => $_POST['contact_email'] ?? '',
-            'title' => $_POST['contact_title'] ?? '',
             'role' => $_POST['contact_role'] ?? '',
-            'idir' => $_POST['contact_idir'] ?? '',
         ]);
         if ($result['type'] === 'success') {
             header("Location: {$base}/partners/?edit=$partnerId&contact_updated=1");
@@ -154,9 +151,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     } elseif ($action === 'restore_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $contactId = (int)($_POST['contact_id'] ?? 0);
-        restorePartnerContact($db, $partnerId, $contactId);
-        header("Location: {$base}/partners/?edit=$partnerId&contact_restored=1");
-        exit;
+        $result = restorePartnerContact($db, $partnerId, $contactId);
+        if ($result['type'] === 'success') {
+            header("Location: {$base}/partners/?edit=$partnerId&contact_restored=1");
+            exit;
+        }
+        $message = $result['message'];
+        $messageType = $result['type'];
     } elseif ($action === 'delete_contact') {
         $partnerId = (int)($_POST['partner_id'] ?? 0);
         $contactId = (int)($_POST['contact_id'] ?? 0);
@@ -175,9 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             $courseData = $courseStmt->fetch(PDO::FETCH_ASSOC);
 
             if ($courseData && $courseData['learninghub_partner_id']) {
-                $contactStmt = $db->prepare("SELECT email FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL AND email IS NOT NULL AND email != ''");
-                $contactStmt->execute([$courseData['learninghub_partner_id']]);
-                $contactEmails = array_column($contactStmt->fetchAll(), 'email');
+                $contactEmails = partnerContactEmails($db, (int)$courseData['learninghub_partner_id']);
 
                 $authUser = getCurrentUser();
                 $userName = $authUser['name'] ?? $authUser['idir'] ?? 'Admin';
@@ -293,7 +292,7 @@ $conditions = ["p.status = :status"];
 $params = [':status' => $statusFilter];
 
 if ($search) {
-    $conditions[] = "(p.name LIKE :search OR p.description LIKE :search OR p.employee_facing_contact LIKE :search OR p.id IN (SELECT partner_id FROM partner_contacts WHERE name LIKE :search_contacts))";
+    $conditions[] = "(p.name LIKE :search OR p.description LIKE :search OR p.employee_facing_contact LIKE :search OR p.id IN (SELECT pc.partner_id FROM partner_contacts pc INNER JOIN people pe ON pe.id = pc.person_id WHERE pe.name LIKE :search_contacts OR pe.preferred_name LIKE :search_contacts OR pe.last_name LIKE :search_contacts OR (COALESCE(pe.preferred_name, '') || ' ' || COALESCE(pe.last_name, '')) LIKE :search_contacts))";
     $params[':search'] = '%' . $search . '%';
     $params[':search_contacts'] = '%' . $search . '%';
 }
@@ -414,9 +413,7 @@ if ($isAdmin && isset($_GET['edit'])) {
     $editPartner = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($editPartner) {
-        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? ORDER BY (retired_at IS NOT NULL), name");
-        $contactStmt->execute([$editId]);
-        $allEditContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
+        $allEditContacts = partnerContactsForAdmin($db, $editId);
         $editContacts = array_values(array_filter($allEditContacts, static fn (array $c): bool => $c['retired_at'] === null));
         $editRetiredContacts = array_values(array_filter($allEditContacts, static fn (array $c): bool => $c['retired_at'] !== null));
     }
@@ -432,9 +429,7 @@ if ($isAdmin && isset($_GET['view'])) {
     $viewRequest = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($viewRequest) {
-        $contactStmt = $db->prepare("SELECT * FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL ORDER BY name");
-        $contactStmt->execute([$viewId]);
-        $viewContacts = $contactStmt->fetchAll(PDO::FETCH_ASSOC);
+        $viewContacts = partnerContactsForDisplay($db, (int)$viewId);
     }
 }
 
@@ -803,7 +798,8 @@ include __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="card-body">
                     <p class="text-body-secondary small mb-3">
-                        Edit a contact's details and <strong>Save</strong>. <strong>Retire</strong> hides a contact
+                        Set a contact's <strong>Role</strong> and <strong>Save</strong>. Their name, email and
+                        title come from the employee directory. <strong>Retire</strong> hides a contact
                         from course pages, search, and partner emails but keeps them for the record (reversible).
                         <strong>Remove</strong> deletes permanently.
                     </p>
@@ -815,30 +811,43 @@ include __DIR__ . '/../includes/header.php';
                             <?= csrfField() ?>
                             <input type="hidden" name="contact_id" value="<?= $cid ?>">
                             <input type="hidden" name="partner_id" value="<?= (int)$editPartner['id'] ?>">
-                            <div class="row g-2">
-                                <div class="col-md-3">
-                                    <label for="name_<?= $cid ?>" class="form-label small mb-1">Name <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control form-control-sm" id="name_<?= $cid ?>" name="contact_name" value="<?= htmlspecialchars($contact['name'] ?? '') ?>" required>
+                            <?php
+                            // Identity belongs to the person, not to this
+                            // relationship (#453 phase 3b) — editing it here
+                            // would rewrite somebody's directory record from one
+                            // partner's contact list. Shown read-only, with the
+                            // profile a click away; only the role is editable.
+                            ?>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-4">
+                                    <span class="form-label small mb-1 d-block text-body-secondary">Person</span>
+                                    <a href="<?= $base ?>/person.php?id=<?= urlencode((string)$contact['idir']) ?>" class="fw-semibold">
+                                        <?= htmlspecialchars($contact['name'] ?? '') ?>
+                                    </a>
+                                    <?php if (!empty($contact['title'])) : ?>
+                                        <span class="text-body-secondary small">&mdash; <?= htmlspecialchars($contact['title']) ?></span>
+                                    <?php endif; ?>
                                 </div>
-                                <div class="col-md-3">
-                                    <label for="email_<?= $cid ?>" class="form-label small mb-1">Email</label>
-                                    <input type="email" class="form-control form-control-sm" id="email_<?= $cid ?>" name="contact_email" value="<?= htmlspecialchars($contact['email'] ?? '') ?>">
+                                <div class="col-md-4">
+                                    <span class="form-label small mb-1 d-block text-body-secondary">Email</span>
+                                    <?php if (!empty($contact['email'])) : ?>
+                                        <a href="mailto:<?= htmlspecialchars($contact['email']) ?>" class="small"><?= htmlspecialchars($contact['email']) ?></a>
+                                    <?php else : ?>
+                                        <span class="text-body-secondary small">&mdash;</span>
+                                    <?php endif; ?>
                                 </div>
-                                <div class="col-md-2">
-                                    <label for="idir_<?= $cid ?>" class="form-label small mb-1">IDIR</label>
-                                    <input type="text" class="form-control form-control-sm" id="idir_<?= $cid ?>" name="contact_idir" value="<?= htmlspecialchars($contact['idir'] ?? '') ?>">
-                                </div>
-                                <div class="col-md-2">
-                                    <label for="title_<?= $cid ?>" class="form-label small mb-1">Title</label>
-                                    <input type="text" class="form-control form-control-sm" id="title_<?= $cid ?>" name="contact_title" value="<?= htmlspecialchars($contact['title'] ?? '') ?>">
-                                </div>
-                                <div class="col-md-2">
+                                <div class="col-md-4">
                                     <label for="role_<?= $cid ?>" class="form-label small mb-1">Role</label>
                                     <select class="form-select form-select-sm" id="role_<?= $cid ?>" name="contact_role">
                                         <?= $roleOptionsHtml($contact['role'] ?? '') ?>
                                     </select>
                                 </div>
                             </div>
+                            <p class="form-text mb-0">
+                                Name, email, title and IDIR come from the employee directory &mdash;
+                                <a href="<?= $base ?>/person_edit.php?id=<?= urlencode((string)$contact['idir']) ?>">edit this person</a>
+                                to change them. To swap in a different person, retire this contact and add the new one.
+                            </p>
                             <div class="d-flex gap-2 mt-2">
                                 <button type="submit" name="action" value="update_contact" class="btn btn-sm btn-primary">Save</button>
                                 <button type="submit" name="action" value="retire_contact" class="btn btn-sm btn-outline-secondary">Retire</button>
