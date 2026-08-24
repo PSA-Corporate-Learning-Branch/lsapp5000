@@ -91,6 +91,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | Document | Audience | Description |
 |----------|----------|-------------|
 | [Database Schema](reference/schema.md) | Developers | Complete schema: all tables, columns, relationships, and separate databases |
+| [Application Dependencies](reference/application-dependencies.md) | Developers, DevOps | Production runtime, PHP extensions, external services, bundled libraries, and development tooling |
 | [Systems Map](reference/systems-map.md) | Everyone | Mermaid map of the systems CLB relies on, who supports each, and how they interconnect |
 | [CSRF Protection](reference/CSRF_IMPLEMENTATION_SUMMARY.md) | Developers | How CSRF protection is implemented across forms and controllers |
 | [Email Notifications](reference/email-notifications.md) | Developers, admins | Email reference — index linking to per-topic reference pages |

@@ -73,9 +73,10 @@ lsapp5000/
 |-----------|------------|
 | Backend | PHP 8.4 |
 | Database | SQLite 3.43 |
-| Frontend | Bootstrap 5.3, vanilla HTML/CSS |
+| Frontend | Bootstrap 5.3, vanilla HTML/CSS, HTMx and vanilla javascript |
 | Container | Podman / Docker |
 | Server | IIS (production), Apache (container), PHP built-in server (dev) |
+| Philosophy | A11y-first, progressive enhancement, graceful degradation, HTML platform native |
 
 ## Quick Start
 
