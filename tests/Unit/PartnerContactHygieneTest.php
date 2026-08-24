@@ -8,11 +8,10 @@ use App\Tests\TestCase;
  * Issue #453 phase 1 / #69: partner_contacts carries legacy import artefacts
  * that have to go before the table can become an identity source.
  *
- * The placeholder rows are the load-bearing case. `people` has a UNIQUE index on
- * idir COLLATE NOCASE and 'unknown' appears as an IDIR 14 times, so migrating
- * those rows would collide on the second one. Both the hygiene tool and the
- * backfill depend on identifying them the same way, which is why the predicate
- * lives in the service rather than in either script.
+ * The placeholder rows are the load-bearing case, but an absent IDIR alone is
+ * not a placeholder: real external partner contacts can be identified by name
+ * and email. Both the hygiene tool and the backfill depend on identifying them
+ * the same way, which is why the predicate lives in the service.
  */
 class PartnerContactHygieneTest extends TestCase
 {
@@ -28,13 +27,10 @@ class PartnerContactHygieneTest extends TestCase
     public static function placeholderProvider(): array
     {
         return [
-            'unknown idir' => [['idir' => 'unknown', 'email' => 'a@gov.bc.ca', 'name' => 'Real Person']],
-            'unknown email' => [['idir' => 'jsmith', 'email' => 'unknown@gov.bc.ca', 'name' => 'Real Person']],
             'unknown name' => [['idir' => 'jsmith', 'email' => 'a@gov.bc.ca', 'name' => 'Unknown']],
-            'empty idir' => [['idir' => '', 'email' => 'a@gov.bc.ca', 'name' => 'Real Person']],
-            'whitespace idir' => [['idir' => '   ', 'email' => 'a@gov.bc.ca', 'name' => 'Real Person']],
+            'no identifier' => [['idir' => '', 'email' => '', 'name' => 'Real Person']],
+            'invalid email without idir' => [['idir' => '', 'email' => 'not-an-email', 'name' => 'Real Person']],
             'empty name' => [['idir' => 'jsmith', 'email' => 'a@gov.bc.ca', 'name' => '']],
-            'mixed case unknown' => [['idir' => 'UNKNOWN', 'email' => 'a@gov.bc.ca', 'name' => 'Real']],
             'missing keys entirely' => [[]],
         ];
     }
@@ -54,6 +50,30 @@ class PartnerContactHygieneTest extends TestCase
             'idir' => 'tgarneau',
             'email' => 'Tanya.Garneau@gov.bc.ca',
             'name' => 'Tanya Garneau',
+        ]));
+    }
+
+    /**
+     * No IDIR is a supported external-contact identity when name and email are
+     * present. The legacy "unknown" marker means the same thing.
+     */
+    public function testContactWithoutIdirIsNotAPlaceholderWhenEmailIdentifiesThem(): void
+    {
+        foreach (['', '   ', 'unknown', 'UNKNOWN'] as $idir) {
+            $this->assertFalse(isPlaceholderPartnerContact([
+                'idir' => $idir,
+                'email' => 'external.partner@example.org',
+                'name' => 'External Partner',
+            ]));
+        }
+    }
+
+    public function testUsableIdirIsEnoughWhenLegacyEmailIsUnknown(): void
+    {
+        $this->assertFalse(isPlaceholderPartnerContact([
+            'idir' => 'tescolleague',
+            'email' => 'unknown@gov.bc.ca',
+            'name' => 'TES Colleague',
         ]));
     }
 

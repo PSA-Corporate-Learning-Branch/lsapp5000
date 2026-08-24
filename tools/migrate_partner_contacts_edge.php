@@ -18,12 +18,11 @@ enforceCliOnly();
  *
  * A full table rebuild, because SQLite cannot drop a column constraint in place.
  *
- * PRECONDITION, enforced: every contact must already resolve to a person. The
- * backfill (tools/backfill_partner_contact_people.php) reports contacts the
- * demographic API cannot resolve rather than inventing rows for them, so those
- * may still be sitting unlinked. This refuses to run while any exist and names
- * them — deciding what to do with an unresolvable contact is a human's call,
- * not something a migration should guess at.
+ * PRECONDITION, enforced: every contact must already link to a person. The
+ * backfill (tools/backfill_partner_contact_people.php) uses demographic data
+ * when available, creates a flagged local partner account when it is not, and
+ * creates an external shell for contacts without an IDIR. Only rows without
+ * enough identity to do any of those remain unlinked for human review.
  *
  * Idempotent. Safe to re-run.
  *
@@ -85,8 +84,8 @@ echo "  contacts total : {$total}\n";
 echo '  unlinked       : ' . count($unlinked) . "\n";
 
 if ($unlinked) {
-    echo "\nEvery contact must resolve to a person before person_id can be NOT NULL.\n";
-    echo "These do not:\n\n";
+    echo "\nEvery contact must link to a person before person_id can be NOT NULL.\n";
+    echo "These are not linked yet:\n\n";
     foreach ($unlinked as $row) {
         printf(
             "  id=%-5d partner=%-5s idir=%-12s %-28s %s\n",
@@ -97,11 +96,12 @@ if ($unlinked) {
             $row['retired_at'] ? 'RETIRED' : 'active'
         );
     }
-    echo "\nResolve each one first — any of:\n";
-    echo "  - run tools/backfill_partner_contact_people.php --apply (links what the directory can resolve)\n";
-    echo "  - correct a wrong IDIR on the partners admin page, which now creates the person\n";
-    echo "  - retire or delete a contact who is no longer real\n";
-    echo "\nAborting: deciding what an unresolvable contact means is not a migration's call.\n";
+    echo "\nLink each one first — any of:\n";
+    echo "  - run tools/backfill_partner_contact_people.php --apply\n";
+    echo "    (API misses become flagged accounts; no-IDIR contacts become external shells)\n";
+    echo "  - correct identity fields for a row that lacks both a usable IDIR and email\n";
+    echo "  - retire or delete a contact who is not a real person\n";
+    echo "\nAborting: rows without a person link cannot enter the narrowed table.\n";
     exit(1);
 }
 

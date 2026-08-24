@@ -4,10 +4,11 @@
  * Partner service — partner contact CRUD (create, update, retire, restore,
  * delete) with ownership scoping and role normalization.
  *
- * Contacts belong to a partner. `person_id` is resolved (case-insensitively)
- * from the supplied IDIR so internal staff contacts link to their people row;
- * external contacts stay NULL. `retired_at` soft-retires a contact: NULL means
- * active, a timestamp means retired. Retired contacts are hidden from active
+ * Contacts belong to a partner and always point to a person. A supplied IDIR is
+ * resolved case-insensitively; a real IDIR absent from the demographic API gets
+ * a flagged partner person, while a no-IDIR contact gets an email-keyed external
+ * shell. `retired_at` soft-retires a contact: NULL means active, a timestamp
+ * means retired. Retired contacts are hidden from active
  * listings (course.php, partner_view.php, search.php, the LearningHUB partner
  * dashboard, the curriculum dashboard, and partner approval email recipients)
  * but preserved for history and restorable from the partner admin edit view.
@@ -359,10 +360,11 @@ function partnerAffiliationsByPerson(PDO $db): array
 /**
  * Is this contact row a legacy import placeholder rather than a real person?
  *
- * The pre-normalization data gave every partner a contact, defaulting to
- * 'unknown' / 'unknown@gov.bc.ca' where none was known (#69). Those rows cannot
- * become `people` rows: `people` has a UNIQUE index on idir COLLATE NOCASE and
- * 'unknown' appears as an IDIR 14 times, so the second one would collide.
+ * The pre-normalization data gave every partner a contact, defaulting every
+ * identity field to "unknown" where none was known (#69). A missing IDIR by
+ * itself is not a placeholder: external partner contacts may legitimately have
+ * only a name and email, and they become email-keyed external person shells.
+ * Likewise, an API-unresolvable IDIR can still identify a real partner account.
  *
  * An UPPERCASE idir is deliberately NOT a placeholder. That was #445's
  * misdiagnosis of the person_id problem, and treating those rows as junk would
@@ -375,12 +377,12 @@ function isPlaceholderPartnerContact(array $contact): bool
     $idir = strtolower(trim((string)($contact['idir'] ?? '')));
     $email = strtolower(trim((string)($contact['email'] ?? '')));
     $name = strtolower(trim((string)($contact['name'] ?? '')));
+    $hasUsableIdir = $idir !== '' && $idir !== 'unknown';
+    $hasUsableEmail = $email !== 'unknown@gov.bc.ca' && validateEmail($email) !== null;
 
-    return $idir === ''
-        || $idir === 'unknown'
-        || $email === 'unknown@gov.bc.ca'
-        || $name === ''
-        || $name === 'unknown';
+    return $name === ''
+        || $name === 'unknown'
+        || (!$hasUsableIdir && !$hasUsableEmail);
 }
 
 /**
@@ -652,6 +654,9 @@ function resolveOrCreatePartnerPerson(PDO $db, string $idir, array $profile): ?i
     $idir = strtolower(trim($idir));
     $name = sanitizeText(trim((string)($profile['name'] ?? '')));
     $email = trim((string)($profile['email'] ?? ''));
+    if (strcasecmp($email, 'unknown@gov.bc.ca') === 0) {
+        $email = '';
+    }
 
     if ($name === '') {
         return null;
@@ -734,7 +739,7 @@ function createLinkedPartnerContact(PDO $db, int $partnerId, array $data): array
     // A placeholder identity is refused outright — those are the legacy import
     // artefacts (#69) that cannot become people rows. A missing IDIR is NOT a
     // placeholder: it means a non-employee contact, handled below via a shell.
-    if (isPlaceholderPartnerContact(['idir' => $idir ?: 'x', 'name' => $name, 'email' => $email])) {
+    if (isPlaceholderPartnerContact(['idir' => $idir, 'name' => $name, 'email' => $email])) {
         return [
             'message' => 'That looks like a placeholder rather than a real person. Enter a genuine name and email.',
             'type' => 'danger',
