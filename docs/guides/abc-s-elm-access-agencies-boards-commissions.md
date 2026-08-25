@@ -44,8 +44,6 @@ The Learning System does not automatically add a class to a learner's calendar.
 
 - ~1-2 weeks prior to the class delivery, facilitators should review participant numbers during their pre-session planning meeting
 
-<!-- -->
-
 - Facilitators should advise the Course Steward of a recommendation to cancel the class based on low-enrollment
 
   - OR Course Steward is monitoring enrollment numbers prior to the pre-session planning
