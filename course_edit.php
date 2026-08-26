@@ -587,10 +587,7 @@ include 'includes/header.php';
                                 <div class="col-md-4">
                                     <div class="mb-4">
                                         <label for="status" class="form-label">Status <span class="text-danger">*</span></label>
-                                        <?php if ($isElmCourse) :
-                                            ?><input type="hidden" name="status" value="<?= htmlspecialchars($course['status'] ?? '') ?>"><?php
-                                        endif; ?>
-                                        <select class="form-select" id="status" name="<?= $isElmCourse ? '' : 'status' ?>" required>
+                                        <select class="form-select" id="status" name="status" required>
                                             <option value="">Select status...</option>
                                             <option value="Active" <?= ($course['status'] ?? '') === 'Active' ? 'selected' : '' ?>>Active</option>
                                             <option value="Inactive" <?= ($course['status'] ?? '') === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
@@ -768,10 +765,7 @@ include 'includes/header.php';
                                         <div class="col-md-3">
                                             <div class="mb-3">
                                                 <label for="platform" class="form-label">Registration Platform</label>
-                                                <?php if ($isElmCourse) :
-                                                    ?><input type="hidden" name="platform" value="<?= htmlspecialchars($course['platform'] ?? '') ?>"><?php
-                                                endif; ?>
-                                                <select class="form-select" id="platform" name="<?= $isElmCourse ? '' : 'platform' ?>">
+                                                <select class="form-select" id="platform" name="platform">
                                                     <option value="">— Select —</option>
                                                     <?php
                                                     $platformOptions = $db->query("SELECT id, name FROM platforms ORDER BY display_order ASC, name ASC")->fetchAll(PDO::FETCH_ASSOC);
