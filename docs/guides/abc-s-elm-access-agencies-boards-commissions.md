@@ -12,13 +12,13 @@ ABC’s will need to change their learning environment from their default to the
 
 - Click on use a different account. If the learner does not have "More choices", then advise them to look for “Use a different account”.
 
-![](/media/abc-s-elm-access-agencies-boards-commissions-c1e73fad2cb3.png)
+![](media/abc-s-elm-access-agencies-boards-commissions-c1e73fad2cb3.png)
 
-![](/media/abc-s-elm-access-agencies-boards-commissions-1fcefd1307c3.png)
+![](media/abc-s-elm-access-agencies-boards-commissions-1fcefd1307c3.png)
 
 - Then enter IDIR\\ (backslash) and their IDIR and their password
 
-![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-1c58fffa88fc.png) 
+![](media/abc-s-elm-access-agencies-boards-commissions-1c58fffa88fc.png) 
 
 # Adding a Class to Your Calendar from ELM
 
@@ -32,7 +32,7 @@ The Learning System does not automatically add a class to a learner's calendar.
 
  
 
-![https://psa.frontlinesvc.com/ci/inlineImage/get/4632755/c5099befe84603f54467f2b932b554d3](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-f554b9205be5.png) 
+![https://psa.frontlinesvc.com/ci/inlineImage/get/4632755/c5099befe84603f54467f2b932b554d3](media/abc-s-elm-access-agencies-boards-commissions-f554b9205be5.png) 
 
 - Click on the “Add to Calendar” button to add the class to your Outlook calendar. This should create an Outlook calendar entry.
 
@@ -43,6 +43,8 @@ The Learning System does not automatically add a class to a learner's calendar.
 ## Determining a Class Cancellation
 
 - ~1-2 weeks prior to the class delivery, facilitators should review participant numbers during their pre-session planning meeting
+
+<!-- -->
 
 - Facilitators should advise the Course Steward of a recommendation to cancel the class based on low-enrollment
 
@@ -82,11 +84,11 @@ The Learning System does not automatically add a class to a learner's calendar.
 
 - Look for the course name in your Current Learning List
 
-- ![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-13f4f0858ca3.png)Click Launch (or click Course Name)
+- ![](media/abc-s-elm-access-agencies-boards-commissions-13f4f0858ca3.png)Click Launch (or click Course Name)
 
 <!-- -->
 
-- ![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-61e16520667e.png)To access Pre-Session activities, click  “More” to the right of Pre-Session Activity to access the prework
+- ![](media/abc-s-elm-access-agencies-boards-commissions-61e16520667e.png)To access Pre-Session activities, click  “More” to the right of Pre-Session Activity to access the prework
 
 - Click on ‘Launch’ to access the Prework. This should direct you to a webpage to either download relevant class materials or view online content that learners will need prior to the class.
 
@@ -98,9 +100,9 @@ The Learning System does not automatically add a class to a learner's calendar.
 
 - Look for the course name in your Current Learning List
 
-- ![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-048bda2d34ae.png)Click Launch (or click Course Name)
+- ![](media/abc-s-elm-access-agencies-boards-commissions-048bda2d34ae.png)Click Launch (or click Course Name)
 
-- ![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-61e16520667e.png)Beside the ‘Select Launch to Join Webinar (Available on Start Date)’ there will not be a ‘More’ option. On the morning of the class date, a launch button will appear in that box, which upon selecting, will directly bring the learner to the Teams/Zoom meeting.
+- ![](media/abc-s-elm-access-agencies-boards-commissions-61e16520667e.png)Beside the ‘Select Launch to Join Webinar (Available on Start Date)’ there will not be a ‘More’ option. On the morning of the class date, a launch button will appear in that box, which upon selecting, will directly bring the learner to the Teams/Zoom meeting.
 
 - To view details related to the session, select the ‘More’ button beside the ‘Instructor-Led Webinar Session’ box, and details regarding the session date, and what platform is being used will be listed.
 
@@ -120,7 +122,7 @@ See below guidance on how to advise a People Leader to approve their direct repo
 
 - Click Approve
 
-- ![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-fb1b431f3428.png)Click Submit
+- ![](media/abc-s-elm-access-agencies-boards-commissions-fb1b431f3428.png)Click Submit
 
 If you are unable to approve your direct report because you are either away (vacation / leave / other), or you can’t see their request because they are not correctly “attached” to you in the learning system, please send in a AskMyHR service request, attaching or containing the approval for that specific date/session by the supervisor or the person who can act in this capacity (Manager). 
 
@@ -132,10 +134,10 @@ As a People Leader, you have the ability to view all Team Member’s Learning Re
 
 Select Manage Team Learning, then look under status for that specific person and their course:
 
-![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-9f943d20b408.png)
+![](media/abc-s-elm-access-agencies-boards-commissions-9f943d20b408.png)
 
 ## Employee View
 
 Click to View Training Record, then review tile for specific course, current enrollment status shows beside the flag:
 
-![](E:\WebSites\keplerlms-data\storage\uploads\docs-conversion\28fce896cd40f757b9afc8c1ba05e6c3\media/abc-s-elm-access-agencies-boards-commissions-7b68c4646e36.png)
+![](media/abc-s-elm-access-agencies-boards-commissions-7b68c4646e36.png)
