@@ -621,6 +621,11 @@ button.doc-info-icon {
 /* Placement is done in assets/js/doc-help.js (positioned beside the icon). With
    JavaScript off, the platform's default centres the preview — still usable. */
 
+.person-profile-pop {
+    min-width: 250px;
+    text-wrap-mode: nowrap;
+}
+
 /* ============================================================================
  * Collapsible sidebar (.app-sidebar)
  * ----------------------------------------------------------------------------

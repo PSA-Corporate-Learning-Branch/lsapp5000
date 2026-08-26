@@ -204,7 +204,7 @@ include __DIR__ . '/../includes/header.php';
                                 $roleLabel = htmlspecialchars($role);
                                 $additionalProfile .= <<<HTML
                                     <div class="d-flex flex-wrap gap-1">
-                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto mt-$i">$roleLabel</span>
+                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto ms-lg-$i ms-xl-0 mt-lg-0 mt-xl-$i">$roleLabel</span>
                                     </div>
                                 HTML;
                             }

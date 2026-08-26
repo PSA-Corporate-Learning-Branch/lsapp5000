@@ -55,11 +55,11 @@ function createPersonPopover(
     }
 
     $html = <<<HTML
-    <div popover id="pop-$id" class="doc-help-pop" style="min-width: 250px;">
+    <div popover id="pop-$id" class="doc-help-pop person-profile-pop">
         <div class="d-flex flex-column">
             <span class="mx-auto">$popImage</span>
             <div class="fw-semibold d-block text-truncate mx-auto">$popName</div>
-            <div class="text-dark-emphasis text-truncate mx-auto">$popTitle</div>
+            <div class="text-dark-emphasis d-block mx-auto">$popTitle</div>
     HTML;
 
     if ($additional) {
@@ -139,13 +139,13 @@ function createPersonProfile(
 
 
     $html = <<<HTML
-        <div class="list-group-item list-group-item-action d-inline-flex bg-tertiary-subtle rounded border shadow-sm px-2 py-2 my-1">
+        <div class="list-group-item list-group-item-action d-xl-inline-flex d-lg-block text-truncate rounded border shadow-sm px-2 py-2 my-1">
     HTML;
 
     // Opening tag
     if ($email || $idir) {
         $html .= <<<HTML
-            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0" 
+            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0 w-100" 
             type="button" interestfor="pop-$id" popovertarget="pop-$id" style="min-width: 0;">
         HTML;
     } else {
@@ -194,10 +194,8 @@ function createPersonProfile(
 
     if ($additionalProfile) {
         $html .= <<<HTML
-            <div class="d-flex flex-wrap align-items-center justify-content-center ms-auto">
-                <div class="d-none d-xl-inline">
-                    $additionalProfile
-                </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-center ms-auto pt-lg-1 pt-xl-0">
+                $additionalProfile
             </div>
         HTML;
     }
