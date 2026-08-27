@@ -203,14 +203,12 @@ include __DIR__ . '/../includes/header.php';
                             foreach ($contactRoles as $i => $role) {
                                 $roleLabel = htmlspecialchars($role);
                                 $additionalProfile .= <<<HTML
-                                    <div class="d-flex flex-wrap gap-1">
-                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto ms-lg-$i ms-xl-0 mt-lg-0 mt-xl-$i">$roleLabel</span>
-                                    </div>
+                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-$i ms-xl-0 mt-1 mt-xl-$i">$roleLabel</span>
                                 HTML;
                             }
                         } else {
                             $additionalProfile = <<<HTML
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Multiple</span>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis mt-1">Multiple</span>
                             HTML;
                         }
                         foreach ($contactRoles as $role) {
@@ -372,7 +370,7 @@ include __DIR__ . '/../includes/header.php';
                                 } else {
                                     $claimId = htmlspecialchars($request['changeid']);
                                     $assignedAdditional = <<<HTML
-                                        <button class="btn btn-success btn-sm ms-2" id="claim-button" data-changeid="$claimId">
+                                        <button class="btn btn-success btn-sm ms-2 mt-lg-1" id="claim-button" data-changeid="$claimId">
                                             Claim
                                         </button>
                                     HTML;

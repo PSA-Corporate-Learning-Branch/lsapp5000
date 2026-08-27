@@ -194,7 +194,7 @@ function createPersonProfile(
 
     if ($additionalProfile) {
         $html .= <<<HTML
-            <div class="d-flex flex-wrap align-items-center justify-content-center ms-auto pt-lg-1 pt-xl-0">
+            <div class="d-flex flex-wrap align-content-around justify-content-center justify-content-xl-end">
                 $additionalProfile
             </div>
         HTML;
