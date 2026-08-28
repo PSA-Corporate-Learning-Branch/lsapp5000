@@ -646,13 +646,13 @@ include 'includes/header.php';
                         <input type="hidden" name="current_step" value="4">
                         <div class="mb-3">
                             <label for="course_description" class="form-label">Course Description <span class="text-danger">*</span></label>
-                            <textarea class="form-control" id="course_description" name="course_description" rows="6" data-easymde data-easymde-min-height="200px"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
-                            <div class="form-text">Detailed description of the course content and objectives</div>
+                            <textarea class="form-control" id="course_description" name="course_description" maxlength="254" rows="3" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
+                            <div class="form-text">Brief summary or overview</div>
                         </div>
                         <div class="mb-3">
                             <label for="course_abstract" class="form-label">Course Abstract</label>
-                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="3" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
-                            <div class="form-text">Brief summary or overview</div>
+                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="6" data-easymde data-easymde-min-height="200px"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
+                            <div class="form-text">Detailed description of the course content and objectives</div>
                         </div>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=3" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
