@@ -867,7 +867,9 @@ include 'includes/header.php';
                                 <?php endif; ?>
                             </div>
                             <?php endforeach; ?>
+                            <?php $addChange = 'Change'; ?>
                             <?php if (empty($assignedPeople)) : ?>
+                                <?php $addChange = 'Add'; ?>
                                 <p class="text-body-secondary small mb-2">No admin assigned.</p>
                             <?php endif; ?>
                             <?php if (isAdmin()) : ?>
@@ -878,7 +880,7 @@ include 'includes/header.php';
                                 <?= peoplePickerField($db, [
                                     'name' => 'assigned_person',
                                     'scope' => 'active',
-                                    'label' => 'Add admin',
+                                    'label' => "$addChange admin",
                                     'placeholder' => 'Type a name or IDIR…',
                                 ]) ?>
                             </form>
