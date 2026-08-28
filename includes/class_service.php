@@ -199,10 +199,15 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $pe
 
     if ($field === 'Facilitating') {
         if ($mode === 'add') {
-            $db->prepare(
+            $addedStmt = $db->prepare(
                 "INSERT OR IGNORE INTO classes_people (class_id, person_id, role, date) VALUES (?, ?, 'Facilitator', '')"
-            )->execute([$classId, $personId]);
-            return ['message' => 'Facilitator added.', 'type' => 'success'];
+            );
+            $addedStmt->execute([$classId, $personId]);
+            if ($addedStmt->rowCount() > 0) {
+                return ['message' => 'Facilitator added.', 'type' => 'success'];
+            } else {
+                return ['message' => 'Facilitator already added.', 'type' => 'warning'];
+            }
         }
         $db->prepare(
             "DELETE FROM classes_people WHERE class_id = ? AND person_id = ? AND role = 'Facilitator'"
