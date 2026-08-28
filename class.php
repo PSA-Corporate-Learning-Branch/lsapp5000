@@ -669,6 +669,11 @@ include 'includes/header.php';
             <div class="col p-4">
                 <div class="row">
                 <div class="col-md-8">
+                <?php if ($flashMessage) : ?>
+                    <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
+                        <?= htmlspecialchars($flashMessage) ?>
+                    </div>
+                <?php endif; ?>
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
@@ -954,12 +959,6 @@ include 'includes/header.php';
                         </a>
                         <?php endforeach; ?>
                     </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if ($flashMessage) : ?>
-                <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
-                    <?= htmlspecialchars($flashMessage) ?>
                 </div>
                 <?php endif; ?>
 
