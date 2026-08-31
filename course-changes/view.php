@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
 require_once __DIR__ . '/../includes/person_profile_service.php';
+require_once __DIR__ . '/../includes/course_change_file_service.php';
 
 requireAuth();
 
@@ -262,6 +263,22 @@ include __DIR__ . '/../includes/header.php';
                     <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($request['changeid']) ?></li>
                 </ol>
             </nav>
+
+            <?php /* The sub-app signals results through $_SESSION['error'] /
+                     ['success'], and every controller redirect lands here — but
+                     nothing on this page rendered them, so "Change request
+                     updated" and the notice naming an attachment that could not
+                     be accepted were both set and then silently dropped, to
+                     resurface later on an unrelated visit to the wizard. */ ?>
+            <?php if (!empty($_SESSION['success'])) : ?>
+                <div class="alert alert-success"><?= htmlspecialchars($_SESSION['success']) ?></div>
+                <?php unset($_SESSION['success']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error'])) : ?>
+                <div class="alert alert-warning"><?= htmlspecialchars($_SESSION['error']) ?></div>
+                <?php unset($_SESSION['error']); ?>
+            <?php endif; ?>
 
             <!-- Progress Timeline -->
             <div class="card mb-4">
@@ -523,17 +540,32 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
                             <?php foreach ($files as $file) : ?>
+                                <?php $available = changeFileIsAvailable((string)$file['filename']); ?>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div>
-                                        <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
-                                            <?= htmlspecialchars($file['original_filename']) ?>
-                                        </a>
+                                        <?php if ($available) : ?>
+                                            <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
+                                                <?= htmlspecialchars($file['original_filename']) ?>
+                                            </a>
+                                        <?php else : ?>
+                                            <?php /* The legacy import recorded attachment references without
+                                                     copying the files, so these rows point at bytes that were
+                                                     never on this server. Showing a dead link and letting it
+                                                     404 is what generated #439. */ ?>
+                                            <span class="text-body-secondary text-decoration-line-through">
+                                                <?= htmlspecialchars($file['original_filename']) ?>
+                                            </span>
+                                            <span class="badge text-bg-warning-subtle text-warning-emphasis ms-1">File missing</span>
+                                        <?php endif; ?>
                                         <br>
                                         <small class="text-body-secondary">
                                             Uploaded <?= date('M j, Y g:i A', $file['uploaded_at']) ?>
                                             <?php $uploadedBy = displayName($file, 'short'); ?>
                                             <?php if ($uploadedBy) : ?>
                                                 by <?= htmlspecialchars($uploadedBy) ?>
+                                            <?php endif; ?>
+                                            <?php if (!$available) : ?>
+                                                — this attachment was not carried over from the previous system and cannot be downloaded.
                                             <?php endif; ?>
                                         </small>
                                     </div>

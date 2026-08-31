@@ -13,6 +13,30 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Fixed
+- **Change request attachments can be removed, and more file types can be
+  attached.** (#439, #440, #446) Three separate faults in the same feature.
+  In the create wizard, **Remove** next to the first file did nothing and jumped
+  to the next step — the button posts the file's list position, and position `0`
+  read as "nothing to remove". On the edit page there was no way to remove an
+  attachment at all; each file now has a **Remove** tick box that applies when
+  you save. HTML, PowerPoint and saved Outlook messages (`.msg`/`.eml`) can now
+  be attached — previously an unsupported file did not merely fail to attach, it
+  discarded the description, links and comment you had just written, and on the
+  create wizard the entire eight-step draft. An attachment that cannot be
+  accepted is now skipped and named, and the rest of your work is saved.
+- **Attachments carried over from the previous system are labelled instead of
+  offering a broken link.** (#439) The migration recorded which files each
+  request had but never copied the files themselves, so every pre-cutover
+  attachment — 73 files across 63 requests — was a link that reported "file not
+  found" when clicked. Those are now shown as **File missing** with an
+  explanation. Run `tools/migrate_legacy_change_files.php --source=<legacy
+  files dir> --apply` on the server to copy the files across; the labels
+  disappear as the files arrive.
+- Downloaded attachments keep their original name. Spaces and other characters
+  were percent-encoded into the saved filename, so `My Report.pdf` arrived as
+  `My%20Report.pdf`.
+
 ### Added
 - **Partner administrators are identified as such in the people directory and on
   their profiles.** (#458) Since #453 moved them into the `people` table they
