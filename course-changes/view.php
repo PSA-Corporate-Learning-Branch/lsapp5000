@@ -161,6 +161,26 @@ if ($currentProgressIndex === false) {
     $currentProgressIndex = 0;
 }
 
+// One definition of the claim action for both the assigned and the unassigned
+// branch below. They used to carry a button each and drifted apart, which is how
+// the assigned branch ended up hidden under 1200px (#456). A plain POST form
+// means claiming also works with JavaScript off.
+$claimForm = '';
+if (strtolower((string)($request['assigned_to_idir'] ?? '')) !== strtolower((string)getAuthenticatedUser())) {
+    $claimId = htmlspecialchars($request['changeid']);
+    $claimCsrf = htmlspecialchars(generateCSRFToken());
+    $claimForm = <<<HTML
+        <form method="post" action="update-claim.php">
+            <input type="hidden" name="csrf_token" value="$claimCsrf">
+            <input type="hidden" name="changeid" value="$claimId">
+            <button type="submit" class="btn btn-success btn-sm">Claim</button>
+        </form>
+    HTML;
+}
+
+// Flash from update-claim.php and friends, which redirect back here (PRG).
+$flash = getFlash();
+
 $page_title = 'Change Request: ' . htmlspecialchars($request['changeid']);
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -199,16 +219,19 @@ include __DIR__ . '/../includes/header.php';
                         $contactRoles = $person['role'];
                         $additionalProfile = '';
                         $additionalPopover = '';
+                        // Spacing and wrapping are the card's action slot's job — badges
+                        // sit side by side when they fit and stack when they do not, so
+                        // they need no margin utilities of their own.
                         if (count($contactRoles) <= 2) {
-                            foreach ($contactRoles as $i => $role) {
+                            foreach ($contactRoles as $role) {
                                 $roleLabel = htmlspecialchars($role);
                                 $additionalProfile .= <<<HTML
-                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-$i ms-xl-0 mt-1 mt-xl-$i">$roleLabel</span>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">$roleLabel</span>
                                 HTML;
                             }
                         } else {
                             $additionalProfile = <<<HTML
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis mt-1">Multiple</span>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Multiple</span>
                             HTML;
                         }
                         foreach ($contactRoles as $role) {
@@ -254,6 +277,13 @@ include __DIR__ . '/../includes/header.php';
 
         <!-- Main Content -->
         <div class="col-md-6 p-4">
+            <?php if ($flash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['type']) ?> alert-dismissible" role="alert">
+                    <?= htmlspecialchars($flash['message']) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
+
             <nav aria-label="breadcrumb" class="mb-3">
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Change Requests</a></li>
@@ -364,17 +394,6 @@ include __DIR__ . '/../includes/header.php';
                                 $assignedEmail = $request['assigned_to_email'] ?? '';
                                 $assignedIdir = $request['assigned_to_idir'] ?? '';
                                 $assignedProfileImage = $request['assigned_to_profile_image'] ?? '';
-                                $currentUser = getAuthenticatedUser();
-                                if (strtolower($assignedIdir) == strtolower($currentUser)) {
-                                    $assignedAdditional = '';
-                                } else {
-                                    $claimId = htmlspecialchars($request['changeid']);
-                                    $assignedAdditional = <<<HTML
-                                        <button class="btn btn-success btn-sm ms-2 mt-lg-1" id="claim-button" data-changeid="$claimId">
-                                            Claim
-                                        </button>
-                                    HTML;
-                                }
                                 ?>
                                 <?php if ($assignedName) : ?>
                                     <?= createPersonProfile(
@@ -383,14 +402,12 @@ include __DIR__ . '/../includes/header.php';
                                         $assignedEmail,
                                         $assignedIdir,
                                         $assignedProfileImage,
-                                        $assignedAdditional
+                                        $claimForm
                                     ); ?>
                                 <?php else : ?>
-                                    <div class="d-flex px-2 py-2 my-2 align-items-center">
+                                    <div class="d-flex px-2 py-2 my-2 align-items-center gap-3">
                                         <span class="text-body-secondary">Unassigned</span>
-                                        <button class="btn btn-success btn-sm ms-5" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                            Claim
-                                        </button>
+                                        <?= $claimForm ?>
                                     </div>
                                 <?php endif; ?>
                             </div>
@@ -695,32 +712,6 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(function(error) {
                 console.error('Error:', error);
                 alert('Error updating progress. Please try again.');
-            });
-        });
-    }
-
-    // Claim button functionality
-    var claimButton = document.getElementById('claim-button');
-    if (claimButton) {
-        claimButton.addEventListener('click', function() {
-            var changeid = this.getAttribute('data-changeid');
-
-            fetchWithCSRF('update-claim.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'changeid=' + encodeURIComponent(changeid)
-            })
-            .then(function(response) { return response.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Error: ' + (data.message || 'Unknown error'));
-                }
-            })
-            .catch(function(error) {
-                console.error('Error:', error);
-                alert('Error claiming request. Please try again.');
             });
         });
     }

@@ -39,6 +39,19 @@ history and closed PRs.
   safe to create one. Run `tools/migrate_people_account_type.php`.
 
 ### Fixed
+- **The Claim button on an already-assigned change request works again below
+  1200px, and now works with JavaScript off.** (#477, closes #456) The shared
+  person card wrapped its extra-content slot in `d-none d-xl-inline`, which is
+  right for the decorative role badges the slot was built for and wrong for an
+  action — so a change request assigned to someone else could not be claimed on
+  a laptop or a tablet, with no visible reason why. The slot is now always
+  visible and owns its own spacing, and both the assigned and the unassigned
+  branch render one shared Claim control instead of a button each, which is how
+  they drifted apart in the first place. Claiming is a plain form submission
+  rather than a `fetch()` that reloaded the page anyway, so it no longer depends
+  on JavaScript, and `update-claim.php` redirects back to the request with a
+  flash message instead of answering with JSON. Change request pages now display
+  flash messages at all, which they never did.
 - **Legacy `partner_contacts` import artefacts cleaned up.** (#453, closes #69)
   14 placeholder contacts left by the legacy import (`unknown` /
   `unknown@gov.bc.ca`) are removed — a partner with no contact is more useful

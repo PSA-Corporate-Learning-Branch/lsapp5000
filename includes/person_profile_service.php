@@ -59,7 +59,7 @@ function createPersonPopover(
         <div class="d-flex flex-column">
             <span class="mx-auto">$popImage</span>
             <div class="fw-semibold d-block text-truncate mx-auto">$popName</div>
-            <div class="text-dark-emphasis d-block mx-auto">$popTitle</div>
+            <div class="text-dark-emphasis d-block mx-auto text-center">$popTitle</div>
     HTML;
 
     if ($additional) {
@@ -112,7 +112,10 @@ function createPersonPopover(
  * @param ?string $personEmail        *optional* person's email if available
  * @param ?string $personIdir         *optional* the person's idir if they exist in the people table so we can link to their profile
  * @param ?string $personProfileImage *optional* person's profile image from people table
- * @param string  $additionalProfile  *optional* additional html to include in the profile card, such as a button
+ * @param string  $additionalProfile  *optional* additional html for the card itself, such as a button or
+ *                                    role badges. Always visible at every width -- never wrap it in a
+ *                                    responsive-hide class (#456). Spacing is the slot's job, so pass
+ *                                    bare elements without margin utilities.
  * @param string  $additionalPopover  *optional* additional html to include in the popover, such as badges
  *
  * @return string $html               creates the person profile html, with contact popover if fields included
@@ -139,13 +142,13 @@ function createPersonProfile(
 
 
     $html = <<<HTML
-        <div class="list-group-item list-group-item-action d-xl-inline-flex d-lg-block text-truncate rounded border shadow-sm px-2 py-2 my-1">
+        <div class="list-group-item list-group-item-action d-block d-xl-inline-flex rounded border shadow-sm px-2 py-2 my-1">
     HTML;
 
     // Opening tag
     if ($email || $idir) {
         $html .= <<<HTML
-            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0 w-100" 
+            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0"
             type="button" interestfor="pop-$id" popovertarget="pop-$id" style="min-width: 0;">
         HTML;
     } else {
@@ -193,8 +196,13 @@ function createPersonProfile(
     }
 
     if ($additionalProfile) {
+        // This slot carries actions as well as badges, so it must never be
+        // responsively hidden: a `d-none d-xl-*` wrapper here is what made the
+        // Claim button unreachable below 1200px (#456). The slot owns its own
+        // spacing — gap between items, and a top margin only while the card is
+        // stacked — so callers pass bare content with no margin utilities.
         $html .= <<<HTML
-            <div class="d-flex flex-wrap align-content-around justify-content-center justify-content-xl-end">
+            <div class="d-flex flex-wrap align-items-center gap-1 justify-content-center justify-content-xl-end mt-1 mt-xl-0">
                 $additionalProfile
             </div>
         HTML;

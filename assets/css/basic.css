@@ -621,9 +621,15 @@ button.doc-info-icon {
 /* Placement is done in assets/js/doc-help.js (positioned beside the icon). With
    JavaScript off, the platform's default centres the preview — still usable. */
 
+/* Person profile popover (includes/person_profile_service.php).
+   A floor and a ceiling, not a fixed width: 250px so the name, title and action
+   links never wrap to one word per line, capped so a long title grows the panel
+   instead of running off a narrow viewport. Titles wrap inside that range rather
+   than truncating — the card truncates, and the popover is where you go to read
+   the full value. */
 .person-profile-pop {
     min-width: 250px;
-    text-wrap-mode: nowrap;
+    max-width: min(22rem, 90vw);
 }
 
 /* ============================================================================
