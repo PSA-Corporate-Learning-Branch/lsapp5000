@@ -13,6 +13,28 @@ history and closed PRs.
 
 ## [Unreleased]
 
+### Added
+- **The course filter sidebar explains its own terms.** (#450) Every filter term
+  now carries a small icon that reveals what it means. Topics, delivery methods,
+  completion models and audiences show the description already held against them
+  in the taxonomy, so the words are maintained in one place rather than written
+  twice. Statuses and the publishing flags have descriptions written for them.
+  The four publishing flags additionally link through to the relevant guide,
+  since they describe how the app behaves rather than what a term means.
+- **Courses now default to showing Active courses.** (#450) Untick every status
+  to see all of them, as before. **Draft** is also filterable now — it is a real
+  course status that previously had no checkbox, so those courses could not be
+  found from this page.
+
+### Changed
+- **The publishing filters are no longer labelled as statuses.** (#450)
+  LearningHUB, Open Access, Persistent and GitHub sat under the Status heading
+  but do not behave like statuses: ticking one narrows the results, where
+  ticking a status widens them. They now have their own **Publishing** group.
+  Existing bookmarked filter links are unaffected.
+- The filter sidebar is tidier — groups are separated by rules rather than wide
+  margins, and a collapsed group shows how many of its options are selected.
+
 ### Fixed
 - **Change request attachments can be removed, and more file types can be
   attached.** (#439, #440, #446) Three separate faults in the same feature.
