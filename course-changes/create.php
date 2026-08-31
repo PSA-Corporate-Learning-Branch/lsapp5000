@@ -20,6 +20,7 @@
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
+require_once __DIR__ . '/../includes/course_change_file_service.php';
 
 requireAuth();
 
@@ -232,31 +233,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $draft['hyperlinks'] = $_POST['hyperlinks'] ?? [];
             $draft['descriptions'] = $_POST['descriptions'] ?? [];
 
-            // File uploads — store in temp dir
+            // File uploads — validate NOW, then store in temp dir.
+            //
+            // This used to accept anything and list it as attached, leaving the
+            // real check to the final submit at step 8 — which threw inside the
+            // open transaction and discarded the whole draft. Rejecting here
+            // costs the user one file, not seven steps of work (#440).
             if (!empty($_FILES['uploaded_files']['name'][0])) {
                 $tempDir = sys_get_temp_dir() . '/lsapp_change_uploads_' . session_id();
                 if (!is_dir($tempDir)) {
                     mkdir($tempDir, 0700, true);
                 }
                 $existingFiles = $draft['temp_files'] ?? [];
+                $rejected = [];
                 foreach ($_FILES['uploaded_files']['name'] as $i => $name) {
-                    if ($_FILES['uploaded_files']['error'][$i] === UPLOAD_ERR_OK) {
-                        $tempPath = $tempDir . '/' . basename($name);
-                        move_uploaded_file($_FILES['uploaded_files']['tmp_name'][$i], $tempPath);
-                        $existingFiles[] = [
-                            'name' => $name,
-                            'tmp_name' => $tempPath,
-                            'size' => $_FILES['uploaded_files']['size'][$i],
-                            'type' => $_FILES['uploaded_files']['type'][$i],
-                        ];
+                    if ($_FILES['uploaded_files']['error'][$i] !== UPLOAD_ERR_OK) {
+                        continue;
                     }
+                    $uploadedTmp = $_FILES['uploaded_files']['tmp_name'][$i];
+                    $size = (int)($_FILES['uploaded_files']['size'][$i] ?? 0);
+
+                    try {
+                        $extension = assertChangeFileAcceptable($name, $uploadedTmp, $size);
+                    } catch (InvalidArgumentException $e) {
+                        $rejected[] = $e->getMessage();
+                        continue;
+                    }
+
+                    // Never build the temp path from the client's filename —
+                    // two uploads called "image.png" would clobber each other,
+                    // and the name is attacker-controlled.
+                    $tempPath = $tempDir . '/' . bin2hex(random_bytes(8)) . '.' . $extension;
+                    if (!move_uploaded_file($uploadedTmp, $tempPath)) {
+                        $rejected[] = '"' . changeFileSafeName($name) . '" could not be saved.';
+                        continue;
+                    }
+
+                    $existingFiles[] = [
+                        'name' => changeFileSafeName($name),
+                        'tmp_name' => $tempPath,
+                        'size' => $size,
+                        'type' => $_FILES['uploaded_files']['type'][$i],
+                    ];
                 }
                 $draft['temp_files'] = $existingFiles;
+
+                if ($rejected) {
+                    $_SESSION['error'] = implode(' ', $rejected);
+                    $_SESSION['change_request_draft'] = $draft;
+                    header('Location: create.php?courseid=' . urlencode($courseid) . '&step=6'); // nosemgrep: php.lang.security.injection.tainted-sql-string.tainted-sql-string
+                    exit;
+                }
             }
 
-            // Handle file removals
-            if (!empty($_POST['remove_file'])) {
-                $removeIndex = (int)$_POST['remove_file'];
+            // Handle file removals. changeWizardRemovalIndex() exists because
+            // this is where #446 lived: the button posts the file's array
+            // index, so the first file posts "0", and the old !empty() test
+            // read that as "no removal" and fell through to the advance-a-step
+            // redirect at the bottom.
+            $removeIndex = changeWizardRemovalIndex($_POST);
+            if ($removeIndex !== null) {
                 $tempFiles = $draft['temp_files'] ?? [];
                 if (isset($tempFiles[$removeIndex])) {
                     $tmpName = (string)($tempFiles[$removeIndex]['tmp_name'] ?? '');
@@ -962,7 +998,7 @@ include __DIR__ . '/../includes/header.php';
                             <div class="mb-4">
                                 <label for="uploaded_files" class="form-label fw-semibold">Upload files</label>
                                 <input type="file" class="form-control" id="uploaded_files" name="uploaded_files[]" multiple>
-                                <div class="form-text">Screenshots, documents, spreadsheets, etc. Max 10 MB per file. Allowed: PDF, Word, Excel, CSV, TXT, PNG, JPG, GIF.</div>
+                                <div class="form-text">Screenshots, documents, spreadsheets, saved emails, etc. <?= htmlspecialchars(changeFileTypeHint()) ?></div>
                             </div>
 
                             <div class="d-flex gap-2">
