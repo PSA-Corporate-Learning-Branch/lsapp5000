@@ -142,18 +142,18 @@ function createPersonProfile(
 
 
     $html = <<<HTML
-        <div class="list-group-item list-group-item-action d-block d-xl-inline-flex rounded border shadow-sm px-2 py-2 my-1">
+        <div class="list-group-item list-group-item-action d-block d-xl-inline-flex text-truncate rounded border shadow-sm px-2 py-2 my-1">
     HTML;
 
     // Opening tag
     if ($email || $idir) {
         $html .= <<<HTML
-            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0"
+            <button class="btn d-flex flex-grow-1 align-items-center gap-2 m-0 p-0 border-0 w-100"
             type="button" interestfor="pop-$id" popovertarget="pop-$id" style="min-width: 0;">
         HTML;
     } else {
         $html .= <<<HTML
-            <span class="d-flex align-items-center gap-2">
+            <span class="d-flex align-items-center gap-2 w-100">
         HTML;
     }
 
