@@ -37,9 +37,27 @@ function getFlash(): ?array
 }
 
 /**
+ * Send a redirect and exit.
+ *
+ * Prefer this over a bare header('Location: ...') so the target is observable in
+ * tests: the page harness renders under the CLI SAPI, where header() discards the
+ * header string and headers_list() is always empty, so a redirect target is
+ * otherwise unrecoverable (#489). Recording it costs one global assignment on a
+ * request that ends on the very next line.
+ *
+ * @return never
+ */
+function redirectTo(string $url, int $status = 302): never
+{
+    $GLOBALS['__lsapp_redirect'] = $url;
+    header('Location: ' . $url, true, $status);
+    exit;
+}
+
+/**
  * Set a flash message, send a redirect, and exit.
  *
- * Combines setFlash() + header(Location) + exit into one call.
+ * Combines setFlash() + redirectTo() into one call.
  * Use this in POST handlers that follow the PRG pattern.
  *
  * @return never
@@ -47,6 +65,5 @@ function getFlash(): ?array
 function redirectWithFlash(string $url, string $message, string $type = 'info'): never
 {
     setFlash($message, $type);
-    header('Location: ' . $url);
-    exit;
+    redirectTo($url);
 }

@@ -82,11 +82,38 @@ class SurveySyncAccessTest extends TestCase
         );
 
         // A non-admin reaches the rate limit and is told so, rather than being
-        // bounced into surveys/edit.php for a 403. Which page they land on is
-        // pinned by SurveySyncTest: this harness runs under the CLI SAPI, where
-        // header() is a no-op and headers_list() is always empty.
+        // bounced into surveys/edit.php for a 403.
         $this->assertPageRenders($response, 302);
         $this->assertFlashMessage($response, 'at least 60 seconds', 'warning');
+        $this->assertRedirectsTo($response, '/surveys/');
+        $this->assertStringNotContainsString(
+            'edit.php',
+            $response['redirect'] ?? '',
+            'edit.php is admin-only, so a non-admin lands on a 403 instead of the message'
+        );
+    }
+
+    /**
+     * A caller that says where it came from goes back there. course.php posts a
+     * return_url so a facilitator lands on the course they were looking at.
+     */
+    public function testRateLimitedUserIsReturnedToTheCallingPage(): void
+    {
+        $response = $this->requestPage(
+            'surveys/sync.php',
+            [],
+            [
+                'id' => '2',
+                'csrf_token' => 'valid-csrf',
+                'return_url' => '/lsapp/course.php?id=COURSE001&tab=survey',
+            ],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            ['csrf_token' => 'valid-csrf'],
+            ['LSAPP_TEST_SURVEYS_DB_PATH' => $this->surveyDatabaseFile]
+        );
+
+        $this->assertPageRenders($response, 302);
+        $this->assertRedirectsTo($response, '/course.php?id=COURSE001&tab=survey');
     }
 
     public function testAdminCannotForgeFullSyncRequest(): void
