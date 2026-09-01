@@ -48,35 +48,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $result = completeServiceRequest($db, $classId, $_POST['reqID'] ?? '', $_POST['Response'] ?? '', $userIdir);
             }
             break;
+        // Facilitator add AND remove are open to any authenticated user by design
+        // (#486). Assigning who teaches a class is scheduling work, not
+        // administration, and gating it meant the people doing it had to find an
+        // admin first. Removal is open for the same reason — an assignment you
+        // can add but not take back is half a tool. Every write here is caught by
+        // the classes_people audit triggers, so it is attributable. Assigned Admin
+        // below is deliberately NOT open: that column is who owns the class
+        // record. Please don't re-gate these without asking.
         case 'add_facilitator':
-            if (isAdmin()) {
-                // The people picker submits facilitator_person = a people.id (or a
-                // legacy idir). Facilitators may be external — create a shell person
-                // from the disclosure fields when nothing existing was picked. (#108)
-                $token = (string)($_POST['facilitator_person'] ?? '');
-                if (resolvePersonId($db, $token) === null
-                    && trim($_POST['facilitator_person_ext_email'] ?? '') !== '') {
-                    try {
-                        $token = (string)findOrCreateExternalPerson(
-                            $db,
-                            $_POST['facilitator_person_ext_name'] ?? '',
-                            $_POST['facilitator_person_ext_email'] ?? '',
-                            $userIdir
-                        );
-                    } catch (InvalidArgumentException $e) {
-                        $token = '';
-                        $result = ['message' => $e->getMessage(), 'type' => 'danger'];
-                    }
+            // The people picker submits facilitator_person = a people.id (or a
+            // legacy idir). Facilitators may be external — create a shell person
+            // from the disclosure fields when nothing existing was picked. (#108)
+            $token = (string)($_POST['facilitator_person'] ?? '');
+            if (resolvePersonId($db, $token) === null
+                && trim($_POST['facilitator_person_ext_email'] ?? '') !== '') {
+                try {
+                    $token = (string)findOrCreateExternalPerson(
+                        $db,
+                        $_POST['facilitator_person_ext_name'] ?? '',
+                        $_POST['facilitator_person_ext_email'] ?? '',
+                        $userIdir
+                    );
+                } catch (InvalidArgumentException $e) {
+                    $token = '';
+                    $result = ['message' => $e->getMessage(), 'type' => 'danger'];
                 }
-                if (($result['type'] ?? '') !== 'danger') {
-                    $result = updateClassIdirList($db, $classId, 'Facilitating', $token, 'add');
-                }
+            }
+            if (($result['type'] ?? '') !== 'danger') {
+                $result = updateClassIdirList($db, $classId, 'Facilitating', $token, 'add');
             }
             break;
         case 'remove_facilitator':
-            if (isAdmin()) {
-                $result = updateClassIdirList($db, $classId, 'Facilitating', $_POST['facilitator_idir'] ?? '', 'remove');
-            }
+            $result = updateClassIdirList($db, $classId, 'Facilitating', $_POST['facilitator_idir'] ?? '', 'remove');
             break;
         case 'add_assigned':
             if (isAdmin()) {
@@ -673,6 +677,11 @@ include 'includes/header.php';
             <div class="col p-4">
                 <div class="row">
                 <div class="col-md-8">
+                <?php if ($flashMessage) : ?>
+                    <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
+                        <?= htmlspecialchars($flashMessage) ?>
+                    </div>
+                <?php endif; ?>
                 <nav aria-label="breadcrumb" class="mb-3">
                     <ol class="breadcrumb mb-0 small">
                         <li class="breadcrumb-item"><a href="classes.php" class="text-decoration-none">Classes</a></li>
@@ -795,6 +804,7 @@ include 'includes/header.php';
                 <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
                 <?php endif; ?>
                 <div class="row g-3 mb-4">
+                    <!-- Facilitators -->
                     <div class="col-md-6">
                         <div class="p-3 bg-body-tertiary rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
@@ -811,7 +821,6 @@ include 'includes/header.php';
                                         <div class="text-body-secondary small"><?= htmlspecialchars($fp['title']) ?></div>
                                     <?php endif; ?>
                                 </div>
-                                <?php if (isAdmin()) : ?>
                                 <form method="post" class="d-inline"
                                       hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
@@ -819,13 +828,11 @@ include 'includes/header.php';
                                     <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($fp['idir']) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </form>
-                                <?php endif; ?>
                             </div>
                             <?php endforeach; ?>
                             <?php if (empty($facilitatorPeople)) : ?>
                                 <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
                             <?php endif; ?>
-                            <?php if (isAdmin()) : ?>
                             <form method="post" class="mt-2"
                                   hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
@@ -838,9 +845,9 @@ include 'includes/header.php';
                                     'placeholder' => 'Type a name or IDIR…',
                                 ]) ?>
                             </form>
-                            <?php endif; ?>
                         </div>
                     </div>
+                    <!-- Assigned Admin --> 
                     <div class="col-md-6">
                         <div class="p-3 bg-body-tertiary rounded h-100">
                             <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin<?= count($assignedPeople) > 1 ? 's' : '' ?></div>
@@ -868,7 +875,9 @@ include 'includes/header.php';
                                 <?php endif; ?>
                             </div>
                             <?php endforeach; ?>
+                            <?php $addChange = 'Change'; ?>
                             <?php if (empty($assignedPeople)) : ?>
+                                <?php $addChange = 'Add'; ?>
                                 <p class="text-body-secondary small mb-2">No admin assigned.</p>
                             <?php endif; ?>
                             <?php if (isAdmin()) : ?>
@@ -879,7 +888,7 @@ include 'includes/header.php';
                                 <?= peoplePickerField($db, [
                                     'name' => 'assigned_person',
                                     'scope' => 'active',
-                                    'label' => 'Add admin',
+                                    'label' => "$addChange admin",
                                     'placeholder' => 'Type a name or IDIR…',
                                 ]) ?>
                             </form>
@@ -960,12 +969,6 @@ include 'includes/header.php';
                         </a>
                         <?php endforeach; ?>
                     </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if ($flashMessage) : ?>
-                <div class="alert alert-<?= htmlspecialchars($flashType) ?> mb-3" role="alert">
-                    <?= htmlspecialchars($flashMessage) ?>
                 </div>
                 <?php endif; ?>
 
