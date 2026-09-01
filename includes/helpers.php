@@ -114,6 +114,99 @@ function csvSafeRow(array $row): array
  * documentation page using data-doc-help-url. If no blurb is registered for
  * $docPath, the icon renders as a plain link to the docs.
  */
+/**
+ * Render a small info icon next to a single filter term (a topic, a status, a
+ * delivery method) that reveals a one-line description of what that term means
+ * (#450).
+ *
+ * The sibling of docInfoIcon(): same native Popover API, same styling. The
+ * difference is where the words come from — the description is passed in (from
+ * a taxonomy row, or the hard-coded registry in course_filter_help.php) rather
+ * than looked up by docs path. $docPath is optional and only adds the "read the
+ * full guide" link beneath it.
+ *
+ * Progressive enhancement, in three tiers:
+ *   1. Popover API (all current browsers) — click opens the description.
+ *   2. No Popover API — the description is also in the title attribute, so it
+ *      still appears on hover. With $docPath set the icon carries
+ *      data-doc-help-url, so doc-help.js rewrites it into a plain link to that
+ *      page; without one there is nothing to link to, so the attribute is
+ *      omitted and doc-help.js leaves the button alone.
+ *   3. No CSS at all — the description is plain text in the document.
+ *
+ * PLACEMENT: render this as a SIBLING of the term's <label>, never inside it.
+ * A <button> inside <label for="..."> toggles the associated checkbox on every
+ * click, so putting the icon in the label would make reading the description
+ * silently change the filter. (Same family of mistake as #389, where a button
+ * inside <summary> tripped axe's nested-interactive rule.)
+ *
+ * Returns an empty string when there is no description, so callers can render
+ * unconditionally over a mixed set of terms.
+ */
+function termInfoIcon(string $term, string $text, string $docPath = ''): string
+{
+    $text = trim($text);
+    if ($text === '') {
+        return '';
+    }
+
+    static $seq = 0;
+    // Per-request token, for the same reason docInfoIcon() has one: an htmx
+    // partial is a separate request with its own counter, so without this its
+    // ids would collide with the page it is swapped into.
+    static $token = null;
+    if ($token === null) {
+        $token = bin2hex(random_bytes(3));
+    }
+
+    $seq++;
+    $id = 'term-help-' . $token . '-' . $seq;
+
+    // A distinct accessible name per icon. Thirty-seven buttons all called
+    // "Get help" is a screen-reader list of identical rows; "About Leadership"
+    // is navigable.
+    $label = 'About ' . $term;
+    $labelEsc = htmlspecialchars($label, ENT_QUOTES);
+    $termEsc = htmlspecialchars($term, ENT_QUOTES);
+    $textEsc = htmlspecialchars($text, ENT_QUOTES);
+
+    // When a docs page is supplied the icon carries data-doc-help-url, exactly
+    // like docInfoIcon(): on a browser with no Popover API, doc-help.js then
+    // rewrites the button into a plain link to that page instead of leaving an
+    // inert control. Without a docs page there is nothing to link to, so the
+    // attribute is omitted and doc-help.js leaves the button alone — the title
+    // attribute carries the description in that case.
+    $docAttr = '';
+    $moreLink = '';
+    // A "?" promises somewhere to go; an "i" just labels a description. Pick the
+    // glyph from whether there is actually a guide behind it.
+    $glyph = $docPath !== '' ? 'bi-question-circle' : 'bi-info-circle';
+    if ($docPath !== '') {
+        $base = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+        $url = $base . '/documentation/github-doc.php?path=' . urlencode($docPath);
+        $urlEsc = htmlspecialchars($url, ENT_QUOTES);
+        $docAttr = ' data-doc-help-url="' . $urlEsc . '"';
+        $moreLink = '<a class="doc-help-pop__more" href="' . $urlEsc . '" target="_blank" rel="noopener">'
+            . '<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Read the full guide'
+            . '<span class="doc-help-pop__newtab">Opens in a new tab</span></a>';
+    }
+
+    $button = '<button type="button" popovertarget="' . $id . '"'
+        . ' class="doc-info-icon term-info-icon text-body-secondary align-middle"'
+        . $docAttr
+        . ' title="' . $textEsc . '" aria-label="' . $labelEsc . '">'
+        . '<i class="bi ' . $glyph . '" aria-hidden="true"></i>'
+        . '</button>';
+
+    $popover = '<span popover id="' . $id . '" class="doc-help-pop">'
+        . '<span class="doc-help-pop__title">' . $termEsc . '</span>'
+        . '<span class="doc-help-pop__text">' . $textEsc . '</span>'
+        . $moreLink
+        . '</span>';
+
+    return $button . $popover;
+}
+
 function docInfoIcon(string $docPath, string $label = 'Get help'): string
 {
     static $seq = 0;

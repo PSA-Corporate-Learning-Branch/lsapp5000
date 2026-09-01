@@ -98,6 +98,37 @@ class PersonProfileServiceTest extends TestCase
         $this->assertStringNotContainsString('mailto:', $html);
     }
 
+    /**
+     * #456: the card's action slot carried `d-none d-xl-inline`, so the Claim
+     * button on an assigned change request was unreachable below 1200px. The
+     * slot holds actions as well as decorative badges, so nothing in this
+     * component may be hidden by viewport width.
+     */
+    public function testActionSlotIsNeverHiddenByViewportWidth(): void
+    {
+        $html = createPersonProfile(
+            'Jane Doe',
+            'Advisor',
+            'jd@gov.bc.ca',
+            'jdoe',
+            '',
+            '<button type="submit">Claim</button>',
+            '<span class="badge">Developer</span>'
+        );
+
+        $this->assertStringContainsString('<button type="submit">Claim</button>', $html);
+        $this->assertStringNotContainsString(
+            'd-none',
+            $html,
+            'A responsive-hide class here makes the action slot unreachable on narrow viewports (#456)'
+        );
+        $this->assertStringNotContainsString(
+            'visually-hidden',
+            $html,
+            'The action slot must stay reachable, not just present in the DOM (#456)'
+        );
+    }
+
     public function testAdditionalMarkupIsPlacedInCardAndPopover(): void
     {
         $html = createPersonProfile(

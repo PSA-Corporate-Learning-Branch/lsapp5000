@@ -75,6 +75,18 @@ The detail page shows the header (course, category, scope, urgent flag, progress
 - **Comments** — Markdown (EasyMDE editor, rendered with Parsedown), timestamped by author.
 - **Files and links** — attach supporting documents and reference URLs; files can be downloaded by anyone viewing the request.
 
+### Attachments
+
+Accepted formats: PDF, Word, Excel, PowerPoint, HTML, saved Outlook messages (`.msg`/`.eml`), CSV, TXT, PNG, JPG, GIF — 10 MB per file. Both the extension and the file's actual contents are checked, so a file renamed to get past the list is still refused.
+
+Attachments always download rather than opening in the browser. This is deliberate: an uploaded HTML page rendered in place would run in the app's own origin, with the viewer's session.
+
+To remove an attachment, edit the request, tick **Remove** beside the file, and save. Removal is recorded on the timeline and in the audit log, and cannot be undone.
+
+If an attachment can't be accepted, the rest of the request is still saved and the skipped file is named — you never lose a description or a draft to a rejected upload.
+
+Some requests created before the move to this system show attachments marked **File missing**. Those records list a file that was never copied across from the previous system; the reference is kept so the history stays accurate, but there is nothing to download. See `tools/migrate_legacy_change_files.php`.
+
 ## Cross-references
 
 - Change requests link to courses in the [Course Catalog](courses.md)

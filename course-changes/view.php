@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/Parsedown.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
 require_once __DIR__ . '/../includes/person_profile_service.php';
+require_once __DIR__ . '/../includes/course_change_file_service.php';
 
 requireAuth();
 
@@ -161,6 +162,26 @@ if ($currentProgressIndex === false) {
     $currentProgressIndex = 0;
 }
 
+// One definition of the claim action for both the assigned and the unassigned
+// branch below. They used to carry a button each and drifted apart, which is how
+// the assigned branch ended up hidden under 1200px (#456). A plain POST form
+// means claiming also works with JavaScript off.
+$claimForm = '';
+if (strtolower((string)($request['assigned_to_idir'] ?? '')) !== strtolower((string)getAuthenticatedUser())) {
+    $claimId = htmlspecialchars($request['changeid']);
+    $claimCsrf = htmlspecialchars(generateCSRFToken());
+    $claimForm = <<<HTML
+        <form method="post" action="update-claim.php">
+            <input type="hidden" name="csrf_token" value="$claimCsrf">
+            <input type="hidden" name="changeid" value="$claimId">
+            <button type="submit" class="btn btn-success btn-sm">Claim</button>
+        </form>
+    HTML;
+}
+
+// Flash from update-claim.php and friends, which redirect back here (PRG).
+$flash = getFlash();
+
 $page_title = 'Change Request: ' . htmlspecialchars($request['changeid']);
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -199,13 +220,14 @@ include __DIR__ . '/../includes/header.php';
                         $contactRoles = $person['role'];
                         $additionalProfile = '';
                         $additionalPopover = '';
+                        // Spacing and wrapping are the card's action slot's job — badges
+                        // sit side by side when they fit and stack when they do not, so
+                        // they need no margin utilities of their own.
                         if (count($contactRoles) <= 2) {
-                            foreach ($contactRoles as $i => $role) {
+                            foreach ($contactRoles as $role) {
                                 $roleLabel = htmlspecialchars($role);
                                 $additionalProfile .= <<<HTML
-                                    <div class="d-flex flex-wrap gap-1">
-                                        <span class="d-block badge bg-secondary-subtle text-secondary-emphasis ms-auto mt-$i">$roleLabel</span>
-                                    </div>
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">$roleLabel</span>
                                 HTML;
                             }
                         } else {
@@ -256,12 +278,35 @@ include __DIR__ . '/../includes/header.php';
 
         <!-- Main Content -->
         <div class="col-md-6 p-4">
+            <?php if ($flash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['type']) ?> alert-dismissible" role="alert">
+                    <?= htmlspecialchars($flash['message']) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
+
             <nav aria-label="breadcrumb" class="mb-3">
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="index.php" class="text-decoration-none">Change Requests</a></li>
                     <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($request['changeid']) ?></li>
                 </ol>
             </nav>
+
+            <?php /* The sub-app signals results through $_SESSION['error'] /
+                     ['success'], and every controller redirect lands here — but
+                     nothing on this page rendered them, so "Change request
+                     updated" and the notice naming an attachment that could not
+                     be accepted were both set and then silently dropped, to
+                     resurface later on an unrelated visit to the wizard. */ ?>
+            <?php if (!empty($_SESSION['success'])) : ?>
+                <div class="alert alert-success"><?= htmlspecialchars($_SESSION['success']) ?></div>
+                <?php unset($_SESSION['success']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error'])) : ?>
+                <div class="alert alert-warning"><?= htmlspecialchars($_SESSION['error']) ?></div>
+                <?php unset($_SESSION['error']); ?>
+            <?php endif; ?>
 
             <!-- Progress Timeline -->
             <div class="card mb-4">
@@ -366,17 +411,6 @@ include __DIR__ . '/../includes/header.php';
                                 $assignedEmail = $request['assigned_to_email'] ?? '';
                                 $assignedIdir = $request['assigned_to_idir'] ?? '';
                                 $assignedProfileImage = $request['assigned_to_profile_image'] ?? '';
-                                $currentUser = getAuthenticatedUser();
-                                if (strtolower($assignedIdir) == strtolower($currentUser)) {
-                                    $assignedAdditional = '';
-                                } else {
-                                    $claimId = htmlspecialchars($request['changeid']);
-                                    $assignedAdditional = <<<HTML
-                                        <button class="btn btn-success btn-sm ms-2" id="claim-button" data-changeid="$claimId">
-                                            Claim
-                                        </button>
-                                    HTML;
-                                }
                                 ?>
                                 <?php if ($assignedName) : ?>
                                     <?= createPersonProfile(
@@ -385,14 +419,12 @@ include __DIR__ . '/../includes/header.php';
                                         $assignedEmail,
                                         $assignedIdir,
                                         $assignedProfileImage,
-                                        $assignedAdditional
+                                        $claimForm
                                     ); ?>
                                 <?php else : ?>
-                                    <div class="d-flex px-2 py-2 my-2 align-items-center">
+                                    <div class="d-flex px-2 py-2 my-2 align-items-center gap-3">
                                         <span class="text-body-secondary">Unassigned</span>
-                                        <button class="btn btn-success btn-sm ms-5" id="claim-button" data-changeid="<?= htmlspecialchars($request['changeid']) ?>">
-                                            Claim
-                                        </button>
+                                        <?= $claimForm ?>
                                     </div>
                                 <?php endif; ?>
                             </div>
@@ -523,17 +555,32 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
                             <?php foreach ($files as $file) : ?>
+                                <?php $available = changeFileIsAvailable((string)$file['filename']); ?>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div>
-                                        <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
-                                            <?= htmlspecialchars($file['original_filename']) ?>
-                                        </a>
+                                        <?php if ($available) : ?>
+                                            <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
+                                                <?= htmlspecialchars($file['original_filename']) ?>
+                                            </a>
+                                        <?php else : ?>
+                                            <?php /* The legacy import recorded attachment references without
+                                                     copying the files, so these rows point at bytes that were
+                                                     never on this server. Showing a dead link and letting it
+                                                     404 is what generated #439. */ ?>
+                                            <span class="text-body-secondary text-decoration-line-through">
+                                                <?= htmlspecialchars($file['original_filename']) ?>
+                                            </span>
+                                            <span class="badge text-bg-warning-subtle text-warning-emphasis ms-1">File missing</span>
+                                        <?php endif; ?>
                                         <br>
                                         <small class="text-body-secondary">
                                             Uploaded <?= date('M j, Y g:i A', $file['uploaded_at']) ?>
                                             <?php $uploadedBy = displayName($file, 'short'); ?>
                                             <?php if ($uploadedBy) : ?>
                                                 by <?= htmlspecialchars($uploadedBy) ?>
+                                            <?php endif; ?>
+                                            <?php if (!$available) : ?>
+                                                — this attachment was not carried over from the previous system and cannot be downloaded.
                                             <?php endif; ?>
                                         </small>
                                     </div>
@@ -697,32 +744,6 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(function(error) {
                 console.error('Error:', error);
                 alert('Error updating progress. Please try again.');
-            });
-        });
-    }
-
-    // Claim button functionality
-    var claimButton = document.getElementById('claim-button');
-    if (claimButton) {
-        claimButton.addEventListener('click', function() {
-            var changeid = this.getAttribute('data-changeid');
-
-            fetchWithCSRF('update-claim.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'changeid=' + encodeURIComponent(changeid)
-            })
-            .then(function(response) { return response.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Error: ' + (data.message || 'Unknown error'));
-                }
-            })
-            .catch(function(error) {
-                console.error('Error:', error);
-                alert('Error claiming request. Please try again.');
             });
         });
     }

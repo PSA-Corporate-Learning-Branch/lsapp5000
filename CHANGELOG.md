@@ -14,6 +14,52 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **The course filter sidebar explains its own terms.** (#450) Every filter term
+  now carries a small icon that reveals what it means. Topics, delivery methods,
+  completion models and audiences show the description already held against them
+  in the taxonomy, so the words are maintained in one place rather than written
+  twice. Statuses and the publishing flags have descriptions written for them.
+  The four publishing flags additionally link through to the relevant guide,
+  since they describe how the app behaves rather than what a term means.
+- **Courses now default to showing Active courses.** (#450) Untick every status
+  to see all of them, as before. **Draft** is also filterable now — it is a real
+  course status that previously had no checkbox, so those courses could not be
+  found from this page.
+
+### Changed
+- **The publishing filters are no longer labelled as statuses.** (#450)
+  LearningHUB, Open Access, Persistent and GitHub sat under the Status heading
+  but do not behave like statuses: ticking one narrows the results, where
+  ticking a status widens them. They now have their own **Publishing** group.
+  Existing bookmarked filter links are unaffected.
+- The filter sidebar is tidier — groups are separated by rules rather than wide
+  margins, and a collapsed group shows how many of its options are selected.
+
+### Fixed
+- **Change request attachments can be removed, and more file types can be
+  attached.** (#439, #440, #446) Three separate faults in the same feature.
+  In the create wizard, **Remove** next to the first file did nothing and jumped
+  to the next step — the button posts the file's list position, and position `0`
+  read as "nothing to remove". On the edit page there was no way to remove an
+  attachment at all; each file now has a **Remove** tick box that applies when
+  you save. HTML, PowerPoint and saved Outlook messages (`.msg`/`.eml`) can now
+  be attached — previously an unsupported file did not merely fail to attach, it
+  discarded the description, links and comment you had just written, and on the
+  create wizard the entire eight-step draft. An attachment that cannot be
+  accepted is now skipped and named, and the rest of your work is saved.
+- **Attachments carried over from the previous system are labelled instead of
+  offering a broken link.** (#439) The migration recorded which files each
+  request had but never copied the files themselves, so every pre-cutover
+  attachment — 73 files across 63 requests — was a link that reported "file not
+  found" when clicked. Those are now shown as **File missing** with an
+  explanation. Run `tools/migrate_legacy_change_files.php --source=<legacy
+  files dir> --apply` on the server to copy the files across; the labels
+  disappear as the files arrive.
+- Downloaded attachments keep their original name. Spaces and other characters
+  were percent-encoded into the saved filename, so `My Report.pdf` arrived as
+  `My%20Report.pdf`.
+
+### Added
 - **Partner administrators are identified as such in the people directory and on
   their profiles.** (#458) Since #453 moved them into the `people` table they
   have been indistinguishable from Corporate Learning Branch staff. A profile
@@ -39,6 +85,32 @@ history and closed PRs.
   safe to create one. Run `tools/migrate_people_account_type.php`.
 
 ### Fixed
+- **The Claim button on an already-assigned change request works again below
+  1200px, and now works with JavaScript off.** (#477, closes #456) The shared
+  person card wrapped its extra-content slot in `d-none d-xl-inline`, which is
+  right for the decorative role badges the slot was built for and wrong for an
+  action — so a change request assigned to someone else could not be claimed on
+  a laptop or a tablet, with no visible reason why. The slot is now always
+  visible and owns its own spacing, and both the assigned and the unassigned
+  branch render one shared Claim control instead of a button each, which is how
+  they drifted apart in the first place. Claiming is a plain form submission
+  rather than a `fetch()` that reloaded the page anyway, so it no longer depends
+  on JavaScript, and `update-claim.php` redirects back to the request with a
+  flash message instead of answering with JSON. Change request pages now display
+  flash messages at all, which they never did.
+- **Facilitators can sync survey responses and export them.** (#478, closes #476)
+  Evaluation results were behind an admin-only Sync Responses button, so a
+  facilitator wanting to review feedback with the room right after a session had
+  to find an admin or wait for the nightly sync — by which point nobody goes
+  back to it. Sync and CSV export are now open to any authenticated user, which
+  matches what the surveys area already allowed: its report view has always been
+  readable by everyone, so this is the same data with a working button in front
+  of it. Editing a survey's configuration stays admin-only and a full re-sync,
+  which can rewrite the stored question set, stays super-only. Messages from a
+  sync — the 60-second rate limit especially, which is what a room full of
+  facilitators will hit — now come back to the page you started from instead of
+  redirecting into an admin-only page nobody else can open, and the surveys list
+  displays them at all, which it never did.
 - **Anyone can add and remove a class facilitator.** (#486) Assigning who teaches
   a class is scheduling work rather than administration, but it was admin-gated,
   so the people actually doing the scheduling had to find an admin first.

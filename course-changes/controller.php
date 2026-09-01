@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/email_service.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
 require_once __DIR__ . '/../includes/course_change_link_service.php';
+require_once __DIR__ . '/../includes/course_change_file_service.php';
 
 requireAuth();
 
@@ -159,75 +160,88 @@ function processLinks($changeid, $postData, $existingLinks, $actorId)
     }
 }
 
-function processFiles($changeid, $files, $actorId, $fromTempDir = false)
+/**
+ * Move already-validated uploads into place and record them.
+ *
+ * Validation is deliberately NOT done here — callers run
+ * partitionChangeFileCandidates() before opening their transaction, so a
+ * rejected file is skipped and reported rather than rolling back the user's
+ * unrelated edits (#440).
+ *
+ * @param list<array{name: string, tmp_name: string, size: int, extension: string}> $validated
+ * @return list<string> stored filenames
+ */
+function storeChangeFiles($changeid, array $validated, $actorId, $fromTempDir = false)
 {
     global $db;
-    $uploadedFiles = [];
-    $maxSizeBytes = 10 * 1024 * 1024; // 10MB per file
-    $allowedExtensions = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'gif'];
-    $allowedMimeTypes = [
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'text/csv',
-        'text/plain',
-        'image/png',
-        'image/jpeg',
-        'image/gif',
-    ];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
 
-    if (!empty($files['uploaded_files']['name'][0])) {
-        $uploadDir = UPLOADS_DIR . 'course-changes' . DIRECTORY_SEPARATOR;
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+    if (!$validated) {
+        return [];
+    }
+
+    $uploadDir = changeFileUploadsDir();
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+
+    $stmt = $db->prepare("
+        INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_at, uploaded_by_id)
+        VALUES (?, ?, ?, ?, ?)
+    ");
+
+    $stored = [];
+    foreach ($validated as $file) {
+        $safeOriginalName = changeFileSafeName($file['name']);
+        $safeFilename = changeFileStorageName($changeid, $file['extension']);
+        $targetPath = $uploadDir . $safeFilename;
+
+        $moved = $fromTempDir
+            ? rename($file['tmp_name'], $targetPath)
+            : move_uploaded_file($file['tmp_name'], $targetPath);
+
+        if (!$moved) {
+            throw new RuntimeException('Could not save the attachment "' . $safeOriginalName . '".');
         }
 
-        foreach ($files['uploaded_files']['name'] as $index => $originalName) {
-            if ($files['uploaded_files']['error'][$index] === UPLOAD_ERR_OK) {
-                $tempFile = $files['uploaded_files']['tmp_name'][$index];
-                $fileSize = (int)($files['uploaded_files']['size'][$index] ?? 0);
-                if ($fileSize <= 0 || $fileSize > $maxSizeBytes) {
-                    throw new Exception("Invalid file size for upload: $originalName");
-                }
+        $stmt->execute([$changeid, $safeFilename, $safeOriginalName, time(), $actorId]);
+        addTimelineEntry($changeid, 'file_uploaded', null, $safeOriginalName, $actorId);
+        $stored[] = $safeFilename;
+    }
 
-                $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-                if (!in_array($extension, $allowedExtensions, true)) {
-                    throw new Exception("File type not allowed: $originalName");
-                }
+    return $stored;
+}
 
-                $mimeType = finfo_file($finfo, $tempFile) ?: '';
-                if (!in_array($mimeType, $allowedMimeTypes, true)) {
-                    throw new Exception("File content type not allowed: $originalName");
-                }
+/**
+ * Remove the attachments the edit form ticked for removal.
+ *
+ * The remove controls are checkboxes inside the main edit form, not a nested
+ * <form> — HTML forbids nesting and the browser silently adopts the inner
+ * inputs into the outer form, which is exactly how #271 turned "Save" into a
+ * delete. NestedFormTest pins that invariant.
+ *
+ * @param list<string|int> $fileIds
+ * @return list<string> display names of the files actually removed
+ */
+function removeChangeFiles($changeid, array $fileIds, $actorId)
+{
+    global $db;
 
-                $safeOriginalName = preg_replace('/[^a-zA-Z0-9._ -]/', '', $originalName);
-                $safeFilename = $changeid . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
-                $targetPath = $uploadDir . $safeFilename;
+    $removed = [];
+    foreach ($fileIds as $rawId) {
+        $fileId = (int) $rawId;
+        if ($fileId <= 0) {
+            continue;
+        }
 
-                $moved = $fromTempDir ? rename($tempFile, $targetPath) : move_uploaded_file($tempFile, $targetPath);
-                if ($moved) {
-                    $stmt = $db->prepare("
-                        INSERT INTO courses_changes_files (changeid, filename, original_filename, uploaded_at, uploaded_by_id)
-                        VALUES (?, ?, ?, ?, ?)
-                    ");
-                    $stmt->execute([$changeid, $safeFilename, $safeOriginalName, time(), $actorId]);
-
-                    // Log the file upload
-                    addTimelineEntry($changeid, 'file_uploaded', null, $safeOriginalName, $actorId);
-                    $uploadedFiles[] = $safeFilename;
-                }
-            }
+        $result = deleteChangeFile($db, $changeid, $fileId);
+        if ($result['removed']) {
+            $name = (string) $result['original_filename'];
+            addTimelineEntry($changeid, 'file_removed', $name, null, $actorId);
+            $removed[] = $name;
         }
     }
 
-    if ($finfo) {
-        finfo_close($finfo);
-    }
-
-    return $uploadedFiles;
+    return $removed;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -271,6 +285,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $changeId = generateChangeId();
             $currentTime = time();
 
+            // Validate attachments BEFORE the transaction. A rejected file must
+            // cost the user that file, not the entire request (#440).
+            $sessionFiles = [];
+            if (!empty($_POST['from_wizard']) && !empty($_SESSION['change_request_draft']['temp_files'])) {
+                $sessionFiles = $_SESSION['change_request_draft']['temp_files'];
+            }
+
+            $filesFromTempDir = !empty($sessionFiles);
+            if ($filesFromTempDir) {
+                $candidates = [];
+                foreach ($sessionFiles as $sf) {
+                    if (is_file($sf['tmp_name'])) {
+                        $candidates[] = [
+                            'name' => (string) $sf['name'],
+                            'tmp_name' => (string) $sf['tmp_name'],
+                            'size' => (int) $sf['size'],
+                        ];
+                    }
+                }
+            } else {
+                $candidates = changeFileCandidates($_FILES);
+            }
+
+            // Partition, don't throw. An unusable attachment must not cost the
+            // user an eight-step wizard — the request is created, and the
+            // skipped file is reported alongside the success message.
+            $filePartition = partitionChangeFileCandidates($candidates);
+            $validatedFiles = $filePartition['accepted'];
+            $rejectedFiles = $filePartition['rejected'];
+
             try {
                 $db->beginTransaction();
 
@@ -295,29 +339,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Process links
                 processLinks($changeId, $_POST, [], $actorId);
 
-                // Process file uploads (from wizard session, review page session, or direct)
-                $sessionFiles = [];
-                if (!empty($_POST['from_wizard']) && !empty($_SESSION['change_request_draft']['temp_files'])) {
-                    $sessionFiles = $_SESSION['change_request_draft']['temp_files'];
-                } elseif (!empty($_POST['from_review']) && !empty($_SESSION['pending_change_files'])) {
-                    $sessionFiles = $_SESSION['pending_change_files'];
-                }
-
-                if (!empty($sessionFiles)) {
-                    $reconstructed = ['uploaded_files' => ['name' => [], 'tmp_name' => [], 'size' => [], 'error' => [], 'type' => []]];
-                    foreach ($sessionFiles as $sf) {
-                        if (is_file($sf['tmp_name'])) {
-                            $reconstructed['uploaded_files']['name'][] = $sf['name'];
-                            $reconstructed['uploaded_files']['tmp_name'][] = $sf['tmp_name'];
-                            $reconstructed['uploaded_files']['size'][] = $sf['size'];
-                            $reconstructed['uploaded_files']['error'][] = UPLOAD_ERR_OK;
-                            $reconstructed['uploaded_files']['type'][] = $sf['type'];
-                        }
-                    }
-                    processFiles($changeId, $reconstructed, $actorId, true);
-                } else {
-                    processFiles($changeId, $_FILES, $actorId);
-                }
+                // Files were validated before the transaction opened; this only
+                // moves them into place and records them.
+                storeChangeFiles($changeId, $validatedFiles, $actorId, $filesFromTempDir);
 
                 // Add initial comment if provided — stored in its own table. (#106)
                 if (!empty($_POST['initial_comment'])) {
@@ -361,8 +385,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $teamEmails = getCourseTeamEmails($courseid);
                     $notificationRecipients = array_unique(array_merge($notificationRecipients, $teamEmails));
 
-                    // If coming from review page or wizard, filter to only checked recipients
-                    if ((!empty($_POST['from_review']) || !empty($_POST['from_wizard'])) && isset($_POST['notify_emails'])) {
+                    // The wizard's final step lets the submitter uncheck recipients.
+                    if (!empty($_POST['from_wizard']) && isset($_POST['notify_emails'])) {
                         $allowedEmails = $_POST['notify_emails'];
                         $notificationRecipients = array_intersect($notificationRecipients, $allowedEmails);
                     }
@@ -429,9 +453,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Clean up session data
-                unset($_SESSION['pending_change_request'], $_SESSION['pending_change_files'], $_SESSION['change_request_draft']);
+                unset($_SESSION['change_request_draft']);
 
                 $_SESSION['success'] = 'Change request created successfully!';
+                if ($rejectedFiles) {
+                    $_SESSION['error'] = 'The request was created, but some attachments were skipped: '
+                        . implode(' ', $rejectedFiles);
+                }
                 header('Location: view.php?id=' . urlencode($changeId) . '&new=1');
                 exit;
             } catch (InvalidArgumentException $e) {
@@ -482,6 +510,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'progress' => $_POST['progress'] ?? 'Not Started'
             ];
 
+            // Validate attachments BEFORE the transaction, and partition rather
+            // than throw: a rejected upload must not roll back the description,
+            // links and comment the user just wrote (#440).
+            $filePartition = partitionChangeFileCandidates(changeFileCandidates($_FILES));
+            $validatedFiles = $filePartition['accepted'];
+            $rejectedFiles = $filePartition['rejected'];
+
             try {
                 $db->beginTransaction();
 
@@ -510,8 +545,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 processLinks($changeId, $_POST, $existingLinks, $actorId);
 
-                // Process new file uploads
-                processFiles($changeId, $_FILES, $actorId);
+                // Remove the attachments ticked for removal, then add new ones.
+                // Both are part of the same transaction as the rest of the edit,
+                // so a failure anywhere leaves the request exactly as it was.
+                $removedFiles = removeChangeFiles($changeId, (array)($_POST['remove_files'] ?? []), $actorId);
+                storeChangeFiles($changeId, $validatedFiles, $actorId);
 
                 // Add comment if provided — stored in its own table. (#106)
                 if (!empty($_POST['new_comment'])) {
@@ -520,7 +558,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $db->commit();
 
-                $_SESSION['success'] = 'Change request updated successfully!';
+                $_SESSION['success'] = $removedFiles
+                    ? 'Change request updated. Removed: ' . implode(', ', $removedFiles) . '.'
+                    : 'Change request updated successfully!';
+                if ($rejectedFiles) {
+                    $_SESSION['error'] = 'Your changes were saved, but some attachments were skipped: '
+                        . implode(' ', $rejectedFiles);
+                }
                 header('Location: view.php?id=' . urlencode($changeId));
                 exit;
             } catch (InvalidArgumentException $e) {
