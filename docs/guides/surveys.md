@@ -16,8 +16,17 @@ Use it to:
 
 ## Access
 
-- survey list and reports: authenticated users
-- survey config, sync, and export operations: admin-level actions
+- survey list, reports, **syncing responses, and CSV export**: any authenticated user
+- survey configuration (the edit page, including the CHEFS form secret): admin
+- a full re-sync, which can rewrite the stored question set: super
+
+Sync and export are open to everyone **by design** (#476). Facilitators need
+evaluation results in the room, right after a session — waiting for an admin or
+for the automatic sync means the review never happens. There is no per-facilitator
+scoping: any authenticated user can sync and export any survey, including the
+free-text comments. That is a deliberate decision, not an oversight: the report
+page has always been readable by every authenticated user, so the export is the
+same data in a different container. Please don't narrow it without asking.
 
 ## Main Screens
 
@@ -36,7 +45,7 @@ Admins use the edit page to:
 
 - activate/deactivate a survey
 - store or update the CHEFS form secret
-- trigger sync
+- trigger sync (also available to anyone from the course page's Survey tab)
 - review imported question definitions
 
 ### Survey Report
@@ -50,7 +59,9 @@ The report page provides:
 
 ### CSV Export
 
-Admins can export response data for offline analysis.
+Any authenticated user can export response data for offline analysis, from the
+course page's Survey tab. Syncing first pulls anything submitted since the last
+sync; there is a 60-second rate limit per survey.
 
 ## Typical Workflow
 
