@@ -64,6 +64,10 @@ $activeSurveys = count(array_filter($surveys, fn($s) => $s['status'] === 'active
 $totalResponses = array_sum(array_column($surveys, 'response_count'));
 
 $page_title = 'Course Surveys';
+// sync.php sends non-admins back here (#476), and it has messages worth
+// reading — a rate limit, a missing form secret. Nothing rendered them before.
+$flash = getFlash();
+
 require_once __DIR__ . '/../includes/header.php';
 
 function surveysSortLink(string $col, string $label, string $currentSort, string $currentDir): string
@@ -113,6 +117,13 @@ function surveysSortLink(string $col, string $label, string $currentSort, string
 
         <!-- Main Content -->
         <div class="col p-4">
+            <?php if ($flash) : ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['type']) ?> alert-dismissible" role="alert">
+                    <?= htmlspecialchars($flash['message']) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
+
             <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
                 <h1 class="h3 mb-1">Course Surveys<?= docInfoIcon('docs/guides/surveys.md', 'About surveys') ?></h1>
                 <p class="text-body-secondary mb-0">CHEFS evaluation surveys linked to courses.</p>

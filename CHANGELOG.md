@@ -39,6 +39,19 @@ history and closed PRs.
   safe to create one. Run `tools/migrate_people_account_type.php`.
 
 ### Fixed
+- **Facilitators can sync survey responses and export them.** (#478, closes #476)
+  Evaluation results were behind an admin-only Sync Responses button, so a
+  facilitator wanting to review feedback with the room right after a session had
+  to find an admin or wait for the nightly sync — by which point nobody goes
+  back to it. Sync and CSV export are now open to any authenticated user, which
+  matches what the surveys area already allowed: its report view has always been
+  readable by everyone, so this is the same data with a working button in front
+  of it. Editing a survey's configuration stays admin-only and a full re-sync,
+  which can rewrite the stored question set, stays super-only. Messages from a
+  sync — the 60-second rate limit especially, which is what a room full of
+  facilitators will hit — now come back to the page you started from instead of
+  redirecting into an admin-only page nobody else can open, and the surveys list
+  displays them at all, which it never did.
 - **Legacy `partner_contacts` import artefacts cleaned up.** (#453, closes #69)
   14 placeholder contacts left by the legacy import (`unknown` /
   `unknown@gov.bc.ca`) are removed — a partner with no contact is more useful

@@ -3,7 +3,10 @@
 /**
  * Survey Sync — Fetches form metadata and responses from CHEFS API.
  *
- * POST only, admin only, CSRF protected.
+ * POST only, CSRF protected. Any authenticated user may sync a survey (#476) —
+ * facilitators need results in the room, right after a session, and the surveys
+ * they are reading are already open to every authenticated user via report.php.
+ * A full re-sync (which can rewrite the question set) stays super-only.
  * If the survey has a published version, syncs questions first.
  * Then fetches all responses and inserts new ones (dedup by submission_id).
  */
@@ -13,7 +16,7 @@ require_once __DIR__ . '/../includes/surveys_db.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/survey_sync.php';
 
-requireAuth(1);
+requireAuth(0);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . APP_BASE_PATH . '/surveys/');
@@ -34,6 +37,10 @@ if ($fullSync) {
     requireAuth(2);
 }
 
+// Every exit below lands here. See surveySyncReturnUrl() for why the fallback
+// depends on who is asking.
+$backTo = surveySyncReturnUrl($base, (string)($_POST['return_url'] ?? ''), isAdmin(), $id);
+
 $sDb = getSurveysDb();
 
 $survey = $sDb->prepare("SELECT * FROM surveys WHERE id = ?");
@@ -46,13 +53,13 @@ if (!$survey || !$survey['form_secret_encrypted']) {
 
 // Rate limit: 60 seconds between syncs
 if ($survey['last_responses_synced_at'] && strtotime($survey['last_responses_synced_at']) > time() - 60) {
-    redirectWithFlash("$base/surveys/edit.php?id=$id", 'Please wait at least 60 seconds between syncs.', 'warning');
+    redirectWithFlash($backTo, 'Please wait at least 60 seconds between syncs.', 'warning');
 }
 
 // Decrypt the CHEFS form secret
 $formSecret = decryptValue($survey['form_secret_encrypted']);
 if (!$formSecret) {
-    redirectWithFlash("$base/surveys/edit.php?id=$id", 'Could not decrypt form secret.', 'danger');
+    redirectWithFlash($backTo, 'Could not decrypt form secret.', 'danger');
 }
 
 $formId = $survey['form_id'];
@@ -166,12 +173,7 @@ if ($error) {
     setFlash("Synced. $added new responses ($total total from CHEFS).", 'success');
 }
 
-$returnUrl = trim($_POST['return_url'] ?? '');
-if ($returnUrl && str_starts_with($returnUrl, $base)) {
-    header("Location: $returnUrl");
-} else {
-    header("Location: $base/surveys/edit.php?id=$id");
-}
+header("Location: $backTo");
 exit;
 
 // --- Helper functions ---
