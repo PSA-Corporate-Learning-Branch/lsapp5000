@@ -209,9 +209,13 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $pe
                 return ['message' => 'Facilitator already added.', 'type' => 'warning'];
             }
         }
-        $db->prepare(
+        $removedStmt = $db->prepare(
             "DELETE FROM classes_people WHERE class_id = ? AND person_id = ? AND role = 'Facilitator'"
-        )->execute([$classId, $personId]);
+        );
+        $removedStmt->execute([$classId, $personId]);
+        if ($removedStmt->rowCount() === 0) {
+            return ['message' => 'That person was not a facilitator on this class.', 'type' => 'warning'];
+        }
         return ['message' => 'Facilitator removed.', 'type' => 'warning'];
     }
 
@@ -222,8 +226,13 @@ function updateClassIdirList(PDO $db, string $classId, string $field, string $pe
         return ['message' => 'Admin assigned.', 'type' => 'success'];
     }
 
-    $db->prepare("UPDATE classes SET assigned_person_id = NULL WHERE class_id = ? AND assigned_person_id = ?")
-       ->execute([$classId, $personId]);
+    $unassignedStmt = $db->prepare(
+        "UPDATE classes SET assigned_person_id = NULL WHERE class_id = ? AND assigned_person_id = ?"
+    );
+    $unassignedStmt->execute([$classId, $personId]);
+    if ($unassignedStmt->rowCount() === 0) {
+        return ['message' => 'That person was not the assigned admin for this class.', 'type' => 'warning'];
+    }
     return ['message' => 'Admin removed.', 'type' => 'warning'];
 }
 

@@ -48,6 +48,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $result = completeServiceRequest($db, $classId, $_POST['reqID'] ?? '', $_POST['Response'] ?? '', $userIdir);
             }
             break;
+        // Facilitator add AND remove are open to any authenticated user by design
+        // (#486). Assigning who teaches a class is scheduling work, not
+        // administration, and gating it meant the people doing it had to find an
+        // admin first. Removal is open for the same reason — an assignment you
+        // can add but not take back is half a tool. Every write here is caught by
+        // the classes_people audit triggers, so it is attributable. Assigned Admin
+        // below is deliberately NOT open: that column is who owns the class
+        // record. Please don't re-gate these without asking.
         case 'add_facilitator':
             // The people picker submits facilitator_person = a people.id (or a
             // legacy idir). Facilitators may be external — create a shell person

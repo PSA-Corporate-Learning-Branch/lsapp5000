@@ -144,6 +144,49 @@ class ClassServiceTest extends TestCase
         $this->assertContains('TEST002', $idirs);
     }
 
+    /**
+     * #486 added a distinct message when the row was already there. Without it the
+     * picker said "Facilitator added." for a no-op, which reads as a successful
+     * second assignment.
+     */
+    public function testAddingTheSameFacilitatorTwiceSaysNothingHappened(): void
+    {
+        updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'add');
+
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'add');
+        $this->assertSame('Facilitator already added.', $result['message']);
+        $this->assertSame('warning', $result['type']);
+    }
+
+    /**
+     * The other half of the same problem: a remove that matched no row still
+     * reported "Facilitator removed." A stale htmx fragment, or two people acting
+     * on the same class, both land here.
+     */
+    public function testRemovingSomeoneWhoIsNotAFacilitatorSaysNothingHappened(): void
+    {
+        updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST001', 'add');
+
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Facilitating', 'TEST002', 'remove');
+        $this->assertSame('That person was not a facilitator on this class.', $result['message']);
+
+        // and the real facilitator is untouched
+        $this->assertContains('TEST001', $this->classFacilitatorIdirs('CLASS001'));
+    }
+
+    public function testRemovingSomeoneWhoIsNotTheAssignedAdminSaysNothingHappened(): void
+    {
+        updateClassIdirList($this->db, 'CLASS001', 'Assigned', 'TEST001', 'add');
+
+        $result = updateClassIdirList($this->db, 'CLASS001', 'Assigned', 'TEST002', 'remove');
+        $this->assertSame('That person was not the assigned admin for this class.', $result['message']);
+
+        $stillAssigned = $this->db->query(
+            "SELECT assigned_person_id FROM classes WHERE class_id = 'CLASS001'"
+        )->fetchColumn();
+        $this->assertSame(1, (int)$stillAssigned, 'the real assigned admin was cleared');
+    }
+
     public function testAddAssigned(): void
     {
         $result = updateClassIdirList($this->db, 'CLASS001', 'Assigned', 'TEST001', 'add');

@@ -39,6 +39,19 @@ history and closed PRs.
   safe to create one. Run `tools/migrate_people_account_type.php`.
 
 ### Fixed
+- **Anyone can add and remove a class facilitator.** (#486) Assigning who teaches
+  a class is scheduling work rather than administration, but it was admin-gated,
+  so the people actually doing the scheduling had to find an admin first.
+  Removal is open for the same reason — an assignment you can add but not take
+  back is half a tool. Every change is recorded in the audit log against the
+  person who made it. **Assigned Admin** is deliberately not affected: that is
+  who owns the class record, and stays admin-only.
+- **The people picker stops claiming it did something when it didn't.** (#486)
+  Adding a facilitator who was already on the class reported "Facilitator
+  added.", and removing someone who was not on it reported "Facilitator
+  removed." — so a stale page, or two people working on the same class, looked
+  like success. Both now say plainly that nothing changed, as does removing
+  someone who is not the assigned admin.
 - **Legacy `partner_contacts` import artefacts cleaned up.** (#453, closes #69)
   14 placeholder contacts left by the legacy import (`unknown` /
   `unknown@gov.bc.ca`) are removed — a partner with no contact is more useful
