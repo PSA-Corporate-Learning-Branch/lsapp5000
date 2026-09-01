@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/db_connection.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/course_change_file_service.php';
 
 requireAuth();
 
@@ -74,6 +75,11 @@ include __DIR__ . '/../includes/header.php';
             <li class="breadcrumb-item active" aria-current="page">Edit</li>
         </ol>
     </nav>
+
+    <?php if (!empty($_SESSION['error'])) : ?>
+        <div class="alert alert-warning"><?= htmlspecialchars($_SESSION['error']) ?></div>
+        <?php unset($_SESSION['error']); ?>
+    <?php endif; ?>
 
     <div class="row justify-content-center">
         <div class="col-lg-8">
@@ -236,22 +242,48 @@ include __DIR__ . '/../includes/header.php';
                                 <label class="form-label">Current Files</label>
                                 <div class="list-group">
                                     <?php foreach ($existingFiles as $file) : ?>
-                                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <?php $available = changeFileIsAvailable((string)$file['filename']); ?>
+                                        <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
                                             <div>
-                                                <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
-                                                    <?= htmlspecialchars($file['original_filename']) ?>
-                                                </a>
+                                                <?php if ($available) : ?>
+                                                    <a href="download-file.php?file=<?= urlencode($file['filename']) ?>">
+                                                        <?= htmlspecialchars($file['original_filename']) ?>
+                                                    </a>
+                                                <?php else : ?>
+                                                    <?php /* Legacy import recorded the reference but never copied the
+                                                             bytes (#439). Say so rather than offer a link that 404s. */ ?>
+                                                    <span class="text-body-secondary text-decoration-line-through">
+                                                        <?= htmlspecialchars($file['original_filename']) ?>
+                                                    </span>
+                                                    <span class="badge text-bg-warning-subtle text-warning-emphasis ms-1">File missing</span>
+                                                <?php endif; ?>
                                                 <br>
                                                 <small class="text-body-secondary">
                                                     Uploaded <?= date('M j, Y', $file['uploaded_at']) ?>
                                                     <?php if ($file['uploaded_by_name']) : ?>
                                                         by <?= htmlspecialchars($file['uploaded_by_name']) ?>
                                                     <?php endif; ?>
+                                                    <?php if (!$available) : ?>
+                                                        — not available for download; it was not carried over from the previous system.
+                                                    <?php endif; ?>
                                                 </small>
+                                            </div>
+                                            <?php /* A checkbox, not a nested <form> with its own submit: HTML forbids
+                                                     nesting and the browser adopts the inner inputs into the outer
+                                                     form, which is how "Save" became a delete in #271. The removal
+                                                     applies when the edit is saved. */ ?>
+                                            <div class="form-check text-nowrap">
+                                                <input class="form-check-input" type="checkbox"
+                                                       name="remove_files[]" value="<?= (int)$file['id'] ?>"
+                                                       id="remove-file-<?= (int)$file['id'] ?>">
+                                                <label class="form-check-label text-danger" for="remove-file-<?= (int)$file['id'] ?>">
+                                                    Remove
+                                                </label>
                                             </div>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>
+                                <div class="form-text">Tick <strong>Remove</strong> and save to delete an attachment. This cannot be undone.</div>
                             </div>
                         <?php endif; ?>
 
@@ -259,7 +291,7 @@ include __DIR__ . '/../includes/header.php';
                         <div class="mb-3">
                             <label for="uploaded_files" class="form-label">Upload Additional Files</label>
                             <input type="file" class="form-control" id="uploaded_files" name="uploaded_files[]" multiple>
-                            <div class="form-text">You can upload additional files related to this change request.</div>
+                            <div class="form-text"><?= htmlspecialchars(changeFileTypeHint()) ?></div>
                         </div>
 
                         <!-- Add Comment -->

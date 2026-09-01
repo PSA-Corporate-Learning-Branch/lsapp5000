@@ -26,14 +26,15 @@ $fullPath = $uploadDir . $fileRow['filename'];
 $realPath = realpath($fullPath);
 $realUploadDir = realpath($uploadDir);
 
-if ($realPath === false || $realUploadDir === false
+if (
+    $realPath === false || $realUploadDir === false
     || !str_starts_with($realPath, $realUploadDir . DIRECTORY_SEPARATOR)
-    || !is_file($realPath)) {
+    || !is_file($realPath)
+) {
     http_response_code(404);
     exit('File not found');
 }
 
-$mimeType = mime_content_type($realPath) ?: 'application/octet-stream';
 $downloadName = $fileRow['original_filename'] ?: basename($fileRow['filename']);
 
 appAuditEvent('courses_changes_files', $fileRow['filename'], 'download', [
@@ -41,7 +42,26 @@ appAuditEvent('courses_changes_files', $fileRow['filename'], 'download', [
     'original_filename' => $downloadName,
 ]);
 
-header('Content-Type: ' . $mimeType);
+// Always an opaque download, never a rendered document.
+//
+// Attachments are arbitrary user-supplied files, and the allowlist now includes
+// HTML. Serving any of them with their real Content-Type would let an uploaded
+// page execute script on this origin, with the viewer's session — stored XSS
+// dressed up as an attachment. octet-stream plus nosniff plus an attachment
+// disposition means the browser saves the file and never runs it.
+header('Content-Type: application/octet-stream');
+header('X-Content-Type-Options: nosniff');
+header('Content-Security-Policy: default-src \'none\'; sandbox');
 header('Content-Length: ' . filesize($realPath));
-header('Content-Disposition: attachment; filename="' . rawurlencode($downloadName) . '"');
+
+// RFC 6266: a plain quoted filename for every client, plus filename* carrying
+// the percent-encoded UTF-8 name. The old code percent-encoded the *quoted*
+// name, so "My Report.pdf" saved as "My%20Report.pdf".
+$asciiName = preg_replace('/[^\x20-\x7e]/', '_', $downloadName);
+$asciiName = str_replace(['"', '\\'], '_', (string) $asciiName);
+header(
+    'Content-Disposition: attachment; filename="' . $asciiName . '"'
+    . "; filename*=UTF-8''" . rawurlencode($downloadName)
+);
+
 readfile($realPath);
