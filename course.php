@@ -2531,23 +2531,25 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                             </div>
                         </div>
 
-                            <?php if (!empty($svResponses)) : ?>
-                        <form method="post" action="<?= $base ?>/surveys/export-csv.php">
+                        <?php if (!empty($svResponses)) : ?>
+                            <form method="post" action="<?= $base ?>/surveys/export-csv.php">
                                 <?= csrfField() ?>
-                            <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
-                            <input type="hidden" name="class" value="<?= htmlspecialchars($svClass) ?>">
-                            <input type="hidden" name="start" value="<?= htmlspecialchars($svStart) ?>">
-                            <input type="hidden" name="end" value="<?= htmlspecialchars($svEnd) ?>">
-                            <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
-                                <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
-                            </button>
-                        </form>
-                            <?php endif; ?>
+                                <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
+                                <input type="hidden" name="class" value="<?= htmlspecialchars($svClass) ?>">
+                                <input type="hidden" name="start" value="<?= htmlspecialchars($svStart) ?>">
+                                <input type="hidden" name="end" value="<?= htmlspecialchars($svEnd) ?>">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+                                    <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
+                                </button>
+                            </form>
+                        <?php endif; ?>
 
-                            <?php if (isAdmin()) : ?>
-                        <a href="<?= $base ?>/surveys/edit.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm w-100 mt-2">
-                            <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
-                        </a>
+                        <?php if (isAdmin()) : ?>
+                            <a href="<?= $base ?>/surveys/edit.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm w-100 mt-2">
+                                <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
+                            </a>
+                        <?php endif; ?>
+
                         <form method="post" action="<?= $base ?>/surveys/sync.php">
                                 <?= csrfField() ?>
                             <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
@@ -2556,7 +2558,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                                 <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync Responses
                             </button>
                         </form>
-                            <?php endif; ?>
                     </div>
                 </div>
 

@@ -15,6 +15,33 @@ function isFullSurveySyncRequested(array $request): bool
 }
 
 /**
+ * Where sync.php sends the user when it is finished.
+ *
+ * A caller that says where it came from goes back there — course.php posts a
+ * return_url so a facilitator lands on the course they were reading. The
+ * fallback has to depend on who is asking: the admin survey pages post no
+ * return_url and expect to land back on surveys/edit.php, but that page is
+ * requireAuth(1). Handing it to everyone else — which is what the rate-limit and
+ * decrypt-failure branches used to do — turns the message they need into a 403
+ * (#476).
+ *
+ * @param string $base      APP_BASE_PATH
+ * @param string $returnUrl Caller-supplied return path. Ignored unless it points
+ *                          inside the app, so this cannot become an open redirect.
+ * @param bool   $isAdmin   Whether this user may open surveys/edit.php
+ * @param int    $surveyId  Survey being synced, for the admin fallback
+ */
+function surveySyncReturnUrl(string $base, string $returnUrl, bool $isAdmin, int $surveyId): string
+{
+    $returnUrl = trim($returnUrl);
+    if ($returnUrl !== '' && str_starts_with($returnUrl, $base . '/')) {
+        return $returnUrl;
+    }
+
+    return $isAdmin ? "$base/surveys/edit.php?id=$surveyId" : "$base/surveys/";
+}
+
+/**
  * A form schema can only be refreshed when CHEFS has a published version.
  *
  * @param array<string, mixed>|null $publishedVersion
