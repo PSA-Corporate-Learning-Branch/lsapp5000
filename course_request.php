@@ -641,18 +641,35 @@ include 'includes/header.php';
                     </form>
 
             <?php elseif ($step === 4) : ?>
+                    <?php $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system'; ?>
+                    <?php $isEasyMde = !$isPsaLearningSystem ?>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="current_step" value="4">
                         <div class="mb-3">
                             <label for="course_description" class="form-label">Course Description <span class="text-danger">*</span></label>
-                            <textarea class="form-control" id="course_description" name="course_description" maxlength="254" rows="3" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
-                            <div class="form-text">Brief summary or overview</div>
+                            <?php if ($isPsaLearningSystem) : ?>
+                                <span class="form-text"> (254 characters max, including spaces)</span>
+                            <?php endif; ?>
+                            <textarea class="form-control" id="course_description" name="course_description" maxlength="254" rows="3" data-easymde data-easymde-min-height="100px" data-platform="<?= $draft['platform_id'] ?>" data-max="255"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
+                            <div class="form-text">Brief summary or overview. The overall purpose of the training in 2 to 3 
+                            sentences (maximum). If possible, include course duration (hours), target learners &amp; delivery method.</div>
                         </div>
                         <div class="mb-3">
                             <label for="course_abstract" class="form-label">Course Abstract</label>
-                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="6" data-easymde data-easymde-min-height="200px"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
-                            <div class="form-text">Detailed description of the course content and objectives</div>
+                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="6" data-easymde data-easymde-min-height="200px" data-platform="<?= $draft['platform_id'] ?>"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
+                            <div class="form-text">
+                                <p>Detailed description of the course content and objectives, providing more information on 
+                                course context, design and development as well as structure. May include the following information:</p>
+                                <ol>
+                                    <li>Background - clarifying business case, the strategic intent and the need it addresses</li>
+                                    <li>Learning Objectives</li>
+                                    <li>Organizational Benefits</li>
+                                    <li>Course development (if relevant to understanding the course: eg. developed with the Indigenous community or the Project Management Community of Practice)</li>
+                                    <li>Course structure (if relevant to understanding the course: eg. six sections (modularized))</li>
+                                    <li>Competencies</li>
+                                </ol>
+                            </div>
                         </div>
                         <div class="d-flex justify-content-between">
                             <a href="course_request.php?step=3" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
@@ -900,6 +917,10 @@ include 'includes/header.php';
         </div>
     </div>
 </div>
+
+<script>
+ 
+</script>
 
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>
