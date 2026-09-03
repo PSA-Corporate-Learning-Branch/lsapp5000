@@ -24,35 +24,64 @@ function initEasyMDE(root) {
 
         var minHeight = textarea.getAttribute('data-easymde-min-height') || '150px';
         var maxHeight = textarea.getAttribute('data-easymde-max-height') || undefined;
-
-        var editor = new EasyMDE({
-            element: textarea,
-            spellChecker: false,
-            status: false,
-            minHeight: minHeight,
-            maxHeight: maxHeight,
-            placeholder: textarea.getAttribute('data-easymde-placeholder') || textarea.placeholder || '',
-            autoDownloadFontAwesome: false,
-            toolbar: [
-                {
-                    name: 'bold',
-                    action: EasyMDE.toggleBold,
-                    className: 'bi bi-type-bold',
-                    title: 'Bold'
-                },
-                {
-                    name: 'italic',
-                    action: EasyMDE.toggleItalic,
-                    className: 'bi bi-type-italic',
-                    title: 'Italic'
-                },
-                {
-                    name: 'heading',
-                    action: EasyMDE.toggleHeadingSmaller,
-                    className: 'bi bi-type-h2',
-                    title: 'Heading'
-                },
-                '|',
+        var minLength = textarea.getAttribute('data-min') ?? undefined;
+        var maxLength = textarea.getAttribute('data-max') ?? undefined;
+        var platform = textarea.getAttribute('data-platform') ?? undefined;
+        var toolbar = [
+            {
+                name: 'bold',
+                action: EasyMDE.toggleBold,
+                className: 'bi bi-type-bold',
+                title: 'Bold'
+            },
+            {
+                name: 'italic',
+                action: EasyMDE.toggleItalic,
+                className: 'bi bi-type-italic',
+                title: 'Italic'
+            },
+            {
+                name: 'heading',
+                action: EasyMDE.toggleHeadingSmaller,
+                className: 'bi bi-type-h2',
+                title: 'Heading'
+            },
+            '|',
+            {
+                name: 'unordered-list',
+                action: EasyMDE.toggleUnorderedList,
+                className: 'bi bi-list-ul',
+                title: 'Bullet List'
+            },
+            {
+                name: 'ordered-list',
+                action: EasyMDE.toggleOrderedList,
+                className: 'bi bi-list-ol',
+                title: 'Numbered List'
+            },
+            '|',
+            {
+                name: 'link',
+                action: EasyMDE.drawLink,
+                className: 'bi bi-link-45deg',
+                title: 'Insert Link'
+            },
+            '|',
+            {
+                name: 'preview',
+                action: EasyMDE.togglePreview,
+                className: 'bi bi-eye no-disable',
+                title: 'Preview'
+            },
+            {
+                name: 'guide',
+                action: 'https://www.markdownguide.org/basic-syntax/',
+                className: 'bi bi-question-circle',
+                title: 'Markdown Guide'
+            }
+        ];
+        if (platform === 'psa-learning-system') {
+            toolbar = [
                 {
                     name: 'unordered-list',
                     action: EasyMDE.toggleUnorderedList,
@@ -67,13 +96,6 @@ function initEasyMDE(root) {
                 },
                 '|',
                 {
-                    name: 'link',
-                    action: EasyMDE.drawLink,
-                    className: 'bi bi-link-45deg',
-                    title: 'Insert Link'
-                },
-                '|',
-                {
                     name: 'preview',
                     action: EasyMDE.togglePreview,
                     className: 'bi bi-eye no-disable',
@@ -85,7 +107,20 @@ function initEasyMDE(root) {
                     className: 'bi bi-question-circle',
                     title: 'Markdown Guide'
                 }
-            ],
+            ];
+        }
+
+        var editor = new EasyMDE({
+            element: textarea,
+            spellChecker: false,
+            status: ['characters'],
+            minHeight: minHeight,
+            maxHeight: maxHeight,
+            minLength: minLength,
+            maxLength: maxLength,
+            placeholder: textarea.getAttribute('data-easymde-placeholder') || textarea.placeholder || '',
+            autoDownloadFontAwesome: false,
+            toolbar: toolbar,
             renderingConfig: {
                 singleLineBreaks: false
             }
