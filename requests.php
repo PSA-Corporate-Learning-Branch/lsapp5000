@@ -1,200 +1,117 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
+require_once __DIR__ . '/includes/request_service.php';
+require_once __DIR__ . '/includes/requests_class_change.php';
 
 requireAuth();
 
 $base = APP_BASE_PATH;
+$courses = getServiceRequestCourses($db);
+$classOfferingCourses = array_values(array_filter($courses, 'courseSupportsNewClassOffering'));
 
-// Handle form submission — route to the appropriate page
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRFToken($_POST['csrf_token'] ?? '')) {
-    $courseId = $_POST['courseid'] ?? '';
+// Existing course-change and new-offering destinations keep their own workflows.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCSRFToken();
+    $courseId = is_string($_POST['courseid'] ?? null) ? $_POST['courseid'] : '';
     $category = $_POST['categoryid'] ?? '';
-
-    if ($courseId && $category === 'Course Change') {
-        header('Location: ' . $base . '/course-changes/create.php?courseid=' . urlencode($courseId));
-        exit;
-    } elseif ($courseId && $category === 'New Class Date') {
-        header('Location: ' . $base . '/class-bulk-insert.php?courseid=' . urlencode($courseId));
-        exit;
+    if (in_array($courseId, array_column($courses, 'course_id'), true) && $category === 'Course Change') {
+        redirectTo($base . '/course-changes/create.php?courseid=' . urlencode($courseId));
+    } elseif (in_array($courseId, array_column($classOfferingCourses, 'course_id'), true) && $category === 'New Class Date') {
+        redirectTo($base . '/class-bulk-insert.php?courseid=' . urlencode($courseId));
     }
 }
 
-// Get active PSA Learning System courses for the selector
-$coursesStmt = $db->query("
-    SELECT c.course_id, c.course_name, dm.name AS method, c.platform
-    FROM courses c
-    LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id
-    WHERE c.status = 'Active' AND c.platform = 'PSA Learning System'
-    ORDER BY c.course_name
-");
-$courses = $coursesStmt->fetchAll();
+$changeCourseId = is_string($_GET['change_course'] ?? null) ? $_GET['change_course'] : '';
+if (!in_array($changeCourseId, array_column($classOfferingCourses, 'course_id'), true)) {
+    $changeCourseId = '';
+}
+$classes = $changeCourseId !== '' ? getServiceRequestClasses($db, $changeCourseId) : [];
+$selectedClass = null;
+foreach ($classes as $offering) {
+    if ($offering['class_id'] === ($_GET['classid'] ?? '')) {
+        $selectedClass = $offering;
+        break;
+    }
+}
+
+header('Vary: HX-Request, HX-History-Restore-Request');
+if ($_SERVER['REQUEST_METHOD'] === 'GET'
+    && !empty($_SERVER['HTTP_HX_REQUEST'])
+    && empty($_SERVER['HTTP_HX_HISTORY_RESTORE_REQUEST'])) {
+    renderClassChangePicker($classOfferingCourses, $changeCourseId, $classes, $selectedClass);
+    exit;
+}
 
 $page_title = 'Service Requests';
-include 'includes/header.php';
+include __DIR__ . '/includes/header.php';
 ?>
-<style>
-/* Request-type choice cards: soft lift + tint on hover/focus, while
- * the full primary fill is reserved for the :checked state so the
- * "this is selected" affordance stays distinct from "this is hoverable". */
-.request-choice {
-    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-.btn-check:not(:checked) + .request-choice:hover,
-.btn-check:not(:checked) + .request-choice:focus-visible {
-    background-color: var(--bs-primary-bg-subtle);
-    border-color: var(--bs-primary);
-    color: var(--bs-primary-text-emphasis);
-    transform: translateY(-2px);
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
-}
-.btn-check:checked + .request-choice {
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.18);
-}
-</style>
-    <div class="container mt-5">
-        <div class="row justify-content-md-center mb-3">
-            <div class="col-md-8">
+<link rel="stylesheet" href="<?= $base ?>/assets/css/requests.css">
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-xl-10">
+            <h1>Service Requests<?= docInfoIcon('docs/guides/change-requests.md', 'About change requests') ?></h1>
+            <p class="text-body-secondary">A course describes the learning. A class is a specific offering of that course, with its own dates and location.</p>
 
-                <h1>Service Requests<?= docInfoIcon('docs/guides/change-requests.md', 'About change requests') ?></h1>
-
-                <p>In the PSA Learning System there are courses, and courses have classes.
-                    If your course doesn't exist in <a href="<?= $base ?>/courses.php">the course list</a>,
-                    you probably need to start with a new course request below.</p>
-
-                <div class="my-3 p-3 bg-body-tertiary border border-secondary-subtle rounded shadow-sm">
-                    <h2 class="h4">New Courses</h2>
-                    <p>Add a new course into the system.</p>
-                    <p>For ELM courses:</p>
-                    <ul>
-                        <!-- <li>Once a course has been entered into the system, please submit a course change request to have it added to the ELM catalog when it's ready.</li> -->
-                        <li>Class dates cannot be scheduled until the course has first been processed into ELM. Once that's done, you can schedule new class dates.</li>
-                    </ul>
-                    <a href="<?= $base ?>/course_request.php" class="btn btn-primary btn-lg">Request a New Course</a>
-                </div>
-
-                <div class="my-3 p-3 bg-body-tertiary border border-secondary-subtle rounded shadow-sm">
-                    <h2 class="h4">Existing Courses and Classes</h2>
-                    <p>Request changes to an existing course or new class offerings.</p>
-
-                    <form method="post" action="<?= $base ?>/requests.php">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-
-                        <fieldset class="mb-4">
-                            <legend class="form-label fw-semibold">What kind of request?</legend>
-                            <div class="row g-3">
-                                <div class="col-md-6">
-                                    <input type="radio" class="btn-check" name="categoryid" id="changeCourse"
-                                           value="Course Change" required autocomplete="off">
-                                    <label class="btn btn-outline-primary request-choice w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
-                                           for="changeCourse">
-                                        <i class="bi bi-pencil-square fs-2" aria-hidden="true"></i>
-                                        <span>
-                                            <span class="d-block fw-semibold">Change a Course</span>
-                                            <span class="d-block small opacity-75">Update title, description, audience, or other course details.</span>
-                                        </span>
-                                    </label>
-                                </div>
-                                <div class="col-md-6">
-                                    <input type="radio" class="btn-check" name="categoryid" id="newClass"
-                                           value="New Class Date" required autocomplete="off">
-                                    <label class="btn btn-outline-primary request-choice w-100 h-100 text-start p-3 d-flex align-items-center gap-3"
-                                           for="newClass">
-                                        <i class="bi bi-calendar-plus fs-2" aria-hidden="true"></i>
-                                        <span>
-                                            <span class="d-block fw-semibold">New Class Offering</span>
-                                            <span class="d-block small opacity-75">Add class dates for an existing classroom, webinar, or blended course.</span>
-                                        </span>
-                                    </label>
-                                </div>
-                            </div>
-                        </fieldset>
-
-                        <div id="course-selector-section" class="p-3 bg-body-secondary rounded mb-3">
-                            <label for="courseid" class="form-label fw-semibold mb-2">Which course?</label>
-                            <select name="courseid" id="courseid" class="form-select form-select-lg" required>
-                                <option value="" selected>Choose a course&hellip;</option>
-                                <?php foreach ($courses as $c) : ?>
-                                <option value="<?= htmlspecialchars($c['course_id']) ?>"
-                                        data-method="<?= htmlspecialchars($c['method'] ?? '') ?>"
-                                        data-platform="<?= htmlspecialchars($c['platform'] ?? '') ?>">
-                                    <?= htmlspecialchars($c['course_name']) ?>
-                                </option>
-                                <?php endforeach; ?>
-                            </select>
+            <div class="request-sections my-4">
+                <section id="course-requests" class="p-3 p-md-4 bg-body-tertiary border border-secondary-subtle rounded" aria-labelledby="course-requests-heading">
+                    <h2 id="course-requests-heading" class="h4">Courses</h2>
+                    <p class="text-body-secondary">Create a course or change its content and course details.</p>
+                    <div class="d-flex flex-column gap-4">
+                        <div class="request-option">
+                            <h3 class="h5">Request a New Course</h3>
+                            <p>Add a course that does not yet exist in the <a href="<?= $base ?>/courses.php">course list</a>.</p>
+                            <p class="small text-body-secondary">For ELM courses, class dates can be requested once the course has been processed into ELM.</p>
+                            <a href="<?= $base ?>/course_request.php" class="btn btn-primary">Request a New Course</a>
                         </div>
+                        <div class="request-option">
+                            <h3 class="h5">Change a Course</h3>
+                            <p>Open a new change request to update an existing course. </p>
+                            <form method="post" action="<?= $base ?>/requests.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="categoryid" value="Course Change">
+                                <label for="change-course" class="form-label fw-semibold">Which course?</label>
+                                <select name="courseid" id="change-course" class="form-select mb-3" required>
+                                    <option value="">Choose a course&hellip;</option>
+                                    <?php foreach ($courses as $course) : ?>
+                                        <option value="<?= htmlspecialchars($course['course_id']) ?>"><?= htmlspecialchars($course['course_name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-primary">Create Course Request</button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
 
-                        <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Create Request
-                        </button>
-                    </form>
-                </div>
-                <!--
-                    Progressive enhancement: hide course selector until a request type
-                    is chosen, then filter courses for "New Class Offering" to only
-                    Classroom and Webinar delivery methods on the PSA Learning System platform.
-                -->
-                <script>
-                (function () {
-                    var section = document.getElementById('course-selector-section');
-                    var select = document.getElementById('courseid');
-                    var changeCourse = document.getElementById('changeCourse');
-                    var newClass = document.getElementById('newClass');
-                    if (!section || !select || !changeCourse || !newClass) return;
-
-                    // Stash all options (skip the placeholder at index 0)
-                    var allOptions = [];
-                    for (var i = 1; i < select.options.length; i++) {
-                        allOptions.push(select.options[i].cloneNode(true));
-                    }
-
-                    var classOfferingMethods = ['Classroom', 'Webinar', 'Blended'];
-
-                    function isPSAPlatform(opt) {
-                        return (opt.getAttribute('data-platform') || '') === 'PSA Learning System';
-                    }
-
-                    function isClassOffering(opt) {
-                        if (!isPSAPlatform(opt)) return false;
-                        var method = opt.getAttribute('data-method') || '';
-                        for (var j = 0; j < classOfferingMethods.length; j++) {
-                            if (method && method.indexOf(classOfferingMethods[j]) === 0) return true;
-                        }
-                        return false;
-                    }
-
-                    function rebuildOptions(filter) {
-                        // Remove all except placeholder
-                        while (select.options.length > 1) {
-                            select.remove(1);
-                        }
-                        select.selectedIndex = 0;
-
-                        for (var k = 0; k < allOptions.length; k++) {
-                            if (!filter || filter(allOptions[k])) {
-                                select.appendChild(allOptions[k].cloneNode(true));
-                            }
-                        }
-                    }
-
-                    // Hide the course selector initially
-                    section.style.display = 'none';
-
-                    function onTypeChange() {
-                        section.style.display = '';
-                        if (newClass.checked) {
-                            rebuildOptions(isClassOffering);
-                        } else {
-                            rebuildOptions(isPSAPlatform);
-                        }
-                    }
-
-                    changeCourse.addEventListener('change', onTypeChange);
-                    newClass.addEventListener('change', onTypeChange);
-                })();
-                </script>
-
+                <section id="class-requests" class="p-3 p-md-4 bg-body-tertiary border border-secondary-subtle rounded" aria-labelledby="class-requests-heading">
+                    <h2 id="class-requests-heading" class="h4">Classes</h2>
+                    <p class="text-body-secondary">Request new class dates or change a specific class offering.</p>
+                    <div class="d-flex flex-column gap-4">
+                        <div class="request-option">
+                            <h3 class="h5">New Class Offering</h3>
+                            <form method="post" action="<?= $base ?>/requests.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="categoryid" value="New Class Date">
+                                <label for="new-class-course" class="form-label fw-semibold">Which course?</label>
+                                <select name="courseid" id="new-class-course" class="form-select mb-3" required>
+                                    <option value="">Choose a course&hellip;</option>
+                                    <?php foreach ($classOfferingCourses as $course) : ?>
+                                        <option value="<?= htmlspecialchars($course['course_id']) ?>"><?= htmlspecialchars($course['course_name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-primary">Create Class Request</button>
+                            </form>
+                        </div>
+                        <div class="request-option">
+                            <h3 class="h5">Change a Class</h3>
+                            <p>Choose an offering to request a cancellation, date change, venue change, or other update.</p>
+                            <?php renderClassChangePicker($classOfferingCourses, $changeCourseId, $classes, $selectedClass); ?>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     </div>
-<?php include 'includes/footer.php'; ?>
+</div>
+<script src="<?= $base ?>/assets/js/requests.js" defer></script>
+<?php include __DIR__ . '/includes/footer.php'; ?>
