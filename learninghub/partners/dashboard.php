@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/course_service.php';
 
 $hubBase = LEARNINGHUB_BASE_PATH;
 $currentUser = hubGetAuthenticatedIdir();
@@ -148,16 +149,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
         $courseId = $_POST['CourseID'] ?? '';
         if ($courseId) {
             // Verify course belongs to this partner
-            $checkStmt = $db->prepare("SELECT course_id, status FROM courses WHERE course_id = ? AND learninghub_partner_id = ?");
+            $checkStmt = $db->prepare("SELECT course_id, status, platform FROM courses WHERE course_id = ? AND learninghub_partner_id = ?");
             $checkStmt->execute([$courseId, $partnerId]);
             $existingCourse = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($existingCourse) {
-                // Determine allowed status changes
-                $newStatus = $_POST['Status'] ?? $existingCourse['status'];
-                if (!in_array($newStatus, ['Draft', 'Request', 'Requested'])) {
-                    $newStatus = $existingCourse['status'];
-                }
+            if ($existingCourse && $existingCourse['platform'] !== 'PSA Learning System') {
+                $newStatus = hubResolveCourseStatus($existingCourse['status'], $_POST['Status'] ?? null);
 
                 // Update slug if course name changed
                 $newName = sanitizeText($_POST['CourseName'] ?? '');
@@ -547,6 +544,7 @@ include __DIR__ . '/../includes/header.php';
                                         a few hours, it may take 24-48 hours before the course will appear in the catalog.</p>
                                     <p class="text-body-secondary mb-0">At this point, you can make subsequent updates to your course without needing a review.</p>
                                 </details>
+                                <p class="mt-3 mb-0"><a href="<?= $hubBase ?>/clp-admin-guide.php">CLP Admin Guide</a></p>
                             </div>
                         </div>
                     </div>
@@ -703,6 +701,25 @@ include __DIR__ . '/../includes/header.php';
                                                     </div>
                                                 </div>
                                             </div>
+                                        <?php elseif (in_array($editCourse['status'], ['Active', 'Inactive'], true)) : ?>
+                                            <fieldset class="mb-3 p-3 bg-body-secondary-subtle rounded" aria-describedby="courseStatusHelp">
+                                                <legend class="form-label fw-semibold fs-6">Status</legend>
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input" type="radio" name="Status" id="statusActive" value="Active"
+                                                        <?= $editCourse['status'] === 'Active' ? 'checked' : '' ?>>
+                                                    <label class="form-check-label" for="statusActive">Active</label>
+                                                </div>
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input" type="radio" name="Status" id="statusInactive" value="Inactive"
+                                                        <?= $editCourse['status'] === 'Inactive' ? 'checked' : '' ?>>
+                                                    <label class="form-check-label" for="statusInactive">Inactive</label>
+                                                </div>
+                                                <p id="courseStatusHelp" class="small text-body-secondary mt-2 mb-0">
+                                                    Choose Inactive to remove this course from the LearningHUB after the next sync. No expiration date is required.
+                                                    You can find it again using Show inactive courses and set it back to Active.
+                                                    An expiration date still applies when a course is Active.
+                                                </p>
+                                            </fieldset>
                                         <?php else : ?>
                                             <input type="hidden" name="Status" value="<?= htmlspecialchars($editCourse['status']) ?>">
                                         <?php endif; ?>

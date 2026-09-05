@@ -37,11 +37,14 @@ The partner portal at `/learninghub/` uses a production-matching LearningHUB tem
 
 ### Partner Dashboard
 
+For partner-facing instructions, see the [CLP Admin Guide](clp-admin-guide.md), also available from the dashboard inside `/learninghub/`.
+
 Authorized contacts see their courses grouped by platform with create/edit capabilities. The dashboard supports:
 
 - creating new courses (Draft or Request status)
 - editing existing non-ELM courses
 - submitting drafts for review
+- making approved non-ELM courses inactive without an expiration date, and reactivating them later
 - deleting draft courses
 
 ### Access Request Flow
