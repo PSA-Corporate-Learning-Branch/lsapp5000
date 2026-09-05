@@ -36,6 +36,9 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **CLP admins can make courses inactive without setting an expiration date.** (#495)
+  The LearningHUB partner dashboard now offers Active/Inactive controls for approved
+  non-ELM courses, with a CLP Admin Guide linked from the dashboard.
 - **Change request attachments can be removed, and more file types can be
   attached.** (#439, #440, #446) Three separate faults in the same feature.
   In the create wizard, **Remove** next to the first file did nothing and jumped

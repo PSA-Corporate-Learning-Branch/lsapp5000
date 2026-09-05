@@ -35,6 +35,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |     [Email Log](guides/email/email-log.md) | Filterable send history, statuses, troubleshooting |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
 | [Partners](guides/partners.md) | Corporate partner request approval and partner record management |
+| [CLP Admin Guide](guides/clp-admin-guide.md) | Partner portal access, course submissions, editing, and active/inactive availability |
 | [Development Partners](guides/development-partners.md) | Development partner directory and course-link management |
 | [Resource Reviews](guides/resource-reviews.md) | BCPS learning principle alignment reviews |
 | [Class Scheduling](guides/class-scheduling.md) | Tentative scheduling, series, facilitator confirmation, term submission |
