@@ -463,7 +463,17 @@ class PageRenderingTest extends TestCase
             'cal_year' => $monday->format('Y'),
             'cal_month' => $monday->format('n'),
         ]);
-        $this->assertSame(2, substr_count($calendarHtml, '/class.php?id=CLASSSPAN'));
+        $crossesMonth = $monday->format('Y-m') !== $tuesday->format('Y-m');
+        $this->assertSame($crossesMonth ? 1 : 2, substr_count($calendarHtml, '/class.php?id=CLASSSPAN'));
+        if ($crossesMonth) {
+            // Each monthly view shows only the portion of the class in that month.
+            $nextMonthHtml = $this->renderPage('classes.php', [
+                'tab' => 'calendar',
+                'cal_year' => $tuesday->format('Y'),
+                'cal_month' => $tuesday->format('n'),
+            ]);
+            $this->assertSame(1, substr_count($nextMonthHtml, '/class.php?id=CLASSSPAN'));
+        }
 
         $dashboardHtml = $this->renderPage('index.php', ['week' => '0']);
         $this->assertSame(2, substr_count($dashboardHtml, '/class.php?id=CLASSSPAN'));
