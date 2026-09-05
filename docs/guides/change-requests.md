@@ -4,6 +4,12 @@ The course change request system at `/course-changes/` tracks modifications to c
 
 This is distinct from class-level change tracking (`classes_changes`), which records changes to individual class instances.
 
+## Start from Service Requests
+
+Open **Service Requests**, then choose a course under **Change a Course** in the **Courses** card. Select **Create Course Request** to begin the wizard described below.
+
+For the other actions on that page, see [Request a New Course](request-new-course.md), [Request New Class Offerings](request-class-offerings.md), or [Change a Class](class-service-requests.md).
+
 ## Browsing
 
 Navigate to **Course Changes** to see open and recent requests in the standard sidebar-and-table layout.
@@ -23,7 +29,7 @@ There is no approval-status filter in the sidebar; approval is shown per row and
 
 ## Creating a request
 
-Change requests start **from a course** — open the course and choose to raise a change request (the flow needs a `courseid`; there is no standalone "pick a course" form). Creation is an **8-step wizard** with a POST-redirect-GET pattern, so your progress is saved in a draft between steps and a refresh won't lose it:
+Course change requests start **from a course** — open the course and choose to raise a change request, or select it under **Change a Course** on the Service Requests page. Creation is an **8-step wizard** with a POST-redirect-GET pattern, so your progress is saved in a draft between steps and a refresh won't lose it:
 
 1. **Category** — the type of change
 2. **Scope** — Minor, Moderate, Major, or Unknown (choose Unknown if unsure and the team will assess)

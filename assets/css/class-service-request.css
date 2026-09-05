@@ -1,0 +1,64 @@
+.sr-type-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.sr-type-option {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) 1rem;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0.65rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    background-color: var(--bs-body-bg);
+    cursor: pointer;
+}
+
+.sr-type-option .form-check-input {
+    margin: 0;
+}
+
+.sr-type-option > .bi {
+    color: var(--bs-secondary-color);
+}
+
+.sr-type-option:hover {
+    border-color: var(--bs-primary);
+}
+
+.sr-type-option:has(input:checked) {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+}
+
+.sr-type-option:has(input:checked) > .bi {
+    color: var(--bs-primary-text-emphasis);
+}
+
+.sr-type-option:has(input:focus-visible) {
+    outline: 3px solid rgba(var(--bs-primary-rgb), 0.5);
+    outline-offset: 2px;
+}
+
+/* Radio selection controls the shared form without JavaScript, including
+   when htmx inserts it. Keep one set of fields for every submission path. */
+.class-sr-form .sr-guidance,
+.class-sr-form #sr-fields {
+    display: none;
+}
+
+.class-sr-form:has(#sr-cancel:checked) #sr-guidance-cancel,
+.class-sr-form:has(#sr-date:checked) #sr-guidance-date,
+.class-sr-form:has(#sr-venue:checked) #sr-guidance-venue,
+.class-sr-form:has(input[name="RequestType"]:checked) #sr-fields {
+    display: block;
+}
+
+/* Active classes require cancellation and a new offering for a date change. */
+.class-sr-form[data-active="true"]:has(#sr-date:checked) #sr-fields {
+    display: none;
+}

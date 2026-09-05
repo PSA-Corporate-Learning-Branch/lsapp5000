@@ -14,6 +14,11 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Service Requests separates Courses and Classes.** (#448) Course requests
+  and changes are grouped together, while the Classes section supports new
+  offerings and an inline course-to-class picker for existing class changes.
+  The class picker shares the class page's Service Request form and returns
+  to the class after submission.
 - **The course filter sidebar explains its own terms.** (#450) Every filter term
   now carries a small icon that reveals what it means. Topics, delivery methods,
   completion models and audiences show the description already held against them

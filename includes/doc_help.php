@@ -61,8 +61,20 @@ function docHelpEntry(string $docPath): ?array
                 'blurb' => "The course team is the people responsible for a course and the roles they hold, like Steward, Developer, or Facilitator. It shows who owns, builds, delivers, and schedules each course, and flags gaps.",
             ],
             'docs/guides/change-requests.md' => [
-                'title' => 'Change Requests',
-                'blurb' => "A structured request to modify a course or class, tracked through progress and approval states with comments, files, and a full timeline of who changed what. It keeps updates organized, assigned, and auditable.",
+                'title' => 'Change a Course',
+                'blurb' => "Request changes to an existing course's content, description, audience, or other course details. Choose the course to begin a request tracked through assignment, progress, and approval.",
+            ],
+            'docs/guides/request-new-course.md' => [
+                'title' => 'Request a New Course',
+                'blurb' => "Propose a course that does not yet exist in the catalog. The form guides you through its name, classification, details, content, team, and notes before you review and submit it.",
+            ],
+            'docs/guides/request-class-offerings.md' => [
+                'title' => 'New Class Offering',
+                'blurb' => "Request one or more new dates for an existing Classroom, Webinar, or Blended course. Enter the offering details, review them, and confirm submission to the Learning Support Team.",
+            ],
+            'docs/guides/class-service-requests.md' => [
+                'title' => 'Change a Class',
+                'blurb' => "Request a cancellation, date change, venue change, or other update to a specific class offering. Choose the course and class, describe the change, and submit; you will return to the class page.",
             ],
             'docs/guides/completion-models.md' => [
                 'title' => 'Completion Models',

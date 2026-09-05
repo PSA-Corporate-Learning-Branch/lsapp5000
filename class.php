@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/class_service.php';
+require_once __DIR__ . '/includes/class_service_request_form.php';
 
 // Require authentication to view class details
 requireAuth();
@@ -509,82 +510,14 @@ include 'includes/header.php';
                     <?php if (count($pendingChanges) > 0) : ?>
                         <span class="badge bg-warning text-dark"><?= count($pendingChanges) ?></span>
                     <?php endif; ?>
-                    <?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?>
+                    <?= docInfoIcon('docs/guides/class-service-requests.md', 'About changing a class') ?>
                 </h2>
 
-                <?php
-                $isActiveClass = $class['status'] === 'Active';
-                $isRequestedClass = $class['status'] === 'Requested';
-                ?>
                 <?php if ($class['status'] !== 'Inactive') : ?>
                 <details class="mb-2" id="sr-form-details">
                     <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
                     <div class="p-2 mt-2 border rounded">
-                        <p class="small text-body-secondary mb-2">What would you like to change?</p>
-                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>" id="sr-form">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                            <input type="hidden" name="action" value="create_sr">
-
-                            <fieldset class="mb-2">
-                                <legend class="visually-hidden">Request type</legend>
-                                <div class="form-check">
-                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-cancel" value="Cancel">
-                                    <label class="form-check-label small" for="sr-cancel">Cancellation</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-date" value="Date">
-                                    <label class="form-check-label small" for="sr-date">Date change</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-venue" value="Venue">
-                                    <label class="form-check-label small" for="sr-venue">Venue change</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input sr-type-radio" type="radio" name="RequestType" id="sr-other" value="Other">
-                                    <label class="form-check-label small" for="sr-other">Other</label>
-                                </div>
-                            </fieldset>
-
-                            <div class="sr-guidance alert alert-warning-subtle small py-2 mb-2" id="sr-guidance-cancel" style="display:none;">
-                                Please state the reason for the cancellation.
-                            </div>
-                            <div class="sr-guidance alert alert-warning-subtle small py-2 mb-2" id="sr-guidance-date" style="display:none;">
-                                <?php if ($isActiveClass) : ?>
-                                    After a class has been processed into ELM (is Active with an ITEM code), changing a start date requires cancelling the class and submitting a new service request for the new date.
-                                <?php else : ?>
-                                    Please provide the new preferred date. If the class is already Active, a cancellation and new request will be needed instead.
-                                <?php endif; ?>
-                            </div>
-                            <div class="sr-guidance alert alert-warning-subtle small py-2 mb-2" id="sr-guidance-venue" style="display:none;">
-                                We can change a venue within a city. If you need to change the city, please submit a cancellation request along with a new service request.
-                            </div>
-
-                            <div id="sr-fields" style="display:none;">
-                                <div class="mb-2">
-                                    <label for="sr-request" class="form-label visually-hidden">Details</label>
-                                    <textarea name="Request" id="sr-request" class="form-control form-control-sm" rows="3" placeholder="Describe the change needed"></textarea>
-                                </div>
-
-                                <div class="mb-2">
-                                    <label for="sr-scheduled" class="form-label small">Do not action until</label>
-                                    <input type="date" name="Scheduled" id="sr-scheduled" class="form-control form-control-sm">
-                                    <div class="form-text small">Leave blank for ASAP</div>
-                                </div>
-
-                                <button type="submit" class="btn btn-sm btn-success w-100" id="sr-submit">Submit Request</button>
-                            </div>
-
-                            <noscript>
-                                <div class="mb-2 mt-2">
-                                    <textarea name="Request" class="form-control form-control-sm" rows="3" required placeholder="Describe the change needed"></textarea>
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small">Do not action until</label>
-                                    <input type="date" name="Scheduled" class="form-control form-control-sm">
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-success w-100">Submit</button>
-                            </noscript>
-                        </form>
+                        <?php renderClassServiceRequestForm($class); ?>
                     </div>
                 </details>
                 <?php else : ?>
@@ -1045,40 +978,6 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
-<script>
-(function () {
-    var form = document.getElementById('sr-form');
-    if (!form) return;
-
-    var radios = form.querySelectorAll('.sr-type-radio');
-    var fields = document.getElementById('sr-fields');
-    var guidances = form.querySelectorAll('.sr-guidance');
-    var isActive = <?= $isActiveClass ? 'true' : 'false' ?>;
-
-    // Hide the noscript fallback fields (they only show when JS is off)
-    var noscript = form.querySelector('noscript');
-
-    radios.forEach(function (radio) {
-        radio.addEventListener('change', function () {
-            // Hide all guidance
-            guidances.forEach(function (g) { g.style.display = 'none'; });
-
-            var type = this.value;
-
-            // Show relevant guidance
-            var guidance = document.getElementById('sr-guidance-' + type.toLowerCase());
-            if (guidance) guidance.style.display = 'block';
-
-            // For date changes on active classes, don't show the submit — they need to cancel instead
-            if (type === 'Date' && isActive) {
-                fields.style.display = 'none';
-            } else {
-                fields.style.display = 'block';
-            }
-        });
-    });
-})();
-</script>
 <script type="module">
     import { applyShowHide } from './assets/js/text-utils.js';
     applyShowHide();
