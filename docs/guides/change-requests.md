@@ -6,14 +6,9 @@ This is distinct from class-level change tracking (`classes_changes`), which rec
 
 ## Start from Service Requests
 
-The **Service Requests** page at `/requests.php` separates work into two sections:
+Open **Service Requests**, then choose a course under **Change a Course** in the **Courses** card. Select **Create Course Request** to begin the wizard described below.
 
-- **Courses** — request a new course, or select an existing course to change its title, description, audience, content, or other course details.
-- **Classes** — request a new classroom, webinar, or blended offering, or change an existing class.
-
-To **Change a Class**, choose a Webinar, Classroom, or Blended course and then choose a row in the class offerings table. eLearning courses are excluded from this picker. The table lists only **Active** and **Requested** classes starting today or later, ordered by date with the earliest first. Past and undated offerings are excluded. It has separate Item code, Date, and Location columns. Requested classes show a Requested badge in place of the item code. Webinar locations show the platform (such as Microsoft Teams or Zoom), matching the upcoming classes list. Selecting a course loads the table inline; long tables scroll within a panel with fixed column headings, a visible scrollbar, and a total count below the list. A bottom fade and scroll hint indicate more dates below and disappear at the end. The **Choose** button on each row opens the request form inline and brings it into view. The **Show Class Offerings** and **Choose** buttons also work without JavaScript.
-
-After selecting an offering, use the same Service Request form available on the class page: choose Cancellation, Date change, Venue change, or Other; enter the details; optionally set **Do not action until**; and submit. You are then taken to that class page, where the new request appears. Active classes require cancellation and a new offering to change a start date; the form explains this when Date change is selected.
+For the other actions on that page, see [Request a New Course](request-new-course.md), [Request New Class Offerings](request-class-offerings.md), or [Change a Class](class-service-requests.md).
 
 ## Browsing
 

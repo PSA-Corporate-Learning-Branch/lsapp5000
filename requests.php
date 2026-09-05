@@ -50,7 +50,7 @@ include __DIR__ . '/includes/header.php';
 <div class="container py-4">
     <div class="row justify-content-center">
         <div class="col-xl-10">
-            <h1>Service Requests<?= docInfoIcon('docs/guides/change-requests.md', 'About change requests') ?></h1>
+            <h1>Service Requests</h1>
             <p class="text-body-secondary">A course describes the learning. A class is a specific offering of that course, with its own dates and location.</p>
 
             <div class="request-sections my-4">
@@ -59,13 +59,13 @@ include __DIR__ . '/includes/header.php';
                     <p class="text-body-secondary">Create a course or change its content and course details.</p>
                     <div class="d-flex flex-column gap-4">
                         <div class="request-option">
-                            <h3 class="h5">Request a New Course</h3>
+                            <h3 class="h5">Request a New Course<?= docInfoIcon('docs/guides/request-new-course.md', 'About requesting a new course') ?></h3>
                             <p>Add a course that does not yet exist in the <a href="<?= $base ?>/courses.php">course list</a>.</p>
                             <p class="small text-body-secondary">For ELM courses, class dates can be requested once the course has been processed into ELM.</p>
                             <a href="<?= $base ?>/course_request.php" class="btn btn-primary">Request a New Course</a>
                         </div>
                         <div class="request-option">
-                            <h3 class="h5">Change a Course</h3>
+                            <h3 class="h5">Change a Course<?= docInfoIcon('docs/guides/change-requests.md', 'About changing a course') ?></h3>
                             <p>Open a new change request to update an existing course. </p>
                             <form method="post" action="<?= $base ?>/requests.php">
                                 <?= csrfField() ?>
@@ -88,7 +88,7 @@ include __DIR__ . '/includes/header.php';
                     <p class="text-body-secondary">Request new class dates or change a specific class offering.</p>
                     <div class="d-flex flex-column gap-4">
                         <div class="request-option">
-                            <h3 class="h5">New Class Offering</h3>
+                            <h3 class="h5">New Class Offering<?= docInfoIcon('docs/guides/request-class-offerings.md', 'About requesting a new class offering') ?></h3>
                             <form method="post" action="<?= $base ?>/requests.php">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="categoryid" value="New Class Date">
@@ -103,7 +103,7 @@ include __DIR__ . '/includes/header.php';
                             </form>
                         </div>
                         <div class="request-option">
-                            <h3 class="h5">Change a Class</h3>
+                            <h3 class="h5">Change a Class<?= docInfoIcon('docs/guides/class-service-requests.md', 'About changing a class') ?></h3>
                             <p>Choose an offering to request a cancellation, date change, venue change, or other update.</p>
                             <?php renderClassChangePicker($classOfferingCourses, $changeCourseId, $classes, $selectedClass); ?>
                         </div>

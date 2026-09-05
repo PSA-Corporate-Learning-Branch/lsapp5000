@@ -510,7 +510,7 @@ include 'includes/header.php';
                     <?php if (count($pendingChanges) > 0) : ?>
                         <span class="badge bg-warning text-dark"><?= count($pendingChanges) ?></span>
                     <?php endif; ?>
-                    <?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?>
+                    <?= docInfoIcon('docs/guides/class-service-requests.md', 'About changing a class') ?>
                 </h2>
 
                 <?php if ($class['status'] !== 'Inactive') : ?>

@@ -24,6 +24,9 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [People Picker](guides/people-picker.md) | The person-selection control on course team and facilitator forms |
 | [Course Team Roles](guides/course-team-roles.md) | Per-course team membership, role catalog, importance levels, dashboard, lifecycle |
 | [Change Requests](guides/change-requests.md) | Course modification workflow, comments, files, timeline |
+| [Request a New Course](guides/request-new-course.md) | Propose a new catalog entry using the course request wizard |
+| [Request New Class Offerings](guides/request-class-offerings.md) | Enter, review, and submit new dates for an existing course |
+| [Change a Class](guides/class-service-requests.md) | Request a cancellation, date change, venue change, or other class update |
 | [Data Sync](guides/data-sync.md) | ELM course sync, enrolment sync, feed publishing |
 | [Import Verification](guides/import-verification.md) | Read-only data checks after an import (verify-import.php) |
 | [Auto Email System](guides/auto-email-system.md) | Automatic email notifications — index linking to per-section guides |
