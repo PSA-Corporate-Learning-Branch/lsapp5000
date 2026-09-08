@@ -656,6 +656,7 @@ include 'includes/header.php';
                             <div class="form-text">Brief summary or overview. The overall purpose of the training in 2 to 3 
                             sentences (maximum). If possible, include course duration (hours), target learners &amp; delivery method.</div>
                         </div>
+                        <hr>
                         <div class="mb-3">
                             <label for="course_abstract" class="form-label">Course Abstract</label>
                             <textarea class="form-control" id="course_abstract" name="course_abstract" rows="6" data-easymde data-easymde-min-height="200px" data-platform="<?= $draft['platform_id'] ?>"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
