@@ -76,6 +76,7 @@ Admins can review the request, fill in missing details, and change its status wh
 
 ## Related
 
+- [Request a New Course](request-new-course.md)
 - [Classes](classes.md)
 - [Calendar and iCalendar Subscriptions](calendar.md)
 - [Course Team Roles](course-team-roles.md)

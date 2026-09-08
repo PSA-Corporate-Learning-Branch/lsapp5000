@@ -11,6 +11,48 @@ class SurveySyncTest extends TestCase
         require_once __DIR__ . '/../../includes/survey_sync.php';
     }
 
+    /**
+     * #476 opened Sync Responses to every authenticated user. surveys/edit.php is
+     * still requireAuth(1), so it may only ever be the fallback for someone who
+     * can actually open it — otherwise "wait 60 seconds" arrives as a 403.
+     */
+    public function testReturnUrlFallsBackToAPageTheUserCanOpen(): void
+    {
+        $this->assertSame('/lsapp/surveys/', surveySyncReturnUrl('/lsapp', '', false, 7));
+        $this->assertSame('/lsapp/surveys/edit.php?id=7', surveySyncReturnUrl('/lsapp', '', true, 7));
+    }
+
+    public function testCallerSuppliedReturnUrlWins(): void
+    {
+        $course = '/lsapp/course.php?id=COURSE001&tab=survey';
+        $this->assertSame($course, surveySyncReturnUrl('/lsapp', $course, false, 7));
+        $this->assertSame($course, surveySyncReturnUrl('/lsapp', $course, true, 7));
+        $this->assertSame($course, surveySyncReturnUrl('/lsapp', "  $course  ", false, 7));
+    }
+
+    /**
+     * The return_url arrives in a POST body, so it is attacker-controllable.
+     * Anything not inside the app is discarded rather than followed.
+     */
+    public function testReturnUrlOutsideTheAppIsIgnored(): void
+    {
+        foreach (
+            [
+                'https://evil.example/steal',
+                '//evil.example/steal',
+                '/evil.example',
+                '/lsappevil',
+                'javascript:alert(1)',
+            ] as $hostile
+        ) {
+            $this->assertSame(
+                '/lsapp/surveys/',
+                surveySyncReturnUrl('/lsapp', $hostile, false, 7),
+                "Followed an off-app return_url: $hostile"
+            );
+        }
+    }
+
     public function testFullSyncRequestDefaultsToFalseWhenModeIsMissing(): void
     {
         $this->assertFalse(isFullSurveySyncRequested([]));

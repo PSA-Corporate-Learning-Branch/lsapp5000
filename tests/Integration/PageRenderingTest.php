@@ -315,6 +315,80 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('<select name="member_person"', $html);
     }
 
+    /**
+     * #486: assigning who teaches a class is scheduling work, not administration,
+     * so facilitator add and remove are open to any authenticated user. The
+     * existing admin test above sets role_level = 1 first, so nothing covered the
+     * ordinary-user path this change exists for.
+     */
+    public function testOrdinaryUserMayAddAndRemoveAFacilitator(): void
+    {
+        $this->db->exec("UPDATE people SET role_level = 0, Super = '0' WHERE IDIR = 'TEST001'");
+
+        $added = $this->requestPage(
+            'class.php',
+            ['id' => 'CLASS001'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_facilitator', 'facilitator_person' => '2'],
+            ['REMOTE_USER' => 'IDIR\\TEST001', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertNull($added['error']);
+        $this->assertStringNotContainsString('Insufficient Privileges', $added['body']);
+        $this->assertSame(
+            1,
+            (int)$this->db->query(
+                "SELECT COUNT(*) FROM classes_people"
+                . " WHERE class_id = 'CLASS001' AND person_id = 2 AND role = 'Facilitator'"
+            )->fetchColumn(),
+            'an ordinary user could not add a facilitator (#486)'
+        );
+
+        // Removal is open for the same reason — an assignment you can add but not
+        // take back is half a tool.
+        $removed = $this->requestPage(
+            'class.php',
+            ['id' => 'CLASS001'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'remove_facilitator', 'facilitator_idir' => 'TEST002'],
+            ['REMOTE_USER' => 'IDIR\\TEST001', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertNull($removed['error']);
+        $this->assertSame(
+            0,
+            (int)$this->db->query(
+                "SELECT COUNT(*) FROM classes_people"
+                . " WHERE class_id = 'CLASS001' AND person_id = 2 AND role = 'Facilitator'"
+            )->fetchColumn(),
+            'an ordinary user could not remove a facilitator (#486)'
+        );
+    }
+
+    /**
+     * The boundary of what #486 opened. Assigned Admin is who owns the class
+     * record, and stays admin-only — a silently ignored POST, not a 403, because
+     * class.php's switch just skips the case.
+     */
+    public function testOrdinaryUserStillCannotAssignTheClassAdmin(): void
+    {
+        $this->db->exec("UPDATE people SET role_level = 0, Super = '0' WHERE IDIR = 'TEST001'");
+        $this->db->exec("UPDATE classes SET assigned_person_id = NULL WHERE class_id = 'CLASS001'");
+
+        $response = $this->requestPage(
+            'class.php',
+            ['id' => 'CLASS001'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_assigned', 'assigned_person' => '2'],
+            ['REMOTE_USER' => 'IDIR\\TEST001', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+
+        $this->assertNull($response['error']);
+        $this->assertNull(
+            $this->db->query("SELECT assigned_person_id FROM classes WHERE class_id = 'CLASS001'")->fetchColumn()
+                ?: null,
+            'an ordinary user assigned the class admin, which is still admin-only'
+        );
+    }
+
     public function testAdminClassAddFacilitatorHtmxReturnsSectionFragment(): void
     {
         // #108: an htmx add returns ONLY the #class-people-section fragment (no
@@ -389,7 +463,17 @@ class PageRenderingTest extends TestCase
             'cal_year' => $monday->format('Y'),
             'cal_month' => $monday->format('n'),
         ]);
-        $this->assertSame(2, substr_count($calendarHtml, '/class.php?id=CLASSSPAN'));
+        $crossesMonth = $monday->format('Y-m') !== $tuesday->format('Y-m');
+        $this->assertSame($crossesMonth ? 1 : 2, substr_count($calendarHtml, '/class.php?id=CLASSSPAN'));
+        if ($crossesMonth) {
+            // Each monthly view shows only the portion of the class in that month.
+            $nextMonthHtml = $this->renderPage('classes.php', [
+                'tab' => 'calendar',
+                'cal_year' => $tuesday->format('Y'),
+                'cal_month' => $tuesday->format('n'),
+            ]);
+            $this->assertSame(1, substr_count($nextMonthHtml, '/class.php?id=CLASSSPAN'));
+        }
 
         $dashboardHtml = $this->renderPage('index.php', ['week' => '0']);
         $this->assertSame(2, substr_count($dashboardHtml, '/class.php?id=CLASSSPAN'));

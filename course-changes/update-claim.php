@@ -6,24 +6,25 @@ require_once __DIR__ . '/../includes/email_service.php';
 
 requireAuth();
 
-header('Content-Type: application/json');
+$changeid = (string)($_POST['changeid'] ?? '');
+
+// Claiming is a plain form POST so it works without JavaScript (#456): every
+// exit below is a redirect back to the request with a flash, never a bare
+// response body the browser would render on its own.
+$backToRequest = APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid);
+$backToIndex = APP_BASE_PATH . '/course-changes/index.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    echo json_encode(['success' => false, 'message' => 'Invalid request method']);
-    exit;
+    redirectWithFlash($changeid ? $backToRequest : $backToIndex, 'Invalid request method.', 'danger');
 }
 
 // Verify CSRF token
 if (!verifyCSRFToken($_POST['csrf_token'] ?? '')) {
-    echo json_encode(['success' => false, 'message' => 'Invalid security token']);
-    exit;
+    redirectWithFlash($changeid ? $backToRequest : $backToIndex, 'Invalid security token.', 'danger');
 }
 
-$changeid = $_POST['changeid'] ?? '';
-
-if (empty($changeid)) {
-    echo json_encode(['success' => false, 'message' => 'Missing changeid parameter']);
-    exit;
+if ($changeid === '') {
+    redirectWithFlash($backToIndex, 'Missing change request.', 'danger');
 }
 
 try {
@@ -33,8 +34,7 @@ try {
     $current = $stmt->fetch();
 
     if (!$current) {
-        echo json_encode(['success' => false, 'message' => 'Change request not found']);
-        exit;
+        redirectWithFlash($backToIndex, 'Change request not found.', 'danger');
     }
 
     // Get the authenticated user. $actorId is the people.id FK — both the claim
@@ -86,13 +86,9 @@ try {
         ], $assigneeEmail ? [$assigneeEmail] : []);
     }
 
-    echo json_encode([
-        'success' => true,
-        'message' => 'Request claimed successfully',
-        'assigned_to' => $currentUser
-    ]);
+    redirectWithFlash($backToRequest, 'Request claimed successfully.', 'success');
 } catch (Exception $e) {
     $db->rollBack();
     app_log('error', 'Course change update-claim failed', ['error' => $e->getMessage()]);
-    echo json_encode(['success' => false, 'message' => 'Unable to update assignment right now.']);
+    redirectWithFlash($backToRequest, 'Unable to update assignment right now.', 'danger');
 }

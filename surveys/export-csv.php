@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/surveys_db.php';
 
-requireAuth(1);
+requireAuth(0);
 requireCSRFToken();
 
 $base = APP_BASE_PATH;

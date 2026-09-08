@@ -378,7 +378,7 @@ include 'includes/header.php';
                 </ol>
             </nav>
 
-            <h1 class="h4 mb-3">Request a Course<?= docInfoIcon('docs/guides/courses.md', 'About courses') ?></h1>
+            <h1 class="h4 mb-3">Request a Course<?= docInfoIcon('docs/guides/request-new-course.md', 'About requesting a new course') ?></h1>
 
             <link href="<?= $base ?>/assets/css/stepper.css" rel="stylesheet">
             <nav aria-label="Wizard progress" class="stepper mb-4">

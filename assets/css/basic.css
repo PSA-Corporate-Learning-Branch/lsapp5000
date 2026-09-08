@@ -621,6 +621,17 @@ button.doc-info-icon {
 /* Placement is done in assets/js/doc-help.js (positioned beside the icon). With
    JavaScript off, the platform's default centres the preview — still usable. */
 
+/* Person profile popover (includes/person_profile_service.php).
+   A floor and a ceiling, not a fixed width: 250px so the name, title and action
+   links never wrap to one word per line, capped so a long title grows the panel
+   instead of running off a narrow viewport. Titles wrap inside that range rather
+   than truncating — the card truncates, and the popover is where you go to read
+   the full value. */
+.person-profile-pop {
+    min-width: 250px;
+    max-width: min(22rem, 90vw);
+}
+
 /* ============================================================================
  * Collapsible sidebar (.app-sidebar)
  * ----------------------------------------------------------------------------
@@ -727,4 +738,157 @@ button.doc-info-icon {
 
 .dashboard-editor-dialog::backdrop {
     background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================================================
+ * Popover fallback guard
+ * ----------------------------------------------------------------------------
+ * .doc-help-pop relies on the UA's `[popover] { display: none }` rule to stay
+ * hidden until opened. A browser without the Popover API does not apply that
+ * rule, so every unopened popover would render as visible inline text.
+ *
+ * docInfoIcon()'s popovers are removed by doc-help.js in that case, but
+ * termInfoIcon()'s are not (that fallback rewrites a button into a link to the
+ * docs, and a term icon has no docs URL). Hiding them here covers both, and
+ * also covers JS being off on top of a missing Popover API.
+ *
+ * Supporting browsers skip this block entirely, so behaviour there is unchanged.
+ * ========================================================================== */
+@supports not (selector(:popover-open)) {
+    .doc-help-pop {
+        display: none;
+    }
+}
+
+/* ============================================================================
+ * Courses filter panel (.filter-group)
+ * ----------------------------------------------------------------------------
+ * The sidebar is a long stack of <details> groups. Left plain they read as one
+ * undifferentiated list with a lot of dead vertical space, so: separator rules
+ * instead of margins, a summary that reads as a real row, and a count of what
+ * is selected in a group that is closed. (#450)
+ *
+ * THE NATIVE MARKER IS LEFT ALONE. ON PURPOSE.
+ *
+ * The obvious styling here is `list-style: none` + `display: flex` on the
+ * <summary> to hide the triangle and float a custom chevron to the right. Do
+ * not. Removing the marker — via `list-style-type: none`, `::marker { content:
+ * "" }`, or by taking <summary> off `display: list-item` (which any other
+ * display value does) — makes Firefox stop announcing the expanded/collapsed
+ * state to NVDA and JAWS. The disclosure still works with a mouse and keyboard,
+ * so this is invisible in testing; a screen reader user just stops being told
+ * whether the group is open.
+ *   https://www.matuzo.at/blog/2023/details-summary
+ *
+ * So the layout is done INSIDE the summary instead: .filter-group__head is the
+ * flex container. The <summary> keeps display: list-item, keeps its marker, and
+ * the browser keeps rotating it on open for free — in every engine, with no CSS
+ * and no JS from us.
+ * ========================================================================== */
+.filter-group {
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.filter-group > summary,
+.filter-group > details > summary {
+    cursor: pointer;
+    /* list-style-position moves the marker OUT of the content box so the title
+       sits beside it instead of below. This only repositions the marker — it is
+       still generated and still announced, unlike list-style-type: none. The
+       left padding is the space it renders into. */
+    list-style-position: outside;
+    /* Left padding is the gutter the marker renders into, so it sets the gap
+       between triangle and title. Keep it a little wider than the glyph (~10px
+       at this font size) so the marker is never clipped by the sidebar edge. */
+    padding: 0.5rem 0.25rem 0.5rem 0.875rem;
+    margin: 0;
+    font-weight: 600;
+    border-radius: 0.375rem;
+    transition: background-color 0.12s ease;
+}
+
+.filter-group > summary:hover,
+.filter-group > details > summary:hover {
+    background-color: var(--bs-secondary-bg);
+}
+
+/* Flex lives here, not on the <summary>, so the marker survives. */
+.filter-group__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .filter-group > summary,
+    .filter-group > details > summary {
+        transition: none;
+    }
+}
+
+/* How many boxes are ticked in this group — the useful bit when it is closed.
+   margin-left:auto pushes it to the trailing edge of .filter-group__head. */
+.filter-group__count {
+    margin-left: auto;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.2rem 0.4rem;
+    border-radius: 0.75rem;
+    background-color: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+}
+
+.filter-group__body {
+    padding: 0.125rem 0.25rem 0.75rem;
+}
+
+/* Bootstrap's .form-check positions its input with float + a negative margin
+   into a 1.5em left padding. Switching the row to flex ignores the float and
+   the negative margin then drags the box against the label, so those three have
+   to be unwound together rather than just adding a gap. */
+.filter-group .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-left: 0;
+    margin-bottom: 0.25rem;
+    min-height: auto;
+}
+
+.filter-group .form-check-input {
+    float: none;
+    flex: 0 0 auto;
+    margin-top: 0;
+    margin-left: 0;
+}
+
+.filter-group .form-check-label {
+    margin-bottom: 0;
+}
+
+/* Completion Model hangs a group-level ? icon beside its <details>, in a
+   d-flex align-items-start wrapper. The summary now carries top padding, so
+   without a matching offset the ? floats above the group title. */
+.filter-group > .doc-info-icon {
+    margin-top: 0.5rem;
+}
+
+/* Slightly smaller than the heading-level .doc-info-icon, since this one sits
+   inline in a checkbox row rather than beside a heading.
+ *
+ * Deliberately NOT dimmed with opacity. Fading the icon to make it recede would
+ * push it under the 3:1 non-text contrast floor (WCAG 1.4.11) — it is a real
+ * control, not decoration. It recedes by being small and by inheriting
+ * .text-body-secondary, both of which keep contrast intact; .doc-info-icon
+ * above takes the same approach. */
+.term-info-icon {
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.8125rem;
+    line-height: 1;
 }

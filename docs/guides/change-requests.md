@@ -4,6 +4,12 @@ The course change request system at `/course-changes/` tracks modifications to c
 
 This is distinct from class-level change tracking (`classes_changes`), which records changes to individual class instances.
 
+## Start from Service Requests
+
+Open **Service Requests**, then choose a course under **Change a Course** in the **Courses** card. Select **Create Course Request** to begin the wizard described below.
+
+For the other actions on that page, see [Request a New Course](request-new-course.md), [Request New Class Offerings](request-class-offerings.md), or [Change a Class](class-service-requests.md).
+
 ## Browsing
 
 Navigate to **Course Changes** to see open and recent requests in the standard sidebar-and-table layout.
@@ -23,7 +29,7 @@ There is no approval-status filter in the sidebar; approval is shown per row and
 
 ## Creating a request
 
-Change requests start **from a course** — open the course and choose to raise a change request (the flow needs a `courseid`; there is no standalone "pick a course" form). Creation is an **8-step wizard** with a POST-redirect-GET pattern, so your progress is saved in a draft between steps and a refresh won't lose it:
+Course change requests start **from a course** — open the course and choose to raise a change request, or select it under **Change a Course** on the Service Requests page. Creation is an **8-step wizard** with a POST-redirect-GET pattern, so your progress is saved in a draft between steps and a refresh won't lose it:
 
 1. **Category** — the type of change
 2. **Scope** — Minor, Moderate, Major, or Unknown (choose Unknown if unsure and the team will assess)
@@ -74,6 +80,18 @@ The detail page shows the header (course, category, scope, urgent flag, progress
 - **Update progress and approval** — the controls on the detail page; every change is recorded in the timeline with actor and timestamp.
 - **Comments** — Markdown (EasyMDE editor, rendered with Parsedown), timestamped by author.
 - **Files and links** — attach supporting documents and reference URLs; files can be downloaded by anyone viewing the request.
+
+### Attachments
+
+Accepted formats: PDF, Word, Excel, PowerPoint, HTML, saved Outlook messages (`.msg`/`.eml`), CSV, TXT, PNG, JPG, GIF — 10 MB per file. Both the extension and the file's actual contents are checked, so a file renamed to get past the list is still refused.
+
+Attachments always download rather than opening in the browser. This is deliberate: an uploaded HTML page rendered in place would run in the app's own origin, with the viewer's session.
+
+To remove an attachment, edit the request, tick **Remove** beside the file, and save. Removal is recorded on the timeline and in the audit log, and cannot be undone.
+
+If an attachment can't be accepted, the rest of the request is still saved and the skipped file is named — you never lose a description or a draft to a rejected upload.
+
+Some requests created before the move to this system show attachments marked **File missing**. Those records list a file that was never copied across from the previous system; the reference is kept so the history stays accurate, but there is nothing to download. See `tools/migrate_legacy_change_files.php`.
 
 ## Cross-references
 

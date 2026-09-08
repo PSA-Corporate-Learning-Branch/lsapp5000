@@ -48,6 +48,11 @@ $emitResponse = static function () {
         'body_encoding' => 'base64',
         'status' => http_response_code() ?: 200,
         'headers' => headers_list(),
+        // The CLI SAPI keeps the response code from header() but throws the
+        // header string away, so headers_list() is always empty here. Redirects
+        // routed through redirectTo()/redirectWithFlash() record their target
+        // for us instead (#489).
+        'redirect' => $GLOBALS['__lsapp_redirect'] ?? null,
         'session' => $_SESSION ?? [],
         'error' => error_get_last(),
     ]);

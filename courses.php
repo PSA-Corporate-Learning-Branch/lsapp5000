@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/course_columns.php';
+require_once __DIR__ . '/includes/course_filter_help.php';
 
 // Require authentication to view courses
 requireAuth();
@@ -27,7 +28,16 @@ $search = $_GET['search'] ?? '';
 $topics = $_GET['topics'] ?? [];
 $audiences = $_GET['audiences'] ?? [];
 $delivery = $_GET['delivery'] ?? [];
-$status = $_GET['status'] ?? [];
+// Status defaults to Active on a first visit.
+//
+// The status_set sentinel is what makes that possible: unchecked checkboxes
+// submit nothing, so "no status param because this is a fresh page load" and
+// "no status param because the user unticked them all" arrive identically. The
+// hidden input rides on every submission of the filter form, so its presence
+// means the empty selection was deliberate and every status should show. Same
+// pattern as cols_set on this page.
+$statusSubmitted = isset($_GET['status_set']);
+$status = $_GET['status'] ?? ($statusSubmitted ? [] : ['Active']);
 $hubInclude = $_GET['hub_include'] ?? '';
 $openAccess = $_GET['open_access'] ?? '';
 $persistent = $_GET['persistent'] ?? '';
@@ -51,7 +61,7 @@ if (!is_array($delivery)) {
     $delivery = [];
 }
 if (!is_array($status)) {
-    $status = [];
+    $status = $statusSubmitted ? [] : ['Active'];
 }
 if (!is_array($partners)) {
     $partners = [];
@@ -92,28 +102,33 @@ if (!in_array($sortDir, ['asc', 'desc'])) {
     $sortDir = $sortColumn === 'Requested' ? 'desc' : 'asc';
 }
 
-// Get filter options from database
+// Get filter options from database.
+//
+// These select `description` as well as `name`: the filter sidebar renders an
+// info icon per term from it (#450). The taxonomies all carry descriptions
+// already — only Status and Publishing need hard-coded text, which lives in
+// includes/course_filter_help.php.
 $topicOptions = [];
-$stmt = $db->query("SELECT name FROM topics ORDER BY display_order");
+$stmt = $db->query("SELECT name, description FROM topics ORDER BY display_order");
 while ($row = $stmt->fetch()) {
-    $topicOptions[] = $row['name'];
+    $topicOptions[] = $row;
 }
 
 $audienceOptions = [];
-$stmt = $db->query("SELECT name FROM audiences ORDER BY display_order");
+$stmt = $db->query("SELECT name, description FROM audiences ORDER BY display_order");
 while ($row = $stmt->fetch()) {
-    $audienceOptions[] = $row['name'];
+    $audienceOptions[] = $row;
 }
 
 $deliveryOptions = [];
-$stmt = $db->query("SELECT DISTINCT dm.name FROM delivery_methods dm JOIN courses c ON c.delivery_method_id = dm.id WHERE c.status = 'Active' ORDER BY dm.display_order, dm.name");
+$stmt = $db->query("SELECT DISTINCT dm.name, dm.description FROM delivery_methods dm JOIN courses c ON c.delivery_method_id = dm.id WHERE c.status = 'Active' ORDER BY dm.display_order, dm.name");
 while ($row = $stmt->fetch()) {
-    $deliveryOptions[] = $row['name'];
+    $deliveryOptions[] = $row;
 }
 
 // Completion models — the active set, plus a slug→name lookup for chips.
 $modelOptions = [];
-$stmt = $db->query("SELECT slug, name FROM completion_models WHERE is_active = 1 ORDER BY display_order, name");
+$stmt = $db->query("SELECT slug, name, description FROM completion_models WHERE is_active = 1 ORDER BY display_order, name");
 while ($row = $stmt->fetch()) {
     $modelOptions[] = $row;
 }
@@ -499,6 +514,10 @@ include 'includes/header.php';
                 <h2 class="h5 mb-4">Filters</h2>
 
                 <form method="get" action="">
+                    <?php // Sentinel: see $statusSubmitted above. Present on every
+                          // submission, so an empty status[] reads as deliberate. ?>
+                    <input type="hidden" name="status_set" value="1">
+
                     <!-- Search -->
                     <div class="mb-4">
                         <label for="search" class="form-label">Search</label>
@@ -507,148 +526,196 @@ include 'includes/header.php';
                                placeholder="Search courses...">
                     </div>
 
-                    <!-- Status -->
-                    <details class="mb-4" open>
-                        <summary class="form-label fw-semibold mb-2">Status</summary>
-                        <div class="form-text small mb-2">Leave all unchecked to show every status.</div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" value="Active"
-                                   id="status_active" <?= in_array('Active', $status) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="status_active">Active</label>
+                    <?php
+                    // Filter groups. Each is a native <details> so the disclosure
+                    // needs no JavaScript; .filter-group supplies the separator,
+                    // the chevron and the selected-count badge (#450).
+                    //
+                    // The info icons render from termInfoIcon(). Note each icon is
+                    // a SIBLING of its <label>, never a child: a <button> inside
+                    // <label for="..."> toggles the checkbox on click, so nesting
+                    // it would make reading a description change the filter.
+                    $statusHelp = courseStatusFilterHelp();
+                    $publishingHelp = coursePublishingFilterHelp();
+                    $publishingActive = array_filter([$hubInclude, $openAccess, $persistent, $github], fn($v) => $v === 'yes');
+
+                    // Count badge for a closed group, so a collapsed section still
+                    // says how much it is narrowing by.
+                    $groupCount = function (int $n): string {
+                        return $n > 0
+                            ? '<span class="filter-group__count">' . $n . '</span>'
+                            : '';
+                    };
+                    ?>
+
+                    <!-- Status: values of courses.status. These OR together. -->
+                    <details class="filter-group" open>
+                        <summary><span class="filter-group__head">Status <?= $groupCount(count($status)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <div class="form-text small mb-2">Untick all to show every status.</div>
+                            <?php foreach (['Active', 'Inactive', 'Draft', 'Requested'] as $statusValue) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="status[]"
+                                       value="<?= htmlspecialchars($statusValue) ?>"
+                                       id="status_<?= strtolower($statusValue) ?>"
+                                       <?= in_array($statusValue, $status) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="status_<?= strtolower($statusValue) ?>">
+                                    <?= htmlspecialchars($statusValue) ?>
+                                </label>
+                                <?= termInfoIcon($statusValue, $statusHelp[$statusValue] ?? '') ?>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" value="Inactive"
-                                   id="status_inactive" <?= in_array('Inactive', $status) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="status_inactive">Inactive</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="status[]" value="Requested"
-                                   id="status_requested" <?= in_array('Requested', $status) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="status_requested">Requested</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="hub_include" value="yes"
-                                   id="hub_include" <?= $hubInclude === 'yes' ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="hub_include">LearningHUB</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="open_access" value="yes"
-                                   id="open_access" <?= $openAccess === 'yes' ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="open_access">Open Access</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="persistent" value="yes"
-                                   id="persistent" <?= $persistent === 'yes' ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="persistent">Persistent</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="github" value="yes"
-                                   id="github" <?= $github === 'yes' ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="github">GitHub</label>
+                    </details>
+
+                    <?php
+                    // Publishing: these were previously inside the Status group,
+                    // which implied they behaved like a status. They do not — each
+                    // is an independent parameter that ANDs, narrowing the results,
+                    // where the statuses above OR and widen them. (#450)
+                    ?>
+                    <details class="filter-group" <?= $publishingActive ? 'open' : '' ?>>
+                        <summary><span class="filter-group__head">Publishing <?= $groupCount(count($publishingActive)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <div class="form-text small mb-2">Each of these narrows the results further.</div>
+                            <?php
+                            $publishingState = [
+                                'hub_include' => $hubInclude,
+                                'open_access' => $openAccess,
+                                'persistent' => $persistent,
+                                'github' => $github,
+                            ];
+                            foreach ($publishingHelp as $param => $info) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="<?= $param ?>" value="yes"
+                                       id="<?= $param ?>"
+                                       <?= $publishingState[$param] === 'yes' ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="<?= $param ?>">
+                                    <?= htmlspecialchars($info['label']) ?>
+                                </label>
+                                <?= termInfoIcon($info['label'], $info['text'], $info['doc'] ?? '') ?>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
                     </details>
 
                     <!-- Topics -->
-                    <details class="mb-4" <?= !empty($topics) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Topics</summary>
-                        <?php foreach ($topicOptions as $topic) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="topics[]"
-                                   value="<?= htmlspecialchars($topic) ?>"
-                                   id="topic_<?= md5($topic) ?>"
-                                   <?= in_array($topic, $topics) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="topic_<?= md5($topic) ?>">
-                                <?= htmlspecialchars($topic) ?>
-                            </label>
+                    <details class="filter-group" <?= !empty($topics) ? 'open' : '' ?>>
+                        <summary><span class="filter-group__head">Topics <?= $groupCount(count($topics)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <?php foreach ($topicOptions as $topic) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="topics[]"
+                                       value="<?= htmlspecialchars($topic['name']) ?>"
+                                       id="topic_<?= md5($topic['name']) ?>"
+                                       <?= in_array($topic['name'], $topics) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="topic_<?= md5($topic['name']) ?>">
+                                    <?= htmlspecialchars($topic['name']) ?>
+                                </label>
+                                <?= termInfoIcon($topic['name'], (string)($topic['description'] ?? '')) ?>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <?php endforeach; ?>
                     </details>
 
                     <!-- Delivery Method -->
-                    <details class="mb-4" <?= !empty($delivery) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Delivery Method</summary>
-                        <?php foreach ($deliveryOptions as $method) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="delivery[]"
-                                   value="<?= htmlspecialchars($method) ?>"
-                                   id="delivery_<?= md5($method) ?>"
-                                   <?= in_array($method, $delivery) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="delivery_<?= md5($method) ?>">
-                                <?= htmlspecialchars($method) ?>
-                            </label>
+                    <details class="filter-group" <?= !empty($delivery) ? 'open' : '' ?>>
+                        <summary><span class="filter-group__head">Delivery Method <?= $groupCount(count($delivery)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <?php foreach ($deliveryOptions as $method) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="delivery[]"
+                                       value="<?= htmlspecialchars($method['name']) ?>"
+                                       id="delivery_<?= md5($method['name']) ?>"
+                                       <?= in_array($method['name'], $delivery) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="delivery_<?= md5($method['name']) ?>">
+                                    <?= htmlspecialchars($method['name']) ?>
+                                </label>
+                                <?= termInfoIcon($method['name'], (string)($method['description'] ?? '')) ?>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <?php endforeach; ?>
                     </details>
 
-                    <!-- Completion Model -->
-                    <!-- The help icon is a sibling of <details>, not a child of
-                         <summary>: <summary> is itself an interactive control, so a
-                         focusable descendant trips axe's nested-interactive rule and
-                         leaves the inner button unreachable for some AT. (#389) -->
-                    <div class="mb-4 d-flex align-items-start gap-1">
-                    <details class="flex-grow-1" <?= !empty($models) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Completion Model</summary>
-                        <?php foreach ($modelOptions as $m) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="models[]"
-                                   value="<?= htmlspecialchars($m['slug']) ?>"
-                                   id="model_<?= md5($m['slug']) ?>"
-                                   <?= in_array($m['slug'], $models) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="model_<?= md5($m['slug']) ?>">
-                                <?= htmlspecialchars($m['name']) ?>
-                            </label>
-                        </div>
-                        <?php endforeach; ?>
-                    </details>
-                    <?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
+                    <!-- Completion Model. The group-level help icon is a sibling of
+                         <details>, not a child of the summary element: summary is itself an
+                         interactive control, so a focusable descendant trips axe's
+                         nested-interactive rule and leaves the inner button
+                         unreachable for some AT. (#389) -->
+                    <div class="d-flex align-items-start gap-1 filter-group">
+                        <details class="flex-grow-1" <?= !empty($models) ? 'open' : '' ?>>
+                            <summary><span class="filter-group__head">Completion Model <?= $groupCount(count($models)) ?></span></summary>
+                            <div class="filter-group__body">
+                                <?php foreach ($modelOptions as $m) : ?>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="models[]"
+                                           value="<?= htmlspecialchars($m['slug']) ?>"
+                                           id="model_<?= md5($m['slug']) ?>"
+                                           <?= in_array($m['slug'], $models) ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="model_<?= md5($m['slug']) ?>">
+                                        <?= htmlspecialchars($m['name']) ?>
+                                    </label>
+                                    <?= termInfoIcon($m['name'], (string)($m['description'] ?? '')) ?>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                        <?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
                     </div>
 
                     <!-- Audience -->
-                    <details class="mb-4" <?= !empty($audiences) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Audience</summary>
-                        <?php foreach ($audienceOptions as $audience) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="audiences[]"
-                                   value="<?= htmlspecialchars($audience) ?>"
-                                   id="audience_<?= md5($audience) ?>"
-                                   <?= in_array($audience, $audiences) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="audience_<?= md5($audience) ?>">
-                                <?= htmlspecialchars($audience) ?>
-                            </label>
+                    <details class="filter-group" <?= !empty($audiences) ? 'open' : '' ?>>
+                        <summary><span class="filter-group__head">Audience <?= $groupCount(count($audiences)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <?php foreach ($audienceOptions as $audience) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="audiences[]"
+                                       value="<?= htmlspecialchars($audience['name']) ?>"
+                                       id="audience_<?= md5($audience['name']) ?>"
+                                       <?= in_array($audience['name'], $audiences) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="audience_<?= md5($audience['name']) ?>">
+                                    <?= htmlspecialchars($audience['name']) ?>
+                                </label>
+                                <?= termInfoIcon($audience['name'], (string)($audience['description'] ?? '')) ?>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <?php endforeach; ?>
                     </details>
 
                     <!-- Learning Partner -->
-                    <details class="mb-4" <?= !empty($partners) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Learning Partner</summary>
-                        <?php foreach ($partnerOptions as $partner) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="partners[]"
-                                   value="<?= htmlspecialchars($partner['id']) ?>"
-                                   id="partner_<?= $partner['id'] ?>"
-                                   <?= in_array((string)$partner['id'], $partners) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="partner_<?= $partner['id'] ?>">
-                                <?= htmlspecialchars($partner['name']) ?>
-                            </label>
+                    <details class="filter-group" <?= !empty($partners) ? 'open' : '' ?>>
+                        <summary><span class="filter-group__head">Learning Partner <?= $groupCount(count($partners)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <?php foreach ($partnerOptions as $partner) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="partners[]"
+                                       value="<?= htmlspecialchars($partner['id']) ?>"
+                                       id="partner_<?= $partner['id'] ?>"
+                                       <?= in_array((string)$partner['id'], $partners) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="partner_<?= $partner['id'] ?>">
+                                    <?= htmlspecialchars($partner['name']) ?>
+                                </label>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <?php endforeach; ?>
                     </details>
 
                     <!-- Registration Platform -->
-                    <details class="mb-4" <?= !empty($platforms) ? 'open' : '' ?>>
-                        <summary class="form-label fw-semibold mb-2">Registration Platform</summary>
-                        <?php foreach ($platformOptions as $plat) : ?>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="platforms[]"
-                                   value="<?= htmlspecialchars($plat) ?>"
-                                   id="platform_<?= md5($plat) ?>"
-                                   <?= in_array($plat, $platforms) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="platform_<?= md5($plat) ?>">
-                                <?= htmlspecialchars($plat) ?>
-                            </label>
+                    <details class="filter-group" <?= !empty($platforms) ? 'open' : '' ?>>
+                        <summary><span class="filter-group__head">Registration Platform <?= $groupCount(count($platforms)) ?></span></summary>
+                        <div class="filter-group__body">
+                            <?php foreach ($platformOptions as $plat) : ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="platforms[]"
+                                       value="<?= htmlspecialchars($plat) ?>"
+                                       id="platform_<?= md5($plat) ?>"
+                                       <?= in_array($plat, $platforms) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="platform_<?= md5($plat) ?>">
+                                    <?= htmlspecialchars($plat) ?>
+                                </label>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <?php endforeach; ?>
                     </details>
 
                     <?php // Sticky so Apply/Clear stay reachable while long filter

@@ -47,6 +47,8 @@ For tentative term planning, recurring series, facilitator confirmation, and sub
 
 ## Related
 
+- [Request New Class Offerings](request-class-offerings.md)
+- [Change a Class](class-service-requests.md)
 - [Courses](courses.md)
 - [Venues](venues.md)
 - [Calendar and iCalendar Subscriptions](calendar.md)

@@ -168,6 +168,17 @@ abstract class TestCase extends BaseTestCase
         $this->assertSame($expectedStatus, $response['status']);
     }
 
+    /**
+     * Assert the page redirected, and to where.
+     *
+     * The target cannot be read back from the SAPI: render_page.php runs under
+     * CLI, where header() keeps the response code but discards the header string,
+     * so headers_list() is always empty (#489). Redirects that go through
+     * redirectTo()/redirectWithFlash() record their target for us. A page that
+     * still calls header('Location: ...') directly is invisible here, so say so
+     * plainly rather than reporting a missing header the SAPI was never going to
+     * provide.
+     */
     protected function assertRedirectsTo(array $response, string $expectedPath): void
     {
         $status = $response['status'];
@@ -175,14 +186,28 @@ abstract class TestCase extends BaseTestCase
             in_array($status, [301, 302, 303, 307, 308], true),
             "Expected redirect status, got $status"
         );
-        $location = null;
-        foreach ($response['headers'] ?? [] as $header) {
-            if (stripos($header, 'Location:') === 0) {
-                $location = trim(substr($header, 9));
-                break;
+
+        $location = $response['redirect'] ?? null;
+
+        // Kept for any SAPI that does report headers; under CLI this finds nothing.
+        if ($location === null) {
+            foreach ($response['headers'] ?? [] as $header) {
+                if (stripos($header, 'Location:') === 0) {
+                    $location = trim(substr($header, 9));
+                    break;
+                }
             }
         }
-        $this->assertNotNull($location, 'No Location header in redirect response');
+
+        $this->assertNotNull(
+            $location,
+            "The page redirected ($status) but did not record where to. It is very "
+            . "likely calling header('Location: ...') directly — route it through "
+            . 'redirectTo() or redirectWithFlash() in includes/flash.php to make the '
+            . 'target assertable (#489). Where the target is chosen by logic worth '
+            . 'pinning, a pure function plus a unit test beats asserting through this '
+            . 'harness at all.'
+        );
         $this->assertStringContainsString($expectedPath, $location);
     }
 
