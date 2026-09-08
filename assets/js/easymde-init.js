@@ -24,8 +24,8 @@ function initEasyMDE(root) {
 
         var minHeight = textarea.getAttribute('data-easymde-min-height') || '150px';
         var maxHeight = textarea.getAttribute('data-easymde-max-height') || undefined;
-        var minLength = textarea.getAttribute('data-min') ?? undefined;
-        var maxLength = textarea.getAttribute('data-max') ? textarea.getAttribute('data-max') - 1 : undefined;
+        var minLength = textarea.getAttribute('data-min') ? parseInt(textarea.getAttribute('data-min')) : undefined;
+        var maxLength = textarea.getAttribute('data-max') ? parseInt(textarea.getAttribute('data-max')) : undefined;
         var platform = textarea.getAttribute('data-platform') ?? undefined;
         var toolbar = [
             {

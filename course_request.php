@@ -642,7 +642,8 @@ include 'includes/header.php';
 
             <?php elseif ($step === 4) : ?>
                     <?php $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system'; ?>
-                    <?php $isEasyMde = !$isPsaLearningSystem ?>
+                    <?php $isEasyMde = !$isPsaLearningSystem; ?>
+                    <?php $descriptionLimit = $isPsaLearningSystem ? '254' : ''; ?>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="current_step" value="4">
@@ -651,8 +652,8 @@ include 'includes/header.php';
                             <?php if ($isPsaLearningSystem) : ?>
                                 <span class="form-text"> (254 characters max, including spaces)</span>
                             <?php endif; ?>
-                            <textarea class="form-control" id="course_description" name="course_description" maxlength="<?= $isPsaLearningSystem ? '254' : '' ?>" rows="3"
-                            data-easymde data-easymde-min-height="100px" data-platform="<?= $draft['platform_id'] ?>" data-max="255"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
+                            <textarea class="form-control" id="course_description" name="course_description" maxlength="<?= $descriptionLimit ?>" rows="3"
+                            data-easymde data-easymde-min-height="100px" data-platform="<?= $draft['platform_id'] ?>" data-max="<?= $descriptionLimit ?>"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
                             <div class="form-text">Brief summary or overview. The overall purpose of the training in 2 to 3 
                             sentences (maximum). If possible, include course duration (hours), target learners &amp; delivery method.</div>
                         </div>
