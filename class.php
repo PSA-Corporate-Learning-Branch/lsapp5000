@@ -200,13 +200,13 @@ if (!empty($class['assigned_person_id'])) {
 // Look up requested by and modified by via FK
 $requestedByPerson = null;
 if (!empty($class['requested_by_person_id'])) {
-    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
+    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE id = ?");
     $rbStmt->execute([$class['requested_by_person_id']]);
     $requestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
 }
 $modifiedByPerson = null;
 if (!empty($class['modified_by_person_id'])) {
-    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
+    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE id = ?");
     $mbStmt->execute([$class['modified_by_person_id']]);
     $modifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
 }
@@ -675,41 +675,48 @@ include 'includes/header.php';
                 <?php if ($requestedByPerson || $modifiedByPerson) : ?>
                     <!-- Requested By -->
                     <?php if ($requestedByPerson) : ?>
-                        <div class="small text-body-secondary text-uppercase fw-semibold my-2">Requested<?= !empty($class['requested']) ? ' ' . date('M j, Y', strtotime($class['requested'])) : '' ?></div>
-                        <div class="d-flex align-items-center gap-3">
-                            <?php if (!empty($requestedByPerson['profile_image'])) : ?>
-                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                            <?php else : ?>
-                                <?= profilePlaceholder(displayName($requestedByPerson), 40) ?>
-                            <?php endif; ?>
-                            <div>
-                                <a href="person.php?id=<?= urlencode($requestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($requestedByPerson)) ?></a>
-                                <?php if ($requestedByPerson['title']) : ?>
-                                    <div class="text-body-secondary small"><?= htmlspecialchars($requestedByPerson['title']) ?></div>
-                                <?php endif; ?>
-                            </div>
+                        <div class="small text-body-secondary text-uppercase fw-semibold mt-2">Requested<?= !empty($class['requested']) ? ' ' . date('M j, Y', strtotime($class['requested'])) : '' ?></div>
+                        <div class="list-group list-group-flush d-flex mt-0">
+                            <?php
+                                $requestedName = displayName($requestedByPerson);
+                                $requestedTitle = $requestedByPerson['title'] ?? '';
+                                $requestedEmail = $requestedByPerson['email'] ?? '';
+                                $requestedIdir = $requestedByPerson['idir'] ?? '';
+                                $requestedProfileImage = $requestedByPerson['profile_image'] ?? '';
+
+                                echo createPersonProfile(
+                                    $requestedName,
+                                    $requestedTitle,
+                                    $requestedEmail,
+                                    $requestedIdir,
+                                    $requestedProfileImage
+                                );
+                            ?>
                         </div>
                     <?php endif; ?>
+
                     <!-- Modified By -->
                     <?php if ($modifiedByPerson) : ?>
-                        <div class="small text-body-secondary text-uppercase fw-semibold my-2">Modified<?= !empty($class['modified']) ? ' ' . date('M j, Y', strtotime($class['modified'])) : '' ?></div>
-                        <div class="d-flex align-items-center gap-3">
-                            <?php if (!empty($modifiedByPerson['profile_image'])) : ?>
-                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                            <?php else : ?>
-                                <?= profilePlaceholder(displayName($modifiedByPerson), 40) ?>
-                            <?php endif; ?>
-                            <div>
-                                <a href="person.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($modifiedByPerson)) ?></a>
-                                <?php if ($modifiedByPerson['title']) : ?>
-                                    <div class="text-body-secondary small"><?= htmlspecialchars($modifiedByPerson['title']) ?></div>
-                                <?php endif; ?>
-                            </div>
+                        <div class="small text-body-secondary text-uppercase fw-semibold mt-2">Modified<?= !empty($class['modified']) ? ' ' . date('M j, Y', strtotime($class['modified'])) : '' ?></div>
+                        <div class="list-group list-group-flush d-flex mt-0">
+                            <?php
+                                $modifiedName = displayName($modifiedByPerson);
+                                $modifiedTitle = $modifiedByPerson['title'] ?? '';
+                                $modifiedEmail = $modifiedByPerson['email'] ?? '';
+                                $modifiedIdir = $modifiedByPerson['idir'] ?? '';
+                                $modifiedProfileImage = $modifiedByPerson['profile_image'] ?? '';
+
+                                echo createPersonProfile(
+                                    $modifiedName,
+                                    $modifiedTitle,
+                                    $modifiedEmail,
+                                    $modifiedIdir,
+                                    $modifiedProfileImage
+                                );
+                            ?>
                         </div>
                     <?php endif; ?>
-                
                 <?php endif; ?>
-                
 
             </div>
 
