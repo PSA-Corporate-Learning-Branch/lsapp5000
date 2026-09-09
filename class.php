@@ -886,104 +886,11 @@ include 'includes/header.php';
                             </form>
                         </div>
                     </div>
-                    <!-- Assigned Admin --> 
-                    <div class="col-md-6">
-                        <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin<?= count($assignedPeople) > 1 ? 's' : '' ?></div>
-                            <?php foreach ($assignedPeople as $ap) : ?>
-                            <div class="d-flex align-items-center gap-3 mb-2">
-                                <?php if (!empty($ap['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($ap['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder(displayName($ap), 40) ?>
-                                <?php endif; ?>
-                                <div class="flex-grow-1">
-                                    <a href="person.php?id=<?= urlencode($ap['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($ap)) ?></a>
-                                    <?php if ($ap['title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($ap['title']) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                                <?php if (isAdmin()) : ?>
-                                <form method="post" class="d-inline"
-                                      hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="remove_assigned">
-                                    <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['idir']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-                                </form>
-                                <?php endif; ?>
-                            </div>
-                            <?php endforeach; ?>
-                            <?php $addChange = 'Change'; ?>
-                            <?php if (empty($assignedPeople)) : ?>
-                                <?php $addChange = 'Add'; ?>
-                                <p class="text-body-secondary small mb-2">No admin assigned.</p>
-                            <?php endif; ?>
-                            <?php if (isAdmin()) : ?>
-                            <form method="post" class="mt-2"
-                                  hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                <input type="hidden" name="action" value="add_assigned">
-                                <?= peoplePickerField($db, [
-                                    'name' => 'assigned_person',
-                                    'scope' => 'active',
-                                    'label' => "$addChange admin",
-                                    'placeholder' => 'Type a name or IDIR…',
-                                ]) ?>
-                            </form>
-                            <?php endif; ?>
-                        </div>
-                    </div>
                 </div>
                 </div><!-- /#class-people-section -->
                 <?php if ($isPeopleFragment) {
                     exit;
                 } ?>
-
-                <?php if ($requestedByPerson || $modifiedByPerson) : ?>
-                <div class="row g-3 mb-4">
-                    <?php if ($requestedByPerson) : ?>
-                    <div class="<?= $modifiedByPerson ? 'col-md-6' : 'col' ?>">
-                        <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Requested<?= !empty($class['requested']) ? ' ' . date('M j, Y', strtotime($class['requested'])) : '' ?></div>
-                            <div class="d-flex align-items-center gap-3">
-                                <?php if (!empty($requestedByPerson['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder(displayName($requestedByPerson), 40) ?>
-                                <?php endif; ?>
-                                <div>
-                                    <a href="person.php?id=<?= urlencode($requestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($requestedByPerson)) ?></a>
-                                    <?php if ($requestedByPerson['title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($requestedByPerson['title']) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($modifiedByPerson) : ?>
-                    <div class="<?= $requestedByPerson ? 'col-md-6' : 'col' ?>">
-                        <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Modified<?= !empty($class['modified']) ? ' ' . date('M j, Y', strtotime($class['modified'])) : '' ?></div>
-                            <div class="d-flex align-items-center gap-3">
-                                <?php if (!empty($modifiedByPerson['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder(displayName($modifiedByPerson), 40) ?>
-                                <?php endif; ?>
-                                <div>
-                                    <a href="person.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($modifiedByPerson)) ?></a>
-                                    <?php if ($modifiedByPerson['title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($modifiedByPerson['title']) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                </div>
-                <?php endif; ?>
 
                 <?php if (!empty($otherSessions)) : ?>
                 <div class="mb-4">
