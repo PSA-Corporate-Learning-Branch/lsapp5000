@@ -612,7 +612,7 @@ include 'includes/header.php';
                     <?php endif; ?>
                 </div><!-- /[data-pf-anchor="class-service-requests"] -->
 
-                <h2 class="h6 text-body-secondary text-uppercase m-2">History</h2>
+                <h2 class="h6 text-body-secondary text-uppercase mt-4">History</h2>
 
                 <!-- Assigned Admin -->
                 <?php if ($isAdminFragment) {
@@ -624,29 +624,42 @@ include 'includes/header.php';
                     <?php if ($isAdminFragment && $flashMessage) : ?>
                         <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
                     <?php endif; ?>
-                    <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin</div>
+                    <div class="small text-body-secondary text-uppercase fw-semibold mt-2">Assigned Admin</div>
                     <?php if ($assignedPerson) : ?>
-                        <div class="d-flex align-items-center gap-3 mb-2">
-                            <?php if (!empty($assignedPerson['profile_image'])) : ?>
-                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($assignedPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                            <?php else : ?>
-                                <?= profilePlaceholder(displayName($assignedPerson), 40) ?>
-                            <?php endif; ?>
-                            <div class="flex-grow-1">
-                                <a href="person.php?id=<?= urlencode($assignedPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($assignedPerson)) ?></a>
-                                <?php if ($assignedPerson['title']) : ?>
-                                    <div class="text-body-secondary small"><?= htmlspecialchars($assignedPerson['title']) ?></div>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (isAdmin()) : ?>
-                            <form method="post" class="d-inline"
-                                    hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                <input type="hidden" name="action" value="remove_assigned">
-                                <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($assignedPerson['idir']) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-                            </form>
-                            <?php endif; ?>
+                        <div class="list-group list-group-flush d-flex mt-0">
+                            <?php
+                            $assignedName = displayName($assignedPerson);
+                            $assignedTitle = $assignedPerson['title'] ?? '';
+                            $assignedEmail = $assignedPerson['email'] ?? '';
+                            $assignedIdir = $assignedPerson['idir'] ?? '';
+                            $assignedProfileImage = $assignedPerson['profile_image'] ?? '';
+
+                            $removeAssignedForm = '';
+
+                            if (isAdmin()) {
+                                $assignedPostUrl = APP_BASE_PATH . "/class.php?id=" . urlencode($classId);
+                                $assignedCsrfToken = htmlspecialchars(generateCSRFToken());
+                                $assignedIdirEscaped = htmlspecialchars($assignedIdir);
+
+                                $removeAssignedForm = <<<HTML
+                                    <form method="post" class="d-inline"
+                                        hx-post="$assignedPostUrl" hx-target="#assigned-admin-section" hx-swap="outerHTML">
+                                        <input type="hidden" name="csrf_token" value="$assignedCsrfToken">
+                                        <input type="hidden" name="action" value="remove_assigned">
+                                        <input type="hidden" name="assigned_idir" value="$assignedIdirEscaped">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    </form>
+                                HTML;
+                            }
+                            echo createPersonProfile(
+                                $assignedName,
+                                $assignedTitle,
+                                $assignedEmail,
+                                $assignedIdir,
+                                $assignedProfileImage,
+                                $removeAssignedForm
+                            );
+                            ?>
                         </div>
                     <?php endif; ?>
                     <?php $addChange = 'Change'; ?>
@@ -655,7 +668,7 @@ include 'includes/header.php';
                         <p class="text-body-secondary small mb-2">No admin assigned.</p>
                     <?php endif; ?>
                     <?php if (isAdmin()) : ?>
-                        <form method="post" class="mt-2"
+                        <form method="post" class="small mt-0 ms-3"
                                 hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                             <input type="hidden" name="action" value="add_assigned">
@@ -853,7 +866,7 @@ include 'includes/header.php';
                             <?php if ($isPeopleFragment && $flashMessage) : ?>
                                 <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
                             <?php endif; ?>
-                            <div class="p-3 bg-body-tertiary rounded h-100">
+                            <div class="p-3 bg-body-tertiary border border-light-subtle rounded h-100">
                                 <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
                                     <div class="list-group list-group-flush d-flex mt-2">
                                         <?php foreach ($facilitatorPeople as $fp) {
@@ -889,7 +902,7 @@ include 'includes/header.php';
                                 <?php if (empty($facilitatorPeople)) : ?>
                                     <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
                                 <?php endif; ?>
-                                <form method="post" class="mt-2"
+                                <form method="post" class="small mt-0 ms-3"
                                     hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="add_facilitator">
