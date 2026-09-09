@@ -187,13 +187,13 @@ if (!empty($class['facilitating'])) {
         $facilitatorPeople = $fpStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
-$assignedPeople = [];
+$assignedPerson = [];
 if (!empty($class['assigned_person_id'])) {
     $apStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, email, profile_image FROM people WHERE id = ?");
     $apStmt->execute([$class['assigned_person_id']]);
     $row = $apStmt->fetch(PDO::FETCH_ASSOC);
     if ($row) {
-        $assignedPeople = [$row];
+        $assignedPerson = $row;
     }
 }
 
@@ -624,18 +624,18 @@ include 'includes/header.php';
                     <?php if ($isAdminFragment && $flashMessage) : ?>
                         <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
                     <?php endif; ?>
-                    <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin<?= count($assignedPeople) > 1 ? 's' : '' ?></div>
-                    <?php foreach ($assignedPeople as $ap) : ?>
+                    <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin</div>
+                    <?php if ($assignedPerson) : ?>
                         <div class="d-flex align-items-center gap-3 mb-2">
-                            <?php if (!empty($ap['profile_image'])) : ?>
-                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($ap['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                            <?php if (!empty($assignedPerson['profile_image'])) : ?>
+                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($assignedPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
                             <?php else : ?>
-                                <?= profilePlaceholder(displayName($ap), 40) ?>
+                                <?= profilePlaceholder(displayName($assignedPerson), 40) ?>
                             <?php endif; ?>
                             <div class="flex-grow-1">
-                                <a href="person.php?id=<?= urlencode($ap['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($ap)) ?></a>
-                                <?php if ($ap['title']) : ?>
-                                    <div class="text-body-secondary small"><?= htmlspecialchars($ap['title']) ?></div>
+                                <a href="person.php?id=<?= urlencode($assignedPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($assignedPerson)) ?></a>
+                                <?php if ($assignedPerson['title']) : ?>
+                                    <div class="text-body-secondary small"><?= htmlspecialchars($assignedPerson['title']) ?></div>
                                 <?php endif; ?>
                             </div>
                             <?php if (isAdmin()) : ?>
@@ -643,29 +643,29 @@ include 'includes/header.php';
                                     hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                 <input type="hidden" name="action" value="remove_assigned">
-                                <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['idir']) ?>">
+                                <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($assignedPerson['idir']) ?>">
                                 <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                             </form>
                             <?php endif; ?>
                         </div>
-                    <?php endforeach; ?>
+                    <?php endif; ?>
                     <?php $addChange = 'Change'; ?>
-                    <?php if (empty($assignedPeople)) : ?>
+                    <?php if (empty($assignedPerson)) : ?>
                         <?php $addChange = 'Add'; ?>
                         <p class="text-body-secondary small mb-2">No admin assigned.</p>
                     <?php endif; ?>
                     <?php if (isAdmin()) : ?>
-                    <form method="post" class="mt-2"
-                            hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                        <input type="hidden" name="action" value="add_assigned">
-                        <?= peoplePickerField($db, [
-                            'name' => 'assigned_person',
-                            'scope' => 'active',
-                            'label' => "$addChange admin",
-                            'placeholder' => 'Type a name or IDIR…',
-                        ]) ?>
-                    </form>
+                        <form method="post" class="mt-2"
+                                hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                            <input type="hidden" name="action" value="add_assigned">
+                            <?= peoplePickerField($db, [
+                                'name' => 'assigned_person',
+                                'scope' => 'active',
+                                'label' => "$addChange admin",
+                                'placeholder' => 'Type a name or IDIR…',
+                            ]) ?>
+                        </form>
                     <?php endif; ?>
                 </div>
                 <?php if ($isAdminFragment) {
@@ -877,7 +877,6 @@ include 'includes/header.php';
                                                 $profileImage,
                                                 $removeForm
                                             );
-
                                         } ?>
                                 </div>
                                 <?php if (empty($facilitatorPeople)) : ?>
