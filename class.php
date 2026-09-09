@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/db_connection.php';
 require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/class_service.php';
 require_once __DIR__ . '/includes/class_service_request_form.php';
+require_once __DIR__ . '/includes/person_profile_service.php';
 
 // Require authentication to view class details
 requireAuth();
@@ -839,54 +840,64 @@ include 'includes/header.php';
                     htmxAnnounce($flashMessage ?: 'People list updated.');
                 } ?>
                 <div id="class-people-section">
-                <?php if ($isPeopleFragment && $flashMessage) : ?>
-                <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
-                <?php endif; ?>
-                <div class="row g-3 mb-4">
-                    <!-- Facilitators -->
-                    <div class="col-md-6">
-                        <div class="p-3 bg-body-tertiary rounded h-100">
-                            <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
-                            <?php foreach ($facilitatorPeople as $fp) : ?>
-                            <div class="d-flex align-items-center gap-3 mb-2">
-                                <?php if (!empty($fp['profile_image'])) : ?>
-                                    <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($fp['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder(displayName($fp), 40) ?>
-                                <?php endif; ?>
-                                <div class="flex-grow-1">
-                                    <a href="person.php?id=<?= urlencode($fp['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($fp)) ?></a>
-                                    <?php if ($fp['title']) : ?>
-                                        <div class="text-body-secondary small"><?= htmlspecialchars($fp['title']) ?></div>
-                                    <?php endif; ?>
+                    <div class="row g-3 mb-4">
+                        <!-- Facilitators -->
+                        <div class="col-md-6">
+                            <?php if ($isPeopleFragment && $flashMessage) : ?>
+                                <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
+                            <?php endif; ?>
+                            <div class="p-3 bg-body-tertiary rounded h-100">
+                                <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
+                                    <div class="list-group list-group-flush d-flex mt-2">
+                                        <?php foreach ($facilitatorPeople as $fp) {
+                                            $name = displayName($fp);
+                                            $title = $fp['title'] ?? '';
+                                            $email = $fp['email'] ?? '';
+                                            $idir = $fp['idir'] ?? '';
+                                            $profileImage = $fp['profile_image'] ?? '';
+
+                                            $postUrl = APP_BASE_PATH . "/class.php?id=" . urlencode($classId);
+                                            $csrfToken = htmlspecialchars(generateCSRFToken());
+                                            $idirEscaped = htmlspecialchars($fp['idir']);
+                                            $removeForm = <<<HTML
+                                                <form method="post" class="d-inline"
+                                                    hx-post="$postUrl" hx-target="#class-people-section" hx-swap="outerHTML">
+                                                    <input type="hidden" name="csrf_token" value="$csrfToken">
+                                                    <input type="hidden" name="action" value="remove_facilitator">
+                                                    <input type="hidden" name="facilitator_idir" value="$idirEscaped">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                                </form>
+                                            HTML;
+
+                                            echo createPersonProfile(
+                                                $name,
+                                                $title,
+                                                $email,
+                                                $idir,
+                                                $profileImage,
+                                                $removeForm
+                                            );
+
+                                        } ?>
                                 </div>
-                                <form method="post" class="d-inline"
-                                      hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
+                                <?php if (empty($facilitatorPeople)) : ?>
+                                    <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
+                                <?php endif; ?>
+                                <form method="post" class="mt-2"
+                                    hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="remove_facilitator">
-                                    <input type="hidden" name="facilitator_idir" value="<?= htmlspecialchars($fp['idir']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    <input type="hidden" name="action" value="add_facilitator">
+                                    <?= peoplePickerField($db, [
+                                        'name' => 'facilitator_person',
+                                        'scope' => 'active',
+                                        'allow_external' => true,
+                                        'label' => 'Add facilitator',
+                                        'placeholder' => 'Type a name or IDIR…',
+                                    ]) ?>
                                 </form>
                             </div>
-                            <?php endforeach; ?>
-                            <?php if (empty($facilitatorPeople)) : ?>
-                                <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
-                            <?php endif; ?>
-                            <form method="post" class="mt-2"
-                                  hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                <input type="hidden" name="action" value="add_facilitator">
-                                <?= peoplePickerField($db, [
-                                    'name' => 'facilitator_person',
-                                    'scope' => 'active',
-                                    'allow_external' => true,
-                                    'label' => 'Add facilitator',
-                                    'placeholder' => 'Type a name or IDIR…',
-                                ]) ?>
-                            </form>
                         </div>
                     </div>
-                </div>
                 </div><!-- /#class-people-section -->
                 <?php if ($isPeopleFragment) {
                     exit;
