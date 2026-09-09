@@ -23,6 +23,7 @@ $isHtmxPost = !empty($_SERVER['HTTP_HX_REQUEST']);
 // People add/remove actions re-render only #class-people-section as an htmx
 // fragment (no full reload). See the section boundary further down. (#108)
 $isPeopleFragment = false;
+$isAdminFragment = false;
 
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -105,11 +106,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $isPeopleFragment = $isHtmxPost && in_array(
         $action,
-        ['add_facilitator', 'remove_facilitator', 'add_assigned', 'remove_assigned'],
+        ['add_facilitator', 'remove_facilitator'],
+        true
+    );
+    $isAdminFragment = $isHtmxPost && in_array(
+        $action,
+        ['add_assigned', 'remove_assigned'],
         true
     );
 
-    if ($isPeopleFragment) {
+    if ($isPeopleFragment || $isAdminFragment) {
         // Buffer the full-page render; the #class-people-section boundary below
         // discards it and emits just that section for the htmx swap.
         ob_start();
@@ -506,104 +512,204 @@ include 'includes/header.php';
 
                 <!-- Service Requests -->
                 <div data-pf-anchor="class-service-requests">
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Service Requests
-                    <?php if (count($pendingChanges) > 0) : ?>
-                        <span class="badge bg-warning text-dark"><?= count($pendingChanges) ?></span>
+                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Service Requests
+                        <?php if (count($pendingChanges) > 0) : ?>
+                            <span class="badge bg-warning text-dark"><?= count($pendingChanges) ?></span>
+                        <?php endif; ?>
+                        <?= docInfoIcon('docs/guides/class-service-requests.md', 'About changing a class') ?>
+                    </h2>
+
+                    <?php if ($class['status'] !== 'Inactive') : ?>
+                    <details class="mb-2" id="sr-form-details">
+                        <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
+                        <div class="p-2 mt-2 border rounded">
+                            <?php renderClassServiceRequestForm($class); ?>
+                        </div>
+                    </details>
+                    <?php else : ?>
+                    <p class="text-body-secondary small">Inactive — no new requests.</p>
                     <?php endif; ?>
-                    <?= docInfoIcon('docs/guides/class-service-requests.md', 'About changing a class') ?>
-                </h2>
 
-                <?php if ($class['status'] !== 'Inactive') : ?>
-                <details class="mb-2" id="sr-form-details">
-                    <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
-                    <div class="p-2 mt-2 border rounded">
-                        <?php renderClassServiceRequestForm($class); ?>
-                    </div>
-                </details>
-                <?php else : ?>
-                <p class="text-body-secondary small">Inactive — no new requests.</p>
-                <?php endif; ?>
-
-                <?php foreach ($pendingChanges as $change) : ?>
-                <div class="mb-2 p-2 bg-warning-subtle rounded small">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
-                        <small class="text-body-secondary">
-                            <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                        </small>
-                    </div>
-                    <?php if (!empty($change['scheduled'])) : ?>
-                    <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['scheduled']) ?></small></div>
-                    <?php endif; ?>
-                    <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
-                    <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['requested_by_idir'] ?? '') ?></div>
-
-                    <?php if (isAdmin()) : ?>
-                    <div class="d-flex gap-1">
-                        <details class="flex-fill">
-                            <summary class="btn btn-sm btn-outline-success py-0 w-100">Complete</summary>
-                            <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                <input type="hidden" name="action" value="complete_sr">
-                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                                <label for="response-<?= htmlspecialchars($change['id']) ?>" class="visually-hidden">Response</label>
-                                <textarea name="Response" id="response-<?= htmlspecialchars($change['id']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
-                                <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
-                            </form>
-                        </details>
-                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                            <input type="hidden" name="action" value="delete_sr">
-                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
-                    </div>
-                    <?php endif; ?>
-                </div>
-                <?php endforeach; ?>
-
-                <?php if (count($completedChanges) > 0) : ?>
-                <details class="mt-2">
-                    <summary class="text-body-secondary small">Completed (<?= count($completedChanges) ?>)</summary>
-                    <?php foreach ($completedChanges as $change) : ?>
-                    <div class="mb-2 p-2 bg-body-secondary rounded small mt-2">
+                    <?php foreach ($pendingChanges as $change) : ?>
+                    <div class="mb-2 p-2 bg-warning-subtle rounded small">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
                             <small class="text-body-secondary">
                                 <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
                             </small>
                         </div>
-                        <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
-                        <?php if ($change['response']) : ?>
-                        <div class="mt-1 p-1 bg-info-subtle rounded">
-                            <small><strong>Response:</strong> <?= htmlspecialchars($change['response']) ?></small>
-                        </div>
+                        <?php if (!empty($change['scheduled'])) : ?>
+                        <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['scheduled']) ?></small></div>
                         <?php endif; ?>
-                        <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                            Completed <?= $change['completed_date'] ? date('M j, Y', strtotime($change['completed_date'])) : '' ?>
-                            <?= $change['completed_by_idir'] ? 'by ' . htmlspecialchars($change['completed_by_idir']) : '' ?>
+                        <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
+                        <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['requested_by_idir'] ?? '') ?></div>
+
+                        <?php if (isAdmin()) : ?>
+                        <div class="d-flex gap-1">
+                            <details class="flex-fill">
+                                <summary class="btn btn-sm btn-outline-success py-0 w-100">Complete</summary>
+                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                    <input type="hidden" name="action" value="complete_sr">
+                                    <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                    <label for="response-<?= htmlspecialchars($change['id']) ?>" class="visually-hidden">Response</label>
+                                    <textarea name="Response" id="response-<?= htmlspecialchars($change['id']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
+                                    <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
+                                </form>
+                            </details>
+                            <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <input type="hidden" name="action" value="delete_sr">
+                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
                         </div>
-                        <?php if (isSuperUser()) : ?>
-                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                            <input type="hidden" name="action" value="delete_sr">
-                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
                         <?php endif; ?>
                     </div>
                     <?php endforeach; ?>
-                </details>
-                <?php endif; ?>
 
-                <?php if (count($changes) === 0 && $class['status'] === 'Inactive') : ?>
-                <p class="text-body-secondary small mb-0">No service requests.</p>
-                <?php endif; ?>
+                    <?php if (count($completedChanges) > 0) : ?>
+                    <details class="mt-2">
+                        <summary class="text-body-secondary small">Completed (<?= count($completedChanges) ?>)</summary>
+                        <?php foreach ($completedChanges as $change) : ?>
+                        <div class="mb-2 p-2 bg-body-secondary rounded small mt-2">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
+                                <small class="text-body-secondary">
+                                    <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
+                                </small>
+                            </div>
+                            <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
+                            <?php if ($change['response']) : ?>
+                            <div class="mt-1 p-1 bg-info-subtle rounded">
+                                <small><strong>Response:</strong> <?= htmlspecialchars($change['response']) ?></small>
+                            </div>
+                            <?php endif; ?>
+                            <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
+                                Completed <?= $change['completed_date'] ? date('M j, Y', strtotime($change['completed_date'])) : '' ?>
+                                <?= $change['completed_by_idir'] ? 'by ' . htmlspecialchars($change['completed_by_idir']) : '' ?>
+                            </div>
+                            <?php if (isSuperUser()) : ?>
+                            <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <input type="hidden" name="action" value="delete_sr">
+                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                            <?php endif; ?>
+                        </div>
+                        <?php endforeach; ?>
+                    </details>
+                    <?php endif; ?>
+
+                    <?php if (count($changes) === 0 && $class['status'] === 'Inactive') : ?>
+                    <p class="text-body-secondary small mb-0">No service requests.</p>
+                    <?php endif; ?>
                 </div><!-- /[data-pf-anchor="class-service-requests"] -->
+
+                <h2 class="h6 text-body-secondary text-uppercase m-2">History</h2>
+
+                <!-- Assigned Admin -->
+                <?php if ($isAdminFragment) {
+                    ob_end_clean();
+                    // Announce the change to assistive tech (the swap doesn't move focus).
+                    htmxAnnounce($flashMessage ?: 'Assigned admin updated.');
+                } ?>
+                <div id="assigned-admin-section">
+                    <?php if ($isAdminFragment && $flashMessage) : ?>
+                        <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
+                    <?php endif; ?>
+                    <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Assigned Admin<?= count($assignedPeople) > 1 ? 's' : '' ?></div>
+                    <?php foreach ($assignedPeople as $ap) : ?>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <?php if (!empty($ap['profile_image'])) : ?>
+                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($ap['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                            <?php else : ?>
+                                <?= profilePlaceholder(displayName($ap), 40) ?>
+                            <?php endif; ?>
+                            <div class="flex-grow-1">
+                                <a href="person.php?id=<?= urlencode($ap['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($ap)) ?></a>
+                                <?php if ($ap['title']) : ?>
+                                    <div class="text-body-secondary small"><?= htmlspecialchars($ap['title']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (isAdmin()) : ?>
+                            <form method="post" class="d-inline"
+                                    hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                <input type="hidden" name="action" value="remove_assigned">
+                                <input type="hidden" name="assigned_idir" value="<?= htmlspecialchars($ap['idir']) ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                            </form>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php $addChange = 'Change'; ?>
+                    <?php if (empty($assignedPeople)) : ?>
+                        <?php $addChange = 'Add'; ?>
+                        <p class="text-body-secondary small mb-2">No admin assigned.</p>
+                    <?php endif; ?>
+                    <?php if (isAdmin()) : ?>
+                    <form method="post" class="mt-2"
+                            hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                        <input type="hidden" name="action" value="add_assigned">
+                        <?= peoplePickerField($db, [
+                            'name' => 'assigned_person',
+                            'scope' => 'active',
+                            'label' => "$addChange admin",
+                            'placeholder' => 'Type a name or IDIR…',
+                        ]) ?>
+                    </form>
+                    <?php endif; ?>
+                </div>
+                <?php if ($isAdminFragment) {
+                    exit;
+                } ?>
+                    
+                <?php if ($requestedByPerson || $modifiedByPerson) : ?>
+                    <!-- Requested By -->
+                    <?php if ($requestedByPerson) : ?>
+                        <div class="small text-body-secondary text-uppercase fw-semibold my-2">Requested<?= !empty($class['requested']) ? ' ' . date('M j, Y', strtotime($class['requested'])) : '' ?></div>
+                        <div class="d-flex align-items-center gap-3">
+                            <?php if (!empty($requestedByPerson['profile_image'])) : ?>
+                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($requestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                            <?php else : ?>
+                                <?= profilePlaceholder(displayName($requestedByPerson), 40) ?>
+                            <?php endif; ?>
+                            <div>
+                                <a href="person.php?id=<?= urlencode($requestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($requestedByPerson)) ?></a>
+                                <?php if ($requestedByPerson['title']) : ?>
+                                    <div class="text-body-secondary small"><?= htmlspecialchars($requestedByPerson['title']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    <!-- Modified By -->
+                    <?php if ($modifiedByPerson) : ?>
+                        <div class="small text-body-secondary text-uppercase fw-semibold my-2">Modified<?= !empty($class['modified']) ? ' ' . date('M j, Y', strtotime($class['modified'])) : '' ?></div>
+                        <div class="d-flex align-items-center gap-3">
+                            <?php if (!empty($modifiedByPerson['profile_image'])) : ?>
+                                <img src="<?= APP_BASE_PATH ?>/profile-image.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                            <?php else : ?>
+                                <?= profilePlaceholder(displayName($modifiedByPerson), 40) ?>
+                            <?php endif; ?>
+                            <div>
+                                <a href="person.php?id=<?= urlencode($modifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars(displayName($modifiedByPerson)) ?></a>
+                                <?php if ($modifiedByPerson['title']) : ?>
+                                    <div class="text-body-secondary small"><?= htmlspecialchars($modifiedByPerson['title']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                
+                <?php endif; ?>
+                
+
             </div>
 
             <!-- Main Content -->
