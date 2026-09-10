@@ -1,0 +1,26 @@
+{
+  "name": "lsapp-elm-sync",
+  "version": "1.0.0",
+  "description": "ELM JSON downloads and LSApp/LearningHub synchronization",
+  "main": "index.js",
+  "scripts": {
+    "test:elm": "playwright test tests/elm-hub-lsapp-sync.spec.ts tests/lsapp-enrolment-nums.spec.ts --project=chromium --workers=1",
+    "test:elm:headed": "npm run test:elm -- --headed",
+    "test:elm:list": "npm run test:elm -- --list",
+    "test:report": "playwright show-report",
+    "sync:hub": "playwright test tests/learninghub-sync.spec.ts --project=chromium",
+    "test:checks": "playwright test --config playwright.checks.config.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^20.9.2"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.8.2",
+    "dotenv": "^16.3.1"
+  },
+  "private": true
+}

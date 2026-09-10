@@ -8,7 +8,7 @@ enforceCliOnly();
 /**
  * Stage 2: Course Synchronization (elm-course-sync.php)
  *
- * Thin dispatcher: reads the Stage-1 intermediate CSV and hands it to
+ * Thin dispatcher: reads the Stage-1 intermediate JSON and hands it to
  * runCourseSync() (sync/includes/course_sync_service.php), which matches feed
  * rows to courses on item_code (with an elm_course_id fallback), backfills
  * blank identity columns, applies the conflict policy, guards against name
@@ -22,18 +22,21 @@ require_once __DIR__ . '/includes/sync_warnings.php';
 require_once __DIR__ . '/includes/sync_helpers.php';
 require_once __DIR__ . '/includes/sync_logging.php';
 require_once __DIR__ . '/includes/course_sync_service.php';
+require_once __DIR__ . '/includes/elm_json_reader.php';
 require_once __DIR__ . '/../includes/email_service.php';
 
 $dbPath = DATABASE_PATH;
 if (!file_exists($dbPath)) {
-    die("Database not found at: $dbPath\n");
+    fwrite(STDERR, "Database not found at: $dbPath\n");
+    exit(1);
 }
 
 try {
     $db = new PDO("sqlite:$dbPath");
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die("Database connection failed: " . $e->getMessage() . "\n");
+    fwrite(STDERR, "Database connection failed: " . $e->getMessage() . "\n");
+    exit(1);
 }
 $GLOBALS['db'] = $db; // email_service falls back to this when no $db is passed.
 
@@ -58,22 +61,8 @@ $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $new
 
 syncWarningsReset();
 
-// Read the Stage-1 intermediate CSV into header => cell rows.
-$csvFile = SYNC_DIR . 'intermediate_courses.csv';
-if (!file_exists($csvFile)) {
-    die("Intermediate CSV not found. Please run Stage 1 (process.php) first.\n");
-}
-
-$feedRows = [];
-if (($handle = fopen($csvFile, 'r')) !== false) {
-    $headers = fgetcsv($handle, 0, ',', '"', '\\');
-    while (($data = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
-        if ($headers !== false && count($headers) === count($data)) {
-            $feedRows[] = array_combine($headers, $data);
-        }
-    }
-    fclose($handle);
-}
+// Stage 1 emits keyed JSON records; validate before any reconciliation writes.
+$feedRows = readElmIntermediate(SYNC_DIR . 'intermediate_courses.json', getenv('ELM_ALLOW_EMPTY_FEED') === '1');
 
 ensureSyncLoggingTables($db);
 
