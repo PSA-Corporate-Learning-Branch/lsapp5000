@@ -12,7 +12,8 @@
     "screenshots:capture-only": "node scripts/capture-screenshots.js",
     "screenshots:install": "npx playwright install chromium",
     "screencast": "bash scripts/take-screencast.sh",
-    "screencast:capture-only": "node scripts/capture-screencast.js"
+    "screencast:capture-only": "node scripts/capture-screencast.js",
+    "test:browser": "node --test tests/Browser/*.test.cjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
