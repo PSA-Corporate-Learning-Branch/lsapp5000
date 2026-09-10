@@ -1,0 +1,71 @@
+name: ELM / LSApp / LearningHub sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 14 * * *'
+    - cron: '0 19 * * *'
+    - cron: '0 23 * * *'
+
+# The old automations repository must be disabled before enabling this schedule.
+# Set ELM_AUTOMATION_ENABLED=true in this repository after cutover.
+concurrency:
+  group: elm-lsapp-learninghub-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.ELM_AUTOMATION_ENABLED == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: automations/elm-sync
+    env:
+      ELM_SYNC_MODE: ${{ vars.ELM_SYNC_MODE || 'download' }}
+      LSAPP_BASE_URL: https://gww.bcpublicservice.gov.bc.ca/lsapp/
+      IDIR_USER: ${{ secrets.IDIR_USER }}
+      IDIR_PASS: ${{ secrets.IDIR_PASS }}
+      PLAYWRIGHT_HTML_OPEN: never
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: automations/elm-sync/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Download ELM JSON and optionally import into LSApp
+        run: npm run test:elm
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/elm
+      # Implicit success() prevents this step after a failed download/import/publish.
+      - name: Update LearningHub after successful LSApp imports
+        if: vars.ELM_SYNC_MODE == 'import' && vars.ELM_ENABLE_HUB_SYNC == '1'
+        run: npm run sync:hub -- --output=test-results/learninghub
+        env:
+          ELM_ENABLE_HUB_SYNC: '1'
+          LH_USER: ${{ secrets.LH_USER }}
+          LH_PASS: ${{ secrets.LH_PASS }}
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/learninghub
+      - name: Save ELM JSON exports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elm-json-exports
+          path: automations/elm-sync/test-results/*/GBC_*.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Save Playwright reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elm-sync-reports
+          path: automations/elm-sync/playwright-report/
+          retention-days: 30

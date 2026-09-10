@@ -1,0 +1,13 @@
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+.env
+.DS_Store
+logs/
+
+# The parent repo ignores lockfiles; this independent package needs its lock.
+!package-lock.json
+
+/check-results/
