@@ -854,14 +854,14 @@ include 'includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <?php if ($isPeopleFragment) {
-                    ob_end_clean();
-                    // Announce the change to assistive tech (the swap doesn't move focus).
-                    htmxAnnounce($flashMessage ?: 'People list updated.');
-                } ?>
-                <div id="class-people-section">
-                    <div class="row g-3 mb-4">
-                        <!-- Facilitators -->
+                <div class="row g-3 mb-4">
+                    <!-- Facilitators -->
+                    <?php if ($isPeopleFragment) {
+                        ob_end_clean();
+                        // Announce the change to assistive tech (the swap doesn't move focus).
+                        htmxAnnounce($flashMessage ?: 'People list updated.');
+                    } ?>
+                    <div id="class-people-section">
                         <div class="col-md-6">
                             <?php if ($isPeopleFragment && $flashMessage) : ?>
                                 <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
@@ -915,12 +915,16 @@ include 'includes/header.php';
                                     ]) ?>
                                 </form>
                             </div>
-                        </div>
-                    </div>
-                </div><!-- /#class-people-section -->
-                <?php if ($isPeopleFragment) {
-                    exit;
-                } ?>
+                        </div> <!-- /col -->
+                    </div><!-- /#class-people-section -->
+                    <?php if ($isPeopleFragment) {
+                        exit;
+                    } ?>
+
+
+
+                </div> <!-- /row -->
+                
 
                 <?php if (!empty($otherSessions)) : ?>
                 <div class="mb-4">
