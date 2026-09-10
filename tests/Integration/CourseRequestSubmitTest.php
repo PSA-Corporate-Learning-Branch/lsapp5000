@@ -22,6 +22,7 @@ class CourseRequestSubmitTest extends TestCase
     {
         parent::setUp();
         $this->loadFixture('basic_data.sql');
+        $this->db->exec("INSERT OR IGNORE INTO platforms (id, name) VALUES ('psa-learning-system', 'PSA Learning System')");
     }
 
     public function testNonPartnerRequestSubmitsWithoutForeignKeyViolation(): void

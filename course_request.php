@@ -24,6 +24,7 @@ require_once __DIR__ . '/includes/Parsedown.php';
 require_once __DIR__ . '/includes/completion_model_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_technology_service.php';
+require_once __DIR__ . '/includes/course_request_validation.php';
 
 requireAuth();
 
@@ -218,6 +219,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $model = (string)$draft['completion_model'];
             $errors = [];
+            if (!courseRequestPlatformIsValid($draft['platform_id'], $platforms)) {
+                $errors[] = 'Choose a valid registration platform.';
+                $draft['platform_id'] = '';
+            }
             if ($model === '' || $model === 'undefined' || !completionModelSlugIsValid($db, $model, true)) {
                 $errors[] = 'Choose a completion model.';
             }
@@ -271,6 +276,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 4:
             $draft['course_description'] = sanitizeText($_POST['course_description'] ?? '');
             $draft['course_abstract'] = sanitizeText($_POST['course_abstract'] ?? '');
+            // Keep both fields available for correction after a validation redirect.
+            $_SESSION['course_request_draft'] = $draft;
+            $descriptionError = courseRequestDescriptionError($draft);
+            if ($descriptionError !== null) {
+                $_SESSION['error'] = $descriptionError;
+                header('Location: course_request.php?step=4');
+                exit;
+            }
             if (empty($draft['course_description'])) {
                 $_SESSION['error'] = 'Course description is required.';
                 header('Location: course_request.php?step=4');
@@ -288,6 +301,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 7:
+            // A requester can revisit Classification after Content, or submit an older draft.
+            // Recheck before any database writes, repository jobs, or notifications.
+            if (!courseRequestPlatformIsValid($draft['platform_id'] ?? '', $platforms)) {
+                $_SESSION['error'] = 'Choose a valid registration platform.';
+                header('Location: course_request.php?step=2');
+                exit;
+            }
+            $descriptionError = courseRequestDescriptionError($draft);
+            if ($descriptionError !== null) {
+                $_SESSION['error'] = $descriptionError;
+                header('Location: course_request.php?step=4');
+                exit;
+            }
             // Submit — persist via the service (thin dispatcher); the page keeps
             // only the post-commit side effects and the redirect.
             require_once __DIR__ . '/includes/course_request_service.php';
@@ -641,9 +667,11 @@ include 'includes/header.php';
                     </form>
 
             <?php elseif ($step === 4) : ?>
-                    <?php $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system'; ?>
-                    <?php $isEasyMde = !$isPsaLearningSystem; ?>
-                    <?php $descriptionLimit = $isPsaLearningSystem ? '254' : ''; ?>
+                    <?php
+                    $isPsaLearningSystem = ($draft['platform_id'] ?? '') === 'psa-learning-system';
+                    $descriptionLimit = $isPsaLearningSystem ? (string)ELM_DESCRIPTION_MAX_LENGTH : '';
+                    $editorPlatform = is_string($draft['platform_id'] ?? null) ? $draft['platform_id'] : '';
+                    ?>
                     <form method="post">
                         <?= csrfField() ?>
                         <input type="hidden" name="current_step" value="4">
@@ -652,15 +680,20 @@ include 'includes/header.php';
                             <?php if ($isPsaLearningSystem) : ?>
                                 <span class="form-text"> (254 characters max, including spaces)</span>
                             <?php endif; ?>
-                            <textarea class="form-control" id="course_description" name="course_description" maxlength="<?= $descriptionLimit ?>" rows="3"
-                            data-easymde data-easymde-min-height="100px" data-platform="<?= $draft['platform_id'] ?>" data-max="<?= $descriptionLimit ?>"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
+                            <textarea class="form-control" id="course_description" name="course_description" rows="3"
+                                <?php if ($isPsaLearningSystem) : ?>
+                                    maxlength="<?= $descriptionLimit ?>"
+                                <?php endif; ?>
+                                data-easymde data-easymde-min-height="100px"
+                                data-platform="<?= htmlspecialchars($editorPlatform, ENT_QUOTES, 'UTF-8') ?>"
+                                data-max="<?= $descriptionLimit ?>"><?= htmlspecialchars($draft['course_description'] ?? '') ?></textarea>
                             <div class="form-text">Brief summary or overview. The overall purpose of the training in 2 to 3 
                             sentences (maximum). If possible, include course duration (hours), target learners &amp; delivery method.</div>
                         </div>
                         <hr>
                         <div class="mb-3">
                             <label for="course_abstract" class="form-label">Course Abstract</label>
-                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="6" data-easymde data-easymde-min-height="200px" data-platform="<?= $draft['platform_id'] ?>"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
+                            <textarea class="form-control" id="course_abstract" name="course_abstract" rows="6" data-easymde data-easymde-min-height="200px" data-platform="<?= htmlspecialchars($editorPlatform, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($draft['course_abstract'] ?? '') ?></textarea>
                             <div class="form-text">
                                 <p>Detailed description of the course content and objectives, providing more information on 
                                 course context, design and development as well as structure. May include the following information:</p>
@@ -920,10 +953,6 @@ include 'includes/header.php';
         </div>
     </div>
 </div>
-
-<script>
- 
-</script>
 
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>

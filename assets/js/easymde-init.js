@@ -7,6 +7,8 @@
  *   data-easymde-min-height="200px"   (default: 150px)
  *   data-easymde-max-height="500px"   (default: none)
  *   data-easymde-placeholder="..."    (default: textarea's placeholder)
+ *   data-max="254"                   (optional submission limit; UTF-16 units)
+ *   data-min="100"                   (optional advisory minimum)
  *
  * Uses Bootstrap Icons (already loaded globally) instead of Font Awesome.
  * Gracefully degrades: without JS, the plain textarea works fine.
@@ -162,6 +164,28 @@ function initEasyMDE(root) {
 
         textarea._easymde = editor;
 
+        if (Number.isFinite(maxLength) && maxLength >= 0) {
+            var lengthError = document.createElement('div');
+            lengthError.className = 'text-danger small mt-1';
+            lengthError.id = 'easymde-length-error-' + (++initEasyMDE.validationId);
+            lengthError.setAttribute('role', 'alert');
+            lengthError.hidden = true;
+            wrapper.parentNode.appendChild(lengthError);
+            var input = cm.getInputField();
+            input.setAttribute('aria-describedby',
+                ((input.getAttribute('aria-describedby') || '') + ' ' + lengthError.id).trim());
+            textarea._validateEasyMDE = function () {
+                var valid = editor.value().length <= maxLength;
+                lengthError.hidden = valid;
+                lengthError.textContent = valid ? '' : accessibleName + ' must be ' + maxLength
+                    + ' characters or fewer, including spaces. Shorten it before continuing.';
+                input.setAttribute('aria-invalid', valid ? 'false' : 'true');
+                return valid;
+            };
+            cm.on('change', textarea._validateEasyMDE);
+            textarea._validateEasyMDE();
+        }
+
         // Opt-in: convert pasted HTML (copied from a web page) to Markdown via a
         // server endpoint, then insert it at the cursor. Progressive enhancement —
         // only a paste that carries text/html is intercepted; plain-text pastes are
@@ -208,6 +232,8 @@ function initEasyMDE(root) {
     });
 }
 
+initEasyMDE.validationId = 0;
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function () { initEasyMDE(); });
 
@@ -230,13 +256,34 @@ function syncEasyMDETextareas(form) {
     });
 }
 
+// Check the real editor value: CodeMirror hides the original textarea, and
+// assigning its value during submit does not trigger native maxlength validation.
+function validateEasyMDETextareas(form) {
+    if (!form) return true;
+    var firstInvalid = null;
+    document.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
+        if (ta.form !== form || ta.disabled || !ta._validateEasyMDE) return;
+        if (!ta._validateEasyMDE() && !firstInvalid) firstInvalid = ta;
+    });
+    if (firstInvalid) firstInvalid._easymde.codemirror.focus();
+    return firstInvalid === null;
+}
+
 document.addEventListener('submit', function (e) {
     syncEasyMDETextareas(e.target);
+    if (!validateEasyMDETextareas(e.target)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
 }, true);
 
 document.addEventListener('htmx:configRequest', function (e) {
     var form = e.detail.elt && e.detail.elt.closest ? e.detail.elt.closest('form') : null;
     syncEasyMDETextareas(form);
+    if (!validateEasyMDETextareas(form)) {
+        e.preventDefault();
+        return;
+    }
     if (form) {
         document.querySelectorAll('textarea[data-easymde]').forEach(function (ta) {
             if (ta.form === form && ta.name) {
