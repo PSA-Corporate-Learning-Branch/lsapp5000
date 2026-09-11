@@ -1,5 +1,9 @@
 # ELM / LSApp / LearningHub automation
 
+> Paused: ELM JSON authentication is unresolved. LSApp currently accepts CSV
+> imports and the Actions sync job is disabled. This package is retained for
+> future cutover work; its JSON import mode is not compatible with the active UI.
+
 This independent Playwright package lives with LSApp's JSON importers. Open this
 folder directly in VS Code, or use the commands below from this folder. Running
 download checks does not require starting a local LSApp server.

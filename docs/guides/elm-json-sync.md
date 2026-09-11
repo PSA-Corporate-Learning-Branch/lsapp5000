@@ -1,4 +1,10 @@
-# ELM JSON synchronization
+# ELM JSON synchronization (paused)
+
+> The JSON cutover is paused pending authentication fixes. The active UI and CLI
+> imports use CSV; see [Data Sync](data-sync.md). The JSON reader and automation
+> package are retained for future work, but the GitHub Actions sync job is disabled.
+> The remainder of this document describes the proposed JSON pipeline, not the
+> currently deployed input contract.
 
 ELM exports are UTF-8 JSON envelopes with `status: success`, the expected
 `data.query["queryname="]`, a matching `numrows`, and a `rows` array. Literal

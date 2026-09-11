@@ -7,7 +7,6 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db_connection.php';
-require_once __DIR__ . '/includes/elm_json_reader.php';
 
 requireAuth(1);
 
@@ -106,24 +105,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── File status: Course Sync ───────────────────────────────────────────
-[$catalogPath, $keywordsPath] = elmCatalogPaths(SYNC_DIR);
-$keywordsExists = file_exists($keywordsPath);
-$catalogExists = file_exists($catalogPath);
-$intermediateExists = file_exists(SYNC_DIR . 'intermediate_courses.json');
+$keywordsExists = file_exists(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv');
+$catalogExists = file_exists(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv');
+$intermediateExists = file_exists(SYNC_DIR . 'intermediate_courses.csv');
 
-$keywordsSize = $keywordsExists ? formatBytes(filesize($keywordsPath)) : 'N/A';
-$catalogSize = $catalogExists ? formatBytes(filesize($catalogPath)) : 'N/A';
-$intermediateSize = $intermediateExists ? formatBytes(filesize(SYNC_DIR . 'intermediate_courses.json')) : 'N/A';
+$keywordsSize = $keywordsExists ? formatBytes(filesize(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv')) : 'N/A';
+$catalogSize = $catalogExists ? formatBytes(filesize(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
+$intermediateSize = $intermediateExists ? formatBytes(filesize(SYNC_DIR . 'intermediate_courses.csv')) : 'N/A';
 
-$keywordsDate = $keywordsExists ? date('Y-m-d H:i:s', filemtime($keywordsPath)) : 'N/A';
-$catalogDate = $catalogExists ? date('Y-m-d H:i:s', filemtime($catalogPath)) : 'N/A';
-$intermediateDate = $intermediateExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'intermediate_courses.json')) : 'N/A';
+$keywordsDate = $keywordsExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv')) : 'N/A';
+$catalogDate = $catalogExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv')) : 'N/A';
+$intermediateDate = $intermediateExists ? date('Y-m-d H:i:s', filemtime(SYNC_DIR . 'intermediate_courses.csv')) : 'N/A';
 
 // ── File status: Enrolment Sync ────────────────────────────────────────
-$enrolmentJsonPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.json';
-$enrolmentExists = file_exists($enrolmentJsonPath);
-$enrolmentSize = $enrolmentExists ? formatBytes(filesize($enrolmentJsonPath)) : 'N/A';
-$enrolmentDate = $enrolmentExists ? date('Y-m-d H:i:s', filemtime($enrolmentJsonPath)) : 'N/A';
+$enrolmentCsvPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
+$enrolmentExists = file_exists($enrolmentCsvPath);
+$enrolmentSize = $enrolmentExists ? formatBytes(filesize($enrolmentCsvPath)) : 'N/A';
+$enrolmentDate = $enrolmentExists ? date('Y-m-d H:i:s', filemtime($enrolmentCsvPath)) : 'N/A';
 
 // ── Recent sync runs ──────────────────────────────────────────────────
 $syncType = $activeTab === 'enrolment' ? 'enrolment' : 'course';
@@ -195,7 +193,7 @@ include __DIR__ . '/../includes/header.php';
                 <table class="table table-sm mb-0">
                     <tbody>
                         <tr>
-                            <td class="small">Keywords JSON</td>
+                            <td class="small">Keywords CSV</td>
                             <td>
                                 <?php if ($keywordsExists) : ?>
                                     <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
@@ -208,7 +206,7 @@ include __DIR__ . '/../includes/header.php';
                             <td colspan="2" class="small text-body-secondary pt-0"><?= $keywordsSize ?> &middot; <?= $keywordsDate ?></td>
                         </tr>
                         <tr>
-                            <td class="small">Catalog JSON</td>
+                            <td class="small">Catalog CSV</td>
                             <td>
                                 <?php if ($catalogExists) : ?>
                                     <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
@@ -221,7 +219,7 @@ include __DIR__ . '/../includes/header.php';
                             <td colspan="2" class="small text-body-secondary pt-0"><?= $catalogSize ?> &middot; <?= $catalogDate ?></td>
                         </tr>
                         <tr>
-                            <td class="small">Intermediate JSON</td>
+                            <td class="small">Intermediate CSV</td>
                             <td>
                                 <?php if ($intermediateExists) : ?>
                                     <span class="badge bg-info-subtle text-info-emphasis">Generated</span>
@@ -241,7 +239,7 @@ include __DIR__ . '/../includes/header.php';
                 <table class="table table-sm mb-0">
                     <tbody>
                         <tr>
-                            <td class="small">GBC_CURRENT_COURSE_INFO.json</td>
+                            <td class="small">GBC_CURRENT_COURSE_INFO.csv</td>
                             <td>
                                 <?php if ($enrolmentExists) : ?>
                                     <span class="badge bg-success-subtle text-success-emphasis">Ready</span>
@@ -336,14 +334,14 @@ include __DIR__ . '/../includes/header.php';
                     <h2 class="h5 mb-0">Step 1: Download from ELM</h2>
                 </div>
                 <div class="card-body">
-                    <p class="mb-3">Run both queries on ELM and save the results as JSON files.</p>
+                    <p class="mb-3">Run both queries on ELM and save the results as CSV files.</p>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <div class="card bg-body-tertiary h-100">
                                 <div class="card-body">
                                     <h3 class="h6">Catalog Query</h3>
                                     <p class="small text-body-secondary mb-2">Course data including status, partner, platform, and LearningHUB fields.</p>
-                                    <a href="https://learning.gov.bc.ca/PSIGW/RESTListeningConnector/GBCLMPRD/ExecuteQuery.v1/PUBLIC/GBC_LEARNINGHUB_SYNC2/JSON/NONFILE?isconnectedquery=n&amp;maxrows=20000&amp;json_resp=true"
+                                    <a href="https://learning.gov.bc.ca/psc/CHIPSPLM_3/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL%3DPUBLIC.GBC_LEARNINGHUB_SYNC2"
                                        target="_blank" rel="noopener"
                                        class="btn btn-success">
                                         Run GBC_LEARNINGHUB_SYNC2
@@ -356,7 +354,7 @@ include __DIR__ . '/../includes/header.php';
                                 <div class="card-body">
                                     <h3 class="h6">Keywords Query</h3>
                                     <p class="small text-body-secondary mb-2">Search keywords associated with each course.</p>
-                                    <a href="https://learning.gov.bc.ca/PSIGW/RESTListeningConnector/GBCLMPRD/ExecuteQuery.v1/PUBLIC/GBC_ATWORK_CATALOG_KEYWORDS/JSON/NONFILE?isconnectedquery=n&amp;maxrows=20000&amp;json_resp=true"
+                                    <a href="https://learning.gov.bc.ca/psc/CHIPSPLM_3/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL%3DPUBLIC.GBC_ATWORK_CATALOG_KEYWORDS"
                                        target="_blank" rel="noopener"
                                        class="btn btn-success">
                                         Run GBC_ATWORK_CATALOG_KEYWORDS
@@ -366,7 +364,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <div class="alert alert-warning small mb-0 mt-3 p-2">
-                        Save the JSON response from each link as the named file below.
+                        Choose "CSV Text File" format when downloading from ELM.
                     </div>
                 </div>
             </div>
@@ -385,14 +383,14 @@ include __DIR__ . '/../includes/header.php';
                             <div class="col-md-6">
                                 <label for="catalog_file" class="form-label">Catalog File</label>
                                 <input type="file" class="form-control" id="catalog_file" name="catalog_file"
-                                       accept=".json" required>
-                                <div class="form-text">GBC_LEARNINGHUB_SYNC2.json</div>
+                                       accept=".csv" required>
+                                <div class="form-text">GBC_LEARNINGHUB_SYNC2.csv</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="keywords_file" class="form-label">Keywords File</label>
                                 <input type="file" class="form-control" id="keywords_file" name="keywords_file"
-                                       accept=".json" required>
-                                <div class="form-text">GBC_ATWORK_CATALOG_KEYWORDS.json</div>
+                                       accept=".csv" required>
+                                <div class="form-text">GBC_ATWORK_CATALOG_KEYWORDS.csv</div>
                             </div>
                         </div>
 
@@ -409,7 +407,7 @@ include __DIR__ . '/../includes/header.php';
                     <dl class="small mb-0">
                         <dt>Stage 1: Merge &amp; Filter</dt>
                         <dd class="text-body-secondary mb-2">
-                            The two JSON files are combined into a single intermediate file. Keywords are grouped by course code,
+                            The two CSV files are combined into a single intermediate file. Keywords are grouped by course code,
                             with partner codes extracted and mapped to partner names. Only courses available to all government
                             learners are kept. Duplicate course entries are collapsed into one row per course, and delivery methods
                             are normalized to standard values (Classroom, eLearning, Webinar, Blended, Curated Pathway).
@@ -506,9 +504,9 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-3">
                             <div class="card bg-body-tertiary-subtle h-100">
                                 <div class="card-body text-center">
-                                    <h3 class="h6 card-title">Stage 1: Process JSON</h3>
+                                    <h3 class="h6 card-title">Stage 1: Process CSV</h3>
                                     <p class="card-text small">
-                                        Merge keywords and catalog, create intermediate JSON
+                                        Merge keywords and catalog, create intermediate CSV
                                     </p>
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="process">
@@ -520,7 +518,7 @@ include __DIR__ . '/../includes/header.php';
                                     </form>
                                     <?php if (!($keywordsExists && $catalogExists)) : ?>
                                         <div class="mt-2">
-                                            <small class="text-body-secondary">Upload JSON files first</small>
+                                            <small class="text-body-secondary">Upload CSV files first</small>
                                         </div>
                                     <?php endif; ?>
                                 </div>
@@ -586,7 +584,7 @@ include __DIR__ . '/../includes/header.php';
                                     </form>
                                     <?php if (!($keywordsExists && $catalogExists)) : ?>
                                         <div class="mt-2">
-                                            <small class="text-body-secondary">Upload JSON files first</small>
+                                            <small class="text-body-secondary">Upload CSV files first</small>
                                         </div>
                                     <?php endif; ?>
                                 </div>
@@ -662,16 +660,16 @@ include __DIR__ . '/../includes/header.php';
                             <p>The Learning System produces a query called
                                 <strong>GBC_CURRENT_COURSE_INFO</strong> that contains all upcoming
                                 classes with enrolment numbers.</p>
-                            <p>This process uploads that export as a JSON, matches each class by
+                            <p>This process uploads that export as a CSV, matches each class by
                                 Item Code, and updates the enrolment numbers (enrolled, reserved,
                                 pending approval, waitlisted, dropped).</p>
-                            <a href="https://learning.gov.bc.ca/PSIGW/RESTListeningConnector/GBCLMPRD/ExecuteQuery.v1/PUBLIC/GBC_CURRENT_COURSE_INFO/JSON/NONFILE?isconnectedquery=n&amp;maxrows=20000&amp;json_resp=true"
+                            <a href="https://learning.gov.bc.ca/psc/CHIPSPLM_1/EMPLOYEE/ELM/q/?ICAction=ICQryNameURL=PUBLIC.GBC_CURRENT_COURSE_INFO"
                                target="_blank" rel="noopener"
                                class="btn btn-success mb-2">
                                 Run GBC_CURRENT_COURSE_INFO on ELM
                             </a>
                             <div class="alert alert-warning small mb-0 p-2">
-                                Save the JSON response as GBC_CURRENT_COURSE_INFO.json. Dates are provided by ELM.
+                                Make sure the date format is YYYY/MM/DD. Choose "CSV Text File" and save.
                             </div>
                         </div>
                     </div>
@@ -688,10 +686,10 @@ include __DIR__ . '/../includes/header.php';
                                 <?= csrfField() ?>
 
                                 <div class="mb-3">
-                                    <label for="enrolment_file" class="form-label">Current Course Stats JSON</label>
+                                    <label for="enrolment_file" class="form-label">Current Course Stats CSV</label>
                                     <input type="file" class="form-control" id="enrolment_file" name="enrolment_file"
-                                           accept=".json" required>
-                                    <div class="form-text">Upload GBC_CURRENT_COURSE_INFO.json</div>
+                                           accept=".csv" required>
+                                    <div class="form-text">Upload GBC_CURRENT_COURSE_INFO.csv</div>
                                 </div>
 
                                 <button type="submit" class="btn btn-primary">
@@ -821,54 +819,63 @@ document.addEventListener('DOMContentLoaded', function() {
 // Helper Functions
 // ═══════════════════════════════════════════════════════════════════════
 
-/** Return a validated temporary upload path without trusting browser MIME labels. */
-function elmUploadedJson(string $field): string
-{
-    $file = $_FILES[$field] ?? null;
-    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        throw new RuntimeException("A valid $field JSON upload is required.");
-    }
-    $path = $file['tmp_name'] ?? '';
-    if (!is_string($path) || !is_uploaded_file($path) || filesize($path) > 32 * 1024 * 1024) {
-        throw new RuntimeException('JSON uploads must be valid uploaded files no larger than 32 MB.');
-    }
-    return $path;
-}
-
 function handleCourseFileUpload()
 {
-    try {
-        ensureDirectoryExists(SYNC_DIR);
-        storeElmCatalogBatch(SYNC_DIR, elmUploadedJson('catalog_file'), elmUploadedJson('keywords_file'));
-        return 'Catalog and keywords JSON uploaded successfully';
-    } catch (Throwable $e) {
-        return 'Error: ' . $e->getMessage();
+    ensureDirectoryExists(SYNC_DIR);
+    $messages = [];
+
+    if (isset($_FILES['keywords_file']) && $_FILES['keywords_file']['error'] === UPLOAD_ERR_OK) {
+        $keywordsFile = SYNC_DIR . 'GBC_ATWORK_CATALOG_KEYWORDS.csv';
+        if (move_uploaded_file($_FILES['keywords_file']['tmp_name'], $keywordsFile)) {
+            $messages[] = "Keywords file uploaded successfully";
+        } else {
+            $messages[] = "Error uploading keywords file";
+        }
     }
+
+    if (isset($_FILES['catalog_file']) && $_FILES['catalog_file']['error'] === UPLOAD_ERR_OK) {
+        $catalogFile = SYNC_DIR . 'GBC_LEARNINGHUB_SYNC2.csv';
+        if (move_uploaded_file($_FILES['catalog_file']['tmp_name'], $catalogFile)) {
+            $messages[] = "Catalog file uploaded successfully";
+        } else {
+            $messages[] = "Error uploading catalog file";
+        }
+    }
+
+    if (empty($messages)) {
+        return "Error: No files were uploaded";
+    }
+
+    return implode("\n", $messages);
 }
 
 function handleEnrolmentFileUpload()
 {
-    try {
-        ensureDirectoryExists(SYNC_DIR);
-        $source = elmUploadedJson('enrolment_file');
-        readElmJsonExport($source, 'GBC_CURRENT_COURSE_INFO');
-        $temporary = tempnam(SYNC_DIR, '.enrolment-');
-        if ($temporary === false) {
-            throw new RuntimeException('Could not stage enrolment JSON.');
-        }
-        try {
-            if (!copy($source, $temporary) || !rename($temporary, SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.json')) {
-                throw new RuntimeException('Failed to save enrolment JSON.');
-            }
-        } finally {
-            if (file_exists($temporary)) {
-                unlink($temporary);
-            }
-        }
-        return 'Enrolment JSON uploaded successfully';
-    } catch (Throwable $e) {
-        return 'Error: ' . $e->getMessage();
+    ensureDirectoryExists(SYNC_DIR);
+
+    if (!isset($_FILES['enrolment_file']) || $_FILES['enrolment_file']['error'] !== UPLOAD_ERR_OK) {
+        return "Error: No file was uploaded";
     }
+
+    $file = $_FILES['enrolment_file'];
+
+    // Validate file size (1 MB limit, same as legacy)
+    if ($file['size'] > 1048576) {
+        return "Error: File exceeds 1 MB size limit";
+    }
+
+    // Validate file type
+    $allowed = ['text/csv', 'text/plain', 'application/vnd.ms-excel'];
+    if (!in_array($file['type'], $allowed, true)) {
+        return "Error: File must be a CSV. You uploaded: " . $file['type'];
+    }
+
+    $dest = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
+    if (move_uploaded_file($file['tmp_name'], $dest)) {
+        return "Enrolment CSV uploaded successfully";
+    }
+
+    return "Error: Failed to save uploaded file";
 }
 
 function runScript(string $script): array
@@ -947,7 +954,7 @@ function runCompleteWorkflow()
 {
     $messages = [];
 
-    $messages[] = "=== Stage 1: Processing JSON Files ===";
+    $messages[] = "=== Stage 1: Processing CSV Files ===";
     $processResult = runProcessing();
     $messages[] = $processResult;
 

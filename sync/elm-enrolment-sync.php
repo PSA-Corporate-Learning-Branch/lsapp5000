@@ -7,8 +7,8 @@ enforceCliOnly();
 /**
  * ELM Enrolment Number Synchronization
  *
- * Processes the GBC_CURRENT_COURSE_INFO JSON export from ELM.
- * The raw JSON has multiple rows per class (one per enrollment status).
+ * Processes the GBC_CURRENT_COURSE_INFO CSV export from ELM.
+ * The raw CSV has multiple rows per class (one per enrollment status).
  * This script collapses them into one record per class, then matches
  * by ItemCode and updates enrollment fields in the classes table.
  *
@@ -18,10 +18,50 @@ enforceCliOnly();
 
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/includes/enrolment_sync_service.php';
-require_once __DIR__ . '/includes/elm_json_reader.php';
 
-$jsonPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.json';
-$rawRows = readElmJsonExport($jsonPath, 'GBC_CURRENT_COURSE_INFO', getenv('ELM_ALLOW_EMPTY_FEED') === '1');
+$csvPath = SYNC_DIR . 'GBC_CURRENT_COURSE_INFO.csv';
+
+if (!file_exists($csvPath)) {
+    echo "Error: GBC_CURRENT_COURSE_INFO.csv not found in " . SYNC_DIR . "\n";
+    exit(1);
+}
+
+// ── Stage 1: Collapse the multi-row-per-class CSV ──────────────────────
+
+// ELM exports CSVs as Windows-1252 — read whole-file, detect
+// encoding, and feed UTF-8 to fgetcsv via an in-memory stream so
+// accented characters survive (Métis, Cégep, etc).
+$rawContent = @file_get_contents($csvPath);
+if ($rawContent === false) {
+    echo "Error: Could not open $csvPath\n";
+    exit(1);
+}
+$detectedEncoding = mb_detect_encoding($rawContent, ['UTF-8', 'Windows-1252', 'ISO-8859-1'], true);
+if ($detectedEncoding !== false && $detectedEncoding !== 'UTF-8') {
+    $rawContent = mb_convert_encoding($rawContent, 'UTF-8', $detectedEncoding);
+}
+$rawContent = preg_replace('/^\xEF\xBB\xBF/', '', $rawContent);
+
+$f = fopen('php://memory', 'r+');
+if (!$f) {
+    echo "Error: Could not allocate memory stream for $csvPath\n";
+    exit(1);
+}
+fwrite($f, $rawContent);
+rewind($f);
+
+// Pop headers
+fgetcsv($f, 0, ',', '"', '');
+
+// Read every data row, then collapse to one record per offering — capturing
+// ALL descriptive fields and ALL status buckets (the service owns the layout).
+// Nothing is filtered at ingest; that is a downstream (read-side) concern (#375).
+$rawRows = [];
+while ($row = fgetcsv($f, 0, ',', '"', '')) {
+    $rawRows[] = $row;
+}
+
+fclose($f);
 
 $offerings = elmCollapseEnrolmentRows($rawRows);
 
@@ -185,7 +225,7 @@ echo "Log written to $logFile\n";
 // Heartbeat to the Telemetry Monitoring function group (#318): fires on
 // EVERY run — its absence is the signal the enrolment sync stopped running.
 // Never fails the sync.
-$exportMtime = @filemtime($jsonPath);
+$exportMtime = @filemtime($csvPath);
 $heartbeat = notifyEnrolmentSyncRun(
     $db,
     count($offerings),
