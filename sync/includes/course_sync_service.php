@@ -4,7 +4,7 @@
  * Stage-2 course-sync orchestration, extracted from elm-course-sync.php so the
  * matching / backfill / conflict / name-guard / removal-sweep behaviour is
  * testable against a real SQLite DB + audit triggers. The CLI script stays a
- * thin dispatcher: read the intermediate JSON, call runCourseSync(), then write
+ * thin dispatcher: read the intermediate CSV, call runCourseSync(), then write
  * the human log + duplicate-alert email + FTS rebuild from the returned data.
  *
  * Matching is re-keyed on item_code (admin-entered) with an elm_course_id
@@ -23,7 +23,7 @@ require_once __DIR__ . '/partner_resolver.php';
 /**
  * Run the full Stage-2 sync against the live courses table.
  *
- * @param list<array<string, string>> $feedRows  normalized intermediate JSON rows (field => value)
+ * @param list<array<string, string>> $feedRows  intermediate-CSV rows (header => cell)
  * @param array{sync_id?: int|string|null, actor?: string, now?: string} $opts
  * @return array{
  *   stats: array{new:int, updated:int, reactivated:int, unchanged:int, removed_from_hub:int, persisted_inactive:int, skipped_manual:int, skipped_duplicate:int, ambiguous:int},

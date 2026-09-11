@@ -18,7 +18,8 @@ permissions:
 
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || vars.ELM_AUTOMATION_ENABLED == 'true'
+    # Paused while ELM JSON authentication is unresolved and LSApp uses CSV.
+    if: ${{ false }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     defaults:

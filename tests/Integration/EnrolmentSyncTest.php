@@ -48,7 +48,7 @@ class EnrolmentSyncTest extends TestCase
         $insert->execute(['MULTI-DAY-1', 'Multi-day course', 'ITEM-2162-16', 140, 0, 46, 0, 12]);
         $insert->execute(['MULTI-DAY-2', 'Multi-day course', 'ITEM-2162-16', 129, 0, 46, 0, 10]);
 
-        $this->writeElmJson([
+        $this->writeElmCsv([
             ['Multi-day course', 'ITEM-2162-16', 'Active', 'Enrolled', 0, 140],
             ['Multi-day course', 'ITEM-2162-16', 'Active', 'Pending Approval', 0, 46],
             ['Multi-day course', 'ITEM-2162-16', 'Active', 'Waitlisted', 0, 0],
@@ -96,10 +96,10 @@ class EnrolmentSyncTest extends TestCase
             VALUES ('CLS-1', 'Our course', 'ITEM-100-1', 0)
         ")->execute();
 
-        $this->writeFullElmJson([
+        $this->writeFullElmCsv([
             [
                 'course_name' => 'Our course', 'item_code' => 'ITEM-100-1',
-                'start_date' => '2026-08-11', 'type' => 'Webinar', 'facility' => 'Teams',
+                'start_date' => '2026/08/11', 'type' => 'Webinar', 'facility' => 'Teams',
                 'class_status' => 'Active', 'min_enroll' => 5, 'max_enroll' => 100,
                 'reserved' => 0, 'city' => 'Victoria',
                 'statuses' => [
@@ -110,7 +110,7 @@ class EnrolmentSyncTest extends TestCase
             ],
             [
                 'course_name' => 'Partner-run course', 'item_code' => 'ITEM-777-9',
-                'start_date' => '2026-09-01', 'type' => 'Classroom', 'facility' => 'Nanaimo Campus',
+                'start_date' => '2026/09/01', 'type' => 'Classroom', 'facility' => 'Nanaimo Campus',
                 'class_status' => 'Active', 'min_enroll' => 8, 'max_enroll' => 40,
                 'reserved' => 2, 'city' => 'Nanaimo',
                 'statuses' => [
@@ -141,7 +141,7 @@ class EnrolmentSyncTest extends TestCase
         $this->assertSame('ITEM-777-9', $external['item_code']);
         $this->assertSame('ITEM-777', $external['course_item_code']);
         $this->assertSame('Partner-run course', $external['course_name']);
-        $this->assertSame('2026-09-01', $external['start_date']);
+        $this->assertSame('2026/09/01', $external['start_date']);
         $this->assertSame('Nanaimo', $external['city']);
         $this->assertSame(8, (int) $external['enrolled']);
         $this->assertSame(2, (int) $external['reserved_seats']);
@@ -161,14 +161,14 @@ class EnrolmentSyncTest extends TestCase
 
     public function testLatestViewReturnsOnlyTheMostRecentRun(): void
     {
-        $this->writeFullElmJson([[
+        $this->writeFullElmCsv([[
             'course_name' => 'Course A', 'item_code' => 'ITEM-100-1',
             'class_status' => 'Active', 'reserved' => 0,
             'statuses' => ['Enrolled' => 5],
         ]]);
         $this->runSync();
 
-        $this->writeFullElmJson([
+        $this->writeFullElmCsv([
             [
                 'course_name' => 'Course A', 'item_code' => 'ITEM-100-1',
                 'class_status' => 'Active', 'reserved' => 0,
@@ -202,55 +202,67 @@ class EnrolmentSyncTest extends TestCase
     /**
      * @param array<int, array{0:string, 1:string, 2:string, 3:string, 4:int, 5:int}> $rows
      */
-    private function writeElmJson(array $rows): void
+    private function writeElmCsv(array $rows): void
     {
-        $offerings = [];
-        foreach ($rows as [$courseName, $itemCode, $status, $enrolmentStatus, $reserved, $count]) {
-            $offerings[] = [
-                'course_name' => $courseName, 'item_code' => $itemCode,
-                'class_status' => $status, 'reserved' => $reserved,
-                'statuses' => [$enrolmentStatus => $count],
-            ];
+        $path = $this->storageDir . '/sync/GBC_CURRENT_COURSE_INFO.csv';
+        $file = fopen($path, 'wb');
+        if ($file === false) {
+            throw new \RuntimeException('Failed to create ELM CSV fixture');
         }
-        $this->writeFullElmJson($offerings);
+
+        fputcsv($file, [
+            'Course Name', 'Item Code', '', '', '', '', 'Status', '', '',
+            'Enrollment Status', 'Reserved', 'Count',
+        ], ',', '"', '');
+
+        foreach ($rows as [$courseName, $itemCode, $status, $enrolmentStatus, $reserved, $count]) {
+            fputcsv($file, [
+                $courseName, $itemCode, '', '', '', '', $status, '', '',
+                $enrolmentStatus, $reserved, $count,
+            ], ',', '"', '');
+        }
+
+        fclose($file);
     }
 
-    /** Write realistic, named-field JSON records independently of the production mapper. */
-    private function writeFullElmJson(array $offerings): void
+    /**
+     * Write a full-fidelity GBC_CURRENT_COURSE_INFO fixture: one CSV row per
+     * (offering, enrollment status), mirroring the real ELM export layout
+     * (17 columns). Each offering is an assoc array with a `statuses` map.
+     *
+     * @param array<int, array<string, mixed>> $offerings
+     */
+    private function writeFullElmCsv(array $offerings): void
     {
-        $rows = [];
+        $path = $this->storageDir . '/sync/GBC_CURRENT_COURSE_INFO.csv';
+        $file = fopen($path, 'wb');
+        if ($file === false) {
+            throw new \RuntimeException('Failed to create ELM CSV fixture');
+        }
+
+        fputcsv($file, [
+            'Course Name', 'Class', 'Start Date', 'End Date', 'Type', 'Facility',
+            'Class Status', 'Min Enroll', 'Max Enroll', 'Enrollment Status',
+            'Reserved Seats', 'No. Learners', 'Enroll Date', 'Drop Date',
+            'Reminder Date', 'Last Wtlst Date', 'City',
+        ], ',', '"', '');
+
         foreach ($offerings as $o) {
             foreach (($o['statuses'] ?? []) as $status => $count) {
-                $rows[] = [
-                    'attr:rownumber' => count($rows) + 1,
-                    'LM_CS_LONG_NM' => $o['course_name'] ?? '', 'LM_ACT_CD' => $o['item_code'] ?? '',
-                    'LM_START_DT' => $o['start_date'] ?? '', 'LM_END_DT' => $o['end_date'] ?? '',
-                    'LM_DM_LONG_NM' => $o['type'] ?? '', 'LM_FCLTY' => $o['facility'] ?? '',
-                    'LM_ACT_STATUS' => $o['class_status'] ?? '', 'LM_MIN_ENRLMT' => $o['min_enroll'] ?? 0,
-                    'LM_MAX_ENRLMT' => $o['max_enroll'] ?? 0, 'LM_STTS' => $status,
-                    'LM_RSRV_SEAT_MAX' => $o['reserved'] ?? 0, 'EXPR12_12' => $count,
-                    'LM_LST_ENRL_DT' => $o['enroll_date'] ?? '', 'LM_LST_DROP_DT' => $o['drop_date'] ?? '',
-                    'LM_RMNDR_DT' => $o['reminder_date'] ?? '', 'LM_WTLST_ENRL_DT' => $o['last_waitlist_date'] ?? '',
-                    'CITY' => $o['city'] ?? '',
-                ];
+                fputcsv($file, [
+                    $o['course_name'] ?? '', $o['item_code'] ?? '',
+                    $o['start_date'] ?? '', $o['end_date'] ?? '', $o['type'] ?? '',
+                    $o['facility'] ?? '', $o['class_status'] ?? '',
+                    $o['min_enroll'] ?? '', $o['max_enroll'] ?? '',
+                    $status, $o['reserved'] ?? 0, $count,
+                    $o['enroll_date'] ?? '', $o['drop_date'] ?? '',
+                    $o['reminder_date'] ?? '', $o['last_waitlist_date'] ?? '',
+                    $o['city'] ?? '',
+                ], ',', '"', '');
             }
         }
-        file_put_contents($this->storageDir . '/sync/GBC_CURRENT_COURSE_INFO.json', json_encode([
-            'status' => 'success', 'data' => ['query' => [
-                'queryname=' => 'GBC_CURRENT_COURSE_INFO', 'numrows' => count($rows), 'rows' => $rows,
-            ]],
-        ], JSON_THROW_ON_ERROR));
-    }
 
-    public function testInvalidJsonCannotChangeClassesOrCreateASyncRun(): void
-    {
-        $this->db->exec("INSERT INTO classes (class_id, course_name, item_code, enrolled) VALUES ('SAFE', 'Keep me', 'ITEM-100-1', 17)");
-        $before = (int)$this->db->query('SELECT COUNT(*) FROM sync_runs')->fetchColumn();
-        file_put_contents($this->storageDir . '/sync/GBC_CURRENT_COURSE_INFO.json', '{bad json');
-        $result = $this->runSync();
-        $this->assertNotSame(0, $result['exitCode']);
-        $this->assertSame(17, (int)$this->db->query("SELECT enrolled FROM classes WHERE class_id='SAFE'")->fetchColumn());
-        $this->assertSame($before, (int)$this->db->query('SELECT COUNT(*) FROM sync_runs')->fetchColumn());
+        fclose($file);
     }
 
     /**

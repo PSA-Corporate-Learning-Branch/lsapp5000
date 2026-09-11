@@ -1,8 +1,3 @@
-> JSON migration (September 2026): ELM input and intermediate course files now use
-> JSON. The current runbook is [ELM JSON sync](elm-json-sync.md). The workflow
-> description below preserves the business rules; historical CSV references are
-> superseded by that runbook.
-
 # Data Sync
 
 This guide covers the data synchronization system -- importing course and enrolment data from the Enterprise Learning Management system (ELM/PeopleSoft) and publishing a JSON feed for the LearningHUB website. The sync system lives at `/sync/`.
