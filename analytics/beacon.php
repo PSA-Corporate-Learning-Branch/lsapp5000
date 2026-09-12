@@ -21,7 +21,6 @@ $fallbackRaw = trim((string)($_GET['fallback'] ?? ''));
 $fallback = $fallbackRaw !== '' ? (validateUrl($fallbackRaw) ?? '') : '';
 $snippet = analyticsBeaconSnippet($siteKeyValid ? $siteKeyInput : 'SITE-KEY', $fallback !== '' ? $fallback : null);
 $sites = analyticsBeaconSites($aDb, $range['from'], $range['to']);
-$hosts = analyticsBeaconHosts($aDb, $range['from'], $range['to']);
 $courseNames = analyticsCourseNames($db, array_column($sites, 'course_id'));
 $publicHost = null;
 // Read the source registry directly rather than through $state: the hosts are
@@ -88,8 +87,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <p class="small text-body-secondary mb-1">Paste before <code>&lt;/body&gt;</code> on every page to track<?= $siteKeyValid ? '' : ' (replace <code>SITE-KEY</code>)' ?>:</p>
                     <pre class="bg-body-tertiary border rounded p-2 small mb-2" style="white-space: pre-wrap; word-break: break-all;"><code><?= htmlspecialchars($snippet['script']) ?>
 <?= htmlspecialchars($snippet['noscript']) ?></code></pre>
+                    <p class="small text-body-secondary">External access is counted by course. Page URLs, titles, referrers and external hostnames are not collected. Only registered site keys are accepted.</p>
                     <ul class="small text-body-secondary mb-0">
-                        <li>The script sends the page URL, referrer and title as an image request; on-network visitors are identified by IIS exactly like intranet traffic (the IDIR never reaches the page or the script).</li>
+                        <li>The script sends only a registered course label as an image request; on-network visitors are identified by IIS exactly like intranet traffic (the IDIR never reaches the page or the script).</li>
                         <li>The host page's Content-Security-Policy must allow <code>script-src</code> and <code>img-src</code> for <code><?= htmlspecialchars(parse_url($snippet['script_url'], PHP_URL_HOST) ?: 'this host') ?></code>.</li>
                         <li>Beacon hits appear here and on the course tab a few minutes after the next ingest.</li>
                     </ul>
@@ -97,7 +97,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <div class="row g-3">
-                <div class="col-lg-7">
+                <div class="col-12">
                     <div class="card h-100">
                         <div class="card-header">Site keys seen — <?= htmlspecialchars($range['label']) ?></div>
                         <?php if ($sites === []) : ?>
@@ -105,7 +105,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php else : ?>
                         <div class="table-responsive">
                             <table class="table table-sm table-hover align-middle mb-0" data-sortable>
-                                <thead><tr><th scope="col" data-sort-key="key">Site key</th><th scope="col">Counts on</th><th scope="col" class="text-end" data-sort-key="hits">Hits</th><th scope="col" class="text-end" data-sort-key="visitors">Visitors</th><th scope="col" class="text-end" data-sort-key="hosts">Hosts</th><th scope="col" class="text-end" data-sort-key="last">Last hit</th></tr></thead>
+                                <thead><tr><th scope="col" data-sort-key="key">Site key</th><th scope="col">Counts on</th><th scope="col" class="text-end" data-sort-key="hits">Hits</th><th scope="col" class="text-end" data-sort-key="visitors">Visitors</th><th scope="col" class="text-end" data-sort-key="last">Last hit</th></tr></thead>
                                 <tbody>
                                 <?php foreach ($sites as $s) : ?>
                                     <tr>
@@ -116,8 +116,7 @@ require_once __DIR__ . '/../includes/header.php';
                                                 ?><span class="text-body-secondary">— (not a course)</span><?php
                                             endif; ?></td>
                                         <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['hits']) ?>"><?= htmlspecialchars(number_format((int)$s['hits'])) ?></td>
-                                        <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['visitors']) ?>"><?= htmlspecialchars(number_format((int)$s['visitors'])) ?></td>
-                                        <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['hosts']) ?>"><?= htmlspecialchars(number_format((int)$s['hosts'])) ?></td>
+                                        <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$s['visitors']) ?>"><?= $s['visitors_known'] ? htmlspecialchars(number_format((int)$s['visitors'])) : 'Unavailable' ?></td>
                                         <td class="text-end text-nowrap" data-sort-value="<?= htmlspecialchars($s['last_hit']) ?>"><?= htmlspecialchars(date('j M', strtotime($s['last_hit']))) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -127,25 +126,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                     </div>
                 </div>
-                <div class="col-lg-5">
-                    <div class="card h-100">
-                        <div class="card-header">Hosts reporting</div>
-                        <?php if ($hosts === []) : ?>
-                        <div class="card-body text-body-secondary">—</div>
-                        <?php else : ?>
-                        <div class="table-responsive">
-                            <table class="table table-sm mb-0">
-                                <thead><tr><th scope="col">Host</th><th scope="col" class="text-end">Hits</th><th scope="col" class="text-end">Pages</th></tr></thead>
-                                <tbody>
-                                <?php foreach ($hosts as $h) : ?>
-                                    <tr><td class="text-break"><?= htmlspecialchars($h['host']) ?></td><td class="text-end"><?= htmlspecialchars(number_format((int)$h['hits'])) ?></td><td class="text-end"><?= htmlspecialchars(number_format((int)$h['pages'])) ?></td></tr>
-                                <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
+
             </div>
         </div>
     </div>

@@ -157,7 +157,7 @@ function analyticsCountableExtensionSql(string $column = 'f.extension'): string
  * recent_days (30).
  *
  * @param array<string, mixed> $opts
- * @return array{paths: int, mapped: int, unmapped: int, files: int, sources: array<string, string>, elapsed: float}
+ * @return array{paths: int, mapped: int, unmapped: int, files: int, sources: array<string, string>, elapsed: float, status: string, reason?: string}
  */
 function analyticsRebuildFileHits(PDO $aDb, PDO $cDb, ?string $today = null, array $opts = []): array
 {
@@ -172,6 +172,23 @@ function analyticsRebuildFileHits(PDO $aDb, PDO $cDb, ?string $today = null, arr
 
     $result = ['paths' => 0, 'mapped' => 0, 'unmapped' => 0, 'files' => 0, 'sources' => [], 'elapsed' => 0.0];
 
+    // Central gate also applies to direct CLI rebuilds. Missing rows are never
+    // published as evidence of non-use when source observations are incomplete.
+    $logs = $opts['log_sources'] ?? analyticsLogSources();
+    $behind = analyticsSourcesBehind($aDb, $logs, $opts['now'] ?? null);
+    $loggedHosts = [];
+    foreach ($logs as $source) {
+        if (!empty($source['log_dir'])) {
+            $loggedHosts[] = strtolower((string)$source['host']);
+        }
+    }
+    $uncovered = array_diff(array_keys($map), $loggedHosts);
+    if ($behind !== [] || $uncovered !== [] || $map === []) {
+        $reason = 'Log coverage is not current: ' . implode(', ', array_merge($behind, $uncovered));
+        analyticsContentFeedRecordStatus($cDb, false, null, $reason);
+        return $result + ['status' => 'skipped', 'reason' => $reason];
+    }
+
     // Which sources are safe to map (scanner has completed at least once)?
     $usable = [];
     foreach ($map as $host => $m) {
@@ -185,6 +202,12 @@ function analyticsRebuildFileHits(PDO $aDb, PDO $cDb, ?string $today = null, arr
         if ($ok) {
             $usable[$host] = $m;
         }
+    }
+
+    if (count($usable) !== count($map)) {
+        $reason = 'A content source has no completed inventory scan.';
+        analyticsContentFeedRecordStatus($cDb, false, null, $reason);
+        return $result + ['status' => 'skipped', 'reason' => $reason];
     }
 
     // via = 'log' only. This feed decides whether a file looks abandoned enough
@@ -240,12 +263,12 @@ function analyticsRebuildFileHits(PDO $aDb, PDO $cDb, ?string $today = null, arr
         foreach ($perFile as $fileId => $v) {
             $ins->execute([$fileId, $v['hits_30d'], $v['hits_365d'], $v['visitors_30d'], $v['last_hit'], $now]);
         }
+        analyticsContentFeedRecordStatus($cDb, true, $now, '');
         $cDb->commit();
     } catch (Throwable $e) {
         $cDb->rollBack();
         throw $e;
     }
-    analyticsContentFeedRecordStatus($cDb, true, $now, '');
     $result['files'] = count($perFile);
     $result['status'] = 'rebuilt';
     $result['elapsed'] = round(microtime(true) - $t0, 3);

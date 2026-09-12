@@ -285,7 +285,7 @@ class AnalyticsServiceTest extends TestCase
         $this->assertSame(analyticsVisitorKey('pep', 'idir\\ahaggett'), $h['visitor_key']);
         $this->assertSame('idir\\ahaggett', $h['username'], 'plaintext rides along for the visitors upsert only');
         $this->assertSame('gww.bcpublicservice.gov.bc.ca', $h['referrer_host']);
-        $this->assertSame('/learning/hiring/', $h['referrer_path'], 'own-host referrers keep the path');
+        $this->assertNull($h['referrer_path'], 'Referrer paths are not collected');
     }
 
     public function testBuildHitUsesSourceHostWhenLogHasNoHostField(): void
@@ -340,12 +340,12 @@ class AnalyticsServiceTest extends TestCase
         $this->assertArrayHasKey('hit', $r, json_encode($r));
         $h = $r['hit'];
         $this->assertSame('beacon', $h['via']);
-        $this->assertSame('learning.gov.bc.ca', $h['host'], 'host comes from u=, not the collector host');
-        $this->assertSame('/psc/course/', $h['path'], 'query stripped, index.html folded');
+        $this->assertSame('beacon', $h['host'], 'Legacy external hostnames are discarded');
+        $this->assertSame('/', $h['path'], 'Beacon access is course-level only');
         $this->assertSame('page', $h['hit_type']);
-        $this->assertSame('My Course Page', $h['title']);
+        $this->assertNull($h['title']);
         $this->assertSame('ITEM-77', $h['site_key']);
-        $this->assertSame('example.org', $h['referrer_host'], 'r= wins over the request Referer');
+        $this->assertNull($h['referrer_host'], 'Beacon referrers are discarded');
         $this->assertSame(analyticsVisitorKey('pep', 'idir\\jdoe'), $h['visitor_key']);
     }
 
@@ -553,7 +553,7 @@ class AnalyticsServiceTest extends TestCase
         $row = analyticsParseLogLine(self::LINE_BEACON, $this->fields());
         $r = analyticsBuildHit($row, 'intranet', self::SOURCE_INTRANET, $this->opts(), 'pep');
         $this->assertArrayHasKey('hit', $r, json_encode($r));
-        $this->assertSame('learning.gov.bc.ca', $r['hit']['host']);
+        $this->assertSame('beacon', $r['hit']['host']);
     }
 
     public function testSyncAutoCoursePathsIsANoOpWhenNothingChanged(): void
@@ -750,12 +750,12 @@ class AnalyticsServiceTest extends TestCase
         $cfg = ['sources' => ['intranet' => array_replace(self::SOURCE_INTRANET, ['log_dir' => $dir])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
         analyticsIngestRunOnce($a, $m, $cfg);
         $hit = $a->query("SELECT via, host, path, site_key, course_id FROM hits")->fetch();
-        $this->assertSame(['via' => 'beacon', 'host' => 'learning.gov.bc.ca', 'path' => '/psc/course/', 'site_key' => 'ITEM-77', 'course_id' => 'ITEM-77'], $hit);
+        $this->assertSame(['via' => 'beacon', 'host' => 'beacon', 'path' => '/', 'site_key' => 'ITEM-77', 'course_id' => 'ITEM-77'], $hit);
         $sites = analyticsBeaconSites($a, '2026-08-01', '2026-08-31');
         $this->assertSame('ITEM-77', $sites[0]['site_key']);
         $this->assertSame(1, $sites[0]['hits']);
         $hosts = analyticsBeaconHosts($a, '2026-08-01', '2026-08-31');
-        $this->assertSame('learning.gov.bc.ca', $hosts[0]['host']);
+        $this->assertSame('beacon', $hosts[0]['host']);
 
         // The collector itself: a 42-byte GIF and nothing else, no app code loaded.
         ob_start();
@@ -779,6 +779,7 @@ class AnalyticsServiceTest extends TestCase
         $dir = $this->tempDir();
         $this->writeLog($dir, 'u_ex260815.log', [self::LINE_AUTH, self::LINE_AUTH, self::LINE_BEACON]);
         $a = $this->memDb();
+        analyticsAddCoursePath($a, 'ITEM-77', '*', 'ITEM-77', null);
         $cfg = ['sources' => ['intranet' => array_replace(self::SOURCE_INTRANET, ['log_dir' => $dir])], 'pepper' => 'pep', 'options' => $this->opts(), 'max_seconds' => 30];
         analyticsIngestRunOnce($a, null, $cfg);
 
@@ -975,18 +976,18 @@ class AnalyticsServiceTest extends TestCase
         $this->assertArrayHasKey('hit', $r, 'the no-JS pixel must be recorded, not dropped: ' . json_encode($r));
         $hit = $r['hit'];
         $this->assertSame('beacon', $hit['via']);
-        $this->assertSame('learning.gov.bc.ca', $hit['host'], 'the beacon plane is for content we do not serve');
-        $this->assertSame('/embc/resources/', $hit['path'], 'the page comes from the Referer when u= is absent (index.html folded, as always)');
+        $this->assertSame('beacon', $hit['host']);
+        $this->assertSame('/', $hit['path'], 'The Referer is deliberately discarded');
         $this->assertSame('COURSE1', $hit['site_key']);
     }
 
-    public function testABeaconWithNeitherUrlNorRefererIsStillDropped(): void
+    public function testACourseBeaconNeedsNeitherUrlNorReferer(): void
     {
         $line = '2026-08-15 16:39:15 W3SVC4 Kepler 142.34.143.247 GET /lsapp/analytics/collect.php s=COURSE1 443 - 142.34.194.9 HTTP/1.1 '
             . 'Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+Chrome/150.0.0.0 - - learn.bcpublicservice.gov.bc.ca 200 0 0 43 538 156';
         $row = analyticsParseLogLine($line, analyticsParseFieldsDirective(self::FIELDS_LINE));
         $r = analyticsBuildHit($row, 'public', self::SOURCE_PUBLIC, $this->opts(), 'pep');
-        $this->assertSame('beacon', $r['drop'] ?? null, 'nothing identifies the page: there is no hit to record');
+        $this->assertSame('COURSE1', $r['hit']['site_key'] ?? null, 'The registered course label is enough');
     }
 
     public function testASourceThatStopsOnTheBatchBoundaryDoesNotStayBehindForever(): void

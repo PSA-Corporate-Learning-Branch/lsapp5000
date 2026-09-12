@@ -59,7 +59,7 @@ function analyticsApproxMark(bool $approx, string $note): string
 function analyticsVisitorsCell(array $row, string $approxNote = ''): string
 {
     if (array_key_exists('visitors_known', $row) && $row['visitors_known'] === false) {
-        return '<abbr title="Attribution for part of this range changed after those hits were de-identified, so unique visitors can no longer be computed for it. Hit counts are unaffected." class="text-decoration-none text-body-secondary">&mdash;</abbr>';
+        return '<abbr title="Unavailable: identifying data needed for this count was removed, or attribution changed after de-identification. This can follow a sanitized backup restore or identity expiry during an import outage. Hit counts are unaffected." class="text-decoration-none text-body-secondary">&mdash;</abbr>';
     }
     return analyticsApproxMark(!empty($row['visitors_approx']), $approxNote) . number_format((int)$row['visitors']);
 }

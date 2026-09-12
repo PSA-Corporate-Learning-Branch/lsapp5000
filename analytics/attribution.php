@@ -48,8 +48,8 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="bg-body-secondary-subtle p-4 rounded-top mb-0">
                 <h1 class="h3 mb-1">Attribution rules</h1>
                 <p class="text-body-secondary mb-0">
-                    How hits become course traffic: a hit counts for a course when its URL host matches and its path starts with a rule's prefix
-                    (longest prefix wins). Auto rules are derived from course records on every ingest; manual rules are kept as-is.
+                    A course can include multiple folders and individual files across the configured hosts. File rules match only that page or download;
+                    folder rules include their contents. Exact files take priority, then the longest folder match wins. Auto rules are derived from course records on every ingest; manual rules are kept as-is.
                 </p>
             </div>
             <div class="card border-top-0 rounded-top-0 mb-3">
@@ -89,17 +89,23 @@ require_once __DIR__ . '/../includes/header.php';
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label for="a-prefix" class="form-label small mb-1">Path prefix (folder)</label>
-                            <input type="text" id="a-prefix" name="prefix" value="<?= htmlspecialchars($prefillPrefix) ?>" class="form-control form-control-sm" placeholder="/learning/area/courses/this-course/" required>
+                            <label for="a-match" class="form-label small mb-1">Include</label>
+                            <select id="a-match" name="match_type" class="form-select form-select-sm mb-2">
+                                <option value="prefix">Folder and contents</option>
+                                <option value="exact">File only</option>
+                            </select>
+                            <label for="a-prefix" class="form-label small mb-1">Folder or file path</label>
+                            <input type="text" id="a-prefix" name="prefix" value="<?= htmlspecialchars($prefillPrefix) ?>" class="form-control form-control-sm" placeholder="/learning/course/ or /resources/guide.pdf" required>
                         </div>
                         <div class="col-md-2">
                             <button type="submit" class="btn btn-sm btn-primary w-100">Add rule</button>
                         </div>
                     </form>
                     <p class="small text-body-secondary mb-0">
-                        Adding a rule re-attributes existing hits under that prefix immediately. Auto rules can't be removed here — fix the
+                        Add one rule for each location. Adding a rule updates matching stored hits immediately. Auto rules can't be removed here — fix the
                         course record (Production/NIK path links, Live path, legacy folder, published slug) and they refresh on the next ingest.
                     </p>
+                    <p class="small text-body-secondary mt-2 mb-0">A file rule does not narrow other folder rules for this course. Default pages such as index.html share their counts with the folder URL; query strings are ignored.</p>
                     <?php endif; ?>
                 </div>
             </div>
@@ -130,7 +136,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <table class="table table-hover table-striped align-middle mb-0" data-sortable>
                         <thead>
                             <tr>
-                                <th scope="col" data-sort-key="rule">Host + prefix</th>
+                                <th scope="col" data-sort-key="rule">Host + path</th>
                                 <th scope="col" data-sort-key="course">Course</th>
                                 <th scope="col" data-sort-key="origin">Origin</th>
                                 <th scope="col" class="text-end" data-sort-key="hits">Hits (<?= htmlspecialchars($range['label']) ?>)</th>
@@ -142,12 +148,15 @@ require_once __DIR__ . '/../includes/header.php';
                             <tr>
                                 <td class="text-break">
                                     <code><?= $r['host'] === '*' ? 'beacon data-site="' . htmlspecialchars($r['path_prefix']) . '"' : htmlspecialchars($r['host'] . $r['path_prefix']) ?></code>
+                                    <?php if ($r['host'] !== '*') : ?>
+                                    <span class="badge bg-light text-dark"><?= $r['match_type'] === 'exact' ? 'File only' : 'Folder and contents' ?></span>
+                                    <?php endif; ?>
                                     <?php if ($r['overlaps'] !== []) : ?>
-                                    <div class="small text-warning-emphasis">inside <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['overlaps']))) ?> — longest prefix wins</div>
+                                    <div class="small text-warning-emphasis">inside <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['overlaps']))) ?> — exact file, then longest folder wins</div>
                                     <?php endif; ?>
                                     <?php if ($r['collides'] !== []) : ?>
                                     <div class="small text-danger-emphasis">
-                                        same prefix as <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['collides']))) ?> —
+                                        same match as <?= htmlspecialchars(implode(', ', array_map(fn($id) => $courseNames[$id] ?? $id, $r['collides']))) ?> —
                                         only one course can be credited, so all this traffic goes to a single one of them.
                                         <?php if ($r['origin'] !== 'manual') :
                                             ?>Add a manual rule to choose which.<?php

@@ -18,6 +18,7 @@ $rows = analyticsMinistries($aDb, $range['from'], $range['to'], $source, $state[
 $known = array_values(array_filter($rows, fn($r) => $r['ministry'] !== null));
 $unknown = array_values(array_filter($rows, fn($r) => $r['ministry'] === null));
 $totalVisitors = array_sum(array_column($known, 'visitors'));
+$visitorsAvailable = !array_filter($known, fn($r) => !$r['visitors_known']);
 $totalHits = array_sum(array_column($rows, 'hits'));
 $anyApprox = (bool)array_filter($rows, fn($r) => $r['visitors_approx']);
 $resolver = analyticsResolverStatus($aDb);
@@ -70,13 +71,17 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td><?= htmlspecialchars($r['ministry']) ?></td>
                                 <td class="text-end" data-sort-value="<?= $r['visitors'] ?>"><?= analyticsVisitorsCell($r, $state['approx_note']) ?></td>
                                 <td class="text-end" data-sort-value="<?= $totalVisitors > 0 ? round(1000 * $r['visitors'] / $totalVisitors) : 0 ?>">
-                                    <?php $pct = $totalVisitors > 0 ? 100 * $r['visitors'] / $totalVisitors : 0; ?>
+                                    <?php if (!$visitorsAvailable) : ?>
+                                    <span class="text-body-secondary">Unavailable</span>
+                                    <?php else : ?>
+                                        <?php $pct = $totalVisitors > 0 ? 100 * $r['visitors'] / $totalVisitors : 0; ?>
                                     <div class="d-flex align-items-center justify-content-end gap-2">
                                         <div class="progress flex-grow-1" style="height: 6px; max-width: 120px;" role="progressbar" aria-label="<?= round($pct) ?>% of matched visitors" aria-valuenow="<?= round($pct) ?>" aria-valuemin="0" aria-valuemax="100">
                                             <div class="progress-bar" style="width: <?= round($pct) ?>%"></div>
                                         </div>
                                         <span class="text-nowrap"><?= number_format($pct, 1) ?>%</span>
                                     </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="text-end" data-sort-value="<?= $r['hits'] ?>"><?= number_format($r['hits']) ?></td>
                             </tr>
@@ -85,7 +90,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <tfoot>
                             <tr class="table-light">
                                 <th scope="row">Matched total</th>
-                                <th class="text-end"><?= $anyApprox ? '≈' : '' ?><?= number_format($totalVisitors) ?></th>
+                                <th class="text-end"><?= $visitorsAvailable ? ($anyApprox ? '≈' : '') . number_format($totalVisitors) : 'Unavailable' ?></th>
                                 <th></th>
                                 <th class="text-end"><?= number_format(array_sum(array_column($known, 'hits'))) ?></th>
                             </tr>

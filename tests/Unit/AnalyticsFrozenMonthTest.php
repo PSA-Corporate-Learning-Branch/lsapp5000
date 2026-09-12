@@ -72,7 +72,7 @@ class AnalyticsFrozenMonthTest extends TestCase
 
     private function opts(array $over = []): array
     {
-        return array_merge(['horizon_days' => 35, 'retention_days' => 400], $over);
+        return array_merge(['horizon_days' => 35, 'retention_days' => 400, 'sources' => ['intranet'], 'now' => strtotime('2026-08-15 03:05:00 UTC')], $over);
     }
 
     /**
@@ -201,8 +201,9 @@ class AnalyticsFrozenMonthTest extends TestCase
         analyticsMaintenanceRun($db, $this->opts(['horizon_days' => 3]), '2026-07-05');
 
         $deid = $db->query("SELECT deidentified_at FROM month_state WHERE period_key = '2026-06'")->fetchColumn();
-        $this->assertTrue($deid === false || $deid === null, 'June must not freeze while a source may still be filling it');
-        $this->assertSame(3, (int)$db->query("SELECT COUNT(*) FROM hits WHERE date_local LIKE '2026-06%' AND visitor_key IS NOT NULL")->fetchColumn(), 'June keys survive until it is safe to freeze');
+        $this->assertNotNull($deid, 'Expired identity is a data fact even while source coverage is incomplete');
+        $this->assertSame(0, (int)$db->query("SELECT COUNT(*) FROM hits WHERE date_local LIKE '2026-06%' AND visitor_key IS NOT NULL")->fetchColumn(), 'The identity horizon is a hard maximum');
+        $this->assertFalse(analyticsVisitorsFor($db, 'site', '', '2026-06-01', '2026-06-30', '2026-07-02')['known']);
     }
 
     public function testTheFillingGuardDelaysTheFreezeButNeverStallsIt(): void
@@ -219,7 +220,7 @@ class AnalyticsFrozenMonthTest extends TestCase
         $this->seedIngestRun($db, 'retired-source');
 
         analyticsMaintenanceRun($db, $this->opts(['horizon_days' => 3]), '2026-07-05'); // inside grace
-        $this->assertSame(2, (int)$db->query("SELECT COUNT(*) FROM hits WHERE date_local LIKE '2026-06%' AND visitor_key IS NOT NULL")->fetchColumn());
+        $this->assertSame(0, (int)$db->query("SELECT COUNT(*) FROM hits WHERE date_local LIKE '2026-06%' AND visitor_key IS NOT NULL")->fetchColumn());
 
         // Past the grace window: the dead source no longer holds June hostage.
         analyticsMaintenanceRun($db, $this->opts(['horizon_days' => 3]), '2026-07-10');
@@ -299,7 +300,7 @@ class AnalyticsFrozenMonthTest extends TestCase
         $unknown = analyticsVisitorsCell(['visitors' => 47, 'visitors_approx' => true, 'visitors_known' => false], 'note');
         $this->assertStringNotContainsString('47', $unknown, 'the stale figure must not be shown');
         $this->assertStringContainsString('&mdash;', $unknown);
-        $this->assertStringContainsString('no longer be computed', $unknown, 'and it must say why');
+        $this->assertStringContainsString('Unavailable', $unknown, 'and it must say why');
 
         $approx = analyticsVisitorsCell(['visitors' => 47, 'visitors_approx' => true, 'visitors_known' => true], 'note');
         $this->assertStringContainsString('47', $approx);
@@ -504,7 +505,7 @@ class AnalyticsFrozenMonthTest extends TestCase
         $res = analyticsMaintenanceRun($db, $this->opts(['sources' => ['intranet']]), '2026-08-15');
         $this->assertTrue($res['skipped']);
         $this->assertStringContainsString('intranet', (string)$res['skip_reason']);
-        $this->assertSame(0, (int)$db->query("SELECT COUNT(*) FROM hits WHERE visitor_key IS NULL")->fetchColumn(), 'nothing de-identified while rollups are unsafe');
+        $this->assertSame(1, (int)$db->query("SELECT COUNT(*) FROM hits WHERE visitor_key IS NULL")->fetchColumn(), 'Identity expiry continues while reporting is blocked');
     }
 
     public function testAProlongedSkipIsSurfacedRatherThanSilent(): void

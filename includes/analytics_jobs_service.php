@@ -287,24 +287,19 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
 
     // Rollups must be computed from complete data: if any source's latest ingest
     // run stopped on budget, older months may still be filling — wait.
-    if ($opts['require_ingest_caught_up'] ?? true) {
-        $behind = analyticsSourcesBehind($aDb, $opts['sources'] ?? null);
-        if ($behind !== []) {
-            $result['skipped'] = true;
-            $result['skip_reason'] = 'ingest still catching up on: ' . implode(', ', $behind);
-            // Skipping is correct — rollups computed from incomplete data would
-            // be frozen wrong — but skipping quietly is not: visitor keys are
-            // retained past the horizon for as long as it lasts. Count the run
-            // of consecutive skips so a stuck ingest is visible rather than
-            // waiting to be noticed.
-            $result['skipped_days'] = analyticsConsecutiveSkippedRuns($aDb) + 1;
-            $result['skip_escalated'] = $result['skipped_days'] >= (int)($opts['skip_escalate_after'] ?? 3);
-            if ($result['skip_escalated']) {
-                app_log('error', 'Analytics maintenance has been skipped repeatedly; visitor keys are being retained past the de-identification horizon', [
-                    'consecutive_skips' => $result['skipped_days'],
-                    'sources_behind' => $behind,
-                ]);
-            }
+    $behind = analyticsSourcesBehind($aDb, $opts['sources'] ?? null, $opts['now'] ?? null);
+    if ($behind !== []) {
+        $result['skipped'] = true;
+        $result['skip_reason'] = 'ingest still catching up on: ' . implode(', ', $behind);
+        // Surface recurring reporting outages. Identity expiry below is
+        // independent and always continues, even when rollups cannot run.
+        $result['skipped_days'] = analyticsConsecutiveSkippedRuns($aDb) + 1;
+        $result['skip_escalated'] = $result['skipped_days'] >= (int)($opts['skip_escalate_after'] ?? 3);
+        if ($result['skip_escalated']) {
+            app_log('error', 'Analytics maintenance has been skipped repeatedly; reporting completeness is unavailable; identity expiry continues', [
+                'consecutive_skips' => $result['skipped_days'],
+                'sources_behind' => $behind,
+            ]);
         }
     }
 
@@ -322,7 +317,13 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
         $result['deidentified'] = analyticsDeidentify($aDb, $identifiableFrom, $today, (int)($opts['freeze_grace_days'] ?? ANALYTICS_FREEZE_GRACE_DAYS));
     }
 
+    $result['deidentified'] += analyticsExpireIdentity($aDb, $identifiableFrom, $today);
+    foreach (analyticsMinimizeMetadataSql() as $sql) {
+        $aDb->exec($sql);
+    }
+
     // Housekeeping (safe regardless).
+    $aDb->exec('DELETE FROM analytics_identity_loss WHERE NOT EXISTS (SELECT 1 FROM hits WHERE hits.id = analytics_identity_loss.hit_id)');
     // Drain job titles collected before they stopped being gathered.
     $aDb->exec("UPDATE visitors SET classification = NULL, empl_status = NULL WHERE classification IS NOT NULL OR empl_status IS NOT NULL");
 
@@ -366,8 +367,8 @@ function analyticsMaintenanceRun(PDO $aDb, array $opts = [], ?string $today = nu
             $result['content_feed'] = ['status' => 'skipped', 'reason' => $result['skip_reason']];
         } else {
             try {
-                $feed = analyticsRebuildFileHits($aDb, $opts['content_db'], $today, $opts['content_feed'] ?? []);
-                $result['content_feed'] = ['status' => 'rebuilt', 'paths' => $feed['paths'], 'mapped' => $feed['mapped'], 'unmapped' => $feed['unmapped'], 'files' => $feed['files'], 'sources' => $feed['sources']];
+                $feed = analyticsRebuildFileHits($aDb, $opts['content_db'], $today, array_replace($opts['content_feed'] ?? [], ['now' => $opts['now'] ?? null]));
+                $result['content_feed'] = ['status' => $feed['status'], 'paths' => $feed['paths'], 'mapped' => $feed['mapped'], 'unmapped' => $feed['unmapped'], 'files' => $feed['files'], 'sources' => $feed['sources']];
             } catch (Throwable $e) {
                 analyticsContentFeedRecordStatus($opts['content_db'], false, null, 'Rebuild failed on ' . $today . ': ' . $e->getMessage());
                 $result['content_feed'] = ['status' => 'error', 'error' => $e->getMessage()];
@@ -436,6 +437,9 @@ function analyticsDeidentify(PDO $aDb, string $identifiableFrom, string $today, 
         if ($st['deidentified_at'] === null && !analyticsMonthFreezeEligible($aDb, $m, $today, $graceDays)) {
             continue; // the month can still grow
         }
+        $aDb->prepare("INSERT OR IGNORE INTO analytics_identity_loss (hit_id, uncertain)
+            SELECT id, 0 FROM hits WHERE substr(date_local, 1, 7) = ? AND date_local < ? AND visitor_key IS NOT NULL AND id <= ?")
+            ->execute([$m, $identifiableFrom, $st['max_hit_id']]);
         $strip->execute([$m, $identifiableFrom, $st['max_hit_id']]);
         $n = $strip->rowCount();
         if ($n > 0) {
@@ -613,9 +617,9 @@ function analyticsRecountFrozenMonth(PDO $aDb, string $m, string $monthStart, st
  */
 function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, string $to, string $now, array $only = []): void
 {
-    $ins = $aDb->prepare("INSERT OR REPLACE INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at)
-        VALUES ('month', :period, :scope_type, :scope_key, :hits, :page_hits, :download_hits, :visitors, :now)");
-    $agg = "COUNT(*) AS hits, SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits, SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits, COUNT(DISTINCT visitor_key) AS visitors";
+    $ins = $aDb->prepare("INSERT OR REPLACE INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at, visitors_known)
+        VALUES ('month', :period, :scope_type, :scope_key, :hits, :page_hits, :download_hits, :visitors, :now, :known)");
+    $agg = "COUNT(*) AS hits, SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits, SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits, COUNT(DISTINCT visitor_key) AS visitors, MIN(CASE WHEN EXISTS (SELECT 1 FROM analytics_identity_loss l WHERE l.hit_id = hits.id AND l.uncertain = 1) THEN 0 ELSE 1 END) AS known";
     $scopes = [
         'site' => ["'' AS k", '1 = 1'],
         'source' => ['source AS k', '1 = 1'],
@@ -631,7 +635,7 @@ function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, st
         $st->execute([$from, $to]);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $ins->execute([':period' => $periodKey, ':scope_type' => $type, ':scope_key' => (string)$r['k'], ':hits' => (int)$r['hits'],
-                ':page_hits' => (int)$r['page_hits'], ':download_hits' => (int)$r['download_hits'], ':visitors' => (int)$r['visitors'], ':now' => $now]);
+                ':page_hits' => (int)$r['page_hits'], ':download_hits' => (int)$r['download_hits'], ':visitors' => (int)$r['visitors'], ':now' => $now, ':known' => (int)$r['known']]);
         }
     }
 }
@@ -645,9 +649,9 @@ function analyticsWriteMonthRollup(PDO $aDb, string $periodKey, string $from, st
  */
 function analyticsWriteDayRollups(PDO $aDb, string $from, string $to, string $now, array $only = []): int
 {
-    $ins = $aDb->prepare("INSERT OR REPLACE INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at)
-        VALUES ('day', :period, :scope_type, :scope_key, :hits, :page_hits, :download_hits, :visitors, :now)");
-    $agg = "COUNT(*) AS hits, SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits, SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits, COUNT(DISTINCT visitor_key) AS visitors";
+    $ins = $aDb->prepare("INSERT OR REPLACE INTO rollups (period_type, period_key, scope_type, scope_key, hits, page_hits, download_hits, visitors, computed_at, visitors_known)
+        VALUES ('day', :period, :scope_type, :scope_key, :hits, :page_hits, :download_hits, :visitors, :now, :known)");
+    $agg = "COUNT(*) AS hits, SUM(CASE WHEN hit_type = 'page' THEN 1 ELSE 0 END) AS page_hits, SUM(CASE WHEN hit_type = 'download' THEN 1 ELSE 0 END) AS download_hits, COUNT(DISTINCT visitor_key) AS visitors, MIN(CASE WHEN EXISTS (SELECT 1 FROM analytics_identity_loss l WHERE l.hit_id = hits.id AND l.uncertain = 1) THEN 0 ELSE 1 END) AS known";
     $scopes = [
         'site' => ["'' AS k", '1 = 1'],
         'source' => ['source AS k', '1 = 1'],
@@ -663,7 +667,7 @@ function analyticsWriteDayRollups(PDO $aDb, string $from, string $to, string $no
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $days[(string)$r['d']] = true;
             $ins->execute([':period' => (string)$r['d'], ':scope_type' => $type, ':scope_key' => (string)$r['k'], ':hits' => (int)$r['hits'],
-                ':page_hits' => (int)$r['page_hits'], ':download_hits' => (int)$r['download_hits'], ':visitors' => (int)$r['visitors'], ':now' => $now]);
+                ':page_hits' => (int)$r['page_hits'], ':download_hits' => (int)$r['download_hits'], ':visitors' => (int)$r['visitors'], ':now' => $now, ':known' => (int)$r['known']]);
         }
     }
     return count($days);

@@ -64,7 +64,7 @@ class AnalyticsPrivacyRetentionTest extends TestCase
         $this->seedVisitor($db, 'active', '2026-08-14 12:00:00', '2026-08-14 12:00:00');
         $this->seedRun($db, 'intranet');
 
-        analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400], '2026-08-15');
+        analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400, 'sources' => []], '2026-08-15');
 
         $keys = $db->query("SELECT visitor_key FROM visitors ORDER BY visitor_key")->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(['active'], $keys, 'a visitor whose hits are all de-identified is a standing per-person record with no purpose');
@@ -75,10 +75,10 @@ class AnalyticsPrivacyRetentionTest extends TestCase
         $db = $this->memDb();
         $this->seedHit($db, '2026-06-10', 'pending');
         $this->seedHit($db, '2026-08-14', 'other');
-        $this->seedVisitor($db, 'pending', '2026-06-10 12:00:00', '2026-06-10 12:00:00', 'ahaggett');
+        $this->seedVisitor($db, 'pending', '2026-08-14 12:00:00', '2026-08-14 12:00:00', 'fictional-pending');
         $this->seedRun($db, 'intranet');
 
-        analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400], '2026-08-15');
+        analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400, 'sources' => []], '2026-08-15');
 
         $this->assertSame('1', (string)$db->query("SELECT COUNT(*) FROM visitors WHERE visitor_key = 'pending'")->fetchColumn(), 'the resolver still owns this row; its own TTL retires it');
     }
@@ -121,7 +121,7 @@ class AnalyticsPrivacyRetentionTest extends TestCase
         $this->assertSame(4, (int)$out->query("SELECT visitors FROM rollups WHERE period_key='2026-06'")->fetchColumn(), 'frozen uniques cannot be recomputed and are the reason to back this up at all');
         $this->assertNotNull($out->query("SELECT deidentified_at FROM month_state WHERE period_key='2026-06'")->fetchColumn(), 'without the freeze facts a restore would recompute frozen months to zero');
         $this->assertSame(5000, (int)$out->query("SELECT byte_offset FROM log_files")->fetchColumn(), 'without cursors a restore re-ingests every log and duplicates hits');
-        $this->assertSame(1, (int)$out->query("SELECT COUNT(*) FROM hits")->fetchColumn(), 'the hit itself survives — counts, path and ministry are not identifying');
+        $this->assertSame(1, (int)$out->query("SELECT COUNT(*) FROM hits")->fetchColumn(), 'the hit itself survives — course counts and configured content locations survive; this is not a blanket anonymity guarantee');
         $this->assertSame('Ministry of Health', $out->query("SELECT ministry FROM hits")->fetchColumn(), 'ministry is the reporting dimension and survives de-identification by design');
 
         // And the deleted bytes are actually gone from the file, not just unlinked.

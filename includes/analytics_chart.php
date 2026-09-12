@@ -11,7 +11,7 @@
  *
  * @param list<string> $labels   Bucket keys, oldest first ('Y-m-d' for day/week, 'Y-m' for month)
  * @param list<int> $hits        One value per bucket
- * @param list<int>|null $visitors Optional second series, same length
+ * @param list<int|null>|null $visitors Optional second series, same length
  * @param string $unit           'day' | 'week' | 'month' — how to format labels
  * @param string $what           Subject for the accessible label, e.g. 'course traffic'
  */
@@ -66,11 +66,23 @@ function analyticsRenderChart(array $labels, array $hits, ?array $visitors, stri
         $points[] = round($x($i), 1) . ',' . round($y((int)$v), 1);
     }
     $vpoints = [];
+    $segment = [];
     if ($visitors !== null) {
         foreach ($visitors as $i => $v) {
-            $vpoints[] = round($x($i), 1) . ',' . round($y((int)$v), 1);
+            if ($v === null) {
+                if ($segment !== []) {
+                    $vpoints[] = implode(' ', $segment);
+                    $segment = [];
+                }
+                continue;
+            }
+            $segment[] = round($x($i), 1) . ',' . round($y($v), 1);
         }
     }
+    if ($segment !== []) {
+        $vpoints[] = implode(' ', $segment);
+    }
+    $visitorLabel = static fn(?int $value): string => $value === null ? 'Unavailable' : number_format($value);
     $unitLabel = ['day' => 'per day', 'week' => 'per week', 'month' => 'per month'][$unit] ?? '';
     ?>
     <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" class="w-100 analytics-chart" role="img"
@@ -85,13 +97,13 @@ function analyticsRenderChart(array $labels, array $hits, ?array $visitors, stri
 
         <path d="M<?= implode(' L', $points) ?> L<?= round($x($count - 1), 1) ?>,<?= $mt + $h ?> L<?= $ml ?>,<?= $mt + $h ?> Z" fill="var(--bs-primary)" fill-opacity="0.08" />
         <polyline points="<?= implode(' ', $points) ?>" fill="none" stroke="var(--bs-primary)" stroke-width="2" stroke-linejoin="round" />
-        <?php if ($vpoints !== []) : ?>
-        <polyline points="<?= implode(' ', $vpoints) ?>" fill="none" stroke="var(--bs-success)" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round" />
-        <?php endif; ?>
+        <?php foreach ($vpoints as $segmentPoints) : ?>
+        <polyline points="<?= $segmentPoints ?>" fill="none" stroke="var(--bs-success)" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round" />
+        <?php endforeach; ?>
 
         <?php foreach ($hits as $i => $v) : ?>
         <circle cx="<?= round($x($i), 1) ?>" cy="<?= round($y((int)$v), 1) ?>" r="<?= $count > 60 ? 1.5 : 2.5 ?>" fill="var(--bs-primary)">
-            <title><?= htmlspecialchars($fmt($labels[$i])) ?>: <?= number_format((int)$v) ?> hits<?= $visitors !== null ? ', ' . number_format((int)$visitors[$i]) . ' visitors' : '' ?></title>
+            <title><?= htmlspecialchars($fmt($labels[$i])) ?>: <?= number_format((int)$v) ?> hits<?= $visitors !== null ? ', ' . $visitorLabel($visitors[$i]) . ' visitors' : '' ?></title>
         </circle>
             <?php if ($i % $step === 0 || $i === $count - 1) : ?>
         <text x="<?= round($x($i), 1) ?>" y="<?= $mt + $h + 12 ?>" text-anchor="<?= $i === 0 ? 'start' : ($i === $count - 1 ? 'end' : 'middle') ?>"
@@ -105,6 +117,9 @@ function analyticsRenderChart(array $labels, array $hits, ?array $visitors, stri
         <span><span class="d-inline-block align-middle me-1" style="width:14px;height:0;border-top:2px dashed var(--bs-success)"></span>Unique visitors <?= $unit === 'day' ? 'per day' : '(max daily, ' . $unitLabel . ')' ?></span>
         <?php endif; ?>
     </div>
+    <?php if ($visitors !== null && in_array(null, $visitors, true)) : ?>
+    <p class="small text-body-secondary">Visitor counts are unavailable for some periods because identifying data was removed. Gaps are omitted from the visitor line; hit counts remain available.</p>
+    <?php endif; ?>
     <details class="small mt-2">
         <summary class="text-body-secondary">Data table</summary>
         <div class="table-responsive" style="max-height: 16rem;">
@@ -112,7 +127,7 @@ function analyticsRenderChart(array $labels, array $hits, ?array $visitors, stri
                 <thead><tr><th scope="col"><?= ucfirst($unit) ?></th><th scope="col" class="text-end">Hits</th><?= $visitors !== null ? '<th scope="col" class="text-end">Visitors</th>' : '' ?></tr></thead>
                 <tbody>
                 <?php foreach ($labels as $i => $l) : ?>
-                    <tr><td><?= htmlspecialchars($fmt($l)) ?></td><td class="text-end"><?= number_format((int)$hits[$i]) ?></td><?= $visitors !== null ? '<td class="text-end">' . number_format((int)$visitors[$i]) . '</td>' : '' ?></tr>
+                    <tr><td><?= htmlspecialchars($fmt($l)) ?></td><td class="text-end"><?= number_format((int)$hits[$i]) ?></td><?= $visitors !== null ? '<td class="text-end">' . $visitorLabel($visitors[$i]) . '</td>' : '' ?></tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>

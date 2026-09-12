@@ -210,7 +210,7 @@ class AnalyticsJobsTest extends TestCase
         $db->exec("UPDATE hits SET ministry = 'Min A' WHERE visitor_key IN ('v1', 'v2')");
         $db->exec("UPDATE hits SET ministry = 'Min B' WHERE visitor_key = 'v3'");
 
-        $res = analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400], '2026-08-15');
+        $res = analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400, 'sources' => []], '2026-08-15');
         $this->assertFalse($res['skipped']);
         $this->assertSame(1, $res['pruned_hits'], 'the 2024 hit is beyond retention');
 
@@ -232,7 +232,7 @@ class AnalyticsJobsTest extends TestCase
         $this->assertSame('Min A', $db->query("SELECT ministry FROM hits WHERE date_local = '2026-06-10'")->fetchColumn());
 
         // THE invariant: a frozen month is never recomputed from de-identified data.
-        $res2 = analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400], '2026-08-16');
+        $res2 = analyticsMaintenanceRun($db, ['horizon_days' => 35, 'retention_days' => 400, 'sources' => []], '2026-08-16');
         $this->assertSame(2, (int)$db->query("SELECT visitors FROM rollups WHERE period_type='month' AND period_key='2026-06' AND scope_type='site'")->fetchColumn(), 'June stays at 2 visitors even though its keys are gone');
         $this->assertSame(0, (int)$res2['deidentified'], 'nothing new to de-identify a day later (2026-07-12 boundary has no hits)');
         $this->assertSame(1, (int)$db->query("SELECT COUNT(*) FROM job_runs WHERE job = 'maintenance' AND ran_at LIKE '2026-08-16%'")->fetchColumn());
@@ -244,14 +244,15 @@ class AnalyticsJobsTest extends TestCase
         $this->seedHit($db, '2026-06-10', 'v1');
         // Ingest still catching up: last run exhausted its budget.
         $db->exec("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted) VALUES ('2026-08-15 03:00:00', '2026-08-15 03:00:45', 'intranet', 100, 50, 1, 1)");
-        $res = analyticsMaintenanceRun($db, ['horizon_days' => 35], '2026-08-15');
+        $res = analyticsMaintenanceRun($db, ['horizon_days' => 35, 'sources' => ['intranet'], 'now' => strtotime('2026-08-15 03:05:00 UTC')], '2026-08-15');
         $this->assertTrue($res['skipped']);
         $this->assertSame(0, (int)$db->query("SELECT COUNT(*) FROM rollups")->fetchColumn());
-        $this->assertSame('v1', $db->query("SELECT visitor_key FROM hits")->fetchColumn(), 'no de-identification while rollups are not safe to compute');
+        $this->assertNull($db->query("SELECT visitor_key FROM hits")->fetchColumn(), 'Reporting cannot extend identity retention');
+        $this->assertFalse(analyticsVisitorsFor($db, 'site', '', '2026-06-01', '2026-06-30', null)['known']);
 
         // Ingest caught up: now it proceeds.
         $db->exec("UPDATE ingest_runs SET budget_exhausted = 0");
-        $res = analyticsMaintenanceRun($db, ['horizon_days' => 35], '2026-08-15');
+        $res = analyticsMaintenanceRun($db, ['horizon_days' => 35, 'sources' => ['intranet'], 'now' => strtotime('2026-08-15 03:05:00 UTC')], '2026-08-15');
         $this->assertFalse($res['skipped']);
         $this->assertNull($db->query("SELECT visitor_key FROM hits")->fetchColumn());
     }
@@ -265,7 +266,7 @@ class AnalyticsJobsTest extends TestCase
         $this->seedHit($db, '2026-06-11', 'v2');
         $this->seedHit($db, '2026-07-20', 'v1');
         $this->seedHit($db, '2026-08-14', 'v1');
-        analyticsMaintenanceRun($db, ['horizon_days' => 35], '2026-08-15');
+        analyticsMaintenanceRun($db, ['horizon_days' => 35, 'sources' => []], '2026-08-15');
         $identifiableFrom = '2026-07-11';
 
         $exact = analyticsVisitorsFor($db, 'course', 'C1', '2026-07-11', '2026-08-15', $identifiableFrom);
@@ -301,7 +302,7 @@ class AnalyticsJobsTest extends TestCase
         $this->seedHit($db, '2026-07-05', 'vB');
         $this->seedHit($db, '2026-07-20', 'vB');
         $this->seedHit($db, '2026-08-14', 'vC');
-        analyticsMaintenanceRun($db, ['horizon_days' => 35], '2026-08-15'); // identifiable from 2026-07-11
+        analyticsMaintenanceRun($db, ['horizon_days' => 35, 'sources' => []], '2026-08-15'); // identifiable from 2026-07-11
         $this->assertNull($db->query("SELECT visitor_key FROM hits WHERE date_local = '2026-07-05' LIMIT 1")->fetchColumn(), 'head de-identified');
 
         // Boundary month July: month uniques (2) − exact tail uniques (vB → 1) = vA; exact from Jul 11: vB, vC → 3 = the truth.

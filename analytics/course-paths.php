@@ -53,7 +53,7 @@ if ($action === 'add') {
     if (!in_array(strtolower($host), $hosts, true)) {
         redirectWithFlash($return, 'That host is not one we log.', 'danger');
     }
-    $result = analyticsAddCoursePath($aDb, $courseId, $host, $prefix, $userId);
+    $result = analyticsAddCoursePath($aDb, $courseId, $host, $prefix, $userId, (string)($_POST['match_type'] ?? 'prefix'));
     redirectWithFlash($return, $result['message'], $result['type']);
 }
 

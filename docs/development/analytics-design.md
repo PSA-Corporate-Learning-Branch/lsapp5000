@@ -52,9 +52,10 @@ consent banners, replacing ELM completion reporting.
 `Cache-Control: no-store`, returns a 42-byte transparent GIF, and does nothing
 else — no DB, no app includes. IIS then logs the request like any other:
 `cs-username` carries the IDIR (SSO host), `cs-uri-query` carries what the
-snippet sent (`u=` page URL, `r=` referrer, `t=` title, `s=` site key), and
-`cs(Referer)` gives at least the origin as a fallback. The ingester recognizes
-collector hits by path and treats `u=` as the page.
+snippet sent (`s=` registered course label and `_=` cache-busting timestamp).
+The snippet suppresses the Referer header. Ingestion recognizes collector hits
+by path, validates the registered label, and records course-level access. Legacy
+URL/title/referrer payloads are discarded, never persisted.
 
 Why this beats writing to a spool or straight to the DB from the web tier:
 
@@ -89,9 +90,9 @@ hits (
   path TEXT NOT NULL,             -- normalized: lowercased, query stripped, index.html→/, // collapsed
   hit_type TEXT NOT NULL,         -- 'page' | 'download' (pdf/docx/media) — assets are never stored
   status INTEGER NOT NULL,
-  title TEXT,                     -- beacon only, ≤200 chars
-  referrer_host TEXT,             -- host only for external referrers; host+path for our own hosts
-  referrer_path TEXT,
+  title TEXT,                     -- compatibility column; always NULL
+  referrer_host TEXT,             -- native logs only; host only
+  referrer_path TEXT,             -- compatibility column; always NULL
   site_key TEXT,                  -- beacon 's=' (course_id or a registered external site key)
   course_id TEXT,                 -- attributed at ingest (see Attribution); NULL = unattributed
   visitor_key TEXT,               -- HMAC-SHA256(pepper, normalized username); NULL = anonymous
@@ -115,7 +116,8 @@ course_paths (                    -- hit → course attribution rules
   id INTEGER PRIMARY KEY,
   course_id TEXT NOT NULL,
   host TEXT NOT NULL,             -- 'gww.bcpublicservice.gov.bc.ca' | 'learn.bcpublicservice.gov.bc.ca' | '*' (beacon site keys)
-  path_prefix TEXT NOT NULL,      -- '/learning/hiring/courses/cert/' — or the site key for host '*'
+  path_prefix TEXT NOT NULL,      -- folder prefix, exact file path, or beacon site key
+  match_type TEXT NOT NULL DEFAULT 'prefix', -- 'prefix' or 'exact'; existing rules migrate as prefix
   origin TEXT NOT NULL,           -- 'auto:links' | 'auto:path_live' | 'auto:legacy_folder' | 'auto:published' | 'manual'
   created_by_id INTEGER, created_at TEXT,
   UNIQUE(host, path_prefix, course_id)
@@ -155,22 +157,19 @@ input, never a stored dimension.**
    and stay unresolved (and are usually on the ignore list anyway).
 4. **De-identification horizon** (nightly maintenance, default 35 days,
    Settings → Analytics): hits older than the horizon get `visitor_key = NULL`.
-   Dimensions are already on the row, and day/month unique-visitor rollups
-   (`rollups`, per site/source/course/page/ministry) are frozen before the keys
-   go — a month is rolled up once its hits are complete and **never recomputed
-   after any of its hits could have been de-identified**, and de-identification
-   only touches months whose rollup exists — so nothing analytically useful is
-   lost; but a hit older than ~5 weeks can no longer be linked to any other hit
-   or to any identity, even by someone holding the pepper. Read side: exact
-   inside the horizon; beyond it, full months use their rollup, the month the
-   horizon falls in contributes `month uniques − exact tail uniques` (its
-   head-only visitors, exact), partial months use capped day rollups; the
-   result is flagged ≈ because visitors returning across months count once per
-   month.
+   Division and branch are removed with the key; ministry remains. Safe
+   day/month rollups preserve unique counts when complete source observations
+   permit it. The horizon is a maximum: if rollups cannot safely finish,
+   maintenance destroys expired keys anyway and marks affected figures unknown.
+   `analytics_identity_loss` records which hits were stripped and whether the
+   loss prevents a visitor count. This survives reattribution and backup restore;
+   rollup uncertainty survives raw-hit pruning. Counts inside a reliable keyed
+   window are exact; historical cross-period visitor estimates are approximate.
 5. **Retention**: raw `hits` pruned after 400 days (setting); rollups kept.
 6. **Pepper rotation** (super, settings page): regenerates the pepper. Existing
-   visitor keys become orphaned from any future identity — the "anonymize
-   properly" lever, at the cost of visitor continuity across the rotation.
+   keys change for future traffic. This is not historical secret erasure:
+   existing main-database audit history and backups can retain the old pepper.
+   Do not promise anonymity from rotation alone.
 
 What we should say out loud: the HMAC makes hits *pseudonymous* inside the
 horizon, not anonymous — IDIRs are low-entropy, so someone with DB access *and*
@@ -184,10 +183,17 @@ tool, aggregate view). Easy to add a `< 5 → "fewer than 5"` rule if wanted.
 
 ## Attribution — how a hit becomes "course X traffic"
 
-`course_paths` holds `(host, path_prefix) → course_id` rules. At ingest each hit
-takes the **longest matching prefix** on its host (`*` rows match beacon
-`site_key`). Auto rules are (re)derived nightly and on demand from things a
-course already has — no new data entry for the common case:
+`course_paths` holds multiple `(host, path_prefix, match_type) → course_id` rules
+per course. Manual rules support `prefix` (folder and contents) or `exact`
+(individual file). The additive `match_type` migration defaults existing rules
+to `prefix`. Exact file paths are retained for display and canonicalized for
+matching against hits, including the existing default-document folding.
+Site keys retain first priority, then exact files, then the longest folder
+prefix; equal matches keep the existing manual-origin/course-ID ordering.
+Reattribution, deletion, per-rule traffic and overlap reporting respect the
+match type. Auto-derived rules keep their folder semantics. Auto rules refresh
+on every ingest from things a course already has — no new data entry for the
+common case:
 
 | Seed | Example | Derived rule |
 |------|---------|--------------|
@@ -197,13 +203,14 @@ course already has — no new data entry for the common case:
 | published course site (`repo_publish_target`, `course_name_slug`) | private / `foo` | `gww` + `/courses/foo/` (or `learn` for public) |
 | beacon `data-site="<course_id>"` | — | `*` + `<course_id>` |
 
-The prefix is the URL's directory (file part dropped, trailing `/` enforced),
-so one seed covers the whole course folder. Manual rules are added on the
-course's Front-end Stats tab ("Also count traffic under… host + path prefix, or
-external site key"). Editing rules triggers a bounded re-attribution
-(`UPDATE hits SET course_id … WHERE host=? AND path LIKE prefix||'%'`).
-Overlaps (a prefix inside another course's prefix) resolve longest-wins and are
-listed on the sub-app's attribution page so someone can look.
+For auto rules, the prefix is the URL's directory (file part dropped, trailing
+`/` enforced), so one seed covers the whole course folder. Admins can add manual
+folder or file rules on the course's Front-end Stats tab or the Attribution
+rules page. A file rule does not remove a separate auto folder rule for the same
+course; overly broad seed locations still need correcting in the course record.
+Editing rules triggers bounded re-attribution: prefix matching for folders,
+exact canonical-path matching for files. Overlaps and equivalent file-path
+collisions are listed on the Attribution rules page.
 
 Unattributed hits are still stored and reported (`course_id IS NULL`) — the
 "Unattributed pages" report on the sub-app is the worklist for adding rules and
@@ -260,21 +267,23 @@ define('ANALYTICS_LOG_SOURCES', [
 the product:
 
 ```html
-<script async src="https://gww.bcpublicservice.gov.bc.ca/lsapp/analytics/a.js" data-site="ITEM-1234"></script>
-<noscript><img src="https://gww.bcpublicservice.gov.bc.ca/lsapp/analytics/collect.php?s=ITEM-1234" alt=""></noscript>
+<script async referrerpolicy="no-referrer" src="https://gww.bcpublicservice.gov.bc.ca/lsapp/analytics/a.js" data-site="ITEM-1234"></script>
+<noscript><img referrerpolicy="no-referrer" src="https://gww.bcpublicservice.gov.bc.ca/lsapp/analytics/collect.php?s=ITEM-1234" alt=""></noscript>
 ```
 
-It builds `collect.php?u=<location without hash>&r=<document.referrer>&t=<title>&s=<data-site>&_=<random>`
+It builds `collect.php?s=<registered-course-label>&_=<timestamp>`
 and requests it as an `Image()`. `<img>` is chosen over `fetch`/`sendBeacon`
 because it needs no CORS, and Windows Integrated Auth silently authenticates
 image subresources to intranet-zone hosts on domain-joined browsers — that's
 what puts the IDIR on the log line. Off-network the request just fails silently.
 Later option: `onerror` fallback to a second collector on the NonSSO host to
-still count anonymous off-network views (`?s=` only). Modern default
-`Referrer-Policy` sends only the origin cross-origin, hence explicit `u=`.
+still count anonymous off-network views. Both image requests use
+`referrerPolicy = "no-referrer"`; the script must itself be reachable for a
+fallback to run. External page/hostname detail is intentionally out of scope.
 
 The snippet (with the right `data-site`) is generated on the course's Front-end
-Stats tab; external non-course sites get a key from the sub-app's Sites page.
+Stats tab. Custom labels require an administrator-created site-key rule.
+Unregistered labels are discarded and must never be learner identifiers.
 Caveat to document: host CSPs must allow `img-src`/`script-src` for our host.
 
 ## UI
@@ -378,3 +387,29 @@ All decided 2026-08-15:
 2. De-identification horizon 35 days; raw `hits` retention 400 days.
 3. `download` hits (PDF/media) counted and shown as a separate line from pages.
 4. LSApp's own pages ignored by a default path-prefix rule (`/lsapp/`).
+
+## Launch hardening — September 2026
+
+`analytics_lifecycle.php` owns the shared collection, transaction and identity-loss
+contracts. Manual add/delete, automatic rule replacement, orphan retirement and
+historical reassignment reserve the SQLite writer before reading rules and
+commit together. Import batches buffer parsed hits only; each batch reserves the
+same writer and loads current rules before assigning/inserting hits and saving
+its cursor. Serializing that read/write boundary removes obsolete mappings
+without a separate revision counter or repair queue. Large edits can still hold
+the writer for the duration of their historical reassignment.
+
+Completeness requires a successful observation in the last 15 minutes for every
+enabled source, directory equality, and no new/unread file bytes. No-op passes
+refresh observations without flooding history. The content-feed function owns
+its own gate, including host coverage and completed scans, so CLI paths cannot
+bypass it. Identity expiry runs independently of that gate.
+
+Snapshots mark all stripped keyed hits as uncertain before clearing identifiers.
+Previously frozen safe totals remain; recent/partial affected totals are unknown.
+Report tables and chart buckets propagate that state instead of rendering zero.
+The collection migration scrubs legacy beacon metadata, including old page-rollup
+keys; compaction is explicit in `tools/analytics-privacy-upgrade.php` for live
+preview data and retained snapshot copies. Source IIS logs are outside this
+migration. Native content paths remain operational data and are not guaranteed
+anonymous simply because visitor-key columns were cleared.

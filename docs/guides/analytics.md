@@ -61,12 +61,14 @@ another gov site), paste the snippet from the course's Front-end Stats tab
 before `</body>` on each page:
 
 ```html
-<script async src="https://<lsapp host>/lsapp/analytics/a.js" data-site="<course id>"></script>
-<noscript><img src="https://<lsapp host>/lsapp/analytics/collect.php?s=<course id>" alt=""></noscript>
+<script async referrerpolicy="no-referrer" src="https://<lsapp host>/lsapp/analytics/a.js" data-site="<course id>"></script>
+<noscript><img referrerpolicy="no-referrer" src="https://<lsapp host>/lsapp/analytics/collect.php?s=<course id>" alt=""></noscript>
 ```
 
-How it works: the ~15-line script requests `collect.php` as an image with the
-page URL, referrer and title in the query string. `collect.php` returns a 1×1
+How it works: the script requests `collect.php` as an image with only the
+registered course label and a cache-busting timestamp. It does not read or send
+page URLs, page titles, referrers or external hostnames. The generated snippet
+sets `referrerpolicy="no-referrer"` on both script and image requests. `collect.php` returns a 1×1
 GIF and **writes nothing** — the IIS access-log line for that request is the
 record, so beacon hits go through exactly the same filtering, attribution and
 privacy treatment as native ones. An image request (not `fetch`) is used
@@ -75,21 +77,36 @@ authenticates it from intranet-zone hosts, which is what puts the IDIR on the
 log line for on-network visitors. Off-network the request fails silently and
 nothing is counted; an optional `data-fallback` attribute (see the Beacon page)
 retries anonymously against a collector on the public host, if one has been
-junctioned there.
+junctioned there. The script itself must also be reachable from that network;
+a collector fallback cannot run if the script never loads.
 
 `data-site` is a **site key**. Every course automatically accepts its own
 course id (`auto:site_key` rule), so hits tagged with it count on that course's
-tab. Any other key (e.g. `hub-landing`) simply labels the traffic on the Beacon
-page — useful for non-course sites. Without JavaScript the `<noscript>` pixel
-still records a hit for the site key (the page URL comes from the referrer when
-the browser sends one). The host page's Content-Security-Policy must allow
+tab. A custom key must first be registered as a course attribution rule;
+unregistered keys are discarded at ingestion. Keys are public course labels,
+not secrets or learner IDs. Without JavaScript the `<noscript>` pixel still
+records course-level access without needing a page URL or referrer. The host page's Content-Security-Policy must allow
 `script-src` and `img-src` for the LSApp host.
 
 ## How traffic becomes *course* traffic
 
-A hit is tied to a course by **URL path prefix**: a hit counts for a course
-when its host matches and its path starts with one of that course's prefixes.
-When prefixes nest across courses, the longest match wins.
+A course can have **multiple folders and individual files**, including locations
+on different configured hosts. Add one rule for each location:
+
+- **Folder and contents** includes all eligible pages and downloads below that folder.
+- **File only** includes just the matching page or download, such as `/resources/guide.pdf`.
+
+A hit still counts for one course. Beacon site-key mappings take priority,
+then exact file matches, then the longest matching folder. Equal matches prefer
+manual rules over auto rules, with course ID as the deterministic final tie-breaker.
+For example, one course can combine `/learning/course/`, `/other/module/` and
+`/shared/guide.pdf` without claiming the other files in `/shared/`.
+
+File rules use the same canonical paths as the recorded traffic: case and query
+strings do not distinguish files. Default documents such as `index.html` and
+`default.aspx` are grouped with their folder URL. A file-only rule for one of
+those pages includes that equivalent URL group, but not the folder's other
+pages. Root-level files and extensionless pages are supported.
 
 Rules are derived automatically from what the course record already holds —
 you rarely need to add anything:
@@ -109,10 +126,19 @@ it releases those hits back to unattributed.
 
 **Manual rules** can be added on the course's Front-end Stats tab (admin) or
 from the Unattributed page (**Assign to course** pre-fills the folder). They
-survive auto refreshes and can be removed the same way. Auto rules can't be
+survive auto refreshes and can be removed the same way. Choose **File only**
+when adding an individual file, and repeat the form to add additional locations.
+Adding or removing a rule updates matching stored hits immediately and marks
+related monthly totals for refresh. Older history already pruned from the hit
+table cannot be reassigned. Existing folder rules retain their previous behaviour. Auto rules can't be
 removed by hand — fix the course record and they refresh.
 
-Nested prefixes across courses are flagged on the Attribution rules page.
+Auto rules still derive a **folder** from a course-record file URL. Adding a
+file-only rule does not narrow or remove a separate auto folder rule: review the
+listed rules and correct any overly broad course-record location when the course
+should claim only a single file.
+
+Nested folders and exact files within another course's folder are flagged on the Attribution rules page.
 
 ## Ministries
 
@@ -134,8 +160,9 @@ The rule is: **the IDIR is transient input, never a stored dimension.**
 
 - Each hit stores a **visitor key** — an HMAC of the username with a secret
   pepper — used only to count unique visitors. It is not reversible without the
-  pepper, and rotating the pepper (Settings → Analytics) orphans every existing
-  key.
+  pepper. Rotation changes future keys; it does not erase historical secrets
+  from existing audit history or backups. These keys are pseudonymous, not
+  anonymous, while retained.
 - The plaintext IDIR is held in exactly one place (`visitors.idir_pending`),
   from ingest until the resolver has matched (or given up on) it — minutes in
   normal operation, at most 7 days.
@@ -143,10 +170,23 @@ The rule is: **the IDIR is transient input, never a stored dimension.**
   drops those fields before anything downstream sees them.
 - **De-identification horizon** (default 35 days, Settings → Analytics): the
   nightly maintenance job removes the visitor key from hits older than the
-  horizon. Ministry/division/branch stay on the row, so ministry breakdowns
-  survive; and before removing keys the job freezes **rollups** — unique-visitor
-  counts per day and month, per site / source / course / page / ministry — so
-  unique-visitor figures for older periods still exist.
+  horizon, together with division and branch. Ministry stays for reporting.
+  The job preserves safe aggregate visitor counts before removing keys when
+  possible. If collection is incomplete, identity expiry still proceeds and
+  affected visitor counts become **Unavailable** rather than a misleading zero.
+  Maintenance also enforces the pending IDIR expiry if the resolver is down.
+- Titles and referrer paths are not retained. Beacons keep only registered
+  course labels. Native server-log paths remain necessary for file/folder
+  reporting and inventory matching: configure this for shared learning content,
+  excluding personalized applications. Removing visitor keys is not a blanket
+  guarantee that arbitrary file names or small populations are anonymous.
+- Analytics backups strip visitor identities and record which counts cannot be
+  reconstructed. Restoring one preserves hits, ingestion cursors and reliable
+  frozen totals; affected recent visitor counts show **Unavailable**, including
+  gaps in charts. Scrubbed authenticated hits do not become public/anonymous hits.
+- These controls apply to the analytics database and newly sanitized backups.
+  Original IIS logs and previously retained backup copies need their own access
+  and retention controls. See the upgrade procedure below.
 - Raw hits are pruned after the **retention** window (default 400 days);
   rollups are kept.
 - There is **no per-person view anywhere** — no visitor lists, no visitor
@@ -222,7 +262,7 @@ php tools/analytics-ingest.php --loop            # catch up everything now (back
 php tools/analytics-ingest.php --source=public   # one source
 php tools/analytics-resolve-visitors.php --status   # matched / not found / pending counts, last run
 php tools/analytics-maintenance.php --status        # last nightly run, rollup counts
-php tools/analytics-maintenance.php                 # run maintenance now (skips rollups while ingest is behind; --force overrides)
+php tools/analytics-maintenance.php                 # identity expiry always runs; incomplete sources block rollups/feed
 ```
 
 The resolver needs the Demographic API configured (Settings → Demographic API);
@@ -231,3 +271,23 @@ unknown ministry.
 
 Files last modified before the retention window (400 days) are skipped without
 being read (`--ignore-before=YYYY-MM-DD` overrides that).
+
+## Source health and upgrades
+
+A complete inventory feed requires a successful log-source observation within
+15 minutes, matching the configured directory and current file cursors, plus a
+completed inventory scan for every mapped source. Quiet imports refresh that
+observation. Disabled sources do not block privacy cleanup, but an inventory
+host without enabled log coverage cannot be certified complete. Missing,
+stopped, failed or backlogged imports retain the previous feed and mark it
+incomplete. Direct `--content-feed` rebuilds use the same check; `--force` cannot
+bypass it.
+
+Before using an existing preview database with this version, run
+`php tools/analytics-privacy-upgrade.php`. This applies the collection contract,
+expires overdue identity and compacts the live analytics database. It does not
+start collection or enable the feature. For an older retained analytics snapshot,
+run `php tools/analytics-privacy-upgrade.php --snapshot=/absolute/path/to/analytics.sqlite`
+on each copy, including retained mirrors. The snapshot sanitizer removes all
+identities and records uncertainty before compacting. Refresh copied beacon
+snippets so their script and no-JS requests also suppress the Referer header.

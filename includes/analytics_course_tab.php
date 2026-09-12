@@ -48,7 +48,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 mb-0">Front-end Stats<?= docInfoIcon('docs/guides/analytics.md', 'About front-end analytics') ?></h2>
         <form method="get" action="course.php" class="d-flex flex-wrap align-items-center gap-2"
-              hx-get="course.php" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change from:select, submit">
+              hx-get="course.php" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change from:#stats-range, submit">
             <input type="hidden" name="id" value="<?= htmlspecialchars($courseId) ?>">
             <input type="hidden" name="tab" value="stats">
             <label for="stats-range" class="visually-hidden">Date range</label>
@@ -78,9 +78,9 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
     <?php if ($pathRules === []) : ?>
     <div class="alert alert-warning">
         <strong>No content is attributed to this course yet.</strong>
-        Traffic is tied to a course by URL path prefix. Rules are derived automatically from the course's
+        Traffic is tied to a course by folder or individual file rules. Rules are derived automatically from the course's
         Production/NIK path links, <em>Live path</em>, legacy content folder, and published course site — this course has none
-        that point at a host we log<?= $canEditRules ? ', so add one below (any folder on ' . htmlspecialchars(implode(' or ', $hostOptions) ?: 'a logged host') . ')' : '' ?>.
+        that point at a host we log<?= $canEditRules ? ', so add one below (any folder or file on ' . htmlspecialchars(implode(' or ', $hostOptions) ?: 'a logged host') . ')' : '' ?>.
     </div>
     <?php endif; ?>
 
@@ -229,8 +229,8 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
         </div>
         <div class="card-body">
             <p class="text-body-secondary small mb-2">
-                A hit counts for this course when its URL is on one of these hosts and starts with one of these path prefixes
-                (longest match wins across courses). Auto rules come from the course record and refresh on every ingest; manual rules are kept as-is.
+                Add as many folders or individual files as this course needs, including locations on different hosts.
+                File rules match exactly; folder rules include their contents. Exact files take priority, then the longest folder match wins. Auto rules come from the course record and refresh on every ingest; manual rules are kept as-is.
             </p>
             <?php if ($rules !== []) : ?>
             <ul class="list-unstyled mb-3">
@@ -240,6 +240,9 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                     <code class="text-break">beacon data-site="<?= htmlspecialchars($rule['path_prefix']) ?>"</code>
                     <?php else : ?>
                     <code class="text-break">https://<?= htmlspecialchars($rule['host'] . $rule['path_prefix']) ?></code>
+                    <?php endif; ?>
+                    <?php if ($rule['host'] !== '*') : ?>
+                    <span class="badge bg-light text-dark"><?= $rule['match_type'] === 'exact' ? 'File only' : 'Folder and contents' ?></span>
                     <?php endif; ?>
                     <span class="badge <?= $rule['origin'] === 'manual' ? 'bg-primary-subtle text-primary-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' ?>"><?= htmlspecialchars($rule['origin']) ?></span>
                     <?php if ($canEditRules && $rule['origin'] === 'manual') : ?>
@@ -271,13 +274,19 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                     </select>
                 </div>
                 <div class="col-sm-6">
-                    <label for="rule-prefix" class="form-label small mb-1">Path prefix (folder)</label>
-                    <input type="text" id="rule-prefix" name="prefix" class="form-control form-control-sm" placeholder="/learning/area/courses/this-course/" required>
+                    <label for="rule-match" class="form-label small mb-1">Include</label>
+                    <select id="rule-match" name="match_type" class="form-select form-select-sm mb-2">
+                        <option value="prefix">Folder and contents</option>
+                        <option value="exact">File only</option>
+                    </select>
+                    <label for="rule-prefix" class="form-label small mb-1">Folder or file path</label>
+                    <input type="text" id="rule-prefix" name="prefix" class="form-control form-control-sm" placeholder="/learning/course/ or /resources/guide.pdf" required>
                 </div>
                 <div class="col-sm-2">
                     <button type="submit" class="btn btn-sm btn-outline-primary w-100">Add rule</button>
                 </div>
             </form>
+            <p class="small text-body-secondary mt-2 mb-0">A file rule does not narrow other folder rules for this course. Default pages such as index.html share their counts with the folder URL; query strings are ignored.</p>
             <?php endif; ?>
         </div>
     </div>
@@ -293,6 +302,7 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
                 (LearningHUB, GitHub Pages, another gov site), paste this before <code>&lt;/body&gt;</code> — hits arrive tagged with this
                 course's id and count here<?= $keyRules === [] ? ' once the next ingest registers the key' : '' ?>. On-network visitors are
                 identified the same way as intranet traffic; off-network the request fails silently and nothing is counted.
+                External reporting is course-level only: page URLs, titles and referrers are not collected.
             </p>
             <pre class="bg-body-tertiary border rounded p-2 small mb-2" style="white-space: pre-wrap; word-break: break-all;"><code><?= htmlspecialchars($snippet['script']) ?>
     <?= htmlspecialchars($snippet['noscript']) ?></code></pre>

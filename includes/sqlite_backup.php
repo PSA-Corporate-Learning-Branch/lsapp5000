@@ -5,6 +5,7 @@
 // temp filenames. No user input flows into any file path.
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/analytics_lifecycle.php';
 
 /**
  * Default registry of SQLite databases managed by the backup task.
@@ -74,13 +75,7 @@ function sqliteBackupRegistry(): array
             'path' => $testAnalyticsPath ?: ANALYTICS_DB_PATH,
             'required_tables' => ['hits', 'rollups', 'month_state'],
             'required' => false,
-            'sanitize_sql' => [
-                'DELETE FROM visitors',
-                'UPDATE hits SET visitor_key = NULL, division = NULL, branch = NULL',
-                // Deleting rows only unlinks them; without VACUUM the old
-                // pages stay readable in the snapshot file.
-                'VACUUM',
-            ],
+            'sanitize_sql' => analyticsSnapshotSanitizeSql(),
         ],
     ];
 }

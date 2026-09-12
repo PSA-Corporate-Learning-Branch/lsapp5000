@@ -73,7 +73,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <a href="pages.php?<?= htmlspecialchars(analyticsQs($state, ['host' => $f['host'], 'prefix' => $f['prefix'], 'attributed' => 'no'])) ?>" class="text-decoration-none"><?= htmlspecialchars($f['prefix']) ?></a>
                                 </td>
                                 <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$f['hits']) ?>"><?= htmlspecialchars(number_format((int)$f['hits'])) ?></td>
-                                <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$f['visitors']) ?>"><?= htmlspecialchars(number_format((int)$f['visitors'])) ?></td>
+                                <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$f['visitors']) ?>"><?= analyticsVisitorsCell($f) ?></td>
                                 <td class="text-end" data-sort-value="<?= htmlspecialchars((string)(int)$f['pages']) ?>"><?= htmlspecialchars(number_format((int)$f['pages'])) ?></td>
                                 <td class="text-end text-nowrap">
                                     <?php if ($canEdit) : ?>

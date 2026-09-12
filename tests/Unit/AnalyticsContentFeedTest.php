@@ -20,12 +20,34 @@ class AnalyticsContentFeedTest extends TestCase
         'unscanned' => ['label' => 'No root', 'scan_root' => '', 'base_url' => 'https://other.example/', 'trash_root' => ''],
     ];
 
+    private string $logDir;
+
+    protected function setUp(): void
+    {
+        $this->logDir = sys_get_temp_dir() . '/analytics-feed-' . bin2hex(random_bytes(5));
+        mkdir($this->logDir);
+    }
+
+    protected function tearDown(): void
+    {
+        rmdir($this->logDir);
+    }
+
+    private function feedOptions(): array
+    {
+        return ['sources' => ['learning' => self::SOURCES['learning']],
+            'log_sources' => ['intranet' => ['host' => 'gww.bcpublicservice.gov.bc.ca', 'log_dir' => $this->logDir]],
+            'now' => strtotime('2026-08-15 03:05:00 UTC')];
+    }
+
     private function analyticsDb(): PDO
     {
         $db = new PDO('sqlite::memory:');
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         analyticsEnsureSchema($db);
+        $db->prepare("INSERT INTO ingest_runs (source, started_at, finished_at, log_dir) VALUES ('intranet', '2026-08-15 03:00:00', '2026-08-15 03:00:01', ?)")
+            ->execute([$this->logDir]);
         return $db;
     }
 
@@ -104,9 +126,9 @@ class AnalyticsContentFeedTest extends TestCase
         $this->addHit($a, '2026-08-01', 'learn.bcpublicservice.gov.bc.ca', '/coaching-essentials/home.html', null); // source not scanned yet
         $this->addHit($a, '2026-08-01', 'learning.gov.bc.ca', '/psc/x', 'v1');                            // not our host
 
-        $res = analyticsRebuildFileHits($a, $c, '2026-08-15', ['sources' => self::SOURCES]);
+        $res = analyticsRebuildFileHits($a, $c, '2026-08-15', $this->feedOptions());
         $this->assertSame('mapped', $res['sources']['learning']);
-        $this->assertSame('skipped: no completed scan', $res['sources']['public']);
+        $this->assertArrayNotHasKey('public', $res['sources'], 'This rebuild explicitly covers only the Learning source');
         $this->assertSame(6, $res['paths'], 'distinct host+path pairs in the window');
         $this->assertSame(3, $res['mapped']);
         $this->assertSame(3, $res['unmapped']);
@@ -136,7 +158,7 @@ class AnalyticsContentFeedTest extends TestCase
 
         // Rebuild is a full replace: a file that goes quiet drops out.
         $a->exec("DELETE FROM hits WHERE path LIKE '%guide.pdf'");
-        analyticsRebuildFileHits($a, $c, '2026-08-15', ['sources' => self::SOURCES]);
+        analyticsRebuildFileHits($a, $c, '2026-08-15', $this->feedOptions());
         $this->assertArrayNotHasKey($guide, analyticsFileHitsFor($c, [$guide]));
         $this->assertSame(1, (int)$c->query("SELECT COUNT(*) FROM file_hits")->fetchColumn());
     }
@@ -163,10 +185,9 @@ class AnalyticsContentFeedTest extends TestCase
         $c->exec("INSERT INTO scan_runs (source, status) VALUES ('learning', 'completed')");
         $fileId = $this->addFile($c, 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/briw/index.html', 'learning');
         $this->addHit($a, '2026-08-14', 'gww.bcpublicservice.gov.bc.ca', '/learning/briw/index.html');
-        $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:01','intranet',10,10,1,0,NULL)")->execute();
 
         // A healthy run publishes a good snapshot.
-        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-15');
+        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => $this->feedOptions(), 'sources' => ['intranet'], 'now' => strtotime('2026-08-15 03:05:00 UTC')], '2026-08-15');
         $good = (int)$c->query("SELECT hits_365d FROM file_hits WHERE file_id = $fileId")->fetchColumn();
         $this->assertGreaterThan(0, $good, 'precondition: the file has recorded traffic');
 
@@ -174,7 +195,7 @@ class AnalyticsContentFeedTest extends TestCase
         $a->exec("DELETE FROM hits");
         $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-16 03:00:00','2026-08-16 03:00:45','intranet',10,5,1,1,NULL)")->execute();
 
-        $res = analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-16');
+        $res = analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => $this->feedOptions(), 'sources' => ['intranet'], 'now' => strtotime('2026-08-16 03:05:00 UTC')], '2026-08-16');
 
         $this->assertTrue($res['skipped']);
         $this->assertSame($good, (int)$c->query("SELECT hits_365d FROM file_hits WHERE file_id = $fileId")->fetchColumn(), 'the last healthy snapshot must be retained, not replaced with zeroes');
@@ -189,9 +210,8 @@ class AnalyticsContentFeedTest extends TestCase
         $c->exec("INSERT INTO scan_runs (source, status) VALUES ('learning', 'completed')");
         $this->addFile($c, 'E:/WebSites/Prod/BCPSA/Intranet/wwwroot/Learning/briw/index.html', 'learning');
         $this->addHit($a, '2026-08-14', 'gww.bcpublicservice.gov.bc.ca', '/learning/briw/index.html');
-        $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-15 03:00:00','2026-08-15 03:00:01','intranet',10,10,1,0,NULL)")->execute();
 
-        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-15');
+        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => $this->feedOptions(), 'sources' => ['intranet'], 'now' => strtotime('2026-08-15 03:05:00 UTC')], '2026-08-15');
         $ok = analyticsContentFeedStatus($c);
         $this->assertTrue($ok['complete'], 'a healthy rebuild is complete');
         $this->assertNotNull($ok['generated_at']);
@@ -199,7 +219,7 @@ class AnalyticsContentFeedTest extends TestCase
         // Behind: the stored status must flip so a reviewer can see the numbers
         // are older than they look.
         $a->prepare("INSERT INTO ingest_runs (started_at, finished_at, source, lines_read, hits_stored, files_touched, budget_exhausted, error) VALUES ('2026-08-16 03:00:00','2026-08-16 03:00:45','intranet',10,5,1,1,NULL)")->execute();
-        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => ['sources' => self::SOURCES], 'sources' => ['intranet']], '2026-08-16');
+        analyticsMaintenanceRun($a, ['horizon_days' => 35, 'content_db' => $c, 'content_feed' => $this->feedOptions(), 'sources' => ['intranet'], 'now' => strtotime('2026-08-16 03:05:00 UTC')], '2026-08-16');
 
         $stale = analyticsContentFeedStatus($c);
         $this->assertFalse($stale['complete'], 'the feed is now older than the data it describes');
