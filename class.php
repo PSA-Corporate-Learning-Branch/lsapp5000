@@ -263,7 +263,7 @@ if ($classStatus === 'Active') {
 } elseif ($classStatus === 'Inactive' || $classStatus === 'Cancelled') {
     $statusColour = 'danger';
 } elseif ($classStatus === 'Requested') {
-    $statusColour = 'info';
+    $statusColour = 'info text-dark';
 }
 
 $statusPanel = null;
@@ -799,7 +799,7 @@ include 'includes/header.php';
                                         } ?>
                                 </div>
                                 <?php if (empty($facilitatorPeople)) : ?>
-                                    <p class="text-body-secondary small mb-2">No facilitator assigned.</p>
+                                    <p class="text-body-secondary small mb-2 ms-3">No facilitator assigned.</p>
                                 <?php endif; ?>
                                 <form method="post" class="small mt-0 ms-3"
                                     hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-people-section" hx-swap="outerHTML">
@@ -830,8 +830,12 @@ include 'includes/header.php';
                                 <?= docInfoIcon('docs/guides/class-service-requests.md', 'About changing a class') ?>
                             </h2>
 
+                            <?php if (count($changes) === 0) : ?>
+                                <p class="text-body-secondary small my-2 ms-3">No service requests.</p>
+                            <?php endif; ?>
+
                             <?php if ($class['status'] !== 'Inactive') : ?>
-                            <details class="mb-2" id="sr-form-details">
+                            <details class="mb-2 ms-3" id="sr-form-details">
                                 <summary class="btn btn-sm btn-outline-success w-100">New service request</summary>
                                 <div class="p-2 mt-2 border rounded">
                                     <?php renderClassServiceRequestForm($class); ?>
@@ -868,14 +872,16 @@ include 'includes/header.php';
                                             <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
                                         </form>
                                     </details>
-                                    <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                        <input type="hidden" name="action" value="delete_sr">
-                                        <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
+                                    <?php if (isSuperUser()) : ?>
+                                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                            <input type="hidden" name="action" value="delete_sr">
+                                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                                 <?php endif; ?>
                             </div>
@@ -903,23 +909,21 @@ include 'includes/header.php';
                                         <?= $change['completed_by_idir'] ? 'by ' . htmlspecialchars($change['completed_by_idir']) : '' ?>
                                     </div>
                                     <?php if (isSuperUser()) : ?>
-                                    <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                        <input type="hidden" name="action" value="delete_sr">
-                                        <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
+                                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                            <input type="hidden" name="action" value="delete_sr">
+                                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
                                     <?php endif; ?>
                                 </div>
                                 <?php endforeach; ?>
                             </details>
                             <?php endif; ?>
 
-                            <?php if (count($changes) === 0 && $class['status'] === 'Inactive') : ?>
-                            <p class="text-body-secondary small mb-0">No service requests.</p>
-                            <?php endif; ?>
+                            
                         </div><!-- /[data-pf-anchor="class-service-requests"] -->
                     </div> <!-- /col -->
 
@@ -978,8 +982,12 @@ include 'includes/header.php';
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($notes) ?></span>
                             <?php endif; ?>
                         </h2>
+                        
+                        <?php if (count($notes) === 0) : ?>
+                            <p class="text-body-secondary small mb-2 ms-3">No notes yet.</p>
+                        <?php endif; ?>
 
-                        <details class="mb-2">
+                        <details class="mb-2 ms-3">
                             <summary class="btn btn-sm btn-outline-success w-100">Add a note</summary>
                             <div class="p-2 mt-2 border rounded">
                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
@@ -995,33 +1003,34 @@ include 'includes/header.php';
                         </details>
 
                         <?php foreach ($notes as $note) : ?>
-                        <div class="mb-2 p-2 bg-body-secondary rounded small">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <strong><?= htmlspecialchars($note['noted_by_idir'] ?: 'Note') ?></strong>
-                                <?php if (isAdmin()) : ?>
-                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                    <input type="hidden" name="action" value="delete_note">
-                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['id']) ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
-                                <?php endif; ?>
+                            <div class="card mb-2">
+                                <div class="card-body bg-body-secondary py-2 px-2">
+                                    <div class="d-flex align-items-center mb-1">
+                                        <strong class="small me-auto"><?= htmlspecialchars(displayName(personFromPrefix($note, 'noted_by_'), 'short') ?: 'Unknown') ?></strong>
+                                        <small class="text-secondary-emphasis">
+                                            <?= $note['date'] ? date('M j, Y g:ia', strtotime($note['date'])) : '' ?>
+                                        </small>
+                                        <?php if (isAdmin()) : ?>
+                                            <div class="ps-1">
+                                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                                    <input type="hidden" name="action" value="delete_note">
+                                                    <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['id']) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="small bg-light-subtle text-light-emphasis rounded border my-0 mx-0 p-2">
+                                        <?= $parsedown->text((string)$note['note']) ?>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="text-body-secondary"><?= $parsedown->text($note['note'] ?? '') ?></div>
-                            <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                                <?= $note['date'] ? date('M j, Y g:ia', strtotime($note['date'])) : '' ?>
-                            </div>
-                        </div>
                         <?php endforeach; ?>
-
-                        <?php if (count($notes) === 0) : ?>
-                        <p class="text-body-secondary small mb-0">No notes yet.</p>
-                        <?php endif; ?>
                     </div>
                 </div>
-
             </div>
         </div>
     </div>
