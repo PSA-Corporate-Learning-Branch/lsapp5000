@@ -32,8 +32,8 @@ jobs:
       IDIR_PASS: ${{ secrets.IDIR_PASS }}
       PLAYWRIGHT_HTML_OPEN: never
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -56,7 +56,7 @@ jobs:
           LH_PASS: ${{ secrets.LH_PASS }}
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/learninghub
       - name: Save ELM JSON exports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: elm-json-exports
@@ -64,7 +64,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - name: Save Playwright reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: elm-sync-reports
