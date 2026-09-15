@@ -25,6 +25,7 @@ $isHtmxPost = !empty($_SERVER['HTTP_HX_REQUEST']);
 // fragment (no full reload). See the section boundary further down. (#108)
 $isPeopleFragment = false;
 $isAdminFragment = false;
+$isNoteFragment = false;
 
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -115,8 +116,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ['add_assigned', 'remove_assigned'],
         true
     );
+    $isNoteFragment = $isHtmxPost && in_array(
+        $action,
+        ['create_note', 'delete_note'],
+        true
+    );
 
-    if ($isPeopleFragment || $isAdminFragment) {
+    if ($isPeopleFragment || $isAdminFragment || $isNoteFragment) {
         // Buffer the full-page render; the #class-people-section boundary below
         // discards it and emits just that section for the htmx swap.
         ob_start();
@@ -960,29 +966,37 @@ include 'includes/header.php';
 
                 <div class="col-md-4">
                         
-                        <!-- Request Notes -->
-                        <?php if ($class['request_notes']) : ?>
-                            <div class="card mb-3">
-                                <div class="card-header">
-                                    <h2 class="h6 mb-0">Request Notes</h2>
-                                    <div class="text-body-secondary small">Notes from initial submission.</div>
-                                </div>
-                                <div class="card-body small" data-show="120">
-                                    <div id="request-notes">
-                                        <?= nl2br(htmlspecialchars($class['request_notes'])) ?>
-                                    </div>
+                    <!-- Request Notes -->
+                    <?php if ($class['request_notes']) : ?>
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h2 class="h6 mb-0">Request Notes</h2>
+                                <div class="text-body-secondary small">Notes from initial submission.</div>
+                            </div>
+                            <div class="card-body small" data-show="120">
+                                <div id="request-notes">
+                                    <?= nl2br(htmlspecialchars($class['request_notes'])) ?>
                                 </div>
                             </div>
-                            <hr>
-                        <?php endif; ?>
+                        </div>
+                        <hr>
+                    <?php endif; ?>
 
-                        <!-- Notes -->
+                    <!-- Notes -->
+                    <?php if ($isNoteFragment) {
+                        ob_end_clean();
+                        htmxAnnounce($flashMessage ?: 'Notes updated.');
+                    } ?>
+                    <div id="class-notes-section">
+                        <?php if ($isNoteFragment && $flashMessage) : ?>
+                            <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
+                        <?php endif; ?>
                         <h2 class="h6 text-body-secondary text-uppercase mb-2">Notes
                             <?php if (count($notes) > 0) : ?>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($notes) ?></span>
                             <?php endif; ?>
                         </h2>
-                        
+                    
                         <?php if (count($notes) === 0) : ?>
                             <p class="text-body-secondary small mb-2 ms-3">No notes yet.</p>
                         <?php endif; ?>
@@ -990,7 +1004,8 @@ include 'includes/header.php';
                         <details class="mb-2 ms-3">
                             <summary class="btn btn-sm btn-outline-success w-100">Add a note</summary>
                             <div class="p-2 mt-2 border rounded">
-                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>"
+                                hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-notes-section" hx-swap="outerHTML">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                     <input type="hidden" name="action" value="create_note">
                                     <div class="mb-2">
@@ -1012,7 +1027,8 @@ include 'includes/header.php';
                                         </small>
                                         <?php if (isAdmin()) : ?>
                                             <div class="ps-1">
-                                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>"
+                                                hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-notes-section" hx-swap="outerHTML">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                                     <input type="hidden" name="action" value="delete_note">
                                                     <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['id']) ?>">
@@ -1023,13 +1039,16 @@ include 'includes/header.php';
                                             </div>
                                         <?php endif; ?>
                                     </div>
-                                    <div class="small bg-light-subtle text-light-emphasis rounded border my-0 mx-0 p-2">
+                                    <div class="small bg-light-subtle text-dark-emphasis opacity-75 rounded border my-0 mx-0 p-2">
                                         <?= $parsedown->text((string)$note['note']) ?>
                                     </div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
+                    <?php if ($isNoteFragment) {
+                        exit;
+                    } ?>
                 </div>
             </div>
         </div>
