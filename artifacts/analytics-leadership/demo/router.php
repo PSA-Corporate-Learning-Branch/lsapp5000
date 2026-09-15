@@ -19,6 +19,12 @@ if (in_array($path, ['/okri-alignment.md', '/site-keys-explained.md', '/deck/okr
     readfile(dirname(__DIR__) . '/' . basename($path));
     return;
 }
+// Serve the deck's local images with or without a trailing slash on /deck.
+if (preg_match('#^/(?:deck/)?screenshots/(beacon|course-pages-ministries|course-stats|overview)\.png$#', $path, $match)) {
+    header('Content-Type: image/png');
+    readfile(dirname(__DIR__) . '/screenshots/' . $match[1] . '.png');
+    return;
+}
 if (str_starts_with($path, '/lsapp/assets/')) {
     $file = realpath($repo . substr($path, strlen('/lsapp')));
     if ($file && str_starts_with($file, realpath($repo . '/assets') . '/') && is_file($file)) {

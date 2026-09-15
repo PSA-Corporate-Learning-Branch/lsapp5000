@@ -24,7 +24,7 @@ The existing local demo is at <http://127.0.0.1:8424/lsapp/analytics/>. To resta
 sh artifacts/analytics-leadership/demo/start-demo.sh
 ```
 
-It uses the existing `.claude/worktrees/analytics` source and its own databases at `/private/tmp/lsapp-analytics-leadership-demo`. The demo bypasses local production configuration, disables scheduled jobs and permits browsing selected demo pages and adding/removing analytics rules in the isolated sample database. It creates no real learner events and does not run an actual beacon. The `screenshots/` folder contains the captured PNGs. The HTML embeds them, so the deck also works offline with no server.
+It uses the existing `.claude/worktrees/analytics` source and its own databases at `/private/tmp/lsapp-analytics-leadership-demo`. The demo bypasses local production configuration, disables scheduled jobs and permits browsing selected demo pages and adding/removing analytics rules in the isolated sample database. It creates no real learner events and does not run an actual beacon. The `screenshots/` folder contains the captured PNGs referenced by the HTML. The deck works offline with no server; keep the HTML and `screenshots/` folder together when copying or sharing it.
 
 For a smooth recording, open the course stats, overview and beacon screens in separate tabs before starting. Narrate while pointing rather than stopping for a second walkthrough. The screenshots are a fallback if you prefer to stay entirely in the deck.
 
@@ -139,4 +139,3 @@ The decision we’re asking for is approval to proceed with this limited first r
 **Demo cue:** End here. Approval of the MVP does not authorize named learner tracking, a wider retention window or new uses of identity data. PR #442 remains unmerged until separately authorized.
 
 **Sources:** [Proposed feature: PR #442](https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/pull/442), [B.C. government PIA guidance](https://www2.gov.bc.ca/gov/content/governments/services-for-government/information-management-technology/privacy/privacy-impact-assessments/guidance-for-privacy-impact-assessments), [B.C. government STRA guidance](https://www2.gov.bc.ca/gov/content/governments/services-for-government/information-management-technology/information-security/security-threat-and-risk-assessment)
-
