@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
         case 'delete_note':
-            if (isAdmin()) {
+            if (isSuperUser()) {
                 $result = deleteClassNote($db, $classId, $_POST['noteID'] ?? '');
             }
             break;
@@ -1093,7 +1093,7 @@ include 'includes/header.php';
                                         <small class="text-secondary-emphasis">
                                             <?= $note['date'] ? date('M j, Y g:ia', strtotime($note['date'])) : '' ?>
                                         </small>
-                                        <?php if (isAdmin()) : ?>
+                                        <?php if (isSuperUser()) : ?>
                                             <div class="ps-1">
                                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>"
                                                 hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-notes-section" hx-swap="outerHTML">
