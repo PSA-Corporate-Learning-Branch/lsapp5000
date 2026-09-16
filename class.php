@@ -233,7 +233,15 @@ if (!empty($class['item_code'])) {
 
 // Get class changes/notes (left-join people so requested_by/noted_by render as IDIR for back-compat)
 $changesStmt = $db->prepare("
-    SELECT cc.*, rb.idir AS requested_by_idir, cb.idir AS completed_by_idir
+    SELECT cc.*, 
+        rb.idir AS requested_by_idir, 
+        rb.name AS requested_by_name,
+        rb.preferred_name AS requested_by_preferred_name, 
+        rb.last_name AS requested_by_last_name,
+        cb.idir AS completed_by_idir,
+        cb.name AS completed_by_name,
+        cb.preferred_name AS completed_by_preferred_name, 
+        cb.last_name AS completed_by_last_name
     FROM classes_changes cc
     LEFT JOIN people rb ON rb.id = cc.requested_by_person_id
     LEFT JOIN people cb ON cb.id = cc.completed_by_person_id
@@ -852,42 +860,82 @@ include 'includes/header.php';
                             <?php endif; ?>
 
                             <?php foreach ($pendingChanges as $change) : ?>
-                            <div class="mb-2 p-2 bg-warning-subtle rounded small">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
-                                    <small class="text-body-secondary">
-                                        <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                    </small>
+                            <div class="mb-2 p-2 bg-warning-subtle border border-warning rounded small">
+                                <div class="d-flex align-items-center mb-1">
+                                    <strong class="me-auto text-warning-emphasis"><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
+                                    <?php if (!empty($change['scheduled'])) :
+                                        $scheduledTimestamp = strtotime($change['scheduled']);
+                                        $difference = $scheduledTimestamp - strtotime('today');
+                                        $daysAway = round($difference / 86400); ?>
+                                        <?php if ($daysAway == 0) : ?>
+                                            <div class="text-warning-emphasis mb-1">
+                                                <small><strong>
+                                                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Action today
+                                                </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small>
+                                            </div>
+                                        <?php elseif ($daysAway == 1) : ?>
+                                            <div class="text-warning-emphasis mb-1">
+                                                <small><strong>
+                                                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Action tomorrow
+                                                </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small>
+                                            </div>
+                                        <?php elseif ($daysAway > 1) : ?>
+                                            <div class="mb-1"><small><strong>Action in <?= htmlspecialchars($daysAway) ?> days </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small></div>
+                                        <?php else : ?>
+                                            <div class="text-danger-emphasis mb-1">
+                                                <small><strong>
+                                                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Action immediately
+                                                </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small>
+                                            </div>
+                                        <?php endif; ?>
+                                        
+                                    <?php endif; ?>
+                                    <?php if (isSuperUser()) : ?>
+                                        <div class="ps-1">
+                                            <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                                <input type="hidden" name="action" value="delete_sr">
+                                                <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
-                                <?php if (!empty($change['scheduled'])) : ?>
-                                <div class="mb-1"><small><strong>Action on:</strong> <?= htmlspecialchars($change['scheduled']) ?></small></div>
-                                <?php endif; ?>
-                                <div class="mb-1 text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
-                                <div class="text-body-tertiary mb-1" style="font-size: 0.75rem;"><?= htmlspecialchars($change['requested_by_idir'] ?? '') ?></div>
+                                <div class="mb-1 bg-light-subtle text-dark-emphasis rounded border p-2">
+                                    <?= nl2br(htmlspecialchars($change['request'] ?? '')) ?>
+                                </div>
+                                <div class="text-body-secondary mb-1" style="font-size: 0.75rem;">
+                                    <?php
+                                    $dateRequested = $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '';
+                                    $requestedBy = displayName(personFromPrefix($change, 'requested_by_'), 'short');
+                                    if (!empty($dateRequested)) {
+                                        echo 'Requested ' . htmlspecialchars($dateRequested);
+                                        if ($requestedBy) {
+                                            echo ' by ' . htmlspecialchars($requestedBy);
+                                        }
+                                    } else {
+                                        echo htmlspecialchars($requestedBy);
+                                    }
+                                    ?>
+                                </div>
 
                                 <?php if (isAdmin()) : ?>
-                                <div class="d-flex gap-1">
+                                <div class="d-flex gap-1 rounded">
                                     <details class="flex-fill">
-                                        <summary class="btn btn-sm btn-outline-success py-0 w-100">Complete</summary>
+                                        <summary class="btn btn-sm btn-success py-0 mb-1 w-100">Complete</summary>
                                         <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                             <input type="hidden" name="action" value="complete_sr">
                                             <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                                            <label for="response-<?= htmlspecialchars($change['id']) ?>" class="visually-hidden">Response</label>
-                                            <textarea name="Response" id="response-<?= htmlspecialchars($change['id']) ?>" class="form-control form-control-sm mb-1" rows="2" placeholder="Response (optional)"></textarea>
-                                            <button type="submit" class="btn btn-sm btn-success w-100 py-0">Done</button>
+                                            <div class="input-group d-flex justify-content-between align-items-center bg-light-subtle">
+                                                <label for="response-<?= htmlspecialchars($change['id']) ?>" class="visually-hidden">Response</label>
+                                                <textarea name="Response" id="response-<?= htmlspecialchars($change['id']) ?>" class="form-control form-control-sm" rows="2" placeholder="Response (optional)"></textarea>
+                                                <button type="submit" class="btn btn-sm btn-outline-success align-self-stretch">Done</button>
+                                            </div>
                                         </form>
                                     </details>
-                                    <?php if (isSuperUser()) : ?>
-                                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>">
-                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                            <input type="hidden" name="action" value="delete_sr">
-                                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    <?php endif; ?>
                                 </div>
                                 <?php endif; ?>
                             </div>
@@ -1039,7 +1087,7 @@ include 'includes/header.php';
                                             </div>
                                         <?php endif; ?>
                                     </div>
-                                    <div class="small bg-light-subtle text-dark-emphasis opacity-75 rounded border my-0 mx-0 p-2">
+                                    <div class="small bg-light-subtle text-dark-emphasis opacity-75 rounded border p-2">
                                         <?= $parsedown->text((string)$note['note']) ?>
                                     </div>
                                 </div>
