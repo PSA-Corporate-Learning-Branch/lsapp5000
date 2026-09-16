@@ -945,34 +945,54 @@ include 'includes/header.php';
                             <details class="mt-2">
                                 <summary class="text-body-secondary small">Completed (<?= count($completedChanges) ?>)</summary>
                                 <?php foreach ($completedChanges as $change) : ?>
-                                <div class="mb-2 p-2 bg-body-secondary rounded small mt-2">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
-                                        <small class="text-body-secondary">
-                                            <?= $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '' ?>
-                                        </small>
+                                    <div class="mb-2 p-2 bg-body-secondary border border-secondary-subtle rounded small mt-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <strong><?= htmlspecialchars($change['request_type'] ?? 'Change') ?></strong>
+                                            <?php if (isSuperUser()) : ?>
+                                                <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
+                                                    <input type="hidden" name="action" value="delete_sr">
+                                                    <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="mb-1 bg-light-subtle text-dark-emphasis rounded border p-2">
+                                            <?= nl2br(htmlspecialchars($change['request'] ?? '')) ?>
+                                        </div>
+                                        <div class="text-body-secondary mb-1" style="font-size: 0.75rem;">
+                                            <?php
+                                            $dateRequested = $change['date_requested'] ? date('M j, Y', strtotime($change['date_requested'])) : '';
+                                            $requestedBy = displayName(personFromPrefix($change, 'requested_by_'), 'short');
+                                            if (!empty($dateRequested)) {
+                                                echo 'Requested ' . htmlspecialchars($dateRequested);
+                                                if ($requestedBy) {
+                                                    echo ' by ' . htmlspecialchars($requestedBy);
+                                                }
+                                            } else {
+                                                echo htmlspecialchars($requestedBy);
+                                            }
+                                            ?>
+                                        </div>
+                                        <?php if ($change['response']) : ?>
+                                            <div class="mt-1 bg-info-subtle rounded border border-info-subtle p-1 px-2">
+                                                <small><strong>Response:</strong> <?= htmlspecialchars($change['response']) ?></small>
+                                            </div>
+                                        <?php else : ?>
+                                            <hr class="my-2 opacity-25">
+                                        <?php endif; ?>
+                                        <div class="text-body-secondary mt-1" style="font-size: 0.75rem;">
+                                            <i class="bi bi-check-circle text-success" aria-hidden="true"></i>
+                                            <?php
+                                            $dateCompleted = $change['completed_date'] ? date('M j, Y', strtotime($change['date_requested'])) : '';
+                                            $completedBy = htmlspecialchars(displayName(personFromPrefix($change, 'completed_by_'), 'short'));
+                                            ?>
+                                            Completed <?= !($dateCompleted === '') ? $dateCompleted : '' ?>
+                                            <?= !($completedBy === '') ? 'by ' . $completedBy : '' ?>
+                                        </div>
                                     </div>
-                                    <div class="text-body-secondary"><?= nl2br(htmlspecialchars($change['request'] ?? '')) ?></div>
-                                    <?php if ($change['response']) : ?>
-                                    <div class="mt-1 p-1 bg-info-subtle rounded">
-                                        <small><strong>Response:</strong> <?= htmlspecialchars($change['response']) ?></small>
-                                    </div>
-                                    <?php endif; ?>
-                                    <div class="text-body-tertiary mt-1" style="font-size: 0.75rem;">
-                                        Completed <?= $change['completed_date'] ? date('M j, Y', strtotime($change['completed_date'])) : '' ?>
-                                        <?= $change['completed_by_idir'] ? 'by ' . htmlspecialchars($change['completed_by_idir']) : '' ?>
-                                    </div>
-                                    <?php if (isSuperUser()) : ?>
-                                        <form method="post" action="class.php?id=<?= urlencode($classId) ?>" class="mt-1">
-                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
-                                            <input type="hidden" name="action" value="delete_sr">
-                                            <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    <?php endif; ?>
-                                </div>
                                 <?php endforeach; ?>
                             </details>
                             <?php endif; ?>
