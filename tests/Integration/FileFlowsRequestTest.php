@@ -85,6 +85,21 @@ class FileFlowsRequestTest extends TestCase
         return $dbPath;
     }
 
+    public function testQueryEditorIncludesNewsletterSchemaAndAutocomplete(): void
+    {
+        $this->db->exec("UPDATE people SET role_level = 2, Super = '1' WHERE IDIR = 'TEST002'");
+        $newsletterDbPath = $this->createNewsletterDb();
+        $response = $this->requestPage(
+            'queries/create.php',
+            server: ['REMOTE_USER' => 'IDIR\\TEST002'],
+            env: ['LSAPP_TEST_NEWSLETTER_DB_PATH' => $newsletterDbPath]
+        );
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('data-insert="newsletters.subscriptions"', $response['body']);
+        $this->assertStringContainsString('data-insert="newsletters.subscription_history"', $response['body']);
+        $this->assertStringContainsString('"newsletters.subscriptions":["id","email","status"', $response['body']);
+    }
+
     public function testProfileImageServesStoredJpeg(): void
     {
         $uploadDir = \UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR;

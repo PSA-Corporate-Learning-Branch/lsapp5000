@@ -19,8 +19,20 @@ The schema browser includes:
 - the main LSApp database, using unqualified table names such as `courses`
 - the surveys database, using names such as `surveys.responses`
 - the content-inventory database, using names such as `ci.files`
+- the newsletter database, using names such as `newsletters.subscriptions` and `newsletters.subscription_history`
 
 The secondary databases appear only when their files are available. Cross-database joins are supported.
+
+For example, to count current subscribers for each newsletter:
+
+```sql
+SELECT n.id, n.name, COUNT(s.id) AS active_subscribers
+FROM newsletters.newsletters AS n
+LEFT JOIN newsletters.subscriptions AS s
+    ON s.newsletter_id = n.id AND s.status = 'active'
+GROUP BY n.id, n.name
+ORDER BY n.name
+```
 
 ## Parameters
 

@@ -114,6 +114,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 | [Open Access](reference/open-access.md) | Developers, admins | Shared-code public course access model and admin controls |
 | [Links](reference/links.md) | Developers, admins | Link manager hierarchy, controller actions, and data model |
 | [Saved Queries](reference/saved-queries.md) | Developers, admins | SQL editor, attached databases, parameterized execution, CSV/XLSX export |
+| [Newsletter Sync](reference/newsletter-sync.md) | Developers, admins | Submission deduplication, subscription activity, and historical repair |
 | [Course Surveys](reference/surveys.md) | Developers, admins | Survey sub-app, data migration, analytics |
 | [Scheduled Tasks](reference/scheduled-tasks.md) | Developers, admins | Background tasks, scheduler cadence, and operational notes |
 | [Subsystem Inventory](reference/subsystem-inventory.md) | Developers, admins | High-level inventory of scheduled tasks, sub-apps, integrations, and CLI tooling |
