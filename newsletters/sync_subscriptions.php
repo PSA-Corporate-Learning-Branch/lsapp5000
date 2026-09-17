@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/newsletter_db.php';
 require_once __DIR__ . '/../includes/app_settings.php';
+require_once __DIR__ . '/includes/subscription_sync.php';
 
 requireAuth(1);
 
@@ -85,57 +86,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('Invalid API response');
         }
 
-        $now = date('Y-m-d H:i:s');
-        $processed = 0;
-        $subscribed = 0;
-        $unsubscribed = 0;
-
-        foreach ($submissions as $sub) {
-            $email = strtolower(trim($sub['email'] ?? $sub['emailAddress'] ?? ''));
-            $action = strtolower(trim($sub['action'] ?? $sub['subscriptionAction'] ?? 'subscribe'));
-
-            if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                continue;
-            }
-
-            $processed++;
-
-            if ($action === 'unsubscribe') {
-                $check = $nlDb->prepare("SELECT status FROM subscriptions WHERE email = ? AND newsletter_id = ?");
-                $check->execute([$email, $newsletterId]);
-                $existing = $check->fetch();
-
-                if ($existing && $existing['status'] === 'active') {
-                    $nlDb->prepare("UPDATE subscriptions SET status = 'unsubscribed', updated_at = ? WHERE email = ? AND newsletter_id = ?")
-                        ->execute([$now, $email, $newsletterId]);
-                    $unsubscribed++;
-                }
-            } else {
-                $check = $nlDb->prepare("SELECT status FROM subscriptions WHERE email = ? AND newsletter_id = ?");
-                $check->execute([$email, $newsletterId]);
-                $existing = $check->fetch();
-
-                if (!$existing) {
-                    $nlDb->prepare("INSERT INTO subscriptions (email, status, source, newsletter_id, confirmed_at, created_at, updated_at) VALUES (?, 'active', 'form', ?, ?, ?, ?)")
-                        ->execute([$email, $newsletterId, $now, $now, $now]);
-                    $subscribed++;
-                } elseif ($existing['status'] === 'unsubscribed') {
-                    $nlDb->prepare("UPDATE subscriptions SET status = 'active', confirmed_at = ?, reconfirm_stage = 0, reconfirm_token = NULL, reconfirm_token_created_at = NULL, updated_at = ? WHERE email = ? AND newsletter_id = ?")
-                        ->execute([$now, $now, $email, $newsletterId]);
-                    $subscribed++;
-                }
-            }
-
-            // Log to history
-            $nlDb->prepare("INSERT INTO subscription_history (email, newsletter_id, action, timestamp, submission_id, raw_data) VALUES (?, ?, ?, ?, ?, ?)")
-                ->execute([$email, $newsletterId, $action === 'unsubscribe' ? 'unsubscribe' : 'subscribe', $now, $sub['confirmationId'] ?? 'api-sync', json_encode(['source' => 'chefs-sync'])]);
-        }
-
-        // Record sync
-        $nlDb->prepare("INSERT INTO last_sync (newsletter_id, last_sync_timestamp, sync_type, records_processed, created_at) VALUES (?, ?, 'submissions', ?, ?)")
-            ->execute([$newsletterId, $now, $processed, $now]);
-
-        $message = "Sync complete. Processed $processed submissions: $subscribed new/reactivated, $unsubscribed unsubscribed.";
+        $result = syncNewsletterSubmissions($nlDb, $newsletterId, $newsletter['form_id'], $submissions);
+        $message = "Sync complete. Processed {$result['processed']} submissions: "
+            . "{$result['subscribed']} new/reactivated, {$result['unsubscribed']} unsubscribed. "
+            . "{$result['skipped']} duplicate, older, or invalid submissions skipped.";
         $messageType = 'success';
     } catch (Exception $e) {
         $message = $e->getMessage();

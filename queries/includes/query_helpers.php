@@ -118,11 +118,11 @@ function buildEditorSchema(array $schema, array $attachedSchemas): array
  * Get a read-only PDO connection to the main database.
  *
  * Uses SQLite's URI filename with ?mode=ro to enforce read-only at the engine level.
- * Falls back to PRAGMA query_only if URI mode is not supported.
+ * Also sets PRAGMA query_only as a second read-only guard.
  *
- * When present, the surveys and content inventory databases are attached
- * read-only as schemas `surveys` and `ci`, so saved queries can join across
- * them (e.g. surveys.responses, ci.files). Unqualified table names always
+ * When present, secondary databases are attached read-only as schemas
+ * `surveys`, `ci`, and `newsletters`, so saved queries can join across
+ * them. Unqualified table names always
  * resolve to the main database first.
  *
  * @return PDO
@@ -136,29 +136,51 @@ function getReadOnlyDb(): PDO
             ? TEST_DB_PATH
             : DATABASE_PATH;
 
-        try {
-            $roDb = new PDO('sqlite:file:' . $dbPath . '?mode=ro');
-            // Attach secondary databases read-only so saved queries can join
-            // across them (mode=ro would throw on a missing file, so guard).
-            $attachable = [
-                'surveys' => SURVEYS_DB_PATH,
-                'ci' => CONTENT_INVENTORY_DB_PATH,
+        $attachable = [
+            'surveys' => SURVEYS_DB_PATH,
+            'ci' => CONTENT_INVENTORY_DB_PATH,
+            'newsletters' => NEWSLETTER_DB_PATH,
+        ];
+        if (defined('TEST_MODE') && TEST_MODE) {
+            $testPaths = [
+                'surveys' => 'LSAPP_TEST_SURVEYS_DB_PATH',
+                'ci' => 'LSAPP_TEST_CONTENT_INVENTORY_DB_PATH',
+                'newsletters' => 'LSAPP_TEST_NEWSLETTER_DB_PATH',
             ];
-            foreach ($attachable as $alias => $attachPath) {
-                if (is_file($attachPath)) {
-                    $roDb->exec("ATTACH DATABASE 'file:" . $attachPath . "?mode=ro' AS " . $alias);
-                }
+            foreach ($testPaths as $alias => $envName) {
+                // Tests must never attach a configured production database.
+                $attachable[$alias] = getenv($envName) ?: '';
             }
-        } catch (PDOException $e) {
-            // Fallback: open normally and set query_only pragma
-            $roDb = new PDO('sqlite:' . $dbPath);
-            $roDb->exec('PRAGMA query_only = ON');
         }
-        $roDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $roDb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $roDb = openReadOnlyQueryDb($dbPath, $attachable);
     }
 
     return $roDb;
+}
+
+/** Open all query databases read-only; attachment errors must not silently hide schemas. */
+function openReadOnlyQueryDb(string $dbPath, array $attachable): PDO
+{
+    // Escape URI delimiters while preserving path separators (including Windows drives).
+    $uri = static fn(string $file): string => 'file:' . str_replace(
+        ['%2F', '%3A'],
+        ['/', ':'],
+        rawurlencode(str_replace('\\', '/', $file))
+    ) . '?mode=ro';
+    $db = new PDO('sqlite:' . $uri($dbPath), null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    foreach ($attachable as $alias => $attachPath) {
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias)) {
+            throw new InvalidArgumentException('Invalid database alias.');
+        }
+        if (is_file($attachPath)) {
+            $db->prepare('ATTACH DATABASE ? AS "' . $alias . '"')->execute([$uri($attachPath)]);
+        }
+    }
+    $db->exec('PRAGMA query_only = ON');
+    return $db;
 }
 
 /**

@@ -25,6 +25,7 @@ $attachedSchemas = $attachedSchemas ?? [];
 $attachedDbLabels = [
     'surveys' => 'Surveys',
     'ci' => 'Content inventory',
+    'newsletters' => 'Newsletters',
 ];
 
 $tableCategories = [

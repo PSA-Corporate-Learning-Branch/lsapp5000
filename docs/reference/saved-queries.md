@@ -59,6 +59,11 @@ Click **Export CSV** on the run page or in the query list. The CSV includes:
 
 ## Newsletter Integration
 
+The newsletter database is also available read-only in the schema browser and SQL
+autocomplete. Use qualified names such as `newsletters.subscriptions`,
+`newsletters.subscription_history`, and `newsletters.newsletters`. These work in
+saved reports, cross-database joins, CSV/XLSX exports, and scheduled attachments.
+
 When composing a newsletter send, you can optionally attach CSV output from a saved query:
 
 1. On the **Send Newsletter** page, select a saved query from the **Attach Query Results** dropdown
