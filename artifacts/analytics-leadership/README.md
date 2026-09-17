@@ -23,24 +23,6 @@ Arrow keys change slides. **P** opens the synchronized presenter window, **N**
 toggles notes, **F** opens fullscreen, and **R** hides controls for recording.
 Click a screenshot to enlarge it. The toolbar also opens a printable script.
 
-## Optional live demo
-
-From the repository root:
-
-```sh
-sh artifacts/analytics-leadership/demo/start-demo.sh
-```
-
-The demo requires PHP with SQLite support and the separate analytics source
-worktree at `.claude/worktrees/analytics`. That feature is not included on this
-documentation branch. The static deck works without it.
-
-The server listens at `http://127.0.0.1:8424`; open `/deck` for the presentation or
-`/lsapp/analytics/` for the demo. Fictional data lives separately in
-`/private/tmp/lsapp-analytics-leadership-demo`, and existing demo data is reused.
-The demo scripts bypass local configuration and authenticate a fictional admin
-for the permitted demo pages. Use them only for a local presentation.
-
 The notes and screenshots describe the September 2026 proposal. They are a
 presentation snapshot, not a current deployment or approval record. See
 `recording-script.md`, `okri-alignment.md` and `site-keys-explained.md` for context.

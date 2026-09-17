@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Leadership presentation proposing aggregate course-content analytics. Includes script, demo cues and screenshots using fictional data."
+      content="Leadership presentation proposing aggregate course-content analytics. Includes script, presenter cues and screenshots using fictional data."
     />
     <title>Course content analytics — leadership proposal</title>
     <!-- Presentation styles -->
@@ -500,11 +500,6 @@
       }
       #notes a {
         color: #00629c;
-      }
-      #notes .demo-link {
-        display: inline-block;
-        font-size: 16px;
-        margin-top: 15px;
       }
       #notes details {
         font-size: 14px;
@@ -1118,7 +1113,7 @@
           </div>
         </div>
       </div>
-      <aside id="notes" aria-label="Speaker script and demo cues"></aside>
+      <aside id="notes" aria-label="Speaker script and presenter cues"></aside>
     </main>
     <nav id="toolbar" aria-label="Presentation controls">
       <button id="prev" title="Previous slide (Left arrow)">Previous</button
@@ -1156,7 +1151,6 @@
             sources: ["pr", "okri"],
             theme: "dark opening",
             seconds: 42,
-            demo: "",
           },
           {
             title: "What analytics means here",
@@ -1169,7 +1163,6 @@
             sources: ["guide", "engine"],
             theme: "",
             seconds: 42,
-            demo: "",
           },
           {
             title: "What a visit cannot tell us",
@@ -1178,11 +1171,10 @@
               "We still need completion records and learner feedback. We also won’t capture every visit, including some offline use. Ministry totals need context too: a larger ministry may naturally have more visitors.",
               "These numbers give us questions to follow up on. They can’t tell us, on their own, whether a course is effective.",
             ].join("\n\n"),
-            cue: "No click-path, time-on-task, heatmap, session replay or individual completion claim belongs in the MVP demo.",
+            cue: "No click-path, time-on-task, heatmap, session replay or individual completion claim belongs in the MVP presentation.",
             sources: ["guide", "design", "engine"],
             theme: "",
             seconds: 46,
-            demo: "",
           },
           {
             title: "Tools like Matomo need tracking code on every page",
@@ -1195,7 +1187,6 @@
             sources: ["matomo", "logs", "design"],
             theme: "",
             seconds: 35,
-            demo: "",
           },
           {
             title: "Our approach needs no code added to course pages",
@@ -1208,7 +1199,6 @@
             sources: ["guide", "engine"],
             theme: "",
             seconds: 39,
-            demo: "",
           },
           {
             title: "A course’s usage, in its course record",
@@ -1217,11 +1207,10 @@
               "The Front-end Stats tab shows visits, downloads and changes over time. We can choose the dates we want to look at. There’s no need to open a separate reporting system.",
               "For people who sign in, we can count different visitors. For public visits, we can only count activity. Some older visitor totals are estimates because someone returning in another month may be counted again.",
             ].join("\n\n"),
-            cue: "Optional live demo: open Coaching conversations → Front-end Stats. Point to the date selector, Page hits, Downloads and the chart. Stay on Last 30 days for the sample. Speak while moving the pointer. Click the slide image to enlarge it if you prefer to stay in the deck.",
+            cue: "Enlarge the course stats screenshot. Point to the date selector, Page hits, Downloads and the chart. The sample shows Last 30 days. Speak while moving the pointer.",
             sources: ["guide", "engine"],
             theme: "",
             seconds: 45,
-            demo: "/lsapp/course.php?id=DEMO-101&tab=stats",
           },
           {
             title: "The pages and audiences behind the total",
@@ -1230,11 +1219,10 @@
               "A course owner could use this to spot a popular resource worth updating, or a page that may be hard to find.",
               "The report shows totals and patterns. It doesn’t show a list of named learners.",
             ].join("\n\n"),
-            cue: "Optional live demo: scroll down to Pages in this course, Ministries and Referrers. Point out the unknown row. All ministry labels and traffic in this sample are invented.",
+            cue: "Enlarge the pages and ministries screenshot. Point out the unknown row. All ministry labels and traffic in this sample are invented.",
             sources: ["guide", "engine"],
             theme: "",
             seconds: 37,
-            demo: "/lsapp/course.php?id=DEMO-101&tab=stats",
           },
           {
             title: "Privacy is a deliberate design choice",
@@ -1248,7 +1236,6 @@
             sources: ["privacy", "engine", "pr", "pia", "stra"],
             theme: "dark",
             seconds: 53,
-            demo: "",
           },
           {
             title: "The wider view of our content",
@@ -1257,11 +1244,10 @@
               "Visits still appear even if we haven’t yet matched them to a course. We can work through those gaps.",
               "The records also help with content cleanup by warning us when a file has been used recently. Low use is a reason to investigate. It isn’t enough, by itself, to decide to delete something. That is especially important when we only have a short history to draw on.",
             ].join("\n\n"),
-            cue: "Optional live demo: show Analytics Overview. Point to the source filter and Unattributed. Mention the inventory integration without opening an unseeded inventory page in this isolated demo.",
+            cue: "Enlarge the Analytics Overview screenshot. Point to the source filter and Unattributed. Mention the inventory integration.",
             sources: ["guide", "feed"],
             theme: "",
             seconds: 47,
-            demo: "/lsapp/analytics/",
           },
           {
             title: "For content hosted somewhere other than Kepler",
@@ -1274,7 +1260,6 @@
             sources: ["beacon", "collector", "guide"],
             theme: "",
             seconds: 38,
-            demo: "",
           },
           {
             title: "External visits flow into the right course report",
@@ -1283,11 +1268,10 @@
               "The tracking code includes a label for that course. LSApp uses the label to put visits into the right report, even if the content is spread across several websites.",
               "The label identifies the course. It doesn’t identify the learner. This gives the course owner one place to review that activity.",
             ].join("\n\n"),
-            cue: "Optional live demo: open Analytics → Beacon. Point to DEMO-101 in Site keys seen, the fictional LSApp ID for Coaching Conversations, then partner-learning.example under Hosts reporting. If asked about UTM/MTM: those labels describe the campaign or source that brought someone to a page; our site key identifies the course the page view belongs to. Keys are public content labels, not credentials or learner IDs. Exact key matching takes priority over host/path rules. Custom labels can group other content but need mapping to link to a course. The sample is seeded, not a live beacon test.",
+            cue: "Enlarge the Beacon screenshot. Point to DEMO-101 in Site keys seen, the fictional LSApp ID for Coaching Conversations, then partner-learning.example under Hosts reporting. If asked about UTM/MTM: those labels describe the campaign or source that brought someone to a page; our site key identifies the course the page view belongs to. Keys are public content labels, not credentials or learner IDs. Exact key matching takes priority over host/path rules. Custom labels can group other content but need mapping to link to a course. The sample is seeded, not a live beacon test.",
             sources: ["beacon", "guide", "engine"],
             theme: "",
             seconds: 42,
-            demo: "/lsapp/analytics/beacon.php?site=DEMO-101",
           },
           {
             title: "A cost-effective foundation we can extend",
@@ -1300,7 +1284,6 @@
             sources: ["design", "feed", "pr"],
             theme: "",
             seconds: 42,
-            demo: "",
           },
           {
             title: "The decision we’re asking for",
@@ -1313,7 +1296,6 @@
             sources: ["pr", "pia", "stra"],
             theme: "dark",
             seconds: 34,
-            demo: "",
           },
         ],
         sources: {
@@ -1429,7 +1411,7 @@
         outline.value = index;
         document.querySelector("#prev").disabled = index === 0;
         document.querySelector("#next").disabled = index === slides.length - 1;
-        notes.innerHTML = `<h2>${index + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><div class="cue"><strong>Demo cue and presenter context</strong>${esc(s.cue)}</div>${s.demo ? `<a class="demo-link" href="http://127.0.0.1:8424${s.demo}" target="_blank" rel="noopener">Open this screen in the local demo</a>` : ""}<details><summary>Sources and implementation evidence</summary>${sourceLinks(s)}</details><p class="cue">Next: ${index + 1 < slides.length ? esc(DATA.slides[index + 1].title) : "End of presentation"}</p>`;
+        notes.innerHTML = `<h2>${index + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><div class="cue"><strong>Presenter context</strong>${esc(s.cue)}</div><details><summary>Sources and implementation evidence</summary>${sourceLinks(s)}</details><p class="cue">Next: ${index + 1 < slides.length ? esc(DATA.slides[index + 1].title) : "End of presentation"}</p>`;
         notes.scrollTop = 0;
         document.querySelector("#live-status").textContent =
           `Slide ${index + 1} of ${slides.length}: ${s.title}`;
@@ -1594,11 +1576,11 @@
       if (isScript) {
         document.body.classList.add("script-mode");
         document.querySelector("#script-view").innerHTML =
-          `<h1>Course content analytics</h1><p>Recording script: 874 spoken words. Allow about 8–9 minutes at a slow pace of 100–110 words per minute, or roughly 9–10 minutes with brief pauses. Read only the narration; demo cues and sources are reference notes.</p><p class="prep">Open the deck normally for slides. Use P for a separate presenter window, N for notes, F for fullscreen and R to hide the toolbar for recording. Arrow keys advance slides. Capture only the audience window. All screenshots show fictional data from the actual analytics worktree.</p><button onclick="window.print()">Print script</button>` +
+          `<h1>Course content analytics</h1><p>Recording script: 874 spoken words. Allow about 8–9 minutes at a slow pace of 100–110 words per minute, or roughly 9–10 minutes with brief pauses. Read only the narration; presenter cues and sources are reference notes.</p><p class="prep">Open the deck normally for slides. Use P for a separate presenter window, N for notes, F for fullscreen and R to hide the toolbar for recording. Arrow keys advance slides. Capture only the audience window. All screenshots show fictional data from the actual analytics worktree.</p><button onclick="window.print()">Print script</button>` +
           DATA.slides
             .map(
               (s, i) =>
-                `<section><h2>${i + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><p class="cue"><strong>Demo cue:</strong> ${esc(s.cue)}</p><details class="source-list"><summary>Sources</summary>${sourceLinks(s)}</details></section>`,
+                `<section><h2>${i + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><p class="cue"><strong>Presenter cue:</strong> ${esc(s.cue)}</p><details class="source-list"><summary>Sources</summary>${sourceLinks(s)}</details></section>`,
             )
             .join("");
         document.title = "Script: Course content analytics";
