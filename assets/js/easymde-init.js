@@ -193,13 +193,13 @@ function initEasyMDE(root) {
         // text, so paste always does something sensible.
         var htmlPasteUrl = textarea.getAttribute('data-easymde-html-paste');
         if (htmlPasteUrl) {
-            var htmlPasteCsrf = textarea.getAttribute('data-easymde-csrf') || '';
             cm.on('paste', function (cmInstance, e) {
                 if (!e.clipboardData) return;
                 var html = e.clipboardData.getData('text/html');
                 if (!html) return; // plain-text paste → let CodeMirror handle it
                 e.preventDefault();
                 var plain = e.clipboardData.getData('text/plain') || '';
+                var htmlPasteCsrf = textarea.getAttribute('data-easymde-csrf') || '';
                 fetch(htmlPasteUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

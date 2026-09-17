@@ -20,7 +20,10 @@ The application uses a three-tier role-based access control (RBAC) system. Permi
 
 Only Super users can change permission levels. Navigate to a person's profile, click **Edit Profile**, and use the **Permission Level** dropdown at the bottom of the form.
 
-Because role level is cached in the session, a change takes effect the next time that user's session is rebuilt — on their next sign-in.
+Permission changes take effect on the user's next request, including a form
+submission from a page they already had open. LSApp checks the current account
+record for each request, so demoted users cannot retain their previous access
+through an existing session. They do not need to sign out and back in.
 
 ## What Each Level Can Access
 

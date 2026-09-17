@@ -182,7 +182,7 @@ The app then:
 
 1. strips the `IDIR\` prefix
 2. looks up that user in the `people` table
-3. caches the result in the session
+3. refreshes the session's account data from the database once per request
 4. uses `role_level` from the person record for authorization
 
 Important distinction:
@@ -201,6 +201,18 @@ This matters because:
 - sessions are not assumed to live only on local disk
 - the design supports future multi-instance deployment
 
+`LSAPP_SESSION_TTL` sets the idle lifetime in seconds, defaulting to `28800`
+(eight hours). Set it through the environment or a `config.local.php` constant.
+The application sets PHP's `session.gc_maxlifetime` before starting the session;
+database sessions extend their expiry when a request saves the session. Reading
+or typing on an open page does not extend it. The cookie remains a browser-session
+cookie, and the web server continues to control IDIR authentication.
+
+Account data is reloaded on the first authorization check in each request and
+reused only within that request. Role and account-kind changes therefore apply
+on the user's next request, including submissions from already-open forms,
+without invalidating their CSRF token or forcing them to sign in again.
+
 ### CSRF model
 
 All regular HTML forms that change state should include:
@@ -216,6 +228,19 @@ requireCSRFToken();
 ```
 
 For JS requests, `includes/header.php` exposes `window.csrfToken` and `window.fetchWithCSRF()`.
+
+`assets/js/session.js` handles a rejected HTMX form or `fetchWithCSRF()` request
+when the server returns HTTP 403 with `X-LSApp-CSRF-Error: 1`. It requests a token
+from `session-refresh.php`, updates the page's form tokens, and asks the user to
+submit again. It does not reload the page or automatically replay the rejected
+write, so notes and feedback drafts remain in their editors. Fetch callers must
+display the rejected promise's error message and retain their form contents.
+
+Renewal requires authentication and the same IDIR that rendered the page, sent
+in the `X-LSApp-User` header. The endpoint does not enable CORS or cache its
+response. Changed accounts and lost access do not receive a replacement token.
+Normal form navigation still uses the existing CSRF error page; the recovery
+handler applies to HTMX and `fetchWithCSRF()` submissions.
 
 ### Permission checks
 
