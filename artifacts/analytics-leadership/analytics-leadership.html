@@ -1,0 +1,1594 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Leadership presentation proposing aggregate course-content analytics. Includes script, presenter cues and screenshots using fictional data."
+    />
+    <title>Course content analytics — leadership proposal</title>
+    <!-- Presentation styles -->
+    <style>
+      .opening h1 {
+        font-size: 76px;
+        margin: 28px 0 24px;
+      }
+      .opening-demand {
+        font-size: 28px !important;
+      }
+      .okri-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 36px;
+        margin-top: 32px;
+      }
+      .okri-grid > div {
+        border-top: 1px solid #657b89;
+        padding-top: 15px;
+      }
+      .okri-grid span {
+        font-size: 19px;
+        font-weight: 600;
+        color: var(--gold);
+      }
+      .okri-grid p {
+        font-size: 24px;
+        line-height: 1.35;
+        margin-top: 10px;
+      }
+      .opening .cover-end {
+        bottom: 58px;
+        font-size: 21px;
+      }
+      .coverage-rows {
+        margin-top: 38px;
+      }
+      .coverage-rows > div {
+        display: grid;
+        grid-template-columns: 360px 55px 1fr;
+        gap: 22px;
+        align-items: center;
+        border-top: 1px solid #bdc9c6;
+        padding: 25px 0;
+        font-size: 28px;
+        line-height: 1.3;
+      }
+      .coverage-rows strong {
+        color: var(--green);
+        font-weight: 600;
+      }
+      .coverage-rows .missing strong {
+        color: #85532d;
+      }
+      .coverage-rows span {
+        color: var(--muted);
+      }
+      :root {
+        color-scheme: light;
+        --ink: #173048;
+        --paper: #f8f5ee;
+        --muted: #586974;
+        --green: #176b63;
+        --gold: #e5bd69;
+        --ui: #e9e6df;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e9e6df;
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+      button,
+      select,
+      a {
+        font: inherit;
+      }
+      button,
+      select {
+        border: 1px solid #aeb8bf;
+        border-radius: 5px;
+        padding: 9px 13px;
+        background: #fff;
+        color: #173048;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #f5f8fa;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #087ed1;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #workspace {
+        height: calc(100dvh - 68px);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+      }
+      #stage-area {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+        padding: 20px;
+      }
+      #stage-shell {
+        position: relative;
+        flex-shrink: 0;
+      }
+      #stage {
+        width: 1280px;
+        height: 720px;
+        transform-origin: top left;
+        position: relative;
+        background: var(--paper);
+        box-shadow: 0 10px 36px #15283b18;
+      }
+      .slide {
+        position: absolute;
+        inset: 0;
+        padding: 62px 72px 50px;
+        background: var(--paper);
+        overflow: hidden;
+      }
+      .slide[hidden] {
+        display: none;
+      }
+      .slide.dark {
+        background: var(--ink);
+        color: #fff;
+      }
+      .slide:after {
+        content: attr(data-number);
+        position: absolute;
+        right: 38px;
+        bottom: 24px;
+        font-size: 17px;
+        color: var(--muted);
+      }
+      .slide.dark:after {
+        color: #c6d2dc;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure,
+      ol,
+      dl {
+        margin: 0;
+      }
+      h1 {
+        font-size: 88px;
+        line-height: 1.06;
+        letter-spacing: -3px;
+        margin: 55px 0 25px;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 46px;
+        line-height: 1.13;
+        letter-spacing: -1.25px;
+        max-width: 1120px;
+        margin-bottom: 30px;
+        font-weight: 600;
+      }
+      h3 {
+        font-size: 28px;
+        line-height: 1.2;
+        margin-bottom: 18px;
+        font-weight: 600;
+      }
+      .eyebrow {
+        font-size: 22px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      .lead {
+        font-size: 30px;
+        line-height: 1.4;
+        max-width: 1060px;
+      }
+      .cover-end {
+        position: absolute;
+        left: 72px;
+        bottom: 76px;
+        font-size: 22px;
+        color: #dce7ee;
+      }
+      .definition-list {
+        margin-top: 42px;
+      }
+      .definition-list > div,
+      .privacy-list > div {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 32px;
+        padding: 24px 0;
+        border-top: 1px solid #c5ccc9;
+        font-size: 27px;
+        line-height: 1.35;
+      }
+      .definition-list dt,
+      .privacy-list dt {
+        font-weight: 600;
+      }
+      .definition-list dd,
+      .privacy-list dd {
+        margin: 0;
+        color: var(--muted);
+      }
+      .comparison {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 27px;
+        line-height: 1.3;
+      }
+      .comparison th {
+        text-align: left;
+        font-size: 21px;
+        color: var(--green);
+        padding: 0 24px 18px 0;
+        font-weight: 600;
+      }
+      .comparison td {
+        border-top: 1px solid #c5ccc9;
+        padding: 24px 25px 24px 0;
+        width: 48%;
+      }
+      .footnote {
+        font-size: 18px;
+        line-height: 1.45;
+        color: var(--muted);
+        margin-top: 26px;
+        max-width: 1090px;
+      }
+      .dark .footnote {
+        color: #c9d7e2;
+      }
+      .statement {
+        font-size: 43px;
+        line-height: 1.27;
+        max-width: 1080px;
+        margin: 38px 0 40px;
+        font-weight: 500;
+      }
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 64px;
+        font-size: 28px;
+        line-height: 1.45;
+        margin-top: 32px;
+      }
+      .two-col > p {
+        border-top: 2px solid #b8c5c3;
+        padding-top: 22px;
+      }
+      .takeaway {
+        font-size: 29px;
+        color: var(--green);
+        margin-top: 42px;
+        font-weight: 600;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 44px;
+        list-style: none;
+        padding: 0;
+        margin-top: 48px;
+      }
+      .steps li {
+        border-top: 2px solid #9fb8b3;
+        padding-top: 19px;
+      }
+      .steps span {
+        font-size: 22px;
+        color: var(--green);
+        display: block;
+        margin-bottom: 19px;
+      }
+      .steps p {
+        font-size: 25px;
+        line-height: 1.4;
+      }
+      .evidence-split {
+        display: grid;
+        grid-template-columns: 310px 1fr;
+        gap: 38px;
+        align-items: start;
+      }
+      .evidence-split .lead {
+        font-size: 32px;
+        color: var(--green);
+        margin-top: 10px;
+        margin-bottom: 22px;
+      }
+      .evidence-split p:not(.lead) {
+        font-size: 25px;
+        line-height: 1.4;
+        margin-bottom: 25px;
+      }
+      .evidence-split p.small-copy {
+        font-size: 22px;
+        color: var(--muted);
+      }
+      .evidence-split p.sample {
+        font-size: 17px;
+        color: var(--muted);
+        margin-top: 40px;
+      }
+      .evidence-split figure {
+        height: 504px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .evidence-split img {
+        width: 100%;
+        max-height: 504px;
+        object-fit: contain;
+        object-position: top;
+        border: 1px solid #c3cccf;
+        background: #fff;
+      }
+      .slide img {
+        cursor: zoom-in;
+      }
+      .wide-evidence {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+      }
+      .wide-evidence img {
+        height: 498px;
+        max-width: 1136px;
+        object-fit: contain;
+        border: 1px solid #c3cccf;
+      }
+      .wide-evidence figcaption,
+      .beacon-evidence figcaption {
+        font-size: 17px;
+        color: var(--muted);
+        margin-top: 14px;
+      }
+      .privacy-list {
+        margin-top: 26px;
+      }
+      .privacy-list > div {
+        padding: 19px 0;
+        border-color: #526878;
+        font-size: 24px;
+        grid-template-columns: 290px 1fr;
+      }
+      .privacy-list dd {
+        color: #dbe5eb;
+      }
+      .privacy-note {
+        font-size: 24px;
+        line-height: 1.4;
+        margin-top: 30px;
+        max-width: 1070px;
+      }
+      .slide.dark h2 {
+        color: #fff;
+      }
+      .slide.dark .lead {
+        color: #e4bc6a;
+      }
+      .slide.dark .statement {
+        font-size: 48px;
+      }
+      .closing {
+        font-size: 25px;
+        line-height: 1.45;
+        color: #d7e4eb;
+        margin-top: 48px;
+        max-width: 1010px;
+      }
+      .overview {
+        grid-template-columns: 275px 1fr;
+        gap: 34px;
+      }
+      .overview figure {
+        height: 505px;
+      }
+      .overview img {
+        max-height: 505px;
+      }
+      .beacon-evidence {
+        margin-top: 28px;
+      }
+      .beacon-evidence img {
+        max-width: 1136px;
+        width: 100%;
+        max-height: 330px;
+        object-fit: contain;
+        object-position: left top;
+        border: 1px solid #c3cccf;
+      }
+      .small-copy {
+        font-size: 24px;
+        line-height: 1.4;
+        margin-top: 25px;
+        color: var(--muted);
+      }
+      .value {
+        margin-top: 38px;
+        gap: 70px;
+      }
+      .value h3 {
+        color: var(--green);
+        font-size: 27px;
+        border-bottom: 2px solid #a8bbb5;
+        padding-bottom: 18px;
+      }
+      .value p {
+        font-size: 26px;
+        line-height: 1.38;
+        margin-bottom: 26px;
+      }
+      .value + .footnote {
+        margin-top: 22px;
+      }
+      #toolbar {
+        height: 68px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: #fff;
+        border-top: 1px solid #cdd3d8;
+        padding: 8px 18px;
+      }
+      #toolbar .spacer {
+        width: 15px;
+      }
+      #outline {
+        max-width: 300px;
+      }
+      #counter {
+        font-variant-numeric: tabular-nums;
+        min-width: 55px;
+        text-align: center;
+        font-size: 14px;
+      }
+      #notes {
+        display: none;
+        overflow-y: auto;
+        padding: 28px 32px;
+        background: #fff;
+        line-height: 1.55;
+        border-left: 1px solid #ccd2d6;
+      }
+      #notes h2 {
+        font-size: 25px;
+        letter-spacing: 0;
+        line-height: 1.2;
+        margin: 0 0 22px;
+      }
+      #notes .narration {
+        font-size: 23px;
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+      #notes .cue {
+        font-size: 16px;
+        padding-top: 20px;
+        margin-top: 26px;
+        border-top: 1px solid #d6dce0;
+        color: #52616a;
+      }
+      #notes .cue strong {
+        display: block;
+        color: #173048;
+        margin-bottom: 8px;
+      }
+      #notes a {
+        color: #00629c;
+      }
+      #notes details {
+        font-size: 14px;
+        margin-top: 25px;
+      }
+      #notes details a {
+        display: block;
+        margin-top: 8px;
+      }
+      body.notes-on #workspace,
+      body.presenter #workspace {
+        grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+      }
+      body.notes-on #notes,
+      body.presenter #notes {
+        display: block;
+      }
+      body.presenter #stage-area {
+        align-items: flex-start;
+        padding-top: 35px;
+      }
+      body.presenter #notes {
+        font-size: 22px;
+      }
+      #clock {
+        font:
+          18px ui-monospace,
+          monospace;
+        display: none;
+        margin-left: 10px;
+      }
+      body.presenter #clock {
+        display: inline;
+      }
+      body.recording #toolbar {
+        display: none;
+      }
+      body.recording #workspace {
+        height: 100dvh;
+      }
+      body.recording #stage-area {
+        padding: 0;
+      }
+      body.recording {
+        background: #173048;
+      }
+      #zoom {
+        border: 0;
+        padding: 20px;
+        background: #fff;
+        max-width: 96vw;
+        max-height: 94vh;
+      }
+      #zoom::backdrop {
+        background: #0d1c2bdb;
+      }
+      #zoom img {
+        display: block;
+        max-width: 92vw;
+        max-height: 82vh;
+        object-fit: contain;
+      }
+      #zoom button {
+        display: block;
+        margin: 0 0 10px auto;
+      }
+      .a11y-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      #script-view {
+        display: none;
+        max-width: 850px;
+        margin: 45px auto;
+        padding: 0 25px 60px;
+        line-height: 1.65;
+      }
+      #script-view h1 {
+        font-size: 44px;
+        line-height: 1.12;
+        margin: 0 0 18px;
+        letter-spacing: -1px;
+      }
+      #script-view h2 {
+        font-size: 28px;
+        margin: 40px 0 12px;
+        letter-spacing: 0;
+      }
+      #script-view p {
+        font-size: 20px;
+        margin-bottom: 18px;
+      }
+      #script-view .narration {
+        white-space: pre-line;
+      }
+      #script-view .cue {
+        font-size: 16px;
+        color: #586974;
+      }
+      #script-view .source-list {
+        font-size: 14px;
+      }
+      #script-view a {
+        color: #00629c;
+      }
+      body.script-mode {
+        background: var(--paper);
+      }
+      body.script-mode #workspace,
+      body.script-mode #toolbar {
+        display: none;
+      }
+      body.script-mode #script-view {
+        display: block;
+      }
+      body.script-mode #script-view button {
+        font-size: 16px;
+      }
+      #script-view .prep {
+        font-size: 16px;
+        background: #fff;
+        padding: 22px;
+        border-left: 3px solid var(--green);
+      }
+      @media (max-width: 850px) {
+        #toolbar {
+          gap: 5px;
+          justify-content: flex-start;
+          overflow-x: auto;
+        }
+        #toolbar button {
+          padding: 8px;
+          white-space: nowrap;
+        }
+        #outline {
+          max-width: 180px;
+        }
+        #toolbar .spacer {
+          display: none;
+        }
+        body.notes-on #workspace,
+        body.presenter #workspace {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(180px, 45%) 1fr;
+        }
+        #notes {
+          padding: 20px;
+        }
+        #notes .narration {
+          font-size: 19px;
+        }
+        body.presenter #stage-area {
+          padding: 8px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto !important;
+        }
+      }
+      @media print {
+        @page {
+          size: 13.333in 7.5in;
+          margin: 0;
+        }
+        body {
+          background: white;
+        }
+        #toolbar,
+        #notes,
+        #zoom,
+        #live-status {
+          display: none !important;
+        }
+        #workspace,
+        #stage-area,
+        #stage-shell {
+          display: block !important;
+          overflow: visible !important;
+          height: auto !important;
+          width: auto !important;
+          padding: 0 !important;
+        }
+        #stage {
+          transform: none !important;
+          width: 1280px !important;
+          height: auto;
+          box-shadow: none;
+        }
+        .slide,
+        .slide[hidden] {
+          display: block !important;
+          position: relative;
+          page-break-after: always;
+          break-after: page;
+          width: 1280px;
+          height: 720px;
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        .slide:last-child {
+          page-break-after: auto;
+        }
+        body.script-mode #workspace {
+          display: none !important;
+        }
+        body.script-mode #script-view {
+          max-width: none;
+          margin: 0;
+          padding: 40px;
+        }
+        body.script-mode #script-view section {
+          break-inside: avoid;
+        }
+        body.script-mode #script-view button {
+          display: none;
+        }
+      }
+    </style>
+    <noscript
+      ><style>
+        #workspace,
+        #stage-area,
+        #stage-shell {
+          height: auto !important;
+          display: block !important;
+          overflow: visible !important;
+        }
+        #stage {
+          height: auto;
+          transform: none !important;
+        }
+        .slide,
+        .slide[hidden] {
+          display: block !important;
+          position: relative;
+        }
+        #toolbar {
+          display: none;
+        }
+      </style></noscript
+    >
+  </head>
+  <body>
+    <!-- Edit the visible slide content in the numbered sections below. -->
+    <main id="workspace">
+      <div id="stage-area">
+        <div id="stage-shell">
+          <div id="stage">
+            <!-- Slide 01 -->
+            <section
+              class="slide dark opening"
+              data-number="01"
+              aria-label="Slide 1: Course content analytics"
+            >
+              <p class="eyebrow">Leadership proposal</p>
+              <h1>Course content<br />analytics</h1>
+              <p class="lead opening-demand">
+                Partners increasingly ask for basic access data.<br />Our branch priorities call for
+                better evidence.
+              </p>
+              <div class="okri-grid">
+                <div>
+                  <span>O2KR1</span>
+                  <p>Evidence-based<br />course decisions</p>
+                </div>
+                <div>
+                  <span>O1KR3</span>
+                  <p>Less reporting effort<br />and inconsistency</p>
+                </div>
+                <div>
+                  <span>O2KR1I7</span>
+                  <p>The data leaders need<br />to make decisions</p>
+                </div>
+              </div>
+              <p class="cover-end">A limited first release, with privacy built into the design</p>
+            </section>
+            <!-- Slide 02 -->
+            <section
+              class="slide"
+              data-number="02"
+              aria-label="Slide 2: What analytics means here"
+              hidden
+            >
+              <h2>What analytics means here</h2>
+              <p class="lead">Evidence of visits to the learning content we deliver</p>
+              <dl class="definition-list">
+                <div>
+                  <dt>Use over time</dt>
+                  <dd>Page requests and downloads, by course</dd>
+                </div>
+                <div>
+                  <dt>Content people reach</dt>
+                  <dd>Popular pages, resources and referring sites</dd>
+                </div>
+                <div>
+                  <dt>Audience reach</dt>
+                  <dd>Ministry breakdowns where a match is available</dd>
+                </div>
+              </dl>
+            </section>
+            <!-- Slide 03 -->
+            <section
+              class="slide"
+              data-number="03"
+              aria-label="Slide 3: What a visit cannot tell us"
+              hidden
+            >
+              <h2>What a visit cannot tell us</h2>
+              <table class="comparison">
+                <thead>
+                  <tr>
+                    <th scope="col">A useful signal</th>
+                    <th scope="col">An unanswered question</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>A page was requested</td>
+                    <td>Did someone read or understand it?</td>
+                  </tr>
+                  <tr>
+                    <td>A resource was downloaded</td>
+                    <td>Did it help them do their work?</td>
+                  </tr>
+                  <tr>
+                    <td>A course received traffic</td>
+                    <td>Did a learner complete the course?</td>
+                  </tr>
+                  <tr>
+                    <td>A ministry appears in the data</td>
+                    <td>What share of its staff participated?</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="footnote">
+                Cached or offline use and activity inside a page can be invisible. Traffic is a
+                proxy for use.
+              </p>
+            </section>
+            <!-- Slide 04 -->
+            <section
+              class="slide"
+              data-number="04"
+              aria-label="Slide 4: Tools like Matomo need tracking code on every page"
+              hidden
+            >
+              <h2>Tools like Matomo need tracking code on every page</h2>
+              <p class="lead">With a JavaScript drop-in tool, such as the usual Matomo setup:</p>
+              <div class="coverage-rows">
+                <div>
+                  <p>Page includes the code</p>
+                  <span aria-hidden="true">→</span><strong>Visit appears in the report</strong>
+                </div>
+                <div class="missing">
+                  <p>Page has no code</p>
+                  <span aria-hidden="true">→</span><strong>Visit is missing from the report</strong>
+                </div>
+              </div>
+              <p class="takeaway">
+                Older course packages need to be edited.<br />Future versions need to keep the code.
+              </p>
+              <p class="footnote">
+                A shared template can simplify this. Matomo also offers server-log analysis.
+              </p>
+            </section>
+            <!-- Slide 05 -->
+            <section
+              class="slide"
+              data-number="05"
+              aria-label="Slide 5: Our approach needs no code added to course pages"
+              hidden
+            >
+              <h2>Our approach needs no code added to course pages</h2>
+              <p class="lead">
+                Kepler already records requests for course content. We turn those records into
+                reports.
+              </p>
+              <ol class="steps">
+                <li>
+                  <span>01</span>
+                  <h3>Existing access logs</h3>
+                  <p>The server records requests for the files it serves.</p>
+                </li>
+                <li>
+                  <span>02</span>
+                  <h3>Filtered course data</h3>
+                  <p>LSApp separates pages and downloads, then matches course folders.</p>
+                </li>
+                <li>
+                  <span>03</span>
+                  <h3>Useful reports</h3>
+                  <p>Course and server views share the same data.</p>
+                </li>
+              </ol>
+              <p class="takeaway">
+                One setup covers eligible content across both configured sites.<br />Older courses
+                and future versions need no tracking-code edits.
+              </p>
+            </section>
+            <!-- Slide 06 -->
+            <section
+              class="slide"
+              data-number="06"
+              aria-label="Slide 6: A course’s usage, in its course record"
+              hidden
+            >
+              <h2>A course’s usage, in its course record</h2>
+              <div class="evidence-split">
+                <div>
+                  <p class="lead">Coaching conversations</p>
+                  <p>The Front-end Stats tab brings usage alongside the course information.</p>
+                  <p class="small-copy">
+                    Page requests, downloads, visitor counts and the trend over time.
+                  </p>
+                  <p class="sample">Actual development screen<br />Fictional data</p>
+                </div>
+                <figure>
+                  <img
+                    src="screenshots/course-stats.png"
+                    alt="Actual Front-end Stats screen for fictional course Coaching conversations, showing page hits, downloads, unique visitors and a daily traffic chart."
+                  />
+                </figure>
+              </div>
+            </section>
+            <!-- Slide 07 -->
+            <section
+              class="slide"
+              data-number="07"
+              aria-label="Slide 7: The pages and audiences behind the total"
+              hidden
+            >
+              <h2>The pages and audiences behind the total</h2>
+              <figure class="wide-evidence">
+                <img
+                  src="screenshots/course-pages-ministries.png"
+                  alt="Actual course detail screen with fictional page traffic, ministry groups, and a referring site."
+                />
+                <figcaption>
+                  Actual development screen with fictional traffic and sample ministry labels
+                </figcaption>
+              </figure>
+            </section>
+
+            <!-- Slide 08 -->
+            <section
+              class="slide dark"
+              data-number="08"
+              aria-label="Slide 8: Privacy is a deliberate design choice"
+              hidden
+            >
+              <h2>Privacy is a deliberate design choice</h2>
+              <p class="lead">We minimize identity data and report aggregate use.</p>
+              <dl class="privacy-list">
+                <div>
+                  <dt>Temporary IDIR</dt>
+                  <dd>Used for the ministry lookup, then removed</dd>
+                </div>
+                <div>
+                  <dt>Coded visitor counts</dt>
+                  <dd>Default 35-day target for removing visitor codes</dd>
+                </div>
+                <div>
+                  <dt>Limited retention</dt>
+                  <dd>Detailed analytics hits retained for 400 days by default</dd>
+                </div>
+              </dl>
+              <p class="privacy-note">
+                No named learner view. No IP addresses or session cookies copied into the analytics
+                database.
+              </p>
+              <p class="footnote">
+                Recent records are pseudonymous, not fully anonymous. Server logs have a separate
+                retention policy.
+              </p>
+            </section>
+            <!-- Slide 09 -->
+            <section
+              class="slide"
+              data-number="09"
+              aria-label="Slide 9: The wider view of our content"
+              hidden
+            >
+              <h2>The wider view of our content</h2>
+              <div class="evidence-split overview">
+                <div>
+                  <p>
+                    Both the public and private sides of Kepler are tracked, including content not
+                    directly associated with a course.
+                  </p>
+                  <p class="small-copy">
+                    Usage also feeds content inventory decisions, including warnings about recently
+                    used files.
+                  </p>
+                  <p class="sample">Actual development screen<br />Fictional data</p>
+                </div>
+                <figure>
+                  <img
+                    src="screenshots/overview.png"
+                    alt="Actual analytics overview with fictional server-wide totals, source filters, a daily traffic chart, and busiest courses."
+                  />
+                </figure>
+              </div>
+            </section>
+            <!-- Slide 10 -->
+            <section
+              class="slide"
+              data-number="10"
+              aria-label="Slide 10: For content hosted somewhere other than Kepler"
+              hidden
+            >
+              <h2>For content hosted somewhere other than Kepler</h2>
+              <p class="lead">
+                We can provide a drop-in "beacon" (snippet of code) for content not on kepler.
+              </p>
+              <ol class="steps">
+                <li>
+                  <span>01</span>
+                  <h3>A page opens</h3>
+                  <p>An approved page or shared template includes a small snippet.</p>
+                </li>
+                <li>
+                  <span>02</span>
+                  <h3>A tiny image request</h3>
+                  <p>The browser asks our server for an invisible image.</p>
+                </li>
+                <li>
+                  <span>03</span>
+                  <h3>The same reports</h3>
+                  <p>That request enters the existing log-processing system.</p>
+                </li>
+              </ol>
+              <p class="takeaway">
+                One processing system applies the same privacy rules to both sources.
+              </p>
+            </section>
+            <!-- Slide 11 -->
+            <section
+              class="slide"
+              data-number="11"
+              aria-label="Slide 11: External visits flow into the right course report"
+              hidden
+            >
+              <h2>External visits flow into the right course report</h2>
+              <p class="lead">The snippet uses the course’s LSApp ID as its “site key”.</p>
+              <figure class="beacon-evidence">
+                <img
+                  src="screenshots/beacon.png"
+                  alt="Actual beacon report with fictional external host partner-learning.example and course-associated traffic."
+                />
+                <figcaption>
+                  Actual development screen. The external domain, courses and counts are fictional.
+                </figcaption>
+              </figure>
+              <p class="small-copy">
+                Coaching Conversations: use DEMO-101 in the snippet on the external site.<br />Those
+                page views appear in the course’s LSApp report.
+              </p>
+            </section>
+            <!-- Slide 12 -->
+            <section
+              class="slide"
+              data-number="12"
+              aria-label="Slide 12: A cost-effective foundation we can extend"
+              hidden
+            >
+              <h2>A cost-effective foundation we can extend</h2>
+              <div class="two-col value">
+                <div>
+                  <h3>Value in the first release</h3>
+                  <p>Reuse the server and LSApp.</p>
+                  <p>Avoid a retrofit across Kepler’s course files.</p>
+                  <p>Use course-linked data in existing workflows.</p>
+                </div>
+                <div>
+                  <h3>As needs become clearer</h3>
+                  <p>Integration/export for other data products</p>
+                  <p>Additional aggregate reports and quality checks.</p>
+                  <p>Learner tools for a clearly defined need, under separate approval.</p>
+                </div>
+              </div>
+              <p class="footnote">
+                Recommendation for this limited release. Internal maintenance still requires staff
+                time.
+              </p>
+            </section>
+
+            <!-- Slide 13 -->
+            <section
+              class="slide dark"
+              data-number="13"
+              aria-label="Slide 13: The decision we’re asking for"
+              hidden
+            >
+              <h2>The decision we’re asking for</h2>
+              <p class="statement">
+                Approval for a limited first release of aggregate course-content analytics.
+              </p>
+              <p class="lead">
+                Useful course and ministry reporting.<br />Named learner tracking remains outside
+                scope.
+              </p>
+              <p class="closing">
+                Confirm privacy and security review, retention controls and operating ownership
+                before enabling it.
+              </p>
+            </section>
+          </div>
+        </div>
+      </div>
+      <aside id="notes" aria-label="Speaker script and presenter cues"></aside>
+    </main>
+    <nav id="toolbar" aria-label="Presentation controls">
+      <button id="prev" title="Previous slide (Left arrow)">Previous</button
+      ><span id="counter"></span><button id="next" title="Next slide (Right arrow)">Next</button
+      ><select id="outline" aria-label="Go to slide"></select
+      ><span class="spacer"></span
+      ><button id="notes-toggle" aria-pressed="false" title="Show notes (N)">Notes</button
+      ><button id="presenter-toggle" title="Open separate presenter window (P)">Presenter</button
+      ><button id="script-toggle">Script</button
+      ><button id="fullscreen" title="Fullscreen (F)">Fullscreen</button
+      ><button id="record" title="Hide controls for recording (R); press R or Escape to restore">
+        Record</button
+      ><span id="clock">0:00</span><button id="timer-toggle" hidden>Start timer</button
+      ><button id="timer-reset" hidden>Reset</button>
+    </nav>
+    <div id="live-status" class="a11y-only" aria-live="polite"></div>
+    <div id="script-view"></div>
+    <dialog id="zoom" aria-label="Enlarged screenshot">
+      <button id="zoom-close">Close screenshot</button><img alt="" />
+    </dialog>
+    <script>
+      // Presenter notes and sources, in the same order as the slide sections above.
+      const DATA = {
+        slides: [
+          {
+            title: "Course content analytics",
+            script: [
+              "We've had a long-standing need for access data about our courses. From LearningHUB to completion, we have huge gaps in our knowledge.",
+              "Randy has done heroic work putting together the data that we can access from within ELM, but that is the last legs of the learner journey.",
+              "How do people get into ELM to register? What does their journey look like? The LearningHUB provides some stats through Matomo, but not in a way that is easy to use or share.",
+              "We’ve built a way to help answer those questions--and more--right from within LSApp. Doing this directly supports our branch priorities: better evidence for course decisions, and less time spent pulling reports together.",
+              "Today I’ll show you what it can tell us, how we handle privacy, and the first release we’re asking you to approve. All the examples use fictional data.",
+            ].join("\n\n"),
+            cue: "Begin with partner demand. The three highlighted links are O2KR1, O1KR3 and O2KR1I7. See okri-alignment.md for source wording and the contribution of this MVP. The spreadsheet dump mixes historical status and planning notes; this is alignment, not a claim about current initiative status or completion. PR #442 remains open.",
+            sources: ["pr", "okri"],
+            theme: "dark opening",
+            seconds: 42,
+          },
+          {
+            title: "What analytics means here",
+            script: [
+              "Here, analytics means looking at visits to our learning content.",
+              "We can see which courses people visit, which resources they download, and whether use is growing or falling. Where people sign in, we can also see which ministries they come from.",
+              "That helps us decide where to focus our attention when we review or update a course. This adds to the enrolment and completion information we already have.",
+            ].join("\n\n"),
+            cue: "Keep the distinction between content usage and formal learning records clear.",
+            sources: ["guide", "engine"],
+            theme: "",
+            seconds: 42,
+          },
+          {
+            title: "What a visit cannot tell us",
+            script: [
+              "A visit tells us someone reached a page. It doesn’t tell us whether they read it, understood it, or learned from it.",
+              "We still need completion records and learner feedback. We also won’t capture every visit, including some offline use. Ministry totals need context too: a larger ministry may naturally have more visitors.",
+              "These numbers give us questions to follow up on. They can’t tell us, on their own, whether a course is effective.",
+            ].join("\n\n"),
+            cue: "No click-path, time-on-task, heatmap, session replay or individual completion claim belongs in the MVP presentation.",
+            sources: ["guide", "design", "engine"],
+            theme: "",
+            seconds: 46,
+          },
+          {
+            title: "Tools like Matomo need tracking code on every page",
+            script: [
+              "A common approach, used by tools such as Matomo, is to add tracking code to each page.",
+              "That can be straightforward on one website. But our learning content is spread across many course packages and older files. Adding and maintaining that code would take work.",
+              "Any pages we miss would also be missing from the reports.",
+            ].join("\n\n"),
+            cue: "“Opt-in” here means including the tracking code in the content. It is not a statement about legal consent requirements.",
+            sources: ["matomo", "logs", "design"],
+            theme: "",
+            seconds: 35,
+          },
+          {
+            title: "Our approach needs no code added to course pages",
+            script: [
+              "Our approach uses records that Kepler, our content server, already keeps.",
+              "It connects page visits and downloads to the right courses, while filtering out things like images and known automated activity.",
+              "For the Kepler sites we include, that means we can report on older content without reopening and changing each course. We can also look back as far as the available records allow.",
+            ].join("\n\n"),
+            cue: "Do not imply all HTTP requests are counted. Defaults count eligible GET responses with status 200 or 304. The server must have logging and read access configured.",
+            sources: ["guide", "engine"],
+            theme: "",
+            seconds: 39,
+          },
+          {
+            title: "A course’s usage, in its course record",
+            script: [
+              "Here’s what that looks like in a course record.",
+              "The Front-end Stats tab shows visits, downloads and changes over time. We can choose the dates we want to look at. There’s no need to open a separate reporting system.",
+              "For people who sign in, we can count different visitors. For public visits, we can only count activity. Some older visitor totals are estimates because someone returning in another month may be counted again.",
+            ].join("\n\n"),
+            cue: "Enlarge the course stats screenshot. Point to the date selector, Page hits, Downloads and the chart. The sample shows Last 30 days. Speak while moving the pointer.",
+            sources: ["guide", "engine"],
+            theme: "",
+            seconds: 45,
+          },
+          {
+            title: "The pages and audiences behind the total",
+            script: [
+              "Further down, we can see the pages and resources people use, their ministries where known, and the websites that sent them here.",
+              "A course owner could use this to spot a popular resource worth updating, or a page that may be hard to find.",
+              "The report shows totals and patterns. It doesn’t show a list of named learners.",
+            ].join("\n\n"),
+            cue: "Enlarge the pages and ministries screenshot. Point out the unknown row. All ministry labels and traffic in this sample are invented.",
+            sources: ["guide", "engine"],
+            theme: "",
+            seconds: 37,
+          },
+          {
+            title: "Privacy is a deliberate design choice",
+            script: [
+              "Privacy is part of the design.",
+              "The system briefly uses a person’s work login to look up their ministry. A temporary code lets us count different visitors. The target is to remove that code after thirty-five days.",
+              "That doesn’t make every record anonymous. The original server records need their own access and retention rules.",
+              "Before launch, we need to confirm the privacy and security review, what information we keep, and for how long. Following named learners through the system would need a separate proposal and approval.",
+            ].join("\n\n"),
+            cue: "The code retains a pending IDIR until resolution or a seven-day expiry handled by the resolver. Ministry survives de-identification. Nightly processing and incomplete ingestion can delay removal, so 35 days is a configured target, not an unconditional guarantee. Raw server logs can identify authenticated visitors. Do not claim that the MVP avoids PIA/STRA review or that hiding names makes re-identification impossible.",
+            sources: ["privacy", "engine", "pr", "pia", "stra"],
+            theme: "dark",
+            seconds: 53,
+          },
+          {
+            title: "The wider view of our content",
+            script: [
+              "The overview brings together activity across the sites we include.",
+              "Visits still appear even if we haven’t yet matched them to a course. We can work through those gaps.",
+              "The records also help with content cleanup by warning us when a file has been used recently. Low use is a reason to investigate. It isn’t enough, by itself, to decide to delete something. That is especially important when we only have a short history to draw on.",
+            ].join("\n\n"),
+            cue: "Enlarge the Analytics Overview screenshot. Point to the source filter and Unattributed. Mention the inventory integration.",
+            sources: ["guide", "feed"],
+            theme: "",
+            seconds: 47,
+          },
+          {
+            title: "For content hosted somewhere other than Kepler",
+            script: [
+              "For content hosted elsewhere, the site owner adds a small piece of tracking code. We call it a beacon.",
+              "It sends our server a tiny, invisible image request when someone opens the page. That lets the visit feed into the same reports.",
+              "This depends on the other site installing the code and allowing the request. Some visits may still be missed.",
+            ].join("\n\n"),
+            cue: "Explain the mechanism, not the code syntax. The beacon transmits page location, referring location, title and site key. It strips query strings and fragments from the URLs it sends. It does not transmit an IDIR in JavaScript, but server authentication can identify the request. This deck itself contains no analytics beacon.",
+            sources: ["beacon", "collector", "guide"],
+            theme: "",
+            seconds: 38,
+          },
+          {
+            title: "External visits flow into the right course report",
+            script: [
+              "Here’s an example. Coaching Conversations could sit on a partner’s website while its course record stays in LSApp.",
+              "The tracking code includes a label for that course. LSApp uses the label to put visits into the right report, even if the content is spread across several websites.",
+              "The label identifies the course. It doesn’t identify the learner. This gives the course owner one place to review that activity.",
+            ].join("\n\n"),
+            cue: "Enlarge the Beacon screenshot. Point to DEMO-101 in Site keys seen, the fictional LSApp ID for Coaching Conversations, then partner-learning.example under Hosts reporting. If asked about UTM/MTM: those labels describe the campaign or source that brought someone to a page; our site key identifies the course the page view belongs to. Keys are public content labels, not credentials or learner IDs. Exact key matching takes priority over host/path rules. Custom labels can group other content but need mapping to link to a course. The sample is seeded, not a live beacon test.",
+            sources: ["beacon", "guide", "engine"],
+            theme: "",
+            seconds: 42,
+          },
+          {
+            title: "A cost-effective foundation we can extend",
+            script: [
+              "We recommend this approach because it uses systems and course records we already maintain. It also avoids adding tracking code to every Kepler course.",
+              "There will still be work to run and maintain it. We haven’t completed a detailed cost comparison.",
+              "Later, we could share these reports with other reporting tools, guided by what people actually need. That’s a future step; it isn’t part of this first version.",
+            ].join("\n\n"),
+            cue: "Frame cost-effectiveness as the team’s recommendation based on reuse and avoided retrofit. There is no quantified cost model or proof that this is cheaper than every alternative. Integration/export for other data products is proposed, not implemented.",
+            sources: ["design", "feed", "pr"],
+            theme: "",
+            seconds: 42,
+          },
+          {
+            title: "The decision we’re asking for",
+            script: [
+              "We’re asking for approval for this first release: reports on course use and ministry reach.",
+              "Before turning it on, we’ll confirm the privacy and security review, the rules for keeping data, and who will run it.",
+              "That gives us a starting point for answering partners’ questions and making better decisions about our learning content.",
+            ].join("\n\n"),
+            cue: "End here. Approval of the MVP does not authorize named learner tracking, a wider retention window or new uses of identity data. PR #442 remains unmerged until separately authorized.",
+            sources: ["pr", "pia", "stra"],
+            theme: "dark",
+            seconds: 34,
+          },
+        ],
+        sources: {
+          okri: ["CLB OKRI alignment — selected source wording", "okri-alignment.md"],
+          pr: [
+            "Proposed feature: PR #442",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/pull/442",
+          ],
+          guide: [
+            "Analytics user guide",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/docs/guides/analytics.md",
+          ],
+          design: [
+            "Analytics design",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/docs/development/analytics-design.md",
+          ],
+          engine: [
+            "Analytics implementation",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/includes/analytics_service.php",
+          ],
+          privacy: [
+            "Retention and de-identification implementation",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/includes/analytics_jobs_service.php",
+          ],
+          beacon: [
+            "Beacon script",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/analytics/a.js",
+          ],
+          collector: [
+            "Image collector",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/analytics/collect.php",
+          ],
+          feed: [
+            "Content inventory integration",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/1c5a7617b33c6a35aba2027f1c5c4fef11546c73/includes/analytics_content_feed_service.php",
+          ],
+          matomo: [
+            "Matomo JavaScript installation",
+            "https://matomo.org/faq/how-to/how-do-i-install-the-matomo-analytics-tracking-code-on-an-html-website/",
+          ],
+          logs: [
+            "Matomo also supports server logs",
+            "https://matomo.org/faq/log-analytics-tool/do-i-have-to-use-a-javascript-tracker-with-matomo-or-can-i-use-it-just-like-i-used-awstats-log-based/",
+          ],
+          pia: [
+            "B.C. government PIA guidance",
+            "https://www2.gov.bc.ca/gov/content/governments/services-for-government/information-management-technology/privacy/privacy-impact-assessments/guidance-for-privacy-impact-assessments",
+          ],
+          stra: [
+            "B.C. government STRA guidance",
+            "https://www2.gov.bc.ca/gov/content/governments/services-for-government/information-management-technology/information-security/security-threat-and-risk-assessment",
+          ],
+        },
+      };
+      // Navigation, presenter synchronization, and recording controls.
+      const params = new URLSearchParams(location.search),
+        isPresenter = params.has("presenter"),
+        isScript = params.has("script");
+      const slides = [...document.querySelectorAll(".slide")],
+        notes = document.querySelector("#notes"),
+        outline = document.querySelector("#outline");
+      let current = 0,
+        presenterWindow = null,
+        clockStart = null,
+        clockAccum = 0;
+      function esc(s) {
+        return s.replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      }
+      const sourceLinks = (s) =>
+        s.sources
+          .map((k) => {
+            const [label, url] = DATA.sources[k];
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+          })
+          .join("");
+      for (let i = 0; i < DATA.slides.length; i++) {
+        const option = document.createElement("option");
+        option.value = i;
+        option.textContent = `${i + 1}. ${DATA.slides[i].title}`;
+        outline.append(option);
+      }
+      function fit() {
+        const area = document.querySelector("#stage-area");
+        const cs = getComputedStyle(area);
+        const w = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const h = area.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const scale = Math.max(0.1, Math.min(w / 1280, h / 720));
+        document.querySelector("#stage").style.transform = `scale(${scale})`;
+        Object.assign(document.querySelector("#stage-shell").style, {
+          width: `${1280 * scale}px`,
+          height: `${720 * scale}px`,
+        });
+      }
+      function peer() {
+        return isPresenter ? window.opener : presenterWindow;
+      }
+      function send(type) {
+        const p = peer();
+        if (p && !p.closed)
+          p.postMessage({ deck: "lsapp-analytics-leadership", type, index: current }, "*");
+      }
+      function go(index, sync = true) {
+        index = Math.max(0, Math.min(slides.length - 1, Number(index) || 0));
+        current = index;
+        slides.forEach((s, i) => {
+          s.hidden = i !== index;
+        });
+        const s = DATA.slides[index];
+        document.querySelector("#counter").textContent = `${index + 1} / ${slides.length}`;
+        outline.value = index;
+        document.querySelector("#prev").disabled = index === 0;
+        document.querySelector("#next").disabled = index === slides.length - 1;
+        notes.innerHTML = `<h2>${index + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><div class="cue"><strong>Presenter context</strong>${esc(s.cue)}</div><details><summary>Sources and implementation evidence</summary>${sourceLinks(s)}</details><p class="cue">Next: ${index + 1 < slides.length ? esc(DATA.slides[index + 1].title) : "End of presentation"}</p>`;
+        notes.scrollTop = 0;
+        document.querySelector("#live-status").textContent =
+          `Slide ${index + 1} of ${slides.length}: ${s.title}`;
+        history.replaceState(null, "", `#${index + 1}`);
+        if (sync) send("slide");
+        requestAnimationFrame(fit);
+      }
+      window.addEventListener("message", (e) => {
+        if (e.source !== window.opener && e.source !== presenterWindow) return;
+        const m = e.data;
+        if (!m || m.deck !== "lsapp-analytics-leadership") return;
+        if (m.type === "ready") send("slide");
+        else if (m.type === "slide" && Number.isInteger(m.index)) go(m.index, false);
+      });
+      function presenter() {
+        const u = new URL(location.href);
+        u.search = "?presenter=1";
+        u.hash = `${current + 1}`;
+        presenterWindow = window.open(u.href, "analytics-presenter", "width=1500,height=960");
+        if (!presenterWindow)
+          alert("Allow a presenter window, or use Notes to read the script beside the slides.");
+      }
+      function openScript() {
+        const u = new URL(location.href);
+        u.search = "?script=1";
+        u.hash = "";
+        window.open(u.href, "_blank", "noopener");
+      }
+      function toggleNotes() {
+        document.body.classList.toggle("notes-on");
+        document
+          .querySelector("#notes-toggle")
+          .setAttribute("aria-pressed", document.body.classList.contains("notes-on"));
+        fit();
+      }
+      async function fullscreen() {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch {}
+      }
+      function recording() {
+        document.body.classList.toggle("recording");
+        if (document.body.classList.contains("recording"))
+          document.body.classList.remove("notes-on");
+        fit();
+      }
+      function toggleClock() {
+        if (clockStart !== null) {
+          clockAccum += Date.now() - clockStart;
+          clockStart = null;
+        } else clockStart = Date.now();
+        document.querySelector("#timer-toggle").textContent =
+          clockStart === null ? "Start timer" : "Pause timer";
+      }
+      setInterval(() => {
+        const seconds = Math.floor(
+          (clockAccum + (clockStart === null ? 0 : Date.now() - clockStart)) / 1000,
+        );
+        document.querySelector("#clock").textContent =
+          `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      }, 500);
+      document.querySelector("#prev").onclick = () => go(current - 1);
+      document.querySelector("#next").onclick = () => go(current + 1);
+      outline.onchange = () => go(outline.value);
+      document.querySelector("#notes-toggle").onclick = toggleNotes;
+      document.querySelector("#presenter-toggle").onclick = presenter;
+      document.querySelector("#script-toggle").onclick = openScript;
+      document.querySelector("#fullscreen").onclick = fullscreen;
+      document.querySelector("#record").onclick = recording;
+      document.querySelector("#timer-toggle").onclick = toggleClock;
+      document.querySelector("#timer-reset").onclick = () => {
+        clockStart = null;
+        clockAccum = 0;
+        document.querySelector("#timer-toggle").textContent = "Start timer";
+      };
+      const zoom = document.querySelector("#zoom");
+      document.querySelectorAll(".slide img").forEach((img) => {
+        img.tabIndex = 0;
+        img.setAttribute("role", "button");
+        img.setAttribute("aria-label", "Enlarge screenshot: " + img.alt);
+        function show() {
+          zoom.querySelector("img").src = img.src;
+          zoom.querySelector("img").alt = img.alt;
+          zoom.showModal();
+        }
+        img.onclick = show;
+        img.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            show();
+          }
+        };
+      });
+      document.querySelector("#zoom-close").onclick = () => zoom.close();
+      zoom.addEventListener("click", (e) => {
+        if (e.target === zoom) zoom.close();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (
+          isScript ||
+          zoom.open ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.altKey ||
+          /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) ||
+          (e.target.tagName === "BUTTON" && (e.key === " " || e.key === "Enter"))
+        )
+          return;
+        switch (e.key) {
+          case "ArrowRight":
+          case "PageDown":
+          case " ":
+            e.preventDefault();
+            go(current + 1);
+            break;
+          case "ArrowLeft":
+          case "PageUp":
+            e.preventDefault();
+            go(current - 1);
+            break;
+          case "Home":
+            e.preventDefault();
+            go(0);
+            break;
+          case "End":
+            e.preventDefault();
+            go(slides.length - 1);
+            break;
+          case "n":
+          case "N":
+            toggleNotes();
+            break;
+          case "p":
+          case "P":
+            if (!isPresenter) presenter();
+            break;
+          case "f":
+          case "F":
+            fullscreen();
+            break;
+          case "r":
+          case "R":
+            if (!isPresenter) recording();
+            break;
+          case "Escape":
+            document.body.classList.remove("recording");
+            fit();
+            break;
+        }
+      });
+      if (isPresenter) {
+        document.body.classList.add("presenter");
+        document.querySelector("#presenter-toggle").hidden = true;
+        document.querySelector("#record").hidden = true;
+        document.querySelector("#notes-toggle").hidden = true;
+        document.querySelector("#timer-toggle").hidden = false;
+        document.querySelector("#timer-reset").hidden = false;
+        document.title = "Presenter: Course content analytics";
+      }
+      if (isScript) {
+        document.body.classList.add("script-mode");
+        document.querySelector("#script-view").innerHTML =
+          `<h1>Course content analytics</h1><p>Recording script: 874 spoken words. Allow about 8–9 minutes at a slow pace of 100–110 words per minute, or roughly 9–10 minutes with brief pauses. Read only the narration; presenter cues and sources are reference notes.</p><p class="prep">Open the deck normally for slides. Use P for a separate presenter window, N for notes, F for fullscreen and R to hide the toolbar for recording. Arrow keys advance slides. Capture only the audience window. All screenshots show fictional data from the actual analytics worktree.</p><button onclick="window.print()">Print script</button>` +
+          DATA.slides
+            .map(
+              (s, i) =>
+                `<section><h2>${i + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><p class="cue"><strong>Presenter cue:</strong> ${esc(s.cue)}</p><details class="source-list"><summary>Sources</summary>${sourceLinks(s)}</details></section>`,
+            )
+            .join("");
+        document.title = "Script: Course content analytics";
+      }
+      new ResizeObserver(fit).observe(document.querySelector("#stage-area"));
+      window.addEventListener("hashchange", () => go(parseInt(location.hash.slice(1), 10) - 1));
+      go((parseInt(location.hash.slice(1), 10) || 1) - 1, false);
+      if (isPresenter) send("ready");
+    </script>
+  </body>
+</html>
