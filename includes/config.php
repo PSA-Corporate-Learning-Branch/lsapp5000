@@ -94,6 +94,15 @@ if (!defined('APP_BASE_PATH')) {
     define('APP_BASE_PATH', $envAppBasePath !== false ? $envAppBasePath : '/lsapp');
 }
 
+// Idle lifetime for LSApp sessions, in seconds. IDIR authentication remains
+// controlled by the web server; authorization is refreshed on every request.
+if (!defined('LSAPP_SESSION_TTL')) {
+    $sessionTtl = filter_var(getenv('LSAPP_SESSION_TTL'), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1],
+    ]);
+    define('LSAPP_SESSION_TTL', $sessionTtl !== false ? $sessionTtl : 28800);
+}
+
 /**
  * LEARNINGHUB_BASE_PATH: URL base path for the partner-facing LearningHUB section
  *

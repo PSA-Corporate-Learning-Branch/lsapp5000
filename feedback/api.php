@@ -55,6 +55,7 @@ function pageFeedbackRequireCsrf(array $body): void
 {
     $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($body['csrf_token'] ?? $_POST['csrf_token'] ?? '');
     if (!verifyCSRFToken($token)) {
+        header('X-LSApp-CSRF-Error: 1');
         pageFeedbackJsonError('Invalid or missing CSRF token.', 403);
     }
 }

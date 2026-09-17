@@ -52,6 +52,7 @@ function idirEquals(?string $left, ?string $right): bool
 // Use database-backed sessions for HA readiness (shared across pods)
 if (session_status() !== PHP_SESSION_ACTIVE) {
     require_once __DIR__ . '/session_handler.php';
+    ini_set('session.gc_maxlifetime', (string)LSAPP_SESSION_TTL);
     $sessionSecure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     session_set_cookie_params([
         'lifetime' => 0,
@@ -152,6 +153,11 @@ function getUserData($idir)
  */
 function isAuthenticated()
 {
+    global $db;
+    // These references live only for this PHP request, never in the session.
+    // A persisted role must not authorize a request after a demotion (#471).
+    static $validatedDb = null;
+    static $validatedIdir = null;
     $username = getAuthenticatedUser();
 
     // Check if REMOTE_USER has changed (user switched)
@@ -162,8 +168,9 @@ function isAuthenticated()
         $_SESSION = [];
     }
 
-    // Check session cache first
-    if (isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true &&
+    // Reuse the database check within this request only.
+    if ($validatedDb === $db && $validatedIdir === normalizeIdir($username) &&
+        isset($_SESSION['authenticated']) && $_SESSION['authenticated'] === true &&
         isset($_SESSION['user_idir']) && idirEquals($_SESSION['user_idir'], $username) &&
         array_key_exists('role_level', $_SESSION['user_data'] ?? [])) {
         return true;
@@ -183,6 +190,8 @@ function isAuthenticated()
         $_SESSION['authenticated'] = true;
         $_SESSION['user_idir'] = $userData['idir'];
         $_SESSION['user_data'] = $userData;
+        $validatedDb = $db;
+        $validatedIdir = normalizeIdir($username);
 
         // Record last access (once per session, not every page load)
         if (empty($_SESSION['last_access_recorded'])) {
@@ -198,6 +207,7 @@ function isAuthenticated()
         return true;
     }
 
+    unset($_SESSION['authenticated'], $_SESSION['user_idir'], $_SESSION['user_data']);
     return false;
 }
 
@@ -591,6 +601,7 @@ function requireCSRFToken($token = null)
 
     if (!verifyCSRFToken($token)) {
         http_response_code(403);
+        header('X-LSApp-CSRF-Error: 1');
         showAccessDenied('Security Token Invalid', 'Your security token has expired or is invalid. Please go back and try again.');
         exit;
     }

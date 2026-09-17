@@ -39,32 +39,13 @@ $base = APP_BASE_PATH;
         <?php endforeach;
     endif; ?>
     <script>
-        // CSRF token helper for AJAX requests
-        window.csrfToken = '<?= generateCSRFToken() ?>';
-
-        // Helper function to include CSRF token in fetch requests
-        window.fetchWithCSRF = function(url, options = {}) {
-            options.method = options.method || 'POST';
-
-            if (options.method !== 'GET') {
-                // Add CSRF token to body
-                if (options.body instanceof FormData) {
-                    options.body.append('csrf_token', window.csrfToken);
-                } else if (typeof options.body === 'string') {
-                    // URL-encoded string
-                    options.body += '&csrf_token=' + encodeURIComponent(window.csrfToken);
-                } else if (options.body && typeof options.body === 'object') {
-                    // JSON object
-                    options.body.csrf_token = window.csrfToken;
-                    options.body = JSON.stringify(options.body);
-                    options.headers = options.headers || {};
-                    options.headers['Content-Type'] = 'application/json';
-                }
-            }
-
-            return fetch(url, options);
-        };
+        window.csrfToken = <?= json_encode(generateCSRFToken()) ?>;
+        window.lsappSession = <?= json_encode([
+            'refreshUrl' => $base . '/session-refresh.php',
+            'user' => (string)getAuthenticatedUser(),
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     </script>
+    <script src="<?= $base ?>/assets/js/session.js?v=<?= @filemtime(__DIR__ . '/../assets/js/session.js') ?: '0' ?>"></script>
     <style>
         /* Hover effect for clickable cards (links styled as cards) */
         a.card { transition: background-color 0.15s; }
