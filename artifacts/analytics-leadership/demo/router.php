@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__ . '/bootstrap.php';
+/** @var string $repo Path supplied by the demo bootstrap. */
 $path = rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 if ($path === '/deck' || $path === '/deck/') {
     header('Content-Type: text/html; charset=utf-8');

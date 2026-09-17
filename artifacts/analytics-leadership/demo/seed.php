@@ -1,6 +1,8 @@
 <?php
 
 require __DIR__ . '/bootstrap.php';
+/** @var string $repo Path supplied by the demo bootstrap. */
+/** @var string $sampleRoot Isolated data directory supplied by the demo bootstrap. */
 foreach (['', '/logs/intranet', '/logs/public'] as $dir) {
     if (!is_dir($sampleRoot . $dir)) {
         mkdir($sampleRoot . $dir, 0700, true);
@@ -32,6 +34,7 @@ require $repo . '/includes/analytics_jobs_service.php';
 $aDb = new PDO('sqlite:' . $sampleRoot . '/analytics.db');
 $aDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $aDb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+// @phpstan-ignore function.notFound (Provided by the separate analytics worktree.)
 analyticsEnsureSchema($aDb);
 $rule = $aDb->prepare("INSERT INTO course_paths (course_id, host, path_prefix, origin) VALUES (?, ?, ?, ?)");
 foreach ($courses as [$id, $name, $slug]) {
@@ -69,6 +72,7 @@ foreach (['intranet','public'] as $source) {
     file_put_contents($log, "# Synthetic demonstration only. Not a production log.\n");
     $aDb->prepare("INSERT INTO ingest_runs (started_at,finished_at,source,lines_read,hits_stored) VALUES (?,?,?,?,?)")->execute([gmdate('Y-m-d H:i:s'),gmdate('Y-m-d H:i:s'),$source,500,420]);
 }
+// @phpstan-ignore function.notFound (Provided by the separate analytics worktree.)
 $result = analyticsMaintenanceRun($aDb, ['require_ingest_caught_up' => false], date('Y-m-d'));
 $db->exec("UPDATE courses SET item_code=course_id, elm_course_id=substr(course_id,6), platform='PSA Learning System'");
 $db->exec("UPDATE scheduled_tasks SET enabled=0");
