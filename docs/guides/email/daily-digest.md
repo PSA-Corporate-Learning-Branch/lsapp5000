@@ -2,11 +2,22 @@
 
 The **Daily Digest** tab (`Settings > Email Notifications > Daily Digest`) manages the daily notification digest — a feature that lets staff opt into receiving one bundled email per day instead of individual notifications as they happen.
 
+## Change request summaries
+
+Change requests are consolidated into one summary per person and request over a
+fixed ten-minute window. With the default preference, that summary is emailed
+after about ten minutes. With Daily Digest selected, it joins the daily email.
+This includes submission and assignment notifications, regardless of the individual
+templates' digest flags. Other email types follow the rules below.
+
+See [Change request bundles](../../reference/email/change-request-bundles.md) for
+timing, recipient overlap, and processing details.
+
 ## Overview
 
 Two switches control whether a notification lands in the digest:
 
-- **Per person**: Each person can set their preference on their profile edit page — "Send notifications as they happen" (default) or "Send me one daily digest"
+- **Per person**: Each person can set their preference on their profile edit page — "Batched — about 10 minutes for change requests" (default) or "Send me one daily digest"
 - **Per template**: Each email template has an **Allow in daily digest** checkbox. Only templates flagged as digest-eligible can be deferred
 
 When both conditions are true and the recipient resolves to an active person, the notification is staged for the daily digest instead of being sent immediately. One event can split across recipients — some get it right away, others get it in their digest.
@@ -57,7 +68,7 @@ Toggle any template's eligibility on the [template editor](templates.md). As a r
 
 On their profile edit page, each person sees two radio options:
 
-- **Send notifications as they happen** (default, `instant`)
+- **Batched — about 10 minutes for change requests** (default, `instant`)
 - **Send me one daily digest** (`daily_digest`)
 
 When someone opts into the digest, their profile shows a "Daily digest at HH:MM" badge next to their contact details, visible to themselves and admins.

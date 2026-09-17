@@ -100,6 +100,9 @@ include __DIR__ . '/../includes/header.php';
             <h1 class="h3 mb-4">Edit Template</h1>
 
             <form method="post" action="">
+                <?php if (isChangeNotificationEvent($template['event_trigger'])) : ?>
+                    <p class="alert alert-info">Change request notifications are combined into one activity summary per person and request after about 10 minutes, or included in their daily digest. Active status and recipient settings still apply. The summary replaces the individual subject and body below and follows the recipient's delivery preference.</p>
+                <?php endif; ?>
                 <?= csrfField() ?>
 
                 <div class="mb-3">

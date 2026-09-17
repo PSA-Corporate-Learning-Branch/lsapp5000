@@ -39,6 +39,7 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 $db->exec('PRAGMA journal_mode = WAL');
 $db->exec('PRAGMA foreign_keys = ON');
+$db->exec('PRAGMA busy_timeout = 5000');
 
 // Verify email_queue table exists
 $check = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='email_queue'");
@@ -50,6 +51,12 @@ if (!$check->fetch()) {
 $prefix = $dryRun ? '[DRY RUN] ' : '';
 echo "[" . date('Y-m-d H:i:s') . "] {$prefix}Processing email queue (batch size: $batchSize)...\n";
 
+require_once __DIR__ . '/../includes/digest_service.php';
+$bundles = processChangeNotificationBundles($db, null, $dryRun);
+echo "{$prefix}Change request summaries: {$bundles['queued']} queued, {$bundles['digest']} for daily digest, {$bundles['skipped']} skipped, {$bundles['failed']} failed.\n";
+foreach ($bundles['errors'] as $error) {
+    echo "{$prefix}ERROR: $error\n";
+}
 $stats = processEmailQueue($db, $batchSize, $dryRun);
 
 // Report results

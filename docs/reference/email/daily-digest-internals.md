@@ -2,6 +2,11 @@
 
 The daily digest routes eligible notifications into a per-person end-of-day summary email instead of sending them immediately. This page covers the routing logic, processor behavior, and schema.
 
+Change requests with a request ID are first consolidated into [ten-minute
+summaries](change-request-bundles.md). Their summary follows the person's delivery
+preference, including submission and assignment events. The template flag rules
+below continue to apply to other notification types.
+
 ## Routing Logic
 
 `triggerEmailEvent()` calls `resolveDeliveryMode($db, $template, $recipientEmail)` once per recipient. The decision order:

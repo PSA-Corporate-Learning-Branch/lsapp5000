@@ -24,7 +24,7 @@ Each row in the log represents one send attempt:
 | `failed` | CHES returned an error — check the error message in the expanded details |
 | `skipped` | CHES not configured, template inactive, or no recipients resolved |
 | `queued` | Placed in the async email queue, awaiting processing |
-| `deferred` | Routed to the [daily digest](daily-digest.md) for an opted-in recipient |
+| `deferred` | Waiting for a ten-minute change-request summary or the [daily digest](daily-digest.md) |
 
 ## Filtering
 
@@ -63,7 +63,7 @@ The log is paginated at 50 entries per page. Navigation controls appear at the b
 
 **Expected email not in the log**: Check that the template is active on the [Email Templates](templates.md) tab. Inactive templates are silently skipped and produce no log entry.
 
-**Email shows "deferred" instead of "sent"**: The recipient has opted into the [daily digest](daily-digest.md). The email will be bundled into their end-of-day summary at the configured send time.
+**Email shows "deferred" instead of "sent"**: Change-request notifications wait for a fixed ten-minute window, then produce one summary per person and request. Daily-digest recipients receive that summary in their [daily digest](daily-digest.md). Other deferred events follow the normal end-of-day digest schedule. Several source log entries can contribute to one delivered summary.
 
 ## Related
 

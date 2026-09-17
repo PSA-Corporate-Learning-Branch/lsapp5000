@@ -375,7 +375,7 @@ $base = APP_BASE_PATH;
                                        name="email_notification_mode" value="instant"
                                        <?= $mode === 'instant' ? 'checked' : '' ?>>
                                 <label class="form-check-label" for="notify_instant">
-                                    Send notifications as they happen (default)
+                                    Batched — about 10 minutes for change requests (default)
                                 </label>
                             </div>
                             <div class="form-check">
@@ -387,8 +387,9 @@ $base = APP_BASE_PATH;
                                 </label>
                             </div>
                             <div class="form-text">
-                                Only applies to internal LSApp updates. Confirmations and action-required
-                                emails are always sent immediately.
+                                Change request activity is combined into one summary per request.
+                                Other notifications keep their existing timing; eligible internal updates
+                                join your daily digest when selected. Other confirmations and action-required emails stay immediate.
                             </div>
                         </fieldset>
                     </div>

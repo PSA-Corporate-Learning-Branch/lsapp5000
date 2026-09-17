@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/ches_client.php';
 require_once __DIR__ . '/db_connection.php';
+require_once __DIR__ . '/change_notification_service.php';
 
 /**
  * Default email template definitions used to backfill missing seeded data.
@@ -18,6 +19,15 @@ require_once __DIR__ . '/db_connection.php';
 function getDefaultEmailTemplates(): array
 {
     return [
+        'course-change-updated' => [
+            'event_trigger' => 'course.change.updated',
+            'name' => 'Course Change Updated',
+            'description' => 'Includes edits to a change request in its next notification summary.',
+            'subject' => 'Change request updated: {{course_name}}',
+            'body_html' => '<p>The change request for {{course_name}} was updated.</p><p><a href="{{view_url}}">View request</a></p>',
+            'body_text' => 'The change request for {{course_name}} was updated. View: {{view_url}}',
+            'recipient_type' => 'dynamic',
+        ],
         'partner-request-team-notify' => [
             'event_trigger' => 'partner.requested',
             'name' => 'Partner Request — Team Notification',
@@ -390,9 +400,21 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         require_once __DIR__ . '/digest_service.php';
     }
 
+    $bundleTime = time();
+    if ($templates && isChangeNotificationEvent($eventTrigger) && !empty($context['changeid'])) {
+        try {
+            updatePendingChangeNotifications($db, $eventTrigger, $context, $bundleTime);
+        } catch (Throwable $e) {
+            app_log('error', 'Email service: pending summary update failed', ['error' => $e->getMessage()]);
+        }
+    }
     foreach ($templates as $tpl) {
         $slug = $tpl['slug'];
         $recipients = resolveRecipients($tpl, $context, $dynamicRecipients, $db);
+        if (isChangeNotificationEvent($eventTrigger) && isset($context['recipient_allowlist'])) {
+            $allowed = array_map(static fn($email) => strtolower(trim($email)), $context['recipient_allowlist']);
+            $recipients = array_values(array_filter($recipients, static fn($email) => in_array(strtolower(trim($email)), $allowed, true)));
+        }
 
         if (empty($recipients)) {
             logEmailSend($tpl, $recipients, $context, 'skipped', '', 'No recipients resolved', $db);
@@ -415,6 +437,11 @@ function triggerEmailEvent(string $eventTrigger, array $context, array $dynamicR
         foreach ($recipients as $recipientEmail) {
             $mode = resolveDeliveryMode($db, $tpl, $recipientEmail);
             try {
+                if (isChangeNotificationEvent($eventTrigger) && !empty($context['changeid'])) {
+                    stageChangeNotification($db, $tpl, $context, $recipientEmail, $bundleTime);
+                    $deferredRecipients[] = $recipientEmail;
+                    continue;
+                }
                 if ($mode === 'digest') {
                     $person = findActivePersonByEmail($db, $recipientEmail);
                     if ($person) {

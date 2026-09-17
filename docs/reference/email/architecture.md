@@ -45,6 +45,14 @@ For each template:
 | `submitter` | Single address from `$context['submitter_email']` |
 | `dynamic` | Array of addresses passed as the `$dynamicRecipients` argument |
 
+## Change Request Bundles
+
+For course change events carrying a request ID, active templates resolve recipients
+as usual, then [ten-minute request bundles](change-request-bundles.md) consolidate
+activity across templates and roles. The bundle processor routes one semantic
+summary to the normal queue or daily digest according to the person's preference.
+Other events follow the delivery rules below.
+
 ## Delivery Modes
 
 Each resolved recipient is independently routed:

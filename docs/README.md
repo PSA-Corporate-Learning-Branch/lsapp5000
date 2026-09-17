@@ -102,6 +102,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |     [Architecture](reference/email/architecture.md) | Developers | Trigger flow, key files, recipient resolution, delivery modes |
 |     [CHES Client](reference/email/ches-client.md) | Developers | OAuth2 client, config options, key functions |
 |     [Template Catalog](reference/email/template-catalog.md) | Developers, admins | All templates — slugs, events, recipients, placeholders |
+|     [Change Request Bundles](reference/email/change-request-bundles.md) | Developers, admins | Ten-minute summaries, recipient deduplication, and delivery processing |
 |     [Daily Digest Internals](reference/email/daily-digest-internals.md) | Developers | Routing logic, processor behavior, staging table |
 |     [Email Schema](reference/email/schema.md) | Developers | email_templates, email_log, email_queue, notification_digest_items |
 |     [Adding New Events](reference/email/adding-events.md) | Developers | Step-by-step checklist for new email event triggers |

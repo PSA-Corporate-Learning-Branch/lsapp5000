@@ -39,7 +39,7 @@ try {
     // Store the comment in its own table — the single source of truth. Activity
     // feeds interleave it with timeline events at read time. Also bumps the
     // request's date_modified. (#106)
-    addChangeComment($db, $changeid, $comment, $actorId);
+    $savedComment = addChangeComment($db, $changeid, $comment, $actorId);
 
     // Send comment notification
     $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
@@ -84,16 +84,16 @@ try {
         $myEmail = $userData['email'] ?? '';
         $stakeholders = array_unique(array_filter($stakeholders, fn ($e) => $e !== $myEmail));
 
-        if ($stakeholders) {
-            triggerEmailEvent('course.change.comment', [
-                'changeid' => $changeid,
-                'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
-                'category' => $changeData['category'],
-                'commenter_name' => $changedBy,
-                'comment_preview' => mb_substr(strip_tags($comment), 0, 200),
-                'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid)),
-            ], $stakeholders);
-        }
+        // Even with no new recipients, enrich an existing summary with the author's own comment.
+        triggerEmailEvent('course.change.comment', [
+            'changeid' => $changeid,
+            'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
+            'category' => $changeData['category'],
+            'commenter_name' => $changedBy,
+            'comment_id' => $savedComment['id'],
+            'comment_preview' => mb_substr(strip_tags($comment), 0, 200),
+            'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid)),
+        ], $stakeholders);
     }
 
     // Redirect back to view page (or return JSON for AJAX)

@@ -4707,3 +4707,29 @@ CREATE TRIGGER audit_course_repo_conversion_jobs_del AFTER DELETE ON course_repo
             'repo_url', OLD.repo_url, 'requested_by', OLD.requested_by, 'job_type', OLD.job_type,
             'created_at', OLD.created_at, 'started_at', OLD.started_at, 'finished_at', OLD.finished_at));
 END;
+
+-- Fixed ten-minute windows for change-request notifications (#481).
+CREATE TABLE IF NOT EXISTS change_notification_bundles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    changeid TEXT NOT NULL,
+    recipient_email TEXT NOT NULL COLLATE NOCASE,
+    person_id INTEGER,
+    window_start INTEGER NOT NULL,
+    due_at INTEGER NOT NULL,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'queued', 'digest', 'skipped')),
+    email_queue_id INTEGER,
+    digest_item_id INTEGER,
+    last_error TEXT,
+    UNIQUE(changeid, recipient_email, window_start)
+);
+CREATE INDEX IF NOT EXISTS idx_change_notification_due ON change_notification_bundles(status, due_at);
+CREATE INDEX IF NOT EXISTS idx_change_notification_recipient ON change_notification_bundles(changeid, recipient_email, status, due_at);
+
+INSERT OR IGNORE INTO email_templates
+    (slug, event_trigger, name, description, subject, body_html, body_text, recipient_type, from_email)
+VALUES ('course-change-updated', 'course.change.updated', 'Course Change Updated',
+    'Includes edits in the next request summary.', 'Change request updated: {{course_name}}',
+    '<p>The change request for {{course_name}} was updated.</p><p><a href="{{view_url}}">View request</a></p>',
+    'The change request for {{course_name}} was updated. View: {{view_url}}',
+    'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');

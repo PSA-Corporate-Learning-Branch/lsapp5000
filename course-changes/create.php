@@ -573,6 +573,26 @@ if ($step === 8) {
     }
     $recipientGroups = $orderedGroups;
 
+    // One checkbox per person, even when they belong to several notification groups.
+    // Mandatory urgent recipients take precedence over optional groups.
+    $uniqueGroups = [];
+    $seenRecipients = [];
+    foreach ([true, false] as $lockedPass) {
+        foreach ($recipientGroups as $key => $emails) {
+            if (str_starts_with($key, 'locked:') !== $lockedPass) {
+                continue;
+            }
+            foreach (array_keys($emails) as $email) {
+                $normalized = strtolower(trim($email));
+                if (!isset($seenRecipients[$normalized])) {
+                    $uniqueGroups[$key][$normalized] = true;
+                    $seenRecipients[$normalized] = true;
+                }
+            }
+        }
+    }
+    $recipientGroups = $uniqueGroups;
+
     // Collect all unique emails
     foreach ($recipientGroups as $emails) {
         foreach (array_keys($emails) as $email) {
@@ -1174,7 +1194,7 @@ include __DIR__ . '/../includes/header.php';
                                 <p class="text-body-secondary">No email notifications will be sent (no recipients resolved).</p>
                                 <input type="hidden" name="skip_notifications" value="1">
                             <?php else : ?>
-                                <p class="text-body-secondary mb-3">The following people will be notified when you submit. Uncheck anyone you don't want to notify, or skip notifications entirely.</p>
+                                <p class="text-body-secondary mb-3">Each person receives one summary of this request's activity after about 10 minutes, or in their daily digest. Additional changes during those 10 minutes join the same summary. Uncheck anyone you don't want to notify, or skip notifications entirely.</p>
 
                                 <?php foreach ($recipientGroups as $groupKey => $emails) :
                                     $emailList = array_keys($emails);

@@ -1014,6 +1014,7 @@ INSERT OR IGNORE INTO email_templates (slug, event_trigger, name, description, s
 ('course-change-created-pool', 'course.change.created', 'Course Change Created — Developer Pool', 'Notifies developer pool of new change request.', 'New Course Change Request: {{course_name}} ({{category}})', '', '', 'function', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-created-assignee', 'course.change.created', 'Course Change Created — Assignee Notification', 'Notifies assignee of new change request.', 'Course Change Assigned to You: {{course_name}} ({{category}})', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-created-stakeholder', 'course.change.created.stakeholder', 'Course Change Created — Stakeholder Notification', 'Notifies course team stakeholders of a new change request without implying assignment.', 'New Course Change Request: {{course_name}} ({{category}})', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
+('course-change-updated', 'course.change.updated', 'Course Change Updated', 'Includes edits in the next request summary.', 'Change request updated: {{course_name}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-comment', 'course.change.comment', 'Change Request — New Comment', 'Notifies stakeholders of new comment.', 'New Comment on Change Request: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-assigned', 'course.change.assigned', 'Change Request — Assigned', 'Notifies assignee when request is claimed.', 'Change Request Assigned to You: {{course_name}} — {{category}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
 ('course-change-progress', 'course.change.progress', 'Change Request — Progress Updated', 'Notifies stakeholders of progress update.', 'Change Request Updated: {{course_name}} — {{progress}}', '', '', 'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca'),
@@ -4196,3 +4197,21 @@ CREATE TRIGGER audit_course_repo_conversion_jobs_del AFTER DELETE ON course_repo
             'repo_url', OLD.repo_url, 'requested_by', OLD.requested_by, 'job_type', OLD.job_type,
             'created_at', OLD.created_at, 'started_at', OLD.started_at, 'finished_at', OLD.finished_at));
 END;
+
+-- Fixed ten-minute windows for change-request notifications (#481).
+CREATE TABLE IF NOT EXISTS change_notification_bundles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    changeid TEXT NOT NULL,
+    recipient_email TEXT NOT NULL COLLATE NOCASE,
+    person_id INTEGER,
+    window_start INTEGER NOT NULL,
+    due_at INTEGER NOT NULL,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'queued', 'digest', 'skipped')),
+    email_queue_id INTEGER,
+    digest_item_id INTEGER,
+    last_error TEXT,
+    UNIQUE(changeid, recipient_email, window_start)
+);
+CREATE INDEX IF NOT EXISTS idx_change_notification_due ON change_notification_bundles(status, due_at);
+CREATE INDEX IF NOT EXISTS idx_change_notification_recipient ON change_notification_bundles(changeid, recipient_email, status, due_at);
