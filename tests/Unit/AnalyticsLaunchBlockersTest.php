@@ -359,7 +359,7 @@ class AnalyticsLaunchBlockersTest extends TestCase
         $chart = ob_get_clean();
         $this->assertStringContainsString('Unavailable', $chart);
         $this->assertStringNotContainsString('0 visitors', $chart);
-        $this->assertFalse(analyticsCourseTopPages($db, 'C1', '2026-09-01', '2026-09-12')[0]['visitors_known']);
+        $this->assertSame([], analyticsCourseTopPages($db, 'C1', '2026-09-01', '2026-09-12'), 'Beacon traffic has no page-level breakdown');
         $this->assertFalse(analyticsCourseMinistries($db, 'C1', '2026-09-01', '2026-09-12')[0]['visitors_known']);
         $this->assertFalse(analyticsMinistries($db, '2026-09-01', '2026-09-12', 'review', null)[0]['visitors_known']);
         $publicPage = analyticsCourseTopPages($db, 'PUBLIC', '2026-09-01', '2026-09-12')[0];

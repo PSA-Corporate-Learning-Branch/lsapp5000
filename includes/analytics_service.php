@@ -2738,7 +2738,7 @@ function analyticsBucketSeries(array $daily, array $monthUniques = []): array
 function analyticsCourseTopPages(PDO $aDb, string $courseId, string $from, string $to, int $limit = 25, ?string $identifiableFrom = null): array
 {
     $st = $aDb->prepare("SELECT host, path, hit_type, COUNT(*) AS hits, COUNT(DISTINCT visitor_key) AS visitors, MAX(date_local) AS last_hit
-        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ? AND via = 'log'
         GROUP BY host, path, hit_type ORDER BY hits DESC, path LIMIT ?");
     $st->bindValue(1, $courseId);
     $st->bindValue(2, $from);

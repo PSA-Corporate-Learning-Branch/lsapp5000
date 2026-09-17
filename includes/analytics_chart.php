@@ -105,7 +105,7 @@ function analyticsRenderChart(array $labels, array $hits, ?array $visitors, stri
         <circle cx="<?= round($x($i), 1) ?>" cy="<?= round($y((int)$v), 1) ?>" r="<?= $count > 60 ? 1.5 : 2.5 ?>" fill="var(--bs-primary)">
             <title><?= htmlspecialchars($fmt($labels[$i])) ?>: <?= number_format((int)$v) ?> hits<?= $visitors !== null ? ', ' . $visitorLabel($visitors[$i]) . ' visitors' : '' ?></title>
         </circle>
-            <?php if ($i % $step === 0 || $i === $count - 1) : ?>
+            <?php if ($i === 0 || $i === $count - 1 || ($i % $step === 0 && $count - 1 - $i >= $step)) : ?>
         <text x="<?= round($x($i), 1) ?>" y="<?= $mt + $h + 12 ?>" text-anchor="<?= $i === 0 ? 'start' : ($i === $count - 1 ? 'end' : 'middle') ?>"
               fill="currentColor" font-size="7.5" opacity="0.6"><?= htmlspecialchars($fmt($labels[$i])) ?></text>
             <?php endif; ?>

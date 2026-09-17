@@ -832,7 +832,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <colgroup>
                                                     <col>
                                                     <col style="width: 120px;">
-                                                    <col style="width: 180px;">
+                                                    <col style="width: 240px;">
                                                 </colgroup>
                                                 <thead class="table-dark-subtle">
                                                     <tr>
@@ -853,9 +853,11 @@ include __DIR__ . '/../includes/header.php';
                                                             <td><?= htmlspecialchars($course['course_name']) ?></td>
                                                             <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['status']) ?></span></td>
                                                             <td>
-                                                                <div class="d-flex gap-1">
+                                                                <div class="d-flex flex-wrap gap-1">
                                                                     <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['course_id']) ?>"
                                                                        class="btn btn-sm btn-outline-primary">Edit</a>
+                                                                    <a href="<?= $hubBase ?>/partners/course-stats.php?partnerid=<?= $partnerId ?>&amp;courseid=<?= urlencode($course['course_id']) ?>"
+                                                                       class="btn btn-sm btn-outline-secondary" aria-label="Stats for <?= htmlspecialchars($course['course_name']) ?>">Stats</a>
                                                                     <?php if ($isLsappUser) : ?>
                                                                         <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['course_id']) ?>"
                                                                            class="btn btn-sm btn-outline-secondary">LSApp</a>
@@ -907,7 +909,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <colgroup>
                                                         <col>
                                                         <col style="width: 120px;">
-                                                        <col style="width: 180px;">
+                                                        <col style="width: 240px;">
                                                     </colgroup>
                                                     <thead class="table-dark-subtle">
                                                         <tr>
@@ -939,7 +941,7 @@ include __DIR__ . '/../includes/header.php';
                                                             <colgroup>
                                                                 <col>
                                                                 <col style="width: 120px;">
-                                                                <col style="width: 180px;">
+                                                                <col style="width: 240px;">
                                                             </colgroup>
                                                             <tbody>
                                                             <?php endif; ?>
@@ -958,7 +960,7 @@ include __DIR__ . '/../includes/header.php';
                                                                 </td>
                                                                 <td><span class="badge <?= $statusBadge ?>"><?= htmlspecialchars($course['status']) ?></span></td>
                                                                 <td>
-                                                                    <div class="d-flex gap-1">
+                                                                    <div class="d-flex flex-wrap gap-1">
                                                                         <?php if ($course['platform'] === 'PSA Learning System') : ?>
                                                                             <?php if (!empty($course['elm_course_id'])) : ?>
                                                                                 <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['elm_course_id']) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Edit in ELM</a>
@@ -969,6 +971,8 @@ include __DIR__ . '/../includes/header.php';
                                                                             <a href="<?= $hubBase ?>/partners/dashboard.php?partnerid=<?= $partnerId ?>&edit=<?= urlencode($course['course_id']) ?>"
                                                                                class="btn btn-sm btn-outline-primary">Edit</a>
                                                                         <?php endif; ?>
+                                                                        <a href="<?= $hubBase ?>/partners/course-stats.php?partnerid=<?= $partnerId ?>&amp;courseid=<?= urlencode($course['course_id']) ?>"
+                                                                           class="btn btn-sm btn-outline-secondary" aria-label="Stats for <?= htmlspecialchars($course['course_name']) ?>">Stats</a>
                                                                         <?php if ($isLsappUser) : ?>
                                                                             <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($course['course_id']) ?>"
                                                                                class="btn btn-sm btn-outline-secondary">LSApp</a>

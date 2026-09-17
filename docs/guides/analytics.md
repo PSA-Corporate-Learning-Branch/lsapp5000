@@ -15,6 +15,17 @@ Design and rationale: [analytics-design.md](../development/analytics-design.md).
   primary view: page hits, downloads, unique visitors and active days for a
   date range; a hits/visitors chart; the pages within the course; ministries;
   referrers; and *where this traffic is counted from* (the attribution rules).
+- **LearningHUB partner dashboard → Stats** — beside each course's edit action,
+  including draft and ELM-managed courses. Opens
+  `/learninghub/partners/course-stats.php?partnerid=NNN&courseid=COURSE_ID`
+  with the same course totals, chart, pages, ministries and referrers, plus date
+  filters. Active partner contacts can view their partner's courses; LSApp
+  admins can view any partner's courses. Attribution controls and collection
+  settings stay in LSApp. These figures measure content traffic, not enrolments
+  or completions; courses without recorded traffic show an empty state.
+  Beacon views count toward course totals, trends and ministries. The report
+  explains that beacons do not collect page addresses, downloads or referrers;
+  the page breakdown includes only content measured through access logs.
 - **Analytics** (Courses menu → *Front-end Stats*, `/analytics/`) — the
   site-wide view: overview across all content (with browser / OS / device
   breakdowns), a browsable/filterable pages table, **Ministries** (ministry
@@ -25,7 +36,8 @@ Design and rationale: [analytics-design.md](../development/analytics-design.md).
   nightly maintenance status, the de-identification horizon and retention,
   ignore lists (usernames, path prefixes), and pepper rotation.
 
-Everyone who can sign in can view stats. Adding or removing attribution rules
+Everyone who can sign in to LSApp can view its stats. LearningHUB partner
+access is limited to the courses of partners they manage. Adding or removing attribution rules
 needs admin. Log sources are a deployment setting; the privacy tunables are on
 Settings → Analytics.
 
