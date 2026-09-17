@@ -98,9 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
         case 'delete_note':
-            if (isSuperUser()) {
-                $result = deleteClassNote($db, $classId, $_POST['noteID'] ?? '');
-            }
+            $result = deleteClassNote($db, $classId, $_POST['noteID'] ?? '');
             break;
     }
 
@@ -1110,11 +1108,12 @@ include 'includes/header.php';
                             <div class="card mb-2">
                                 <div class="card-body bg-body-secondary py-2 px-2">
                                     <div class="d-flex align-items-center mb-1">
-                                        <strong class="small me-auto"><?= htmlspecialchars(displayName(personFromPrefix($note, 'noted_by_'), 'short') ?: 'Unknown') ?></strong>
+                                        <?php $notedBy = personFromPrefix($note, 'noted_by_'); ?>
+                                        <strong class="small me-auto"><?= htmlspecialchars(displayName($notedBy, 'short') ?: 'Unknown') ?></strong>
                                         <small class="text-secondary-emphasis">
                                             <?= $note['date'] ? date('M j, Y g:ia', strtotime($note['date'])) : '' ?>
                                         </small>
-                                        <?php if (isSuperUser()) : ?>
+                                        <?php if (isSuperUser() || $notedBy['idir'] === $userIdir) : ?>
                                             <div class="ps-1">
                                                 <form method="post" action="class.php?id=<?= urlencode($classId) ?>"
                                                 hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-notes-section" hx-swap="outerHTML">
