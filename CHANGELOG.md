@@ -286,11 +286,11 @@ history and closed PRs.
   page view to `analytics/collect.php` as an image request; the collector
   returns a 1×1 GIF and writes nothing — the IIS access-log line is the record,
   so beacon hits get the same filtering, attribution and privacy treatment as
-  native ones (and the IDIR of on-network visitors, via Windows auth on the
-  image request). Every course now accepts its own id as a beacon site key
+  native ones. Public beacon views are anonymous; IDIR-based ministry
+  reporting comes from authenticated private-site access logs. Every course now accepts its own id as a beacon site key
   (`auto:site_key` rules); the course tab shows the paste-in snippet, and a new
-  **Analytics → Beacon** page generates snippets for any key (with an optional
-  public fallback collector) and lists site keys and hosts reporting.
+  **Analytics → Beacon** page generates snippets for registered keys using
+  the configured public beacon URL and lists site keys and hosts reporting.
 - **Front-end analytics — Phase 2: ministries, privacy lifecycle, settings.**
   (#424) The **visitor resolver** (`analytics_resolve_visitors`, every minute,
   rate-limited) matches each new authenticated visitor to the demographic
@@ -1286,7 +1286,7 @@ history and closed PRs.
 ### Security
 - **Removed IDIR/network passwords from calendar subscription URLs**
   (audit finding LSA-01). The previous design told users to embed
-  `IDIR:password@host` in the subscription URL behind IIS Windows auth, disclosing
+  `IDIR:password@host` in the subscription URL behind IIS Basic Auth, disclosing
   a reusable network credential. Subscriptions are now gated by per-user,
   revocable, sha256-hashed feed tokens (`calendar_tokens`) with a rolling 12-month
   expiry; the credential-bearing `classes-ical.php` endpoint was removed. (#171)

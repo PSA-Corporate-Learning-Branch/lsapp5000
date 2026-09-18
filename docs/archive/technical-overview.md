@@ -645,7 +645,7 @@ The application has more security infrastructure than many comparable internal t
 
 ### Identity and session
 
-Windows-authenticated identity is normalized through shared auth code. Session fixation defenses and conservative cookie defaults are present.
+IIS Basic-authenticated IDIR identity is normalized through shared auth code. Session fixation defenses and conservative cookie defaults are present.
 
 ### Request protection
 

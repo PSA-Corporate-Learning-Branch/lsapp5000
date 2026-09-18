@@ -214,14 +214,22 @@ Create or update `web.config`:
 
 ### Authentication Setup
 
-The application reads `REMOTE_USER` from IIS Windows Authentication.
+The private site uses IIS Basic Authentication over HTTPS: the browser prompts
+for IDIR credentials, IIS validates them, and the application reads the resulting
+`REMOTE_USER` (`IDIR\username`). See Microsoft's [Basic Authentication setup](https://learn.microsoft.com/en-us/iis/configuration/system.webserver/security/authentication/basicauthentication)
+and [remote username formats](https://learn.microsoft.com/en-us/iis/web-development-reference/native-code-api-reference/ihttpuser-getremoteusername-method).
 
-**Enable Windows Authentication:**
+**Enable Basic Authentication:**
 1. Open IIS Manager
 2. Select the site
 3. Open "Authentication"
-4. Enable "Windows Authentication"
-5. Disable "Anonymous Authentication" (or configure appropriately)
+4. Enable "Basic Authentication"
+5. Disable "Anonymous Authentication" for the private site
+6. Require HTTPS and configure the IDIR logon domain as needed
+
+Public endpoints (including the analytics script and collector) belong on the
+public site with anonymous access; they must not inherit the private site's
+Basic Authentication requirement.
 
 ### Storage Paths Reference
 

@@ -144,16 +144,21 @@ function analyticsRenderCourseTab(PDO $aDb, string $courseId, string $base, arra
             <a href="<?= $base ?>/analytics/beacon.php" class="small">Beacon traffic</a>
         </div>
         <div class="card-body">
+            <?php if ($snippet === null) : ?>
+            <p class="small text-body-secondary mb-0">Drop-in tracking is not configured. An administrator must set the public beacon URL before snippets can be generated.</p>
+            <?php else : ?>
             <p class="small text-body-secondary mb-2">
                 Pages served from Kepler are counted automatically from the access logs. For this course's content on another host
                 (LearningHUB, GitHub Pages, another gov site), paste this before <code>&lt;/body&gt;</code> — hits arrive tagged with this
-                course's id and count here<?= $keyRules === [] ? ' once the next ingest registers the key' : '' ?>. On-network visitors are
-                identified the same way as intranet traffic; off-network the request fails silently and nothing is counted.
-                External reporting is course-level only: page URLs, titles and referrers are not collected.
+                course's id and count here<?= $keyRules === [] ? ' once the next ingest registers the key' : '' ?>.
+                Public beacon views are anonymous and do not supply unique learner or ministry counts.
+                External reporting is course-level only. The referring hostname is collected when available;
+                page URLs, titles, referrer paths and query strings are not sent.
             </p>
             <pre class="bg-body-tertiary border rounded p-2 small mb-2" style="white-space: pre-wrap; word-break: break-all;"><code><?= htmlspecialchars($snippet['script']) ?>
-    <?= htmlspecialchars($snippet['noscript']) ?></code></pre>
+                <?= htmlspecialchars($snippet['noscript']) ?></code></pre>
             <p class="small text-body-secondary mb-0">The host page's Content-Security-Policy must allow <code>script-src</code> and <code>img-src</code> for <code><?= htmlspecialchars(parse_url($snippet['script_url'], PHP_URL_HOST) ?: 'this host') ?></code>.</p>
+            <?php endif; ?>
         </div>
     </div>
     <?php

@@ -9,7 +9,7 @@ Step-by-step guide for deploying lsapp5000 to the KEPLER Windows/IIS production 
 - Windows Server with IIS and PHP 8.4+
 - PHP extensions: `pdo_sqlite`, `sodium`, `mbstring`, `zip`
 - Write access to a data directory outside the web root (e.g., `D:\inetpub\data\lsapp\`)
-- Windows Authentication enabled in IIS for the main app
+- Basic Authentication enabled in IIS for the main app
 - The legacy CSV/JSON seed data files in `legacy-data/`
 
 ---
@@ -210,9 +210,9 @@ Create four virtual applications or directories in IIS:
 
 | URL Path | Points To | Authentication |
 |----------|-----------|----------------|
-| `/lsapp/` | Application root | Windows Auth (IDIR) |
-| `/learninghub/` | `learninghub/` subdirectory | Windows Auth |
-| `/resource-review/` | `resource-review/` subdirectory | Windows Auth |
+| `/lsapp/` | Application root | Basic Auth (IDIR) |
+| `/learninghub/` | `learninghub/` subdirectory | Basic Auth (IDIR) |
+| `/resource-review/` | `resource-review/` subdirectory | Basic Auth (IDIR) |
 | `/openaccess/` | `openaccess/` subdirectory | **Anonymous** (code-gated) |
 
 The `/openaccess/` virtual directory must allow anonymous access — it serves public course pages protected by a shared access code, not IDIR authentication.
@@ -491,13 +491,25 @@ site's W3C access logs; nothing is added to served content. One-time setup:
    encrypted in `app_settings`). Files older than the 400-day retention window
    are skipped without being read — `E:\LogFiles\W3SVC2` also holds ~14 GB of
    daily logs from April–May 2021 that are deliberately ignored.
-5. **(Optional) Public fallback collector.** `analytics/collect.php` and
-   `analytics/a.js` load no application code, so they can be served from the
-   NonSSO host too (junction the `analytics/` folder like `ical/`, see §9) — the
-   snippet's `data-fallback` then records off-network learners' views
-   anonymously. Add the NonSSO site's log folder as an unauthenticated source
-   (already the case for `public` above) and the ingester decodes those beacon
-   lines the same way.
+5. **Publish the public beacon.** Copy only `analytics/a.js` and
+   `analytics/collect.php` to a dedicated directory on the public host, such as
+   `E:\WebSites\NonSSOLearning\analytics`. Do not junction the whole `analytics/`
+   folder: it also contains private dashboard and management pages. These two
+   files load no application code and need no database access.
+
+   Enable anonymous access to the public directory. The private app uses IIS
+   Basic Authentication with an IDIR credential prompt; neither beacon file
+   should inherit that requirement. Configure the URL in `config.local.php`:
+   ```php
+   define('ANALYTICS_BEACON_PUBLIC_URL', 'https://learn.bcpublicservice.gov.bc.ca/analytics');
+   ```
+   The snippet generator uses this URL for both files, and the ingester
+   recognizes its collector path. Leave the public log source unauthenticated
+   (`authenticated => false`) and ensure `cs-uri-query` is logged. Verify both
+   URLs load without credentials, then confirm a test pixel request appears in
+   the public site's IIS logs. These views are anonymous and cannot supply
+   IDIR-based unique learner or ministry counts. Those counts come from
+   authenticated private-site logs.
 6. **Prune the raw IIS logs.** IIS never deletes its own logs and the intranet
    site is busy. Once ingestion is running, 30–60 days of raw logs is plenty
    (the analytics database keeps 400 days of hits and rollups indefinitely). A

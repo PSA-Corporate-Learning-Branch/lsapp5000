@@ -287,6 +287,62 @@ class AnalyticsLaunchBlockersTest extends TestCase
         $this->assertStringNotContainsString($marker, json_encode($row));
     }
 
+    public function testBeaconHostnamesSurviveIngestMaintenanceAndSanitizedBackup(): void
+    {
+        $live = $this->dir . '/referrers.db';
+        $snapshot = $this->dir . '/referrers-snapshot.db';
+        $db = $this->db($live);
+        analyticsAddCoursePath($db, 'C1', '*', 'approved-course', null);
+        file_put_contents($this->dir . '/logs/u_ex260910.log', "#Fields: date time cs-method cs-uri-stem cs-uri-query cs-host sc-status cs(User-Agent)\n"
+            . "2026-09-10 12:00:00 GET /lsapp/analytics/collect.php s=approved-course&rh=learninghub.example review.example 200 Mozilla/5.0\n"
+            . "2026-09-10 12:01:00 GET /lsapp/analytics/collect.php s=approved-course review.example 200 Mozilla/5.0\n");
+        analyticsIngestRunOnce($db, null, $this->config());
+        analyticsMaintenanceRun($db, ['sources' => []], '2026-09-12');
+        $expected = [['referrer_host' => null, 'hits' => 1], ['referrer_host' => 'learninghub.example', 'hits' => 1]];
+        $this->assertSame($expected, analyticsCourseReferrers($db, 'C1', '2026-09-10', '2026-09-10'));
+        $this->assertSame([], analyticsCourseReferrers($db, 'OTHER', '2026-09-10', '2026-09-10'));
+        $this->assertSame([], analyticsCourseReferrers($db, 'C1', '2026-09-11', '2026-09-11'));
+        $marker = 'NEVER-RETAIN-REFERRER-DETAILS';
+        $db->exec("UPDATE hits SET title = '$marker', referrer_path = '/person/$marker?token=$marker'");
+        $db = null;
+        sqliteBackupCreateSnapshot($live, $snapshot);
+        sqliteBackupSanitizeSnapshot($snapshot, sqliteBackupRegistry()['analytics']['sanitize_sql']);
+        $restored = $this->db($snapshot);
+        $this->assertSame($expected, analyticsCourseReferrers($restored, 'C1', '2026-09-10', '2026-09-10'));
+        $this->assertStringNotContainsString($marker, file_get_contents($snapshot));
+    }
+
+    public function testMetadataCleanupRejectsFullUrlsAndMalformedBeaconHosts(): void
+    {
+        $db = $this->db();
+        $inputs = ['learninghub.example', 'xn--bcher-kva.example', 'intranet',
+            'https://valid.example/private', 'valid.example?token=secret', 'person@valid.example',
+            'valid.example:8443', 'bad_label.example', 'bad..example', '-bad.example',
+            'bad-.example', 'bad.-example', 'bad-.label.example', '"quoted.example',
+            "valid.example\0/private", str_repeat('a', 64) . '.example', str_repeat('abcd.', 51) . 'example'];
+        foreach ($inputs as $input) {
+            $this->hit($db);
+            $db->prepare("UPDATE hits SET via = 'beacon', host = 'beacon', path = '/', referrer_host = ? WHERE id = ?")
+                ->execute([$input, $db->lastInsertId()]);
+        }
+        foreach (analyticsMinimizeMetadataSql() as $sql) {
+            $db->exec($sql);
+        }
+        $rows = $db->query('SELECT referrer_host FROM hits ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($inputs as $index => $input) {
+            $this->assertSame(analyticsBeaconReferrerHostname($input), $rows[$index], bin2hex($input));
+        }
+    }
+
+    public function testSchemaInitializationPreservesReferringHostnames(): void
+    {
+        $db = $this->db();
+        $this->hit($db);
+        $db->exec("UPDATE hits SET via = 'beacon', referrer_host = 'learninghub.example'");
+        analyticsEnsureSchema($db);
+        $this->assertSame('learninghub.example', $db->query('SELECT referrer_host FROM hits')->fetchColumn());
+    }
+
     public function testLiveUpgradeUsesMainDatabaseRetentionSettings(): void
     {
         $mainPath = $this->dir . '/main.db';

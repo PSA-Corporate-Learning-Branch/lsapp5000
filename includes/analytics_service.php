@@ -567,6 +567,8 @@ function analyticsOwnHosts(): array
 function analyticsDefaultOptions(): array
 {
     $base = defined('APP_BASE_PATH') ? rtrim((string)APP_BASE_PATH, '/') : '';
+    $beaconUrls = analyticsBeaconUrls();
+    $publicCollectorPath = $beaconUrls !== null ? parse_url($beaconUrls['collect_url'], PHP_URL_PATH) : null;
     return [
         'countable_statuses' => [200, 304],
         'page_extensions' => ['', 'htm', 'html', 'xhtml', 'shtml', 'aspx', 'asp', 'php', 'cshtml', 'jsp'],
@@ -588,10 +590,11 @@ function analyticsDefaultOptions(): array
         // Normalized usernames (domain\user, lowercase) never counted — service accounts.
         'ignore_usernames' => [],
         // Request paths whose query string carries a beacon (plane B).
-        'collector_paths' => [
+        'collector_paths' => array_values(array_unique(array_filter([
             ($base !== '' ? $base : '/lsapp') . '/analytics/collect.php',
             ($base !== '' ? $base : '/lsapp') . '/analytics/collect.gif',
-        ],
+            is_string($publicCollectorPath) ? analyticsNormalizePath($publicCollectorPath) : null,
+        ]))),
         'stale_visitor_days' => 180,
         'timezone' => 'America/Vancouver',
     ];
@@ -967,6 +970,23 @@ function analyticsSplitReferrer(?string $referer, array $ownHosts): array
 // ---------------------------------------------------------------------------
 
 /**
+ * Accept only a hostname, never a URL. Matches the beacon's browser-side
+ * validation; IDNs arrive as ASCII/punycode from URL.hostname. IPv6 literals
+ * and malformed values are left unknown. Full-URL r= payloads are never used.
+ */
+function analyticsBeaconReferrerHostname(mixed $value): ?string
+{
+    if (!is_string($value)) {
+        return null;
+    }
+    $hostname = strtolower(preg_replace('/\.$/', '', $value) ?? '');
+    if (strlen($hostname) > 253 || !preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\z/', $hostname)) {
+        return null;
+    }
+    return $hostname;
+}
+
+/**
  * One parsed log row → ['hit' => [...]] or ['drop' => reason].
  *
  * Drop reasons (each counted separately by the runner): 'malformed', 'method',
@@ -1054,8 +1074,10 @@ function analyticsBuildHit(?array $row, string $sourceKey, array $source, array 
             return ['drop' => 'beacon'];
         }
         $siteKey = $s;
-        // External access is course-level only. Never persist caller-supplied
-        // page URLs, titles, referrers or hostnames, including legacy payloads.
+        // External access is course-level only. The new rh= field is a hostname
+        // already minimized in the browser; full-URL r= payloads are discarded.
+        // Never substitute the collector request's Referer (the course page).
+        $refHost = analyticsBeaconReferrerHostname($q['rh'] ?? null);
         $host = 'beacon';
         $path = '/';
     } else {
@@ -1709,32 +1731,44 @@ function analyticsCourseRules(PDO $aDb, string $courseId): array
 // ---------------------------------------------------------------------------
 
 /**
- * Absolute URLs of the drop-in script and collector (production origin from
- * APP_PUBLIC_URL; the dev fallback origin is whatever appOrigin() says).
+ * Public beacon endpoints, separate from the Basic-Auth-protected app origin.
+ * An unset or invalid URL disables snippet generation. HTTP is allowed only
+ * for loopback development; deployed endpoints must use HTTPS.
  *
- * @return array{script_url: string, collect_url: string}
+ * @return array{script_url: string, collect_url: string}|null
  */
-function analyticsBeaconUrls(): array
+function analyticsBeaconUrls(?string $publicBaseUrl = null): ?array
 {
-    $base = defined('APP_BASE_PATH') ? (string)APP_BASE_PATH : '';
+    $url = rtrim(trim($publicBaseUrl ?? (string)ANALYTICS_BEACON_PUBLIC_URL), '/');
+    $parts = parse_url($url);
+    if (!filter_var($url, FILTER_VALIDATE_URL) || !is_array($parts)
+        || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+        || isset($parts['query']) || isset($parts['fragment']) || str_contains($url, '\\')) {
+        return null;
+    }
+    $scheme = strtolower($parts['scheme'] ?? '');
+    $loopback = in_array(strtolower($parts['host']), ['localhost', '127.0.0.1', '[::1]'], true);
+    if ($scheme !== 'https' && !($scheme === 'http' && $loopback)) {
+        return null;
+    }
     return [
-        'script_url' => absoluteUrl($base . '/analytics/a.js'),
-        'collect_url' => absoluteUrl($base . '/analytics/collect.php'),
+        'script_url' => $url . '/a.js',
+        'collect_url' => $url . '/collect.php',
     ];
 }
 
 /**
- * The paste-in snippet for a site key (a course id, or any registered key).
+ * Paste-in snippet for a registered course/site key, using public endpoints.
  *
- * @return array{script: string, noscript: string, script_url: string, collect_url: string}
+ * @return array{script: string, noscript: string, script_url: string, collect_url: string}|null
  */
-function analyticsBeaconSnippet(string $siteKey, ?string $fallbackCollectUrl = null): array
+function analyticsBeaconSnippet(string $siteKey, ?string $publicBaseUrl = null): ?array
 {
-    $u = analyticsBeaconUrls();
-    $attrs = ' data-site="' . htmlspecialchars($siteKey, ENT_QUOTES) . '"';
-    if ($fallbackCollectUrl !== null && $fallbackCollectUrl !== '') {
-        $attrs .= ' data-fallback="' . htmlspecialchars($fallbackCollectUrl, ENT_QUOTES) . '"';
+    $u = analyticsBeaconUrls($publicBaseUrl);
+    if ($u === null) {
+        return null;
     }
+    $attrs = ' data-site="' . htmlspecialchars($siteKey, ENT_QUOTES) . '"';
     return [
         'script' => '<script async referrerpolicy="no-referrer" src="' . htmlspecialchars($u['script_url'], ENT_QUOTES) . '"' . $attrs . '></script>',
         'noscript' => '<noscript><img referrerpolicy="no-referrer" src="' . htmlspecialchars($u['collect_url'], ENT_QUOTES) . '?s=' . rawurlencode($siteKey) . '" alt=""></noscript>',
@@ -2776,19 +2810,19 @@ function analyticsApplyApproxToRows(PDO $aDb, array $rows, string $scopeType, ca
 }
 
 /**
- * @return list<array{referrer_host: string, referrer_path: ?string, hits: int}>
+ * @return list<array{referrer_host: ?string, hits: int}>
  */
 function analyticsCourseReferrers(PDO $aDb, string $courseId, string $from, string $to, int $limit = 15): array
 {
-    $st = $aDb->prepare("SELECT referrer_host, referrer_path, COUNT(*) AS hits
-        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ? AND referrer_host IS NOT NULL
-        GROUP BY referrer_host, referrer_path ORDER BY hits DESC LIMIT ?");
+    $st = $aDb->prepare("SELECT referrer_host, COUNT(*) AS hits
+        FROM hits WHERE course_id = ? AND date_local BETWEEN ? AND ?
+        GROUP BY referrer_host ORDER BY hits DESC, referrer_host LIMIT ?");
     $st->bindValue(1, $courseId);
     $st->bindValue(2, $from);
     $st->bindValue(3, $to);
     $st->bindValue(4, $limit, PDO::PARAM_INT);
     $st->execute();
-    return array_map(fn($r) => ['referrer_host' => (string)$r['referrer_host'], 'referrer_path' => $r['referrer_path'], 'hits' => (int)$r['hits']], $st->fetchAll(PDO::FETCH_ASSOC));
+    return array_map(fn($r) => ['referrer_host' => $r['referrer_host'] !== null ? (string)$r['referrer_host'] : null, 'hits' => (int)$r['hits']], $st->fetchAll(PDO::FETCH_ASSOC));
 }
 
 /**

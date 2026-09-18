@@ -103,14 +103,19 @@ class PartnerCourseStatsTest extends TestCase
             (source, via, ts_utc, date_local, host, path, hit_type, status, course_id, site_key, visitor_key)
             VALUES ('test', 'beacon', ?, ?, 'beacon', '/', 'page', 200, ?, ?, ?)");
         foreach (['COURSE001', 'COURSE002'] as $courseId) {
-            $insert->execute([gmdate('Y-m-d H:i:s'), date('Y-m-d'), $courseId, $courseId, 'visitor-' . $courseId]);
+            $insert->execute([gmdate('Y-m-d H:i:s'), date('Y-m-d'), $courseId, $courseId, null]);
         }
+        $analytics->exec("UPDATE hits SET referrer_host = CASE course_id WHEN 'COURSE001' THEN 'learninghub.example' ELSE 'other-partner.example' END");
         $response = $this->stats();
         $this->assertPageRenders($response);
         $this->assertStringContainsString('1 hits', $response['body']);
+        $this->assertStringContainsString('Not measured for anonymous views', $response['body']);
+        $this->assertStringContainsString('Public beacon views are anonymous and cannot supply ministry counts.', $response['body']);
         $this->assertStringContainsString('This course uses beacon tracking.', $response['body']);
         $this->assertStringContainsString('no page breakdown for those views', $response['body']);
         $this->assertStringNotContainsString('https://beacon/', $response['body']);
+        $this->assertStringContainsString('learninghub.example', $response['body']);
+        $this->assertStringNotContainsString('other-partner.example', $response['body']);
 
         // Mixed courses retain their actual page/download breakdown alongside beacon totals.
         $this->seedTraffic();
@@ -119,6 +124,8 @@ class PartnerCourseStatsTest extends TestCase
         $this->assertStringContainsString('4 hits', $response['body']);
         $this->assertStringContainsString('/first/page.html', $response['body']);
         $this->assertStringContainsString('/first/guide.pdf', $response['body']);
+        $this->assertStringContainsString('Direct / unknown', $response['body']);
+        $this->assertStringContainsString('learninghub.example', $response['body']);
         $this->assertStringNotContainsString('https://beacon/', $response['body']);
     }
 

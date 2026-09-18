@@ -14,36 +14,9 @@ $status = analyticsSourceStatus($aDb, $state['sources']);
 
 $siteKeyInput = trim((string)($_GET['site'] ?? ''));
 $siteKeyValid = $siteKeyInput !== '' && preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $siteKeyInput) === 1;
-// Hold only a validated http(s) URL. This value is echoed back into the form
-// and pasted into the snippet the operator copies, so raw request text should
-// never reach either: an unusable value is dropped rather than reflected.
-$fallbackRaw = trim((string)($_GET['fallback'] ?? ''));
-$fallback = $fallbackRaw !== '' ? (validateUrl($fallbackRaw) ?? '') : '';
-$snippet = analyticsBeaconSnippet($siteKeyValid ? $siteKeyInput : 'SITE-KEY', $fallback !== '' ? $fallback : null);
+$snippet = analyticsBeaconSnippet($siteKeyValid ? $siteKeyInput : 'SITE-KEY');
 $sites = analyticsBeaconSites($aDb, $range['from'], $range['to']);
 $courseNames = analyticsCourseNames($db, array_column($sites, 'course_id'));
-$publicHost = null;
-// Read the source registry directly rather than through $state: the hosts are
-// configuration, not page state, and taking them off a $_GET-derived array
-// makes them look request-influenced to a reader and to the taint scanners.
-foreach (analyticsLogSources() as $s) {
-    if (empty($s['authenticated']) && $s['host'] !== '') {
-        $publicHost = $s['host'];
-        break;
-    }
-}
-
-// Display-only example of the public collector URL, shown as the field's
-// placeholder. Built from the CONFIGURED public host — never from the request —
-// and validated as a whole, so what reaches the page can only be a well-formed
-// http(s) URL. The server never fetches this; it is a hint for the operator.
-$collectorExample = 'https://public-host' . $base . '/analytics/collect.php';
-if ($publicHost !== null && $publicHost !== '') {
-    $candidate = validateUrl('https://' . $publicHost . $base . '/analytics/collect.php');
-    if ($candidate !== null) {
-        $collectorExample = $candidate;
-    }
-}
 
 $page_title = 'Analytics — Beacon';
 require_once __DIR__ . '/../includes/header.php';
@@ -58,41 +31,40 @@ require_once __DIR__ . '/../includes/header.php';
                 <h1 class="h3 mb-1">Beacon (drop-in tracking)</h1>
                 <p class="text-body-secondary mb-0">
                     Content served from Kepler is counted from the access logs with nothing added to it. For content hosted elsewhere,
-                    a one-line drop-in reports each page view to <code><?= htmlspecialchars($snippet['collect_url']) ?></code> — a write-nothing
+                    a drop-in reports each page view to the public collector — a write-nothing
                     pixel whose access-log line becomes the hit, so beacon traffic gets exactly the same filtering, attribution and privacy treatment.
                 </p>
             </div>
             <div class="card border-top-0 rounded-top-0 mb-3">
                 <div class="card-body">
+                    <?php if ($snippet === null) : ?>
+                    <p class="mb-0">Drop-in tracking is not configured. An administrator must set the public beacon URL before snippets can be generated.</p>
+                    <?php else : ?>
                     <h2 class="h6">Get a snippet</h2>
                     <form method="get" action="beacon.php" class="row g-2 align-items-end mb-3">
                         <input type="hidden" name="range" value="<?= htmlspecialchars($range['preset']) ?>">
                         <div class="col-md-4">
                             <label for="b-site" class="form-label small mb-1">Site key</label>
                             <input type="text" id="b-site" name="site" class="form-control form-control-sm" value="<?= htmlspecialchars($siteKeyInput) ?>" placeholder="a course id, or a short name for a non-course site" pattern="[A-Za-z0-9._:-]{1,80}">
-                            <div class="form-text">Use the <strong>course id</strong> so hits count on that course's Front-end Stats tab (every course accepts its own id automatically). Any other key just labels the traffic here.</div>
-                        </div>
-                        <div class="col-md-5">
-                            <label for="b-fallback" class="form-label small mb-1">Optional public fallback collector</label>
-                            <input type="url" id="b-fallback" name="fallback" class="form-control form-control-sm" value="<?= htmlspecialchars($fallback) ?>" placeholder="<?= htmlspecialchars($collectorExample) ?>">
-                            <div class="form-text">Retried anonymously when the intranet collector is unreachable (learner off-network). Needs the collector junctioned onto the public host.</div>
+                            <div class="form-text">Use the <strong>course id</strong> so hits count on that course's Front-end Stats tab (every course accepts its own id automatically). Other keys must first be registered as course attribution rules.</div>
                         </div>
                         <div class="col-md-3">
                             <button type="submit" class="btn btn-sm btn-primary">Generate</button>
                         </div>
                     </form>
-                    <?php if ($siteKeyInput !== '' && !$siteKeyValid) : ?>
+                        <?php if ($siteKeyInput !== '' && !$siteKeyValid) : ?>
                     <div class="alert alert-warning small py-2">Site keys may contain letters, digits, dots, dashes, underscores and colons (max 80).</div>
-                    <?php endif; ?>
+                        <?php endif; ?>
                     <p class="small text-body-secondary mb-1">Paste before <code>&lt;/body&gt;</code> on every page to track<?= $siteKeyValid ? '' : ' (replace <code>SITE-KEY</code>)' ?>:</p>
                     <pre class="bg-body-tertiary border rounded p-2 small mb-2" style="white-space: pre-wrap; word-break: break-all;"><code><?= htmlspecialchars($snippet['script']) ?>
-<?= htmlspecialchars($snippet['noscript']) ?></code></pre>
-                    <p class="small text-body-secondary">External access is counted by course. Page URLs, titles, referrers and external hostnames are not collected. Only registered site keys are accepted.</p>
+                        <?= htmlspecialchars($snippet['noscript']) ?></code></pre>
+                    <p class="small text-body-secondary">External access is counted by course. The referring hostname is collected when available; page URLs, titles, referrer paths and query strings are not sent. Only registered site keys are accepted.</p>
                     <ul class="small text-body-secondary mb-0">
-                        <li>The script sends only a registered course label as an image request; on-network visitors are identified by IIS exactly like intranet traffic (the IDIR never reaches the page or the script).</li>
+                        <li>Public beacon views are anonymous: they do not identify learners or supply ministry participation. Both the script and collector must be publicly accessible without a login prompt.</li>
                         <li>The host page's Content-Security-Policy must allow <code>script-src</code> and <code>img-src</code> for <code><?= htmlspecialchars(parse_url($snippet['script_url'], PHP_URL_HOST) ?: 'this host') ?></code>.</li>
                         <li>Beacon hits appear here and on the course tab a few minutes after the next ingest.</li>
                     </ul>
+                    <?php endif; ?>
                 </div>
             </div>
 

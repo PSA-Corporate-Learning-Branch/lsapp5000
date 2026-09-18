@@ -345,8 +345,41 @@ class AnalyticsServiceTest extends TestCase
         $this->assertSame('page', $h['hit_type']);
         $this->assertNull($h['title']);
         $this->assertSame('ITEM-77', $h['site_key']);
-        $this->assertNull($h['referrer_host'], 'Beacon referrers are discarded');
+        $this->assertNull($h['referrer_host'], 'Full-URL beacon referrer payloads are discarded');
         $this->assertSame(analyticsVisitorKey('pep', 'idir\\jdoe'), $h['visitor_key']);
+    }
+
+    public function testBeaconAcceptsOnlyTheExplicitReferringHostname(): void
+    {
+        foreach (['LearningHub.Example.' => 'learninghub.example', 'xn--bcher-kva.example' => 'xn--bcher-kva.example', 'intranet' => 'intranet'] as $input => $expected) {
+            $row = analyticsParseLogLine(self::LINE_BEACON, $this->fields());
+            $row['cs-uri-query'] = http_build_query(['s' => 'ITEM-77', 'rh' => $input, 'r' => 'https://private.example/user?secret=never-store']);
+            $hit = analyticsBuildHit($row, 'intranet', self::SOURCE_INTRANET, $this->opts(), 'pep')['hit'];
+            $this->assertSame($expected, $hit['referrer_host']);
+            $this->assertNull($hit['referrer_path']);
+            $this->assertNull($hit['title']);
+            $this->assertSame('beacon', $hit['host']);
+            $this->assertSame('/', $hit['path']);
+            $this->assertStringNotContainsString('never-store', json_encode($hit));
+        }
+    }
+
+    public function testInvalidOrMissingBeaconHostnameNeverFallsBackToAFullUrlOrHeader(): void
+    {
+        foreach ([null, '', [], ['valid.example'], 'https://valid.example/path?secret=1',
+            'valid.example/path', 'valid.example?secret=1', 'valid.example#fragment',
+            'user@valid.example', 'valid.example:8443', 'valid.example\\path',
+            'bad_label.example', '-bad.example', 'bad-.example', 'bad..example',
+            "valid.example\n", "valid.example\0/private", '[2001:db8::1]',
+            str_repeat('a', 64) . '.example', str_repeat('abcd.', 51) . 'example'] as $input) {
+            $row = analyticsParseLogLine(self::LINE_BEACON, $this->fields());
+            $row['cs-uri-query'] = http_build_query(['s' => 'ITEM-77', 'rh' => $input, 'r' => 'https://legacy.example/private']);
+            $row['cs(Referer)'] = 'https://course-page.example/private';
+            $result = analyticsBuildHit($row, 'intranet', self::SOURCE_INTRANET, $this->opts(), 'pep');
+            $this->assertArrayHasKey('hit', $result, 'Invalid metadata must not drop a valid course view');
+            $this->assertNull($result['hit']['referrer_host']);
+            $this->assertNull($result['hit']['referrer_path']);
+        }
     }
 
     public function testBuildHitBeaconWithoutUsableUrlIsDropped(): void
@@ -768,10 +801,63 @@ class AnalyticsServiceTest extends TestCase
         $this->assertStringNotContainsString('PDO', $src);
 
         // Snippet generator.
-        $snippet = analyticsBeaconSnippet('ITEM-77');
+        $snippet = analyticsBeaconSnippet('ITEM-77', 'https://public.example/analytics');
+        $this->assertNotNull($snippet);
         $this->assertStringContainsString('data-site="ITEM-77"', $snippet['script']);
         $this->assertStringContainsString('/analytics/a.js"', $snippet['script']);
         $this->assertStringContainsString('collect.php?s=ITEM-77', $snippet['noscript']);
+    }
+
+    public function testBeaconUsesOnlyTheConfiguredPublicDirectory(): void
+    {
+        $snippet = analyticsBeaconSnippet('ITEM-77', 'https://public.example/tracking/courses/');
+        $this->assertNotNull($snippet);
+        $this->assertSame('https://public.example/tracking/courses/a.js', $snippet['script_url']);
+        $this->assertSame('https://public.example/tracking/courses/collect.php', $snippet['collect_url']);
+        $this->assertStringContainsString('referrerpolicy="no-referrer"', $snippet['script']);
+        $this->assertStringContainsString('referrerpolicy="no-referrer"', $snippet['noscript']);
+        $this->assertStringNotContainsString('data-fallback', $snippet['script']);
+        $this->assertNotNull(analyticsBeaconUrls('http://127.0.0.1:8385/analytics'));
+    }
+
+    public function testBeaconDoesNotFallBackToThePrivateAppForMissingOrInvalidPublicUrls(): void
+    {
+        foreach ([
+            '', '/analytics', '//public.example/analytics', 'not a URL',
+            'http://public.example/analytics', 'ftp://public.example/analytics',
+            'https://IDIR:secret@public.example/analytics',
+            'https://public.example/analytics?token=secret',
+            'https://public.example/analytics#fragment',
+        ] as $url) {
+            $this->assertNull(analyticsBeaconSnippet('ITEM-77', $url), $url);
+        }
+    }
+
+    public function testBasicAuthenticatedLogAndAnonymousBeaconHaveDifferentIdentityCoverage(): void
+    {
+        $privateRow = analyticsParseLogLine(self::LINE_AUTH, $this->fields());
+        $this->assertNotNull($privateRow);
+        $private = analyticsBuildHit($privateRow, 'intranet', self::SOURCE_INTRANET, $this->opts(), 'pep');
+        $this->assertSame(analyticsVisitorKey('pep', 'idir\\ahaggett'), $private['hit']['visitor_key']);
+        $this->assertTrue($private['hit']['authenticated']);
+
+        $publicRow = array_replace($privateRow, [
+            'cs-uri-stem' => '/lsapp/analytics/collect.php',
+            'cs-uri-query' => 's=ITEM-77&rh=learning.gov.bc.ca',
+            'cs-host' => 'learn.bcpublicservice.gov.bc.ca',
+            'cs-username' => null,
+        ]);
+        $public = analyticsBuildHit($publicRow, 'public', self::SOURCE_PUBLIC, $this->opts(), 'pep');
+        $this->assertSame('beacon', $public['hit']['via']);
+        $this->assertSame('ITEM-77', $public['hit']['site_key']);
+        $this->assertSame('learning.gov.bc.ca', $public['hit']['referrer_host']);
+        $this->assertNull($public['hit']['visitor_key']);
+        $this->assertNull($public['hit']['username']);
+        $this->assertFalse($public['hit']['authenticated']);
+
+        // A Basic Auth challenge is not a successful content view.
+        $challenge = array_replace($privateRow, ['sc-status' => '401']);
+        $this->assertSame(['drop' => 'status', 'status' => 401], analyticsBuildHit($challenge, 'intranet', self::SOURCE_INTRANET, $this->opts(), 'pep'));
     }
 
     public function testIngestUpsertsVisitorsWithPendingIdirOnlyForAuthenticatedSources(): void

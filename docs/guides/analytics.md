@@ -23,9 +23,11 @@ Design and rationale: [analytics-design.md](../development/analytics-design.md).
   admins can view any partner's courses. Attribution controls and collection
   settings stay in LSApp. These figures measure content traffic, not enrolments
   or completions; courses without recorded traffic show an empty state.
-  Beacon views count toward course totals, trends and ministries. The report
-  explains that beacons do not collect page addresses, downloads or referrers;
-  the page breakdown includes only content measured through access logs.
+  Public beacon views count toward course totals and trends. Unique learner and
+  ministry counts come from authenticated private-site visits. The report
+  shows referring hostnames when available. Beacons do not collect page
+  addresses or downloads; the page breakdown includes only content measured
+  through access logs.
 - **Analytics** (Courses menu → *Front-end Stats*, `/analytics/`) — the
   site-wide view: overview across all content (with browser / OS / device
   breakdowns), a browsable/filterable pages table, **Ministries** (ministry
@@ -73,24 +75,45 @@ another gov site), paste the snippet from the course's Front-end Stats tab
 before `</body>` on each page:
 
 ```html
-<script async referrerpolicy="no-referrer" src="https://<lsapp host>/lsapp/analytics/a.js" data-site="<course id>"></script>
-<noscript><img referrerpolicy="no-referrer" src="https://<lsapp host>/lsapp/analytics/collect.php?s=<course id>" alt=""></noscript>
+<script async referrerpolicy="no-referrer" src="https://<public host>/analytics/a.js" data-site="<course id>"></script>
+<noscript><img referrerpolicy="no-referrer" src="https://<public host>/analytics/collect.php?s=<course id>" alt=""></noscript>
 ```
 
-How it works: the script requests `collect.php` as an image with only the
-registered course label and a cache-busting timestamp. It does not read or send
-page URLs, page titles, referrers or external hostnames. The generated snippet
+How it works: the script requests `collect.php` as an image with the
+registered course label, a cache-busting timestamp and an optional referring
+hostname. It does not read or send
+page URLs, page titles or the host of the course page. It sends the referring
+hostname, when available, in `rh=`. Paths, query strings, fragments, credentials
+and ports are stripped in the browser before the request reaches access logs;
+ingestion accepts only a valid hostname, never a full URL or an `r=`
+parameter. The generated snippet
 sets `referrerpolicy="no-referrer"` on both script and image requests. `collect.php` returns a 1×1
 GIF and **writes nothing** — the IIS access-log line for that request is the
 record, so beacon hits go through exactly the same filtering, attribution and
 privacy treatment as native ones. An image request (not `fetch`) is used
-deliberately: it needs no CORS, and Windows Integrated Auth silently
-authenticates it from intranet-zone hosts, which is what puts the IDIR on the
-log line for on-network visitors. Off-network the request fails silently and
-nothing is counted; an optional `data-fallback` attribute (see the Beacon page)
-retries anonymously against a collector on the public host, if one has been
-junctioned there. The script itself must also be reachable from that network;
-a collector fallback cannot run if the script never loads.
+because it can load a cross-origin pixel without reading the response. Both files
+must be publicly accessible without authentication. The private site uses IIS
+Basic Authentication with an IDIR credential prompt; the beacon does not attempt
+to authenticate learners, regardless of their network location. Public beacon
+views contribute course totals and referring hostnames, but cannot identify
+unique learners or their ministries. Ministry participation still comes from
+private-site access logs where IIS records an authenticated IDIR.
+
+Set the public directory in `config.local.php` or the matching environment variable:
+
+```php
+define('ANALYTICS_BEACON_PUBLIC_URL', 'https://learn.bcpublicservice.gov.bc.ca/analytics');
+```
+
+Publish **only `analytics/a.js` and `analytics/collect.php`** into that public
+directory; keep the analytics dashboard and management pages private. Use HTTPS
+(loopback HTTP is accepted for local development). The snippet generator has no
+private-app URL fallback: when the setting is empty or invalid, it shows a setup
+message instead of a broken snippet. The ingester automatically recognizes the
+configured collector path. Configure the public site's log source with
+`authenticated => false`, and ensure IIS logs `cs-uri-query` so `s` and `rh`
+reach ingestion. Verify both public URLs load without credentials and a test
+pixel request appears in that site's logs.
 
 `data-site` is a **site key**. Every course automatically accepts its own
 course id (`auto:site_key` rule), so hits tagged with it count on that course's
@@ -98,7 +121,16 @@ tab. A custom key must first be registered as a course attribution rule;
 unregistered keys are discarded at ingestion. Keys are public course labels,
 not secrets or learner IDs. Without JavaScript the `<noscript>` pixel still
 records course-level access without needing a page URL or referrer. The host page's Content-Security-Policy must allow
-`script-src` and `img-src` for the LSApp host.
+`script-src` and `img-src` for the configured public beacon host.
+
+The course report groups referrers by hostname, with **Direct / unknown** for
+direct visits, suppressed or unsupported referrers, and no-JavaScript hits.
+Referrer policies can withhold this information, and embedded
+courses can report their enclosing platform. This is the referring hostname
+available on each view, not a persistent first-touch attribution. The breakdown
+uses retained hits; historical rollups do not preserve referrer detail.
+
+Maintenance and sanitized backups retain validated hostnames only.
 
 ## How traffic becomes *course* traffic
 
@@ -187,8 +219,8 @@ The rule is: **the IDIR is transient input, never a stored dimension.**
   possible. If collection is incomplete, identity expiry still proceeds and
   affected visitor counts become **Unavailable** rather than a misleading zero.
   Maintenance also enforces the pending IDIR expiry if the resolver is down.
-- Titles and referrer paths are not retained. Beacons keep only registered
-  course labels. Native server-log paths remain necessary for file/folder
+- Titles and referrer paths are not retained. Beacons keep registered
+  course labels and, when available, validated referring hostnames. Native server-log paths remain necessary for file/folder
   reporting and inventory matching: configure this for shared learning content,
   excluding personalized applications. Removing visitor keys is not a blanket
   guarantee that arbitrary file names or small populations are anonymous.

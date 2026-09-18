@@ -3,19 +3,17 @@
 /**
  * Analytics beacon collector (#424, Phase 3) — deliberately write-nothing.
  *
- * The drop-in script (a.js) requests this file as an image with the tracked
- * page in the query string (u=, r=, t=, s=). This endpoint does nothing but
+ * The drop-in script (a.js) requests this file as an image with a registered
+ * course label (s=), an optional referring hostname (rh=), and a cache-busting
+ * timestamp (_=). It never sends a page or referrer URL. This endpoint does nothing but
  * return a 1×1 transparent GIF that must never be cached: the IIS access log
- * line for the request IS the record — cs-username carries the IDIR on the
- * SSO host, cs-uri-query carries the beacon parameters — and the ingester
- * (includes/analytics_service.php, analyticsBuildHit) decodes collector lines
- * into ordinary hits. So there is no database, no application code, no auth
- * of its own (IIS Windows auth applies on the intranet host exactly as it does
- * to every other file; on the NonSSO host it is anonymous by design), and no
- * PHP-side attack surface beyond emitting 42 bytes.
+ * line for the request IS the record. cs-uri-query carries the beacon
+ * parameters, and the ingester decodes them into ordinary course hits.
  *
- * Public by design: it may be served from the NonSSO host too (junction, like
- * ical/), so off-network learners' beacons still count anonymously.
+ * Serve this file and a.js from the public host with anonymous access. The
+ * private app uses IIS Basic Authentication with IDIR credentials; this public
+ * endpoint must allow anonymous requests. It has no database or app
+ * dependencies and records no learner identity. Keep the analytics UI private.
  */
 
 if (!headers_sent()) {

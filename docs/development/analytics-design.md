@@ -22,8 +22,8 @@ Two ingestion planes feed one pipeline:
 
 | Plane | Covers | Drop-in needed? | Gets IDIR? |
 |-------|--------|-----------------|-----------|
-| **A. IIS access logs** | Everything Kepler serves: `/learning/…` (intranet), the NonSSO public tree, published course sites (`/courses/<slug>/`), LSApp itself | **No** — server-wide, retroactive to log retention | Yes on the SSO host (`cs-username`), no on NonSSO |
-| **B. Beacon (JS drop-in / pixel)** | Content hosted elsewhere (LearningHUB/Moodle, GitHub Pages, other gov hosts) | Yes — one `<script>` tag | Yes when the learner is on-network (the beacon hits the SSO host and Windows auth negotiates silently); anonymous otherwise |
+| **A. IIS access logs** | Everything Kepler serves: `/learning/…` (intranet), the NonSSO public tree, published course sites (`/courses/<slug>/`), LSApp itself | **No** — server-wide, retroactive to log retention | Yes after IIS Basic Authentication on the private host (`cs-username`), no on the public host |
+| **B. Beacon (JS drop-in / pixel)** | Content hosted elsewhere (LearningHUB/Moodle, GitHub Pages, other gov hosts) | Yes — one `<script>` tag | No — script and collector are public and anonymous |
 
 Non-goals: sessions/funnels/heatmaps, real-time, per-visitor drill-down,
 consent banners, replacing ELM completion reporting.
@@ -31,7 +31,7 @@ consent banners, replacing ELM completion reporting.
 ## Architecture
 
 ```
-  IIS site 1 (gww, SSO)  ─┐  u_exYYMMDD.log            ┌──────────────────────┐
+  IIS site 1 (private)   ─┐  u_exYYMMDD.log            ┌──────────────────────┐
   IIS site 2 (learn)     ─┼─▶ E:\LogFiles\…\W3SVC<n>  ─▶│ analytics-ingest.php │  every 5 min, budgeted, resumable
   beacon hits (plane B)  ─┘  (the beacon's log line     │  parse ▸ filter ▸    │
    collect.php returns a     IS its record — no spool)  │  normalize ▸ attribute│
@@ -51,18 +51,21 @@ consent banners, replacing ELM completion reporting.
 `analytics/collect.php` is a *write-nothing* endpoint. It sets
 `Cache-Control: no-store`, returns a 42-byte transparent GIF, and does nothing
 else — no DB, no app includes. IIS then logs the request like any other:
-`cs-username` carries the IDIR (SSO host), `cs-uri-query` carries what the
+`cs-username` is empty for the anonymous public request; `cs-uri-query` carries what the
 snippet sent (`s=` registered course label and `_=` cache-busting timestamp).
 The snippet suppresses the Referer header. Ingestion recognizes collector hits
-by path, validates the registered label, and records course-level access. Legacy
-URL/title/referrer payloads are discarded, never persisted.
+by path, validates the registered label, and records course-level access. Unsupported
+URL/title/referrer-URL payloads are discarded, never persisted. The browser
+extracts only `document.referrer`'s hostname into `rh=` before sending a request;
+ingestion independently validates it and never falls back to the collector's
+HTTP Referer header (which describes the course page, not its arrival source).
 
 Why this beats writing to a spool or straight to the DB from the web tier:
 
 - one pipeline — beacon hits get identical bot filtering, normalization,
   attribution, and enrichment as native hits;
 - zero write contention and zero PHP-side risk on a public-facing endpoint;
-- the same `collect.php` can be served from the NonSSO host (anonymous, DB-free —
+- `collect.php` is served from the public host (anonymous, DB-free —
   the same "no DB access on the public host" posture as the iCal feed).
 
 Trade-off: plane B depends on plane A's log access. If ops can't grant log-dir
@@ -91,7 +94,7 @@ hits (
   hit_type TEXT NOT NULL,         -- 'page' | 'download' (pdf/docx/media) — assets are never stored
   status INTEGER NOT NULL,
   title TEXT,                     -- compatibility column; always NULL
-  referrer_host TEXT,             -- native logs only; host only
+  referrer_host TEXT,             -- native logs or validated beacon rh=; hostname only
   referrer_path TEXT,             -- compatibility column; always NULL
   site_key TEXT,                  -- beacon 's=' (course_id or a registered external site key)
   course_id TEXT,                 -- attributed at ingest (see Attribution); NULL = unattributed
@@ -267,19 +270,27 @@ define('ANALYTICS_LOG_SOURCES', [
 the product:
 
 ```html
-<script async referrerpolicy="no-referrer" src="https://gww.bcpublicservice.gov.bc.ca/lsapp/analytics/a.js" data-site="ITEM-1234"></script>
-<noscript><img referrerpolicy="no-referrer" src="https://gww.bcpublicservice.gov.bc.ca/lsapp/analytics/collect.php?s=ITEM-1234" alt=""></noscript>
+<script async referrerpolicy="no-referrer" src="https://learn.bcpublicservice.gov.bc.ca/analytics/a.js" data-site="ITEM-1234"></script>
+<noscript><img referrerpolicy="no-referrer" src="https://learn.bcpublicservice.gov.bc.ca/analytics/collect.php?s=ITEM-1234" alt=""></noscript>
 ```
 
-It builds `collect.php?s=<registered-course-label>&_=<timestamp>`
+It builds `collect.php?s=<registered-course-label>&_=<timestamp>&rh=<hostname>`
+(omitting `rh` if unavailable or invalid)
 and requests it as an `Image()`. `<img>` is chosen over `fetch`/`sendBeacon`
-because it needs no CORS, and Windows Integrated Auth silently authenticates
-image subresources to intranet-zone hosts on domain-joined browsers — that's
-what puts the IDIR on the log line. Off-network the request just fails silently.
-Later option: `onerror` fallback to a second collector on the NonSSO host to
-still count anonymous off-network views. Both image requests use
-`referrerPolicy = "no-referrer"`; the script must itself be reachable for a
-fallback to run. External page/hostname detail is intentionally out of scope.
+because a cross-origin image does not need response access. Both files are
+served anonymously from `ANALYTICS_BEACON_PUBLIC_URL`, independent of the private
+app URL. Snippets are unavailable until that public URL is configured; there is
+no authenticated primary collector or retry against another host. The private
+site uses IIS Basic Authentication with an IDIR credential prompt. Being on the
+network does not authenticate a beacon or identify the learner. Public beacon
+views have no IDIR, unique learner count or ministry attribution. Private-site
+logs still support identity resolution after IIS authenticates the request.
+Image requests use `referrerPolicy = "no-referrer"`.
+External course-page URLs and hostnames are not sent. Only
+the referring hostname is included: no credentials, port, path, query or
+fragment. Both browser and ingestion validate ASCII hostname labels (IDNs use
+punycode; unsupported IPv6 literals remain unknown). Full-URL `r=` payloads are ignored.
+Maintenance and sanitized backups preserve only valid referring hostnames.
 
 The snippet (with the right `data-site`) is generated on the course's Front-end
 Stats tab. Custom labels require an administrator-created site-key rule.
@@ -373,8 +384,8 @@ guard on each — the standard four steps.
   `settings/analytics.php`.
 - **Phase 3 — plane B.** `collect.php` + `a.js`; parser recognizes collector
   lines; snippet generator on the course tab; `sites.php` for non-course
-  external pages; trial on one off-server course; optional NonSSO fallback
-  collector.
+  external pages; trial on one off-server course; public anonymous script and
+  collector deployment.
 - **Phase 4 — integration.** Content-inventory "last hit" feed (real usage data
   for the soft-delete pipeline instead of NTFS access times); dashboard widget;
   small-count suppression if wanted; referrers page.

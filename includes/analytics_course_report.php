@@ -28,13 +28,16 @@ function analyticsRenderCourseReport(PDO $aDb, string $courseId, array $range): 
     $beaconQuery = $aDb->prepare("SELECT 1 FROM hits WHERE course_id = ? AND via = 'beacon' LIMIT 1");
     $beaconQuery->execute([$courseId]);
     $hasBeacon = (bool)$beaconQuery->fetchColumn();
+    $visitorsUnavailable = $summary['hits'] > 0 && $summary['anonymous_hits'] === $summary['hits'];
     $downloadsUnavailable = $hasBeacon && $topPages === [] && $summary['download_hits'] === 0;
     ?>
     <?php if ($hasBeacon) : ?>
     <div class="alert alert-info">
         <strong>This course uses beacon tracking.</strong>
-        Beacon views contribute to the totals, traffic chart and ministry participation.
-        Individual page addresses, downloads and referrers are not collected by the beacon;
+        Public beacon views contribute to the totals and traffic chart. They are anonymous;
+        unique learner and ministry counts come from authenticated private-site visits.
+        Referrers show only the referring hostname when the browser provides one.
+        Individual page addresses and downloads are not collected by the beacon;
         those details below are available only for content measured through access logs.
     </div>
     <?php endif; ?>
@@ -62,8 +65,10 @@ function analyticsRenderCourseReport(PDO $aDb, string $courseId, array $range): 
         <div class="col-6 col-md-3">
             <div class="card h-100"><div class="card-body py-2">
                 <div class="text-body-secondary small">Unique visitors</div>
-                <div class="fs-4 fw-semibold"><?= analyticsVisitorsCell($summary, $approxNote) ?></div>
-                <?php if ($summary['visitors_approx']) : ?>
+                <div class="fs-4 fw-semibold"><?= $visitorsUnavailable ? '&mdash;' : analyticsVisitorsCell($summary, $approxNote) ?></div>
+                <?php if ($visitorsUnavailable) : ?>
+                <div class="text-body-secondary small">Not measured for anonymous views</div>
+                <?php elseif ($summary['visitors_approx']) : ?>
                 <div class="text-body-secondary small">approximate beyond <?= htmlspecialchars(date('j M', strtotime($identifiableFrom))) ?></div>
                 <?php elseif ($summary['anonymous_hits'] > 0) : ?>
                 <div class="text-body-secondary small">+ <?= number_format($summary['anonymous_hits']) ?> anonymous hit<?= $summary['anonymous_hits'] === 1 ? '' : 's' ?></div>
@@ -144,7 +149,7 @@ function analyticsRenderCourseReport(PDO $aDb, string $courseId, array $range): 
                     Ministry participation appears here once visitors have been matched to the demographic directory
                     (this happens in the background after their first visit; the identifier is discarded once matched).
                     <?php else : ?>
-                    Ministry participation appears here for authenticated (IDIR) visitors.
+                    Ministry participation comes from authenticated private-site visits. Public beacon views are anonymous and cannot supply ministry counts.
                     <?php endif; ?>
                 </div>
                 <?php else : ?>
@@ -175,11 +180,16 @@ function analyticsRenderCourseReport(PDO $aDb, string $courseId, array $range): 
                 <ul class="list-group list-group-flush small">
                     <?php foreach ($referrers as $r) : ?>
                     <li class="list-group-item d-flex justify-content-between gap-2">
-                        <span class="text-break"><?= htmlspecialchars($r['referrer_host'] . ($r['referrer_path'] ?? '')) ?></span>
+                        <span class="text-break"><?= $r['referrer_host'] !== null ? htmlspecialchars($r['referrer_host']) : 'Direct / unknown' ?></span>
                         <span class="text-nowrap"><?= number_format($r['hits']) ?></span>
                     </li>
                     <?php endforeach; ?>
                 </ul>
+                <div class="card-footer small text-body-secondary">
+                    Hostnames only, from retained traffic. Direct / unknown includes direct visits,
+                    withheld referrers and visits without JavaScript.
+                    Embedded courses may report their enclosing platform.
+                </div>
                 <?php endif; ?>
             </div>
         </div>

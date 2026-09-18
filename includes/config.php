@@ -471,12 +471,25 @@ if (!defined('ANALYTICS_DB_PATH')) {
 }
 
 /**
+ * ANALYTICS_BEACON_PUBLIC_URL: Public directory containing a.js and collect.php.
+ *
+ * Must allow anonymous requests, independently of the private app's IIS Basic
+ * Authentication. Example: https://learn.bcpublicservice.gov.bc.ca/analytics
+ * Publish only those two files; the other analytics pages remain private.
+ * No app-origin fallback: snippets are unavailable until this is configured.
+ */
+if (!defined('ANALYTICS_BEACON_PUBLIC_URL')) {
+    $envBeaconPublicUrl = getenv('ANALYTICS_BEACON_PUBLIC_URL');
+    define('ANALYTICS_BEACON_PUBLIC_URL', $envBeaconPublicUrl ? rtrim($envBeaconPublicUrl, '/') : '');
+}
+
+/**
  * ANALYTICS_LOG_SOURCES: Registry of IIS sites whose W3C access logs feed the
  * front-end analytics ingester (#424). Keyed like CONTENT_INVENTORY_SOURCES.
  *
  * Each source: label, the canonical host its pages are served on (used when a
  * log line has no cs-host field), the folder holding that site's
- * u_exYYMMDD.log files, and whether the site is behind Windows/IDIR auth (only
+ * u_exYYMMDD.log files, and whether the site uses IIS Basic Authentication with IDIR credentials (only
  * then is cs-username treated as an IDIR and sent for demographic resolution).
  * An empty log_dir disables the source. Override in config.local.php:
  *

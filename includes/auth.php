@@ -3,7 +3,8 @@
 /**
  * Authentication and Authorization System
  *
- * This system uses the REMOTE_USER environment variable provided by the web server
+ * IIS Basic Authentication validates IDIR credentials entered in the browser prompt.
+ * This system uses the resulting REMOTE_USER variable provided by the web server.
  * Format expected: "IDIR\username" (e.g., "IDIR\ahaggett")
  *
  * RBAC levels:

@@ -77,7 +77,18 @@ function analyticsMinimizeMetadataSql(): array
         "DELETE FROM rollups WHERE scope_type = 'page' AND scope_key IN
             (SELECT host || '|' || path FROM hits WHERE via = 'beacon' AND (host <> 'beacon' OR path <> '/'))",
         'UPDATE hits SET title = NULL, referrer_path = NULL WHERE title IS NOT NULL OR referrer_path IS NOT NULL',
-        "UPDATE hits SET host = 'beacon', path = '/', referrer_host = NULL WHERE via = 'beacon' AND (host <> 'beacon' OR path <> '/' OR referrer_host IS NOT NULL)",
+        "UPDATE hits SET host = 'beacon', path = '/' WHERE via = 'beacon' AND (host <> 'beacon' OR path <> '/')",
+        // Backups execute plain SQLite, so validate hostname labels without a
+        // PHP callback. json_array keeps even malformed input safe while
+        // splitting labels. This matches the browser/ingester's ASCII contract.
+        "UPDATE hits SET referrer_host = NULL WHERE via = 'beacon' AND referrer_host IS NOT NULL AND (
+            length(referrer_host) NOT BETWEEN 1 AND 253
+            OR instr(referrer_host, char(0)) > 0
+            OR referrer_host GLOB '*[^a-z0-9.-]*'
+            OR EXISTS (SELECT 1 FROM json_each(replace(json_array(hits.referrer_host), '.', '\",\"'))
+                WHERE length(value) NOT BETWEEN 1 AND 63
+                    OR substr(value, 1, 1) NOT GLOB '[a-z0-9]'
+                    OR substr(value, -1, 1) NOT GLOB '[a-z0-9]'))",
         "UPDATE hits SET site_key = NULL WHERE site_key IS NOT NULL AND NOT EXISTS
             (SELECT 1 FROM course_paths p WHERE p.host = '*' AND p.path_prefix = hits.site_key)",
     ];
