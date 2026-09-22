@@ -14,10 +14,17 @@ function renderClassServiceRequestForm(array $class): void
         'Venue' => ['Venue change', 'geo-alt-fill'],
         'Other' => ['Other', 'chat-square-text'],
     ];
+    // if we're on class.php, add the htmx attributes for added functionality
+    $currentPage = basename($_SERVER['SCRIPT_NAME']);
+    $htmxAttributes = '';
+    if ($currentPage == 'class.php') {
+        $htmxAttributes = "hx-post=\"$base/class.php?id=" . urlencode($class['class_id']) . "\" hx-target=\"#class-requests-section\" hx-swap=\"outerHTML\"";
+    }
     ?>
     <link rel="stylesheet" href="<?= $base ?>/assets/css/class-service-request.css">
     <form method="post" action="<?= $base ?>/class.php?id=<?= urlencode($class['class_id']) ?>"
-          id="sr-form" class="class-sr-form" data-active="<?= $isActive ? 'true' : 'false' ?>">
+        id="sr-form" class="class-sr-form" data-active="<?= $isActive ? 'true' : 'false' ?>"
+        <?= $htmxAttributes ?>>
         <?= csrfField() ?>
         <input type="hidden" name="action" value="create_sr">
 

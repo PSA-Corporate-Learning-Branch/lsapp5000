@@ -892,3 +892,7 @@ button.doc-info-icon {
     font-size: 0.8125rem;
     line-height: 1;
 }
+
+p:not(:has(+ p)) {
+    margin-bottom: 0;
+}

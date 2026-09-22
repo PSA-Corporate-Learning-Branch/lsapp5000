@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = createClassNote($db, $classId, $_POST['Note'] ?? '', $userIdir);
             break;
         case 'delete_sr':
-            if (isSuperUser()) {
+            if (isSuperUser() || $_POST['requesterID'] == $authUser['id']) {
                 $result = deleteServiceRequest($db, $classId, $_POST['reqID'] ?? '');
             }
             break;
@@ -98,7 +98,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
         case 'delete_note':
-            $result = deleteClassNote($db, $classId, $_POST['noteID'] ?? '');
+            if (isSuperUser() || $_POST['notedByID'] == $authUser['id']) {
+                $result = deleteClassNote($db, $classId, $_POST['noteID'] ?? '');
+            }
             break;
     }
 
@@ -902,13 +904,15 @@ include 'includes/header.php';
                                         <?php endif; ?>
                                         
                                     <?php endif; ?>
-                                    <?php if (isSuperUser()) : ?>
+                                    <?php $requestedByPerson = personFromPrefix($change, 'requested_by_'); ?>
+                                    <?php if (isSuperUser() || $requestedByPerson['idir'] === $userIdir) : ?>
                                         <div class="ps-1">
                                             <form method="post" action="class.php?id=<?= urlencode($classId) ?>"
                                             hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#class-requests-section" hx-swap="outerHTML">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                                 <input type="hidden" name="action" value="delete_sr">
                                                 <input type="hidden" name="reqID" value="<?= htmlspecialchars($change['id']) ?>">
+                                                <input type="hidden" name="requesterID" value="<?= htmlspecialchars($change['requested_by_person_id']) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete request">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
@@ -922,7 +926,7 @@ include 'includes/header.php';
                                 <div class="text-body-secondary mb-1" style="font-size: 0.75rem;">
                                     <?php
                                     $dateRequested = $change['date_requested'] ? date('M j', strtotime($change['date_requested'])) : '';
-                                    $requestedBy = displayName(personFromPrefix($change, 'requested_by_'), 'short');
+                                    $requestedBy = displayName($requestedByPerson, 'short');
                                     if (!empty($dateRequested)) {
                                         echo 'Requested ' . htmlspecialchars($dateRequested);
                                         if ($requestedBy) {
@@ -1012,16 +1016,12 @@ include 'includes/header.php';
                                     <?php endforeach; ?>
                                 </details>
                             <?php endif; ?>
-
-                            
                         </div><!-- /[data-pf-anchor="class-service-requests"] -->
                         <?php if ($isRequestFragment) {
                             exit;
                         } ?>
                     </div> <!-- /col -->
-
                 </div> <!-- /row -->
-                
 
                 <?php if (!empty($otherSessions)) : ?>
                 <div class="mb-4">
@@ -1052,7 +1052,6 @@ include 'includes/header.php';
                 </div>
 
                 <div class="col-md-4">
-                        
                     <!-- Request Notes -->
                     <?php if ($class['request_notes']) : ?>
                         <div class="card mb-3">
@@ -1120,6 +1119,7 @@ include 'includes/header.php';
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
                                                     <input type="hidden" name="action" value="delete_note">
                                                     <input type="hidden" name="noteID" value="<?= htmlspecialchars($note['id']) ?>">
+                                                    <input type="hidden" name="notedByID" value="<?= htmlspecialchars($note['noted_by_person_id']) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Delete note">
                                                         <i class="bi bi-trash"></i>
                                                     </button>
@@ -1128,7 +1128,7 @@ include 'includes/header.php';
                                         <?php endif; ?>
                                     </div>
                                     <div class="small bg-light-subtle text-dark-emphasis opacity-75 rounded border p-2">
-                                        <?= $parsedown->text((string)$note['note']) ?>
+                                       <?= $parsedown->text((string)$note['note']) ?>
                                     </div>
                                 </div>
                             </div>
