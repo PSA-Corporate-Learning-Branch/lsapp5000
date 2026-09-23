@@ -1101,6 +1101,7 @@ include 'includes/header.php';
                             <?php if (count($notes) > 0) : ?>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($notes) ?></span>
                             <?php endif; ?>
+                            <?= termInfoIcon('Notes', 'Add notes/information about this offering. For something that requires action, please submit a service request.') ?>
                         </h2>
                     
                         <?php if (count($notes) === 0) : ?>
