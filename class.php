@@ -560,15 +560,17 @@ include 'includes/header.php';
                                 $assignedCsrfToken = htmlspecialchars(generateCSRFToken());
                                 $assignedIdirEscaped = htmlspecialchars($assignedIdir);
 
-                                $removeAssignedForm = <<<HTML
-                                    <form method="post" class="d-inline"
-                                        hx-post="$assignedPostUrl" hx-target="#assigned-admin-section" hx-swap="outerHTML">
-                                        <input type="hidden" name="csrf_token" value="$assignedCsrfToken">
-                                        <input type="hidden" name="action" value="remove_assigned">
-                                        <input type="hidden" name="assigned_idir" value="$assignedIdirEscaped">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-                                    </form>
-                                HTML;
+                                if (in_array($class['status'], ['Requested', 'Pending'])) {
+                                    $removeAssignedForm = <<<HTML
+                                        <form method="post" class="d-inline"
+                                            hx-post="$assignedPostUrl" hx-target="#assigned-admin-section" hx-swap="outerHTML">
+                                            <input type="hidden" name="csrf_token" value="$assignedCsrfToken">
+                                            <input type="hidden" name="action" value="remove_assigned">
+                                            <input type="hidden" name="assigned_idir" value="$assignedIdirEscaped">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                        </form>
+                                    HTML;
+                                }
                             }
                             echo createPersonProfile(
                                 $assignedName,
@@ -586,7 +588,7 @@ include 'includes/header.php';
                         <?php $addChange = 'Add'; ?>
                         <p class="text-body-secondary small my-2 ms-3">No admin assigned.</p>
                     <?php endif; ?>
-                    <?php if (isAdmin()) : ?>
+                    <?php if ((isAdmin() && in_array($class['status'], ['Requested', 'Pending'])) || empty($assignedPerson)) : ?>
                         <form method="post" class="small mt-0 ms-3"
                                 hx-post="<?= APP_BASE_PATH ?>/class.php?id=<?= urlencode($classId) ?>" hx-target="#assigned-admin-section" hx-swap="outerHTML">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken()) ?>">
