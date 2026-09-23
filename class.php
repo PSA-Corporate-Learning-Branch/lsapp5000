@@ -737,12 +737,16 @@ include 'includes/header.php';
                                     <?php endif; ?>
                                 </div>
                                 <?php endif; ?>
-                                <?php if ($classSurveyCount > 0 && $classSurveyId) : ?>
-                                <div class="mt-3">
-                                    <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['course_id']) ?>&tab=survey&sv_class=<?= urlencode($class['item_code'] ?? $classId) ?>" class="text-decoration-none">
-                                        <i class="bi bi-bar-chart me-1" aria-hidden="true"></i><?= $classSurveyCount ?> survey response<?= $classSurveyCount !== 1 ? 's' : '' ?> — view report
-                                    </a>
-                                </div>
+                                <?php if ($classSurveyId && strtotime($class['end_date']) <= strtotime('today') ) : ?>
+                                    <div class="mt-3">
+                                        <a href="<?= APP_BASE_PATH ?>/course.php?id=<?= urlencode($class['course_id']) ?>&tab=survey&sv_class=<?= urlencode($class['item_code'] ?? $classId) ?>" class="text-decoration-none">
+                                            <?php if ($classSurveyCount > 0) : ?>
+                                                <i class="bi bi-bar-chart me-1" aria-hidden="true"></i><?= $classSurveyCount ?> survey response<?= $classSurveyCount !== 1 ? 's' : '' ?> — view report
+                                            <?php else : ?>
+                                                <i class="bi bi-bar-chart me-1" aria-hidden="true"></i>No responses yet — view report
+                                            <?php endif; ?>
+                                        </a>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                         </div>
