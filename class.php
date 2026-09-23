@@ -227,13 +227,13 @@ if (!empty($class['modified_by_person_id'])) {
 $otherSessions = [];
 if (!empty($class['item_code'])) {
     $otherStmt = $db->prepare("
-        SELECT cl.class_id, cl.start_date, cl.end_date, cl.status, v.venue_name, v.city
+        SELECT cl.class_id, cl.start_date, cl.end_date, cl.status, cl.venue_city, v.venue_name, v.city
         FROM classes cl
         LEFT JOIN venues v ON cl.venue_id = v.venue_id
-        WHERE cl.item_code = :itemCode AND cl.class_id != :classId
-        ORDER BY cl.start_date DESC
+        WHERE cl.item_code = :itemCode
+        ORDER BY cl.start_date ASC
     ");
-    $otherStmt->execute([':itemCode' => $class['item_code'], ':classId' => $classId]);
+    $otherStmt->execute([':itemCode' => $class['item_code']]);
     $otherSessions = $otherStmt->fetchAll();
 }
 
@@ -782,6 +782,7 @@ include 'includes/header.php';
                 <div class="row g-3 mb-4">
                     <!-- Facilitators -->
                     <div class="col-md-6">
+                        <h2 class="h6 text-body-secondary text-uppercase mb-2">Class Team</h2>
                         <?php if ($isPeopleFragment) {
                             ob_end_clean();
                             // Announce the change to assistive tech (the swap doesn't move focus).
@@ -791,7 +792,7 @@ include 'includes/header.php';
                             <?php if ($isPeopleFragment && $flashMessage) : ?>
                                 <div class="alert alert-<?= htmlspecialchars($flashType) ?> py-1 px-2 small" role="alert"><?= htmlspecialchars($flashMessage) ?></div>
                             <?php endif; ?>
-                            <div class="p-3 bg-body-tertiary border border-light-subtle rounded h-100">
+                            <div class="p-3 bg-body-tertiary border border-light-subtle rounded h-100 mb-4">
                                 <div class="small text-body-secondary text-uppercase fw-semibold mb-2">Facilitator<?= count($facilitatorPeople) > 1 ? 's' : '' ?></div>
                                     <div class="list-group list-group-flush d-flex mt-2">
                                         <?php foreach ($facilitatorPeople as $fp) {
@@ -844,6 +845,45 @@ include 'includes/header.php';
                     <?php if ($isPeopleFragment) {
                         exit;
                     } ?>
+
+                    <?php if (count($otherSessions) > 1) : ?>
+                        <div class="mb-4">
+                            <h2 class="h6 text-body-secondary text-uppercase mb-2">All Sessions <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($otherSessions) ?></span></h2>
+                            <div class="list-group small">
+                                <?php foreach ($otherSessions as $other) :
+                                    $otherStatusColor = match ($other['status']) {
+                                        'Active' => 'success',
+                                        'Cancelled', 'Inactive' => 'danger',
+                                        'Closed' => 'secondary',
+                                        default => 'warning',
+                                    }; ?>
+                                    <?php if ($classId == $other['class_id']) : ?>
+                                        <div class="list-group-item list-group-item-action disabled bg-body-tertiary text-body-tertiary d-flex justify-content-between align-items-center py-2">
+                                            <div class="">
+                                                <?= $other['start_date'] ? date('M j, Y', strtotime($other['start_date'])) : 'TBD' ?>
+                                                <?php if ($other['venue_name'] || $other['city'] || $other['venue_city']) : ?>
+                                                    <span class="">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?: $other['venue_city'] ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <span>(this session)</span>
+                                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['status']) ?></span>
+                                        </div>
+                                    <?php else : ?>
+                                        <a href="class.php?id=<?= urlencode($other['class_id']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
+                                            <div>
+                                                <?= $other['start_date'] ? date('M j, Y', strtotime($other['start_date'])) : 'TBD' ?>
+                                                <?php if ($other['venue_name'] || $other['city'] || $other['venue_city']) : ?>
+                                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?: $other['venue_city'] ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['status']) ?></span>
+                                        </a>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
                     </div> <!-- /col -->
 
                     <!-- Service Requests -->
@@ -1028,32 +1068,6 @@ include 'includes/header.php';
                         } ?>
                     </div> <!-- /col -->
                 </div> <!-- /row -->
-
-                <?php if (!empty($otherSessions)) : ?>
-                <div class="mb-4">
-                    <h2 class="h6 text-body-secondary text-uppercase mb-2">Other Sessions <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= count($otherSessions) ?></span></h2>
-                    <div class="list-group list-group-flush small">
-                        <?php foreach ($otherSessions as $other) :
-                            $otherStatusColor = match ($other['status']) {
-                                'Active' => 'success',
-                                'Cancelled', 'Inactive' => 'danger',
-                                'Closed' => 'secondary',
-                                default => 'warning',
-                            };
-    ?>
-                        <a href="class.php?id=<?= urlencode($other['class_id']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
-                            <div>
-                                <?= $other['start_date'] ? date('M j, Y', strtotime($other['start_date'])) : 'TBD' ?>
-                                <?php if ($other['venue_name'] || $other['city']) : ?>
-                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?></span>
-                                <?php endif; ?>
-                            </div>
-                            <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['status']) ?></span>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-                <?php endif; ?>
 
                 </div>
 
