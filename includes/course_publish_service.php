@@ -79,22 +79,10 @@ function courseRepoOwnerAllowed(string $repositoryUrl): bool
     return strcasecmp(trim($parsed['owner']), courseRepoTrustedOwner()) === 0;
 }
 
-/**
- * Derive the published folder name from a course's repository URL.
- * The repo name must be a single safe path segment.
- */
-function coursePublishSlug(string $repositoryUrl): ?string
-{
-    $parsed = parseGitHubRepoUrl($repositoryUrl);
-    if ($parsed === null) {
-        return null;
-    }
-    $repo = $parsed['repo'];
-    if ($repo === '' || $repo === '.' || $repo === '..' || !preg_match('/^[A-Za-z0-9._-]+$/', $repo)) {
-        return null;
-    }
-    return $repo;
-}
+// coursePublishSlug() moved to includes/helpers.php so the analytics rule
+// derivation can agree with it without pulling in a database connection.
+// This file remains the owner of everything else about publishing.
+
 
 /**
  * Normalise the publish base dir (COURSES_PUBLISH_DIR or a test override) to

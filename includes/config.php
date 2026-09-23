@@ -468,6 +468,73 @@ if (!defined('SURVEYS_DB_PATH')) {
 }
 
 /**
+ * ANALYTICS_DB_PATH: Full path to the front-end analytics SQLite database (#424).
+ *
+ * Separate from the main database: it is a machine-written store of web hits
+ * (tens of thousands of rows a day) with no audit triggers, and the ingester
+ * writes to it in bulk while people browse the app.
+ */
+if (!defined('ANALYTICS_DB_PATH')) {
+    $envAnalyticsDb = getenv('ANALYTICS_DB_PATH');
+    define('ANALYTICS_DB_PATH', $envAnalyticsDb ? normalizePath($envAnalyticsDb) : normalizePath(STORAGE_DIR . 'analytics.db'));
+}
+
+/**
+ * ANALYTICS_BEACON_PUBLIC_URL: Public directory containing a.js and collect.php.
+ *
+ * Must allow anonymous requests, independently of the private app's IIS Basic
+ * Authentication. Example: https://learn.bcpublicservice.gov.bc.ca/analytics
+ * Publish only those two files; the other analytics pages remain private.
+ * No app-origin fallback: snippets are unavailable until this is configured.
+ */
+if (!defined('ANALYTICS_BEACON_PUBLIC_URL')) {
+    $envBeaconPublicUrl = getenv('ANALYTICS_BEACON_PUBLIC_URL');
+    define('ANALYTICS_BEACON_PUBLIC_URL', $envBeaconPublicUrl ? rtrim($envBeaconPublicUrl, '/') : '');
+}
+
+/**
+ * ANALYTICS_LOG_SOURCES: Registry of IIS sites whose W3C access logs feed the
+ * front-end analytics ingester (#424). Keyed like CONTENT_INVENTORY_SOURCES.
+ *
+ * Each source: label, the canonical host its pages are served on (used when a
+ * log line has no cs-host field), the folder holding that site's
+ * u_exYYMMDD.log files, and whether the site uses IIS Basic Authentication with IDIR credentials (only
+ * then is cs-username treated as an IDIR and sent for demographic resolution).
+ * An empty log_dir disables the source. Override in config.local.php:
+ *
+ *   define('ANALYTICS_LOG_SOURCES', [
+ *       'intranet' => [
+ *           'label' => 'Learning (Intranet)',
+ *           'host' => 'gww.bcpublicservice.gov.bc.ca',
+ *           'log_dir' => 'E:\\LogFiles\\SSO\\W3SVC1',
+ *           'authenticated' => true,
+ *       ],
+ *       'public' => [
+ *           'label' => 'Public (NonSSO)',
+ *           'host' => 'learn.bcpublicservice.gov.bc.ca',
+ *           'log_dir' => 'E:\\LogFiles\\NON-SSO\\W3SVC4',
+ *           'authenticated' => false,
+ *       ],
+ *   ]);
+ */
+if (!defined('ANALYTICS_LOG_SOURCES')) {
+    define('ANALYTICS_LOG_SOURCES', [
+        'intranet' => [
+            'label' => 'Learning (Intranet)',
+            'host' => 'gww.bcpublicservice.gov.bc.ca',
+            'log_dir' => '',
+            'authenticated' => true,
+        ],
+        'public' => [
+            'label' => 'Public (NonSSO)',
+            'host' => 'learn.bcpublicservice.gov.bc.ca',
+            'log_dir' => '',
+            'authenticated' => false,
+        ],
+    ]);
+}
+
+/**
  * SQLITE_BACKUP_MIRROR_DIR: Optional secondary directory for verified backup copies.
  *
  * Intended for a mounted network share or other off-host replication target.

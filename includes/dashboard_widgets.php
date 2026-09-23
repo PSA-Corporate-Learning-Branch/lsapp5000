@@ -168,6 +168,12 @@ function dashboardWidgetRegistry(): array
             'description' => 'Documentation pages you have bookmarked.',
             'added'       => '2026-07-25',
         ],
+        'content-traffic' => [
+            'title'       => 'Content traffic',
+            'width'       => 6,
+            'description' => 'Hits and visitors to our learning content over the last 30 days, and the busiest courses (front-end analytics).',
+            'added'       => '2026-08-15',
+        ],
     ];
 }
 

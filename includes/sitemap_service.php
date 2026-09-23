@@ -45,6 +45,7 @@ function sitemapGroups(): array
 {
     return [
         ['key' => 'root', 'dir' => '', 'label' => 'Main pages (root)', 'recursive' => false],
+        ['key' => 'analytics', 'dir' => 'analytics', 'label' => 'Front-end Analytics', 'recursive' => true],
         ['key' => 'audit', 'dir' => 'audit', 'label' => 'Audit Log', 'recursive' => true],
         ['key' => 'content-inventory', 'dir' => 'content-inventory', 'label' => 'Content Inventory', 'recursive' => true],
         ['key' => 'course-changes', 'dir' => 'course-changes', 'label' => 'Course Change Requests', 'recursive' => true],
@@ -166,6 +167,12 @@ function sitemapClassify(string $relPath, string $source): array
     // 6. iCal feed: public, gated by a per-user revocable bearer token.
     if ($firstSeg === 'ical') {
         return ['kind' => 'public', 'notes' => ['bearer-token gated (public)']];
+    }
+
+    // 6b. Analytics beacon collector: a write-nothing 1×1 GIF whose IIS log
+    //     line is the record; public by design (may be served from NonSSO too).
+    if ($relPath === 'analytics/collect.php') {
+        return ['kind' => 'public', 'notes' => ['analytics beacon pixel — write-nothing (public by design)']];
     }
 
     // 7. Controllers/APIs guarded by a capability function rather than

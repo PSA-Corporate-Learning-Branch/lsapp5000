@@ -9,11 +9,16 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 require_once __DIR__ . '/../includes/content_inventory_service.php';
+require_once __DIR__ . '/../includes/analytics_content_feed_service.php';
 
 requireAuth(false);
 
 $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
+// Real usage per file from the analytics feed (#424); the table is created
+// lazily so the browser works before the first nightly feed run.
+analyticsContentFeedEnsureSchema($liDb);
+$feedUpdatedAt = analyticsContentFeedUpdatedAt($liDb);
 $baseUrl = LEARNING_INVENTORY_BASE_URL;
 $scanRoot = LEARNING_INVENTORY_SCAN_ROOT ?: 'E:\\WebSites\\Prod\\BCPSA\\Intranet\\wwwroot\\Learning';
 
@@ -74,6 +79,10 @@ if ($filter === 'junk') {
     $conditions[] = 'f.is_junk = 1';
 } elseif ($filter === 'dead_tech') {
     $conditions[] = 'f.is_dead_tech = 1';
+} elseif ($filter === 'nohits') {
+    // Pages/downloads with no recorded traffic in 12 months — the honest
+    // version of "not accessed since…", from the access logs.
+    $conditions[] = '(fh.file_id IS NULL OR fh.hits_365d = 0) AND ' . analyticsCountableExtensionSql('f.extension');
 }
 if ($search !== '') {
     $conditions[] = 'f.name LIKE :search';
@@ -105,16 +114,19 @@ $orderBy = match ($sort) {
     'modified_desc' => 'f.modified_at DESC',
     'modified_asc' => 'f.modified_at ASC',
     'size_asc' => 'f.size_bytes ASC',
+    'hits_desc' => 'COALESCE(fh.hits_365d, 0) DESC, f.size_bytes DESC',
+    'lasthit_desc' => 'fh.last_hit_at DESC NULLS LAST, f.size_bytes DESC',
     default => 'f.size_bytes DESC',
 };
+$fromClause = 'files f LEFT JOIN file_hits fh ON fh.file_id = f.id';
 
 // Count total matching
-$countStmt = $liDb->prepare("SELECT COUNT(*) FROM files f $whereClause");
+$countStmt = $liDb->prepare("SELECT COUNT(*) FROM $fromClause $whereClause");
 $countStmt->execute($params);
 $totalResults = (int)$countStmt->fetchColumn();
 
 // Sum total size of matching
-$sumStmt = $liDb->prepare("SELECT COALESCE(SUM(f.size_bytes), 0) FROM files f $whereClause");
+$sumStmt = $liDb->prepare("SELECT COALESCE(SUM(f.size_bytes), 0) FROM $fromClause $whereClause");
 $sumStmt->execute($params);
 $totalMatchingSize = (int)$sumStmt->fetchColumn();
 
@@ -122,7 +134,7 @@ $totalPages = max(1, (int)ceil($totalResults / $perPage));
 $page = min($page, $totalPages);
 $offset = ($page - 1) * $perPage;
 
-$stmt = $liDb->prepare("SELECT f.* FROM files f $whereClause ORDER BY $orderBy LIMIT :limit OFFSET :offset");
+$stmt = $liDb->prepare("SELECT f.*, fh.hits_30d, fh.hits_365d, fh.last_hit_at FROM $fromClause $whereClause ORDER BY $orderBy LIMIT :limit OFFSET :offset");
 foreach ($params as $k => $v) {
     $stmt->bindValue($k, $v);
 }
@@ -281,6 +293,7 @@ include __DIR__ . '/../includes/header.php';
                         <option value="">All files</option>
                         <option value="junk" <?= $filter === 'junk' ? 'selected' : '' ?>>Junk files only</option>
                         <option value="dead_tech" <?= $filter === 'dead_tech' ? 'selected' : '' ?>>Dead technology only</option>
+                        <option value="nohits" <?= $filter === 'nohits' ? 'selected' : '' ?>>No hits in 12 months (pages &amp; downloads)</option>
                     </select>
                 </div>
 
@@ -300,6 +313,8 @@ include __DIR__ . '/../includes/header.php';
                         <option value="modified_desc" <?= $sort === 'modified_desc' ? 'selected' : '' ?>>Newest modified</option>
                         <option value="modified_asc" <?= $sort === 'modified_asc' ? 'selected' : '' ?>>Oldest modified</option>
                         <option value="name_asc" <?= $sort === 'name_asc' ? 'selected' : '' ?>>Name A-Z</option>
+                        <option value="hits_desc" <?= $sort === 'hits_desc' ? 'selected' : '' ?>>Most hits (12 mo)</option>
+                        <option value="lasthit_desc" <?= $sort === 'lasthit_desc' ? 'selected' : '' ?>>Most recently hit</option>
                     </select>
                 </div>
 
@@ -410,6 +425,8 @@ include __DIR__ . '/../includes/header.php';
                                     <th class="text-end">Size</th>
                                     <th>Copies</th>
                                     <th>Modified</th>
+                                    <th class="text-end"><abbr title="Requests recorded by front-end analytics in the last 12 months (pages and downloads only)<?= $feedUpdatedAt ? '; updated ' . htmlspecialchars($feedUpdatedAt) . ' UTC' : '' ?>" class="text-decoration-none">Hits (12 mo)</abbr></th>
+                                    <th>Last hit</th>
                                     <th>Flags</th>
                                 </tr>
                             </thead>
@@ -460,6 +477,15 @@ include __DIR__ . '/../includes/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td class="small text-nowrap"><?= $file['modified_at'] ? date('M j, Y', strtotime($file['modified_at'])) : '—' ?></td>
+                                    <?php if (analyticsIsCountableExtension($file['extension'])) : ?>
+                                    <td class="text-end small text-nowrap"><?= number_format((int)($file['hits_365d'] ?? 0)) ?><?php if ((int)($file['hits_30d'] ?? 0) > 0) :
+                                        ?> <span class="text-body-secondary">(<?= number_format((int)$file['hits_30d']) ?> · 30d)</span><?php
+                                                                           endif; ?></td>
+                                    <td class="small text-nowrap"><?= !empty($file['last_hit_at']) ? date('M j, Y', strtotime($file['last_hit_at'] . ' UTC')) : '<span class="text-body-secondary">none</span>' ?></td>
+                                    <?php else : ?>
+                                    <td class="text-end small text-body-secondary" title="Assets are not counted (only pages and downloads)">—</td>
+                                    <td class="small text-body-secondary">—</td>
+                                    <?php endif; ?>
                                     <td>
                                         <?php if ($queued === 'pending') : ?>
                                             <span class="badge bg-info-subtle text-info-emphasis">queued</span>

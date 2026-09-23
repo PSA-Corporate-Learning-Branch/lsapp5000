@@ -4,6 +4,7 @@
   "description": "Accessibility and screenshot tools for Course Management System",
   "private": true,
   "scripts": {
+    "test:beacon": "node --test tests/js/analytics-beacon.test.js",
     "axe": "node scripts/axe-audit.js",
     "keyboard": "node scripts/keyboard-audit.js",
     "pa11y": "node scripts/pa11y-audit.js",

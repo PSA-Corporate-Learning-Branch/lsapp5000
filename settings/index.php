@@ -56,6 +56,9 @@ $base = APP_BASE_PATH;
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/analytics.php">Analytics</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/backup-status.php">Backup Status</a>
                     </li>
                     <li class="nav-item">
@@ -207,6 +210,22 @@ $base = APP_BASE_PATH;
                             </div>
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/scheduling.php" class="btn btn-sm btn-outline-primary">
+                                    Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Analytics Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-graph-up"></i> Analytics<?= docInfoIcon('docs/guides/analytics.md', 'About front-end analytics') ?></h2>
+                                <p class="card-text text-body-secondary">
+                                    Front-end analytics health (log sources, visitor resolver, nightly maintenance), the de-identification horizon and retention, ignore lists, and pepper rotation.
+                                </p>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/analytics.php" class="btn btn-sm btn-outline-primary">
                                     Configure
                                 </a>
                             </div>

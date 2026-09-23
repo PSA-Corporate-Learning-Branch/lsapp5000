@@ -1516,7 +1516,10 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('course_repo_conversion',   'Course Repo Conversion',        'tools/process_course_repo_conversions.php',   '* * * * *',   'any',     20),
     ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
     ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22),
-    ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23);
+    ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23),
+    ('analytics_ingest',         'Analytics Log Ingest',          'tools/analytics-ingest.php',                  '*/5 * * * *', 'any',     24),
+    ('analytics_resolve_visitors', 'Analytics Visitor Resolver',  'tools/analytics-resolve-visitors.php',        '* * * * *',   'any',     25),
+    ('analytics_maintenance',    'Analytics Maintenance',         'tools/analytics-maintenance.php',             '30 3 * * *',  'any',     26);
 
 -- Course "convert legacy content folder to GitHub repo" job queue.
 -- Each row is a one-off background job: the course page enqueues it (instant);

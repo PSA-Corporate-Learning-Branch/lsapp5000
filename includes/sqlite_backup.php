@@ -5,6 +5,7 @@
 // temp filenames. No user input flows into any file path.
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/analytics_lifecycle.php';
 
 /**
  * Default registry of SQLite databases managed by the backup task.
@@ -13,7 +14,8 @@ require_once __DIR__ . '/config.php';
  *   label: string,
  *   path: string,
  *   required_tables: list<string>,
- *   required: bool
+ *   required: bool,
+ *   sanitize_sql?: list<string>
  * }>
  */
 function sqliteBackupRegistry(): array
@@ -23,6 +25,7 @@ function sqliteBackupRegistry(): array
     $testNewsletterPath = $isTest ? (getenv('LSAPP_TEST_NEWSLETTER_DB_PATH') ?: '') : '';
     $testContentPath = $isTest ? (getenv('LSAPP_TEST_CONTENT_INVENTORY_DB_PATH') ?: '') : '';
     $testSurveysPath = $isTest ? (getenv('LSAPP_TEST_SURVEYS_DB_PATH') ?: '') : '';
+    $testAnalyticsPath = $isTest ? (getenv('LSAPP_TEST_ANALYTICS_DB_PATH') ?: '') : '';
 
     return [
         'main' => [
@@ -48,6 +51,31 @@ function sqliteBackupRegistry(): array
             'path' => $testSurveysPath ?: SURVEYS_DB_PATH,
             'required_tables' => ['surveys', 'responses', 'sync_runs'],
             'required' => false,
+        ],
+        // Frozen rollups hold unique-visitor counts that exist nowhere else:
+        // the keys behind them are destroyed by design and were never in the
+        // IIS logs, so this database cannot be rebuilt by re-ingesting. It is
+        // the one secondary database with genuinely unrecoverable content.
+        // The only database here whose snapshot is reduced before it is kept.
+        // Backups are retained for up to 12 months, which would otherwise
+        // preserve whatever was identifiable on the day each snapshot was
+        // taken — plaintext IDIRs pending resolution, live visitor keys,
+        // division and branch — for a year, long past the 7-day IDIR TTL and
+        // the 35-day de-identification horizon those fields are promised.
+        //
+        // What is kept is what a restore genuinely cannot rebuild: the frozen
+        // rollups (their visitor keys are destroyed by design and were never
+        // in the IIS logs), month_state (without the freeze facts a restore
+        // would recompute frozen months from destroyed keys and get zero),
+        // the ingest cursors (without them a restore re-reads every log and
+        // `hits` has no unique constraint to catch the duplicates), the
+        // attribution rules, and the hits themselves minus their identity.
+        'analytics' => [
+            'label' => 'Front-end Analytics Database',
+            'path' => $testAnalyticsPath ?: ANALYTICS_DB_PATH,
+            'required_tables' => ['hits', 'rollups', 'month_state'],
+            'required' => false,
+            'sanitize_sql' => analyticsSnapshotSanitizeSql(),
         ],
     ];
 }
@@ -161,6 +189,33 @@ function sqliteBackupCreateSnapshot(string $sourcePath, string $destinationPath)
     } finally {
         $destination->close();
         $source->close();
+    }
+}
+
+/**
+ * Reduce a freshly-created snapshot in place, before it is verified and kept.
+ *
+ * Operates only on the copy: the live database is never touched. Used for
+ * databases holding data whose retention promise is shorter than the backup
+ * retention policy.
+ *
+ * @param list<string> $statements
+ */
+function sqliteBackupSanitizeSnapshot(string $snapshotPath, array $statements): void
+{
+    if ($statements === []) {
+        return;
+    }
+    $db = new SQLite3($snapshotPath, SQLITE3_OPEN_READWRITE);
+    $db->busyTimeout(5000);
+    try {
+        foreach ($statements as $sql) {
+            if ($db->exec($sql) === false) {
+                throw new RuntimeException("Snapshot sanitisation failed on: $sql");
+            }
+        }
+    } finally {
+        $db->close();
     }
 }
 
@@ -347,7 +402,7 @@ function sqliteBackupPrunePeriod(string $directory, int $retain): array
 
 /**
  * @param array{
- *   registry?: array<string, array{label: string, path: string, required_tables: list<string>, required: bool}>,
+ *   registry?: array<string, array{label: string, path: string, required_tables: list<string>, required: bool, sanitize_sql?: list<string>}>,
  *   root_dir?: string,
  *   mirror_dir?: string|null,
  *   now?: DateTimeImmutable,
@@ -431,6 +486,8 @@ function sqliteBackupRun(array $options = []): array
             }
 
             sqliteBackupCreateSnapshot($database['path'], $tempDailyPath);
+            // Reduce before verifying, so what is verified is what is kept.
+            sqliteBackupSanitizeSnapshot($tempDailyPath, $database['sanitize_sql'] ?? []);
             $verification = sqliteBackupVerifySnapshot($tempDailyPath, $database['required_tables']);
             $restoreProbe = $verifyRestore
                 ? sqliteBackupRestoreProbe($tempDailyPath, $tmpDir, $database['required_tables'])

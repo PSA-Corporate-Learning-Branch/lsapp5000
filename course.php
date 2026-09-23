@@ -14,6 +14,7 @@ require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_relationship_service.php';
 require_once __DIR__ . '/includes/course_outcome_service.php';
+require_once __DIR__ . '/includes/analytics_course_tab.php';
 
 requireAuth();
 
@@ -587,8 +588,8 @@ $showSchedulingTab = in_array(
     true
 ) && schedulingVisibleToCurrentUser();
 
-// Main page tabs: info (default), survey, reviews, changes
-$validTabs = ['info', 'survey', 'reviews', 'changes'];
+// Main page tabs: info (default), survey, reviews, stats (front-end analytics, #424), changes
+$validTabs = ['info', 'survey', 'reviews', 'stats', 'changes'];
 if ($showSchedulingTab) {
     $validTabs[] = 'scheduling';
 }
@@ -1673,6 +1674,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     'info' => 'Showing the course info tab.',
                     'survey' => 'Showing the survey tab.',
                     'reviews' => 'Showing the reviews tab.',
+                    'stats' => 'Showing the front-end stats tab.',
                     'scheduling' => 'Showing the scheduling tab.',
                     'changes' => 'Showing the course changes tab.',
                 ];
@@ -1702,6 +1704,13 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <?php if ($hasReviews) : ?>
                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($courseReviews) ?></span>
                         <?php endif; ?>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a id="course-tab-stats" class="nav-link <?= $mainTab === 'stats' ? 'active' : '' ?>" <?= $mainTab === 'stats' ? 'aria-current="page"' : '' ?>
+                       href="?id=<?= urlencode($courseId) ?>&tab=stats"
+                       hx-get="?id=<?= urlencode($courseId) ?>&tab=stats" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
+                        <i class="bi bi-graph-up me-1" aria-hidden="true"></i>Front-end Stats
                     </a>
                 </li>
                 <?php if ($showSchedulingTab) : ?>
@@ -2660,6 +2669,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php else : ?>
             <p class="text-body-secondary">No resource reviews yet for this course.</p>
                 <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($mainTab === 'stats') : ?>
+                <?php analyticsRenderCourseTab(getAnalyticsDb(), $courseId, $base, $_GET, isAdmin()); ?>
             <?php endif; ?>
 
             <?php if ($mainTab === 'changes') : ?>

@@ -192,6 +192,35 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 23,
         ],
+        'analytics_ingest' => [
+            'label' => 'Analytics Log Ingest',
+            // Tails each configured IIS site's access logs into analytics.db
+            // (#424): a budgeted, resumable slice per firing, so dashboards lag
+            // the logs by minutes. No-ops quickly when no source is configured.
+            'command' => [PHP_CLI, $projectRoot . 'tools/analytics-ingest.php'],
+            'schedule' => '*/5 * * * *',
+            'platform' => 'any',
+            'sort_order' => 24,
+        ],
+        'analytics_resolve_visitors' => [
+            'label' => 'Analytics Visitor Resolver',
+            // Resolves pending IDIRs to ministry/division/branch via the
+            // demographic API (rate-limited, budgeted) and deletes the IDIR.
+            // Exits immediately when nothing is pending.
+            'command' => [PHP_CLI, $projectRoot . 'tools/analytics-resolve-visitors.php'],
+            'schedule' => '* * * * *',
+            'platform' => 'any',
+            'sort_order' => 25,
+        ],
+        'analytics_maintenance' => [
+            'label' => 'Analytics Maintenance',
+            // Nightly: retention prune, period rollups, de-identification of
+            // hits older than the horizon (only once their month is rolled up).
+            'command' => [PHP_CLI, $projectRoot . 'tools/analytics-maintenance.php'],
+            'schedule' => '30 3 * * *',
+            'platform' => 'any',
+            'sort_order' => 26,
+        ],
     ];
 }
 

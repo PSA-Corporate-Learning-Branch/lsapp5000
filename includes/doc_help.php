@@ -92,6 +92,10 @@ function docHelpEntry(string $docPath): ?array
                 'title' => 'Analytics and Reports',
                 'blurb' => "Reporting views across the app: dashboard leaderboards and widgets, a full-screen presentation dashboard, and saved-query exports. Numbers reflect the latest synced data, so keep sync current for accurate reporting.",
             ],
+            'docs/guides/analytics.md' => [
+                'title' => 'Front-end Analytics',
+                'blurb' => "Traffic to the learning content we serve, read from the web server's access logs (plus a drop-in for content hosted elsewhere): a Front-end Stats tab on every course, site-wide pages, ministry participation, and real usage data in the content inventory. Visitors are counted with an anonymous key; the IDIR is deleted once its ministry is looked up.",
+            ],
             'docs/guides/documentation-hub.md' => [
                 'title' => 'The Documentation Hub',
                 'blurb' => "A searchable, GitHub-synced viewer for the app's docs. Anyone can browse, search, and read pages; admins can edit, create, rename, and delete them in-app, committing changes straight back to the repository.",

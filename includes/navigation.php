@@ -75,6 +75,7 @@ function appNavigation(): array
         $courses[] = ['key' => 'catalog-manager', 'label' => 'Catalog Manager', 'href' => $base . '/catalog-manager.php'];
     }
     $courses[] = ['key' => 'surveys',          'label' => 'Surveys',                 'href' => $base . '/surveys/'];
+    $courses[] = ['key' => 'analytics',        'label' => 'Front-end Stats',         'href' => $base . '/analytics/'];
     $courses[] = ['key' => 'course-roles',     'label' => 'Course Team Roles',       'href' => $base . '/course_roles.php'];
     $courses[] = ['key' => 'course-changes',   'label' => 'Change Requests',         'href' => $base . '/course-changes/'];
     $courses[] = ['key' => 'change-guidance',  'label' => 'Change Request Guidance', 'href' => $base . '/course-changes/guidance.php'];

@@ -10,6 +10,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
 require_once __DIR__ . '/../includes/content_inventory_service.php';
+require_once __DIR__ . '/../includes/analytics_content_feed_service.php';
 
 requireAuth(false);
 
@@ -46,6 +47,10 @@ $summaryStmt = $liDb->prepare(
 );
 $summaryStmt->execute($sourceParams);
 $summary = $summaryStmt->fetch();
+
+// Real usage from the analytics feed (#424): pages/downloads with no hits in 12 months.
+analyticsContentFeedEnsureSchema($liDb);
+$hitSummary = analyticsFileHitsSummary($liDb, $source !== '' ? $source : null);
 $totalFiles = (int)$summary['total_files'];
 
 if ($totalFiles === 0) {
@@ -342,7 +347,7 @@ include __DIR__ . '/../includes/header.php';
             </details>
 
             <!-- Summary Cards -->
-            <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mt-3">
+            <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3 mt-3">
                 <div class="col">
                     <div class="card h-100">
                         <div class="card-body text-center">
@@ -388,7 +393,32 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
+                <div class="col">
+                    <div class="card h-100 <?= $hitSummary['updated_at'] ? 'border-primary' : '' ?>">
+                        <div class="card-body text-center">
+                            <?php if ($hitSummary['updated_at']) : ?>
+                            <a href="<?= $base ?>/content-inventory/files.php?filter=nohits<?= $source !== '' ? '&source=' . urlencode($source) : '' ?>" class="text-decoration-none">
+                                <div class="fs-3 fw-bold text-primary-emphasis"><?= number_format($hitSummary['no_hit_files']) ?></div>
+                                <div class="small text-body-secondary">No Hits in 12 Months</div>
+                            </a>
+                            <div class="fs-6 text-body-secondary"><?= formatSizeHuman($hitSummary['no_hit_bytes']) ?> · of <?= number_format($hitSummary['countable_files']) ?> pages/downloads</div>
+                            <?php else : ?>
+                            <div class="fs-3 fw-bold text-body-secondary">—</div>
+                            <div class="small text-body-secondary">No Hits in 12 Months</div>
+                            <div class="fs-6 text-body-secondary">traffic feed not run yet</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
             </div>
+            <?php if ($hitSummary['updated_at']) : ?>
+            <p class="small text-body-secondary mt-2 mb-0">
+                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                "No hits" comes from the web server access logs via <a href="<?= $base ?>/analytics/">front-end analytics</a> and is the reliable staleness signal —
+                NTFS last-access times are usually not maintained on the server. Only pages and downloads are counted; assets never register hits.
+                Updated <?= htmlspecialchars($hitSummary['updated_at']) ?> UTC.
+            </p>
+            <?php endif; ?>
 
             <!-- Content Index (#307; admin-level since #426) -->
             <?php if (isAdmin()) :

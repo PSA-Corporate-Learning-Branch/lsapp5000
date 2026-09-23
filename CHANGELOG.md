@@ -203,6 +203,129 @@ history and closed PRs.
   enrolment sync before the weekly campaign so the numbers are fresh.
 
 ### Changed
+- **Analytics: privacy horizons now hold in the backup set and the visitors
+  table, and the deletion-safety feed refuses to publish a guess.** (#424)
+  Backup snapshots of `analytics.db` are reduced before they are kept — the
+  visitors table is dropped and visitor keys, division and branch are cleared,
+  then the file is VACUUMed so the deleted pages are actually gone — because a
+  monthly snapshot retained for 12 months would otherwise preserve a plaintext
+  IDIR and live visitor keys for a year past the 7- and 35-day promises. What
+  the snapshot exists to protect is untouched: frozen rollups, freeze state,
+  ingest cursors and attribution rules. Visitor rows are now retired as soon as
+  no keyed hit still needs them, instead of surviving to the 400-day raw
+  retention cutoff as a standing per-person record. The content-inventory
+  traffic feed is no longer rebuilt when maintenance detects that ingest is
+  behind — it replaced a known-good snapshot with one that marked live content
+  as untouched, and the inventory reads a missing row as "no traffic", which is
+  the answer that authorises a deletion. The last healthy snapshot is retained,
+  its provenance is recorded, and the deletion queue shows a warning when the
+  figures are not current. Also: a source that stopped exactly on a batch
+  boundary could stay flagged behind forever, blocking rollups and
+  de-identification; the hit that triggered a stale-visitor refresh kept the old
+  ministry; all-time summaries could report zero hits alongside a positive
+  visitor estimate once raw hits were pruned; unknown visitor counts were
+  dropped in overview totals and charts; and the Pages report could merge
+  several courses sharing a path and link to an arbitrary one of them.
+- **Analytics: forged beacons can no longer inflate stats or suppress a
+  deletion warning.** (#424) `analytics/collect.php` is public by design, and
+  every course auto-accepts its own id as a site key — an id any authenticated
+  user knows. A beacon naming one of our own hosts is now rejected: those hosts
+  are already covered by their access logs, so accepting one was double
+  counting even before considering forgery. The content-inventory traffic feed
+  is also restricted to hits parsed from the web server's own logs, since it
+  decides whether a file looks abandoned enough to delete and must not be
+  writable by anyone who can send an HTTP request.
+- **Analytics: the visitor-key pepper is no longer silently replaceable, and
+  maintenance cannot stall unnoticed.** (#424) `getAppSetting()` returns null
+  both for "no such setting" and for "stored but could not be decrypted", so a
+  missing or mismatched `LSAPP_ENCRYPTION_KEY` looked exactly like a first run
+  and the pepper was quietly regenerated — orphaning every visitor key ever
+  recorded, with no rotation stamp and no log line. It now refuses, and leaves
+  the stored value alone since it is still good with the right key. The
+  "ingest is behind" skip no longer counts sources that are no longer
+  configured (a decommissioned source's last stalled run blocked
+  de-identification site-wide and indefinitely while the retention prune
+  carried on), and a run of consecutive skips is now counted, reported and
+  logged as an error rather than left to be noticed. Manual attribution rules
+  pointing at a deleted course are retired so their traffic falls back to the
+  unattributed worklist instead of being credited to an id that no longer
+  exists. New `appSettingExists()` in `includes/app_settings.php`.
+- **Analytics: attribution rules stop churning, and published courses get
+  attributed at all.** (#424) The auto-rule sync's "nothing changed" check
+  compared a SQLite `ORDER BY` (binary collation) against a PHP sort (which
+  compares numeric strings numerically), and course ids are 14-digit numeric
+  strings of differing lengths — so the check essentially never matched and the
+  entire ~900-row rule set was deleted and reinserted every five minutes.
+  Re-attribution now compares the full set of courses claiming each prefix
+  rather than only which prefixes exist, so a folder that two courses claimed
+  and one abandons no longer leaves its hits credited to the course that walked
+  away. And the `auto:published` rule now uses the GitHub repo name the
+  publisher actually deploys to instead of the course-name slug — two different
+  namespaces, so the rule had matched nothing and a published course site
+  recorded no traffic. `parseGitHubRepoUrl()` and `coursePublishSlug()` moved to
+  `includes/helpers.php`: they are pure string parsing, and living behind
+  `github_client.php` forced every caller through a database connection just to
+  read a repo name off a URL.
+- **Analytics: ingest cursors are per-directory, and the no-JS beacon works.**
+  (#424) `log_files` was keyed on `(source, filename)` with no directory, so
+  repointing a source's `log_dir` at a share using the same daily filenames
+  made every file look already-read — the historical window was silently
+  skipped while new dailies ingested normally, so the source looked healthy.
+  The cursor is now keyed on the directory too; existing cursors are migrated
+  onto their source's configured directory rather than reset, since resetting
+  would re-ingest every log and `hits` has no unique constraint to catch the
+  duplicates. `--ignore-before` can now widen the window as its help has always
+  claimed: a file closed out *without being read* is recorded as such and
+  reconsidered, where previously the "already complete" check ran first and the
+  flag could only ever narrow. And the documented `<noscript>` beacon pixel is
+  no longer discarded on arrival — it sends only a site key, so it now falls
+  back to the Referer for the page URL, while a beacon carrying an unusable
+  `u=` is still dropped rather than quietly substituting a different source.
+- **Analytics: data minimisation and a crash guard.** (#424) De-identification
+  now drops `division` and `branch` from a hit along with its visitor key.
+  Nulling only the key left `(ministry, division, branch)` on every row at full
+  second precision, and a real `level3_branch` is a handful of people — so
+  grouping de-identified rows on that tuple reconstructed the individual trail
+  the horizon exists to destroy. Ministry, the actual reporting dimension,
+  is unaffected. Job title (`jobcode_desc`) and employment status are no longer
+  collected at all — nothing ever read them, and job title beside ministry and
+  branch is close to a direct identifier; values already stored are cleared on
+  the next maintenance run. The beacon now sends origin and path only, instead
+  of full URLs whose query strings landed verbatim in the collector's access
+  log next to the username. And an array-valued `?from[]=`/`?to[]=` no longer
+  throws an uncaught TypeError on the six analytics pages and the course stats
+  tab.
+- **Analytics: four correctness fixes from the #424 review.** (#424) Unique
+  visitors on the Pages and Ministries views were badly inflated for any range
+  that started mid-month — day rollups exist only for the site/source/course
+  scopes, so a partially covered month contributed its *entire* unique count
+  (a page with 2 real visitors read as ≈42). Partial months are now capped by
+  the hit count in the covered window, which is an exact ceiling needing no
+  visitor keys. Where two courses claim the same URL prefix, a hand-written
+  rule now outranks a derived one instead of the tie breaking on whichever
+  course id sorted first with no way to override it, and the attribution page
+  distinguishes an identical-prefix collision (one course takes all the
+  traffic) from a merely nested prefix, which the old "longest prefix wins"
+  note explained wrongly. `tools/analytics-ingest.php` now takes the
+  scheduler's per-task lock, so the documented first backfill can no longer
+  run concurrently with the every-5-minutes scheduled ingest and silently
+  double-count. And `analytics.db` joined the backup registry — its frozen
+  rollups hold unique counts that exist nowhere else and cannot be rebuilt by
+  re-ingesting.
+- **Analytics: the frozen-month rule is now derived from the data, not from the
+  current settings.** (#424) A month's unique-visitor figures stop being
+  recomputable the moment de-identification destroys the keys behind them, so
+  "frozen" is recorded as a fact (`month_state.deidentified_at`) rather than
+  re-derived from the horizon each night. Previously, widening the horizon — an
+  ordinary settings change — un-froze already de-identified months and rewrote
+  their unique counts as zero, irreversibly. Three related failures go with it:
+  de-identification is now gated on a per-row watermark, so a late-arriving hit
+  can never have its key destroyed before anything counted it; freezing waits
+  until every source has ingested past the month end (bounded by a grace window,
+  so a dormant source cannot stall it); and re-attribution now invalidates the
+  rollups it invalidates — a still-keyed month is recomputed, while a frozen one
+  has its hit counts recomputed exactly and its uniques marked **unknown** and
+  rendered as "—" rather than left silently wrong.
 - **Content Inventory no longer requires superuser access.** (#426) Content search,
   link reports and the deletion queue were gated to super while the content index
   bedded in (#307 Phase 2); all three are now admin, along with approving and
@@ -287,6 +410,57 @@ history and closed PRs.
   repo and opens via its direct link.
 
 ### Added
+- **Front-end analytics — Phase 4: real usage in the content inventory, and a
+  dashboard widget.** (#424) Nightly maintenance now maps the last 12 months
+  of hits onto content-inventory files (`file_hits`), so the inventory shows
+  real usage instead of NTFS timestamps: *Hits (12 mo)* / *Last hit* columns
+  and a **No hits in 12 months** filter in the file browser, folder traffic
+  totals on folder pages, a warning on deletion-queue batches containing files
+  hit in the last 90 days (and per-file hits in the batch view), and a *No
+  Hits in 12 Months* card on the inventory dashboard. New **Content traffic**
+  dashboard widget (last 30 days site-wide + busiest courses).
+- **Front-end analytics — Phase 3: drop-in tracking for content hosted
+  elsewhere.** (#424) `analytics/a.js` (~15 lines, no dependencies) reports a
+  page view to `analytics/collect.php` as an image request; the collector
+  returns a 1×1 GIF and writes nothing — the IIS access-log line is the record,
+  so beacon hits get the same filtering, attribution and privacy treatment as
+  native ones. Public beacon views are anonymous; IDIR-based ministry
+  reporting comes from authenticated private-site access logs. Every course now accepts its own id as a beacon site key
+  (`auto:site_key` rules); the course tab shows the paste-in snippet, and a new
+  **Analytics → Beacon** page generates snippets for registered keys using
+  the configured public beacon URL and lists site keys and hosts reporting.
+- **Front-end analytics — Phase 2: ministries, privacy lifecycle, settings.**
+  (#424) The **visitor resolver** (`analytics_resolve_visitors`, every minute,
+  rate-limited) matches each new authenticated visitor to the demographic
+  directory once, keeps ministry (`Organization`) / division / branch, back-fills
+  their hits, and **deletes the IDIR** (not-found visitors are dropped and not
+  retried; API-down retries stop after 7 days). Ministry participation now
+  fills the course tab's Ministries panel and a new **Ministries** page in
+  `/analytics/`. Nightly **maintenance** (`analytics_maintenance`) freezes
+  unique-visitor rollups per day/month per site/source/course/page/ministry,
+  then removes visitor keys from hits older than the de-identification horizon
+  (35 days) — never recomputing a frozen month — and prunes hits beyond retention
+  (400 days). Unique-visitor figures beyond the horizon are shown as **≈**
+  (rollup-estimated; hits are always exact). Hits now carry a coarse browser /
+  OS / device class (overview breakdown). New **Settings → Analytics** (super):
+  source health, resolver and maintenance status, horizon/retention, ignore
+  lists for usernames and path prefixes, and pepper rotation.
+- **Front-end analytics — Phase 1.** (#424) A new **Front-end Stats** tab on
+  every course page and an `/analytics/` sub-app (Courses menu → *Front-end
+  Stats*): hits, downloads, unique visitors and active days over a date range,
+  a hits/visitors chart, the pages within the course, referrers, and a
+  ministries panel (filled once the Phase 2 demographic resolver lands). Data
+  comes from the IIS access logs of both hosts — nothing is added to served
+  content — tailed every 5 minutes by the new `analytics_ingest` scheduled task
+  into a separate `analytics.db`. Hits are tied to courses by URL path prefix,
+  with rules derived automatically from Production/NIK path links, *Live path*,
+  the Legacy Content folder and the published course-site slug (re-attributing
+  existing traffic when a course is tied to a folder), plus manual rules on the
+  tab or from the **Unattributed** worklist. Privacy is structural: hits store
+  an HMAC visitor key only, the plaintext IDIR is held solely until its ministry
+  is resolved and then deleted, and client IPs / cookies are never parsed out
+  of the log. Requires `ANALYTICS_LOG_SOURCES` in `config.local.php` and IIS
+  logging enabled on the intranet site (it was found switched off).
 - **Docs landing: your functions and their docs.** (#363) The **For [Team]**
   section on the documentation landing is now a two-column layout — the team's
   featured sections on the left, and a new **Your functions** panel on the right
@@ -1250,7 +1424,7 @@ history and closed PRs.
 ### Security
 - **Removed IDIR/network passwords from calendar subscription URLs**
   (audit finding LSA-01). The previous design told users to embed
-  `IDIR:password@host` in the subscription URL behind IIS Windows auth, disclosing
+  `IDIR:password@host` in the subscription URL behind IIS Basic Auth, disclosing
   a reusable network credential. Subscriptions are now gated by per-user,
   revocable, sha256-hashed feed tokens (`calendar_tokens`) with a rolling 12-month
   expiry; the credential-bearing `classes-ical.php` endpoint was removed. (#171)

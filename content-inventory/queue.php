@@ -9,11 +9,18 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/content_inventory_db.php';
+require_once __DIR__ . '/../includes/analytics_content_feed_service.php';
 
 requireAuth(1);
 
 $base = APP_BASE_PATH;
 $liDb = getContentInventoryDb();
+// Real usage per file from the analytics feed (#424): a reviewer should see
+// "this file had traffic last month" before approving a purge.
+analyticsContentFeedEnsureSchema($liDb);
+$feedUpdatedAt = analyticsContentFeedUpdatedAt($liDb);
+$feedStatus = analyticsContentFeedStatus($liDb);
+$recentHitSince = gmdate('Y-m-d H:i:s', strtotime('-90 days'));
 
 /**
  * Format bytes to human-readable size.
@@ -93,13 +100,18 @@ $batchQuery = "
         dq.reviewed_at,
         COUNT(*) as file_count,
         SUM(dq.size_bytes) as total_size,
-        MIN(dq.source) as source
+        MIN(dq.source) as source,
+        COALESCE(SUM(fh.hits_365d), 0) as hits_365d,
+        SUM(CASE WHEN fh.last_hit_at >= :recent_since THEN 1 ELSE 0 END) as recently_hit_files,
+        MAX(fh.last_hit_at) as last_hit_at
     FROM deletion_queue dq
+    LEFT JOIN file_hits fh ON fh.file_id = dq.file_id
     $batchCondition
     GROUP BY dq.batch_id
     ORDER BY dq.flagged_at DESC
 ";
 $batchStmt = $liDb->prepare($batchQuery);
+$batchStmt->bindValue(':recent_since', $recentHitSince);
 if ($statusFilter !== 'all') {
     $batchStmt->bindValue(':status', $statusFilter);
 }
@@ -114,9 +126,11 @@ $viewBatch = trim($_GET['batch'] ?? '');
 $batchFiles = [];
 if ($viewBatch !== '') {
     $batchFilesStmt = $liDb->prepare("
-        SELECT dq.*, f.name, f.extension, f.root_folder, f.is_dead_tech, f.is_junk
+        SELECT dq.*, f.name, f.extension, f.root_folder, f.is_dead_tech, f.is_junk,
+               fh.hits_365d, fh.hits_30d, fh.last_hit_at
         FROM deletion_queue dq
         JOIN files f ON f.id = dq.file_id
+        LEFT JOIN file_hits fh ON fh.file_id = f.id
         WHERE dq.batch_id = ?
         ORDER BY dq.size_bytes DESC
     ");
@@ -213,6 +227,22 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
 
+            <?php if (!$feedStatus['complete']) : ?>
+                <div class="alert alert-warning mt-3" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                    <strong>Traffic figures below are not current.</strong>
+                    The analytics feed was last rebuilt from complete data
+                    <?= $feedStatus['generated_at'] !== null
+                        ? 'on ' . htmlspecialchars(date('M j, Y', strtotime($feedStatus['generated_at'] . ' UTC')))
+                        : '(never)' ?>.
+                    Anything showing &ldquo;no recorded traffic&rdquo; may simply not have been counted yet, so treat it as
+                    unknown rather than unused before approving a deletion.
+                    <?php if ($feedStatus['note'] !== '') : ?>
+                        <span class="d-block small mt-1 text-body-secondary"><?= htmlspecialchars($feedStatus['note']) ?></span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <!-- Confirmation dialog -->
             <?php if ($confirmAction && $confirmBatch) :
                 $confirmStmt = $liDb->prepare("
@@ -292,6 +322,7 @@ include __DIR__ . '/../includes/header.php';
                                         <th class="ps-3">Name</th>
                                         <th>Folder</th>
                                         <th class="text-end">Size</th>
+                                        <th class="text-end"><abbr title="Requests recorded by front-end analytics in the last 12 months (pages and downloads only)" class="text-decoration-none">Hits (12 mo)</abbr></th>
                                         <th>Status</th>
                                     </tr>
                                 </thead>
@@ -304,6 +335,16 @@ include __DIR__ . '/../includes/header.php';
                                         </td>
                                         <td class="small text-body-secondary"><?= htmlspecialchars($bf['root_folder']) ?></td>
                                         <td class="text-end text-nowrap"><?= formatSizeHuman($bf['size_bytes']) ?></td>
+                                        <?php if (analyticsIsCountableExtension($bf['extension'])) : ?>
+                                        <td class="text-end small text-nowrap <?= !empty($bf['last_hit_at']) && $bf['last_hit_at'] >= $recentHitSince ? 'text-warning-emphasis fw-semibold' : '' ?>">
+                                            <?= number_format((int)($bf['hits_365d'] ?? 0)) ?>
+                                            <?php if (!empty($bf['last_hit_at'])) :
+                                                ?><br><span class="text-body-secondary fw-normal">last <?= htmlspecialchars(date('M j', strtotime($bf['last_hit_at'] . ' UTC'))) ?></span><?php
+                                            endif; ?>
+                                        </td>
+                                        <?php else : ?>
+                                        <td class="text-end small text-body-secondary" title="Assets are not counted (only pages and downloads)">—</td>
+                                        <?php endif; ?>
                                         <td>
                                             <?php
                                             $badgeClass = match ($bf['status']) {
@@ -363,6 +404,16 @@ include __DIR__ . '/../includes/header.php';
                                 <?= formatSizeHuman($batch['total_size']) ?> &middot;
                                 <?= htmlspecialchars($batch['reason'] ?? '(no reason)') ?>
                             </p>
+                            <?php if ((int)($batch['recently_hit_files'] ?? 0) > 0) : ?>
+                            <p class="small mb-1">
+                                <span class="badge bg-warning-subtle text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><?= number_format((int)$batch['recently_hit_files']) ?> file<?= (int)$batch['recently_hit_files'] === 1 ? '' : 's' ?> with traffic in the last 90 days</span>
+                                <span class="text-body-secondary"><?= number_format((int)$batch['hits_365d']) ?> hits in 12 months; last <?= htmlspecialchars(date('M j, Y', strtotime((string)$batch['last_hit_at'] . ' UTC'))) ?></span>
+                            </p>
+                            <?php elseif ((int)($batch['hits_365d'] ?? 0) > 0) : ?>
+                            <p class="small text-body-secondary mb-1"><?= number_format((int)$batch['hits_365d']) ?> hits in 12 months, none in the last 90 days</p>
+                            <?php elseif ($feedUpdatedAt !== null) : ?>
+                            <p class="small text-body-secondary mb-1">No recorded traffic in 12 months<?= $feedStatus['complete'] ? '' : ' (as of the last complete feed — see the notice above)' ?></p>
+                            <?php endif; ?>
                             <p class="small text-body-secondary mb-0">
                                 Flagged by <strong><?= htmlspecialchars($batch['flagged_by']) ?></strong>
                                 on <?= date('M j, Y g:i A', strtotime($batch['flagged_at'])) ?>

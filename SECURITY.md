@@ -33,7 +33,7 @@ Reflects the 2026-06-05 audit: **0 critical, 0 high**; residual items are tracke
 | A04:2021 Insecure Design | Reviewed | Graduate-by-destructiveness authorization (reversible actions open, irreversible/destructive admin-gated); request/approval workflow for course creation. |
 | A05:2021 Security Misconfiguration | Action needed | No web-server config is tracked in-repo; the documented IIS/Apache/Nginx configs do not all deny `.git/`, source, `database/schema.sql`, or `composer.lock`. Ship hardened configs that mirror `dev_router.php`'s block list (see below). |
 | A06:2021 Vulnerable Components | Monitored | `composer audit` in CI; bundled libraries reviewed (Parsedown safe mode on; Mermaid `securityLevel:strict`; SRI on the one CDN asset). |
-| A07:2021 Auth Failures | Mitigated | IIS Windows Authentication (`REMOTE_USER`); DB-backed sessions; `session_regenerate_id(true)` on first auth; session destroyed and restarted on identity change. |
+| A07:2021 Auth Failures | Mitigated | IIS Basic Authentication (`REMOTE_USER`); DB-backed sessions; `session_regenerate_id(true)` on first auth; session destroyed and restarted on identity change. |
 | A08:2021 Data Integrity Failures | Mitigated | CSRF tokens (`hash_equals`) on all state-changing POSTs. Residual: LearningHUB contact/partner forms trust client-supplied identity and email and inject unescaped values into internal notifications — bind to session + validate (Medium/Low). |
 | A09:2021 Security Logging | Mitigated | Comprehensive `audit_log` triggers capture actor + IP with old→new diffs on insert/update/delete across audited tables; file logging via `app_log`. Recommendation: also log demographic-API-backed person lookups. |
 | A10:2021 SSRF | Reviewed | External HTTP clients exist (GitHub, PSA demographic, CHES) with fixed/derived hosts. The one user-influenced fetch — the newsletter API connection test (admin-gated) — has a DNS-rebinding gap in its private-range guard (Low); resolve-then-check recommended. |
@@ -41,7 +41,7 @@ Reflects the 2026-06-05 audit: **0 critical, 0 high**; residual items are tracke
 ## Security Controls
 
 ### Authentication
-- **Production (IIS)**: Windows Authentication via `REMOTE_USER` (`IDIR\username`); Anonymous Authentication disabled.
+- **Production (IIS)**: Basic Authentication over HTTPS with an IDIR credential prompt, exposed to the app through `REMOTE_USER` (`IDIR\username`); Anonymous Authentication disabled.
 - **Development**: simulated via `DEV_USER` environment variable (SAPI-gated to `cli-server`).
 - Database-backed sessions; `session_regenerate_id(true)` on first authenticated request; session destroyed and restarted if `REMOTE_USER` changes.
 
@@ -169,7 +169,7 @@ If you discover a security vulnerability, please report it via:
 ## Production Deployment Security
 
 ### IIS Configuration
-- Windows Authentication enabled; Anonymous Authentication disabled.
+- Basic Authentication enabled; Anonymous Authentication disabled.
 - HTTPS enforced.
 - Storage directory (`D:\inetpub\data\lsapp\`) outside the web root.
 - **To do (A05):** add `requestFiltering`/`hiddenSegments` (and the Apache/Nginx equivalents) to deny `.git/`, `includes/`, `tools/`, `database/`, `tests/`, `vendor/`, and `*.sql`/`*.lock`/`*.md`/`*.db`.
