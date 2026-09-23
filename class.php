@@ -10,6 +10,7 @@ require_once __DIR__ . '/includes/person_profile_service.php';
 requireAuth();
 
 $classId = $_GET['id'] ?? 0;
+$action = '';
 
 if (!$classId) {
     header('Location: classes.php');
@@ -940,7 +941,7 @@ include 'includes/header.php';
                                                 </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small>
                                             </div>
                                         <?php elseif ($daysAway > 1) : ?>
-                                            <div class="mb-1"><small><strong>Action in <?= htmlspecialchars($daysAway) ?> days </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small></div>
+                                            <div class="mb-1"><small><strong>Action in <?= htmlspecialchars((string) $daysAway) ?> days </strong> (<?= htmlspecialchars(date('M j', $scheduledTimestamp)) ?>)</small></div>
                                         <?php else : ?>
                                             <div class="text-danger-emphasis mb-1">
                                                 <small><strong>
