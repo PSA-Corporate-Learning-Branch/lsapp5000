@@ -10,7 +10,7 @@ Routine reviews are to occur **twice a year** 
 
 Report content
 
-You are welcome to include any additional relevant insights to supplement the items detailed below. For consistency, please use the [report template](https://learningcentre.gww.gov.bc.ca/report-template-for-routine-course-review/) provided.
+You are welcome to include any additional relevant insights to supplement the items detailed below. For consistency, please use the [report template](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template.docx?d=w25014ec9c0e145b6a2e157db4221a79b&csf=1&web=1&e=38NgMT) provided.
 
 - Number of sessions 
 - Number of learners enrolled 
@@ -45,14 +45,14 @@ You are welcome to include any additional relevant insights to supplement the it
     - Note the nos. represent all classifications at that level – “15” would include all CO, AO, etc. at a 15 level). 
 5.  **Get the Course Evaluation Data from your survey report in LSApp**.  
     - Go to the [Courses page in LSApp](https://gww.bcpublicservice.gov.bc.ca/lsapp/courses.php?), and search for your course.
-    - Click the **Survey Report** button (new). This takes you to the amalgamated report of course surveys for all past classes since your course began using CHEFS surveys.  
-    - Set the “date range” on the filter on the left side of the page to the period you are looking at for your roll-up. (NOTE: For FY26, you can use “All” since this will contain all the surveys you want to look at).
-    - If you wish to use your data in an Excel spreadsheet, click the “Export to CSV” green button at the top right. This CSV format mirrors the previous Alchemer Excel output.
-    - Using the data from this report, which is already amalgamated for you, fill in the following on your report Word doc. [See supporting guide below if you need help with this step](https://corporatelearning.gww.gov.bc.ca/routine-review-of-a-course-and-evaluation-process/#support).
+    - Click the **Survey** button right below your course title. This takes you to the amalgamated report of course surveys for all past classes since your course began using CHEFS surveys.  
+    - Set the “date range” on the filter on the right side of the page to the period you are looking at for your roll-up. 
+    - If you wish to use your data in an Excel spreadsheet, click the “Export CSV” button at the bottom right. This CSV format mirrors the previous Alchemer Excel output.
+    - Using the data from this report, which is already amalgamated for you, fill in the following on your report Word doc. 
       - Result of the “Intend to apply” question 
       - Results of the “Learning outcome” questions 
       - Results from any other survey questions that are helpful 
-6.  **Review any Other Feedback** (e.g. Menti polls, other data inputs, if applicable)  If you need help getting feedback out of Menti, [see the supporting guide below](https://corporatelearning.gww.gov.bc.ca/routine-review-of-a-course-and-evaluation-process/#step6guide).
+6.  **Review any Other Feedback** (e.g. Menti polls, other data inputs, if applicable)  If you need help getting feedback out of Menti, see further guidance at the end of this page. 
 7.  **Review facilitator notes/suggestions or direct learner feedback via email (if applicable)** 
     - Gather any available notes from course facilitators as they offer insights into session dynamics and interactions. 
     - Collect any feedback shared via email with facilitators or yourself. 
@@ -71,7 +71,7 @@ You are welcome to include any additional relevant insights to supplement the it
   - Menti results are automatically saved on your course account after each session. When you download the results (Excel format) from a presentation, all session results will be included automatically.
   - *Log into your course **Menti account \> Go to View Results on the session presentation \> Download Spreadsheet \> Individual session results **will be shown as its own sheet within the Excel file.*
 - **Course Survey Data**
-  - Mid-year and annual survey results can be found on the [LSApp Course pages](https://gww.bcpublicservice.gov.bc.ca/lsapp/courses.php?sort=dateadded). Click the blue “Survey Report” button. *(*[*“Z:\Corporate Learning\14. Planning Evaluation & Governance\Evaluations 1735-03\Survey Results”*](https://corporatelearning.gww.gov.bc.ca/Corporate%20Learning/14.%20Planning%20Evaluation%20&%20Governance/Evaluations%201735-03/Alchemer)*\Course Name\Routine Review Reports).*
+  - Mid-year and annual survey results can be found on the LSApp course page.
 - **Facilitator notes/suggestions or direct learner feedback via email (if applicable)**
   - Gather any available notes from course facilitators as they offer insights into session dynamics and interactions.
   - Collect any feedback shared via email with facilitators or yourself.
@@ -120,7 +120,6 @@ I intend to apply the knowledge and skills I gained from this learning back on 
 - Review the open ended feedback to see if there is anything you wish to include. For example, you may review responses to a question about accessibility and note that someone made a recommendation you want to make note of for a future improvement. You can include that in the report. Or someone may have noted a way the course helped them significantly. Include the positive review in your report!
 - You determine what else is of significance for your program as you review the course evaluation feedback, and what you’d like to include beyond the Intent to Apply and Outcome questions. 
 
-[back to step 5](https://corporatelearning.gww.gov.bc.ca/routine-review-of-a-course-and-evaluation-process/#step5)
 
 ##### But Help! I’m combining responses from multiple spreadsheets!
 
@@ -145,5 +144,3 @@ In most cases, you shouldn’t need to combine responses from multiple Excel fil
 - Select “spreadsheet.” 
 - Review your Menti report. If there is information that is significant for you, include that in your report. (This might be results of a poll, or quotes from learners). 
 - Merge/consolidate data for the current reporting period.  
-
-[back to Step 6](https://corporatelearning.gww.gov.bc.ca/routine-review-of-a-course-and-evaluation-process/#step6)
