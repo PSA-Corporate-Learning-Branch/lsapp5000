@@ -127,11 +127,12 @@ function createPersonProfile(
     ?string $personIdir = '',
     ?string $personProfileImage = '',
     string $additionalProfile = '',
-    string $additionalPopover = ''
+    string $additionalPopover = '',
+    ?string $profileKey = null
 ): string {
     $base = APP_BASE_PATH;
     static $profileCounter = 0;
-    $id = $profileCounter++;
+    $id = $profileKey ?? (string) $profileCounter++;
     $rawName = (string)$personName;
     $rawTitle = (string)$personTitle;
     $name = htmlspecialchars($rawName);

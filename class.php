@@ -579,7 +579,8 @@ include 'includes/header.php';
                                 $assignedEmail,
                                 $assignedIdir,
                                 $assignedProfileImage,
-                                $removeAssignedForm
+                                $removeAssignedForm,
+                                profileKey: 'class-assigned-admin'
                             );
                             ?>
                         </div>
@@ -822,7 +823,8 @@ include 'includes/header.php';
                                                 $email,
                                                 $idir,
                                                 $profileImage,
-                                                $removeForm
+                                                $removeForm,
+                                                profileKey: 'class-facilitator-' . rawurlencode($idir)
                                             );
                                         } ?>
                                 </div>
@@ -874,7 +876,7 @@ include 'includes/header.php';
                                             <div>
                                                 <?= $other['start_date'] ? date('M j, Y', strtotime($other['start_date'])) : 'TBD' ?>
                                                 <?php if ($other['venue_name'] || $other['city'] || $other['venue_city']) : ?>
-                                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name']) ?: $other['venue_city'] ?></span>
+                                                    <span class="text-body-secondary">— <?= htmlspecialchars($other['city'] ?: $other['venue_name'] ?: $other['venue_city']) ?></span>
                                                 <?php endif; ?>
                                             </div>
                                             <span class="badge bg-<?= $otherStatusColor ?>-subtle text-<?= $otherStatusColor ?>-emphasis"><?= htmlspecialchars($other['status']) ?></span>
@@ -1053,7 +1055,7 @@ include 'includes/header.php';
                                             <div class="text-body-secondary mt-1" style="font-size: 0.75rem;">
                                                 <i class="bi bi-check-circle text-success" aria-hidden="true"></i>
                                                 <?php
-                                                $dateCompleted = $change['completed_date'] ? date('M j, Y', strtotime($change['date_requested'])) : '';
+                                                $dateCompleted = $change['completed_date'] ? date('M j, Y', strtotime($change['completed_date'])) : '';
                                                 $completedBy = htmlspecialchars(displayName(personFromPrefix($change, 'completed_by_'), 'short'));
                                                 ?>
                                                 Completed <?= !($dateCompleted === '') ? $dateCompleted : '' ?>
