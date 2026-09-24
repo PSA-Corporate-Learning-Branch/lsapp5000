@@ -19,6 +19,7 @@ function digestEventGroupLabel(string $eventTrigger): string
         'course.change.comment'  => 'Course change comments',
         'course.change.progress' => 'Course change progress',
         'course.change.closed'  => 'Course changes closed',
+        'course.change.summary' => 'Change request summaries',
         'course.updated'         => 'Course updates',
         'course.requested.team'  => 'Course requests',
         'page_feedback.closed'   => 'Page feedback closed',
@@ -40,7 +41,7 @@ function findActivePersonByEmail(PDO $db, string $email): ?array
     $stmt = $db->prepare("
         SELECT *
         FROM people
-        WHERE email = ?
+        WHERE lower(email) = lower(?)
           AND status = 'Active'
           AND is_external = 0
         LIMIT 2
@@ -153,6 +154,10 @@ function renderDigestBodies(array $items): array
                 $htmlParts[] = '<li>' . htmlspecialchars($subject) . '</li>';
                 $textParts[] = "  - $subject";
             }
+            if ($event === 'course.change.summary' && !empty($ctx['change_summary'])) {
+                $htmlParts[] = '<li class="change-summary">' . nl2br(htmlspecialchars($ctx['change_summary'])) . '</li>';
+                $textParts[] = $ctx['change_summary'];
+            }
         }
 
         $htmlParts[] = '</ul>';
@@ -183,6 +188,10 @@ function renderDigestBodies(array $items): array
 function processDailyDigests(PDO $db, string $digestDate, bool $dryRun = false): array
 {
     $stats = ['sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+    // Flush due request summaries first, regardless of scheduler ordering at the digest minute.
+    $bundles = processChangeNotificationBundles($db, null, $dryRun);
+    $stats['errors'] = $bundles['errors'];
+    $stats['failed'] = $bundles['failed'];
 
     $tpl = $db->prepare("SELECT * FROM email_templates WHERE slug = 'daily-notification-digest' LIMIT 1");
     $tpl->execute();

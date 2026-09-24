@@ -75,13 +75,16 @@ try {
     $changeStmt = $db->prepare("SELECT cc.*, c.course_name FROM courses_changes cc LEFT JOIN courses c ON cc.courseid = c.course_id WHERE cc.changeid = ?");
     $changeStmt->execute([$changeid]);
     $changeData = $changeStmt->fetch();
-    if ($changeData) {
+    if ($changeData && (int)($current['assign_to_id'] ?? 0) !== (int)$actorId) {
         $assigneeEmail = $userData['email'] ?? '';
         triggerEmailEvent('course.change.assigned', [
             'changeid' => $changeid,
             'course_name' => $changeData['course_name'] ?? $changeData['courseid'],
             'category' => $changeData['category'],
             'scope' => $changeData['scope'],
+            'assignee_name' => $currentUser,
+            'assignee_email' => $assigneeEmail,
+            'previous_assignee_name' => personDisplayName($db, (int)($current['assign_to_id'] ?? 0) ?: null) ?: 'Unassigned',
             'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeid)),
         ], $assigneeEmail ? [$assigneeEmail] : []);
     }

@@ -344,8 +344,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 storeChangeFiles($changeId, $validatedFiles, $actorId, $filesFromTempDir);
 
                 // Add initial comment if provided — stored in its own table. (#106)
+                $initialComment = null;
                 if (!empty($_POST['initial_comment'])) {
-                    addChangeComment($db, $changeId, $_POST['initial_comment'], $actorId);
+                    $initialComment = addChangeComment($db, $changeId, $_POST['initial_comment'], $actorId);
                 }
 
                 $db->commit();
@@ -374,10 +375,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'scope' => $scope,
                         'creator_name' => $changedBy,
                         'assignee_name' => $assigneeName ?: 'Unassigned',
+                        'assignee_email' => $assigneeEmail,
+                        'progress' => 'Not Started',
+                        'urgent' => $urgent,
                         'assignment_status' => $assigneeName ? ('assigned to ' . $assigneeName) : 'currently unassigned',
                         'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId)),
                         'submitter_email' => $creatorEmail,
                     ];
+                    if ($initialComment) {
+                        $emailContext['comment_id'] = $initialComment['id'];
+                        $emailContext['commenter_name'] = $changedBy;
+                        $emailContext['comment_preview'] = mb_substr(strip_tags($_POST['initial_comment']), 0, 200);
+                    }
 
                     $notificationRecipients = $assigneeEmail ? [$assigneeEmail] : [];
 
@@ -387,8 +396,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // The wizard's final step lets the submitter uncheck recipients.
                     if (!empty($_POST['from_wizard']) && isset($_POST['notify_emails'])) {
-                        $allowedEmails = $_POST['notify_emails'];
-                        $notificationRecipients = array_intersect($notificationRecipients, $allowedEmails);
+                        $allowedEmails = array_map(
+                            static fn($email) => strtolower(trim($email)),
+                            is_array($_POST['notify_emails']) ? $_POST['notify_emails'] : []
+                        );
+                        $notificationRecipients = array_filter($notificationRecipients, static fn($email) => in_array(strtolower(trim($email)), $allowedEmails, true));
                     }
 
                     // Urgent requests always notify directors of Employees and Leaders teams
@@ -403,6 +415,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $dirStmt->execute();
                         $directorEmails = array_column($dirStmt->fetchAll(), 'email');
                         $notificationRecipients = array_unique(array_merge($notificationRecipients, $directorEmails));
+                    }
+                    if (!empty($_POST['from_wizard'])) {
+                        $emailContext['recipient_allowlist'] = array_merge(
+                            is_array($_POST['notify_emails'] ?? null) ? $_POST['notify_emails'] : [],
+                            $directorEmails ?? []
+                        );
                     }
 
                     [$assigneeRecipients, $stakeholderRecipients] = splitNotificationRecipients($notificationRecipients, $assigneeEmail);
@@ -552,11 +570,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 storeChangeFiles($changeId, $validatedFiles, $actorId);
 
                 // Add comment if provided — stored in its own table. (#106)
+                $newComment = null;
                 if (!empty($_POST['new_comment'])) {
-                    addChangeComment($db, $changeId, $_POST['new_comment'], $actorId);
+                    $newComment = addChangeComment($db, $changeId, $_POST['new_comment'], $actorId);
                 }
 
                 $db->commit();
+
+                try {
+                    // Full-form edits belong in the same summary as inline status, claim, and comment actions.
+                    $changes = [];
+                    foreach ($newData as $field => $value) {
+                        if ((string)($existingData[$field] ?? '') === (string)($value ?? '')) {
+                            continue;
+                        }
+                        if ($field === 'assign_to_id') {
+                            $changes['assignee_name'] = [
+                                'from' => personDisplayName($db, $existingData['assign_to_id']) ?: 'Unassigned',
+                                'to' => personDisplayName($db, $value) ?: 'Unassigned',
+                            ];
+                        } else {
+                            $changes[$field] = [
+                                'from' => $field === 'description' ? 'Previous description' : ($existingData[$field] ?? ''),
+                                'to' => $field === 'description' ? 'Updated description' : $value,
+                            ];
+                        }
+                    }
+                    if ($changes || $newComment) {
+                        $courseName = $db->prepare('SELECT course_name FROM courses WHERE course_id = ?');
+                        $courseName->execute([$existingData['courseid']]);
+                        $people = $db->prepare("SELECT id, email FROM people WHERE id IN (?, ?, ?) AND status = 'Active'");
+                        $people->execute([$existingData['created_by_id'], $existingData['assign_to_id'], $newData['assign_to_id']]);
+                        $emails = $people->fetchAll(PDO::FETCH_KEY_PAIR);
+                        $context = [
+                            'changeid' => $changeId,
+                            'course_name' => $courseName->fetchColumn() ?: $existingData['courseid'],
+                            'view_url' => absoluteUrl(APP_BASE_PATH . '/course-changes/view.php?id=' . urlencode($changeId)),
+                            'changes' => $changes,
+                            'assignee_email' => $emails[$newData['assign_to_id']] ?? '',
+                            'description_preview' => mb_substr(strip_tags($newData['description']), 0, 200),
+                        ];
+                        if ($newComment) {
+                            $context['comment_id'] = $newComment['id'];
+                            $context['commenter_name'] = $changedBy;
+                            $context['comment_preview'] = mb_substr(strip_tags($_POST['new_comment']), 0, 200);
+                        }
+                        triggerEmailEvent('course.change.updated', $context, array_values(array_unique(array_filter(array_merge(
+                            array_values($emails),
+                            getCourseTeamEmails($existingData['courseid'])
+                        )))));
+                    }
+                } catch (Throwable $emailError) {
+                    app_log('error', 'Course change update notification failed', ['error' => $emailError->getMessage()]);
+                }
 
                 $_SESSION['success'] = $removedFiles
                     ? 'Change request updated. Removed: ' . implode(', ', $removedFiles) . '.'
