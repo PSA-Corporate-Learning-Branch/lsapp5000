@@ -1,0 +1,22 @@
+<?php
+
+// Execute the worker's actual selection query against synthetic in-memory rows.
+$source = file_get_contents(dirname(__DIR__, 2) . '/newsletters/process_email_queue.php');
+if (!preg_match('/\$stmt = \$nlDb->prepare\("([\s\S]*?)"\);/', $source, $matches)) {
+    throw new RuntimeException('Worker SELECT not found');
+}
+$db = new PDO('sqlite::memory:');
+$db->exec('CREATE TABLE email_campaigns (id INTEGER PRIMARY KEY, newsletter_id INTEGER, processing_status TEXT)');
+$db->exec('CREATE TABLE email_queue (id INTEGER PRIMARY KEY, campaign_id INTEGER, status TEXT, created_at TEXT)');
+$db->exec("INSERT INTO email_campaigns VALUES (1, 1, 'paused')");
+$db->exec("INSERT INTO email_queue VALUES (1, 1, 'pending', '2026-09-19')");
+$stmt = $db->prepare($matches[1]);
+$stmt->bindValue(':limit', 30, PDO::PARAM_INT);
+$stmt->execute();
+$first = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$stmt->execute();
+$second = $stmt->fetchAll(PDO::FETCH_ASSOC);
+echo json_encode([
+    'paused_campaign_selected_by_worker' => count($first) === 1,
+    'same_pending_row_visible_to_second_sender_before_acknowledgment' => $first === $second,
+], JSON_PRETTY_PRINT) . PHP_EOL;

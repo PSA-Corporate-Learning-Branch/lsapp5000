@@ -1,0 +1,12 @@
+<?php
+
+putenv('LSAPP_A11Y_TEST_MODE=1');
+define('DATABASE_PATH', ':memory:');
+session_save_path(sys_get_temp_dir());
+require dirname(__DIR__, 2) . '/includes/auth.php';
+$db->exec('CREATE TABLE people (id INTEGER PRIMARY KEY, idir TEXT, name TEXT, role_level INTEGER, account_type TEXT, status TEXT, last_accessed_at TEXT)');
+$db->exec("INSERT INTO people VALUES (1, 'reviewuser', 'Synthetic user', 2, 'staff', 'Inactive', NULL)");
+$_SERVER['REMOTE_USER'] = 'IDIR\\reviewuser';
+$result = ['inactive_account_authenticated' => isAuthenticated(), 'inactive_account_superuser' => isSuperUser()];
+session_destroy();
+echo json_encode($result, JSON_PRETTY_PRINT) . PHP_EOL;

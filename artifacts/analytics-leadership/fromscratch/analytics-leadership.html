@@ -1,0 +1,1568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Course content analytics leadership presentation with the approved narration, CLB OKR alignment, presenter controls and supplied screenshots."
+    />
+    <title>Course content analytics — a practical first release</title>
+    <!-- Presentation styles -->
+    <style>
+      .opening h1 {
+        font-size: 76px;
+        margin: 28px 0 24px;
+      }
+      .opening-demand {
+        font-size: 28px !important;
+      }
+      .okri-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 36px;
+        margin-top: 32px;
+      }
+      .okri-grid > div {
+        border-top: 1px solid #657b89;
+        padding-top: 15px;
+      }
+      .okri-grid span {
+        font-size: 19px;
+        font-weight: 600;
+        color: var(--gold);
+      }
+      .okri-grid p {
+        font-size: 24px;
+        line-height: 1.35;
+        margin-top: 10px;
+      }
+      .opening .cover-end {
+        bottom: 58px;
+        font-size: 21px;
+      }
+      .coverage-rows {
+        margin-top: 38px;
+      }
+      .coverage-rows > div {
+        display: grid;
+        grid-template-columns: 360px 55px 1fr;
+        gap: 22px;
+        align-items: center;
+        border-top: 1px solid #bdc9c6;
+        padding: 25px 0;
+        font-size: 28px;
+        line-height: 1.3;
+      }
+      .coverage-rows strong {
+        color: var(--green);
+        font-weight: 600;
+      }
+      .coverage-rows .missing strong {
+        color: #85532d;
+      }
+      .coverage-rows span {
+        color: var(--muted);
+      }
+      :root {
+        color-scheme: light;
+        --ink: #173048;
+        --paper: #f8f5ee;
+        --muted: #586974;
+        --green: #176b63;
+        --gold: #e5bd69;
+        --ui: #e9e6df;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e9e6df;
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+      button,
+      select,
+      a {
+        font: inherit;
+      }
+      button,
+      select {
+        border: 1px solid #aeb8bf;
+        border-radius: 5px;
+        padding: 9px 13px;
+        background: #fff;
+        color: #173048;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #f5f8fa;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #087ed1;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #workspace {
+        height: calc(100dvh - 68px);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+      }
+      #stage-area {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+        padding: 20px;
+      }
+      #stage-shell {
+        position: relative;
+        flex-shrink: 0;
+      }
+      #stage {
+        width: 1280px;
+        height: 720px;
+        transform-origin: top left;
+        position: relative;
+        background: var(--paper);
+        box-shadow: 0 10px 36px #15283b18;
+      }
+      .slide {
+        position: absolute;
+        inset: 0;
+        padding: 62px 72px 50px;
+        background: var(--paper);
+        overflow: hidden;
+      }
+      .slide[hidden] {
+        display: none;
+      }
+      .slide.dark {
+        background: var(--ink);
+        color: #fff;
+      }
+      .slide:after {
+        content: attr(data-number);
+        position: absolute;
+        right: 38px;
+        bottom: 24px;
+        font-size: 17px;
+        color: var(--muted);
+      }
+      .slide.dark:after {
+        color: #c6d2dc;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure,
+      ol,
+      dl {
+        margin: 0;
+      }
+      h1 {
+        font-size: 88px;
+        line-height: 1.06;
+        letter-spacing: -3px;
+        margin: 55px 0 25px;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 46px;
+        line-height: 1.13;
+        letter-spacing: -1.25px;
+        max-width: 1120px;
+        margin-bottom: 30px;
+        font-weight: 600;
+      }
+      h3 {
+        font-size: 28px;
+        line-height: 1.2;
+        margin-bottom: 18px;
+        font-weight: 600;
+      }
+      .eyebrow {
+        font-size: 22px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      .lead {
+        font-size: 30px;
+        line-height: 1.4;
+        max-width: 1060px;
+      }
+      .cover-end {
+        position: absolute;
+        left: 72px;
+        bottom: 76px;
+        font-size: 22px;
+        color: #dce7ee;
+      }
+      .definition-list {
+        margin-top: 42px;
+      }
+      .definition-list > div,
+      .privacy-list > div {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 32px;
+        padding: 24px 0;
+        border-top: 1px solid #c5ccc9;
+        font-size: 27px;
+        line-height: 1.35;
+      }
+      .definition-list dt,
+      .privacy-list dt {
+        font-weight: 600;
+      }
+      .definition-list dd,
+      .privacy-list dd {
+        margin: 0;
+        color: var(--muted);
+      }
+      .comparison {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 27px;
+        line-height: 1.3;
+      }
+      .comparison th {
+        text-align: left;
+        font-size: 21px;
+        color: var(--green);
+        padding: 0 24px 18px 0;
+        font-weight: 600;
+      }
+      .comparison td {
+        border-top: 1px solid #c5ccc9;
+        padding: 24px 25px 24px 0;
+        width: 48%;
+      }
+      .footnote {
+        font-size: 18px;
+        line-height: 1.45;
+        color: var(--muted);
+        margin-top: 26px;
+        max-width: 1090px;
+      }
+      .dark .footnote {
+        color: #c9d7e2;
+      }
+      .statement {
+        font-size: 43px;
+        line-height: 1.27;
+        max-width: 1080px;
+        margin: 38px 0 40px;
+        font-weight: 500;
+      }
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 64px;
+        font-size: 28px;
+        line-height: 1.45;
+        margin-top: 32px;
+      }
+      .two-col > p {
+        border-top: 2px solid #b8c5c3;
+        padding-top: 22px;
+      }
+      .takeaway {
+        font-size: 29px;
+        color: var(--green);
+        margin-top: 42px;
+        font-weight: 600;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 44px;
+        list-style: none;
+        padding: 0;
+        margin-top: 48px;
+      }
+      .steps li {
+        border-top: 2px solid #9fb8b3;
+        padding-top: 19px;
+      }
+      .steps span {
+        font-size: 22px;
+        color: var(--green);
+        display: block;
+        margin-bottom: 19px;
+      }
+      .steps p {
+        font-size: 25px;
+        line-height: 1.4;
+      }
+      .evidence-split {
+        display: grid;
+        grid-template-columns: 310px 1fr;
+        gap: 38px;
+        align-items: start;
+      }
+      .evidence-split .lead {
+        font-size: 32px;
+        color: var(--green);
+        margin-top: 10px;
+        margin-bottom: 22px;
+      }
+      .evidence-split p:not(.lead) {
+        font-size: 25px;
+        line-height: 1.4;
+        margin-bottom: 25px;
+      }
+      .evidence-split p.small-copy {
+        font-size: 22px;
+        color: var(--muted);
+      }
+      .evidence-split p.sample {
+        font-size: 17px;
+        color: var(--muted);
+        margin-top: 40px;
+      }
+      .evidence-split figure {
+        height: 504px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .evidence-split img {
+        width: 100%;
+        max-height: 504px;
+        object-fit: contain;
+        object-position: top;
+        border: 1px solid #c3cccf;
+        background: #fff;
+      }
+      .slide img {
+        cursor: zoom-in;
+      }
+      .wide-evidence {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+      }
+      .wide-evidence img {
+        height: 498px;
+        max-width: 1136px;
+        object-fit: contain;
+        border: 1px solid #c3cccf;
+      }
+      .wide-evidence figcaption,
+      .beacon-evidence figcaption {
+        font-size: 17px;
+        color: var(--muted);
+        margin-top: 14px;
+      }
+      .privacy-list {
+        margin-top: 26px;
+      }
+      .privacy-list > div {
+        padding: 19px 0;
+        border-color: #526878;
+        font-size: 24px;
+        grid-template-columns: 290px 1fr;
+      }
+      .privacy-list dd {
+        color: #dbe5eb;
+      }
+      .privacy-note {
+        font-size: 24px;
+        line-height: 1.4;
+        margin-top: 30px;
+        max-width: 1070px;
+      }
+      .slide.dark h2 {
+        color: #fff;
+      }
+      .slide.dark .lead {
+        color: #e4bc6a;
+      }
+      .slide.dark .statement {
+        font-size: 48px;
+      }
+      .closing {
+        font-size: 25px;
+        line-height: 1.45;
+        color: #d7e4eb;
+        margin-top: 48px;
+        max-width: 1010px;
+      }
+      .overview {
+        grid-template-columns: 275px 1fr;
+        gap: 34px;
+      }
+      .overview figure {
+        height: 505px;
+      }
+      .overview img {
+        max-height: 505px;
+      }
+      .beacon-evidence {
+        margin-top: 28px;
+      }
+      .beacon-evidence img {
+        max-width: 1136px;
+        width: 100%;
+        max-height: 330px;
+        object-fit: contain;
+        object-position: left top;
+        border: 1px solid #c3cccf;
+      }
+      .small-copy {
+        font-size: 24px;
+        line-height: 1.4;
+        margin-top: 25px;
+        color: var(--muted);
+      }
+      .value {
+        margin-top: 38px;
+        gap: 70px;
+      }
+      .value h3 {
+        color: var(--green);
+        font-size: 27px;
+        border-bottom: 2px solid #a8bbb5;
+        padding-bottom: 18px;
+      }
+      .value p {
+        font-size: 26px;
+        line-height: 1.38;
+        margin-bottom: 26px;
+      }
+      .value + .footnote {
+        margin-top: 22px;
+      }
+      #toolbar {
+        height: 68px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: #fff;
+        border-top: 1px solid #cdd3d8;
+        padding: 8px 18px;
+      }
+      #toolbar .spacer {
+        width: 15px;
+      }
+      #outline {
+        max-width: 300px;
+      }
+      #counter {
+        font-variant-numeric: tabular-nums;
+        min-width: 55px;
+        text-align: center;
+        font-size: 14px;
+      }
+      #notes {
+        display: none;
+        overflow-y: auto;
+        padding: 28px 32px;
+        background: #fff;
+        line-height: 1.55;
+        border-left: 1px solid #ccd2d6;
+      }
+      #notes h2 {
+        font-size: 25px;
+        letter-spacing: 0;
+        line-height: 1.2;
+        margin: 0 0 22px;
+      }
+      #notes .narration {
+        font-size: 23px;
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+      #notes .cue {
+        font-size: 16px;
+        padding-top: 20px;
+        margin-top: 26px;
+        border-top: 1px solid #d6dce0;
+        color: #52616a;
+      }
+      #notes .cue strong {
+        display: block;
+        color: #173048;
+        margin-bottom: 8px;
+      }
+      #notes a {
+        color: #00629c;
+      }
+      #notes details {
+        font-size: 14px;
+        margin-top: 25px;
+      }
+      #notes details a {
+        display: block;
+        margin-top: 8px;
+      }
+      body.notes-on #workspace,
+      body.presenter #workspace {
+        grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+      }
+      body.notes-on #notes,
+      body.presenter #notes {
+        display: block;
+      }
+      body.presenter #stage-area {
+        align-items: flex-start;
+        padding-top: 35px;
+      }
+      body.presenter #notes {
+        font-size: 22px;
+      }
+      #clock {
+        font:
+          18px ui-monospace,
+          monospace;
+        display: none;
+        margin-left: 10px;
+      }
+      body.presenter #clock {
+        display: inline;
+      }
+      body.recording #toolbar {
+        display: none;
+      }
+      body.recording #workspace {
+        height: 100dvh;
+      }
+      body.recording #stage-area {
+        padding: 0;
+      }
+      body.recording {
+        background: #173048;
+      }
+      #zoom {
+        border: 0;
+        padding: 20px;
+        background: #fff;
+        max-width: 96vw;
+        max-height: 94vh;
+      }
+      #zoom::backdrop {
+        background: #0d1c2bdb;
+      }
+      #zoom img {
+        display: block;
+        max-width: 92vw;
+        max-height: 82vh;
+        object-fit: contain;
+      }
+      #zoom button {
+        display: block;
+        margin: 0 0 10px auto;
+      }
+      .a11y-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      #script-view {
+        display: none;
+        max-width: 850px;
+        margin: 45px auto;
+        padding: 0 25px 60px;
+        line-height: 1.65;
+      }
+      #script-view h1 {
+        font-size: 44px;
+        line-height: 1.12;
+        margin: 0 0 18px;
+        letter-spacing: -1px;
+      }
+      #script-view h2 {
+        font-size: 28px;
+        margin: 40px 0 12px;
+        letter-spacing: 0;
+      }
+      #script-view p {
+        font-size: 20px;
+        margin-bottom: 18px;
+      }
+      #script-view .narration {
+        white-space: pre-line;
+      }
+      #script-view .cue {
+        font-size: 16px;
+        color: #586974;
+      }
+      #script-view .source-list {
+        font-size: 14px;
+      }
+      #script-view a {
+        color: #00629c;
+      }
+      body.script-mode {
+        background: var(--paper);
+      }
+      body.script-mode #workspace,
+      body.script-mode #toolbar {
+        display: none;
+      }
+      body.script-mode #script-view {
+        display: block;
+      }
+      body.script-mode #script-view button {
+        font-size: 16px;
+      }
+      #script-view .prep {
+        font-size: 16px;
+        background: #fff;
+        padding: 22px;
+        border-left: 3px solid var(--green);
+      }
+      @media (max-width: 850px) {
+        #toolbar {
+          gap: 5px;
+          justify-content: flex-start;
+          overflow-x: auto;
+        }
+        #toolbar button {
+          padding: 8px;
+          white-space: nowrap;
+        }
+        #outline {
+          max-width: 180px;
+        }
+        #toolbar .spacer {
+          display: none;
+        }
+        body.notes-on #workspace,
+        body.presenter #workspace {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(180px, 45%) 1fr;
+        }
+        #notes {
+          padding: 20px;
+        }
+        #notes .narration {
+          font-size: 19px;
+        }
+        body.presenter #stage-area {
+          padding: 8px;
+        }
+      }
+
+      /* Layouts for this script. The presentation controls retain the original styles. */
+      .image-intro {
+        font-size: 26px;
+        line-height: 1.35;
+        color: var(--muted);
+        margin: -10px 0 22px;
+      }
+      .screenshot-wide img {
+        display: block;
+        width: 100%;
+        height: 440px;
+        object-fit: contain;
+        object-position: top center;
+      }
+      .screenshot-wide figcaption,
+      .detail-evidence figcaption {
+        font-size: 17px;
+        line-height: 1.4;
+        color: var(--muted);
+        margin-top: 14px;
+      }
+      .partner-evidence img {
+        height: 430px;
+      }
+      .detail-crop {
+        width: 1032px;
+        max-width: 100%;
+        height: 427px;
+        overflow: hidden;
+        border: 1px solid #c3cccf;
+        background: white;
+      }
+      .detail-crop img {
+        width: 1032px;
+        max-width: 100%;
+        display: block;
+      }
+      .detail-evidence {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+      }
+      .baseline-list {
+        margin-top: 20px;
+      }
+      .baseline-list > div {
+        grid-template-columns: 310px 1fr;
+        padding: 20px 0;
+      }
+      .estimate-layout {
+        display: grid;
+        grid-template-columns: 440px 1fr;
+        gap: 55px;
+        align-items: center;
+        margin: 60px 0 58px;
+      }
+      .estimate-number {
+        color: var(--gold);
+        font-size: 210px;
+        letter-spacing: -12px;
+        line-height: 1;
+        font-weight: 600;
+      }
+      .estimate-number span {
+        font-size: 110px;
+        letter-spacing: -5px;
+      }
+      .estimate-label {
+        font-size: 23px;
+        color: #d7e4eb;
+        margin-top: 20px;
+      }
+      .estimate-explanation > p {
+        font-size: 37px;
+        line-height: 1.3;
+      }
+      .estimate-explanation .estimate-followup {
+        font-size: 26px;
+        color: #d7e4eb;
+        margin-top: 30px;
+      }
+      .closing-options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 65px;
+        margin-top: 45px;
+      }
+      .closing-options > div {
+        border-top: 1px solid #657b89;
+        padding-top: 20px;
+      }
+      .closing-options h3 {
+        color: var(--gold);
+        font-size: 25px;
+        margin-bottom: 15px;
+      }
+      .closing-options p {
+        font-size: 26px;
+        line-height: 1.4;
+        color: #d7e4eb;
+      }
+      .closing-emphasis {
+        font-size: 28px;
+        line-height: 1.35;
+        margin-top: 44px;
+        max-width: 1010px;
+        color: var(--gold);
+      }
+      .final-slide .statement {
+        font-size: 43px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto !important;
+        }
+      }
+      @media print {
+        @page {
+          size: 13.333in 7.5in;
+          margin: 0;
+        }
+        body {
+          background: white;
+        }
+        #toolbar,
+        #notes,
+        #zoom,
+        #live-status {
+          display: none !important;
+        }
+        #workspace,
+        #stage-area,
+        #stage-shell {
+          display: block !important;
+          overflow: visible !important;
+          height: auto !important;
+          width: auto !important;
+          padding: 0 !important;
+        }
+        #stage {
+          transform: none !important;
+          width: 1280px !important;
+          height: auto;
+          box-shadow: none;
+        }
+        .slide,
+        .slide[hidden] {
+          display: block !important;
+          position: relative;
+          page-break-after: always;
+          break-after: page;
+          width: 1280px;
+          height: 720px;
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        .slide:last-child {
+          page-break-after: auto;
+        }
+        body.script-mode #workspace {
+          display: none !important;
+        }
+        body.script-mode #script-view {
+          max-width: none;
+          margin: 0;
+          padding: 40px;
+        }
+        body.script-mode #script-view section {
+          break-inside: avoid;
+        }
+        body.script-mode #script-view button {
+          display: none;
+        }
+      }
+    </style>
+    <noscript
+      ><style>
+        #workspace,
+        #stage-area,
+        #stage-shell {
+          height: auto !important;
+          display: block !important;
+          overflow: visible !important;
+        }
+        #stage {
+          height: auto;
+          transform: none !important;
+        }
+        .slide,
+        .slide[hidden] {
+          display: block !important;
+          position: relative;
+        }
+        #toolbar {
+          display: none;
+        }
+      </style></noscript
+    >
+  </head>
+  <body>
+    <!-- Edit the visible slide content in the numbered sections below. -->
+    <main id="workspace">
+      <div id="stage-area">
+        <div id="stage-shell">
+          <div id="stage">
+            <!-- Slide 01 -->
+            <section
+              class="slide dark opening"
+              data-number="01"
+              aria-label="Slide 1: Course content analytics"
+            >
+              <p class="eyebrow">Leadership proposal</p>
+              <h1>Course content<br />analytics</h1>
+              <p class="lead opening-demand">
+                Partners increasingly ask for basic access data.<br />Our branch priorities call for
+                better evidence.
+              </p>
+              <div class="okri-grid">
+                <div>
+                  <span>O2KR1</span>
+                  <p>Evidence-based<br />course decisions</p>
+                </div>
+                <div>
+                  <span>O1KR3</span>
+                  <p>Less reporting effort<br />and inconsistency</p>
+                </div>
+                <div>
+                  <span>O2KR1I7</span>
+                  <p>The data leaders need<br />to make decisions</p>
+                </div>
+              </div>
+              <p class="cover-end">Basic reporting we need, whatever comes next</p>
+            </section>
+            <!-- Slide 02 -->
+            <section
+              class="slide"
+              data-number="02"
+              aria-label="Slide 2: The signposts and the gaps"
+              hidden
+            >
+              <h2>The signposts and the gaps</h2>
+              <p class="lead">ELM gives us important milestones in the learner journey.</p>
+              <div class="two-col value milestone-columns">
+                <div>
+                  <h3>The signposts we can see</h3>
+                  <p>Registration</p>
+                  <p>Course launches</p>
+                  <p>Recorded completion</p>
+                </div>
+                <div>
+                  <h3>The questions between them</h3>
+                  <p>How do people find our courses?</p>
+                  <p>Which materials do they access?</p>
+                  <p>Which resources keep getting used?</p>
+                </div>
+              </div>
+              <p class="takeaway">Content use adds another part of the picture.</p>
+            </section>
+            <!-- Slide 03 -->
+            <section
+              class="slide"
+              data-number="03"
+              aria-label="Slide 3: What LearningHUB tells us today"
+              hidden
+            >
+              <h2>What LearningHUB tells us today</h2>
+              <p class="image-intro">Matomo reports on LearningHUB activity. Kepler content remains a gap.</p>
+              <figure class="screenshot-wide">
+                <img src="matomo-24hours.png" alt="Supplied Matomo dashboard for Corporate Learning, showing visits, page views, outlinks and traffic over time." />
+                <figcaption>LearningHUB Matomo dashboard</figcaption>
+              </figure>
+            </section>
+            <!-- Slide 04 -->
+            <section
+              class="slide"
+              data-number="04"
+              aria-label="Slide 4: A broader platform needs a support plan"
+              hidden
+            >
+              <h2>A broader platform needs a support plan</h2>
+              <p class="lead">Matomo and Snowplow remain options.</p>
+              <dl class="definition-list platform-list">
+                <div>
+                  <dt>Coverage</dt>
+                  <dd>Hundreds of courses, built with different tools</dd>
+                </div>
+                <div>
+                  <dt>Ownership and support</dt>
+                  <dd>Coordination, configuration and ongoing operation</dd>
+                </div>
+                <div>
+                  <dt>Capacity and funding</dt>
+                  <dd>A place in our priorities and a plan to sustain it</dd>
+                </div>
+              </dl>
+              <p class="takeaway">The reporting need continues while we work that out.</p>
+            </section>
+            <!-- Slide 05 -->
+            <section
+              class="slide"
+              data-number="05"
+              aria-label="Slide 5: Kepler already records the requests"
+              hidden
+            >
+              <h2>Kepler already records the requests</h2>
+              <p class="lead">The information for basic reporting is already in the access logs.</p>
+              <ol class="steps">
+                <li><span>01</span><h3>A page or file request</h3><p>Someone accesses learning content on Kepler.</p></li>
+                <li><span>02</span><h3>An existing record</h3><p>The server records the request in its access log.</p></li>
+                <li><span>03</span><h3>A course report</h3><p>LSApp turns those records into useful course information.</p></li>
+              </ol>
+              <p class="takeaway">No tracking code to add to each Kepler course.</p>
+            </section>
+            <!-- Slide 06 -->
+            <section
+              class="slide"
+              data-number="06"
+              aria-label="Slide 6: Usage beside the course record"
+              hidden
+            >
+              <h2>Usage beside the course record</h2>
+              <div class="evidence-split">
+                <div>
+                  <p class="lead">Front-end Stats</p>
+                  <p>Page requests, downloads and trends over time.</p>
+                  <p class="small-copy">The information lives alongside the course it belongs to.</p>
+                  <p class="sample">Development screen<br />Fictional data</p>
+                </div>
+                <figure>
+                  <img src="deck-assets/course-stats.png" alt="LSApp Front-end Stats tab with fictional page hits, downloads, visitor counts and a daily traffic chart." />
+                </figure>
+              </div>
+            </section>
+            <!-- Slide 07 -->
+            <section
+              class="slide"
+              data-number="07"
+              aria-label="Slide 7: Resources and audiences"
+              hidden
+            >
+              <h2>Resources and audiences</h2>
+              <p class="image-intro">Kepler pages and downloads, with ministry participation where available</p>
+              <figure class="detail-evidence">
+                <div class="detail-crop">
+                  <img src="deck-assets/course-pages-ministries.png" alt="Development example of Kepler course pages, a PDF download, sample ministry totals and referring website. The slide shows the Kepler portion of the supplied screen." />
+                </div>
+                <figcaption>Development screen with fictional data. Public activity is not a unique learner count.</figcaption>
+              </figure>
+            </section>
+            <!-- Slide 08 -->
+            <section
+              class="slide"
+              data-number="08"
+              aria-label="Slide 8: Partners can get their own reports"
+              hidden
+            >
+              <h2>Partners can get their own reports</h2>
+              <p class="image-intro">Supported courses, directly in the LearningHUB partner dashboard</p>
+              <figure class="screenshot-wide partner-evidence">
+                <img src="Screenshot 2026-09-17 at 15.19.08.png" alt="Earlier LearningHUB partner course-report preview for Accessible Documents, with date filters, sample totals and a traffic chart." />
+                <figcaption>Earlier development preview with sample data</figcaption>
+              </figure>
+            </section>
+            <!-- Slide 09 -->
+            <section
+              class="slide"
+              data-number="09"
+              aria-label="Slide 9: Content hosted elsewhere"
+              hidden
+            >
+              <h2>Content hosted elsewhere</h2>
+              <p class="statement">A small tracking snippet brings course-level views into LSApp.</p>
+              <div class="two-col value">
+                <div>
+                  <h3>Where we can add the code</h3>
+                  <p>Moodle, LearningHUB and other sites where we control the content.</p>
+                </div>
+                <div>
+                  <h3>The host must allow it</h3>
+                  <p>We cannot install our tracking code on a YouTube watch page.</p>
+                </div>
+              </div>
+              <p class="takeaway">Basic course-use reporting in one place.</p>
+            </section>
+            <!-- Slide 10 -->
+            <section
+              class="slide"
+              data-number="10"
+              aria-label="Slide 10: Evidence of use"
+              hidden
+            >
+              <h2>Evidence of use</h2>
+              <p class="statement">Content activity adds to what we know about our courses.</p>
+              <div class="two-col value">
+                <div>
+                  <h3>What it contributes</h3>
+                  <p>Which resources people access and how use changes over time.</p>
+                </div>
+                <div>
+                  <h3>What we still need</h3>
+                  <p>Completion records and learner feedback to understand the learning experience.</p>
+                </div>
+              </div>
+              <p class="footnote">A request does not establish learning or reconstruct a complete learner journey.</p>
+            </section>
+            <!-- Slide 11 -->
+            <section
+              class="slide"
+              data-number="11"
+              aria-label="Slide 11: A working version, ready to validate"
+              hidden
+            >
+              <h2>A working version, ready to validate</h2>
+              <div class="evidence-split overview">
+                <div>
+                  <p class="lead">Built on a development branch</p>
+                  <p>Running locally with generated test data.</p>
+                  <p class="small-copy">Next: validate real server data and prepare a controlled rollout.</p>
+                  <p class="sample">Development screen<br />Fictional data</p>
+                </div>
+                <figure>
+                  <img src="deck-assets/overview.png" alt="LSApp analytics overview from the development branch, showing fictional site-wide totals, activity trends and course reports." />
+                </figure>
+              </div>
+            </section>
+            <!-- Slide 12 -->
+            <section
+              class="slide"
+              data-number="12"
+              aria-label="Slide 12: The minimum reporting we need"
+              hidden
+            >
+              <h2>The minimum reporting we need</h2>
+              <p class="statement">Whatever direction we take, we need these answers.</p>
+              <dl class="definition-list baseline-list">
+                <div><dt>Content use</dt><dd>Which resources are people accessing?</dd></div>
+                <div><dt>Change over time</dt><dd>Is use increasing or decreasing?</dd></div>
+                <div><dt>Access to the answers</dt><dd>Can stewards and partners get the information themselves?</dd></div>
+              </dl>
+            </section>
+            <!-- Slide 13 -->
+            <section
+              class="slide dark estimate-slide"
+              data-number="13"
+              aria-label="Slide 13: Most of the immediate need"
+              hidden
+            >
+              <h2>Most of the immediate need</h2>
+              <div class="estimate-layout">
+                <div>
+                  <p class="estimate-number">90<span>%</span></p>
+                  <p class="estimate-label">Presenter’s estimate</p>
+                </div>
+                <div class="estimate-explanation">
+                  <p>of routine content-use reporting needs could be addressed by this approach.</p>
+                  <p class="estimate-followup">Use real experience to decide what additional investment is worthwhile.</p>
+                </div>
+              </div>
+            </section>
+            <!-- Slide 14 -->
+            <section
+              class="slide dark final-slide"
+              data-number="14"
+              aria-label="Slide 14: A practical first release"
+              hidden
+            >
+              <h2>A practical first release</h2>
+              <p class="statement">Put the basic reporting to work now.<br />Keep the broader platform decision open.</p>
+              <div class="closing-options">
+                <div><h3>The immediate step</h3><p>Validate the data, define support and roll out the LSApp reports.</p></div>
+                <div><h3>The future decision</h3><p>Use what we learn to plan the ownership, support and funding a broader platform needs.</p></div>
+              </div>
+              <p class="closing-emphasis">Whatever we build or buy later, this is the minimum capability we should have.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+      <aside id="notes" aria-label="Speaker script and presenter cues"></aside>
+    </main>
+    <nav id="toolbar" aria-label="Presentation controls">
+      <button id="prev" title="Previous slide (Left arrow)">Previous</button
+      ><span id="counter"></span><button id="next" title="Next slide (Right arrow)">Next</button
+      ><select id="outline" aria-label="Go to slide"></select
+      ><span class="spacer"></span
+      ><button id="notes-toggle" aria-pressed="false" title="Show notes (N)">Notes</button
+      ><button id="presenter-toggle" title="Open separate presenter window (P)">Presenter</button
+      ><button id="script-toggle">Script</button
+      ><button id="fullscreen" title="Fullscreen (F)">Fullscreen</button
+      ><button id="record" title="Hide controls for recording (R); press R or Escape to restore">
+        Record</button
+      ><span id="clock">0:00</span><button id="timer-toggle" hidden>Start timer</button
+      ><button id="timer-reset" hidden>Reset</button>
+    </nav>
+    <div id="live-status" class="a11y-only" aria-live="polite"></div>
+    <div id="script-view"></div>
+    <dialog id="zoom" aria-label="Enlarged screenshot">
+      <button id="zoom-close">Close screenshot</button><img alt="" />
+    </dialog>
+    <script>
+      // Presenter notes and sources, in the same order as the slide sections above.
+      const DATA = {
+        slides: [
+          {
+            title: "Course content analytics",
+            script: [
+              "We've had a long-standing need for better information about how people use our courses. From LearningHUB to completion, there are large gaps in what we can see.",
+            ].join("\n\n"),
+            cue: "Acknowledge the three branch priorities on screen before moving into the reporting gap. These are alignment statements, not claims that this proposal completes the OKRs.",
+            sources: ["okri"],
+          },
+          {
+            title: "The signposts and the gaps",
+            script: [
+              "Randy has done heroic work turning the data we can access in ELM into a substantial Power BI dashboard. But we're only seeing part of the learner journey there.",
+              "How do people find our courses? Once they register, which materials do they actually access? Which resources keep getting used, and which ones might need attention?",
+              "The ELM data gives us important milestones: registration, course launches, and recorded completion. Those are the signposts. What's much harder to see is the activity between them—the footprints along the trail.",
+              "That's where web analytics comes in.",
+            ].join("\n\n"),
+            cue: "Credit Randy’s Power BI work. Keep the distinction between recorded learning milestones and content use clear.",
+            sources: ["script"],
+          },
+          {
+            title: "What LearningHUB tells us today",
+            script: [
+              "A common approach is to add a small piece of tracking code to a website and use a platform like Google Analytics or Matomo to turn that activity into reports.",
+              "We already have Matomo running on LearningHUB through the PSA's WordPress platform. It helps us understand traffic to our course pages and use of the Launch button, but once a learner leaves the hub, Matomo stops reporting. While we have clear signposts for what they do in ELM, we cannot see what happens on Kepler at all.",
+              "CLB doesn't own PSA Matomo. Access to it goes through another team, and the current arrangement doesn't extend to our Kepler course content. Getting useful answers also takes time and familiarity with the reporting tools. These are not particularly easy skills to build.",
+            ].join("\n\n"),
+            cue: "Use the screenshot to establish that Matomo already exists on LearningHUB. There is no need to read out the dashboard figures. The gap refers to the current local tracking arrangement, not a limitation of Matomo as a product.",
+            sources: ["script", "matomo"],
+          },
+          {
+            title: "A broader platform needs a support plan",
+            script: [
+              "Extending the Matomo approach to Kepler would help, but it would take significant coordination and ongoing support. Kepler holds hundreds of courses, built with different tools by different people. Adding tracking code across that collection would be a substantial job.",
+              "We have been investigating other options. We could self-host our own version of Matomo, or look further into using the broader BC Gov platform known as \"Snowplow,\" but doing so would create a long and costly process that is difficult to prioritize.",
+            ].join("\n\n"),
+            cue: "This is the presenter’s assessment of the work and capacity required. No costed platform comparison is being presented. Stay on ownership and effort rather than platform mechanics.",
+            sources: ["script"],
+          },
+          {
+            title: "Kepler already records the requests",
+            script: [
+              "Meanwhile, we have another source of information already available.",
+              "When someone requests a page or file from Kepler, the server can record that request in an access log. Kepler already keeps these logs. They aren't useful reports on their own, but they contain much of the information behind the routine questions we keep getting.",
+              "Which course materials are being accessed? How often? Is use increasing or decreasing? Which websites are sending people to them?",
+              "We can answer those questions without opening every course and adding tracking code.",
+            ].join("\n\n"),
+            cue: "Keep this explanation short. The opportunity is to make existing records useful. Coverage depends on available logs and configured sources.",
+            sources: ["guide", "engine"],
+          },
+          {
+            title: "Usage beside the course record",
+            script: [
+              "We've built an extension to LSApp that reads those logs and connects the activity to our existing course records.",
+              "That puts a course's usage information right beside the other information we already maintain about it.",
+              "A steward opens the course record and sees page requests, downloads, and trends over time.",
+            ].join("\n\n"),
+            cue: "Point to the Front-end Stats tab, date range, page hits, downloads and trend chart. The example is generated test data.",
+            sources: ["guide", "engine"],
+          },
+          {
+            title: "Resources and audiences",
+            script: [
+              "Where authenticated access gives us the information, we can also report on ministry participation. Public traffic gives us activity counts, rather than a reliable count of individual learners, but it's all very valuable information that we're already collecting.",
+            ].join("\n\n"),
+            cue: "Point to the page list and ministry groups. The slide focuses on the Kepler rows of the supplied older screenshot. Its lower external-page rows are outside the current beacon scope. Unique visitor and ministry reporting depend on authenticated data.",
+            sources: ["guide", "engine"],
+          },
+          {
+            title: "Partners can get their own reports",
+            script: [
+              "For supported courses managed by our Corporate Learning Partners, their admins can access reports for their own content directly through a LearningHUB dashboard.",
+              "This is the practical change: for supported courses, routine reporting becomes self-serve. People can get answers when they need them, instead of asking someone to pull together another report.",
+              "The people responsible for a course shouldn't have to become analytics specialists just to find out whether their content is being used. The reports belong where they're already managing the course, in terms they can understand and use when talking with their partner without taking extensive training.",
+            ].join("\n\n"),
+            cue: "Focus on where partners access the report and the move to self-serve reporting. This September 17 preview predates the public-beacon change: its banner and sample unique-visitor count do not describe current beacon capabilities. The current external beacon does not identify learners or ministries.",
+            sources: ["guide", "partner"],
+          },
+          {
+            title: "Content hosted elsewhere",
+            script: [
+              "We're even providing a solution for content not hosted on Kepler, such as Moodle or the LearningHUB or any other domain where we control the content. We've also built a small tracking snippet that can feed view counts into the same LSApp reports. The host does have to allow this. So, for example, we can't track YouTube content, but it will cover many cases.",
+              "This approach for the LearningHUB would remove our reliance on Matomo entirely.",
+            ].join("\n\n"),
+            cue: "The LearningHUB replacement claim refers to the basic course-use counts being proposed. The current beacon does not replace Matomo’s launch-click, event or detailed navigation reporting. The YouTube example concerns installing this snippet on YouTube’s own pages.",
+            sources: ["beacon", "guide"],
+          },
+          {
+            title: "Evidence of use",
+            script: [
+              "These numbers simply show use. They don't prove that someone read a page or learned from it, and this first version doesn't attempt to reconstruct a person's complete journey across our systems. It adds useful evidence alongside our completion records and learner feedback.",
+            ].join("\n\n"),
+            cue: "Keep this boundary brief, as written. This first release reports aggregate content use.",
+            sources: ["guide"],
+          },
+          {
+            title: "A working version, ready to validate",
+            script: [
+              "The work is currently on a development branch, running locally on my laptop with generated test data. The next step is to validate it against real server data and prepare a controlled rollout.",
+              "Over the years, I've been asked for this information repeatedly. We've spent considerable time both producing reports manually and helping numerous colleagues learn how to get the numbers themselves. It's not very sustainable.",
+            ].join("\n\n"),
+            cue: "The screenshot demonstrates the interface, not production results. Connect the next step to the recurring time spent preparing reports and helping colleagues retrieve them.",
+            sources: ["guide", "script"],
+          },
+          {
+            title: "The minimum reporting we need",
+            script: [
+              "This is the most basic level of reporting we need, whatever direction we take next. We have a working implementation to evaluate that does a lot with very little. I believe it's the path of least resistance and provides the kind of low effort/high impact solution we require here.",
+              "We need to know where our content is being used, which resources people access, and how that changes over time. A larger platform would still need to answer those same questions and make the answers accessible to the people responsible for the courses.",
+            ].join("\n\n"),
+            cue: "Give this point room: the baseline reporting need remains regardless of the eventual platform. This is the proposal’s central argument.",
+            sources: ["script"],
+          },
+          {
+            title: "Most of the immediate need",
+            script: [
+              "My estimate is that this simple approach could address roughly 90% of the routine content-use reporting needs people bring to us. That's the opportunity: meet most of the immediate need with a focused addition to a system we already use.",
+              "We can then use real experience to identify what's missing and decide whether those remaining needs justify a larger investment. That gives us a clearer basis for making any decisions.",
+            ].join("\n\n"),
+            cue: "Say “my estimate” as written. This is about routine content-use reporting requests, not 90% of all possible analytics capabilities.",
+            sources: ["script"],
+          },
+          {
+            title: "A practical first release",
+            script: [
+              "It will still need maintenance and support. But we can make that a much smaller and defined piece of work now, while leaving the broader platform decision open for future discussion.",
+              "The course mappings, reporting needs, and experience we gain will help inform that decision, even if we eventually change tools.",
+              "The need is already here. Whatever we build or buy later, this is the minimum capability we should have. We have a pragmatic way to deliver it now.",
+            ].join("\n\n"),
+            cue: "End on the need and the recommendation. The basic reporting requirement persists even if we change tools later.",
+            sources: ["script"],
+          },
+        ],
+        sources: {
+          script: [
+            "Approved narration: script-revised.md",
+            "script-revised.md",
+          ],
+          okri: [
+            "CLB OKRI alignment and original wording",
+            "okri-alignment.md",
+          ],
+          guide: [
+            "Analytics user guide",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/426066239d228745174746979c0807acb3a957d2/docs/guides/analytics.md",
+          ],
+          engine: [
+            "Analytics implementation",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/426066239d228745174746979c0807acb3a957d2/includes/analytics_service.php",
+          ],
+          beacon: [
+            "External course tracking",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/426066239d228745174746979c0807acb3a957d2/analytics/a.js",
+          ],
+          partner: [
+            "LearningHUB partner course report",
+            "https://github.com/PSA-Corporate-Learning-Branch/lsapp5000/blob/426066239d228745174746979c0807acb3a957d2/learninghub/partners/course-stats.php",
+          ],
+          matomo: [
+            "Matomo tracking-code documentation",
+            "https://matomo.org/faq/how-to/how-do-i-install-the-matomo-analytics-tracking-code-on-an-html-website/",
+          ],
+        },
+      };
+      // Navigation, presenter synchronization, and recording controls.
+      const params = new URLSearchParams(location.search),
+        isPresenter = params.has("presenter"),
+        isScript = params.has("script");
+      const slides = [...document.querySelectorAll(".slide")],
+        notes = document.querySelector("#notes"),
+        outline = document.querySelector("#outline");
+      let current = 0,
+        presenterWindow = null,
+        clockStart = null,
+        clockAccum = 0;
+      function esc(s) {
+        return s.replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      }
+      const sourceLinks = (s) =>
+        s.sources
+          .map((k) => {
+            const [label, url] = DATA.sources[k];
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+          })
+          .join("");
+      for (let i = 0; i < DATA.slides.length; i++) {
+        const option = document.createElement("option");
+        option.value = i;
+        option.textContent = `${i + 1}. ${DATA.slides[i].title}`;
+        outline.append(option);
+      }
+      function fit() {
+        const area = document.querySelector("#stage-area");
+        const cs = getComputedStyle(area);
+        const w = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const h = area.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const scale = Math.max(0.1, Math.min(w / 1280, h / 720));
+        document.querySelector("#stage").style.transform = `scale(${scale})`;
+        Object.assign(document.querySelector("#stage-shell").style, {
+          width: `${1280 * scale}px`,
+          height: `${720 * scale}px`,
+        });
+      }
+      function peer() {
+        return isPresenter ? window.opener : presenterWindow;
+      }
+      function send(type) {
+        const p = peer();
+        if (p && !p.closed)
+          p.postMessage({ deck: "lsapp-analytics-fromscratch", type, index: current }, "*");
+      }
+      function go(index, sync = true) {
+        index = Math.max(0, Math.min(slides.length - 1, Number(index) || 0));
+        current = index;
+        slides.forEach((s, i) => {
+          s.hidden = i !== index;
+        });
+        const s = DATA.slides[index];
+        document.querySelector("#counter").textContent = `${index + 1} / ${slides.length}`;
+        outline.value = index;
+        document.querySelector("#prev").disabled = index === 0;
+        document.querySelector("#next").disabled = index === slides.length - 1;
+        notes.innerHTML = `<h2>${index + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><div class="cue"><strong>Presenter context</strong>${esc(s.cue)}</div><details><summary>Sources and implementation evidence</summary>${sourceLinks(s)}</details><p class="cue">Next: ${index + 1 < slides.length ? esc(DATA.slides[index + 1].title) : "End of presentation"}</p>`;
+        notes.scrollTop = 0;
+        document.querySelector("#live-status").textContent =
+          `Slide ${index + 1} of ${slides.length}: ${s.title}`;
+        history.replaceState(null, "", `#${index + 1}`);
+        if (sync) send("slide");
+        requestAnimationFrame(fit);
+      }
+      window.addEventListener("message", (e) => {
+        if (e.source !== window.opener && e.source !== presenterWindow) return;
+        const m = e.data;
+        if (!m || m.deck !== "lsapp-analytics-fromscratch") return;
+        if (m.type === "ready") send("slide");
+        else if (m.type === "slide" && Number.isInteger(m.index)) go(m.index, false);
+      });
+      function presenter() {
+        const u = new URL(location.href);
+        u.search = "?presenter=1";
+        u.hash = `${current + 1}`;
+        presenterWindow = window.open(u.href, "analytics-fromscratch-presenter", "width=1500,height=960");
+        if (!presenterWindow)
+          alert("Allow a presenter window, or use Notes to read the script beside the slides.");
+      }
+      function openScript() {
+        const u = new URL(location.href);
+        u.search = "?script=1";
+        u.hash = "";
+        window.open(u.href, "_blank", "noopener");
+      }
+      function toggleNotes() {
+        document.body.classList.toggle("notes-on");
+        document
+          .querySelector("#notes-toggle")
+          .setAttribute("aria-pressed", document.body.classList.contains("notes-on"));
+        fit();
+      }
+      async function fullscreen() {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch {}
+      }
+      function recording() {
+        document.body.classList.toggle("recording");
+        if (document.body.classList.contains("recording"))
+          document.body.classList.remove("notes-on");
+        fit();
+      }
+      function toggleClock() {
+        if (clockStart !== null) {
+          clockAccum += Date.now() - clockStart;
+          clockStart = null;
+        } else clockStart = Date.now();
+        document.querySelector("#timer-toggle").textContent =
+          clockStart === null ? "Start timer" : "Pause timer";
+      }
+      setInterval(() => {
+        const seconds = Math.floor(
+          (clockAccum + (clockStart === null ? 0 : Date.now() - clockStart)) / 1000,
+        );
+        document.querySelector("#clock").textContent =
+          `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      }, 500);
+      document.querySelector("#prev").onclick = () => go(current - 1);
+      document.querySelector("#next").onclick = () => go(current + 1);
+      outline.onchange = () => go(outline.value);
+      document.querySelector("#notes-toggle").onclick = toggleNotes;
+      document.querySelector("#presenter-toggle").onclick = presenter;
+      document.querySelector("#script-toggle").onclick = openScript;
+      document.querySelector("#fullscreen").onclick = fullscreen;
+      document.querySelector("#record").onclick = recording;
+      document.querySelector("#timer-toggle").onclick = toggleClock;
+      document.querySelector("#timer-reset").onclick = () => {
+        clockStart = null;
+        clockAccum = 0;
+        document.querySelector("#timer-toggle").textContent = "Start timer";
+      };
+      const zoom = document.querySelector("#zoom");
+      document.querySelectorAll(".slide img").forEach((img) => {
+        img.tabIndex = 0;
+        img.setAttribute("role", "button");
+        img.setAttribute("aria-label", "Enlarge screenshot: " + img.alt);
+        function show() {
+          zoom.querySelector("img").src = img.src;
+          zoom.querySelector("img").alt = img.alt;
+          zoom.showModal();
+        }
+        img.onclick = show;
+        img.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            show();
+          }
+        };
+      });
+      document.querySelector("#zoom-close").onclick = () => zoom.close();
+      zoom.addEventListener("click", (e) => {
+        if (e.target === zoom) zoom.close();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (
+          isScript ||
+          zoom.open ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.altKey ||
+          /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) ||
+          (e.target.tagName === "BUTTON" && (e.key === " " || e.key === "Enter"))
+        )
+          return;
+        switch (e.key) {
+          case "ArrowRight":
+          case "PageDown":
+          case " ":
+            e.preventDefault();
+            go(current + 1);
+            break;
+          case "ArrowLeft":
+          case "PageUp":
+            e.preventDefault();
+            go(current - 1);
+            break;
+          case "Home":
+            e.preventDefault();
+            go(0);
+            break;
+          case "End":
+            e.preventDefault();
+            go(slides.length - 1);
+            break;
+          case "n":
+          case "N":
+            toggleNotes();
+            break;
+          case "p":
+          case "P":
+            if (!isPresenter) presenter();
+            break;
+          case "f":
+          case "F":
+            fullscreen();
+            break;
+          case "r":
+          case "R":
+            if (!isPresenter) recording();
+            break;
+          case "Escape":
+            document.body.classList.remove("recording");
+            fit();
+            break;
+        }
+      });
+      if (isPresenter) {
+        document.body.classList.add("presenter");
+        document.querySelector("#presenter-toggle").hidden = true;
+        document.querySelector("#record").hidden = true;
+        document.querySelector("#notes-toggle").hidden = true;
+        document.querySelector("#timer-toggle").hidden = false;
+        document.querySelector("#timer-reset").hidden = false;
+        document.title = "Presenter: Course content analytics";
+      }
+      if (isScript) {
+        document.body.classList.add("script-mode");
+        document.querySelector("#script-view").innerHTML =
+          `<h1>Course content analytics</h1><p>Recording script: 1,031 spoken words. At the presenter’s recorded pace, allow about 10 minutes of narration, plus any screenshot pauses. Read only the narration; presenter cues and sources are reference notes.</p><p class="prep">Open the deck normally for slides. Use P for a separate presenter window, N for notes, F for fullscreen and R to hide the toolbar for recording. Arrow keys advance slides. Capture only the audience window. LSApp and partner screenshots are development examples with sample data. The Matomo screenshot shows the supplied LearningHUB dashboard.</p><button onclick="window.print()">Print script</button>` +
+          DATA.slides
+            .map(
+              (s, i) =>
+                `<section><h2>${i + 1}. ${esc(s.title)}</h2><p class="narration">${esc(s.script)}</p><p class="cue"><strong>Presenter cue:</strong> ${esc(s.cue)}</p><details class="source-list"><summary>Sources</summary>${sourceLinks(s)}</details></section>`,
+            )
+            .join("");
+        document.title = "Script: Course content analytics";
+      }
+      new ResizeObserver(fit).observe(document.querySelector("#stage-area"));
+      window.addEventListener("hashchange", () => go(parseInt(location.hash.slice(1), 10) - 1));
+      go((parseInt(location.hash.slice(1), 10) || 1) - 1, false);
+      if (isPresenter) send("ready");
+    </script>
+  </body>
+</html>
