@@ -2,7 +2,7 @@
 
 With the goal of continuous improvement, course stewards will conduct routine reviews of their respective courses using various available data.  Course stewards are best positioned to interpret learner feedback and certain evaluation data given they have deep knowledge of the course. Course stewards are welcome to ask their fellow facilitators for assistance with parts of this report to ease the workload.  
 
-Routine reviews are to occur **twice a year** 
+Routine reviews are to occur ***twice a year*** 
 
 1.  **Mid-year Review** to ensure things are on track (i.e. a temperature check) – covering the April 1 to August 31, with the report due by the end of September (5 months of data). Programs with different schedules (Sr. Leaders and SBCPS) are on their own timeline.
   
