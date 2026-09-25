@@ -4,7 +4,7 @@ With the goal of continuous improvement, course stewards will conduct routine re
 
 Routine reviews are to occur ***twice a year*** 
 
-1.  **Mid-year Review** to ensure things are on track (i.e. a temperature check) – covering the April 1 to August 31, with the report due by the end of September (5 months of data). Programs with different schedules (Sr. Leaders and SBCPS) are on their own timeline.
+1.  **Mid-year Review** to ensure things are on track (i.e. a temperature check) – covering the April 1 to August 31, with the report normally due by end of September (**October 23rd for Fall 2026**) (5 months of data). Programs with different schedules (e.g. SBCPS) are on their own timeline.
   
 2.  **Annual Review** to reflect and capture a year-in-review of the course – covering the fiscal year (April 1st to March 31st), with the report due by the end of April. (12 months of data).   
 
@@ -16,7 +16,7 @@ You are welcome to include any additional relevant insights to supplement the it
 - Number of learners enrolled 
 - Number of learners on waitlist 
 - Number of learners completed  
-- Attendance/demographic data -ministries & classifications  
+- Attendance/demographic data -active learners per organization & classification
 - Survey statistic summaries  
 - Illustrative quotes 
 - Recommendations (if any) 
@@ -27,7 +27,7 @@ You are welcome to include any additional relevant insights to supplement the it
 
 ### **Step-by-step for Stewards and Leads**
 
-1.  **Plan around twice-yearly deadline**:  September (for April 1-Aug 31 data) and April (April 1-March 31) 
+1.  **Plan around twice-yearly deadline**:  September (for April 1-Aug 31 data) and April (April 1-March 31) (**Oct 23rd for Fall 2026**)
 2.  **Assemble the source input for your roll-up**: 
     - The **Course Steward Dashboard** contains data on enrolment and attendance.  
     - The **Course Survey Reports** contain the learners’ course evaluation feedback. These reports include amalgamated survey results from your classes during the reporting period. 
@@ -39,7 +39,7 @@ You are welcome to include any additional relevant insights to supplement the it
       - OR Use the drop down for Course Code to search for and select the item number, if preferred.  
     - Date range is already set for you. 
     - **Copy the 4 enrollment data numbers** from Dashboard into your Word doc (Number enrolled, on waitlist, completed, and no. of sessions for facilitated learning). 
-    - **Report on the completion by organization and classification.** These numbers tell us about the total number of employees who have taken the learning to date in that classification or organization respectively. Mouse over the bar on the graph and the pop-up will show the precise percent and count numbers.
+    - **Report on the completion by organization and classification.** These numbers tell us about the total number of employees who have taken the learning to date in that classification or organization respectively. Mouse over the bar on the graph and the pop-up will show the precise count numbers.
     - Note the top 5 Ministries and list the learner count for each. Note the % this represents of that ministry’s size. For example, if AG was the top ministry with 469 learners complete, you’d put that number down, then note what percent complete that ministry is. (You can list more than 5 if it adds context.) 
     - Next, note the top 5 Classifications and list the learner count for each. Note the % this represents of the classification size. For example, if Clerk 9s were the top classification in Learner Count with 409 completions, you’d list that, then note what percent complete that classification was. (You can list more than five classifications if it adds context).
     - Note the nos. represent all classifications at that level – “15” would include all CO, AO, etc. at a 15 level). 
@@ -60,8 +60,8 @@ You are welcome to include any additional relevant insights to supplement the it
 8.  **Draft Analysis and Insights**: 
     - Draft responses to the subtopic/questions on your template, as applicable to the reporting period. 
 9.  **Distribute/Publish/File the report**:   
-    - Save your completed report to this location: “Z:\8. Courses 57820-20\\Your Course Folder\]\Reports”, using this naming convention:** \[Mid-year or Annual\] Review of \[Course Name\] – Fiscal Year \[##\].** 
-    - As appropriate to your course / program, share the results with e.g. partners, facilitation team, etc. 
+    - Save your completed report to this location: “Z:\14. Planning Evaluation & Governance\Evaluations 1735-03\Steward Reports\2026 Mid-Year. 
+    - You may also save a copy in your course folder on the LAN if you archive your reports there.
 
 ### Available Data
 
