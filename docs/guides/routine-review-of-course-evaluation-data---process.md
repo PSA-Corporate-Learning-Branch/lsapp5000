@@ -8,11 +8,12 @@ Routine reviews are to occur ***twice a year*** 
   
 2.  **Annual Review** to reflect and capture a year-in-review of the course – covering the fiscal year (April 1st to March 31st), with the report due by the end of April. (12 months of data).   
 
-Report content
+**Report content**
+(Use Ctrl-Click to open the links in a new tab.)
 
-You are welcome to include any additional relevant insights to supplement the items detailed below. For consistency, please use the  <a href=
-"https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template.docx?d=w25014ec9c0e145b6a2e157db4221a79b&csf=1&web=1&e=38NgMT" target="_blank">
- report template</a>provided.
+For consistency, please use the  [Steward Report Template](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=w160608846f9846e48700c16ff412c083&csf=1&web=1&e=FdYkPW) provided. NEW: This template now includes the Change Recommendation Plan and settings for entering this in LSApp. 
+
+You are welcome to include any additional relevant insights to supplement the items detailed below.
 
 - Number of sessions 
 - Number of learners enrolled 
@@ -34,8 +35,8 @@ You are welcome to include any additional relevant insights to supplement the it
     - The **Course Steward Dashboard** contains data on enrolment and attendance.  
     - The **Course Survey Reports** contain the learners’ course evaluation feedback. These reports include amalgamated survey results from your classes during the reporting period. 
     - **Any additional sources you wish to include **such as Menti polls, feedback/suggestions sheets, emails from learners, and input from facilitators.  
-3.  [**Download the Report Template (Word file**)](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template.docx?d=w25014ec9c0e145b6a2e157db4221a79b&csf=1&web=1&e=38NgMT). 
-4.  **Get the information from the Dashboard for the first two parts of your report** (enrolment/attendance data)  
+3.  [**Download the Report Template (Word file**)](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=w160608846f9846e48700c16ff412c083&csf=1&web=1&e=FdYkPW). 
+4.  **Get the information from the current Dashboard for the first two parts of your report** (enrolment/attendance data)  
     - Access the [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
     - Use the drop-down to search for your **Course Name** and select the course you are looking for, or
       - OR Use the drop down for Course Code to search for and select the item number, if preferred.  
@@ -67,7 +68,7 @@ You are welcome to include any additional relevant insights to supplement the it
 
 ### Available Data
 
-- **Course enrollment and attendance data** can be accessed by the course steward with a signed agreement through the [Course Steward Dashboard](https://app.powerbi.com/groups/me/reports/764f701a-9a66-47a8-b408-c20ecd2a8ddb/8d2df91c2700040dab97?experience=power-bi).
+- **Course enrollment and attendance data** can be accessed by the course steward with a signed agreement through the [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
   - Please ensure the **Data Access Agreement** is signed by the steward’s supervisor.
 - **Menti Data (If applicable)**
   - Menti results are automatically saved on your course account after each session. When you download the results (Excel format) from a presentation, all session results will be included automatically.
@@ -81,6 +82,7 @@ You are welcome to include any additional relevant insights to supplement the it
 IMPORTANT NOTE:
 
 *You may use *[*Microsoft Copilot Chat*](https://m365.cloud.microsoft/chat?auth=2)* to assist you in theming survey text responses if necessary. Please visit the *[* AI page on the B.C. Digital Government website*](https://digital.gov.bc.ca/policies-standards/ai/)* for information on how to use Copilot Chat effectively.*
+
 
 ## Action following routine reviews:
 
