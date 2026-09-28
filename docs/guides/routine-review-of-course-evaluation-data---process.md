@@ -37,7 +37,7 @@ You are welcome to include any additional relevant insights to supplement the it
     - **Any additional sources you wish to include **such as Menti polls, feedback/suggestions sheets, emails from learners, and input from facilitators.  
 3.  [**Download the Report Template (Word file**)](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=w160608846f9846e48700c16ff412c083&csf=1&web=1&e=FdYkPW). 
 4.  **Get the information from the current Dashboard for the first two parts of your report** (enrolment/attendance data)  
-    - Access the [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
+    - Access the current [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
     - Use the drop-down to search for your **Course Name** and select the course you are looking for, or
       - OR Use the drop down for Course Code to search for and select the item number, if preferred.  
     - Date range is already set for you. 
@@ -68,7 +68,7 @@ You are welcome to include any additional relevant insights to supplement the it
 
 ### Available Data
 
-- **Course enrollment and attendance data** can be accessed by the course steward with a signed agreement through the [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
+- **Course enrollment and attendance data** can be accessed by the course steward with a signed agreement through the current [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
   - Please ensure the **Data Access Agreement** is signed by the steward’s supervisor.
 - **Menti Data (If applicable)**
   - Menti results are automatically saved on your course account after each session. When you download the results (Excel format) from a presentation, all session results will be included automatically.
