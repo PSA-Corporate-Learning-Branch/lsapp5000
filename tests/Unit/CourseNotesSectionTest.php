@@ -213,5 +213,6 @@ class CourseNotesSectionTest extends TestCase
         $this->assertSame('danger', courseActionAlertType('add_note', 'validation_failed'));
         $this->assertSame('warning', courseActionAlertType('delete_link', 'success'));
         $this->assertSame('success', courseActionAlertType('edit_link', 'success'));
+        $this->assertSame('info', courseActionAlertType('add_outcome', 'unchanged'));
     }
 }

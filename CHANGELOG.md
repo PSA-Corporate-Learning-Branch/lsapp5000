@@ -57,6 +57,9 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Learning outcomes explain what happened.** (#509) Submitting the outcome
+  picker with nothing chosen, or a non-admin attempting a change, now shows a
+  message instead of silently doing nothing.
 - **Course links say why they were rejected.** (#509) Adding or editing a link
   with a URL or path that does not fit its type now shows the reason and keeps
   the form open with what you typed; before, the change silently did not

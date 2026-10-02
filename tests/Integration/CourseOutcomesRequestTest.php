@@ -68,7 +68,7 @@ class CourseOutcomesRequestTest extends TestCase
 
     public function testNonAdminCannotAddOutcome(): void
     {
-        $this->requestPage(
+        $response = $this->requestPage(
             'course.php',
             ['id' => 'COURSE001'],
             [
@@ -82,6 +82,22 @@ class CourseOutcomesRequestTest extends TestCase
         );
         $this->assertSame(0, $this->attachedCount());
         $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM learning_outcomes')->fetchColumn());
+        // Refused out loud, not a silent no-op (#509).
+        $this->assertRedirectsTo($response, '/course.php?id=COURSE001');
+        $this->assertFlashMessage($response, 'Only admins', 'danger');
+    }
+
+    public function testEmptyAddExplainsInsteadOfSilentlyRendering(): void
+    {
+        $response = $this->requestPage(
+            'course.php',
+            ['id' => 'COURSE001'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_outcome', 'outcome_id' => '', 'outcome_new' => ''],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertRedirectsTo($response, '/course.php?id=COURSE001');
+        $this->assertFlashMessage($response, 'Choose an outcome', 'danger');
     }
 
     public function testAdminCanRemoveOutcome(): void
@@ -140,5 +156,11 @@ class CourseOutcomesRequestTest extends TestCase
         $this->assertStringContainsString('course-outcomes-section', $body);
         $this->assertStringContainsString('Fragment outcome', $body);
         $this->assertStringNotContainsString('<html', $body, 'htmx response must be a fragment, not the full page');
+        $this->assertHtmlContainsOnce($body, 'id="course-outcomes-section"');
+        $this->assertStringContainsString('Outcome added.', $body);
+        $this->assertStringContainsString('hx-swap-oob', $body, 'screen-reader announcement kept');
+        // Nothing from the rest of Course Info rides along in the swap.
+        $this->assertStringNotContainsString('id="course-notes-section"', $body);
+        $this->assertStringNotContainsString('Course sections', $body);
     }
 }
