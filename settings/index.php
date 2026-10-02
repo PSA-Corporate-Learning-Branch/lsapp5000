@@ -53,6 +53,9 @@ $base = APP_BASE_PATH;
                         <a class="nav-link" href="<?= $base ?>/settings/scheduling.php">Class Scheduling</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" href="<?= $base ?>/settings/survey-course-sync.php">Course Survey Sync</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="<?= $base ?>/settings/scheduler.php">Scheduled Tasks</a>
                     </li>
                     <li class="nav-item">
@@ -208,6 +211,33 @@ $base = APP_BASE_PATH;
                             <div class="card-footer">
                                 <a href="<?= $base ?>/settings/scheduling.php" class="btn btn-sm btn-outline-primary">
                                     Configure
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Course Survey Sync Card -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h2 class="h5 card-title"><i class="bi bi-clipboard-check"></i> Course Survey Sync<?= docInfoIcon('docs/guides/surveys.md', 'About surveys') ?></h2>
+                                <p class="card-text text-body-secondary">
+                                    Add a pending survey for each Active course's CHEFS form ID.
+                                </p>
+                                <div class="mb-3">
+                                    <?php
+                                    require_once __DIR__ . '/../includes/surveys_db.php';
+                                    $pendingSurveyCount = (int) getSurveysDb()->query("SELECT COUNT(*) FROM surveys WHERE status = 'pending'")->fetchColumn();
+                                    ?>
+                                    <?php if ($pendingSurveyCount > 0) : ?>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis"><?= $pendingSurveyCount ?> pending</span>
+                                    <?php else : ?>
+                                        <span class="badge bg-success">None pending</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <a href="<?= $base ?>/settings/survey-course-sync.php" class="btn btn-sm btn-outline-primary">
+                                    Manage
                                 </a>
                             </div>
                         </div>

@@ -65,11 +65,37 @@ sync; there is a 60-second rate limit per survey.
 
 ## Typical Workflow
 
-1. A course has a `CHEFSFormID`
-2. A survey record exists or is imported
-3. An admin configures the form secret
+1. An Active course has a CHEFS form ID
+2. The **Course Survey Sync** task adds a *pending* survey for it (hourly, or on
+   demand — see below)
+3. An admin configures the form secret and sets the survey to Active
 4. The survey is synced
 5. Staff review results in the report page
+
+## Course Survey Sync
+
+The `survey_course_sync` scheduled task (`tools/survey-course-sync.php`, hourly)
+looks at every **Active** course with a CHEFS form ID and adds a `pending`
+survey for any form that doesn't have one yet (#525). It only ever adds — an
+existing survey's name, status and secret are left alone — so it is safe to run
+as often as you like.
+
+It skips, and reports, two cases that need fixing on the course itself:
+
+- **Shared form ID** — two Active courses use the same CHEFS form. The survey is
+  attached to the first course (by course ID); the others are listed.
+- **Malformed form ID** — anything other than a lowercase UUID with no spaces.
+  The course page finds its survey by the exact stored ID, so the sync won't
+  guess at a cleaned-up version.
+
+Super users can preview what a run would add, run it immediately, and see the
+pending surveys waiting for a form secret at **Settings → Course Survey Sync**
+(`/settings/survey-course-sync.php`). From the command line:
+
+```bash
+php tools/survey-course-sync.php --dry-run   # report only
+php tools/survey-course-sync.php             # apply
+```
 
 ## Troubleshooting
 

@@ -34,6 +34,10 @@ This covers recurring operational jobs such as:
 
 For task definitions, scheduler behavior, cron setup, and the full task catalog, see [Scheduled Tasks Reference](../../reference/scheduled-tasks.md).
 
+## Course Survey Sync
+
+**Settings → Course Survey Sync** (`settings/survey-course-sync.php`, super-only) previews which Active courses' CHEFS form IDs have no survey yet, runs the sync on demand, and lists pending surveys still waiting for a form secret. The same sync runs hourly as the `survey_course_sync` scheduled task. See [Surveys](../surveys.md#course-survey-sync).
+
 ## Backup Status
 
 The settings area also includes **Backup Status**, which is the superuser-only monitoring panel for the SQLite backup system.

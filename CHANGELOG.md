@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **New course surveys are picked up automatically again.** (#525) An hourly
+  scheduled task (`survey_course_sync`) adds a *pending* survey for every Active
+  course whose CHEFS form ID has no survey yet — the job the legacy
+  `course-form-sync.php` used to do. Existing surveys are never changed. Courses
+  sharing a form ID, or with a malformed one, are reported instead of added.
+  Super users can preview and run it on demand at **Settings → Course Survey
+  Sync**, which also lists the pending surveys still waiting for a form secret.
 - **Service Requests separates Courses and Classes.** (#448) Course requests
   and changes are grouped together, while the Classes section supports new
   offerings and an inline course-to-class picker for existing class changes.
