@@ -7,7 +7,7 @@ Course feedback surveys are built in **CHEFS** (the [Common Hosted Forms
 Service](https://submit.digital.gov.bc.ca/)). Once a survey exists in CHEFS you
 link it to a course by pasting its **form ID** into the **Survey ID (CHEFS form
 ID)** field on the course edit page. That connection powers the course's
-**Survey** tab and the response reports in the Surveys sub-app.
+**Feedback → Survey** view and the response reports in the Surveys sub-app.
 
 ## 1. Build the form in CHEFS
 
@@ -31,7 +31,7 @@ to read it:
 1. Open the course in LSApp and click **Edit Course**.
 2. Paste the form ID into **Survey ID (CHEFS form ID)** (under *Course
    identifiers*) and save.
-3. The course's **Survey** tab now renders, and the survey is picked up by the
+3. The course's **Feedback → Survey** view now renders, and the survey is picked up by the
    Surveys sub-app for syncing responses.
 
 ## Related

@@ -8,6 +8,7 @@ function buildAuditPages(openAccessCode) {
         { path: '/courses.php', name: 'Courses List' },
         { path: '/courses.php?status[]=Active&hub_include=yes', name: 'Courses Filtered List' },
         { path: '/course.php?id=FCON', name: 'Course View' },
+        { path: '/course.php?id=FCON&tab=classes', name: 'Course Classes Tab' },
         { path: '/course.php?id=FCON&cl_tab=past', name: 'Course View Past Classes Tab' },
         { path: '/course.php?id=FCON&cl_tab=calendar', name: 'Course View Calendar Tab' },
         { path: '/course.php?id=FCON&tab=survey', name: 'Course Survey Tab' },

@@ -14,10 +14,12 @@
  * ordered course_id < related_course_id, so an unordered pair is never
  * duplicated and reads identically from both ends.
  *
- * The mutating helpers return a ['message' => ..., 'type' => ...] result array
- * and never redirect or exit (matching course_service.php). An empty message is
- * a deliberate silent no-op (nothing selected, or a not-permitted removal).
+ * The mutating actions take the Actor, are admin-only, and return an outcome
+ * status ['status' => ..., 'message' => ...] — never a Bootstrap class — and
+ * never redirect or exit (the #509 contract shared with course_service.php).
  */
+
+require_once __DIR__ . '/actor.php';
 
 /**
  * All relationship types, ordered for display / select menus.
@@ -101,32 +103,34 @@ function getRelatedCoursesForCourse(PDO $db, string $courseId): array
 
 /**
  * Add a relationship owned by $courseId to $relatedCourseId of the given type.
- * Symmetric types are stored in canonical (min, max) order.
+ * Symmetric types are stored in canonical (min, max) order. Admin only.
  *
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'unchanged'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function addCourseRelationship(PDO $db, string $courseId, string $relatedCourseId, int $relationshipTypeId): array
+function addCourseRelationship(PDO $db, Actor $actor, string $courseId, string $relatedCourseId, int $relationshipTypeId): array
 {
+    if (!$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'Only admins can change related courses.'];
+    }
     $courseId = trim($courseId);
     $relatedCourseId = trim($relatedCourseId);
 
-    // Nothing chosen — silent no-op (mirrors addCourseTeamMember on empty input).
     if ($relatedCourseId === '' || $relationshipTypeId <= 0) {
-        return ['message' => '', 'type' => ''];
+        return ['status' => 'validation_failed', 'message' => 'Choose a relationship and a course.'];
     }
     if ($courseId === $relatedCourseId) {
-        return ['message' => 'A course cannot relate to itself.', 'type' => 'danger'];
+        return ['status' => 'validation_failed', 'message' => 'A course cannot relate to itself.'];
     }
 
     $type = getRelationshipType($db, $relationshipTypeId);
     if ($type === null) {
-        return ['message' => 'Unknown relationship type.', 'type' => 'danger'];
+        return ['status' => 'validation_failed', 'message' => 'Unknown relationship type.'];
     }
     if (!relationshipCourseExists($db, $courseId)) {
-        return ['message' => 'Course not found.', 'type' => 'danger'];
+        return ['status' => 'not_found', 'message' => 'Course not found.'];
     }
     if (!relationshipCourseExists($db, $relatedCourseId)) {
-        return ['message' => 'The selected related course could not be found.', 'type' => 'danger'];
+        return ['status' => 'not_found', 'message' => 'The selected related course could not be found.'];
     }
 
     [$storeCourse, $storeRelated] = ($type['directionality'] === 'symmetric')
@@ -140,29 +144,32 @@ function addCourseRelationship(PDO $db, string $courseId, string $relatedCourseI
     $stmt->execute([$storeCourse, $storeRelated, $relationshipTypeId]);
 
     if ($stmt->rowCount() === 0) {
-        return ['message' => 'That relationship already exists.', 'type' => 'warning'];
+        return ['status' => 'unchanged', 'message' => 'That relationship already exists.'];
     }
-    return ['message' => $type['name'] . ' relationship added.', 'type' => 'success'];
+    return ['status' => 'success', 'message' => $type['name'] . ' relationship added.'];
 }
 
 /**
- * Remove a relationship. Directional edges are removed only by their owner
- * ($courseId); symmetric edges can be removed from either endpoint (the pair is
- * canonicalized first). A no-match returns a silent no-op.
+ * Remove a relationship. Admin only. Directional edges are removed only by
+ * their owner ($courseId); symmetric edges can be removed from either endpoint
+ * (the pair is canonicalized first).
  *
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function removeCourseRelationship(PDO $db, string $courseId, string $relatedCourseId, int $relationshipTypeId): array
+function removeCourseRelationship(PDO $db, Actor $actor, string $courseId, string $relatedCourseId, int $relationshipTypeId): array
 {
+    if (!$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'Only admins can change related courses.'];
+    }
     $courseId = trim($courseId);
     $relatedCourseId = trim($relatedCourseId);
     if ($relatedCourseId === '' || $relationshipTypeId <= 0) {
-        return ['message' => '', 'type' => ''];
+        return ['status' => 'validation_failed', 'message' => 'That relationship could not be identified.'];
     }
 
     $type = getRelationshipType($db, $relationshipTypeId);
     if ($type === null) {
-        return ['message' => '', 'type' => ''];
+        return ['status' => 'not_found', 'message' => 'That relationship no longer exists.'];
     }
 
     [$targetCourse, $targetRelated] = ($type['directionality'] === 'symmetric')
@@ -176,7 +183,7 @@ function removeCourseRelationship(PDO $db, string $courseId, string $relatedCour
     $stmt->execute([$targetCourse, $targetRelated, $relationshipTypeId]);
 
     if ($stmt->rowCount() === 0) {
-        return ['message' => '', 'type' => ''];
+        return ['status' => 'not_found', 'message' => 'That relationship no longer exists.'];
     }
-    return ['message' => 'Relationship removed.', 'type' => 'warning'];
+    return ['status' => 'success', 'message' => 'Relationship removed.'];
 }

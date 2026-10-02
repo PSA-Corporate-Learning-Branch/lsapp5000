@@ -42,8 +42,8 @@ class CoursesPeoplePersonIdTest extends TestCase
 
     public function testAddCourseTeamMemberWritesPersonIdOnly(): void
     {
-        $result = addCourseTeamMember($this->db, 'COURSE003', 'TEST003', 'Facilitator');
-        $this->assertSame('success', $result['type']);
+        $result = addCourseTeamMember($this->db, new \Actor('TEST001', 1, 0), 'COURSE003', 'TEST003', 'Facilitator');
+        $this->assertSame('success', $result['status']);
 
         $row = $this->db->query("
             SELECT person_id FROM courses_people
@@ -57,7 +57,7 @@ class CoursesPeoplePersonIdTest extends TestCase
     public function testAuditCapturesPersonId(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'courses_people'");
-        addCourseTeamMember($this->db, 'COURSE003', 'TEST003', 'Facilitator');
+        addCourseTeamMember($this->db, new \Actor('TEST001', 1, 0), 'COURSE003', 'TEST003', 'Facilitator');
 
         $row = $this->db->query("
             SELECT context_json, entity_id FROM audit_log

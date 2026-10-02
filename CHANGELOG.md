@@ -39,6 +39,15 @@ history and closed PRs.
   found from this page.
 
 ### Changed
+- **The course page is easier to find your way around.** (#509) Its sections now
+  sit in one short row — Course Info, Classes, Feedback, Scheduling, Course
+  Changes — and a section with several views shows them in a lighter row
+  underneath. Classes moved up from the bottom of Course Info into their own
+  section (Upcoming, Past, Calendar), and it appears for every classroom,
+  webinar and blended course, even before the first class is scheduled. Survey
+  and Reviews now sit together under Feedback. Old links to a course's class
+  views still work. The Upcoming and Past tables now lead with each class's
+  Item Code, as the Classes page does.
 - **The publishing filters are no longer labelled as statuses.** (#450)
   LearningHUB, Open Access, Persistent and GitHub sat under the Status heading
   but do not behave like statuses: ticking one narrows the results, where
@@ -48,6 +57,49 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **The course activity timeline shows class notes in date order.** (#509)
+  Class notes were sorted by their internal ID instead of their date, so they
+  appeared undated and crowded the top of the timeline — on busy courses
+  hiding every other kind of activity. They are now dated, credited to their
+  author, and interleaved with the rest of the course's activity.
+- **Course publishing actions explain refusals.** (#509) A non-admin request to
+  publish, sync, unpublish or convert a course's content was silently ignored;
+  it is now refused with a message.
+- **Course scheduling is only reachable where the Scheduling tab is.** (#509)
+  The tab was hidden while the feature is off (and for courses without live
+  sessions), but its forms were not: a crafted request could still add
+  scheduling notes or change a course's scheduling. Those requests are now
+  refused. Authors can edit and delete their own scheduling notes (the
+  controls only ever appeared for admins), editing works without JavaScript,
+  and non-admin or empty scheduling actions explain themselves instead of
+  doing nothing.
+- **Related courses explain what happened.** (#509) Adding with nothing chosen,
+  a non-admin attempting a change, or removing a relationship that no longer
+  exists now shows a message instead of silently doing nothing. Removing a
+  learning outcome now confirms in the same warning style as every other
+  removal on the course page.
+- **Only admins can retire course team members.** (#509) The Retire button
+  was admin-only, but the action behind it never checked, so a crafted request
+  from any user could retire an assignment. Adding someone already in a role
+  now says so instead of reporting them "added", and retire/reinstate/delete
+  report when the assignment no longer exists rather than doing nothing (or,
+  for delete, claiming success).
+- **Learning outcomes explain what happened.** (#509) Submitting the outcome
+  picker with nothing chosen, or a non-admin attempting a change, now shows a
+  message instead of silently doing nothing.
+- **Course links say why they were rejected.** (#509) Adding or editing a link
+  with a URL or path that does not fit its type now shows the reason and keeps
+  the form open with what you typed; before, the change silently did not
+  happen. Refused or stale link actions explain themselves too, editing works
+  without JavaScript, and a link can only be changed through the course it
+  belongs to.
+- **Course notes: authors can manage their own notes again.** (#509) Edit and
+  delete controls showed only for admins because the page checked a column
+  that no longer exists; authors now see them on their own notes. Editing opens
+  in a disclosure that works without JavaScript. Refused, empty or stale note
+  actions now explain what happened instead of doing nothing, and a note can
+  only be changed through the course it belongs to. Adding, editing or deleting
+  a note no longer duplicates the "Request Notes" card beside the notes list.
 - **CLP admins can make courses inactive without setting an expiration date.** (#495)
   The LearningHUB partner dashboard now offers Active/Inactive controls for approved
   non-ELM courses, with a CLP Admin Guide linked from the dashboard.

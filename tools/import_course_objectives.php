@@ -170,14 +170,14 @@ function runCourseObjectivesImport(PDO $db, array $rows, bool $apply): array
                 $findOutcome->execute([trim(sanitizeText($outcomeName))]);
                 $existedBefore = $findOutcome->fetchColumn() !== false;
 
-                $result = addCourseOutcome($db, (string)$courseId, '', $outcomeName);
-                if ($result['type'] === 'success') {
+                $result = attachOrCreateCourseOutcome($db, (string)$courseId, '', $outcomeName);
+                if ($result['status'] === 'success') {
                     $stats['outcomes_attached']++;
                     $courseTouched = true;
                     if (!$existedBefore) {
                         $stats['outcomes_created']++;
                     }
-                } elseif ($result['type'] === 'danger') {
+                } elseif (in_array($result['status'], ['validation_failed', 'not_found'], true)) {
                     $report[] = "OUTCOME ERROR    | {$result['message']} | {$label}";
                 }
             }

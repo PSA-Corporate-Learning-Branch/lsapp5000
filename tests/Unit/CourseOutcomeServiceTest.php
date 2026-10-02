@@ -22,6 +22,16 @@ class CourseOutcomeServiceTest extends TestCase
         return (int)$stmt->fetchColumn();
     }
 
+    private function admin(): \Actor
+    {
+        return new \Actor('TEST002', 2, 2);
+    }
+
+    private function user(): \Actor
+    {
+        return new \Actor('TEST001', 1, 0);
+    }
+
     private function countOutcomes(): int
     {
         return (int)$this->db->query('SELECT COUNT(*) FROM learning_outcomes')->fetchColumn();
@@ -31,8 +41,8 @@ class CourseOutcomeServiceTest extends TestCase
 
     public function testAddWithNewNameCreatesOutcomeAndAttaches(): void
     {
-        $result = addCourseOutcome($this->db, 'COURSE001', '', 'Understand what fraud is');
-        $this->assertSame('success', $result['type']);
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Understand what fraud is');
+        $this->assertSame('success', $result['status']);
         $this->assertSame(1, $this->countOutcomes());
         $this->assertSame(1, $this->countAttached());
 
@@ -42,16 +52,16 @@ class CourseOutcomeServiceTest extends TestCase
 
     public function testAddWithNewNameGeneratesSlug(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Self-directed knowledge check(s)!');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Self-directed knowledge check(s)!');
         $slug = $this->db->query('SELECT slug FROM learning_outcomes')->fetchColumn();
         $this->assertSame('self-directed-knowledge-check-s', $slug);
     }
 
     public function testCreateOnAddIsSharedAcrossCourses(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
-        $result = addCourseOutcome($this->db, 'COURSE002', '', 'Be privacy aware');
-        $this->assertSame('success', $result['type']);
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE002', '', 'Be privacy aware');
+        $this->assertSame('success', $result['status']);
         $this->assertSame(1, $this->countOutcomes());
         $this->assertSame(1, $this->countAttached('COURSE001'));
         $this->assertSame(1, $this->countAttached('COURSE002'));
@@ -59,9 +69,9 @@ class CourseOutcomeServiceTest extends TestCase
 
     public function testAddWithNewNameMatchingExistingCaseInsensitivelyAttachesExisting(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
-        $result = addCourseOutcome($this->db, 'COURSE002', '', '  be PRIVACY aware ');
-        $this->assertSame('success', $result['type']);
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE002', '', '  be PRIVACY aware ');
+        $this->assertSame('success', $result['status']);
         $this->assertSame(1, $this->countOutcomes());
         $this->assertSame(1, $this->countAttached('COURSE002'));
     }
@@ -69,24 +79,24 @@ class CourseOutcomeServiceTest extends TestCase
     public function testAddWithNewNameNormalizesPasteArtifacts(): void
     {
         // Word/Outlook curly apostrophe + non-breaking space normalize via sanitizeText.
-        addCourseOutcome($this->db, 'COURSE001', '', "Locate answers to people leaders\u{2019}\u{00a0}questions");
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', "Locate answers to people leaders\u{2019}\u{00a0}questions");
         $name = $this->db->query('SELECT name FROM learning_outcomes')->fetchColumn();
         $this->assertSame("Locate answers to people leaders' questions", $name);
     }
 
     public function testAddNewNameAlreadyOnCourseIsFriendlyNoop(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
-        $result = addCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
-        $this->assertSame('info', $result['type']);
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        $this->assertSame('unchanged', $result['status']);
         $this->assertSame(1, $this->countOutcomes());
         $this->assertSame(1, $this->countAttached());
     }
 
     public function testAddRejectsOverlongName(): void
     {
-        $result = addCourseOutcome($this->db, 'COURSE001', '', str_repeat('x', 501));
-        $this->assertSame('danger', $result['type']);
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', '', str_repeat('x', 501));
+        $this->assertSame('validation_failed', $result['status']);
         $this->assertSame(0, $this->countOutcomes());
         $this->assertSame(0, $this->countAttached());
     }
@@ -98,34 +108,41 @@ class CourseOutcomeServiceTest extends TestCase
         $this->db->exec("INSERT INTO learning_outcomes (name, slug) VALUES ('Value different perspectives', 'value-different-perspectives')");
         $id = (string)$this->db->lastInsertId();
 
-        $result = addCourseOutcome($this->db, 'COURSE001', $id, '');
-        $this->assertSame('success', $result['type']);
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', $id, '');
+        $this->assertSame('success', $result['status']);
         $this->assertSame(1, $this->countAttached());
     }
 
     public function testAddWithUnknownSelectedIdRejects(): void
     {
-        $result = addCourseOutcome($this->db, 'COURSE001', '99999', '');
-        $this->assertSame('danger', $result['type']);
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', '99999', '');
+        $this->assertSame('not_found', $result['status']);
         $this->assertSame(0, $this->countAttached());
     }
 
     public function testAddSelectedAlreadyOnCourseIsFriendlyNoop(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
         $id = (string)$this->db->query('SELECT id FROM learning_outcomes')->fetchColumn();
 
-        $result = addCourseOutcome($this->db, 'COURSE001', $id, '');
-        $this->assertSame('info', $result['type']);
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', $id, '');
+        $this->assertSame('unchanged', $result['status']);
         $this->assertSame(1, $this->countAttached());
     }
 
-    public function testAddBothEmptyIsSilentNoop(): void
+    public function testAddBothEmptyFailsValidationInsteadOfSilentNoop(): void
     {
-        $result = addCourseOutcome($this->db, 'COURSE001', '', '');
-        $this->assertSame('', $result['message']);
-        $this->assertSame('', $result['type']);
+        $result = attachOrCreateCourseOutcome($this->db, 'COURSE001', '', '');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertNotSame('', $result['message']);
         $this->assertSame(0, $this->countAttached());
+    }
+
+    public function testAddToUnknownCourseIsNotFoundAndCreatesNothing(): void
+    {
+        $result = attachOrCreateCourseOutcome($this->db, 'NO_SUCH_COURSE', '', 'Orphan outcome');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame(0, $this->countOutcomes(), 'no orphan taxonomy row');
     }
 
     public function testNewNameTakesPrecedenceOverSelected(): void
@@ -133,7 +150,7 @@ class CourseOutcomeServiceTest extends TestCase
         $this->db->exec("INSERT INTO learning_outcomes (name, slug) VALUES ('Existing outcome', 'existing-outcome')");
         $id = (string)$this->db->lastInsertId();
 
-        addCourseOutcome($this->db, 'COURSE001', $id, 'Brand new outcome');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', $id, 'Brand new outcome');
         $outcomes = getCourseOutcomes($this->db, 'COURSE001');
         $this->assertCount(1, $outcomes);
         $this->assertSame('Brand new outcome', $outcomes[0]['name']);
@@ -143,9 +160,9 @@ class CourseOutcomeServiceTest extends TestCase
 
     public function testOutcomesKeepInsertionOrder(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Zeta outcome');
-        addCourseOutcome($this->db, 'COURSE001', '', 'Alpha outcome');
-        addCourseOutcome($this->db, 'COURSE001', '', 'Mid outcome');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Zeta outcome');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Alpha outcome');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Mid outcome');
 
         $outcomes = getCourseOutcomes($this->db, 'COURSE001');
         $this->assertSame(['Zeta outcome', 'Alpha outcome', 'Mid outcome'], array_column($outcomes, 'name'));
@@ -161,33 +178,62 @@ class CourseOutcomeServiceTest extends TestCase
 
     public function testRemoveDetachesButKeepsTaxonomyRow(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
         $id = (string)$this->db->query('SELECT id FROM learning_outcomes')->fetchColumn();
 
-        $result = removeCourseOutcome($this->db, 'COURSE001', $id);
-        $this->assertSame('success', $result['type']);
+        $result = removeCourseOutcome($this->db, $this->admin(), 'COURSE001', $id);
+        $this->assertSame('success', $result['status']);
         $this->assertSame(0, $this->countAttached());
         $this->assertSame(1, $this->countOutcomes(), 'shared taxonomy row must survive detach');
     }
 
     public function testRemoveNotAttachedWarns(): void
     {
-        $result = removeCourseOutcome($this->db, 'COURSE001', '424242');
-        $this->assertSame('warning', $result['type']);
+        $result = removeCourseOutcome($this->db, $this->admin(), 'COURSE001', '424242');
+        $this->assertSame('not_found', $result['status']);
     }
 
     public function testRemoveRejectsNonNumericId(): void
     {
-        $result = removeCourseOutcome($this->db, 'COURSE001', 'abc');
-        $this->assertSame('danger', $result['type']);
+        $result = removeCourseOutcome($this->db, $this->admin(), 'COURSE001', 'abc');
+        $this->assertSame('validation_failed', $result['status']);
+    }
+
+    // ── page actions: admin-only, enforced in the action (#509) ───────────
+
+    public function testNonAdminCannotAddOutcome(): void
+    {
+        $result = addCourseOutcome($this->db, $this->user(), 'COURSE001', '', 'Sneaky outcome');
+        $this->assertSame('forbidden', $result['status']);
+        $this->assertNotSame('', $result['message']);
+        $this->assertSame(0, $this->countOutcomes());
+        $this->assertSame(0, $this->countAttached());
+    }
+
+    public function testNonAdminCannotRemoveOutcome(): void
+    {
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Be privacy aware');
+        $id = (string)$this->db->query('SELECT id FROM learning_outcomes')->fetchColumn();
+
+        $result = removeCourseOutcome($this->db, $this->user(), 'COURSE001', $id);
+        $this->assertSame('forbidden', $result['status']);
+        $this->assertSame(1, $this->countAttached());
+    }
+
+    public function testAdminActorAddsWithoutASession(): void
+    {
+        $_SESSION = [];
+        $result = addCourseOutcome($this->db, $this->admin(), 'COURSE001', '', 'Admin outcome');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame(1, $this->countAttached());
     }
 
     // ── getAllLearningOutcomes ──────────────────────────────────────────────
 
     public function testGetAllLearningOutcomesSortsByName(): void
     {
-        addCourseOutcome($this->db, 'COURSE001', '', 'Zeta outcome');
-        addCourseOutcome($this->db, 'COURSE001', '', 'Alpha outcome');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Zeta outcome');
+        attachOrCreateCourseOutcome($this->db, 'COURSE001', '', 'Alpha outcome');
 
         $all = getAllLearningOutcomes($this->db);
         $this->assertSame(['Alpha outcome', 'Zeta outcome'], array_column($all, 'name'));

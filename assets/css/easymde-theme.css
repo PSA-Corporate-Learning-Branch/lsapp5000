@@ -45,3 +45,10 @@
 .EasyMDEContainer .editor-toolbar i.separator {
     border-left-color: var(--bs-border-color);
 }
+
+/* Status bar (the character count). EasyMDE colours it #959694 — 2.97:1 on
+   white, below WCAG AA's 4.5:1 for small text. Bootstrap's secondary text
+   colour passes in both colour modes. */
+.EasyMDEContainer .editor-statusbar {
+    color: var(--bs-secondary-color);
+}

@@ -15,6 +15,27 @@ require_once __DIR__ . '/scheduling_service.php';
 
 // ── course_scheduling_config ────────────────────────────────────────────────
 
+require_once __DIR__ . '/actor.php';
+
+/**
+ * Whether the course page's scheduling features apply to this course for this
+ * viewer: the feature must be visible to them (schedulingVisibleToCurrentUser()
+ * — live, or a super previewing it) and the course must have live sessions.
+ * The single rule behind both the Scheduling tab and course.php's guard on
+ * scheduling POSTs (#509) — before it, a crafted POST bypassed the hidden tab.
+ */
+function courseSchedulingAvailable(PDO $db, string $courseId, bool $featureVisible): bool
+{
+    if (!$featureVisible) {
+        return false;
+    }
+    $stmt = $db->prepare(
+        "SELECT dm.slug FROM courses c LEFT JOIN delivery_methods dm ON dm.id = c.delivery_method_id WHERE c.course_id = ?"
+    );
+    $stmt->execute([$courseId]);
+    return in_array($stmt->fetchColumn(), ['classroom', 'webinar', 'blended'], true);
+}
+
 /**
  * Fetch the scheduling config row joined with frequency labels.
  * Returns null when no row exists for this course.
@@ -59,13 +80,20 @@ function getCourseSchedulers(PDO $db, string $courseId): array
  *
  * @param array $input Keys: frequency_id, webinar_platform,
  *                     tech_support, facilitator_signup
- * @return array{message: string, type: string}
+ * Permission-free core; the course page goes through updateCourseSchedulingConfig().
+ *
+ * @return array{status: 'success'|'validation_failed'|'not_found', message: string}
  */
 function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): array
 {
     $courseId = trim((string)$courseId);
     if ($courseId === '') {
-        return ['message' => 'Course ID is required.', 'type' => 'danger'];
+        return ['status' => 'validation_failed', 'message' => 'Course ID is required.'];
+    }
+    $courseStmt = $db->prepare("SELECT 1 FROM courses WHERE course_id = ?");
+    $courseStmt->execute([$courseId]);
+    if ($courseStmt->fetchColumn() === false) {
+        return ['status' => 'not_found', 'message' => 'That course no longer exists.'];
     }
 
     // frequency_id: empty OK, otherwise must exist
@@ -74,12 +102,12 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
     if ($freqRaw !== '') {
         $parsed = validateInt($freqRaw, 1);
         if ($parsed === null) {
-            return ['message' => 'Invalid frequency selection.', 'type' => 'danger'];
+            return ['status' => 'validation_failed', 'message' => 'Invalid frequency selection.'];
         }
         $stmt = $db->prepare("SELECT id FROM scheduling_frequencies WHERE id = ?");
         $stmt->execute([$parsed]);
         if (!$stmt->fetchColumn()) {
-            return ['message' => 'Selected frequency not found.', 'type' => 'danger'];
+            return ['status' => 'validation_failed', 'message' => 'Selected frequency not found.'];
         }
         $frequencyId = $parsed;
     }
@@ -107,7 +135,21 @@ function saveCourseSchedulingConfig(PDO $db, string $courseId, array $input): ar
         $signup !== '' ? $signup : null,
     ]);
 
-    return ['message' => 'Scheduling configuration saved.', 'type' => 'success'];
+    return ['status' => 'success', 'message' => 'Scheduling configuration saved.'];
+}
+
+/**
+ * Page action: save a course's scheduling configuration. Admin only.
+ *
+ * @param array<string, mixed> $input
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
+ */
+function updateCourseSchedulingConfig(PDO $db, Actor $actor, string $courseId, array $input): array
+{
+    if (!$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'Only admins can change the scheduling configuration.'];
+    }
+    return saveCourseSchedulingConfig($db, $courseId, $input);
 }
 
 // ── scheduling_frequencies ──────────────────────────────────────────────────
@@ -364,6 +406,35 @@ function findNearestBusinessDay(PDO $db, string $date, int $maxOffset = 3): ?str
 // scheduling class CRUD — it's a property of scheduling_classes, not config.
 
 /**
+ * Page action: one-click tentative series for this course in a term. Admin
+ * only. Wraps the createCourseSeriesInTerm() engine, translating its result
+ * into an outcome status; a partial or empty placement is 'incomplete'.
+ *
+ * @return array{status: 'success'|'incomplete'|'validation_failed'|'forbidden'|'not_found', message: string}
+ */
+function scheduleCourseSeries(PDO $db, Actor $actor, string $courseId, string $termId, string $preferredWeekday): array
+{
+    if (!$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'Only admins can schedule a class series.'];
+    }
+    $term = validateInt($termId, 1);
+    if ($term === null) {
+        return ['status' => 'validation_failed', 'message' => 'Choose a term to schedule into.'];
+    }
+    // 1..5 = Mon..Fri; anything else means "first weekday of the term".
+    $weekday = validateInt($preferredWeekday, 1, 5);
+
+    $result = createCourseSeriesInTerm($db, $courseId, $term, $actor->idir, $weekday);
+    $status = match (true) {
+        in_array($result['error_code'] ?? '', ['no_term', 'no_course'], true) => 'not_found',
+        $result['type'] === 'success' => 'success',
+        $result['type'] === 'warning' => 'incomplete',
+        default => 'validation_failed',
+    };
+    return ['status' => $status, 'message' => (string)$result['message']];
+}
+
+/**
  * One-click create a tentative class series for a course in an open/draft term.
  *
  * Drives defaults from the course's scheduling config (frequency) and course
@@ -603,71 +674,78 @@ function listCourseSchedulingNotes(PDO $db, string $courseId): array
 }
 
 /**
- * @return array{message: string, type: string}
+ * Scheduling notes mirror course notes (#509): explicit Actor, outcome
+ * status, and edit/delete scoped to the course in the URL — a note id from
+ * another course is not_found, even for an admin.
+ *
+ * @return array{status: 'success'|'validation_failed'|'not_found', message: string}
  */
-function addCourseSchedulingNote(PDO $db, string $courseId, string $text, string $userId): array
+function addCourseSchedulingNote(PDO $db, Actor $actor, string $courseId, string $text): array
 {
     $text = sanitizeText($text);
-    if (!$text) {
-        return ['message' => '', 'type' => ''];
+    if ($text === '') {
+        return ['status' => 'validation_failed', 'message' => 'Write a note before adding it.'];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-    $personIdStmt->execute([$userId]);
-    $personId = $personIdStmt->fetchColumn();
-    if ($personId === false) {
-        return ['message' => 'Author not found.', 'type' => 'danger'];
+    $courseStmt = $db->prepare("SELECT 1 FROM courses WHERE course_id = ?");
+    $courseStmt->execute([$courseId]);
+    if ($courseStmt->fetchColumn() === false) {
+        return ['status' => 'not_found', 'message' => 'That course no longer exists.'];
     }
     $stmt = $db->prepare(
         "INSERT INTO course_scheduling_notes (course_id, note, created_by_id) VALUES (?, ?, ?)"
     );
-    $stmt->execute([$courseId, $text, (int)$personId]);
-    return ['message' => 'Scheduling note added.', 'type' => 'success'];
+    $stmt->execute([$courseId, $text, $actor->personId]);
+    return ['status' => 'success', 'message' => 'Scheduling note added.'];
 }
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function editCourseSchedulingNote(PDO $db, int $noteId, string $text, string $userId): array
+function editCourseSchedulingNote(PDO $db, Actor $actor, string $courseId, int $noteId, string $text): array
 {
+    $denied = courseSchedulingNoteAccessDenial($db, $actor, $courseId, $noteId);
+    if ($denied !== null) {
+        return $denied;
+    }
     $text = sanitizeText($text);
-    if (!$noteId || !$text) {
-        return ['message' => '', 'type' => ''];
+    if ($text === '') {
+        return ['status' => 'validation_failed', 'message' => 'A note cannot be empty. Delete it instead.'];
     }
-    $stmt = $db->prepare("
-        SELECT p.idir FROM course_scheduling_notes n
-        LEFT JOIN people p ON p.id = n.created_by_id
-        WHERE n.id = ?
-    ");
-    $stmt->execute([$noteId]);
-    $owner = $stmt->fetchColumn();
-    if ($owner === $userId || isAdmin()) {
-        $upd = $db->prepare(
-            "UPDATE course_scheduling_notes SET note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
-        );
-        $upd->execute([$text, $noteId]);
-        return ['message' => 'Scheduling note updated.', 'type' => 'success'];
-    }
-    return ['message' => '', 'type' => ''];
+    $upd = $db->prepare(
+        "UPDATE course_scheduling_notes SET note = ?, updated_at = datetime('now','localtime') WHERE id = ?"
+    );
+    $upd->execute([$text, $noteId]);
+    return ['status' => 'success', 'message' => 'Scheduling note updated.'];
 }
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'forbidden'|'not_found', message: string}
  */
-function deleteCourseSchedulingNote(PDO $db, int $noteId, string $userId): array
+function deleteCourseSchedulingNote(PDO $db, Actor $actor, string $courseId, int $noteId): array
 {
-    if (!$noteId) {
-        return ['message' => '', 'type' => ''];
+    $denied = courseSchedulingNoteAccessDenial($db, $actor, $courseId, $noteId);
+    if ($denied !== null) {
+        return $denied;
     }
-    $stmt = $db->prepare("
-        SELECT p.idir FROM course_scheduling_notes n
-        LEFT JOIN people p ON p.id = n.created_by_id
-        WHERE n.id = ?
-    ");
-    $stmt->execute([$noteId]);
-    $owner = $stmt->fetchColumn();
-    if ($owner === $userId || isAdmin()) {
-        $db->prepare("DELETE FROM course_scheduling_notes WHERE id = ?")->execute([$noteId]);
-        return ['message' => 'Scheduling note deleted.', 'type' => 'warning'];
+    $db->prepare("DELETE FROM course_scheduling_notes WHERE id = ?")->execute([$noteId]);
+    return ['status' => 'success', 'message' => 'Scheduling note deleted.'];
+}
+
+/**
+ * Null when $actor may change the note; otherwise the failure to return.
+ *
+ * @return array{status: 'forbidden'|'not_found', message: string}|null
+ */
+function courseSchedulingNoteAccessDenial(PDO $db, Actor $actor, string $courseId, int $noteId): ?array
+{
+    $stmt = $db->prepare("SELECT created_by_id FROM course_scheduling_notes WHERE id = ? AND course_id = ?");
+    $stmt->execute([$noteId, $courseId]);
+    $authorId = $stmt->fetchColumn();
+    if ($authorId === false) {
+        return ['status' => 'not_found', 'message' => 'That note no longer exists.'];
     }
-    return ['message' => '', 'type' => ''];
+    if ((int)$authorId !== $actor->personId && !$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'You can only change or delete your own notes.'];
+    }
+    return null;
 }

@@ -106,9 +106,9 @@ class PageRenderingTest extends TestCase
         $this->assertStringContainsString('test course 1 description about leadership', strtolower($html));
         $this->assertStringContainsString('id="course-main-tabs"', $html);
         $this->assertStringContainsString('id="course-team-section"', $html);
-        $this->assertStringContainsString('id="course-classes-tabs"', $html);
+        // Classes moved out of Course Info into their own section (#509) —
+        // see CourseNavRequestTest.
         $this->assertStringContainsString('Course Team', $html);
-        $this->assertStringContainsString('Classes', $html);
         $this->assertStringContainsString('Test User 1', $html);
     }
 

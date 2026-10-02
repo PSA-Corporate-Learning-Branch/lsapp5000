@@ -45,6 +45,20 @@ The course page can include:
 - scheduling configuration and terms
 - surveys, resource reviews, notes, and change requests
 
+The page is organized into sections along the top. Sections with more than one
+view show a second, lighter row of links beneath them:
+
+| Section | Views |
+|---|---|
+| **Course Info** | Key details, team, links, outcomes and notes |
+| **Classes** | **Upcoming**, **Past**, **Calendar** — only for classroom, webinar and blended courses |
+| **Feedback** | **Survey** (when the course has one) and **Reviews** |
+| **Scheduling** | Tentative scheduling, when the feature is enabled |
+| **Course Changes** | **Active**, **Completed**, **Timeline** |
+
+Every view has its own address, so you can bookmark or share a link straight to,
+for example, a course's past classes.
+
 ## Editing Courses
 
 Admins can select **Edit** from the course page.
