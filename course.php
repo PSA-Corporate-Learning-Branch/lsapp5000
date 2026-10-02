@@ -15,6 +15,8 @@ require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_relationship_service.php';
 require_once __DIR__ . '/includes/course_outcome_service.php';
 require_once __DIR__ . '/includes/course/_notes.php';
+require_once __DIR__ . '/includes/course/_nav.php';
+require_once __DIR__ . '/includes/course/_classes.php';
 
 requireAuth();
 
@@ -307,61 +309,15 @@ $devPartnersStmt = $db->prepare("
 $devPartnersStmt->execute([':courseId' => $courseId]);
 $devPartners = $devPartnersStmt->fetchAll();
 
-// Get all classes for this course
-$classesStmt = $db->prepare("
-    SELECT c.*,
-           (SELECT GROUP_CONCAT(p.idir, ',')
-              FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.class_id = c.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating
-    FROM classes c
-    WHERE c.course_id = :courseId
-    ORDER BY c.start_date DESC
-");
-$classesStmt->execute([':courseId' => $courseId]);
-$allCourseClasses = $classesStmt->fetchAll();
-$totalClasses = count($allCourseClasses);
-
-// Split into upcoming and past
-$courseUpcoming = [];
-$coursePast = [];
-$todayDate = date('Y-m-d');
-foreach ($allCourseClasses as $cls) {
-    if (($cls['start_date'] ?? '9999') >= $todayDate) {
-        $courseUpcoming[] = $cls;
-    } else {
-        $coursePast[] = $cls;
-    }
-}
-usort($courseUpcoming, fn($a, $b) => ($a['start_date'] ?? '') <=> ($b['start_date'] ?? ''));
-
-// Class tab
-$courseClassTab = $_GET['cl_tab'] ?? 'upcoming';
-if (!in_array($courseClassTab, ['upcoming', 'past', 'calendar'])) {
-    $courseClassTab = 'upcoming';
-}
-$courseCalYear = (int)($_GET['cl_year'] ?? date('Y'));
-$courseCalMonth = (int)($_GET['cl_month'] ?? date('n'));
-if ($courseCalMonth < 1) {
-    $courseCalMonth = 12;
-    $courseCalYear--;
-}
-if ($courseCalMonth > 12) {
-    $courseCalMonth = 1;
-    $courseCalYear++;
-}
-$courseCalClasses = [];
-if ($courseClassTab === 'calendar') {
-    foreach ($allCourseClasses as $cls) {
-        if (empty($cls['start_date'])) {
-            continue;
-        }
-        if ((int)date('n', strtotime($cls['start_date'])) === $courseCalMonth && (int)date('Y', strtotime($cls['start_date'])) === $courseCalYear) {
-            $day = (int)date('j', strtotime($cls['start_date']));
-            $courseCalClasses[$day][] = $cls;
-        }
-    }
-}
-$classes = $allCourseClasses; // backward compat
+// Classes section: only delivery methods with scheduled sessions (#509)
+$courseMethod = strtolower($course['delivery_method_name'] ?? '');
+$hasCalendarDelivery = str_contains($courseMethod, 'webinar')
+    || str_contains($courseMethod, 'blended')
+    || str_contains($courseMethod, 'classroom');
+$classesView = courseClassesView($_GET, date('Y-m-d'));
+$classesData = $hasCalendarDelivery
+    ? courseClassesLoad($db, (string)$courseId, $classesView, date('Y-m-d'))
+    : null;
 
 // Get active change requests
 $activeChangesStmt = $db->prepare("
@@ -620,15 +576,13 @@ $showSchedulingTab = in_array(
     true
 ) && schedulingVisibleToCurrentUser();
 
-// Main page tabs: info (default), survey, reviews, changes
-$validTabs = ['info', 'survey', 'reviews', 'changes'];
-if ($showSchedulingTab) {
-    $validTabs[] = 'scheduling';
-}
-$mainTab = $_GET['tab'] ?? 'info';
-if (!in_array($mainTab, $validTabs, true)) {
-    $mainTab = 'info';
-}
+// Main sections (#509): info (default), classes, survey/reviews (Feedback),
+// scheduling, changes — whichever this course offers.
+$mainTab = courseResolveTab($_GET, [
+    'classes' => $hasCalendarDelivery,
+    'survey' => !empty($surveyLink),
+    'scheduling' => $showSchedulingTab,
+]);
 $isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
 // POST actions that swap a nested section inside the scheduling tab must NOT
 // trigger the main-tab fragment flush at the top of the tabs container — they
@@ -675,8 +629,14 @@ if (!in_array($changesTab, ['active', 'completed', 'timeline'])) {
 }
 $isChangesTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['ch_tab']);
 
-// Existing htmx for class sub-tabs
-$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']);
+// htmx class sub-row (Upcoming / Past / Calendar, month paging): respond with
+// the classes section alone, chosen before any page output (#509).
+$isHtmxRequest = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['cl_tab']) && $mainTab === 'classes';
+if ($isHtmxRequest && $classesData !== null) {
+    htmxAnnounce(courseClassesAnnouncement($classesView['tab']));
+    courseClassesRender($classesData, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $classesView]);
+    exit;
+}
 if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx || $isChangesTabHtmx) {
     ob_start();
 } else {
@@ -773,10 +733,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Course&hellip;
                     </a>
                 <?php endif; ?>
-                <?php
-                $courseMethod = strtolower($course['delivery_method_name'] ?? '');
-                $hasCalendarDelivery = str_contains($courseMethod, 'webinar') || str_contains($courseMethod, 'blended') || str_contains($courseMethod, 'classroom');
-                if ($hasCalendarDelivery) : ?>
+                <?php if ($hasCalendarDelivery) : ?>
                 <a href="<?= $base ?>/class-bulk-insert.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">
                     <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Request New Class
                 </a>
@@ -1704,6 +1661,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 ob_end_clean();
                 $mainTabAnnounce = [
                     'info' => 'Showing the course info tab.',
+                    'classes' => courseClassesAnnouncement($classesView['tab']),
                     'survey' => 'Showing the survey tab.',
                     'reviews' => 'Showing the reviews tab.',
                     'scheduling' => 'Showing the scheduling tab.',
@@ -1712,51 +1670,22 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 htmxAnnounce($mainTabAnnounce[$mainTab] ?? 'Tab updated.');
             } ?>
             <div id="course-main-tabs">
-            <ul class="nav nav-tabs mb-3">
-                <li class="nav-item">
-                    <a id="course-tab-info" class="nav-link <?= $mainTab === 'info' ? 'active' : '' ?>" <?= $mainTab === 'info' ? 'aria-current="page"' : '' ?>
-                       href="?id=<?= urlencode($courseId) ?>&tab=info"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=info" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">Course Info</a>
-                </li>
-                <?php if ($hasSurvey) : ?>
-                <li class="nav-item">
-                    <a id="course-tab-survey" class="nav-link <?= $mainTab === 'survey' ? 'active' : '' ?>" <?= $mainTab === 'survey' ? 'aria-current="page"' : '' ?>
-                       href="?id=<?= urlencode($courseId) ?>&tab=survey"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=survey" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        <i class="bi bi-clipboard2-data me-1" aria-hidden="true"></i>Survey
-                    </a>
-                </li>
-                <?php endif; ?>
-                <li class="nav-item">
-                    <a id="course-tab-reviews" class="nav-link <?= $mainTab === 'reviews' ? 'active' : '' ?>" <?= $mainTab === 'reviews' ? 'aria-current="page"' : '' ?>
-                       href="?id=<?= urlencode($courseId) ?>&tab=reviews"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=reviews" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Reviews
-                        <?php if ($hasReviews) : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill ms-1"><?= count($courseReviews) ?></span>
-                        <?php endif; ?>
-                    </a>
-                </li>
-                <?php if ($showSchedulingTab) : ?>
-                <li class="nav-item">
-                    <a id="course-tab-scheduling" class="nav-link <?= $mainTab === 'scheduling' ? 'active' : '' ?>" <?= $mainTab === 'scheduling' ? 'aria-current="page"' : '' ?>
-                       href="?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=scheduling" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Scheduling
-                    </a>
-                </li>
-                <?php endif; ?>
-                <li class="nav-item">
-                    <a id="course-tab-changes" class="nav-link <?= $mainTab === 'changes' ? 'active' : '' ?>" <?= $mainTab === 'changes' ? 'aria-current="page"' : '' ?>
-                       href="?id=<?= urlencode($courseId) ?>&tab=changes"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes" hx-target="#course-main-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        Course Changes
-                        <?php if ($hasActiveChanges) : ?>
-                            <span class="badge text-bg-warning ms-1"><?= count($activeChanges) ?></span>
-                        <?php endif; ?>
-                    </a>
-                </li>
-            </ul>
+            <?php courseNavRender(courseNavItems($mainTab, [
+                'classes' => $hasCalendarDelivery,
+                'survey' => $hasSurvey,
+                'scheduling' => $showSchedulingTab,
+            ], [
+                'classes' => $classesData['total'] ?? 0,
+                'reviews' => count($courseReviews),
+                'activeChanges' => count($activeChanges),
+            ]), (string)$courseId); ?>
+            <?php if ($hasSurvey && in_array($mainTab, ['survey', 'reviews'], true)) {
+                $feedbackHref = '?id=' . urlencode($courseId) . '&tab=';
+                courseSubNavRender('Feedback views', [
+                    ['id' => 'course-tab-survey', 'label' => 'Survey', 'href' => $feedbackHref . 'survey', 'active' => $mainTab === 'survey'],
+                    ['id' => 'course-tab-reviews', 'label' => 'Reviews', 'badge' => count($courseReviews), 'href' => $feedbackHref . 'reviews', 'active' => $mainTab === 'reviews'],
+                ], 'course-main-tabs');
+            } ?>
 
             <?php if ($mainTab === 'info') : ?>
                 <?php
@@ -2121,167 +2050,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 </div>
             </div>
 
-            <!-- Classes (only for delivery methods with scheduled sessions) -->
-                <?php if ($isHtmxRequest) {
-                    ob_end_clean();
-                    $clTabAnnounce = [
-                        'upcoming' => 'Showing upcoming classes.',
-                        'past' => 'Showing past classes.',
-                        'calendar' => 'Showing the classes calendar.',
-                    ];
-                    htmxAnnounce($clTabAnnounce[$courseClassTab] ?? 'Classes updated.');
-                } ?>
-            <div id="course-classes-tabs">
-                <?php if ($totalClasses > 0 && $hasCalendarDelivery) : ?>
-            <div class="mb-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h2 class="h5 mb-0">Classes <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill"><?= $totalClasses ?></span></h2>
-                </div>
-
-                <ul class="nav nav-tabs mb-3">
-                    <li class="nav-item"><a id="cl-tab-upcoming" class="nav-link <?= $courseClassTab === 'upcoming' ? 'active' : '' ?>" <?= $courseClassTab === 'upcoming' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=upcoming" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Upcoming (<?= count($courseUpcoming) ?>)</a></li>
-                    <li class="nav-item"><a id="cl-tab-past" class="nav-link <?= $courseClassTab === 'past' ? 'active' : '' ?>" <?= $courseClassTab === 'past' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=past" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Past (<?= count($coursePast) ?>)</a></li>
-                    <li class="nav-item"><a id="cl-tab-calendar" class="nav-link <?= $courseClassTab === 'calendar' ? 'active' : '' ?>" <?= $courseClassTab === 'calendar' ? 'aria-current="page"' : '' ?> href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true">Calendar</a></li>
-                </ul>
-
-                    <?php if ($courseClassTab === 'calendar') :
-                        $cpM = $courseCalMonth - 1;
-                        $cpY = $courseCalYear;
-                        if ($cpM < 1) {
-                            $cpM = 12;
-                            $cpY--;
-                        }
-                        $cnM = $courseCalMonth + 1;
-                        $cnY = $courseCalYear;
-                        if ($cnM > 12) {
-                            $cnM = 1;
-                            $cnY++;
-                        }
-                        $cFirstDow = (int)date('w', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
-                        $cDaysInMonth = (int)date('t', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear));
-                        $cTodayDay = (date('n') == $courseCalMonth && date('Y') == $courseCalYear) ? (int)date('j') : 0;
-                        ?>
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <a id="cl-cal-prev" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Previous month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cpM ?>&cl_year=<?= $cpY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-                    <h3 class="h5 mb-0"><?= date('F Y', mktime(0, 0, 0, $courseCalMonth, 1, $courseCalYear)) ?></h3>
-                    <a id="cl-cal-next" href="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" class="btn btn-sm btn-outline-secondary" aria-label="Next month" hx-get="?id=<?= urlencode($courseId) ?>&cl_tab=calendar&cl_month=<?= $cnM ?>&cl_year=<?= $cnY ?>" hx-target="#course-classes-tabs" hx-swap="outerHTML" hx-push-url="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-bordered mb-0" style="table-layout: fixed;">
-                        <thead><tr><?php foreach (['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dn) :
-                            ?><th scope="col" class="text-center small text-body-secondary p-2"><?= $dn ?></th><?php
-                                   endforeach; ?></tr></thead>
-                        <tbody>
-                        <?php $cDay = 1;
-                        $cStarted = false;
-                        for ($cW = 0; $cW < 6 && $cDay <= $cDaysInMonth; $cW++) :
-                            ?><tr>
-                            <?php for ($cDow = 0; $cDow < 7; $cDow++) :
-                                if (!$cStarted && $cDow < $cFirstDow) :
-                                    ?><td class="bg-body-tertiary p-1" style="height: 90px;"></td><?php continue;
-                                endif;
-                                $cStarted = true;
-                                if ($cDay > $cDaysInMonth) :
-                                    ?><td class="bg-body-tertiary p-1"></td><?php continue;
-                                endif;
-                                $cIsToday = $cDay === $cTodayDay;
-                                $cDayCls = $courseCalClasses[$cDay] ?? []; ?>
-                            <td class="p-1 align-top <?= $cIsToday ? 'bg-primary-subtle' : '' ?>" style="height: 90px;">
-                                <div class="d-flex justify-content-between"><span class="small fw-semibold <?= $cIsToday ? 'text-primary-emphasis' : 'text-body-secondary' ?>"><?= $cDay ?></span><?php if (count($cDayCls)) :
-                                    ?><span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style="font-size: 0.6rem;"><?= count($cDayCls) ?></span><?php
-                                                                                                           endif; ?></div>
-                                <?php foreach (array_slice($cDayCls, 0, 2) as $cc) :
-                                    $ccS = match ($cc['status'] ?? '') {
-                                        'Active' => 'success', 'Cancelled','Inactive' => 'danger', 'Closed' => 'secondary', default => 'warning'
-                                    }; ?>
-                                <a href="<?= $base ?>/class.php?id=<?= urlencode($cc['class_id']) ?>" class="d-block text-decoration-none mb-1 rounded px-1 bg-<?= $ccS ?>-subtle text-<?= $ccS ?>-emphasis" style="font-size: 0.65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;" title="<?= htmlspecialchars(classLocation($cc)) ?>"><?= htmlspecialchars(classLocation($cc)) ?></a>
-                                <?php endforeach; ?>
-                                <?php if (count($cDayCls) > 2) :
-                                    ?><span class="small text-body-secondary" style="font-size: 0.6rem;">+<?= count($cDayCls) - 2 ?></span><?php
-                                endif; ?>
-                            </td>
-                                <?php $cDay++; ?>
-                            <?php endfor; ?></tr>
-                        <?php endfor; ?>
-                        </tbody>
-                    </table>
-                </div>
-
-                    <?php else :
-                        $displayList = $courseClassTab === 'past' ? $coursePast : $courseUpcoming;
-                        ?>
-                        <?php if (!empty($displayList)) : ?>
-                <div class="card">
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Date</th>
-                                        <th scope="col">Location</th>
-                                        <th scope="col">Status</th>
-                                        <th scope="col">Facilitator</th>
-                                        <th scope="col">Enrolled</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($displayList as $class) :
-                                        $classStatusBg = match ($class['status'] ?? '') {
-                                            'Active' => 'success', 'Cancelled' => 'danger', 'Closed','Completed' => 'secondary', default => 'warning'
-                                        };
-                                        // Resolve facilitator names
-                                        $facilLinks = [];
-    if (!empty($class['facilitating'])) {
-        $facilIdirs = array_filter(preg_split('/[\s,]+/', trim($class['facilitating'])));
-        foreach ($facilIdirs as $fi) {
-            $fpRow = $db->prepare("SELECT idir, name, preferred_name, last_name FROM people WHERE idir = ?");
-            $fpRow->execute([$fi]);
-            $fpData = $fpRow->fetch(PDO::FETCH_ASSOC);
-            $name = $fpData ? displayName($fpData, 'short') : $fi;
-            $idir = $fpData['idir'] ?? $fi;
-            $facilLinks[] = '<a href="' . $base . '/person.php?id=' . urlencode($idir) . '" class="text-decoration-none">' . htmlspecialchars($name) . '</a>';
-        }
-    }
-    ?>
-                                    <tr>
-                                        <td class="text-nowrap">
-                                            <a href="<?= $base ?>/class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none">
-                                            <?php if ($class['start_date']) : ?>
-                                                <?= date('M j, Y', strtotime($class['start_date'])) ?>
-                                            <?php else : ?>
-                                                <span class="text-warning">TBD</span>
-                                            <?php endif; ?>
-                                            </a>
-                                        </td>
-                                        <td><?= htmlspecialchars(classLocation($class)) ?></td>
-                                        <td><span class="badge bg-<?= $classStatusBg ?>-subtle text-<?= $classStatusBg ?>-emphasis"><?= htmlspecialchars($class['status'] ?? 'N/A') ?></span></td>
-                                        <td class="small"><?= !empty($facilLinks) ? implode(', ', $facilLinks) : '—' ?></td>
-                                        <td>
-                                            <?= (int)($class['enrolled'] ?? 0) ?>/<?= (int)($class['max_enroll'] ?? 0) ?: '?' ?>
-                                            <?php if (($class['waitlisted'] ?? 0) > 0) : ?>
-                                                <small class="text-warning ms-1"><?= (int)$class['waitlisted'] ?> wait</small>
-                                            <?php endif; ?>
-                                        </td>
-                                    </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                        <?php else : ?>
-                <p class="text-body-secondary">No <?= $courseClassTab ?> classes.</p>
-                        <?php endif; ?>
-                    <?php endif; ?>
-            </div>
-                <?php endif; ?>
-            </div><!-- /#course-classes-tabs -->
-                <?php if ($isHtmxRequest) {
-                    exit;
-                } ?>
-
             <?php endif; ?>
             <?php // end of info tab ?>
+
+            <?php if ($mainTab === 'classes' && $classesData !== null) {
+                courseClassesRender($classesData, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $classesView]);
+            } ?>
 
             <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
                 <?php
@@ -2625,35 +2399,12 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     htmxAnnounce($changesTabAnnounce[$changesTab] ?? 'Change requests updated.');
                 } ?>
             <div id="course-changes-tabs">
-            <ul class="nav nav-tabs mb-3">
-                <li class="nav-item">
-                    <a id="chg-tab-active" class="nav-link <?= $changesTab === 'active' ? 'active' : '' ?>"
-                       href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=active" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        Active <?php if (count($activeChanges) > 0) :
-                            ?><span class="badge bg-warning-subtle text-warning-emphasis ms-1"><?= count($activeChanges) ?></span><?php
-                               endif; ?>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a id="chg-tab-completed" class="nav-link <?= $changesTab === 'completed' ? 'active' : '' ?>"
-                       href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=completed" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        Completed <?php if (count($completedChanges) > 0) :
-                            ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= count($completedChanges) ?></span><?php
-                                  endif; ?>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a id="chg-tab-timeline" class="nav-link <?= $changesTab === 'timeline' ? 'active' : '' ?>"
-                       href="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline"
-                       hx-get="?id=<?= urlencode($courseId) ?>&tab=changes&ch_tab=timeline" hx-target="#course-changes-tabs" hx-swap="outerHTML" hx-push-url="true">
-                        Timeline <?php if (count($activityTimeline) > 0) :
-                            ?><span class="badge bg-secondary-subtle text-secondary-emphasis ms-1"><?= count($activityTimeline) ?></span><?php
-                                 endif; ?>
-                    </a>
-                </li>
-            </ul>
+                <?php $changesHref = '?id=' . urlencode($courseId) . '&tab=changes&ch_tab=';
+                courseSubNavRender('Change request views', [
+                ['id' => 'chg-tab-active', 'label' => 'Active', 'badge' => count($activeChanges), 'badgeClass' => 'bg-warning-subtle text-warning-emphasis', 'href' => $changesHref . 'active', 'active' => $changesTab === 'active'],
+                ['id' => 'chg-tab-completed', 'label' => 'Completed', 'badge' => count($completedChanges), 'href' => $changesHref . 'completed', 'active' => $changesTab === 'completed'],
+                ['id' => 'chg-tab-timeline', 'label' => 'Timeline', 'badge' => count($activityTimeline), 'href' => $changesHref . 'timeline', 'active' => $changesTab === 'timeline'],
+                ], 'course-changes-tabs'); ?>
 
                 <?php if ($changesTab === 'active') : ?>
                     <?php if (!empty($activeChanges)) : ?>

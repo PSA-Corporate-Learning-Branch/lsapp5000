@@ -45,7 +45,7 @@ Admins use the edit page to:
 
 - activate/deactivate a survey
 - store or update the CHEFS form secret
-- trigger sync (also available to anyone from the course page's Survey tab)
+- trigger sync (also available to anyone from the course page's Feedback → Survey view)
 - review imported question definitions
 
 ### Survey Report
@@ -60,7 +60,7 @@ The report page provides:
 ### CSV Export
 
 Any authenticated user can export response data for offline analysis, from the
-course page's Survey tab. Syncing first pulls anything submitted since the last
+course page's Feedback → Survey view. Syncing first pulls anything submitted since the last
 sync; there is a 60-second rate limit per survey.
 
 ## Typical Workflow

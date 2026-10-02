@@ -39,6 +39,14 @@ history and closed PRs.
   found from this page.
 
 ### Changed
+- **The course page is easier to find your way around.** (#509) Its sections now
+  sit in one short row — Course Info, Classes, Feedback, Scheduling, Course
+  Changes — and a section with several views shows them in a lighter row
+  underneath. Classes moved up from the bottom of Course Info into their own
+  section (Upcoming, Past, Calendar), and it appears for every classroom,
+  webinar and blended course, even before the first class is scheduled. Survey
+  and Reviews now sit together under Feedback. Old links to a course's class
+  views still work.
 - **The publishing filters are no longer labelled as statuses.** (#450)
   LearningHUB, Open Access, Persistent and GitHub sat under the Status heading
   but do not behave like statuses: ticking one narrows the results, where
