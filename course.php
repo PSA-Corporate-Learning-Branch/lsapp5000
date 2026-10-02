@@ -20,6 +20,7 @@ require_once __DIR__ . '/includes/course/_links.php';
 require_once __DIR__ . '/includes/course/_outcomes.php';
 require_once __DIR__ . '/includes/course/_team.php';
 require_once __DIR__ . '/includes/course/_related.php';
+require_once __DIR__ . '/includes/course/_key_details.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -653,34 +654,14 @@ $reviewsStmt = $db->prepare("
 $reviewsStmt->execute([$courseId]);
 $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Determine the display platform name
-$platformDisplay = $course['platform_name'] ?? $course['platform'] ?? null;
+// "Key Details" grid on Course Info (#509).
+$courseKeyDetails = courseKeyDetailsLoad($db, $course);
 
-// Resolve the course's completion model (data-driven lookup) for the header badge.
-// Slug is a soft FK to completion_models.slug; an unmatched/blank slug yields no badge.
-$courseModel = null;
-if (!empty($course['completion_model'])) {
-    $courseModel = getCompletionModelBySlug($db, (string)$course['completion_model']);
-}
-
-// Multi-select course-tech taxonomies for the "Key Details" grid on the info tab.
+// Hosting platforms for the sidebar Publishing group.
 $courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']);
-$courseTechnologies = getCourseTechnologiesForCourse($db, $course['course_id']);
 
 // Learning outcomes panel on Course Info (#509).
 $courseOutcomesData = courseOutcomesLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));
-
-// Per-term flags for the Key Details grid. Blank terms get a warning treatment;
-// completion 'undefined' counts as unset, and course technology is only "missing"
-// for non-classroom courses (a classroom course needs none).
-$registrationMissing = empty($platformDisplay);
-$deliveryMissing     = empty($course['delivery_method_name']);
-$completionUndefined = !$courseModel || (($courseModel['slug'] ?? '') === 'undefined');
-$isClassroomDelivery = (($course['delivery_method_slug'] ?? '') === 'classroom');
-$technologiesEmpty   = empty($courseTechnologies);
-$technologiesMissing = $technologiesEmpty && !$isClassroomDelivery;
-$topicMissing        = empty($course['topic']);
-$audienceMissing     = empty($course['audience']);
 
 // Fetch GitHub repo stats if repository_url is set
 $repoStats = null;
@@ -1359,192 +1340,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             } ?>
 
             <?php if ($mainTab === 'info') : ?>
-                <?php
-            // "Key Details" — a responsive grid of the course's classification, one card
-            // per taxonomy term showing its name AND description (no badges). Blank terms
-            // (and the "undefined" completion model) get a warning treatment. Topic and
-            // Audience sit at the end; Hosting Platform lives in the sidebar Publishing group.
-                ?>
-            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2 mb-3" data-pf-anchor="course-key-details">
-
-                <!-- Registration Platform -->
-                <div class="col">
-                    <div class="card h-100 <?= $registrationMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $registrationMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
-                                    <i class="bi bi-hdd-network" aria-hidden="true"></i>Registration
-                                </span>
-                                <?php if ($registrationMissing) : ?>
-                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (!$registrationMissing) : ?>
-                                <div class="mb-1 d-flex flex-wrap align-items-baseline gap-2">
-                                    <a href="<?= $base ?>/courses.php?platforms[]=<?= urlencode($platformDisplay) ?>" class="fw-semibold text-body text-decoration-none"><?= htmlspecialchars($platformDisplay) ?></a>
-                                    <?php if ($isPsalsCourse) : ?>
-                                        <span class="small text-body-secondary d-inline-flex flex-wrap align-items-baseline gap-1">
-                                            <?php if (!empty($course['item_code'])) : ?>
-                                                <code class="text-body-emphasis"><?= htmlspecialchars($course['item_code']) ?></code>
-                                                <copy-text copy-value="<?= htmlspecialchars($course['item_code']) ?>" aria-label="Copy item code"></copy-text>
-                                            <?php else : ?>
-                                                <span class="text-warning-emphasis">not set</span>
-                                            <?php endif; ?>
-                                            <span class="ms-2">Course ID</span>
-                                            <?php if (!empty($course['elm_course_id'])) : ?>
-                                                <code class="text-body-emphasis"><?= htmlspecialchars($course['elm_course_id']) ?></code>
-                                                <copy-text copy-value="<?= htmlspecialchars($course['elm_course_id']) ?>" aria-label="Copy course ID"></copy-text>
-                                            <?php else : ?>
-                                                <span class="text-warning-emphasis">not set</span>
-                                            <?php endif; ?>
-                                        </span>
-                                    <?php endif; ?>
-                                </div>
-                                <?php if (!empty($course['platform_description'])) : ?>
-                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['platform_description']) ?></div>
-                                <?php endif; ?>
-                            <?php else : ?>
-                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
-                                <div class="small text-warning-emphasis mb-0">No registration platform recorded.</div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Delivery Method -->
-                <div class="col">
-                    <div class="card h-100 <?= $deliveryMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $deliveryMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
-                                    <i class="bi bi-easel" aria-hidden="true"></i>Delivery
-                                </span>
-                                <?php if ($deliveryMissing) : ?>
-                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (!$deliveryMissing) : ?>
-                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?delivery[]=<?= urlencode($course['delivery_method_name']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['delivery_method_name']) ?></a></div>
-                                <?php if (!empty($course['delivery_method_description'])) : ?>
-                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['delivery_method_description']) ?></div>
-                                <?php endif; ?>
-                            <?php else : ?>
-                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
-                                <div class="small text-warning-emphasis mb-0">No delivery method recorded.</div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Completion Model -->
-                <div class="col">
-                    <div class="card h-100 <?= $completionUndefined ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
-                                    <i class="bi bi-mortarboard" aria-hidden="true"></i>Completion<?= docInfoIcon('docs/guides/completion-models.md', 'About completion models') ?>
-                                </span>
-                                <?php if ($completionUndefined) : ?>
-                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
-                                <?php endif; ?>
-                            </div>
-                            <?php if ($courseModel) : ?>
-                                <div class="fw-semibold mb-1 <?= $completionUndefined ? 'text-warning-emphasis' : '' ?>"><?= htmlspecialchars($courseModel['name']) ?></div>
-                                <?php if (!empty($courseModel['description'])) : ?>
-                                    <div class="small mb-0 <?= $completionUndefined ? 'text-warning-emphasis' : 'text-body-secondary' ?>"><?= htmlspecialchars($courseModel['description']) ?></div>
-                                <?php endif; ?>
-                            <?php else : ?>
-                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
-                                <div class="small text-warning-emphasis mb-0">No completion model recorded.</div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Course Technologies -->
-                <div class="col">
-                    <div class="card h-100 <?= $technologiesMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $technologiesMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
-                                    <i class="bi bi-tools" aria-hidden="true"></i>Technologies
-                                </span>
-                                <?php if ($technologiesMissing) : ?>
-                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (!$technologiesEmpty) : ?>
-                                <?php $lastTechKey = array_key_last($courseTechnologies); ?>
-                                <?php foreach ($courseTechnologies as $techKey => $tech) : ?>
-                                    <div class="<?= $techKey === $lastTechKey ? 'mb-0' : 'mb-2' ?>">
-                                        <div class="fw-semibold"><?= htmlspecialchars($tech['name']) ?></div>
-                                        <?php if (!empty($tech['description'])) : ?>
-                                            <div class="text-body-secondary small"><?= htmlspecialchars($tech['description']) ?></div>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php elseif ($technologiesMissing) : ?>
-                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
-                                <div class="small text-warning-emphasis mb-0">No course technologies recorded.</div>
-                            <?php else : ?>
-                                <div class="fw-semibold text-body-tertiary mb-1">&mdash;</div>
-                                <div class="small text-body-secondary mb-0">Not typically used for classroom delivery.</div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Topic -->
-                <div class="col">
-                    <div class="card h-100 <?= $topicMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $topicMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
-                                    <i class="bi bi-bookmark" aria-hidden="true"></i>Topic
-                                </span>
-                                <?php if ($topicMissing) : ?>
-                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (!$topicMissing) : ?>
-                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?topics[]=<?= urlencode($course['topic']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['topic']) ?></a></div>
-                                <?php if (!empty($course['topic_description'])) : ?>
-                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['topic_description']) ?></div>
-                                <?php endif; ?>
-                            <?php else : ?>
-                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
-                                <div class="small text-warning-emphasis mb-0">No topic recorded.</div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Audience -->
-                <div class="col">
-                    <div class="card h-100 <?= $audienceMissing ? 'border-warning-subtle bg-warning-subtle' : '' ?>">
-                        <div class="card-body p-3">
-                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                <span class="d-inline-flex align-items-center gap-2 text-uppercase small fw-semibold <?= $audienceMissing ? 'text-warning-emphasis' : 'text-body-secondary' ?>" style="letter-spacing:.03em;">
-                                    <i class="bi bi-people" aria-hidden="true"></i>Audience
-                                </span>
-                                <?php if ($audienceMissing) : ?>
-                                    <i class="bi bi-exclamation-triangle-fill text-warning-emphasis flex-shrink-0" title="Needs attention" aria-hidden="true"></i>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (!$audienceMissing) : ?>
-                                <div class="fw-semibold mb-1"><a href="<?= $base ?>/courses.php?audiences[]=<?= urlencode($course['audience']) ?>" class="text-body text-decoration-none"><?= htmlspecialchars($course['audience']) ?></a></div>
-                                <?php if (!empty($course['audience_description'])) : ?>
-                                    <div class="text-body-secondary small mb-0"><?= htmlspecialchars($course['audience_description']) ?></div>
-                                <?php endif; ?>
-                            <?php else : ?>
-                                <div class="fw-semibold text-warning-emphasis mb-1">Not set</div>
-                                <div class="small text-warning-emphasis mb-0">No audience recorded.</div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
+                <?php courseKeyDetailsRender($courseKeyDetails, ['base' => $base]); ?>
 
             <div class="row">
             <div class="col-md-8">
