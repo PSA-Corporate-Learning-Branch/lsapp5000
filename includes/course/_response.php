@@ -12,6 +12,7 @@ function courseActionAlertType(string $action, string $status): string
     return match ($status) {
         'success' => str_starts_with($action, 'delete_') || str_starts_with($action, 'remove_') ? 'warning' : 'success',
         'unchanged' => 'info',
+        'incomplete' => 'warning',
         'not_found' => 'warning',
         default => 'danger',
     };

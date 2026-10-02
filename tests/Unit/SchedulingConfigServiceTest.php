@@ -29,7 +29,7 @@ class SchedulingConfigServiceTest extends TestCase
             'facilitator_signup' => 'Open rotation',
         ]);
 
-        $this->assertSame('success', $result['type']);
+        $this->assertSame('success', $result['status']);
 
         $row = getCourseSchedulingConfig($this->db, 'COURSE001');
         $this->assertNotNull($row);
@@ -56,7 +56,7 @@ class SchedulingConfigServiceTest extends TestCase
             'tech_support' => 'None',
             'facilitator_signup' => 'Assigned by lead',
         ]);
-        $this->assertSame('success', $result['type']);
+        $this->assertSame('success', $result['status']);
 
         $row = getCourseSchedulingConfig($this->db, 'COURSE001');
         $this->assertNull($row['frequency_id']);
@@ -73,7 +73,7 @@ class SchedulingConfigServiceTest extends TestCase
             'tech_support' => $smart,
             'facilitator_signup' => $smart,
         ]);
-        $this->assertSame('success', $result['type']);
+        $this->assertSame('success', $result['status']);
 
         $row = getCourseSchedulingConfig($this->db, 'COURSE001');
         $this->assertStringNotContainsString("\xE2\x80\x9C", $row['webinar_platform']);
@@ -90,7 +90,7 @@ class SchedulingConfigServiceTest extends TestCase
             'tech_support' => '',
             'facilitator_signup' => '',
         ]);
-        $this->assertSame('danger', $result['type']);
+        $this->assertSame('validation_failed', $result['status']);
         $this->assertStringContainsString('frequency', strtolower($result['message']));
     }
 
@@ -215,12 +215,32 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertSame('danger', $result['type']);
     }
 
-    // ── course_scheduling_notes CRUD ────────────────────────────────────────
+    // ── course_scheduling_notes CRUD (#509: Actor, course scoping, statuses) ──
+
+    private function plainUser(): \Actor
+    {
+        return new \Actor('TEST001', 1, 0);
+    }
+
+    private function otherUser(): \Actor
+    {
+        return new \Actor('TEST003', 3, 0);
+    }
+
+    private function adminUser(): \Actor
+    {
+        return new \Actor('TEST002', 2, 2);
+    }
+
+    private function lastSchedulingNoteId(): int
+    {
+        return (int)$this->db->query("SELECT id FROM course_scheduling_notes ORDER BY id DESC LIMIT 1")->fetchColumn();
+    }
 
     public function testAddCourseSchedulingNoteInsertsAndSanitizes(): void
     {
-        $result = addCourseSchedulingNote($this->db, 'COURSE001', "Schedules for Q4 \xE2\x80\x93 watch holidays", 'TEST001');
-        $this->assertSame('success', $result['type']);
+        $result = addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', "Schedules for Q4 \xE2\x80\x93 watch holidays");
+        $this->assertSame('success', $result['status']);
 
         $notes = listCourseSchedulingNotes($this->db, 'COURSE001');
         $this->assertCount(1, $notes);
@@ -229,42 +249,113 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertSame(1, (int)$notes[0]['created_by_id']);
     }
 
+    public function testAddCourseSchedulingNoteEmptyFailsValidation(): void
+    {
+        $result = addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', '   ');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_scheduling_notes')->fetchColumn());
+    }
+
     public function testEditCourseSchedulingNoteOwnerCanEdit(): void
     {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Original', 'TEST001');
-        $id = (int)$this->db->query("SELECT id FROM course_scheduling_notes ORDER BY id DESC LIMIT 1")->fetchColumn();
+        addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', 'Original');
+        $id = $this->lastSchedulingNoteId();
 
-        $result = editCourseSchedulingNote($this->db, $id, 'Edited', 'TEST001');
-        $this->assertSame('success', $result['type']);
+        $result = editCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', $id, 'Edited');
+        $this->assertSame('success', $result['status']);
 
         $note = $this->db->query("SELECT note, updated_at FROM course_scheduling_notes WHERE id=$id")->fetch();
         $this->assertSame('Edited', $note['note']);
         $this->assertNotNull($note['updated_at']);
     }
 
-    public function testEditCourseSchedulingNoteNonOwnerNonAdminBlocked(): void
+    public function testEditCourseSchedulingNoteNonOwnerNonAdminIsForbidden(): void
     {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Original', 'TEST001');
-        $id = (int)$this->db->query("SELECT id FROM course_scheduling_notes ORDER BY id DESC LIMIT 1")->fetchColumn();
+        addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', 'Original');
+        $id = $this->lastSchedulingNoteId();
 
-        // TEST003 is not the owner and not admin — should not persist
-        $result = editCourseSchedulingNote($this->db, $id, 'Hacked', 'TEST003');
-        $this->assertSame('', $result['type']);
+        $result = editCourseSchedulingNote($this->db, $this->otherUser(), 'COURSE001', $id, 'Hacked');
+        $this->assertSame('forbidden', $result['status']);
 
         $note = $this->db->query("SELECT note FROM course_scheduling_notes WHERE id=$id")->fetchColumn();
         $this->assertSame('Original', $note);
     }
 
+    public function testSchedulingNoteOnAnotherCourseIsNotFoundEvenForAdmin(): void
+    {
+        addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE002', 'Elsewhere');
+        $id = $this->lastSchedulingNoteId();
+
+        $this->assertSame('not_found', editCourseSchedulingNote($this->db, $this->adminUser(), 'COURSE001', $id, 'Cross')['status']);
+        $this->assertSame('not_found', deleteCourseSchedulingNote($this->db, $this->adminUser(), 'COURSE001', $id)['status']);
+        $this->assertSame('Elsewhere', $this->db->query("SELECT note FROM course_scheduling_notes WHERE id=$id")->fetchColumn());
+    }
+
     public function testDeleteCourseSchedulingNoteOwner(): void
     {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'To remove', 'TEST001');
-        $id = (int)$this->db->query("SELECT id FROM course_scheduling_notes ORDER BY id DESC LIMIT 1")->fetchColumn();
+        addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', 'To remove');
+        $id = $this->lastSchedulingNoteId();
 
-        $result = deleteCourseSchedulingNote($this->db, $id, 'TEST001');
-        $this->assertSame('warning', $result['type']);
+        $result = deleteCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', $id);
+        $this->assertSame('success', $result['status']);
 
         $count = (int)$this->db->query("SELECT COUNT(*) FROM course_scheduling_notes WHERE id=$id")->fetchColumn();
         $this->assertSame(0, $count);
+    }
+
+    // ── Page actions: admin gates (#509) ────────────────────────────────────
+
+    public function testOnlyAdminsCanUpdateTheConfig(): void
+    {
+        $input = ['frequency_id' => '', 'webinar_platform' => 'Teams', 'tech_support' => '', 'facilitator_signup' => ''];
+
+        $this->assertSame('forbidden', updateCourseSchedulingConfig($this->db, $this->plainUser(), 'COURSE001', $input)['status']);
+        $this->assertNull(getCourseSchedulingConfig($this->db, 'COURSE001'));
+
+        $_SESSION = [];
+        $this->assertSame('success', updateCourseSchedulingConfig($this->db, $this->adminUser(), 'COURSE001', $input)['status']);
+    }
+
+    public function testSaveConfigForUnknownCourseIsNotFound(): void
+    {
+        $result = saveCourseSchedulingConfig($this->db, 'NO_SUCH_COURSE', ['frequency_id' => '']);
+        $this->assertSame('not_found', $result['status']);
+    }
+
+    public function testOnlyAdminsCanScheduleASeries(): void
+    {
+        $this->loadFixture('scheduling_data.sql');
+        $result = scheduleCourseSeries($this->db, $this->plainUser(), 'COURSE003', '2', '');
+        $this->assertSame('forbidden', $result['status']);
+    }
+
+    public function testScheduleSeriesWithoutATermFailsValidationInsteadOfSilentNoop(): void
+    {
+        $this->assertSame('validation_failed', scheduleCourseSeries($this->db, $this->adminUser(), 'COURSE003', '', '')['status']);
+    }
+
+    public function testScheduleSeriesMapsEngineOutcomes(): void
+    {
+        $this->loadFixture('scheduling_data.sql');
+        $this->assertSame('not_found', scheduleCourseSeries($this->db, $this->adminUser(), 'COURSE003', '99', '')['status'], 'unknown term');
+        $this->assertSame('validation_failed', scheduleCourseSeries($this->db, $this->adminUser(), 'COURSE003', '2', '')['status'], 'no frequency set');
+
+        $monthlyId = (int)$this->db->query("SELECT id FROM scheduling_frequencies WHERE slug='monthly'")->fetchColumn();
+        saveCourseSchedulingConfig($this->db, 'COURSE003', ['frequency_id' => (string)$monthlyId]);
+        $result = scheduleCourseSeries($this->db, $this->adminUser(), 'COURSE003', '2', '3');
+        $this->assertSame('success', $result['status']);
+        $this->assertStringContainsString('created', $result['message']);
+    }
+
+    public function testSchedulingIsOnlyAvailableForLiveDeliveryWhenVisible(): void
+    {
+        $this->db->exec("UPDATE courses SET delivery_method_id = 5 WHERE course_id = 'COURSE001'"); // Webinar
+        $this->db->exec("UPDATE courses SET delivery_method_id = 6 WHERE course_id = 'COURSE002'"); // eLearning
+
+        $this->assertTrue(courseSchedulingAvailable($this->db, 'COURSE001', true));
+        $this->assertFalse(courseSchedulingAvailable($this->db, 'COURSE001', false), 'feature hidden from this viewer');
+        $this->assertFalse(courseSchedulingAvailable($this->db, 'COURSE002', true), 'no live sessions');
+        $this->assertFalse(courseSchedulingAvailable($this->db, 'NO_SUCH_COURSE', true));
     }
 
     // ── Audit triggers ──────────────────────────────────────────────────────
@@ -297,7 +388,7 @@ class SchedulingConfigServiceTest extends TestCase
 
     public function testAuditTriggerFiresOnSchedulingNoteInsertAndDelete(): void
     {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Audit this', 'TEST001');
+        addCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', 'Audit this');
         $id = (int)$this->db->query("SELECT id FROM course_scheduling_notes ORDER BY id DESC LIMIT 1")->fetchColumn();
 
         $ins = $this->db->query(
@@ -306,7 +397,7 @@ class SchedulingConfigServiceTest extends TestCase
         $this->assertNotNull($ins);
         $this->assertStringContainsString('Audit this', $ins);
 
-        deleteCourseSchedulingNote($this->db, $id, 'TEST001');
+        deleteCourseSchedulingNote($this->db, $this->plainUser(), 'COURSE001', $id);
         $del = $this->db->query(
             "SELECT context_json FROM audit_log WHERE entity_type='course_scheduling_notes' AND action='delete' ORDER BY id DESC LIMIT 1"
         )->fetchColumn();

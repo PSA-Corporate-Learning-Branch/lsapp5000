@@ -57,6 +57,14 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Course scheduling is only reachable where the Scheduling tab is.** (#509)
+  The tab was hidden while the feature is off (and for courses without live
+  sessions), but its forms were not: a crafted request could still add
+  scheduling notes or change a course's scheduling. Those requests are now
+  refused. Authors can edit and delete their own scheduling notes (the
+  controls only ever appeared for admins), editing works without JavaScript,
+  and non-admin or empty scheduling actions explain themselves instead of
+  doing nothing.
 - **Related courses explain what happened.** (#509) Adding with nothing chosen,
   a non-admin attempting a change, or removing a relationship that no longer
   exists now shows a message instead of silently doing nothing. Removing a

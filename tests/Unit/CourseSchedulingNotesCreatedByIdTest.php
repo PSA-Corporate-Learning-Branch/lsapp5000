@@ -31,8 +31,8 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
 
     public function testAddCourseSchedulingNoteWritesCreatedByIdOnly(): void
     {
-        $result = addCourseSchedulingNote($this->db, 'COURSE001', 'Pilot scheduling note', 'TEST001');
-        $this->assertSame('success', $result['type']);
+        $result = addCourseSchedulingNote($this->db, new \Actor('TEST001', 1, 0), 'COURSE001', 'Pilot scheduling note');
+        $this->assertSame('success', $result['status']);
 
         $row = $this->db->query("SELECT created_by_id FROM course_scheduling_notes WHERE note = 'Pilot scheduling note'")->fetch();
         $this->assertSame(1, (int)$row['created_by_id']);
@@ -41,7 +41,7 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
     public function testAuditCapturesCreatedById(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'course_scheduling_notes'");
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Audit probe', 'TEST002');
+        addCourseSchedulingNote($this->db, new \Actor('TEST002', 2, 2), 'COURSE001', 'Audit probe');
 
         $row = $this->db->query("
             SELECT context_json FROM audit_log
@@ -56,21 +56,22 @@ class CourseSchedulingNotesCreatedByIdTest extends TestCase
 
     public function testEditOwnershipUsesCreatedById(): void
     {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Owned note', 'TEST002');
+        // Both plain users, so ownership alone decides.
+        addCourseSchedulingNote($this->db, new \Actor('TEST003', 3, 0), 'COURSE001', 'Owned note');
         $noteId = (int)$this->db->lastInsertId();
 
         // TEST001 is not the author and not admin — must be denied
-        $result = editCourseSchedulingNote($this->db, $noteId, 'Hacked', 'TEST001');
-        $this->assertSame('', $result['type']);
+        $result = editCourseSchedulingNote($this->db, new \Actor('TEST001', 1, 0), 'COURSE001', $noteId, 'Hacked');
+        $this->assertSame('forbidden', $result['status']);
 
-        // TEST002 (canonical owner) is allowed
-        $result = editCourseSchedulingNote($this->db, $noteId, 'OK', 'TEST002');
-        $this->assertSame('success', $result['type']);
+        // TEST003 (canonical owner) is allowed
+        $result = editCourseSchedulingNote($this->db, new \Actor('TEST003', 3, 0), 'COURSE001', $noteId, 'OK');
+        $this->assertSame('success', $result['status']);
     }
 
     public function testListJoinResolvesAuthor(): void
     {
-        addCourseSchedulingNote($this->db, 'COURSE001', 'Author probe', 'TEST002');
+        addCourseSchedulingNote($this->db, new \Actor('TEST002', 2, 2), 'COURSE001', 'Author probe');
 
         $notes = listCourseSchedulingNotes($this->db, 'COURSE001');
         $found = null;

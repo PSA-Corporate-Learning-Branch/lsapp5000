@@ -24,6 +24,7 @@ require_once __DIR__ . '/includes/course/_key_details.php';
 require_once __DIR__ . '/includes/course/_overview.php';
 require_once __DIR__ . '/includes/course/_actions.php';
 require_once __DIR__ . '/includes/course/_facts.php';
+require_once __DIR__ . '/includes/course/_scheduling.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -44,6 +45,7 @@ $noteMessageType = '';
 $isHtmxPost = !empty($_SERVER['HTTP_HX_REQUEST']);
 $htmxSwapTarget = ''; // which section to re-render for htmx
 $linkDraft = null; // a rejected link add/edit, re-shown on the htmx path
+$schedulingBlocked = false; // a scheduling action this viewer/course cannot reach
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
@@ -70,7 +72,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'convert_to_repo' => 'content-folder',
     ];
 
-    switch ($action) {
+    // Scheduling actions are reachable only where the Scheduling tab is: the
+    // feature visible to this viewer and a course with live sessions. The page
+    // hid the tab but never guarded the POSTs (#509) — the sub-app equivalent
+    // is requireSchedulingEnabled().
+    $schedulingBlocked = in_array($targetMap[$action] ?? '', ['scheduling-config', 'scheduling-notes', 'scheduling-terms'], true)
+        && !courseSchedulingAvailable($db, (string)$courseId, schedulingVisibleToCurrentUser());
+    if ($schedulingBlocked) {
+        $sectionResult = ['status' => 'forbidden', 'message' => 'Scheduling is not available for this course.'];
+    }
+
+    switch ($schedulingBlocked ? '' : $action) {
         case 'add_note':
             $sectionResult = addCourseNote(
                 $db,
@@ -215,39 +227,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             break;
         case 'save_scheduling_config':
-            if (isAdmin()) {
-                $result = saveCourseSchedulingConfig($db, $courseId, [
-                    'frequency_id' => $_POST['frequency_id'] ?? '',
-                    'webinar_platform' => $_POST['webinar_platform'] ?? '',
-                    'tech_support' => $_POST['tech_support'] ?? '',
-                    'facilitator_signup' => $_POST['facilitator_signup'] ?? '',
-                ]);
-            }
+            $sectionResult = updateCourseSchedulingConfig(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                [
+                    'frequency_id' => (string)($_POST['frequency_id'] ?? ''),
+                    'webinar_platform' => (string)($_POST['webinar_platform'] ?? ''),
+                    'tech_support' => (string)($_POST['tech_support'] ?? ''),
+                    'facilitator_signup' => (string)($_POST['facilitator_signup'] ?? ''),
+                ]
+            );
             break;
         case 'add_scheduling_note':
-            $result = addCourseSchedulingNote($db, $courseId, $_POST['note'] ?? '', $currentUser);
+            $sectionResult = addCourseSchedulingNote(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['note'] ?? '')
+            );
             break;
         case 'edit_scheduling_note':
-            $result = editCourseSchedulingNote($db, (int)($_POST['note_id'] ?? 0), $_POST['note'] ?? '', $currentUser);
+            $sectionResult = editCourseSchedulingNote(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (int)($_POST['note_id'] ?? 0),
+                (string)($_POST['note'] ?? '')
+            );
             break;
         case 'delete_scheduling_note':
-            $result = deleteCourseSchedulingNote($db, (int)($_POST['note_id'] ?? 0), $currentUser);
+            $sectionResult = deleteCourseSchedulingNote(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (int)($_POST['note_id'] ?? 0)
+            );
             break;
         case 'create_scheduling_series':
-            if (isAdmin()) {
-                $termIdForSeries = (int)($_POST['term_id'] ?? 0);
-                $pwRaw = $_POST['preferred_weekday'] ?? '';
-                $preferredWeekday = null;
-                if ($pwRaw !== '' && ctype_digit((string)$pwRaw)) {
-                    $dow = (int)$pwRaw;
-                    if ($dow >= 1 && $dow <= 5) {
-                        $preferredWeekday = $dow;
-                    }
-                }
-                if ($termIdForSeries > 0) {
-                    $result = createCourseSeriesInTerm($db, $courseId, $termIdForSeries, $currentUser, $preferredWeekday);
-                }
-            }
+            $sectionResult = scheduleCourseSeries(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['term_id'] ?? ''),
+                (string)($_POST['preferred_weekday'] ?? '')
+            );
             break;
         case 'sync_repo':
             if (isAdmin()) {
@@ -369,6 +393,32 @@ if ($isHtmxPost && $htmxSwapTarget === 'team') {
     htmxAnnounce($noteMessage ?: 'Course team updated.');
     courseTeamRender(
         courseTeamLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data'])),
+        [
+            'base' => $base,
+            'courseId' => (string)$courseId,
+            'csrfToken' => generateCSRFToken(),
+            'message' => $noteMessage,
+            'messageType' => $noteMessageType,
+        ]
+    );
+    exit;
+}
+
+// htmx scheduling actions: respond with the one Scheduling-tab section that
+// changed (#509). Fixed mapping from swap target to renderer.
+$schedulingFragments = [
+    'scheduling-config' => 'courseSchedulingConfigRender',
+    'scheduling-notes' => 'courseSchedulingNotesRender',
+    'scheduling-terms' => 'courseSchedulingTermsRender',
+];
+if ($isHtmxPost && isset($schedulingFragments[$htmxSwapTarget])) {
+    if ($schedulingBlocked) {
+        // Refuse without revealing the section's (possibly hidden) data.
+        echo '<div class="alert alert-danger py-2 small" role="alert">' . htmlspecialchars($noteMessage) . '</div>';
+        exit;
+    }
+    $schedulingFragments[$htmxSwapTarget](
+        courseSchedulingLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data'])),
         [
             'base' => $base,
             'courseId' => (string)$courseId,
@@ -589,11 +639,7 @@ $page_title = $course['course_name'];
 // Scheduling tab is relevant for live-session delivery methods regardless of
 // which learning partner owns the course. It stays hidden until the scheduling
 // feature is switched on; super users can preview it beforehand.
-$showSchedulingTab = in_array(
-    $course['delivery_method_slug'] ?? '',
-    ['classroom', 'webinar', 'blended'],
-    true
-) && schedulingVisibleToCurrentUser();
+$showSchedulingTab = courseSchedulingAvailable($db, (string)$courseId, schedulingVisibleToCurrentUser());
 
 // Main sections (#509): info (default), classes, survey/reviews (Feedback),
 // scheduling, changes — whichever this course offers.
@@ -603,43 +649,10 @@ $mainTab = courseResolveTab($_GET, [
     'scheduling' => $showSchedulingTab,
 ]);
 $isMainTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['tab']);
-// POST actions that swap a nested section inside the scheduling tab must NOT
-// trigger the main-tab fragment flush at the top of the tabs container — they
-// handle their own ob_end_clean at the section boundary.
-if ($isHtmxPost && in_array(
-    $htmxSwapTarget,
-    ['scheduling-config', 'scheduling-notes', 'scheduling-terms'],
-    true
-)) {
-    $isMainTabHtmx = false;
-}
-
-// Scheduling config (loaded for the scheduling tab)
-$schedulingConfig = null;
-$schedulingFrequencies = [];
-$schedulingConfigNotes = [];
-$courseSchedulers = [];
-$schedulingTerms = [];
-if ($mainTab === 'scheduling') {
-    $schedulingConfig = getCourseSchedulingConfig($db, $courseId);
-    $schedulingFrequencies = listSchedulingFrequencies($db, true);
-    $schedulingConfigNotes = listCourseSchedulingNotes($db, $courseId);
-    $courseSchedulers = getCourseSchedulers($db, $courseId);
-
-    // Scheduling terms to list in the sidebar:
-    //  - any draft or open term (so admins can add tentative classes)
-    //  - plus any term of any status that already has classes for this course
-    $stStmt = $db->prepare(
-        "SELECT t.id, t.name, t.status, t.start_date, t.end_date,"
-        . " (SELECT COUNT(*) FROM scheduling_classes WHERE term_id = t.id AND course_id = ?) AS class_count"
-        . " FROM scheduling_terms t"
-        . " WHERE t.status IN ('draft', 'open')"
-        . "    OR EXISTS (SELECT 1 FROM scheduling_classes sc WHERE sc.term_id = t.id AND sc.course_id = ?)"
-        . " ORDER BY t.start_date DESC"
-    );
-    $stStmt->execute([$courseId, $courseId]);
-    $schedulingTerms = $stStmt->fetchAll();
-}
+// Scheduling tab data (#509).
+$courseSchedulingData = $mainTab === 'scheduling'
+    ? courseSchedulingLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']))
+    : null;
 
 // Changes sub-tabs: active, completed, timeline
 $changesTab = $_GET['ch_tab'] ?? 'active';
@@ -1621,381 +1634,24 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php endif; ?>
             <?php // end of changes tab ?>
 
-            <?php if ($mainTab === 'scheduling') : ?>
+            <?php if ($courseSchedulingData !== null) :
+                $schedulingCtx = [
+                    'base' => $base,
+                    'courseId' => (string)$courseId,
+                    'csrfToken' => generateCSRFToken(),
+                    // A non-htmx result arrives as a flash, shown at the top of the page.
+                    'message' => '',
+                    'messageType' => '',
+                ]; ?>
             <div class="row">
                 <!-- Scheduling config + notes -->
                 <div class="col-lg-7">
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'scheduling-config') {
-                        ob_end_clean();
-                    } ?>
-                    <div id="scheduling-config-section" class="mb-4">
-                        <h2 class="h5 mb-3">Scheduling Configuration</h2>
-                        <?php if ($noteMessage && $htmxSwapTarget === 'scheduling-config') : ?>
-                            <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                                <?= htmlspecialchars($noteMessage) ?>
-                            </div>
-                        <?php endif; ?>
-
-                        <?php if ($courseSchedulers) : ?>
-                            <div class="card border-info-subtle bg-info-subtle mb-3">
-                                <div class="card-body py-2 px-3">
-                                    <label class="form-label small fw-semibold mb-1 d-block">
-                                        <i class="bi bi-person-check me-1" aria-hidden="true"></i>Scheduler<?= count($courseSchedulers) > 1 ? 's' : '' ?>
-                                    </label>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        <?php foreach ($courseSchedulers as $sc) :
-                                            $scName = trim(($sc['preferred_name'] ?? '') . ' ' . ($sc['last_name'] ?? ''));
-                                            if (!$scName) {
-                                                $scName = $sc['name'] ?? $sc['idir'];
-                                            }
-                                            ?>
-                                            <a href="<?= $base ?>/person.php?id=<?= urlencode($sc['idir']) ?>"
-                                               class="d-inline-flex align-items-center gap-1 text-decoration-none">
-                                                <?php if (!empty($sc['profile_image'])) : ?>
-                                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($sc['idir']) ?>"
-                                                         alt="" class="rounded-circle" width="24" height="24"
-                                                         style="object-fit: cover;">
-                                                <?php else : ?>
-                                                    <?= profilePlaceholder($scName, 24) ?>
-                                                <?php endif; ?>
-                                                <span class="fw-semibold small"><?= htmlspecialchars($scName) ?></span>
-                                                <?php if (!empty($sc['title'])) : ?>
-                                                    <span class="small text-body-secondary">· <?= htmlspecialchars($sc['title']) ?></span>
-                                                <?php endif; ?>
-                                            </a>
-                                        <?php endforeach; ?>
-                                    </div>
-                                    <div class="form-text small mt-1">
-                                        Assign or change via the Scheduler role in the Course Team sidebar.
-                                    </div>
-                                </div>
-                            </div>
-                        <?php else : ?>
-                            <div class="card border-warning-subtle bg-warning-subtle mb-3">
-                                <div class="card-body py-2 px-3 small">
-                                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
-                                    <strong>No scheduler assigned.</strong>
-                                    This course will default to the team's designated class scheduler.
-                                    Assign one via the Scheduler role in the Course Team sidebar.
-                                </div>
-                            </div>
-                        <?php endif; ?>
-
-                        <?php if (isAdmin()) : ?>
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                  hx-target="#scheduling-config-section" hx-swap="outerHTML"
-                                  class="card bg-body-tertiary-subtle">
-                                <div class="card-body">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="save_scheduling_config">
-
-                                    <div class="mb-3">
-                                        <label for="frequency_id" class="form-label small mb-1">Frequency</label>
-                                        <div class="d-flex gap-2 align-items-start">
-                                            <select id="frequency_id" name="frequency_id" class="form-select form-select-sm">
-                                                <option value="">— not set —</option>
-                                                <?php foreach ($schedulingFrequencies as $f) : ?>
-                                                    <option value="<?= (int)$f['id'] ?>"
-                                                        <?= (int)($schedulingConfig['frequency_id'] ?? 0) === (int)$f['id'] ? 'selected' : '' ?>>
-                                                        <?= htmlspecialchars($f['label']) ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                            <a href="<?= $base ?>/scheduling/frequencies.php"
-                                               class="btn btn-sm btn-outline-secondary text-nowrap"
-                                               title="Manage frequencies">
-                                                <i class="bi bi-gear" aria-hidden="true"></i>
-                                            </a>
-                                        </div>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label class="form-label small mb-1 d-block">Webinar Platform</label>
-                                        <?php $wp = (string)($schedulingConfig['webinar_platform'] ?? ''); ?>
-                                        <div class="form-check form-check-inline">
-                                            <input class="form-check-input" type="radio" name="webinar_platform"
-                                                   id="webinar_platform_teams" value="Teams"
-                                                   <?= $wp === 'Teams' ? 'checked' : '' ?>>
-                                            <label class="form-check-label" for="webinar_platform_teams">Teams</label>
-                                        </div>
-                                        <div class="form-check form-check-inline">
-                                            <input class="form-check-input" type="radio" name="webinar_platform"
-                                                   id="webinar_platform_zoom" value="Zoom"
-                                                   <?= $wp === 'Zoom' ? 'checked' : '' ?>>
-                                            <label class="form-check-label" for="webinar_platform_zoom">Zoom</label>
-                                        </div>
-                                        <div class="form-check form-check-inline">
-                                            <input class="form-check-input" type="radio" name="webinar_platform"
-                                                   id="webinar_platform_none" value=""
-                                                   <?= $wp === '' ? 'checked' : '' ?>>
-                                            <label class="form-check-label text-body-secondary" for="webinar_platform_none">— not set —</label>
-                                        </div>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label for="tech_support" class="form-label small mb-1">Tech Support</label>
-                                        <input type="text" id="tech_support" name="tech_support"
-                                               class="form-control form-control-sm"
-                                               value="<?= htmlspecialchars((string)($schedulingConfig['tech_support'] ?? '')) ?>"
-                                               placeholder="When tech support is needed">
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label for="facilitator_signup" class="form-label small mb-1">Facilitator Signup</label>
-                                        <input type="text" id="facilitator_signup" name="facilitator_signup"
-                                               class="form-control form-control-sm"
-                                               value="<?= htmlspecialchars((string)($schedulingConfig['facilitator_signup'] ?? '')) ?>"
-                                               placeholder="How facilitators are assigned">
-                                    </div>
-
-                                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                                </div>
-                            </form>
-                        <?php else : ?>
-                            <?php if ($schedulingConfig) : ?>
-                                <div class="card bg-body-tertiary-subtle">
-                                    <div class="card-body">
-                                        <dl class="row mb-0">
-                                            <?php if (!empty($schedulingConfig['frequency_label'])) : ?>
-                                                <dt class="col-sm-4">Frequency</dt>
-                                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['frequency_label']) ?></dd>
-                                            <?php endif; ?>
-
-                                            <?php if (!empty($schedulingConfig['webinar_platform'])) : ?>
-                                                <dt class="col-sm-4">Webinar Platform</dt>
-                                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['webinar_platform']) ?></dd>
-                                            <?php endif; ?>
-
-                                            <?php if (!empty($schedulingConfig['tech_support'])) : ?>
-                                                <dt class="col-sm-4">Tech Support</dt>
-                                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['tech_support']) ?></dd>
-                                            <?php endif; ?>
-
-                                            <?php if (!empty($schedulingConfig['facilitator_signup'])) : ?>
-                                                <dt class="col-sm-4">Facilitator Signup</dt>
-                                                <dd class="col-sm-8"><?= htmlspecialchars($schedulingConfig['facilitator_signup']) ?></dd>
-                                            <?php endif; ?>
-                                        </dl>
-                                    </div>
-                                </div>
-                            <?php else : ?>
-                                <div class="card bg-body-tertiary-subtle">
-                                    <div class="card-body text-center py-4">
-                                        <p class="text-body-secondary mb-0">No scheduling configuration for this course.</p>
-                                    </div>
-                                </div>
-                            <?php endif; ?>
-                        <?php endif; ?>
-                    </div><!-- /#scheduling-config-section -->
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'scheduling-config') {
-                        exit;
-                    } ?>
-
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'scheduling-notes') {
-                        ob_end_clean();
-                    } ?>
-                    <div id="scheduling-notes-section" class="card mb-4">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <h2 class="h6 mb-0">Scheduling Notes
-                                <?php if (count($schedulingConfigNotes) > 0) : ?>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($schedulingConfigNotes) ?></span>
-                                <?php endif; ?>
-                            </h2>
-                        </div>
-                        <div class="card-body">
-                            <?php if ($noteMessage && $htmxSwapTarget === 'scheduling-notes') : ?>
-                                <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                                    <?= htmlspecialchars($noteMessage) ?>
-                                </div>
-                            <?php endif; ?>
-
-                            <details class="mb-3">
-                                <summary class="btn btn-sm btn-outline-success">Add a scheduling note</summary>
-                                <div class="p-2 mt-2 border rounded">
-                                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                          hx-target="#scheduling-notes-section" hx-swap="outerHTML">
-                                        <?= csrfField() ?>
-                                        <input type="hidden" name="action" value="add_scheduling_note">
-                                        <div class="mb-2">
-                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Historical note about scheduling..." aria-label="Scheduling note" data-easymde data-easymde-min-height="100px"></textarea>
-                                        </div>
-                                        <button type="submit" class="btn btn-sm btn-success">Add Note</button>
-                                    </form>
-                                </div>
-                            </details>
-
-                            <?php foreach ($schedulingConfigNotes as $snote) :
-                                $sAuthor = '';
-                                if (!empty($snote['author_preferred_name']) && !empty($snote['author_last_name'])) {
-                                    $sAuthor = $snote['author_preferred_name'] . ' ' . $snote['author_last_name'];
-                                } elseif (!empty($snote['author_name'])) {
-                                    $sAuthor = $snote['author_name'];
-                                } else {
-                                    $sAuthor = $snote['created_by'] ?: 'Unknown';
-                                }
-                                $sIsOwner = ($snote['created_by'] === getAuthenticatedUser());
-                                $sEditId = 'edit-scheduling-note-' . $snote['id'];
-                                ?>
-                                <div class="mb-2 p-2 bg-body-secondary rounded small">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <strong><?= htmlspecialchars($sAuthor) ?></strong>
-                                        <div class="d-flex gap-1">
-                                            <span class="text-body-secondary" style="font-size: 0.75rem;">
-                                                <?= date('M j, Y g:ia', strtotime($snote['created_at'])) ?>
-                                                <?= $snote['updated_at'] ? ' (edited)' : '' ?>
-                                            </span>
-                                            <?php if ($sIsOwner || isAdmin()) : ?>
-                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
-                                                        onclick="document.getElementById('<?= $sEditId ?>').classList.toggle('d-none')"
-                                                        aria-label="Edit note"><i class="bi bi-pencil"></i></button>
-                                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling" class="d-inline"
-                                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                                      hx-target="#scheduling-notes-section" hx-swap="outerHTML">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="delete_scheduling_note">
-                                                    <input type="hidden" name="note_id" value="<?= $snote['id'] ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0"
-                                                            aria-label="Delete note"><i class="bi bi-trash"></i></button>
-                                                </form>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    <div class="text-body-secondary"><?= $parsedown->text($snote['note']) ?></div>
-
-                                    <?php if ($sIsOwner || isAdmin()) : ?>
-                                        <div id="<?= $sEditId ?>" class="d-none mt-2">
-                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                                  hx-target="#scheduling-notes-section" hx-swap="outerHTML">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="edit_scheduling_note">
-                                                <input type="hidden" name="note_id" value="<?= $snote['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit scheduling note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($snote['note']) ?></textarea>
-                                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                                            </form>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-
-                            <?php if (empty($schedulingConfigNotes)) : ?>
-                                <p class="text-body-secondary small mb-0">No scheduling notes yet.</p>
-                            <?php endif; ?>
-                        </div>
-                    </div><!-- /#scheduling-notes-section -->
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'scheduling-notes') {
-                        exit;
-                    } ?>
+                    <?php courseSchedulingConfigRender($courseSchedulingData, $schedulingCtx); ?>
+                    <?php courseSchedulingNotesRender($courseSchedulingData, $schedulingCtx); ?>
                 </div>
-
                 <!-- Scheduling terms containing this course -->
                 <div class="col-lg-5">
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'scheduling-terms') {
-                        ob_end_clean();
-                    } ?>
-                    <div id="scheduling-terms-section">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h2 class="h5 mb-0">Scheduled Terms</h2>
-                        <?php if (isAdmin()) : ?>
-                        <a href="<?= $base ?>/scheduling/" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Scheduling Dashboard
-                        </a>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($noteMessage && $htmxSwapTarget === 'scheduling-terms') : ?>
-                        <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                            <?= htmlspecialchars($noteMessage) ?>
-                        </div>
-                    <?php endif; ?>
-                    <?php
-                    // Does the course have a frequency set? Drives tier-2 vs tier-1 button.
-                    $hasFrequency = !empty($schedulingConfig['frequency_id']);
-                    $frequencyLabel = $schedulingConfig['frequency_label'] ?? '';
-                    ?>
-                    <?php if ($schedulingTerms) : ?>
-                        <?php
-                        $termBadge = [
-                            'draft' => 'secondary', 'open' => 'info',
-                            'finalized' => 'warning', 'submitted' => 'success',
-                        ];
-                        foreach ($schedulingTerms as $st) :
-                            $tb = $termBadge[$st['status']] ?? 'secondary';
-                            $stClassCount = (int)$st['class_count'];
-                            $stIsEditable = in_array($st['status'], ['draft', 'open'], true);
-                            ?>
-                        <div class="card bg-body-tertiary-subtle mb-2">
-                            <div class="card-body py-2">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <?php if (isAdmin()) : ?>
-                                        <a href="<?= $base ?>/scheduling/term.php?id=<?= (int)$st['id'] ?>"
-                                           class="text-decoration-none text-body-emphasis fw-semibold">
-                                            <?= htmlspecialchars($st['name']) ?>
-                                        </a>
-                                        <?php else : ?>
-                                        <span class="fw-semibold"><?= htmlspecialchars($st['name']) ?></span>
-                                        <?php endif; ?>
-                                        <span class="small text-body-secondary ms-2">
-                                            <?= $stClassCount ?> class<?= $stClassCount !== 1 ? 'es' : '' ?>
-                                        </span>
-                                    </div>
-                                    <span class="badge bg-<?= $tb ?>-subtle text-<?= $tb ?>-emphasis">
-                                        <?= htmlspecialchars(ucfirst($st['status'])) ?>
-                                    </span>
-                                </div>
-                                <?php if (isAdmin() && $stIsEditable && $stClassCount === 0) : ?>
-                                    <div class="mt-2">
-                                        <?php if ($hasFrequency) : ?>
-                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=scheduling"
-                                                  hx-target="#scheduling-terms-section" hx-swap="outerHTML">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="create_scheduling_series">
-                                                <input type="hidden" name="term_id" value="<?= (int)$st['id'] ?>">
-                                                <div class="mb-2">
-                                                    <label for="preferred_weekday_<?= (int)$st['id'] ?>" class="form-label small mb-1">Start on</label>
-                                                    <select id="preferred_weekday_<?= (int)$st['id'] ?>" name="preferred_weekday" class="form-select form-select-sm">
-                                                        <option value="">Auto (first weekday of term)</option>
-                                                        <option value="1">1st Monday of term</option>
-                                                        <option value="2">1st Tuesday of term</option>
-                                                        <option value="3">1st Wednesday of term</option>
-                                                        <option value="4">1st Thursday of term</option>
-                                                        <option value="5">1st Friday of term</option>
-                                                    </select>
-                                                </div>
-                                                <div class="d-flex gap-2 flex-wrap">
-                                                    <button type="submit" class="btn btn-sm btn-primary">
-                                                        <i class="bi bi-magic me-1" aria-hidden="true"></i>
-                                                        Create <?= htmlspecialchars(strtolower($frequencyLabel)) ?> series
-                                                    </button>
-                                                    <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= (int)$st['id'] ?>&course=<?= urlencode($courseId) ?>"
-                                                       class="btn btn-sm btn-outline-secondary">Customize&hellip;</a>
-                                                </div>
-                                            </form>
-                                        <?php else : ?>
-                                            <a href="<?= $base ?>/scheduling/add-class.php?term_id=<?= (int)$st['id'] ?>&course=<?= urlencode($courseId) ?>"
-                                               class="btn btn-sm btn-outline-primary">
-                                                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Add tentative class series
-                                            </a>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                        <?php endforeach; ?>
-                    <?php else : ?>
-                    <div class="card bg-body-tertiary-subtle">
-                        <div class="card-body text-center py-4">
-                            <p class="text-body-secondary mb-0">This course hasn't been added to any scheduling terms yet.</p>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    </div><!-- /#scheduling-terms-section -->
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'scheduling-terms') {
-                        exit;
-                    } ?>
+                    <?php courseSchedulingTermsRender($courseSchedulingData, $schedulingCtx); ?>
                 </div>
             </div>
             <?php endif; ?>
