@@ -26,6 +26,7 @@ require_once __DIR__ . '/includes/course/_actions.php';
 require_once __DIR__ . '/includes/course/_facts.php';
 require_once __DIR__ . '/includes/course/_scheduling.php';
 require_once __DIR__ . '/includes/course/_publishing.php';
+require_once __DIR__ . '/includes/course/_feedback.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -576,16 +577,8 @@ if (!empty($course['chefs_form_id'])) {
     }
 }
 
-// Fetch resource reviews linked to this course
-$reviewsStmt = $db->prepare("
-    SELECT review_id, status, resource_name, resource_type, created_by, created_at,
-           principle_overall_percent, recommended_updates
-    FROM resource_reviews
-    WHERE course_id = ?
-    ORDER BY created_at DESC
-");
-$reviewsStmt->execute([$courseId]);
-$courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
+// Resource reviews (the Feedback → Reviews view and the nav badge).
+$courseReviews = courseReviewsLoad($db, (string)$courseId);
 
 // "Key Details" grid and text panels on Course Info (#509).
 $courseKeyDetails = courseKeyDetailsLoad($db, $course);
@@ -643,8 +636,6 @@ if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx || $isChangesTabHtmx) {
 
 // Has survey?
 $hasSurvey = !empty($surveyLink);
-// Has reviews?
-$hasReviews = !empty($courseReviews);
 // Has changes?
 $hasActiveChanges = !empty($activeChanges);
 $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
@@ -853,331 +844,22 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 courseClassesRender($classesData, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $classesView]);
             } ?>
 
-            <?php if ($mainTab === 'survey' && $hasSurvey) : ?>
-                <?php
-            // Load survey data inline (any sync flash renders in the page-top alert)
-                $svDb = getSurveysDb();
-                $svSurvey = $svDb->prepare("SELECT * FROM surveys WHERE id = ?");
-                $svSurvey->execute([$surveyLink['id']]);
-                $svSurvey = $svSurvey->fetch();
+            <?php if ($mainTab === 'survey' && $hasSurvey) {
+                // Any sync flash renders in the page-top alert.
+                $courseSurvey = courseSurveyLoad(getSurveysDb(), (int)$surveyLink['id'], courseSurveyView($_GET));
+                if ($courseSurvey !== null) {
+                    courseSurveyRender($courseSurvey, [
+                        'base' => $base,
+                        'courseId' => (string)$courseId,
+                        'csrfToken' => generateCSRFToken(),
+                        'canManage' => isAdmin(),
+                    ]);
+                }
+            } ?>
 
-                if ($svSurvey) :
-                    $svQuestions = json_decode($svSurvey['questions_json'] ?? '[]', true) ?: [];
-
-                    // Filters
-                    $svClass = trim($_GET['sv_class'] ?? '');
-                    $svStart = trim($_GET['sv_start'] ?? '');
-                    $svEnd = trim($_GET['sv_end'] ?? '');
-
-                    $svWhere = ['survey_id = ?'];
-                    $svParams = [$surveyLink['id']];
-                    if ($svClass) {
-                        $svWhere[] = 'class_code = ?';
-                        $svParams[] = $svClass;
-                    }
-                    if ($svStart) {
-                        $svWhere[] = 'submitted_at >= ?';
-                        $svParams[] = $svStart;
-                    }
-                    if ($svEnd) {
-                        $svWhere[] = 'submitted_at <= ?';
-                        $svParams[] = $svEnd . ' 23:59:59';
-                    }
-
-                    $svStmt = $svDb->prepare("SELECT response_json, class_code, submitted_at FROM responses WHERE " . implode(' AND ', $svWhere) . " ORDER BY submitted_at DESC");
-                    $svStmt->execute($svParams);
-                    $svResponses = $svStmt->fetchAll();
-
-                    $svClassCodes = $svDb->prepare("SELECT DISTINCT class_code FROM responses WHERE survey_id = ? AND class_code IS NOT NULL AND class_code != '' ORDER BY class_code");
-                    $svClassCodes->execute([$surveyLink['id']]);
-                    $svClassCodes = $svClassCodes->fetchAll(PDO::FETCH_COLUMN);
-
-                    // Compile
-                    $svCompiled = [];
-                    foreach ($svResponses as $row) {
-                        $data = json_decode($row['response_json'], true);
-                        if (!$data) {
-                            continue;
-                        }
-                        foreach ($svQuestions as $key => $q) {
-                            $value = $data[$key] ?? null;
-                            if ($value === null || $value === '') {
-                                continue;
-                            }
-                            if (!isset($svCompiled[$key])) {
-                                $svCompiled[$key] = ['total' => 0, 'values' => []];
-                            }
-                            $svCompiled[$key]['total']++;
-                            if ($q['inputType'] === 'text') {
-                                $svCompiled[$key]['values'][] = $value;
-                            } else {
-                                $svCompiled[$key]['values'][$value] = ($svCompiled[$key]['values'][$value] ?? 0) + 1;
-                            }
-                        }
-                    }
-
-                    $svChartColors = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
-                    ?>
-                <div class="row">
-                    <!-- Report content -->
-                    <div class="col-md-9">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h2 class="h5 mb-0"><?= htmlspecialchars($svSurvey['name'] ?: 'Survey Report') ?></h2>
-                            <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= count($svResponses) ?> responses</span>
-                        </div>
-
-                        <?php if (empty($svResponses)) : ?>
-                            <div class="card">
-                                <div class="card-body text-center py-5 text-body-secondary">
-                                    <i class="bi bi-clipboard-data fs-1 d-block mb-3" aria-hidden="true"></i>
-                                    <p>No responses found<?= $svClass || $svStart || $svEnd ? ' for the selected filters' : '' ?>.</p>
-                                </div>
-                            </div>
-                        <?php else : ?>
-                            <?php
-                            $svSkipKeys = ['courseCode', 'classCode'];
-                            foreach ($svQuestions as $key => $q) :
-                                if (!isset($svCompiled[$key]) || in_array($key, $svSkipKeys)) {
-                                    continue;
-                                }
-                                $data = $svCompiled[$key];
-                                ?>
-                                <?php if ($q['inputType'] === 'text') : ?>
-                                <div class="card mb-3">
-                                    <div class="card-header">
-                                        <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
-                                        <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
-                                    </div>
-                                    <div class="card-body">
-                                        <details>
-                                            <summary class="small fw-semibold mb-2" style="cursor: pointer;">Show all responses</summary>
-                                            <ul class="list-group list-group-flush small">
-                                                <?php foreach ($data['values'] as $text) : ?>
-                                                <li class="list-group-item"><?= htmlspecialchars($text) ?></li>
-                                                <?php endforeach; ?>
-                                            </ul>
-                                        </details>
-                                    </div>
-                                </div>
-                                <?php else : ?>
-                                <div class="card mb-3">
-                                    <div class="card-header">
-                                        <h3 class="h6 mb-0"><?= htmlspecialchars($q['label']) ?></h3>
-                                        <span class="small text-body-secondary"><?= $data['total'] ?> responses</span>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col-md-5">
-                                                <canvas
-                                                    id="sv-chart-<?= htmlspecialchars($key) ?>"
-                                                    style="max-height: 200px;"
-                                                    aria-hidden="true"
-                                                ></canvas>
-                                            </div>
-                                            <div class="col-md-7">
-                                                <?php
-                                                $svChartColorIndex = 0;
-                                                $options = $q['values'] ?? [];
-                                                foreach ($options as $optKey => $optLabel) :
-                                                    $count = $data['values'][$optKey] ?? 0;
-                                                    $pct = $data['total'] > 0 ? round(($count / $data['total']) * 100) : 0;
-                                                    ?>
-                                                    <div class="mb-2">
-                                                        <div class="d-flex justify-content-between small">
-                                                            <span><?= htmlspecialchars($optLabel) ?></span>
-                                                            <span class="text-body-secondary"><?= $count ?> (<?= $pct ?>%)</span>
-                                                        </div>
-                                                        <div class="progress" style="height: 6px;">
-                                                            <div class="progress-bar" style="width: <?= $pct ?>%; --bs-progress-bar-bg:<?= $svChartColors[$svChartColorIndex] ?>"></div>
-                                                        </div>
-                                                    </div>
-                                                
-                                                    <?php
-                                                        // Increment color index, and loop back to the start once we reach the end
-                                                        $svChartColorIndex + 1 < count($svChartColors) ? $svChartColorIndex++ : $svChartColorIndex = 0;
-                                                    ?>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </div>
-
-                    <!-- Filters sidebar (right) -->
-                    <div class="col-md-3">
-                        <div class="card mb-3">
-                            <div class="card-header">
-                                <h3 class="h6 mb-0">Filters</h3>
-                            </div>
-                            <div class="card-body">
-                                <form method="get">
-                                    <input type="hidden" name="id" value="<?= urlencode($courseId) ?>">
-                                    <input type="hidden" name="tab" value="survey">
-
-                                        <?php if (!empty($svClassCodes)) : ?>
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-semibold">Class</label>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="sv_class" value="" id="sv-class-all" <?= !$svClass ? 'checked' : '' ?>>
-                                            <label class="form-check-label small" for="sv-class-all">All classes</label>
-                                        </div>
-                                            <?php foreach ($svClassCodes as $cc) : ?>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="sv_class" value="<?= htmlspecialchars($cc) ?>" id="sv-class-<?= md5($cc) ?>" <?= $svClass === $cc ? 'checked' : '' ?>>
-                                            <label class="form-check-label small" for="sv-class-<?= md5($cc) ?>"><?= htmlspecialchars($cc) ?></label>
-                                        </div>
-                                            <?php endforeach; ?>
-                                    </div>
-                                        <?php endif; ?>
-
-                                    <div class="mb-3">
-                                        <label for="sv_start" class="form-label small fw-semibold">From</label>
-                                        <input type="date" name="sv_start" id="sv_start" class="form-control form-control-sm" value="<?= htmlspecialchars($svStart) ?>">
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="sv_end" class="form-label small fw-semibold">To</label>
-                                        <input type="date" name="sv_end" id="sv_end" class="form-control form-control-sm" value="<?= htmlspecialchars($svEnd) ?>">
-                                    </div>
-
-                                    <button type="submit" class="btn btn-primary btn-sm w-100 mb-2">Apply</button>
-                                    <a href="?id=<?= urlencode($courseId) ?>&tab=survey" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
-                                </form>
-                            </div>
-                        </div>
-
-                        <?php if (!empty($svResponses)) : ?>
-                            <form method="post" action="<?= $base ?>/surveys/export-csv.php">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
-                                <input type="hidden" name="class" value="<?= htmlspecialchars($svClass) ?>">
-                                <input type="hidden" name="start" value="<?= htmlspecialchars($svStart) ?>">
-                                <input type="hidden" name="end" value="<?= htmlspecialchars($svEnd) ?>">
-                                <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
-                                    <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
-                                </button>
-                            </form>
-                        <?php endif; ?>
-
-                        <?php if (isAdmin()) : ?>
-                            <a href="<?= $base ?>/surveys/edit.php?id=<?= $surveyLink['id'] ?>" class="btn btn-outline-secondary btn-sm w-100 mt-2">
-                                <i class="bi bi-gear me-1" aria-hidden="true"></i> Manage Survey
-                            </a>
-                        <?php endif; ?>
-
-                        <form method="post" action="<?= $base ?>/surveys/sync.php">
-                                <?= csrfField() ?>
-                            <input type="hidden" name="id" value="<?= $surveyLink['id'] ?>">
-                            <input type="hidden" name="return_url" value="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>&tab=survey">
-                            <button type="submit" class="btn btn-outline-primary btn-sm w-100 mt-2">
-                                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Sync Responses
-                            </button>
-                        </form>
-                    </div>
-                </div>
-
-                    <?php if (!empty($svResponses)) : ?>
-                <script>
-                        <?php
-                        foreach ($svQuestions as $key => $q) :
-                            if ($q['inputType'] === 'text' || !isset($svCompiled[$key])) {
-                                continue;
-                            }
-                            $options = $q['values'] ?? [];
-                            $labels = [];
-                            $values = [];
-                            foreach ($options as $optKey => $optLabel) {
-                                $labels[] = $optLabel;
-                                $values[] = $svCompiled[$key]['values'][$optKey] ?? 0;
-                            }
-                            ?>
-                new Chart(document.getElementById(<?= json_encode('sv-chart-' . $key) ?>), {
-                    type: 'pie',
-                    data: {
-                        labels: <?= json_encode($labels) ?>,
-                        datasets: [{
-                            data: <?= json_encode($values) ?>,
-                            backgroundColor: <?= json_encode(array_slice($svChartColors, 0, count($labels))) ?>
-                        }]
-                    },
-                    options: { responsive: true, plugins: { legend: { display: false } } }
-                });
-                        <?php endforeach; ?>
-                </script>
-                    <?php endif; ?>
-                <?php endif; ?>
-            <?php endif; ?>
-
-            <?php if ($mainTab === 'reviews') : ?>
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 mb-0">Resource Reviews<?= docInfoIcon('docs/guides/resource-reviews.md', 'About Resource Reviews') ?></h2>
-                <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Review
-                </a>
-            </div>
-                <?php if ($hasReviews) : ?>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle">
-                    <thead>
-                        <tr>
-                            <th>Resource</th>
-                            <th>Type</th>
-                            <th>Status</th>
-                            <th>Alignment</th>
-                            <th>Updates</th>
-                            <th>Reviewed By</th>
-                            <th>Date</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($courseReviews as $rv) : ?>
-                        <tr>
-                            <td>
-                                <a href="<?= RESOURCE_REVIEW_BASE_PATH ?>/view.php?id=<?= urlencode($rv['review_id']) ?>" class="text-decoration-none fw-medium">
-                                    <?= htmlspecialchars($rv['resource_name']) ?>
-                                </a>
-                            </td>
-                            <td class="small text-body-secondary"><?= htmlspecialchars($rv['resource_type'] ?? '') ?></td>
-                            <td>
-                                <?php if ($rv['status'] === 'Completed') : ?>
-                                    <span class="badge bg-success-subtle text-success-emphasis">Completed</span>
-                                <?php else : ?>
-                                    <span class="badge bg-warning-subtle text-warning-emphasis">Draft</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?php if ($rv['principle_overall_percent']) : ?>
-                                    <span class="fw-semibold"><?= (int)$rv['principle_overall_percent'] ?>%</span>
-                                <?php else : ?>
-                                    <span class="text-body-secondary">&mdash;</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?php if ($rv['recommended_updates'] === 'Critical Updates') : ?>
-                                    <span class="badge bg-danger-subtle text-danger-emphasis">Critical</span>
-                                <?php elseif ($rv['recommended_updates'] === 'If Time Allows') : ?>
-                                    <span class="badge bg-info-subtle text-info-emphasis">If Time Allows</span>
-                                <?php else : ?>
-                                    <span class="text-body-secondary">&mdash;</span>
-                                <?php endif; ?>
-                            </td>
-                            <td class="small">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($rv['created_by']) ?>" class="text-decoration-none">
-                                    <?= htmlspecialchars($rv['created_by']) ?>
-                                </a>
-                            </td>
-                            <td class="small text-body-secondary text-nowrap"><?= date('M j, Y', strtotime($rv['created_at'])) ?></td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-                <?php else : ?>
-            <p class="text-body-secondary">No resource reviews yet for this course.</p>
-                <?php endif; ?>
-            <?php endif; ?>
+            <?php if ($mainTab === 'reviews') {
+                courseReviewsRender($courseReviews, ['base' => $base, 'courseId' => (string)$courseId, 'reviewBase' => RESOURCE_REVIEW_BASE_PATH]);
+            } ?>
 
             <?php if ($mainTab === 'changes') : ?>
             <div class="d-flex justify-content-between align-items-center mb-3">
