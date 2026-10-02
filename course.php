@@ -23,6 +23,7 @@ require_once __DIR__ . '/includes/course/_related.php';
 require_once __DIR__ . '/includes/course/_key_details.php';
 require_once __DIR__ . '/includes/course/_overview.php';
 require_once __DIR__ . '/includes/course/_actions.php';
+require_once __DIR__ . '/includes/course/_facts.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -428,30 +429,8 @@ if ($isHtmxPost && $htmxSwapTarget === 'notes') {
     exit;
 }
 
-// Look up requested_by and modified_by people via FK
-$courseRequestedByPerson = null;
-if (!empty($course['requested_by_person_id'])) {
-    $rbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
-    $rbStmt->execute([$course['requested_by_person_id']]);
-    $courseRequestedByPerson = $rbStmt->fetch(PDO::FETCH_ASSOC);
-}
-$courseModifiedByPerson = null;
-if (!empty($course['modified_by_person_id'])) {
-    $mbStmt = $db->prepare("SELECT idir, name, preferred_name, last_name, title, profile_image FROM people WHERE id = ?");
-    $mbStmt->execute([$course['modified_by_person_id']]);
-    $courseModifiedByPerson = $mbStmt->fetch(PDO::FETCH_ASSOC);
-}
-
-// Get development partners
-$devPartnersStmt = $db->prepare("
-    SELECT dp.*
-    FROM development_partners dp
-    INNER JOIN courses_development_partners cdp ON dp.id = cdp.development_partner_id
-    WHERE cdp.course_id = :courseId
-    ORDER BY dp.name
-");
-$devPartnersStmt->execute([':courseId' => $courseId]);
-$devPartners = $devPartnersStmt->fetchAll();
+// Sidebar facts: scheduling, partners, and History's requester/modifier (#509).
+$courseFacts = courseFactsLoad($db, $course);
 
 // Sidebar team slot: an external learning partner's contacts replace the CLB course team.
 $isExternalPartner = $course['partner_name'] && $course['partner_name'] !== 'PSA Corporate Learning Branch';
@@ -718,49 +697,10 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php courseActionsRender($courseActions, ['base' => $base, 'courseId' => (string)$courseId]); ?>
 
             <!-- Scheduling -->
-            <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Scheduling<?= docInfoIcon('docs/guides/class-scheduling.md', 'About class scheduling') ?></h2>
-            <div class="p-2 bg-body-secondary rounded small" data-pf-anchor="course-scheduling">
-                <?php if ($course['class_days']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Duration</span><span><?= htmlspecialchars($course['class_days']) ?> day(s)</span></div>
-                <?php endif; ?>
-                <?php if ($course['start_time'] || $course['end_time']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Times</span><span><?= htmlspecialchars($course['start_time'] ?? '') ?> &ndash; <?= htmlspecialchars($course['end_time'] ?? '') ?></span></div>
-                <?php endif; ?>
-                <?php if ($course['min_enroll'] || $course['max_enroll']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Enrollment</span><span><?= (int)($course['min_enroll'] ?? 0) ?: '?' ?> &ndash; <?= (int)($course['max_enroll'] ?? 0) ?: '?' ?></span></div>
-                <?php endif; ?>
-            </div>
-            <?php endif; ?>
+            <?php courseSchedulingFactsRender($courseFacts); ?>
 
             <!-- People: corporate partner + development partners + course team -->
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">People</h2>
-
-            <!-- Partners -->
-            <?php if ($course['partner_name'] || !empty($devPartners)) : ?>
-                <?php if ($course['partner_name']) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2 d-flex align-items-center gap-2" data-pf-anchor="course-partner">
-                    <i class="bi bi-building fs-3 text-body-secondary" aria-hidden="true"></i>
-                    <div>
-                        <div class="text-body-secondary small">Corporate Partner</div>
-                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$course['learninghub_partner_id'] ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($course['partner_name']) ?></a>
-                    </div>
-                </div>
-                <?php endif; ?>
-                <?php if (!empty($devPartners)) : ?>
-                <div class="p-2 bg-body-secondary rounded mb-2" data-pf-anchor="course-development-partners">
-                    <div class="text-body-secondary fw-semibold mb-1">Development Partners</div>
-                    <?php foreach ($devPartners as $dp) : ?>
-                        <div class="small">
-                            <a href="<?= $base ?>/partners-development/view.php?id=<?= urlencode($dp['id']) ?>" class="text-decoration-none"><?= htmlspecialchars($dp['name']) ?></a>
-                            <?php if ($dp['status'] !== 'active') : ?>
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= htmlspecialchars(ucfirst($dp['status'])) ?></span>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
-            <?php endif; ?>
+            <?php coursePartnersRender($courseFacts, ['base' => $base]); ?>
 
             <!-- Course Team, or Partner Contacts when an external partner manages the course -->
             <?php if ($isExternalPartner) {
@@ -1030,75 +970,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             ]); ?>
 
             <!-- History -->
-            <?php if ($courseRequestedByPerson || $courseModifiedByPerson || $course['requested'] || $course['effective_date'] || $course['responsibility'] || $course['service_line']) : ?>
-            <div data-pf-anchor="course-history">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">History</h2>
-                <?php
-                $showRequestedCard = $courseRequestedByPerson || !empty($course['requested']);
-                $showModifiedCard = $courseModifiedByPerson || !empty($course['modified_at']);
-                ?>
-                <?php if ($showRequestedCard) : ?>
-            <div class="p-2 bg-body-tertiary rounded mb-2">
-                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Requested<?= !empty($course['requested']) ? ' ' . date('M j, Y', strtotime($course['requested'])) : '' ?></div>
-                    <?php if ($courseRequestedByPerson && strcasecmp($courseRequestedByPerson['idir'], 'Imported') === 0) : ?>
-                    <div class="small text-body-secondary">Imported from legacy system</div>
-                    <?php elseif ($courseRequestedByPerson) : ?>
-                <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                        <?php if (!empty($courseRequestedByPerson['profile_image'])) : ?>
-                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                        <?php else : ?>
-                            <?= profilePlaceholder(displayName($courseRequestedByPerson), 36) ?>
-                        <?php endif; ?>
-                    </a>
-                    <div style="min-width: 0;">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseRequestedByPerson['idir']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseRequestedByPerson)) ?></a>
-                        <?php if ($courseRequestedByPerson['title']) : ?>
-                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseRequestedByPerson['title']) ?></div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                    <?php endif; ?>
-            </div>
-                <?php endif; ?>
-
-                <?php if ($showModifiedCard) : ?>
-            <div class="p-2 bg-body-tertiary rounded mb-2">
-                <div class="small text-body-secondary text-uppercase fw-semibold mb-1">Modified<?= !empty($course['modified_at']) ? ' ' . date('M j, Y', strtotime($course['modified_at'])) : '' ?></div>
-                    <?php if ($courseModifiedByPerson) : ?>
-                <div class="d-flex align-items-center gap-2">
-                    <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                        <?php if (!empty($courseModifiedByPerson['profile_image'])) : ?>
-                            <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                        <?php else : ?>
-                            <?= profilePlaceholder(displayName($courseModifiedByPerson), 36) ?>
-                        <?php endif; ?>
-                    </a>
-                    <div style="min-width: 0;">
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($courseModifiedByPerson['idir']) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($courseModifiedByPerson)) ?></a>
-                        <?php if ($courseModifiedByPerson['title']) : ?>
-                            <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($courseModifiedByPerson['title']) ?></div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                    <?php endif; ?>
-            </div>
-                <?php endif; ?>
-                <?php if ($course['effective_date'] || $course['responsibility'] || $course['service_line']) : ?>
-            <div class="p-2 bg-body-secondary rounded small">
-                    <?php if ($course['effective_date']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Effective</span><span><?= htmlspecialchars($course['effective_date']) ?></span></div>
-                    <?php endif; ?>
-                    <?php if ($course['responsibility']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Responsibility</span><span><?= htmlspecialchars($course['responsibility']) ?></span></div>
-                    <?php endif; ?>
-                    <?php if ($course['service_line']) : ?>
-                    <div class="d-flex justify-content-between"><span class="text-body-secondary">Service Line</span><span><?= htmlspecialchars($course['service_line']) ?></span></div>
-                    <?php endif; ?>
-            </div>
-                <?php endif; ?>
-            </div><!-- /[data-pf-anchor="course-history"] -->
-            <?php endif; ?>
+            <?php courseHistoryRender($courseFacts, ['base' => $base]); ?>
 
         </div>
 
