@@ -57,6 +57,11 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **The course activity timeline shows class notes in date order.** (#509)
+  Class notes were sorted by their internal ID instead of their date, so they
+  appeared undated and crowded the top of the timeline — on busy courses
+  hiding every other kind of activity. They are now dated, credited to their
+  author, and interleaved with the rest of the course's activity.
 - **Course publishing actions explain refusals.** (#509) A non-admin request to
   publish, sync, unpublish or convert a course's content was silently ignored;
   it is now refused with a message.

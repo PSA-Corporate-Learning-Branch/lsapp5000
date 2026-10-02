@@ -27,6 +27,7 @@ require_once __DIR__ . '/includes/course/_facts.php';
 require_once __DIR__ . '/includes/course/_scheduling.php';
 require_once __DIR__ . '/includes/course/_publishing.php';
 require_once __DIR__ . '/includes/course/_feedback.php';
+require_once __DIR__ . '/includes/course/_changes.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -482,59 +483,10 @@ $classesData = $hasCalendarDelivery
     ? courseClassesLoad($db, (string)$courseId, $classesView, date('Y-m-d'))
     : null;
 
-// Get active change requests
-$activeChangesStmt = $db->prepare("
-    SELECT changeid, category, description, scope, urgent, progress,
-           date_created
-    FROM courses_changes
-    WHERE courseid = :courseId AND progress != 'Closed'
-    ORDER BY urgent DESC, date_created DESC
-");
-$activeChangesStmt->execute([':courseId' => $courseId]);
-$activeChanges = $activeChangesStmt->fetchAll();
-
-// Get completed change requests
-$completedChangesStmt = $db->prepare("
-    SELECT changeid, category, description, scope, urgent, progress,
-           date_created, date_modified
-    FROM courses_changes
-    WHERE courseid = :courseId AND progress = 'Closed'
-    ORDER BY date_modified DESC
-    LIMIT 20
-");
-$completedChangesStmt->execute([':courseId' => $courseId]);
-$completedChanges = $completedChangesStmt->fetchAll();
-
-// Course activity timeline — aggregates change request comments, class notes, and audit entries
-$activityStmt = $db->prepare("
-    SELECT 'comment' AS type, cmt.created_at AS timestamp, ctp.name AS actor,
-           cmt.comment AS detail, cc.changeid AS ref_id, cc.category AS ref_label
-    FROM courses_changes_comments cmt
-    JOIN courses_changes cc ON cmt.changeid = cc.changeid
-    LEFT JOIN people ctp ON ctp.id = cmt.created_by_id
-    WHERE cc.courseid = :cid1
-    UNION ALL
-    SELECT 'class_note' AS type, cn.id AS timestamp, '' AS actor,
-           cn.note AS detail, cn.class_id AS ref_id, 'Class Note' AS ref_label
-    FROM classes_notes cn
-    JOIN classes cl ON cn.class_id = cl.class_id
-    WHERE cl.course_id = :cid2
-    UNION ALL
-    SELECT 'audit' AS type, al.created_at AS timestamp, al.actor AS actor,
-           COALESCE(al.changes_json, al.context_json) AS detail,
-           al.entity_id AS ref_id, al.action AS ref_label
-    FROM audit_log al
-    WHERE al.entity_type = 'courses' AND al.entity_id = :cid3
-    UNION ALL
-    SELECT 'team_change' AS type, al.created_at AS timestamp, al.actor AS actor,
-           al.context_json AS detail, al.entity_id AS ref_id, al.action AS ref_label
-    FROM audit_log al
-    WHERE al.entity_type = 'courses_people' AND al.context_json LIKE :cid4
-    ORDER BY timestamp DESC
-    LIMIT 50
-");
-$activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId, ':cid4' => '%' . $courseId . '%']);
-$activityTimeline = $activityStmt->fetchAll();
+// Course Changes tab: change requests, sync history, activity timeline (#509).
+// Loaded for every view — the nav shows the active-request count.
+$courseChanges = courseChangesLoad($db, (string)$courseId);
+$changesView = courseChangesView($_GET);
 
 $courseLinksData = courseLinksLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));
 
@@ -542,20 +494,7 @@ $courseRelatedData = courseRelatedLoad($db, (string)$courseId, Actor::fromUserRo
 
 $courseNotesData = courseNotesLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));
 
-// Sync history for this course
-$syncStmt = $db->prepare("
-    SELECT cc.*, sr.started_at as sync_date
-    FROM course_changes cc
-    JOIN sync_runs sr ON cc.sync_id = sr.sync_id
-    WHERE cc.course_id = :courseId
-    ORDER BY cc.created_at DESC
-    LIMIT 10
-");
-$syncStmt->execute([':courseId' => $courseId]);
-$syncChanges = $syncStmt->fetchAll();
 
-$parsedown = new Parsedown();
-$parsedown->setSafeMode(true);
 
 // Sidebar Publishing group: hosting, repository + published course site,
 // content folder, LearningHUB, Open Access (#509). Its published-site URL
@@ -609,12 +548,12 @@ $courseSchedulingData = $mainTab === 'scheduling'
     ? courseSchedulingLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']))
     : null;
 
-// Changes sub-tabs: active, completed, timeline
-$changesTab = $_GET['ch_tab'] ?? 'active';
-if (!in_array($changesTab, ['active', 'completed', 'timeline'])) {
-    $changesTab = 'active';
+// htmx Course Changes sub-row: respond with that region alone (#509).
+if (!empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['ch_tab']) && $mainTab === 'changes') {
+    htmxAnnounce(courseChangesAnnouncement($changesView));
+    courseChangesTabsRender($courseChanges, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $changesView]);
+    exit;
 }
-$isChangesTabHtmx = !empty($_SERVER['HTTP_HX_REQUEST']) && isset($_GET['ch_tab']);
 
 // htmx class sub-row (Upcoming / Past / Calendar, month paging): respond with
 // the classes section alone, chosen before any page output (#509).
@@ -624,7 +563,147 @@ if ($isHtmxRequest && $classesData !== null) {
     courseClassesRender($classesData, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $classesView]);
     exit;
 }
-if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx || $isChangesTabHtmx) {
+// Has survey?
+$hasSurvey = !empty($surveyLink);
+
+// The main tabs region: the two-level nav and the selected section. One
+// routine renders it for the full page and for an htmx tab switch, which
+// responds with the region alone before any page output (#509) — replacing
+// the buffer-and-discard at the nav.
+$renderMainTabs = function () use ($hasSurvey, $base, $changesView, $classesData, $classesView, $courseChanges, $courseId, $courseKeyDetails, $courseNotesData, $courseOutcomesData, $courseOverview, $courseReviews, $courseSchedulingData, $hasCalendarDelivery, $mainTab, $showSchedulingTab, $surveyLink): void {
+    ?>
+            <div id="course-main-tabs">
+            <?php courseNavRender(courseNavItems($mainTab, [
+                'classes' => $hasCalendarDelivery,
+                'survey' => $hasSurvey,
+                'scheduling' => $showSchedulingTab,
+            ], [
+                'classes' => $classesData['total'] ?? 0,
+                'reviews' => count($courseReviews),
+                'activeChanges' => count($courseChanges['active']),
+            ]), (string)$courseId); ?>
+            <?php if ($hasSurvey && in_array($mainTab, ['survey', 'reviews'], true)) {
+                $feedbackHref = '?id=' . urlencode($courseId) . '&tab=';
+                courseSubNavRender('Feedback views', [
+                    ['id' => 'course-tab-survey', 'label' => 'Survey', 'href' => $feedbackHref . 'survey', 'active' => $mainTab === 'survey'],
+                    ['id' => 'course-tab-reviews', 'label' => 'Reviews', 'badge' => count($courseReviews), 'href' => $feedbackHref . 'reviews', 'active' => $mainTab === 'reviews'],
+                ], 'course-main-tabs');
+            } ?>
+
+            <?php if ($mainTab === 'info') : ?>
+                <?php courseKeyDetailsRender($courseKeyDetails, ['base' => $base]); ?>
+
+            <div class="row">
+            <div class="col-md-8">
+
+
+                    <!-- Description, Abstract -->
+                    <?php courseOverviewIntroRender($courseOverview); ?>
+
+                    <!-- Learning Outcomes -->
+                    <?php courseOutcomesRender($courseOutcomesData, [
+                        'base' => $base,
+                        'courseId' => (string)$courseId,
+                        'csrfToken' => generateCSRFToken(),
+                        // A non-htmx result arrives as a flash, shown at the top of the page.
+                        'message' => '',
+                        'messageType' => '',
+                    ]); ?>
+
+                    <!-- Prerequisites, Pre-work, Keywords -->
+                    <?php courseOverviewDetailsRender($courseOverview, ['base' => $base]); ?>
+                </div>
+
+                <div class="col-md-4">
+                    
+                    <!-- Request Notes -->
+                    <?php courseRequestNotesRender($courseOverview); ?>
+
+                    <!-- Notes -->
+                    <?php courseNotesRender($courseNotesData, [
+                        'base' => $base,
+                        'courseId' => (string)$courseId,
+                        'csrfToken' => generateCSRFToken(),
+                        // A non-htmx result arrives as a flash, shown at the top of the page.
+                        'message' => '',
+                        'messageType' => '',
+                    ]); ?>
+                </div>
+            </div>
+
+            <?php endif; ?>
+            <?php // end of info tab ?>
+
+            <?php if ($mainTab === 'classes' && $classesData !== null) {
+                courseClassesRender($classesData, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $classesView]);
+            } ?>
+
+            <?php if ($mainTab === 'survey' && $hasSurvey) {
+                // Any sync flash renders in the page-top alert.
+                $courseSurvey = courseSurveyLoad(getSurveysDb(), (int)$surveyLink['id'], courseSurveyView($_GET));
+                if ($courseSurvey !== null) {
+                    courseSurveyRender($courseSurvey, [
+                        'base' => $base,
+                        'courseId' => (string)$courseId,
+                        'csrfToken' => generateCSRFToken(),
+                        'canManage' => isAdmin(),
+                    ]);
+                }
+            } ?>
+
+            <?php if ($mainTab === 'reviews') {
+                courseReviewsRender($courseReviews, ['base' => $base, 'courseId' => (string)$courseId, 'reviewBase' => RESOURCE_REVIEW_BASE_PATH]);
+            } ?>
+
+            <?php if ($mainTab === 'changes') {
+                courseChangesHeaderRender(['base' => $base, 'courseId' => (string)$courseId]);
+                courseChangesTabsRender($courseChanges, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $changesView]);
+            } ?>
+
+            <?php if ($courseSchedulingData !== null) :
+                $schedulingCtx = [
+                    'base' => $base,
+                    'courseId' => (string)$courseId,
+                    'csrfToken' => generateCSRFToken(),
+                    // A non-htmx result arrives as a flash, shown at the top of the page.
+                    'message' => '',
+                    'messageType' => '',
+                ]; ?>
+            <div class="row">
+                <!-- Scheduling config + notes -->
+                <div class="col-lg-7">
+                    <?php courseSchedulingConfigRender($courseSchedulingData, $schedulingCtx); ?>
+                    <?php courseSchedulingNotesRender($courseSchedulingData, $schedulingCtx); ?>
+                </div>
+                <!-- Scheduling terms containing this course -->
+                <div class="col-lg-5">
+                    <?php courseSchedulingTermsRender($courseSchedulingData, $schedulingCtx); ?>
+                </div>
+            </div>
+            <?php endif; ?>
+            <?php // end of scheduling tab ?>
+
+            </div><!-- /#course-main-tabs -->
+    <?php
+};
+
+if ($isMainTabHtmx) {
+    htmxAnnounce(match ($mainTab) {
+        'classes' => courseClassesAnnouncement($classesView['tab']),
+        'survey' => 'Showing the survey tab.',
+        'reviews' => 'Showing the reviews tab.',
+        'scheduling' => 'Showing the scheduling tab.',
+        'changes' => 'Showing the course changes tab.',
+        default => 'Showing the course info tab.',
+    });
+    $renderMainTabs();
+    exit;
+}
+
+// Every htmx section and tab above has already responded and exited. Any
+// other htmx request (none of the page's own controls) gets the page body
+// without the site header.
+if ($isHtmxRequest || $isHtmxPost) {
     ob_start();
 } else {
     $extraHeadScripts = [];
@@ -634,11 +713,6 @@ if ($isHtmxRequest || $isHtmxPost || $isMainTabHtmx || $isChangesTabHtmx) {
     include 'includes/header.php';
 }
 
-// Has survey?
-$hasSurvey = !empty($surveyLink);
-// Has changes?
-$hasActiveChanges = !empty($activeChanges);
-$changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 ?>
 
 <style>
@@ -766,320 +840,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
             <!-- Main tabs -->
-            <?php if ($isMainTabHtmx) {
-                ob_end_clean();
-                $mainTabAnnounce = [
-                    'info' => 'Showing the course info tab.',
-                    'classes' => courseClassesAnnouncement($classesView['tab']),
-                    'survey' => 'Showing the survey tab.',
-                    'reviews' => 'Showing the reviews tab.',
-                    'scheduling' => 'Showing the scheduling tab.',
-                    'changes' => 'Showing the course changes tab.',
-                ];
-                htmxAnnounce($mainTabAnnounce[$mainTab] ?? 'Tab updated.');
-            } ?>
-            <div id="course-main-tabs">
-            <?php courseNavRender(courseNavItems($mainTab, [
-                'classes' => $hasCalendarDelivery,
-                'survey' => $hasSurvey,
-                'scheduling' => $showSchedulingTab,
-            ], [
-                'classes' => $classesData['total'] ?? 0,
-                'reviews' => count($courseReviews),
-                'activeChanges' => count($activeChanges),
-            ]), (string)$courseId); ?>
-            <?php if ($hasSurvey && in_array($mainTab, ['survey', 'reviews'], true)) {
-                $feedbackHref = '?id=' . urlencode($courseId) . '&tab=';
-                courseSubNavRender('Feedback views', [
-                    ['id' => 'course-tab-survey', 'label' => 'Survey', 'href' => $feedbackHref . 'survey', 'active' => $mainTab === 'survey'],
-                    ['id' => 'course-tab-reviews', 'label' => 'Reviews', 'badge' => count($courseReviews), 'href' => $feedbackHref . 'reviews', 'active' => $mainTab === 'reviews'],
-                ], 'course-main-tabs');
-            } ?>
-
-            <?php if ($mainTab === 'info') : ?>
-                <?php courseKeyDetailsRender($courseKeyDetails, ['base' => $base]); ?>
-
-            <div class="row">
-            <div class="col-md-8">
-
-
-                    <!-- Description, Abstract -->
-                    <?php courseOverviewIntroRender($courseOverview); ?>
-
-                    <!-- Learning Outcomes -->
-                    <?php courseOutcomesRender($courseOutcomesData, [
-                        'base' => $base,
-                        'courseId' => (string)$courseId,
-                        'csrfToken' => generateCSRFToken(),
-                        // A non-htmx result arrives as a flash, shown at the top of the page.
-                        'message' => '',
-                        'messageType' => '',
-                    ]); ?>
-
-                    <!-- Prerequisites, Pre-work, Keywords -->
-                    <?php courseOverviewDetailsRender($courseOverview, ['base' => $base]); ?>
-                </div>
-
-                <div class="col-md-4">
-                    
-                    <!-- Request Notes -->
-                    <?php courseRequestNotesRender($courseOverview); ?>
-
-                    <!-- Notes -->
-                    <?php courseNotesRender($courseNotesData, [
-                        'base' => $base,
-                        'courseId' => (string)$courseId,
-                        'csrfToken' => generateCSRFToken(),
-                        // A non-htmx result arrives as a flash, shown at the top of the page.
-                        'message' => '',
-                        'messageType' => '',
-                    ]); ?>
-                </div>
-            </div>
-
-            <?php endif; ?>
-            <?php // end of info tab ?>
-
-            <?php if ($mainTab === 'classes' && $classesData !== null) {
-                courseClassesRender($classesData, ['base' => $base, 'courseId' => (string)$courseId, 'view' => $classesView]);
-            } ?>
-
-            <?php if ($mainTab === 'survey' && $hasSurvey) {
-                // Any sync flash renders in the page-top alert.
-                $courseSurvey = courseSurveyLoad(getSurveysDb(), (int)$surveyLink['id'], courseSurveyView($_GET));
-                if ($courseSurvey !== null) {
-                    courseSurveyRender($courseSurvey, [
-                        'base' => $base,
-                        'courseId' => (string)$courseId,
-                        'csrfToken' => generateCSRFToken(),
-                        'canManage' => isAdmin(),
-                    ]);
-                }
-            } ?>
-
-            <?php if ($mainTab === 'reviews') {
-                courseReviewsRender($courseReviews, ['base' => $base, 'courseId' => (string)$courseId, 'reviewBase' => RESOURCE_REVIEW_BASE_PATH]);
-            } ?>
-
-            <?php if ($mainTab === 'changes') : ?>
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 mb-0">Course Changes<?= docInfoIcon('docs/guides/change-requests.md', 'About Change Requests') ?></h2>
-                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-success btn-sm">New Change Request</a>
-            </div>
-
-                <?php if ($isChangesTabHtmx) {
-                    ob_end_clean();
-                    $changesTabAnnounce = [
-                        'active' => 'Showing active change requests.',
-                        'completed' => 'Showing completed change requests.',
-                        'timeline' => 'Showing the change request timeline.',
-                    ];
-                    htmxAnnounce($changesTabAnnounce[$changesTab] ?? 'Change requests updated.');
-                } ?>
-            <div id="course-changes-tabs">
-                <?php $changesHref = '?id=' . urlencode($courseId) . '&tab=changes&ch_tab=';
-                courseSubNavRender('Change request views', [
-                ['id' => 'chg-tab-active', 'label' => 'Active', 'badge' => count($activeChanges), 'badgeClass' => 'bg-warning-subtle text-warning-emphasis', 'href' => $changesHref . 'active', 'active' => $changesTab === 'active'],
-                ['id' => 'chg-tab-completed', 'label' => 'Completed', 'badge' => count($completedChanges), 'href' => $changesHref . 'completed', 'active' => $changesTab === 'completed'],
-                ['id' => 'chg-tab-timeline', 'label' => 'Timeline', 'badge' => count($activityTimeline), 'href' => $changesHref . 'timeline', 'active' => $changesTab === 'timeline'],
-                ], 'course-changes-tabs'); ?>
-
-                <?php if ($changesTab === 'active') : ?>
-                    <?php if (!empty($activeChanges)) : ?>
-                        <?php foreach ($activeChanges as $change) : ?>
-                        <div class="border rounded p-3 mb-2 <?= $change['urgent'] ? 'border-danger' : '' ?>">
-                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                <div class="d-flex align-items-center gap-2">
-                                    <a href="<?= $base ?>/course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($change['category']) ?></a>
-                                    <?php if ($change['urgent']) : ?>
-                                        <span class="badge bg-danger">Urgent</span>
-                                    <?php endif; ?>
-                                    <span class="badge bg-<?= match ($change['scope']) {
-                                        'Minor' => 'success', 'Moderate' => 'warning', 'Major' => 'danger', default => 'secondary'
-                                                          } ?>-subtle text-<?= match ($change['scope']) {
-                                                          'Minor' => 'success', 'Moderate' => 'warning', 'Major' => 'danger', default => 'secondary'
-                                                          } ?>-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
-                                    <span class="badge bg-<?= match ($change['progress']) {
-                                        'In Progress' => 'warning', 'In Review' => 'info', 'Ready to Publish' => 'primary', default => 'secondary'
-                                                          } ?>-subtle text-<?= match ($change['progress']) {
-                                                          'In Progress' => 'warning', 'In Review' => 'info', 'Ready to Publish' => 'primary', default => 'secondary'
-                                                          } ?>-emphasis"><?= htmlspecialchars($change['progress'] ?: 'Not Started') ?></span>
-                                </div>
-                                <small class="text-body-secondary"><?= date('M j, Y', $change['date_created']) ?></small>
-                            </div>
-                            <?php
-                            $shortDesc = strip_tags($parsedown->text($change['description'] ?? ''));
-                            if (strlen($shortDesc) > 200) {
-                                $shortDesc = substr($shortDesc, 0, 197) . '...';
-                            }
-                            ?>
-                            <p class="mb-0 text-body-secondary"><?= htmlspecialchars($shortDesc) ?></p>
-                        </div>
-                        <?php endforeach; ?>
-                    <?php else : ?>
-                    <p class="text-body-secondary">No active change requests.</p>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if ($changesTab === 'completed') : ?>
-                    <?php if (!empty($completedChanges)) : ?>
-                        <?php foreach ($completedChanges as $change) : ?>
-                        <div class="border rounded p-2 mb-2 bg-success-subtle border-success-subtle">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div class="d-flex align-items-center gap-2">
-                                    <a href="<?= $base ?>/course-changes/view.php?id=<?= htmlspecialchars($change['changeid']) ?>" class="text-decoration-none fw-semibold"><?= htmlspecialchars($change['category']) ?></a>
-                                    <span class="badge bg-success-subtle text-success-emphasis"><?= htmlspecialchars($change['scope'] ?? '') ?></span>
-                                </div>
-                                <small class="text-body-secondary">Closed <?= date('M j, Y', $change['date_modified']) ?></small>
-                            </div>
-                        </div>
-                        <?php endforeach; ?>
-                    <?php else : ?>
-                    <p class="text-body-secondary">No completed change requests.</p>
-                    <?php endif; ?>
-
-                    <?php if (!empty($syncChanges)) : ?>
-                <h3 class="h6 mt-4 mb-2">Sync History</h3>
-                <div class="card">
-                    <div class="table-responsive">
-                        <table class="table table-sm mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Date</th>
-                                    <th scope="col">Change</th>
-                                    <th scope="col">Field</th>
-                                    <th scope="col">Old</th>
-                                    <th scope="col">New</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($syncChanges as $sc) : ?>
-                                <tr>
-                                    <td class="text-nowrap"><?= date('M j, Y', strtotime($sc['created_at'])) ?></td>
-                                    <td>
-                                        <span class="badge bg-<?= match ($sc['change_type']) {
-                                            'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary'
-                                                              } ?>-subtle text-<?= match ($sc['change_type']) {
-                                                              'new' => 'success', 'updated' => 'primary', 'reactivated' => 'info', 'removed_from_hub' => 'warning', default => 'secondary'
-                                                              } ?>-emphasis">
-                                            <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $sc['change_type']))) ?>
-                                        </span>
-                                    </td>
-                                    <td class="small"><code><?= htmlspecialchars($sc['field_name'] ?? '') ?></code></td>
-                                    <td class="small text-body-secondary" title="<?= htmlspecialchars($sc['old_value'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($sc['old_value'] ?? '', 0, 40, '...')) ?></td>
-                                    <td class="small" title="<?= htmlspecialchars($sc['new_value'] ?? '') ?>"><?= htmlspecialchars(mb_strimwidth($sc['new_value'] ?? '', 0, 40, '...')) ?></td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="card-footer text-end">
-                        <a href="<?= $base ?>/sync/history.php?course_id=<?= urlencode($courseId) ?>" class="small">View full sync history</a>
-                    </div>
-                </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php if ($changesTab === 'timeline') : ?>
-                    <?php if (!empty($activityTimeline)) : ?>
-                <div class="card">
-                    <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
-                            <?php foreach ($activityTimeline as $event) :
-                                $icon = match ($event['type']) {
-                                    'comment' => 'bi-chat-text',
-                                    'class_note' => 'bi-journal-text',
-                                    'audit' => 'bi-shield-check',
-                                    'team_change' => 'bi-people',
-                                    default => 'bi-circle',
-                                };
-                                $label = match ($event['type']) {
-                                    'comment' => 'Comment on ' . htmlspecialchars($event['ref_label'] ?? ''),
-                                    'class_note' => 'Class note',
-                                    'audit' => ucfirst($event['ref_label'] ?? 'change'),
-                                    'team_change' => 'Team member ' . ($event['ref_label'] === 'insert' ? 'added' : ($event['ref_label'] === 'delete' ? 'removed' : 'updated')),
-                                    default => $event['type'],
-                                };
-                                $ts = is_numeric($event['timestamp'])
-                                    ? (int)$event['timestamp']
-                                    : strtotime($event['timestamp']);
-                                $detail = $event['detail'] ?? '';
-    if ($event['type'] === 'audit' && $detail && $detail[0] === '{') {
-        $changes = json_decode($detail, true);
-        if ($changes) {
-            $fields = array_keys($changes);
-            $detail = 'Changed: ' . implode(', ', array_slice($fields, 0, 5));
-            if (count($fields) > 5) {
-                $detail .= ' +' . (count($fields) - 5) . ' more';
-            }
-        }
-    }
-    if ($event['type'] === 'team_change' && $detail && $detail[0] === '{') {
-        $ctx = json_decode($detail, true);
-        if ($ctx) {
-            // New rows: snake_case ('role'); historical rows: PascalCase ('Role').
-            $detail = ($ctx['role'] ?? $ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
-        }
-    }
-    ?>
-                                <div class="list-group-item px-3 py-2">
-                                    <div class="d-flex justify-content-between align-items-start">
-                                        <div>
-                                            <i class="bi <?= $icon ?> text-body-secondary me-1" aria-hidden="true"></i>
-                                            <strong class="small"><?= $label ?></strong>
-                                            <?php if ($event['actor']) : ?>
-                                                <span class="text-body-secondary small">by <?= htmlspecialchars($event['actor']) ?></span>
-                                            <?php endif; ?>
-                                        </div>
-                                        <small class="text-body-secondary text-nowrap"><?= $ts ? date('M j, Y g:ia', $ts) : '' ?></small>
-                                    </div>
-                                    <?php if ($detail) : ?>
-                                        <div class="small text-body-secondary mt-1"><?= htmlspecialchars(mb_strimwidth($detail, 0, 200, '...')) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </div>
-                    <?php else : ?>
-                    <p class="text-body-secondary">No activity recorded yet.</p>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-            </div><!-- /#course-changes-tabs -->
-                <?php if ($isChangesTabHtmx) {
-                    exit;
-                } ?>
-            <?php endif; ?>
-            <?php // end of changes tab ?>
-
-            <?php if ($courseSchedulingData !== null) :
-                $schedulingCtx = [
-                    'base' => $base,
-                    'courseId' => (string)$courseId,
-                    'csrfToken' => generateCSRFToken(),
-                    // A non-htmx result arrives as a flash, shown at the top of the page.
-                    'message' => '',
-                    'messageType' => '',
-                ]; ?>
-            <div class="row">
-                <!-- Scheduling config + notes -->
-                <div class="col-lg-7">
-                    <?php courseSchedulingConfigRender($courseSchedulingData, $schedulingCtx); ?>
-                    <?php courseSchedulingNotesRender($courseSchedulingData, $schedulingCtx); ?>
-                </div>
-                <!-- Scheduling terms containing this course -->
-                <div class="col-lg-5">
-                    <?php courseSchedulingTermsRender($courseSchedulingData, $schedulingCtx); ?>
-                </div>
-            </div>
-            <?php endif; ?>
-            <?php // end of scheduling tab ?>
-
-            </div><!-- /#course-main-tabs -->
-            <?php if ($isMainTabHtmx) {
-                exit;
-            } ?>
+            <?php $renderMainTabs(); ?>
 
         </div>
     </div>
