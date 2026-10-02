@@ -88,6 +88,7 @@ function courseClassesLoad(PDO $db, string $courseId, array $view, string $today
     foreach ($rows as $row) {
         $class = [
             'class_id' => (string)$row['class_id'],
+            'item_code' => (string)($row['item_code'] ?? ''),
             'start_date' => $row['start_date'],
             'location' => classLocation($row),
             'status' => $row['status'],
@@ -234,6 +235,7 @@ function courseClassesRender(array $data, array $ctx): void
                 <table class="table table-sm table-hover mb-0">
                     <thead>
                         <tr>
+                            <th scope="col">Item Code</th>
                             <th scope="col">Date</th>
                             <th scope="col">Location</th>
                             <th scope="col">Status</th>
@@ -249,6 +251,11 @@ function courseClassesRender(array $data, array $ctx): void
                                 $class['facilitators']
                             ); ?>
                         <tr>
+                            <td><?php if ($class['item_code'] !== '') :
+                                ?><code class="text-body-emphasis"><?= htmlspecialchars($class['item_code']) ?></code><?php
+                                else :
+                                    ?><span class="text-body-secondary">—</span><?php
+                                endif; ?></td>
                             <td class="text-nowrap">
                                 <a href="<?= $base ?>/class.php?id=<?= urlencode($class['class_id']) ?>" class="text-decoration-none">
                                 <?php if ($class['start_date']) : ?>

@@ -26,12 +26,12 @@ class CourseClassesSectionTest extends TestCase
         $this->db->exec("UPDATE people SET preferred_name = 'Tess', last_name = 'Two' WHERE id = 2");
     }
 
-    private function insertClass(string $id, ?string $start, string $courseId = 'COURSE001', string $status = 'Active'): void
+    private function insertClass(string $id, ?string $start, string $courseId = 'COURSE001', string $status = 'Active', ?string $itemCode = null): void
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO classes (class_id, course_id, start_date, status, enrolled, max_enroll, venue_id) VALUES (?, ?, ?, ?, 5, 20, 1)'
+            'INSERT INTO classes (class_id, course_id, start_date, status, enrolled, max_enroll, venue_id, item_code) VALUES (?, ?, ?, ?, 5, 20, 1, ?)'
         );
-        $stmt->execute([$id, $courseId, $start, $status]);
+        $stmt->execute([$id, $courseId, $start, $status, $itemCode]);
     }
 
     private function facilitate(string $classId, int $personId, ?string $endedAt = null): void
@@ -170,6 +170,30 @@ class CourseClassesSectionTest extends TestCase
         $this->assertStringContainsString('Oct 15, 2026', $html);
     }
 
+    public function testTablesLeadWithItemCode(): void
+    {
+        $this->insertClass('SOON', '2026-10-15', itemCode: 'ITEM-1551-1');
+        $this->insertClass('NOCODE', '2026-10-20');
+        $this->insertClass('PAST', '2026-01-15', itemCode: 'ITEM-0042-3');
+
+        $this->assertSame('ITEM-1551-1', $this->load()['upcoming'][0]['item_code']);
+
+        foreach (['upcoming' => 'ITEM-1551-1', 'past' => 'ITEM-0042-3'] as $tab => $code) {
+            $html = $this->render(['cl_tab' => $tab]);
+            $this->assertMatchesRegularExpression(
+                '#<thead>\s*<tr>\s*<th scope="col">Item Code</th>\s*<th scope="col">Date</th>#',
+                $html,
+                "$tab table leads with Item Code"
+            );
+            $this->assertStringContainsString('<code class="text-body-emphasis">' . $code . '</code>', $html);
+        }
+        $this->assertMatchesRegularExpression(
+            '#<td><span class="text-body-secondary">—</span></td>\s*<td class="text-nowrap">\s*<a href="/lsapp/class.php\?id=NOCODE"#',
+            $this->render(),
+            'a class without an item code shows a dash'
+        );
+    }
+
     public function testRendersEmptyStatePerView(): void
     {
         $this->assertStringContainsString('No upcoming classes.', $this->render());
@@ -193,7 +217,7 @@ class CourseClassesSectionTest extends TestCase
         $data = [
             'total' => 1,
             'upcoming' => [[
-                'class_id' => 'X<1>', 'start_date' => '2026-10-15', 'location' => 'Hall & Annex',
+                'class_id' => 'X<1>', 'item_code' => 'I<&>', 'start_date' => '2026-10-15', 'location' => 'Hall & Annex',
                 'status' => 'Active', 'enrolled' => 3, 'max_enroll' => 0, 'waitlisted' => 2,
                 'facilitators' => [],
             ]],
@@ -214,5 +238,6 @@ class CourseClassesSectionTest extends TestCase
         $this->assertStringContainsString('Hall &amp; Annex', $html);
         $this->assertStringContainsString('3/?', $html);
         $this->assertStringContainsString('2 wait', $html);
+        $this->assertStringContainsString('I&lt;&amp;&gt;', $html);
     }
 }

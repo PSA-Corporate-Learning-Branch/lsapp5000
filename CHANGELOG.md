@@ -46,7 +46,8 @@ history and closed PRs.
   section (Upcoming, Past, Calendar), and it appears for every classroom,
   webinar and blended course, even before the first class is scheduled. Survey
   and Reviews now sit together under Feedback. Old links to a course's class
-  views still work.
+  views still work. The Upcoming and Past tables now lead with each class's
+  Item Code, as the Classes page does.
 - **The publishing filters are no longer labelled as statuses.** (#450)
   LearningHUB, Open Access, Persistent and GitHub sat under the Status heading
   but do not behave like statuses: ticking one narrows the results, where
