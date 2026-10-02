@@ -27,9 +27,10 @@ function buildKeyboardPages() {
         { path: '/people.php', name: 'People List' },
 
         // Detail page with htmx partial swaps — THE high-risk flow. The class
-        // sub-tabs (Upcoming/Past/Calendar) swap #course-classes-tabs in place.
+        // sub-row (Upcoming/Past/Calendar) lives in the Classes section of the
+        // course nav (#509) and swaps #course-classes-tabs in place.
         {
-            path: '/course.php?id=FCON',
+            path: '/course.php?id=FCON&tab=classes',
             name: 'Course View',
             checks: ['htmx-tabs'],
             htmx: {
@@ -37,6 +38,19 @@ function buildKeyboardPages() {
                 // not dumped onto <body> after the hx-swap.
                 triggerText: 'Past',
                 swapTarget: '#course-classes-tabs',
+            },
+        },
+
+        // The course's main section nav swaps the whole #course-main-tabs region
+        // (rendered alone, before page output — #509). Keyboard-activate
+        // Classes from Course Info.
+        {
+            path: '/course.php?id=FCON',
+            name: 'Course Sections Nav',
+            checks: ['htmx-tabs'],
+            htmx: {
+                triggerText: 'Classes',
+                swapTarget: '#course-main-tabs',
             },
         },
 
