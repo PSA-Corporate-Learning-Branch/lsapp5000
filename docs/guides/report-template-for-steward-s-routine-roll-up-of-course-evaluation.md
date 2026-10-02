@@ -6,7 +6,7 @@ You are welcome to include any additional relevant insights to supplement the it
 
 - [Download the Steward Report Template in Word](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template.docx?d=w25014ec9c0e145b6a2e157db4221a79b&csf=1&web=1&e=38NgMT)
 - Fill out the report according to the instructions.
-- Keep within 3 pages.
+- Keep within 4 pages.
 
 **Save Your Report**
 
