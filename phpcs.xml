@@ -11,6 +11,8 @@
     <exclude-pattern>node_modules/*</exclude-pattern>
     <exclude-pattern>legacy-data/*</exclude-pattern>
     <exclude-pattern>.claude/*</exclude-pattern>
+    <!-- Presentation deliverables + local, gitignored review evidence; never app code (artifacts/README.md) -->
+    <exclude-pattern>artifacts/*</exclude-pattern>
     <exclude-pattern>includes/Parsedown.php</exclude-pattern>
     <exclude-pattern>verify-import.php</exclude-pattern>
     <exclude-pattern>tools/verify-import.php</exclude-pattern>

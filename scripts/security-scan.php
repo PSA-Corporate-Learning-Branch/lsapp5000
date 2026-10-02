@@ -202,7 +202,7 @@ $safeSqlInterpolationFiles = [
 ];
 
 // Exclude test and maintenance directories to keep the scan focused on runtime app code.
-$sqlCheckFiles = getPhpFiles($projectRoot, ['vendor', 'tests', 'scripts', 'tools']);
+$sqlCheckFiles = getPhpFiles($projectRoot, ['vendor', 'tests', 'scripts', 'tools', 'artifacts']);
 
 foreach ($sqlCheckFiles as $file) {
     $content = file_get_contents($file);
@@ -324,7 +324,7 @@ function runCommand(string $command): array
     ];
 }
 
-function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests']): array
+function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests', 'artifacts']): array
 {
     $files = [];
 

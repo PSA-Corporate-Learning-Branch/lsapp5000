@@ -7,6 +7,8 @@ parameters:
         - storage (?)
         - tests
         - legacy-data (?)
+        # Presentation deliverables + local, gitignored review evidence (artifacts/README.md)
+        - artifacts (?)
         # Third-party markdown library - not our code to maintain
         # See: https://github.com/erusev/parsedown
         - includes/Parsedown.php
