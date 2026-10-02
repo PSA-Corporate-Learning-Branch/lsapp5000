@@ -5,6 +5,7 @@ namespace App\Tests\Unit;
 use App\Tests\TestCase;
 
 require_once __DIR__ . '/../../includes/course/_notes.php';
+require_once __DIR__ . '/../../includes/course/_response.php';
 
 /**
  * Course notes section: loader and template, each exercised without course.php
@@ -204,11 +205,13 @@ class CourseNotesSectionTest extends TestCase
 
     public function testAlertTypeMapping(): void
     {
-        $this->assertSame('success', courseNoteAlertType('add_note', 'success'));
-        $this->assertSame('success', courseNoteAlertType('edit_note', 'success'));
-        $this->assertSame('warning', courseNoteAlertType('delete_note', 'success'));
-        $this->assertSame('danger', courseNoteAlertType('edit_note', 'forbidden'));
-        $this->assertSame('warning', courseNoteAlertType('delete_note', 'not_found'));
-        $this->assertSame('danger', courseNoteAlertType('add_note', 'validation_failed'));
+        $this->assertSame('success', courseActionAlertType('add_note', 'success'));
+        $this->assertSame('success', courseActionAlertType('edit_note', 'success'));
+        $this->assertSame('warning', courseActionAlertType('delete_note', 'success'));
+        $this->assertSame('danger', courseActionAlertType('edit_note', 'forbidden'));
+        $this->assertSame('warning', courseActionAlertType('delete_note', 'not_found'));
+        $this->assertSame('danger', courseActionAlertType('add_note', 'validation_failed'));
+        $this->assertSame('warning', courseActionAlertType('delete_link', 'success'));
+        $this->assertSame('success', courseActionAlertType('edit_link', 'success'));
     }
 }

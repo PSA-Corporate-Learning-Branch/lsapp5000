@@ -14,7 +14,9 @@ require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_relationship_service.php';
 require_once __DIR__ . '/includes/course_outcome_service.php';
+require_once __DIR__ . '/includes/course/_response.php';
 require_once __DIR__ . '/includes/course/_notes.php';
+require_once __DIR__ . '/includes/course/_links.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
 
@@ -33,13 +35,14 @@ $noteMessage = '';
 $noteMessageType = '';
 $isHtmxPost = !empty($_SERVER['HTTP_HX_REQUEST']);
 $htmxSwapTarget = ''; // which section to re-render for htmx
+$linkDraft = null; // a rejected link add/edit, re-shown on the htmx path
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
     $currentUser = getAuthenticatedUser();
     $result = ['message' => '', 'type' => ''];
-    $noteResult = null;
+    $sectionResult = null;
 
     // Map actions to service calls and htmx swap targets
     $targetMap = [
@@ -61,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     switch ($action) {
         case 'add_note':
-            $noteResult = addCourseNote(
+            $sectionResult = addCourseNote(
                 $db,
                 Actor::fromUserRow($_SESSION['user_data']),
                 (string)$courseId,
@@ -69,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             break;
         case 'edit_note':
-            $noteResult = editCourseNote(
+            $sectionResult = editCourseNote(
                 $db,
                 Actor::fromUserRow($_SESSION['user_data']),
                 (string)$courseId,
@@ -78,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             break;
         case 'delete_note':
-            $noteResult = deleteCourseNote(
+            $sectionResult = deleteCourseNote(
                 $db,
                 Actor::fromUserRow($_SESSION['user_data']),
                 (string)$courseId,
@@ -86,13 +89,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             break;
         case 'add_link':
-            $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
-            break;
         case 'edit_link':
-            $result = editCourseLink($db, (int)($_POST['link_id'] ?? 0), $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
+            $linkDraft = [
+                'link_id' => $action === 'edit_link' ? (int)($_POST['link_id'] ?? 0) : 0,
+                'link_type_id' => (int)($_POST['link_type_id'] ?? 0),
+                'url' => (string)($_POST['url'] ?? ''),
+                'description' => (string)($_POST['description'] ?? ''),
+            ];
+            $sectionResult = $action === 'add_link'
+                ? addCourseLink(
+                    $db,
+                    Actor::fromUserRow($_SESSION['user_data']),
+                    (string)$courseId,
+                    $linkDraft['url'],
+                    $linkDraft['link_type_id'],
+                    $linkDraft['description']
+                )
+                : editCourseLink(
+                    $db,
+                    Actor::fromUserRow($_SESSION['user_data']),
+                    (string)$courseId,
+                    $linkDraft['link_id'],
+                    $linkDraft['url'],
+                    $linkDraft['link_type_id'],
+                    $linkDraft['description']
+                );
+            // Only a rejected add/edit reopens its form with what was typed.
+            if ($sectionResult['status'] !== 'validation_failed') {
+                $linkDraft = null;
+            }
             break;
         case 'delete_link':
-            $result = deleteCourseLink($db, (int)($_POST['link_id'] ?? 0), $currentUser);
+            $sectionResult = deleteCourseLink(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (int)($_POST['link_id'] ?? 0)
+            );
             break;
         case 'add_related':
             if (isAdmin()) {
@@ -204,11 +237,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
     }
 
-    // Note actions return an outcome status; the alert class is chosen here.
-    if ($noteResult !== null) {
+    // Section actions (notes, links) return an outcome status; the alert class is chosen here.
+    if ($sectionResult !== null) {
         $result = [
-            'message' => $noteResult['message'],
-            'type' => courseNoteAlertType($action, $noteResult['status']),
+            'message' => $sectionResult['message'],
+            'type' => courseActionAlertType($action, $sectionResult['status']),
         ];
     }
 
@@ -265,6 +298,23 @@ $course = $courseStmt->fetch();
 
 if (!$course) {
     header("Location: $base/courses.php");
+    exit;
+}
+
+// htmx links action: respond with the links section alone, chosen before any
+// page output (#509).
+if ($isHtmxPost && $htmxSwapTarget === 'links') {
+    courseLinksRender(
+        courseLinksLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data'])),
+        [
+            'base' => $base,
+            'courseId' => (string)$courseId,
+            'csrfToken' => generateCSRFToken(),
+            'message' => $noteMessage,
+            'messageType' => $noteMessageType,
+            'draft' => $linkDraft,
+        ]
+    );
     exit;
 }
 
@@ -373,18 +423,7 @@ $activityStmt = $db->prepare("
 $activityStmt->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId, ':cid4' => '%' . $courseId . '%']);
 $activityTimeline = $activityStmt->fetchAll();
 
-// Get course links
-$linksStmt = $db->prepare("
-    SELECT cl.*, lt.name AS link_type_name, lt.url_type, p.idir AS created_by
-    FROM courses_links cl
-    LEFT JOIN link_types lt ON lt.id = cl.link_type_id
-    LEFT JOIN people p ON p.id = cl.created_by_id
-    WHERE cl.course_id = ?
-    ORDER BY cl.sort_order, lt.display_order, lt.name
-");
-$linksStmt->execute([$courseId]);
-$courseLinks = $linksStmt->fetchAll();
-$linkTypes = $db->query("SELECT id, name, url_type FROM link_types ORDER BY display_order, name")->fetchAll(PDO::FETCH_ASSOC);
+$courseLinksData = courseLinksLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));
 
 // Get typed course-to-course relationships (both directions) + data for the add form
 $relatedCourses = getRelatedCoursesForCourse($db, (string)$courseId);
@@ -1310,99 +1349,15 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <?php endif; ?>
 
             <!-- Links -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') {
-                ob_end_clean();
-            } ?>
-            <div id="course-links-section">
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Links
-                <?php if (count($courseLinks) > 0) : ?>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseLinks) ?></span>
-                <?php endif; ?>
-            </h2>
-
-                <?php foreach ($courseLinks as $link) :
-                    $isLinkOwner = ($link['created_by'] === getAuthenticatedUser());
-                    $editLinkId = 'edit-link-' . $link['id'];
-                    ?>
-                <div class="mb-2 p-2 bg-body-secondary rounded">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div class="text-truncate">
-                            <?php if (($link['url_type'] ?? 'url') === 'path') : ?>
-                                <div class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Path') ?></div>
-                                <code class="small text-break"><?= htmlspecialchars($link['url']) ?></code>
-                            <?php elseif (isSafeExternalUrl($link['url'])) : ?>
-                                <a href="<?= htmlspecialchars($link['url']) ?>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></a>
-                            <?php else : ?>
-                                <span class="fw-semibold small"><?= htmlspecialchars($link['link_type_name'] ?? 'Link') ?></span>
-                                <code class="small text-break"><?= htmlspecialchars($link['url']) ?></code>
-                            <?php endif; ?>
-                            <?php if ($link['description']) : ?>
-                                <div class="text-body-secondary" style="font-size: 0.75rem;"><?= htmlspecialchars($link['description']) ?></div>
-                            <?php endif; ?>
-                        </div>
-                        <?php if ($isLinkOwner || isAdmin()) : ?>
-                            <div class="d-flex gap-1 flex-shrink-0">
-                                <button type="button" class="btn btn-sm py-0 px-1 border-0 text-body-secondary"
-                                        onclick="document.getElementById('<?= $editLinkId ?>').classList.toggle('d-none')"
-                                        aria-label="Edit link"><i class="bi bi-pencil"></i></button>
-                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
-                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="delete_link">
-                                    <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                    <button type="submit" class="btn btn-sm py-0 px-1 border-0 text-danger" aria-label="Delete link"><i class="bi bi-trash"></i></button>
-                                </form>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($isLinkOwner || isAdmin()) : ?>
-                        <div id="<?= $editLinkId ?>" class="d-none mt-1">
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
-                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="edit_link">
-                                <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                <select name="link_type_id" class="form-select form-select-sm mb-1" required aria-label="Link type">
-                                    <?php foreach ($linkTypes as $lt) : ?>
-                                        <option value="<?= $lt['id'] ?>" <?= (int)$link['link_type_id'] === (int)$lt['id'] ? 'selected' : '' ?>><?= htmlspecialchars($lt['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <input type="text" name="url" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['url']) ?>" placeholder="https://... or \\server\path" required aria-label="Link URL">
-                                <input type="text" name="description" class="form-control form-control-sm mb-1" value="<?= htmlspecialchars($link['description'] ?? '') ?>" placeholder="Description (optional)" aria-label="Link description">
-                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                            </form>
-                        </div>
-                    <?php endif; ?>
-                </div>
-                <?php endforeach; ?>
-
-                <?php if (empty($courseLinks)) : ?>
-                <p class="text-body-secondary small">No links yet.</p>
-                <?php endif; ?>
-
-            <details>
-                <summary class="btn btn-sm btn-outline-success w-100">Add a link</summary>
-                <div class="p-2 mt-2 border rounded">
-                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
-                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-links-section" hx-swap="outerHTML">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="add_link">
-                        <select name="link_type_id" class="form-select form-select-sm mb-1" required aria-label="Link type">
-                            <option value="">-- Select Type --</option>
-                            <?php foreach ($linkTypes as $lt) : ?>
-                                <option value="<?= $lt['id'] ?>"><?= htmlspecialchars($lt['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <input type="text" name="url" class="form-control form-control-sm mb-1" placeholder="https://... or \\server\path" required aria-label="Link URL">
-                        <input type="text" name="description" class="form-control form-control-sm mb-1" placeholder="Description (optional)" aria-label="Link description">
-                        <button type="submit" class="btn btn-sm btn-success w-100">Add Link</button>
-                    </form>
-                </div>
-            </details>
-            </div><!-- /#course-links-section -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'links') {
-                exit;
-            } ?>
+            <?php courseLinksRender($courseLinksData, [
+                'base' => $base,
+                'courseId' => (string)$courseId,
+                'csrfToken' => generateCSRFToken(),
+                // A non-htmx result arrives as a flash, shown at the top of the page.
+                'message' => '',
+                'messageType' => '',
+                'draft' => null,
+            ]); ?>
 
             <!-- Related Courses -->
             <?php if ($isHtmxPost && $htmxSwapTarget === 'related') {

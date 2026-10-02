@@ -161,33 +161,159 @@ class CourseServiceTest extends TestCase
     }
 
     // ── Links ────────────────────────────────────────────────────────────
+    //
+    // Link types: 1 = ELM Direct Link (url), 4 = Production Path (path).
+
+    private function insertLink(string $courseId, ?int $authorId, string $url = 'https://original.example'): int
+    {
+        $stmt = $this->db->prepare('INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES (?, ?, 1, ?)');
+        $stmt->execute([$courseId, $url, $authorId]);
+        return (int)$this->db->lastInsertId();
+    }
+
+    private function linkUrl(int $linkId): string|false
+    {
+        $stmt = $this->db->prepare('SELECT url FROM courses_links WHERE id = ?');
+        $stmt->execute([$linkId]);
+        return $stmt->fetchColumn();
+    }
+
+    private function linkCount(): int
+    {
+        return (int)$this->db->query('SELECT COUNT(*) FROM courses_links')->fetchColumn();
+    }
 
     public function testAddCourseLink(): void
     {
-        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 1, 'A link', 'TEST001');
+        $result = addCourseLink($this->db, $this->user(), 'COURSE001', ' https://example.com ', 1, 'A link');
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Link added.', $result['message']);
 
-        $link = $this->db->query("SELECT url, link_type_id FROM courses_links WHERE course_id = 'COURSE001'")->fetch();
+        $link = $this->db->query("SELECT url, link_type_id, description, created_by_id FROM courses_links WHERE course_id = 'COURSE001'")->fetch();
         $this->assertSame('https://example.com', $link['url']);
         $this->assertSame(1, (int)$link['link_type_id']);
+        $this->assertSame('A link', $link['description']);
+        $this->assertSame(1, (int)$link['created_by_id']);
     }
 
-    public function testAddCourseLinkMissingFieldsReturnsEmpty(): void
+    public function testAddCourseLinkNormalizesPath(): void
     {
-        $result = addCourseLink($this->db, 'COURSE001', '', 1, '', 'TEST001');
-        $this->assertSame('', $result['message']);
+        $result = addCourseLink($this->db, $this->user(), 'COURSE001', 'X:/courses/abc', 4, '');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('X:\\courses\\abc', $this->db->query('SELECT url FROM courses_links')->fetchColumn());
+    }
 
-        $result = addCourseLink($this->db, 'COURSE001', 'https://example.com', 0, '', 'TEST001');
-        $this->assertSame('', $result['message']);
+    public function testAddCourseLinkMissingFieldsFailsValidation(): void
+    {
+        foreach ([['', 1], ['https://example.com', 0]] as [$url, $type]) {
+            $result = addCourseLink($this->db, $this->user(), 'COURSE001', $url, $type, '');
+            $this->assertSame('validation_failed', $result['status']);
+            $this->assertNotSame('', $result['message']);
+        }
+        $this->assertSame(0, $this->linkCount());
+    }
+
+    public function testAddCourseLinkRejectsValueThatDoesNotFitTheType(): void
+    {
+        $this->assertSame('validation_failed', addCourseLink($this->db, $this->user(), 'COURSE001', 'not a url', 1, '')['status']);
+        $this->assertSame('validation_failed', addCourseLink($this->db, $this->user(), 'COURSE001', 'https://example.com', 4, '')['status']);
+        $this->assertSame(0, $this->linkCount());
+    }
+
+    public function testAddCourseLinkWithUnknownTypeFailsValidationInsteadOfErroring(): void
+    {
+        $result = addCourseLink($this->db, $this->user(), 'COURSE001', 'https://example.com', 999, '');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertSame(0, $this->linkCount());
+    }
+
+    public function testAddCourseLinkToUnknownCourseIsNotFound(): void
+    {
+        $result = addCourseLink($this->db, $this->user(), 'NO_SUCH_COURSE', 'https://example.com', 1, '');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame(0, $this->linkCount());
+    }
+
+    public function testEditCourseLinkByOwner(): void
+    {
+        $linkId = $this->insertLink('COURSE001', 1);
+
+        $result = editCourseLink($this->db, $this->user(), 'COURSE001', $linkId, 'https://new.example', 1, 'Fresh');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('Link updated.', $result['message']);
+        $this->assertSame('https://new.example', $this->linkUrl($linkId));
+    }
+
+    public function testEditCourseLinkByNonOwnerIsForbidden(): void
+    {
+        $linkId = $this->insertLink('COURSE001', 3);
+
+        $result = editCourseLink($this->db, $this->user(), 'COURSE001', $linkId, 'https://hijack.example', 1, '');
+        $this->assertSame('forbidden', $result['status']);
+        $this->assertSame('https://original.example', $this->linkUrl($linkId));
+    }
+
+    public function testImportedLinkWithNoAuthorIsAdminOnly(): void
+    {
+        $linkId = $this->insertLink('COURSE001', null);
+
+        $this->assertSame('forbidden', editCourseLink($this->db, $this->user(), 'COURSE001', $linkId, 'https://x.example', 1, '')['status']);
+        $this->assertSame('forbidden', deleteCourseLink($this->db, $this->user(), 'COURSE001', $linkId)['status']);
+        $this->assertSame('success', editCourseLink($this->db, $this->admin(), 'COURSE001', $linkId, 'https://x.example', 1, '')['status']);
+    }
+
+    public function testAdminActorCanEditAnotherUsersLinkWithoutASession(): void
+    {
+        $_SESSION = [];
+        $linkId = $this->insertLink('COURSE001', 1);
+
+        $result = editCourseLink($this->db, $this->admin(), 'COURSE001', $linkId, 'https://admin.example', 1, '');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('https://admin.example', $this->linkUrl($linkId));
+    }
+
+    public function testEditCourseLinkOnAnotherCourseIsNotFoundEvenForAdmin(): void
+    {
+        $linkId = $this->insertLink('COURSE002', 2);
+
+        $result = editCourseLink($this->db, $this->admin(), 'COURSE001', $linkId, 'https://cross.example', 1, '');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame('https://original.example', $this->linkUrl($linkId));
+    }
+
+    public function testEditCourseLinkWithInvalidValueFailsValidationWithoutWriting(): void
+    {
+        $linkId = $this->insertLink('COURSE001', 1);
+
+        $result = editCourseLink($this->db, $this->user(), 'COURSE001', $linkId, 'ftp://nope', 1, '');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertSame('https://original.example', $this->linkUrl($linkId));
     }
 
     public function testDeleteCourseLinkByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_links (course_id, url, link_type_id, created_by_id) VALUES ('COURSE001', 'https://x.com', 1, 1)");
-        $linkId = (int)$this->db->lastInsertId();
+        $linkId = $this->insertLink('COURSE001', 1);
 
-        $result = deleteCourseLink($this->db, $linkId, 'TEST001');
+        $result = deleteCourseLink($this->db, $this->user(), 'COURSE001', $linkId);
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Link deleted.', $result['message']);
+        $this->assertFalse($this->linkUrl($linkId));
+    }
+
+    public function testDeleteCourseLinkByNonOwnerIsForbidden(): void
+    {
+        $linkId = $this->insertLink('COURSE001', 1);
+
+        $this->assertSame('forbidden', deleteCourseLink($this->db, $this->otherUser(), 'COURSE001', $linkId)['status']);
+        $this->assertSame('https://original.example', $this->linkUrl($linkId));
+    }
+
+    public function testDeleteCourseLinkOnAnotherCourseIsNotFoundEvenForAdmin(): void
+    {
+        $linkId = $this->insertLink('COURSE002', 1);
+
+        $this->assertSame('not_found', deleteCourseLink($this->db, $this->admin(), 'COURSE001', $linkId)['status']);
+        $this->assertSame('https://original.example', $this->linkUrl($linkId));
     }
 
     // ── Team Members ─────────────────────────────────────────────────────

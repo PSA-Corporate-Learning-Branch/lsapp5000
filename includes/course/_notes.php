@@ -56,19 +56,6 @@ function courseNotesLoad(PDO $db, string $courseId, Actor $actor): array
 }
 
 /**
- * Bootstrap alert class for a note action's outcome. Request-boundary
- * presentation, kept out of the actions themselves.
- */
-function courseNoteAlertType(string $action, string $status): string
-{
-    return match ($status) {
-        'success' => $action === 'delete_note' ? 'warning' : 'success',
-        'not_found' => 'warning',
-        default => 'danger',
-    };
-}
-
-/**
  * @param array{notes: list<array{id: int, note: string, author: string, created_at: string, edited: bool, can_manage: bool}>} $data
  * @param array{base: string, courseId: string, csrfToken: string, message: string, messageType: string} $ctx
  */

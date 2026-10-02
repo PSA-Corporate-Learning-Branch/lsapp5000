@@ -57,6 +57,12 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Course links say why they were rejected.** (#509) Adding or editing a link
+  with a URL or path that does not fit its type now shows the reason and keeps
+  the form open with what you typed; before, the change silently did not
+  happen. Refused or stale link actions explain themselves too, editing works
+  without JavaScript, and a link can only be changed through the course it
+  belongs to.
 - **Course notes: authors can manage their own notes again.** (#509) Edit and
   delete controls showed only for admins because the page checked a column
   that no longer exists; authors now see them on their own notes. Editing opens

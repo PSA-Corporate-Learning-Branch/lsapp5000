@@ -4,8 +4,8 @@
  * Course Service
  *
  * Business logic for course detail page actions: notes, links, and team members.
- * Links and team members return ['message' => string, 'type' => string] for the
- * caller to display or flash; notes return an outcome status instead (see the
+ * Team members return ['message' => string, 'type' => string] for the caller to
+ * display or flash; notes and links return an outcome status instead (see the
  * Notes section). Authorization checks (ownership, isAdmin) are handled here.
  */
 
@@ -18,7 +18,7 @@ require_once __DIR__ . '/actor.php';
 //
 // The note actions take the Actor explicitly and return an outcome status
 // instead of a Bootstrap class; course.php maps the status to an alert via
-// courseNoteAlertType(). Every outcome carries a message, so no failure is
+// courseActionAlertType(). Every outcome carries a message, so no failure is
 // silent. Edit/delete are scoped to the course in the URL: a note id from
 // another course is not_found, even for an admin.
 
@@ -95,67 +95,97 @@ function courseNoteAccessDenial(PDO $db, Actor $actor, string $courseId, int $no
     return null;
 }
 
+// ── Links (#509) ────────────────────────────────────────────────────────────
+//
+// Same contract as the note actions: an explicit Actor, an outcome status,
+// course scoping on edit/delete. Imported links have no recorded author, so
+// only admins can change them.
+
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'not_found', message: string}
  */
-function addCourseLink(
-    PDO $db,
-    int|string $courseId,
-    string $url,
-    int $linkTypeId,
-    string $description,
-    string $userId
-): array {
-    $url = trim($url);
+function addCourseLink(PDO $db, Actor $actor, string $courseId, string $url, int $linkTypeId, string $description): array
+{
+    $courseStmt = $db->prepare("SELECT 1 FROM courses WHERE course_id = ?");
+    $courseStmt->execute([$courseId]);
+    if ($courseStmt->fetchColumn() === false) {
+        return ['status' => 'not_found', 'message' => 'That course no longer exists.'];
+    }
+    $value = courseLinkValidValue($db, $url, $linkTypeId);
+    if (is_array($value)) {
+        return $value;
+    }
     $description = sanitizeText($description);
-    if (!$url || $linkTypeId < 1) {
-        return ['message' => '', 'type' => ''];
-    }
-    $url = validateCourseLinkValue($db, $linkTypeId, $url);
-    if ($url === null) {
-        return ['message' => 'Invalid URL or path for this link type.', 'type' => 'danger'];
-    }
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-    $personIdStmt->execute([$userId]);
-    $personId = $personIdStmt->fetchColumn();
-    $createdById = $personId !== false ? (int)$personId : null;
     $stmt = $db->prepare(
         "INSERT INTO courses_links (course_id, url, link_type_id, description, created_by_id) VALUES (?, ?, ?, ?, ?)"
     );
-    $stmt->execute([$courseId, $url, $linkTypeId, $description ?: null, $createdById]);
-    return ['message' => 'Link added.', 'type' => 'success'];
+    $stmt->execute([$courseId, $value, $linkTypeId, $description ?: null, $actor->personId]);
+    return ['status' => 'success', 'message' => 'Link added.'];
 }
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function editCourseLink(PDO $db, int $linkId, string $url, int $linkTypeId, string $description, string $userId): array
+function editCourseLink(
+    PDO $db,
+    Actor $actor,
+    string $courseId,
+    int $linkId,
+    string $url,
+    int $linkTypeId,
+    string $description
+): array {
+    $denied = courseLinkAccessDenial($db, $actor, $courseId, $linkId);
+    if ($denied !== null) {
+        return $denied;
+    }
+    $value = courseLinkValidValue($db, $url, $linkTypeId);
+    if (is_array($value)) {
+        return $value;
+    }
+    $description = sanitizeText($description);
+    $stmt = $db->prepare(
+        "UPDATE courses_links SET url = ?, link_type_id = ?, description = ?,"
+        . " updated_at = datetime('now', 'localtime') WHERE id = ?"
+    );
+    $stmt->execute([$value, $linkTypeId, $description ?: null, $linkId]);
+    return ['status' => 'success', 'message' => 'Link updated.'];
+}
+
+/**
+ * The normalized link value, or the validation failure to return.
+ *
+ * @return string|array{status: 'validation_failed', message: string}
+ */
+function courseLinkValidValue(PDO $db, string $url, int $linkTypeId): string|array
 {
     $url = trim($url);
-    $description = sanitizeText($description);
-    if (!$linkId || !$url || $linkTypeId < 1) {
-        return ['message' => '', 'type' => ''];
+    $typeStmt = $db->prepare("SELECT 1 FROM link_types WHERE id = ?");
+    $typeStmt->execute([$linkTypeId]);
+    if ($url === '' || $typeStmt->fetchColumn() === false) {
+        return ['status' => 'validation_failed', 'message' => 'Choose a link type and enter a URL or path.'];
     }
-    $url = validateCourseLinkValue($db, $linkTypeId, $url);
-    if ($url === null) {
-        return ['message' => 'Invalid URL or path for this link type.', 'type' => 'danger'];
+    return validateCourseLinkValue($db, $linkTypeId, $url)
+        ?? ['status' => 'validation_failed', 'message' => 'Invalid URL or path for this link type.'];
+}
+
+/**
+ * Null when $actor may change the link; otherwise the failure to return.
+ *
+ * @return array{status: 'forbidden'|'not_found', message: string}|null
+ */
+function courseLinkAccessDenial(PDO $db, Actor $actor, string $courseId, int $linkId): ?array
+{
+    $stmt = $db->prepare("SELECT created_by_id FROM courses_links WHERE id = ? AND course_id = ?");
+    $stmt->execute([$linkId, $courseId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return ['status' => 'not_found', 'message' => 'That link no longer exists.'];
     }
-    $ownerStmt = $db->prepare("
-        SELECT p.idir FROM courses_links cl
-        LEFT JOIN people p ON p.id = cl.created_by_id
-        WHERE cl.id = ?
-    ");
-    $ownerStmt->execute([$linkId]);
-    $owner = $ownerStmt->fetchColumn();
-    if ($owner === $userId || isAdmin()) {
-        $stmt = $db->prepare(
-            "UPDATE courses_links SET url = ?, link_type_id = ?, description = ?,"
-            . " updated_at = datetime('now', 'localtime') WHERE id = ?"
-        );
-        $stmt->execute([$url, $linkTypeId, $description ?: null, $linkId]);
-        return ['message' => 'Link updated.', 'type' => 'success'];
+    if ((int)$row['created_by_id'] !== $actor->personId && !$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'You can only change or delete your own links.'];
     }
-    return ['message' => '', 'type' => ''];
+    return null;
 }
 
 /**
@@ -186,26 +216,17 @@ function validateCourseLinkValue(PDO $db, int $linkTypeId, string $value): ?stri
 }
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'forbidden'|'not_found', message: string}
  */
-function deleteCourseLink(PDO $db, int $linkId, string $userId): array
+function deleteCourseLink(PDO $db, Actor $actor, string $courseId, int $linkId): array
 {
-    if (!$linkId) {
-        return ['message' => '', 'type' => ''];
+    $denied = courseLinkAccessDenial($db, $actor, $courseId, $linkId);
+    if ($denied !== null) {
+        return $denied;
     }
-    $ownerStmt = $db->prepare("
-        SELECT p.idir FROM courses_links cl
-        LEFT JOIN people p ON p.id = cl.created_by_id
-        WHERE cl.id = ?
-    ");
-    $ownerStmt->execute([$linkId]);
-    $owner = $ownerStmt->fetchColumn();
-    if ($owner === $userId || isAdmin()) {
-        $stmt = $db->prepare("DELETE FROM courses_links WHERE id = ?");
-        $stmt->execute([$linkId]);
-        return ['message' => 'Link deleted.', 'type' => 'warning'];
-    }
-    return ['message' => '', 'type' => ''];
+    $stmt = $db->prepare("DELETE FROM courses_links WHERE id = ?");
+    $stmt->execute([$linkId]);
+    return ['status' => 'success', 'message' => 'Link deleted.'];
 }
 
 /**
