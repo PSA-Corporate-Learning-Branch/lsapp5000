@@ -4,9 +4,9 @@
  * Course Service
  *
  * Business logic for course detail page actions: notes, links, and team members.
- * Team members return ['message' => string, 'type' => string] for the caller to
- * display or flash; notes and links return an outcome status instead (see the
- * Notes section). Authorization checks (ownership, isAdmin) are handled here.
+ * Each action returns an outcome status ['status' => ..., 'message' => string]
+ * (see the Notes section) and enforces its own permission rule against the
+ * Actor it is given.
  */
 
 // resolvePersonId() etc. — normally auto-loaded via config.php, but declared
@@ -229,126 +229,153 @@ function deleteCourseLink(PDO $db, Actor $actor, string $courseId, int $linkId):
     return ['status' => 'success', 'message' => 'Link deleted.'];
 }
 
+// ── Team (#509) ─────────────────────────────────────────────────────────────
+//
+// Any signed-in user may add a team member (the picker is offered to
+// everyone); retiring, reinstating and deleting are admin-only. Each action
+// enforces its own rule — the Retire button was admin-only but the action
+// never checked. An assignment is identified by (person, role, date) within
+// the course in the URL.
+
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'unchanged'|'validation_failed'|'not_found', message: string}
  */
-function addCourseTeamMember(PDO $db, int|string $courseId, string $person, string $role): array
+function addCourseTeamMember(PDO $db, Actor $actor, string $courseId, string $person, string $role): array
 {
     // $person is a people.id (from the picker) or a legacy idir (no-JS fallback);
     // resolvePersonId() (includes/people_picker_service.php) accepts either. (#108)
     $role = sanitizeText($role);
+    if (trim($person) === '') {
+        return ['status' => 'validation_failed', 'message' => 'Pick a person to add.'];
+    }
+    $courseStmt = $db->prepare("SELECT 1 FROM courses WHERE course_id = ?");
+    $courseStmt->execute([$courseId]);
+    if ($courseStmt->fetchColumn() === false) {
+        return ['status' => 'not_found', 'message' => 'That course no longer exists.'];
+    }
     $personId = resolvePersonId($db, $person);
     if ($personId === null) {
-        // Non-empty but unresolved = bad token; empty = nothing submitted (no-op).
-        return trim($person) !== ''
-            ? ['message' => 'Person not found.', 'type' => 'danger']
-            : ['message' => '', 'type' => ''];
+        return ['status' => 'not_found', 'message' => 'Person not found.'];
     }
-    if (!$role) {
-        // A person was chosen without a role — surface it rather than no-op silently
-        // (e.g. a crafted POST that bypassed the form's required role select). (#108)
-        return ['message' => 'Select a role for the team member.', 'type' => 'warning'];
+    if ($role === '') {
+        // e.g. a crafted POST that bypassed the form's required role select. (#108)
+        return ['status' => 'validation_failed', 'message' => 'Select a role for the team member.'];
     }
+    // OR IGNORE: idx_courses_people_one_active allows one active row per
+    // (course, person, role), so re-adding someone already in the role is a no-op.
     $stmt = $db->prepare(
         "INSERT OR IGNORE INTO courses_people (course_id, person_id, role, date) VALUES (?, ?, ?, date('now'))"
     );
     $stmt->execute([$courseId, $personId, $role]);
-    return ['message' => $role . ' added.', 'type' => 'success'];
+    if ($stmt->rowCount() === 0) {
+        return ['status' => 'unchanged', 'message' => 'That person is already on the team as ' . $role . '.'];
+    }
+    return ['status' => 'success', 'message' => $role . ' added.'];
 }
 
 /**
  * Retire (soft-remove) an active team assignment by setting ended_at.
- * Preserves the row so the record of service is not lost.
+ * Preserves the row so the record of service is not lost. Admin only.
  *
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function retireCourseTeamMember(PDO $db, int|string $courseId, string $person, string $role, string $date): array
+function retireCourseTeamMember(PDO $db, Actor $actor, string $courseId, string $person, string $role, string $date): array
 {
-    $role = trim($role);
-    $date = trim($date);
-    $personId = resolvePersonId($db, $person);
-    if ($personId === null || !$role) {
-        return ['message' => '', 'type' => ''];
+    $target = courseTeamTarget($db, $actor, $person, $role, $date);
+    if (isset($target['status'])) {
+        return $target;
     }
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = datetime('now', 'localtime')
-        WHERE course_id = ?
-          AND person_id = ?
-          AND role = ? AND date = ? AND ended_at IS NULL
+        WHERE course_id = ? AND person_id = ? AND role = ? AND date = ? AND ended_at IS NULL
     ");
-    $stmt->execute([$courseId, $personId, $role, $date]);
-    if ($stmt->rowCount() > 0) {
-        return ['message' => 'Team member retired.', 'type' => 'success'];
+    $stmt->execute([$courseId, $target['personId'], $target['role'], $target['date']]);
+    if ($stmt->rowCount() === 0) {
+        return ['status' => 'not_found', 'message' => 'That assignment is no longer active.'];
     }
-    return ['message' => '', 'type' => ''];
+    return ['status' => 'success', 'message' => 'Team member retired.'];
 }
 
 /**
- * Reinstate a previously-retired team assignment by clearing ended_at.
+ * Reinstate a previously-retired team assignment by clearing ended_at. Admin only.
  *
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function reinstateCourseTeamMember(PDO $db, int|string $courseId, string $person, string $role, string $date): array
+function reinstateCourseTeamMember(PDO $db, Actor $actor, string $courseId, string $person, string $role, string $date): array
 {
-    $role = trim($role);
-    $date = trim($date);
-    $personId = resolvePersonId($db, $person);
-    if ($personId === null || !$role) {
-        return ['message' => '', 'type' => ''];
+    $target = courseTeamTarget($db, $actor, $person, $role, $date);
+    if (isset($target['status'])) {
+        return $target;
     }
     $stmt = $db->prepare("
         UPDATE courses_people
         SET ended_at = NULL
-        WHERE course_id = ?
-          AND person_id = ?
-          AND role = ? AND date = ?
+        WHERE course_id = ? AND person_id = ? AND role = ? AND date = ? AND ended_at IS NOT NULL
     ");
 
     try {
-        $stmt->execute([$courseId, $personId, $role, $date]);
+        $stmt->execute([$courseId, $target['personId'], $target['role'], $target['date']]);
     } catch (\PDOException $e) {
         // idx_courses_people_one_active permits one active row per
         // (course, person, role). Reinstating a retired stint while a later one
         // is active would make the person appear on the team twice — which is
         // what that index exists to prevent. Report it rather than 500.
         return [
+            'status' => 'validation_failed',
             'message' => 'That person already holds this role on the course. '
                 . 'Retire the current assignment first if you meant to restore the earlier one.',
-            'type' => 'warning',
         ];
     }
 
-    if ($stmt->rowCount() > 0) {
-        return ['message' => 'Team member reinstated.', 'type' => 'success'];
+    if ($stmt->rowCount() === 0) {
+        return ['status' => 'not_found', 'message' => 'That earlier assignment no longer exists.'];
     }
-    return ['message' => '', 'type' => ''];
+    return ['status' => 'success', 'message' => 'Team member reinstated.'];
 }
 
 /**
- * Hard delete — permanently removes a team row. Intended for two cases:
+ * Hard delete — permanently removes a team row. Admin only. Intended for two cases:
  *   1. Undoing a just-added assignment that was a mistake.
- *   2. Scrubbing an obsolete historical row (admin-only).
+ *   2. Scrubbing an obsolete historical row.
  * Retiring (soft-remove) is preferred for normal workflow to preserve history.
  *
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function deleteCourseTeamHistory(PDO $db, int|string $courseId, string $person, string $role, string $date): array
+function deleteCourseTeamHistory(PDO $db, Actor $actor, string $courseId, string $person, string $role, string $date): array
 {
-    $role = trim($role);
-    $date = trim($date);
-    $personId = resolvePersonId($db, $person);
-    if ($personId === null || !$role) {
-        return ['message' => '', 'type' => ''];
+    $target = courseTeamTarget($db, $actor, $person, $role, $date);
+    if (isset($target['status'])) {
+        return $target;
     }
     $stmt = $db->prepare("
         DELETE FROM courses_people
-        WHERE course_id = ?
-          AND person_id = ?
-          AND role = ? AND date = ?
+        WHERE course_id = ? AND person_id = ? AND role = ? AND date = ?
     ");
-    $stmt->execute([$courseId, $personId, $role, $date]);
-    return ['message' => 'Team entry permanently deleted.', 'type' => 'danger'];
+    $stmt->execute([$courseId, $target['personId'], $target['role'], $target['date']]);
+    if ($stmt->rowCount() === 0) {
+        return ['status' => 'not_found', 'message' => 'That team entry no longer exists.'];
+    }
+    return ['status' => 'success', 'message' => 'Team entry permanently deleted.'];
+}
+
+/**
+ * The assignment an admin-only team action targets, or the failure to return.
+ *
+ * @return array{personId: int, role: string, date: string}|array{status: 'validation_failed'|'forbidden', message: string}
+ */
+function courseTeamTarget(PDO $db, Actor $actor, string $person, string $role, string $date): array
+{
+    if (!$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'Only admins can retire, reinstate or delete team assignments.'];
+    }
+    $role = trim($role);
+    $date = trim($date);
+    $personId = resolvePersonId($db, $person);
+    if ($personId === null || $role === '' || $date === '') {
+        return ['status' => 'validation_failed', 'message' => 'That team assignment could not be identified.'];
+    }
+    return ['personId' => $personId, 'role' => $role, 'date' => $date];
 }
 
 /**

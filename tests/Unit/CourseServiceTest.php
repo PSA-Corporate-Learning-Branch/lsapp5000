@@ -317,94 +317,176 @@ class CourseServiceTest extends TestCase
     }
 
     // ── Team Members ─────────────────────────────────────────────────────
+    //
+    // Adding is open to any signed-in user (the picker is shown to everyone);
+    // retire, reinstate and delete are admin-only — enforced in the action.
+
+    private function teamRow(int $personId, string $role, string $date): array|false
+    {
+        $stmt = $this->db->prepare(
+            "SELECT * FROM courses_people WHERE course_id = 'COURSE001' AND person_id = ? AND role = ? AND date = ?"
+        );
+        $stmt->execute([$personId, $role, $date]);
+        return $stmt->fetch(\PDO::FETCH_ASSOC);
+    }
+
+    private function seatCount(int $personId, string $role): int
+    {
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = ? AND role = ?"
+        );
+        $stmt->execute([$personId, $role]);
+        return (int)$stmt->fetchColumn();
+    }
 
     public function testAddCourseTeamMember(): void
     {
-        $result = addCourseTeamMember($this->db, 'COURSE001', 'TEST003', 'Reviewer');
+        $result = addCourseTeamMember($this->db, $this->user(), 'COURSE001', 'TEST003', 'Reviewer');
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Reviewer added.', $result['message']);
-        $this->assertSame('success', $result['type']);
-    }
-
-    public function testAddCourseTeamMemberNotFound(): void
-    {
-        $result = addCourseTeamMember($this->db, 'COURSE001', 'NONEXISTENT', 'Reviewer');
-        $this->assertSame('Person not found.', $result['message']);
-        $this->assertSame('danger', $result['type']);
+        $this->assertSame(1, $this->seatCount(3, 'Reviewer'));
     }
 
     public function testAddCourseTeamMemberAcceptsPersonId(): void
     {
         // #108: the picker submits a people.id rather than an idir.
-        $result = addCourseTeamMember($this->db, 'COURSE001', '3', 'Reviewer');
-        $this->assertSame('Reviewer added.', $result['message']);
-
-        $row = $this->db->query("SELECT person_id FROM courses_people WHERE course_id = 'COURSE001' AND role = 'Reviewer'")->fetch();
-        $this->assertSame(3, (int)$row['person_id']);
+        $result = addCourseTeamMember($this->db, $this->user(), 'COURSE001', '3', 'Reviewer');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame(1, $this->seatCount(3, 'Reviewer'));
     }
 
-    public function testAddCourseTeamMemberEmptyTokenIsNoOp(): void
+    public function testAddCourseTeamMemberUnknownPersonIsNotFound(): void
     {
-        $result = addCourseTeamMember($this->db, 'COURSE001', '', 'Reviewer');
-        $this->assertSame('', $result['message']);
+        $result = addCourseTeamMember($this->db, $this->user(), 'COURSE001', 'NONEXISTENT', 'Reviewer');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame('Person not found.', $result['message']);
     }
 
-    public function testAddCourseTeamMemberValidPersonEmptyRoleWarns(): void
+    public function testAddCourseTeamMemberWithNoPersonFailsValidationInsteadOfSilentNoop(): void
     {
-        // A person picked without a role must surface a message, not silently no-op.
-        $result = addCourseTeamMember($this->db, 'COURSE001', '3', '');
-        $this->assertSame('warning', $result['type']);
+        $result = addCourseTeamMember($this->db, $this->user(), 'COURSE001', '', 'Reviewer');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertNotSame('', $result['message']);
+    }
+
+    public function testAddCourseTeamMemberValidPersonEmptyRoleFailsValidation(): void
+    {
+        $result = addCourseTeamMember($this->db, $this->user(), 'COURSE001', '3', '');
+        $this->assertSame('validation_failed', $result['status']);
         $this->assertStringContainsString('role', strtolower($result['message']));
-
-        $count = (int)$this->db->query("SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 3")->fetchColumn();
-        $this->assertSame(0, $count, 'nothing should be added without a role');
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 3")->fetchColumn());
     }
 
-    public function testRetireCourseTeamMemberAcceptsPersonId(): void
+    public function testAddingSomeoneAlreadyInTheRoleSaysSoInsteadOfAdded(): void
+    {
+        // An earlier, still-active stint: idx_courses_people_one_active makes the
+        // INSERT OR IGNORE a no-op, which used to report "Reviewer added."
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 3, 'Reviewer', '2024-01-01')");
+
+        $result = addCourseTeamMember($this->db, $this->user(), 'COURSE001', '3', 'Reviewer');
+        $this->assertSame('unchanged', $result['status']);
+        $this->assertStringContainsString('already', $result['message']);
+        $this->assertSame(1, $this->seatCount(3, 'Reviewer'));
+    }
+
+    public function testAddToUnknownCourseIsNotFound(): void
+    {
+        $result = addCourseTeamMember($this->db, $this->user(), 'NO_SUCH_COURSE', '3', 'Reviewer');
+        $this->assertSame('not_found', $result['status']);
+    }
+
+    public function testRetireSetsEndedAtAndKeepsTheRecord(): void
     {
         $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
-        $result = retireCourseTeamMember($this->db, 'COURSE001', '1', 'Course Steward', '2025-06-01');
+
+        $result = retireCourseTeamMember($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Course Steward', '2025-06-01');
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Team member retired.', $result['message']);
+        $this->assertNotNull($this->teamRow(1, 'Course Steward', '2025-06-01')['ended_at']);
+    }
+
+    public function testRetireAcceptsPersonId(): void
+    {
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
+
+        $result = retireCourseTeamMember($this->db, $this->admin(), 'COURSE001', '1', 'Course Steward', '2025-06-01');
+        $this->assertSame('success', $result['status']);
+    }
+
+    public function testNonAdminCannotRetire(): void
+    {
+        // The Retire button was admin-only, but the action never checked — a
+        // crafted POST from any user retired the assignment.
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
+
+        $result = retireCourseTeamMember($this->db, $this->user(), 'COURSE001', 'TEST001', 'Course Steward', '2025-06-01');
+        $this->assertSame('forbidden', $result['status']);
+        $this->assertNull($this->teamRow(1, 'Course Steward', '2025-06-01')['ended_at']);
+    }
+
+    public function testRetireAlreadyRetiredRowIsNotFoundInsteadOfSilentNoop(): void
+    {
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+
+        $result = retireCourseTeamMember($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertNotSame('', $result['message']);
+        $this->assertSame('2024-12-31', $this->teamRow(1, 'Developer', '2024-01-01')['ended_at']);
+    }
+
+    public function testReinstateClearsEndedAt(): void
+    {
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+
+        $result = reinstateCourseTeamMember($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('Team member reinstated.', $result['message']);
+        $this->assertNull($this->teamRow(1, 'Developer', '2024-01-01')['ended_at']);
+    }
+
+    public function testReinstateWhileAnotherStintIsActiveIsRefused(): void
+    {
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Developer', '2025-03-01')");
+
+        $result = reinstateCourseTeamMember($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertStringContainsString('already holds this role', $result['message']);
+        $this->assertSame('2024-12-31', $this->teamRow(1, 'Developer', '2024-01-01')['ended_at']);
+    }
+
+    public function testNonAdminCannotReinstateOrDelete(): void
+    {
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+
+        $this->assertSame('forbidden', reinstateCourseTeamMember($this->db, $this->user(), 'COURSE001', 'TEST001', 'Developer', '2024-01-01')['status']);
+        $this->assertSame('forbidden', deleteCourseTeamHistory($this->db, $this->user(), 'COURSE001', 'TEST001', 'Developer', '2024-01-01')['status']);
+        $this->assertSame('2024-12-31', $this->teamRow(1, 'Developer', '2024-01-01')['ended_at']);
     }
 
     public function testDeleteCourseTeamHistory(): void
     {
-        $result = deleteCourseTeamHistory($this->db, 'COURSE001', 'TEST001', 'Instructor', '2025-01-01');
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+
+        $result = deleteCourseTeamHistory($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Team entry permanently deleted.', $result['message']);
-
-        $count = $this->db->prepare("SELECT COUNT(*) FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 1 AND role = 'Instructor'");
-        $count->execute();
-        $this->assertSame(0, (int)$count->fetchColumn());
+        $this->assertFalse($this->teamRow(1, 'Developer', '2024-01-01'));
     }
 
-    public function testRetireCourseTeamMemberSetsEndedAt(): void
+    public function testDeleteOfAMissingEntryIsNotFoundInsteadOfClaimingSuccess(): void
     {
-        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE001', 1, 'Course Steward', '2025-06-01')");
-
-        $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Course Steward', '2025-06-01');
-        $this->assertSame('Team member retired.', $result['message']);
-
-        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 1 AND role = 'Course Steward' AND date = '2025-06-01'");
-        $stmt->execute();
-        $this->assertNotNull($stmt->fetchColumn(), 'ended_at should be set after retiring');
+        $result = deleteCourseTeamHistory($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Developer', '1999-01-01');
+        $this->assertSame('not_found', $result['status']);
     }
 
-    public function testRetireCourseTeamMemberIsNoOpOnAlreadyRetiredRow(): void
+    public function testTeamActionsAreScopedToTheCourse(): void
     {
-        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
+        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date) VALUES ('COURSE002', 1, 'Developer', '2025-01-01')");
 
-        $result = retireCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
-        $this->assertSame('', $result['message']);
-    }
-
-    public function testReinstateCourseTeamMemberClearsEndedAt(): void
-    {
-        $this->db->exec("INSERT INTO courses_people (course_id, person_id, role, date, ended_at) VALUES ('COURSE001', 1, 'Developer', '2024-01-01', '2024-12-31')");
-
-        $result = reinstateCourseTeamMember($this->db, 'COURSE001', 'TEST001', 'Developer', '2024-01-01');
-        $this->assertSame('Team member reinstated.', $result['message']);
-
-        $stmt = $this->db->prepare("SELECT ended_at FROM courses_people WHERE course_id = 'COURSE001' AND person_id = 1 AND role = 'Developer' AND date = '2024-01-01'");
-        $stmt->execute();
-        $this->assertNull($stmt->fetchColumn(), 'ended_at should be NULL after reinstating');
+        $result = retireCourseTeamMember($this->db, $this->admin(), 'COURSE001', 'TEST001', 'Developer', '2025-01-01');
+        $this->assertSame('not_found', $result['status']);
+        $stmt = $this->db->query("SELECT ended_at FROM courses_people WHERE course_id = 'COURSE002' AND person_id = 1");
+        $this->assertNull($stmt->fetchColumn());
     }
 }

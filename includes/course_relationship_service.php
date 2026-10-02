@@ -110,7 +110,8 @@ function addCourseRelationship(PDO $db, string $courseId, string $relatedCourseI
     $courseId = trim($courseId);
     $relatedCourseId = trim($relatedCourseId);
 
-    // Nothing chosen — silent no-op (mirrors addCourseTeamMember on empty input).
+    // Nothing chosen — silent no-op. (Not yet on the #509 outcome-status
+    // contract that notes, links, outcomes and team now use.)
     if ($relatedCourseId === '' || $relationshipTypeId <= 0) {
         return ['message' => '', 'type' => ''];
     }

@@ -57,6 +57,12 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Only admins can retire course team members.** (#509) The Retire button
+  was admin-only, but the action behind it never checked, so a crafted request
+  from any user could retire an assignment. Adding someone already in a role
+  now says so instead of reporting them "added", and retire/reinstate/delete
+  report when the assignment no longer exists rather than doing nothing (or,
+  for delete, claiming success).
 - **Learning outcomes explain what happened.** (#509) Submitting the outcome
   picker with nothing chosen, or a non-admin attempting a change, now shows a
   message instead of silently doing nothing.

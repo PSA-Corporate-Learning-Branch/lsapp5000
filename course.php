@@ -18,6 +18,8 @@ require_once __DIR__ . '/includes/course/_response.php';
 require_once __DIR__ . '/includes/course/_notes.php';
 require_once __DIR__ . '/includes/course/_links.php';
 require_once __DIR__ . '/includes/course/_outcomes.php';
+require_once __DIR__ . '/includes/course/_team.php';
+require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
 
@@ -161,20 +163,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'add_team_member':
             // The people picker submits member_person = a people.id (or a legacy
             // idir); addCourseTeamMember() resolves either via resolvePersonId(). (#108)
-            $result = addCourseTeamMember($db, $courseId, $_POST['member_person'] ?? '', $_POST['member_role'] ?? '');
+            $sectionResult = addCourseTeamMember(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['member_person'] ?? ''),
+                (string)($_POST['member_role'] ?? '')
+            );
             break;
         case 'retire_team_member':
-            $result = retireCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
+            $sectionResult = retireCourseTeamMember(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['member_idir'] ?? ''),
+                (string)($_POST['member_role'] ?? ''),
+                (string)($_POST['member_date'] ?? '')
+            );
             break;
         case 'reinstate_team_member':
-            if (isAdmin()) {
-                $result = reinstateCourseTeamMember($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
-            }
+            $sectionResult = reinstateCourseTeamMember(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['member_idir'] ?? ''),
+                (string)($_POST['member_role'] ?? ''),
+                (string)($_POST['member_date'] ?? '')
+            );
             break;
         case 'delete_team_history':
-            if (isAdmin()) {
-                $result = deleteCourseTeamHistory($db, $courseId, $_POST['member_idir'] ?? '', $_POST['member_role'] ?? '', $_POST['member_date'] ?? '');
-            }
+            $sectionResult = deleteCourseTeamHistory(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['member_idir'] ?? ''),
+                (string)($_POST['member_role'] ?? ''),
+                (string)($_POST['member_date'] ?? '')
+            );
             break;
         case 'save_scheduling_config':
             if (isAdmin()) {
@@ -245,7 +270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
     }
 
-    // Section actions (notes, links, outcomes) return an outcome status; the alert class is chosen here.
+    // Section actions (notes, links, outcomes, team) return an outcome status; the alert class is chosen here.
     if ($sectionResult !== null) {
         $result = [
             'message' => $sectionResult['message'],
@@ -306,6 +331,23 @@ $course = $courseStmt->fetch();
 
 if (!$course) {
     header("Location: $base/courses.php");
+    exit;
+}
+
+// htmx team action: respond with the Course Team panel alone (#509).
+if ($isHtmxPost && $htmxSwapTarget === 'team') {
+    // Announce the change to assistive tech (the swap doesn't move focus).
+    htmxAnnounce($noteMessage ?: 'Course team updated.');
+    courseTeamRender(
+        courseTeamLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data'])),
+        [
+            'base' => $base,
+            'courseId' => (string)$courseId,
+            'csrfToken' => generateCSRFToken(),
+            'message' => $noteMessage,
+            'messageType' => $noteMessageType,
+        ]
+    );
     exit;
 }
 
@@ -382,6 +424,9 @@ $devPartnersStmt = $db->prepare("
 ");
 $devPartnersStmt->execute([':courseId' => $courseId]);
 $devPartners = $devPartnersStmt->fetchAll();
+
+// Sidebar team slot: an external learning partner's contacts replace the CLB course team.
+$isExternalPartner = $course['partner_name'] && $course['partner_name'] !== 'PSA Corporate Learning Branch';
 
 // Classes section: only delivery methods with scheduled sessions (#509)
 $courseMethod = strtolower($course['delivery_method_name'] ?? '');
@@ -854,292 +899,22 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                 <?php endif; ?>
             <?php endif; ?>
 
-            <!-- Course Team -->
-            <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
-                ob_end_clean();
-                // Announce the change to assistive tech (the swap doesn't move focus).
-                htmxAnnounce($noteMessage ?: 'Course team updated.');
+            <!-- Course Team, or Partner Contacts when an external partner manages the course -->
+            <?php if ($isExternalPartner) {
+                coursePartnerContactsRender(
+                    coursePartnerContactsLoad($db, (int)$course['learninghub_partner_id'], (string)$course['partner_name']),
+                    ['base' => $base]
+                );
+            } else {
+                courseTeamRender(courseTeamLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data'])), [
+                    'base' => $base,
+                    'courseId' => (string)$courseId,
+                    'csrfToken' => generateCSRFToken(),
+                    // A non-htmx result arrives as a flash, shown at the top of the page.
+                    'message' => '',
+                    'messageType' => '',
+                ]);
             } ?>
-            <?php
-            $isExternalPartner = $course['partner_name'] && $course['partner_name'] !== 'PSA Corporate Learning Branch';
-            if ($isExternalPartner) :
-                // Show partner contacts instead of course team
-                // Identity resolves from `people`; partner_contacts is an edge
-                // table now (#453 phase 3b).
-                $partnerContacts = partnerContactsForDisplay($db, (int)$course['learninghub_partner_id']);
-                ?>
-            <div data-pf-anchor="course-partner-contacts">
-            <h3 class="h6 text-body-secondary mt-3 mb-2">Partner Contacts<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h3>
-            <p class="text-body-secondary small mb-2">This course is managed by <?= htmlspecialchars($course['partner_name']) ?>, not directly by the Corporate Learning Branch.</p>
-                <?php if (!empty($partnerContacts)) : ?>
-                    <?php foreach ($partnerContacts as $contact) :
-                        // Identity is the directory's now, so there is no second
-                        // copy to fall back to and no 'Unknown' placeholder to
-                        // filter out (#453 phase 3b). Every contact resolves to a
-                        // person, so the profile link is always available.
-                        $contactName = $contact['name'];
-                        $contactTitle = $contact['title'] ?? '';
-                        $hasPersonLink = !empty($contact['idir']);
-                        $contactIdir = $contact['idir'] ?? '';
-                        ?>
-                <div class="mb-2 p-2 bg-body-secondary rounded">
-                    <div class="d-flex align-items-center gap-2">
-                        <?php if ($hasPersonLink) : ?>
-                        <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                        <?php else : ?>
-                        <span class="flex-shrink-0">
-                        <?php endif; ?>
-                            <?php if (!empty($contact['profile_image'])) : ?>
-                                <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($contactIdir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                            <?php else : ?>
-                                <?= profilePlaceholder($contactName, 36) ?>
-                            <?php endif; ?>
-                        <?php if ($hasPersonLink) : ?>
-                        </a>
-                        <?php else : ?>
-                        </span>
-                        <?php endif; ?>
-                        <div style="min-width: 0;">
-                            <?php if ($hasPersonLink) : ?>
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($contactIdir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></a>
-                            <?php else : ?>
-                                <span class="fw-semibold small d-block text-truncate"><?= htmlspecialchars($contactName) ?></span>
-                            <?php endif; ?>
-                            <?php if ($contactTitle) : ?>
-                                <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($contactTitle) ?></div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-                    <?php endforeach; ?>
-                <?php else : ?>
-                <p class="text-body-secondary small">No contacts listed for this partner.</p>
-                <?php endif; ?>
-            </div><!-- /[data-pf-anchor="course-partner-contacts"] -->
-
-            <?php else : ?>
-            <div id="course-team-section">
-            <h3 class="h6 text-body-secondary mt-3 mb-2">Course Team<?= docInfoIcon('docs/guides/course-team-roles.md', 'About Course Team Roles') ?></h3>
-                <?php if ($noteMessage && $htmxSwapTarget === 'team') : ?>
-                <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-1 px-2 small mb-2" role="alert"><?= htmlspecialchars($noteMessage) ?></div>
-                <?php endif; ?>
-                <?php
-            // Get ALL people for this course (active and retired).
-            // ended_at IS NULL means the member is still on the team.
-                $allTeamStmt = $db->prepare("
-                SELECT cp.role, p.idir, cp.date, cp.ended_at,
-                       p.name, p.email, p.preferred_name, p.last_name, p.title, p.profile_image
-                FROM courses_people cp
-                JOIN people p ON p.id = cp.person_id
-                WHERE cp.course_id = ?
-                ORDER BY cp.role, cp.date DESC
-            ");
-                $allTeamStmt->execute([$courseId]);
-                $allTeamMembers = $allTeamStmt->fetchAll();
-
-            // Group active assignments by role for required-role warnings.
-                $teamByRole = [];
-                foreach ($allTeamMembers as $m) {
-                    if ($m['ended_at'] === null) {
-                        $teamByRole[$m['role']][] = $m;
-                    }
-                }
-
-            // Build person-centric: for each IDIR, split rows into active
-            // roles (ended_at IS NULL) and history (ended_at IS NOT NULL).
-                $roleOrder = [];
-                try {
-                    foreach ($db->query("SELECT name, sort_order FROM course_team_roles ORDER BY sort_order, name") as $r) {
-                        $roleOrder[$r['name']] = (int)$r['sort_order'];
-                    }
-                } catch (PDOException $e) {
-                    // Table may not exist yet
-                }
-
-                $personMap = [];
-                foreach ($allTeamMembers as $m) {
-                    $idir = $m['idir'];
-                    if (!isset($personMap[$idir])) {
-                        $personMap[$idir] = [
-                        'info' => $m,
-                        'roles' => [],
-                        'history' => [],
-                        ];
-                    }
-                    if ($m['ended_at'] === null) {
-                        $personMap[$idir]['roles'][$m['role']] = $m['date'];
-                    } else {
-                        $personMap[$idir]['history'][] = $m;
-                    }
-                }
-
-                // Split the main team view from "former members". A person with
-                // only history rows (no active roles) is strictly former. Someone
-                // with both active and retired assignments appears on the main
-                // team AND in the history section (for their retired roles).
-                $formerMembers = [];
-                foreach ($personMap as $idir => $entry) {
-                    if (!empty($entry['history'])) {
-                        $formerMembers[$idir] = $entry;
-                    }
-                    if (empty($entry['roles'])) {
-                        unset($personMap[$idir]);
-                    }
-                }
-
-            // Sort each person's roles by the predefined sort_order
-                foreach ($personMap as &$entry) {
-                    uksort($entry['roles'], function ($a, $b) use ($roleOrder) {
-                        return ($roleOrder[$a] ?? 999) <=> ($roleOrder[$b] ?? 999);
-                    });
-                }
-                unset($entry);
-
-            // Load predefined roles for warnings and dropdown
-                $predefinedRoles = [];
-                try {
-                    $predefinedRoles = $db->query("SELECT * FROM course_team_roles ORDER BY sort_order, name")->fetchAll(PDO::FETCH_ASSOC);
-                } catch (PDOException $e) {
-                    // Table may not exist yet
-                }
-
-                $hasSteward = isset($teamByRole['Course Steward']);
-                $hasDeveloper = isset($teamByRole['Developer']);
-                ?>
-
-                <?php if (!$hasSteward) : ?>
-                <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
-                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>No Course Steward assigned
-                </div>
-                <?php endif; ?>
-                <?php if (!$hasDeveloper) : ?>
-                <div class="alert alert-warning py-1 px-2 small mb-2" role="alert">
-                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No Developer assigned
-                </div>
-                <?php endif; ?>
-
-                <?php if (!empty($personMap)) : ?>
-                    <?php foreach ($personMap as $idir => $entry) :
-                        $person = $entry['info'];
-                        $roles = $entry['roles'];
-                        ?>
-                    <div class="mb-2 p-2 bg-body-secondary rounded">
-                        <div class="d-flex align-items-center gap-2">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="flex-shrink-0" aria-hidden="true" tabindex="-1">
-                                <?php if (!empty($person['profile_image'])) : ?>
-                                    <img src="<?= $base ?>/profile-image.php?id=<?= urlencode($idir) ?>" alt="" class="rounded-circle" width="36" height="36" style="object-fit: cover;">
-                                <?php else : ?>
-                                    <?= profilePlaceholder(displayName($person), 36) ?>
-                                <?php endif; ?>
-                            </a>
-                            <div style="min-width: 0; flex: 1;">
-                                <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none fw-semibold small d-block text-truncate"><?= htmlspecialchars(displayName($person)) ?></a>
-                                <?php if ($person['title']) : ?>
-                                    <div class="text-body-secondary text-truncate" style="font-size: 0.75rem;"><?= htmlspecialchars($person['title']) ?></div>
-                                <?php endif; ?>
-                                <div class="d-flex flex-wrap gap-1 mt-1 align-items-center">
-                                    <?php foreach ($roles as $role => $date) : ?>
-                                        <span class="badge bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center gap-1">
-                                            <?= htmlspecialchars($role) ?>
-                                            <?php if (isAdmin()) : ?>
-                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
-                                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                                  hx-confirm="Retire <?= htmlspecialchars(displayName($person)) ?> from <?= htmlspecialchars($role) ?>? Their service record will be preserved.">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="retire_team_member">
-                                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($idir) ?>">
-                                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($role) ?>">
-                                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($date) ?>">
-                                                <button type="submit" class="btn-close btn-close-sm" style="font-size: 0.55rem;" aria-label="Retire from <?= htmlspecialchars($role) ?>" title="Retire from <?= htmlspecialchars($role) ?>"></button>
-                                            </form>
-                                            <?php endif; ?>
-                                        </span>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                <?php else : ?>
-                <p class="text-body-secondary small">No team members assigned.</p>
-                <?php endif; ?>
-
-                <?php if (!empty($formerMembers)) : ?>
-                <details class="mt-3">
-                    <summary class="text-body-secondary small" style="cursor: pointer;">Former members (<?= count($formerMembers) ?>)</summary>
-                    <?php foreach ($formerMembers as $idir => $entry) :
-                        $person = $entry['info'];
-                        foreach ($entry['history'] as $prev) : ?>
-                        <div class="d-flex align-items-center gap-2 mt-2 ms-2 small">
-                            <a href="<?= $base ?>/person.php?id=<?= urlencode($idir) ?>" class="text-decoration-none text-truncate" style="min-width: 0; flex: 1;">
-                                <?= htmlspecialchars(displayName($person)) ?>
-                            </a>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.65rem;"><?= htmlspecialchars($prev['role']) ?></span>
-                            <span class="text-body-tertiary" style="font-size: 0.7rem;">
-                                <?= htmlspecialchars(substr($prev['date'], 0, 10)) ?>–<?= htmlspecialchars(substr((string)$prev['ended_at'], 0, 10)) ?>
-                            </span>
-                            <?php if (isAdmin()) : ?>
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
-                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                  hx-confirm="Reinstate <?= htmlspecialchars(displayName($person)) ?> as <?= htmlspecialchars($prev['role']) ?>?">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="reinstate_team_member">
-                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
-                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['role']) ?>">
-                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['date']) ?>">
-                                <button type="submit" class="btn btn-sm text-success py-0 px-1 border-0" aria-label="Reinstate" title="Reinstate"><i class="bi bi-arrow-counterclockwise"></i></button>
-                            </form>
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
-                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML"
-                                  hx-confirm="Permanently delete this historical entry? (Use only to undo a mistaken add — retiring preserves the record.)">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="delete_team_history">
-                                <input type="hidden" name="member_idir" value="<?= htmlspecialchars($prev["idir"]) ?>">
-                                <input type="hidden" name="member_role" value="<?= htmlspecialchars($prev['role']) ?>">
-                                <input type="hidden" name="member_date" value="<?= htmlspecialchars($prev['date']) ?>">
-                                <button type="submit" class="btn btn-sm text-danger py-0 px-1 border-0" aria-label="Permanently delete" title="Permanently delete"><i class="bi bi-trash3"></i></button>
-                            </form>
-                            <?php endif; ?>
-                        </div>
-                        <?php endforeach;
-                    endforeach; ?>
-                </details>
-                <?php endif; ?>
-
-            <details class="mb-3">
-                <summary class="btn btn-sm btn-outline-success w-100">Add team member</summary>
-                <div class="p-2 mt-2 border rounded">
-                    <!-- The <people-picker> auto-submits this form on selection;
-                         hx-post makes that a partial swap of #course-team-section.
-                         Falls back to a normal submit + reload with no JS. -->
-                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
-                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-team-section" hx-swap="outerHTML">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="action" value="add_team_member">
-                        <div class="mb-2">
-                            <label class="form-label" for="member_role">Role <span class="text-danger" aria-hidden="true">*</span></label>
-                            <select name="member_role" id="member_role" class="form-select form-select-sm" required aria-label="New team member role">
-                                <option value="">Select role...</option>
-                                <?php foreach ($predefinedRoles as $r) : ?>
-                                    <option value="<?= htmlspecialchars($r['name']) ?>"><?= htmlspecialchars($r['name']) ?><?= $r['importance'] === 'required' ? ' *' : '' ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <?= peoplePickerField($db, [
-                            'name' => 'member_person',
-                            'scope' => 'active',
-                            'label' => 'Pick a person to add',
-                            'placeholder' => 'Type a name or IDIR…',
-                            'required' => true,
-                        ]) ?>
-                    </form>
-                </div>
-            </details>
-            </div><!-- /#course-team-section -->
-                <?php if ($isHtmxPost && $htmxSwapTarget === 'team') {
-                    exit;
-                } ?>
-            <?php endif; /* isExternalPartner */ ?>
 
 
             <!-- Publishing: hosting / repo / content folder / LearningHUB / Open Access -->
