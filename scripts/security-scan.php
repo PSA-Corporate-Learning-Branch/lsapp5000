@@ -202,7 +202,7 @@ $safeSqlInterpolationFiles = [
 ];
 
 // Exclude test and maintenance directories to keep the scan focused on runtime app code.
-$sqlCheckFiles = getPhpFiles($projectRoot, ['vendor', 'tests', 'scripts', 'tools', 'artifacts']);
+$sqlCheckFiles = getPhpFiles($projectRoot, ['vendor', 'tests', 'scripts', 'tools', 'artifacts', 'storage']);
 
 foreach ($sqlCheckFiles as $file) {
     $content = file_get_contents($file);
@@ -324,7 +324,9 @@ function runCommand(string $command): array
     ];
 }
 
-function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests', 'artifacts']): array
+// storage/ is gitignored runtime data (databases, logs, local demo scripts) and
+// tracks no PHP; phpcs and PHPStan already skip it.
+function getPhpFiles(string $directory, array $excludeDirs = ['vendor', 'tests', 'artifacts', 'storage']): array
 {
     $files = [];
 
