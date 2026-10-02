@@ -22,6 +22,7 @@ require_once __DIR__ . '/includes/course/_team.php';
 require_once __DIR__ . '/includes/course/_related.php';
 require_once __DIR__ . '/includes/course/_key_details.php';
 require_once __DIR__ . '/includes/course/_overview.php';
+require_once __DIR__ . '/includes/course/_actions.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -540,29 +541,9 @@ $syncChanges = $syncStmt->fetchAll();
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
 
-// Build registration + hosted-content URLs, separated by concern.
-//
-// Registration = where a learner enrols (the *registration platform* side):
-// PSALS courses register in ELM via elm_course_id; otherwise an explicit
-// registration_link.
-$registrationUrl = null;
-if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) {
-    $registrationUrl = 'https://learning.gov.bc.ca/psc/CHIPSPLM/EMPLOYEE/ELM/c/LM_OD_EMPLOYEE_FL.LM_CRS_DTL_FL.GBL?Page=LM_CRS_DTL_FL&Action=U&ForceSearch=Y&LM_CI_ID=' . $course['elm_course_id'];
-} elseif ($course['registration_link'] && isSafeExternalUrl($course['registration_link'])) {
-    // Only treat a safe http(s) link as the registration URL — the stored value
-    // may be an attacker-planted javascript: URL (course-request path), and it is
-    // rendered into the "View Registration" href below.
-    $registrationUrl = $course['registration_link'];
-}
-
-// Hosted content = where the actual course content lives/runs (the *hosting
-// platform* side). In priority: the published course site (this course's repo
-// deployed to the private/public course hosts), else a dedicated elearning/
-// webinar link, else the live path.
-//
-// Resolve the published-site URL here (was previously inline in the Repository
-// sidebar panel) so it can feed the "View Hosted Content" action. The panel's
-// admin sync section reuses these same vars.
+// The published course site (this course's repo deployed to the private/public
+// course hosts). It feeds the "View Hosted Content" action and the Repository
+// sidebar panel's admin sync section.
 require_once __DIR__ . '/includes/course_publish_service.php';
 $publishTarget = $course['repo_publish_target'] ?? '';
 $publishSlug = coursePublishSlug($course['repository_url'] ?? '');
@@ -579,59 +560,9 @@ if ($isPublished) {
 // Only linkable once the site has actually been deployed (reachable to all viewers).
 $publishedSiteUrl = ($isPublished && !empty($course['repo_published_at']) && $siteUrl !== '') ? $siteUrl : null;
 
-$hostedContentUrl = null;
-if ($publishedSiteUrl !== null) {
-    $hostedContentUrl = $publishedSiteUrl;
-} else {
-    $eLearningLinkStmt = $db->prepare("SELECT cl.url FROM courses_links cl JOIN link_types lt ON lt.id = cl.link_type_id WHERE cl.course_id = :id AND lt.slug = 'elearning-webinar-link' ORDER BY cl.sort_order, cl.id LIMIT 1");
-    $eLearningLinkStmt->execute([':id' => $courseId]);
-    $eLearningLinkUrl = $eLearningLinkStmt->fetchColumn();
-    if ($eLearningLinkUrl) {
-        $hostedContentUrl = $eLearningLinkUrl;
-    } elseif ($course['path_live']) {
-        $hostedContentUrl = $course['path_live'];
-    }
-}
-
-// Registration-platform completeness, judged against the completion model.
-//  - No platform set: allowed but flagged — a subtle warning for Resource/Public
-//    content (which legitimately needs no enrolment), escalating to a danger for
-//    any other model (where enrolment is expected).
-//  - Explicit "No registration": fine for Resource/Public, but a danger-level
-//    contradiction for any other model (the course needs enrolment yet is marked
-//    as needing none).
-$isResourceModel = (($course['completion_model'] ?? '') === 'resource');
-$registrationPlatformMissing = empty($course['platform']);
-$registrationIsNone = (($course['platform'] ?? '') === 'No registration');
-$registrationAlertLevel = null;   // null | 'warning' | 'danger'
-$registrationAlertKind = null;    // null | 'missing' | 'contradiction'
-if ($registrationPlatformMissing) {
-    $registrationAlertKind = 'missing';
-    $registrationAlertLevel = $isResourceModel ? 'warning' : 'danger';
-} elseif ($registrationIsNone && !$isResourceModel) {
-    $registrationAlertKind = 'contradiction';
-    $registrationAlertLevel = 'danger';
-}
-
-$courseIsActive = (($course['status'] ?? '') === 'Active');
-$isPsalsCourse = (($course['platform'] ?? '') === 'PSA Learning System');
-
-// PSA Learning System identifier completeness for an ACTIVE course: it needs both
-// its ELM Item Code (drives the sync/HUB feed) and its ELM Course ID (builds the
-// registration link). Flagged right by the registration actions, mirroring the
-// course editor. This is the dedicated PSALS warning, so the generic activation
-// banner below is scoped to non-PSALS courses to avoid doubling up.
-$psalsActive = $isPsalsCourse && $courseIsActive;
-$psalsItemCodeMissing = $psalsActive && empty($course['item_code']);
-$psalsCourseIdMissing = $psalsActive && empty($course['elm_course_id']);
-
-// Hard registration-config errors that make an *Active* (non-PSALS) course invalid
-// — it is live, yet learners have no working way to enrol. Same rule the editor
-// enforces before a course can be set Active; surfaced here as a loud banner for
-// any course that reached (or remains) Active while misconfigured.
-$activationConfigErrors = ($courseIsActive && !$isPsalsCourse)
-    ? courseActivationConfigErrors($course)
-    : [];
+// Sidebar actions and registration status: where a learner enrols, hosted
+// content, and the registration/PSALS/activation warnings (#509).
+$courseActions = courseActionsLoad($db, $course, Actor::fromUserRow($_SESSION['user_data']), $hasCalendarDelivery, $publishedSiteUrl);
 
 // Look up survey if course has a CHEFS form ID
 $surveyLink = null;
@@ -784,78 +715,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
         <!-- Sidebar -->
         <div class="col-md-3 bg-body-tertiary border-end p-4 collapse collapse-horizontal show" id="filterSidebar" style="min-height: 100vh;">
 
-            <div class="d-grid gap-2 mb-3" data-pf-anchor="course-actions">
-                <?php if ($registrationUrl) : ?>
-                    <a href="<?= htmlspecialchars($registrationUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary">
-                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View Registration
-                    </a>
-                <?php elseif ($registrationAlertLevel !== null) : ?>
-                    <div class="alert alert-<?= $registrationAlertLevel ?> py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
-                        <i class="bi bi-exclamation-triangle<?= $registrationAlertLevel === 'danger' ? '-fill' : '' ?> mt-1 flex-shrink-0" aria-hidden="true"></i>
-                        <div>
-                            <?php if ($registrationAlertKind === 'contradiction') : ?>
-                                <strong>Marked &ldquo;No registration&rdquo;.</strong>
-                                This course&rsquo;s completion model expects learners to enrol &mdash; set a registration platform or switch it to the Resource/Public model.
-                            <?php elseif ($registrationAlertLevel === 'danger') : ?>
-                                <strong>No registration platform set.</strong>
-                                Learners have no way to enrol in this course.
-                            <?php else : ?>
-                                <strong>No registration platform set.</strong>
-                                That&rsquo;s fine for Resource/Public content.
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                <?php endif; ?>
-                <?php if ($psalsItemCodeMissing || $psalsCourseIdMissing) : ?>
-                    <div class="alert alert-danger py-2 px-2 small mb-0 d-flex align-items-start gap-2" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
-                        <div>
-                            <strong>Incomplete PSA Learning System setup.</strong>
-                            This active course is missing
-                            <?php if ($psalsItemCodeMissing && $psalsCourseIdMissing) : ?>
-                                its <strong>ELM Item Code</strong> and <strong>ELM Course ID</strong> &mdash; it can&rsquo;t sync to the HUB feed and learners have no registration link.
-                            <?php elseif ($psalsItemCodeMissing) : ?>
-                                its <strong>ELM Item Code</strong> &mdash; it can&rsquo;t sync to the HUB feed without one.
-                            <?php else : ?>
-                                its <strong>ELM Course ID</strong> &mdash; the registration link can&rsquo;t be built without it.
-                            <?php endif; ?>
-                            <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="alert-link">Edit course</a>.
-                        </div>
-                    </div>
-                <?php endif; ?>
-                <?php if ($hostedContentUrl) : ?>
-                    <a href="<?= htmlspecialchars($hostedContentUrl) ?>" target="_blank" rel="noopener" class="btn <?= $registrationUrl ? 'btn-outline-primary' : 'btn-primary' ?>">
-                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View Hosted Content
-                    </a>
-                <?php endif; ?>
-                <a href="<?= $base ?>/course-changes/create.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">Request Change</a>
-                <?php if ($course['platform'] === 'PSA Learning System' && $course['elm_course_id']) : ?>
-                    <a href="https://learning.gov.bc.ca/psp/CHIPSPLM/EMPLOYEE/ELM/c/LM_COURSESTRUCTURE.LM_CI_LA_CMP.GBL?LM_CI_ID=<?= htmlspecialchars($course['elm_course_id']) ?>" target="_blank" rel="noopener" class="btn btn-outline-secondary">
-                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Edit in ELM
-                    </a>
-                <?php endif; ?>
-                
-                <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="btn btn-outline-primary">Edit Course</a>
-                <?php if (isSuperUser()) : ?>
-                    <a href="<?= $base ?>/delete.php?type=course&amp;id=<?= urlencode($courseId) ?>"
-                       class="btn btn-outline-danger" title="Permanently delete this course (super only)">
-                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Course&hellip;
-                    </a>
-                <?php endif; ?>
-                <?php if ($hasCalendarDelivery) : ?>
-                <a href="<?= $base ?>/class-bulk-insert.php?courseid=<?= urlencode($courseId) ?>" class="btn btn-outline-success">
-                    <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Request New Class
-                </a>
-                    <?php
-                    $hasScheduledClasses = $db->prepare("SELECT COUNT(*) FROM classes WHERE course_id = ? AND start_date IS NOT NULL");
-                    $hasScheduledClasses->execute([$courseId]);
-                    if ((int)$hasScheduledClasses->fetchColumn() > 0) : ?>
-                <a href="<?= $base ?>/documentation/ical-subscribe.php?scope=course:<?= urlencode($courseId) ?>" class="btn btn-outline-secondary">
-                    <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Calendar Subscribe
-                </a>
-                    <?php endif;
-                endif; ?>
-            </div>
+            <?php courseActionsRender($courseActions, ['base' => $base, 'courseId' => (string)$courseId]); ?>
 
             <!-- Scheduling -->
             <?php if ($course['class_days'] || $course['start_time'] || $course['end_time'] || $course['min_enroll'] || $course['max_enroll']) : ?>
@@ -1264,25 +1124,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php endif; ?>
-            <?php if (!empty($activationConfigErrors)) : ?>
-                <div class="alert alert-danger d-flex align-items-start mb-3" role="alert">
-                    <i class="bi bi-exclamation-octagon-fill me-2 fs-4 flex-shrink-0" aria-hidden="true"></i>
-                    <div>
-                        <strong>This active course is misconfigured.</strong>
-                        Learners can&rsquo;t enrol until this is fixed
-                        &mdash; <a href="<?= $base ?>/course_edit.php?id=<?= urlencode($courseId) ?>" class="alert-link">edit the course</a>.
-                        <?php if (count($activationConfigErrors) === 1) : ?>
-                            <div class="mt-1"><?= htmlspecialchars($activationConfigErrors[0]) ?></div>
-                        <?php else : ?>
-                            <ul class="mb-0 mt-1">
-                                <?php foreach ($activationConfigErrors as $problem) : ?>
-                                    <li><?= htmlspecialchars($problem) ?></li>
-                                <?php endforeach; ?>
-                            </ul>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            <?php endif; ?>
+            <?php courseActivationBannerRender($courseActions['registration'], ['base' => $base, 'courseId' => (string)$courseId]); ?>
             <?php $pendingEffective = pendingEffectiveDate($course['effective_date'] ?? ''); ?>
             <?php if ($pendingEffective !== null) : ?>
                 <div class="alert alert-warning d-flex align-items-center mb-3" role="alert">
