@@ -21,6 +21,7 @@ require_once __DIR__ . '/includes/course/_outcomes.php';
 require_once __DIR__ . '/includes/course/_team.php';
 require_once __DIR__ . '/includes/course/_related.php';
 require_once __DIR__ . '/includes/course/_key_details.php';
+require_once __DIR__ . '/includes/course/_overview.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -654,8 +655,9 @@ $reviewsStmt = $db->prepare("
 $reviewsStmt->execute([$courseId]);
 $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-// "Key Details" grid on Course Info (#509).
+// "Key Details" grid and text panels on Course Info (#509).
 $courseKeyDetails = courseKeyDetailsLoad($db, $course);
+$courseOverview = courseOverview($course);
 
 // Hosting platforms for the sidebar Publishing group.
 $courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']);
@@ -1346,23 +1348,8 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
             <div class="col-md-8">
 
 
-                    <!-- Description -->
-                    <?php if ($course['course_description']) : ?>
-                    <div class="card mb-3">
-                        <div class="card-header"><h2 class="h6 mb-0">Description</h2></div>
-                        <div class="card-body" style="font-size: 1.05rem; line-height: 1.7;"><?= $parsedown->text($course['course_description']) ?></div>
-                    </div>
-                    <?php endif; ?>
-
-                    <!-- Abstract -->
-                    <?php if ($course['course_abstract'] && $course['course_abstract'] !== $course['course_description']) : ?>
-                    <div class="card mb-3">
-                        <div class="card-header"><h2 class="h6 mb-0">Abstract</h2></div>
-                        <div class="card-body" data-show>
-                                <?= $parsedown->text($course['course_abstract']) ?>
-                        </div>
-                    </div>
-                    <?php endif; ?>
+                    <!-- Description, Abstract -->
+                    <?php courseOverviewIntroRender($courseOverview); ?>
 
                     <!-- Learning Outcomes -->
                     <?php courseOutcomesRender($courseOutcomesData, [
@@ -1374,74 +1361,15 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                         'messageType' => '',
                     ]); ?>
 
-                    <!-- Prerequisites -->
-                    <?php if ($course['prerequisites']) : ?>
-                    <div class="card mb-3 border-warning-subtle">
-                        <div class="card-header bg-warning-subtle"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Prerequisites</h2></div>
-                        <div class="card-body"><?= htmlspecialchars($course['prerequisites']) ?></div>
-                    </div>
-                    <?php endif; ?>
-
-                    <!-- Pre-work / Post-work: material links (courses.pre_work/post_work),
-                         stored as URLs. Only real links render — imported junk is skipped. -->
-                    <?php
-                    $preWorkUrl  = isSafeExternalUrl(trim((string)($course['pre_work']  ?? ''))) ? trim((string)$course['pre_work'])  : '';
-                    $postWorkUrl = isSafeExternalUrl(trim((string)($course['post_work'] ?? ''))) ? trim((string)$course['post_work']) : '';
-                    ?>
-                    <?php if ($preWorkUrl || $postWorkUrl) : ?>
-                    <div class="card mb-3">
-                        <div class="card-header"><h2 class="h6 mb-0">Pre-work</h2></div>
-                        <div class="card-body d-flex flex-wrap gap-2">
-                            <?php if ($preWorkUrl) : ?>
-                            <a href="<?= htmlspecialchars($preWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
-                                <i class="bi bi-journal-arrow-up me-1" aria-hidden="true"></i>Pre-work
-                            </a>
-                            <?php endif; ?>
-                            <?php if ($postWorkUrl) : ?>
-                            <a href="<?= htmlspecialchars($postWorkUrl) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
-                                <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Post-work
-                            </a>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-
-                    <!-- Keywords -->
-                    <?php if ($course['keywords']) : ?>
-                    <div class="card mb-3">
-                        <div class="card-header"><h2 class="h6 mb-0">Keywords</h2></div>
-                        <div class="card-body">
-                            <?php foreach (preg_split('/[,;]+/', $course['keywords']) as $keyword) : ?>
-                                <?php
-                                $keyword = trim($keyword);
-                                if (!$keyword) {
-                                    continue;
-                                }
-                                ?>
-                                <a href="<?= $base ?>/courses.php?search=<?= urlencode($keyword) ?>" class="badge bg-secondary-subtle text-secondary-emphasis text-decoration-none me-1 mb-1"><?= htmlspecialchars($keyword) ?></a>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                    <?php endif; ?>
+                    <!-- Prerequisites, Pre-work, Keywords -->
+                    <?php courseOverviewDetailsRender($courseOverview, ['base' => $base]); ?>
                 </div>
 
                 <div class="col-md-4">
                     
                     <!-- Request Notes -->
-                    <?php if ($course['course_notes']) : ?>
-                        <div class="card mb-3">
-                            <div class="card-header">
-                                <h2 class="h6 mb-0">Request Notes</h2>
-                                <div class="text-body-secondary small">Notes from initial submission.</div>
-                            </div>
-                            <div class="card-body small">
-                                <div id="request-notes" data-show>
-                                    <?= $parsedown->text($course['course_notes']) ?>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endif; ?>
-                    
+                    <?php courseRequestNotesRender($courseOverview); ?>
+
                     <!-- Notes -->
                     <?php courseNotesRender($courseNotesData, [
                         'base' => $base,
