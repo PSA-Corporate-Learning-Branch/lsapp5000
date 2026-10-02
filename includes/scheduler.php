@@ -192,6 +192,15 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 23,
         ],
+        'survey_course_sync' => [
+            'label' => 'Course Survey Sync',
+            // Adds a pending survey for each Active course whose CHEFS form ID
+            // has none yet (#525). Add-only; cheap no-op when nothing is new.
+            'command' => [PHP_CLI, $projectRoot . 'tools/survey-course-sync.php'],
+            'schedule' => '0 * * * *',
+            'platform' => 'any',
+            'sort_order' => 24,
+        ],
     ];
 }
 

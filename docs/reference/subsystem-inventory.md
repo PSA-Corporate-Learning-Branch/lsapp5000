@@ -38,6 +38,7 @@ Managed via the `scheduled_tasks` table and trusted task registry in `includes/s
 | `open_access_publish` | Every 30 minutes | any | Rebuild code-gated open-access course pages |
 | `course_repo_conversion` | Every minute | any | Process legacy-folder conversions and delivery-model repo scaffolds |
 | `ical_publish` | Every 5 minutes | any | Rebuild the public calendar-feed artifact |
+| `survey_course_sync` | Hourly | any | Add a pending survey for each Active course's CHEFS form ID that has none |
 
 ## Sub-Applications
 

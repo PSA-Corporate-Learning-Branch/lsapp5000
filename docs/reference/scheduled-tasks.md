@@ -115,6 +115,7 @@ scheduled_tasks (
 | `course_repo_conversion` | `* * * * *` | Any | Process legacy-folder conversions and repo scaffolds |
 | `content_index` | `*/10 * * * *` | Windows | Index content and links of scanned text files (waits for a completed scan per source) |
 | `repo_index` | `*/15 * * * *` | Any | Enumerate org repos daily; index course-attached / `lsapp-index`-tagged repos on push |
+| `survey_course_sync` | `0 * * * *` | Any | Add a pending survey for each Active course's CHEFS form ID that has none |
 
 ---
 
@@ -199,6 +200,19 @@ Mirrors markdown files from the repository's `docs/` directory into the `github_
 **Options:** `--force` (re-fetch all), `--delay=N` (default 0.5s), `--dry-run`
 **Database:** `course_management.db` (`github_docs` table)
 **Requires:** GitHub API credentials configured in Settings.
+
+---
+
+### Course Survey Sync
+
+**Key:** `survey_course_sync`
+**Script:** `tools/survey-course-sync.php` (`--dry-run` to report only)
+**Default schedule:** Hourly (`0 * * * *`)
+
+Adds a `pending` survey to `surveys.db` for every Active course whose CHEFS form ID has no survey yet — the port of the legacy `survey/course-form-sync.php` (#525). Add-only and idempotent: existing surveys are never modified. Courses sharing a form ID and malformed form IDs are reported in the output rather than added. Super users can preview and run it from **Settings → Course Survey Sync**.
+
+**Database:** `surveys.db` (`surveys`), reads `course_management.db` (`courses`)
+**See also:** [Surveys](../guides/surveys.md#course-survey-sync)
 
 ---
 
@@ -365,6 +379,7 @@ Bundles pending `notification_digest_items` into one bundled email per opted-in 
 | `course_repo_conversion` | `tools/process_course_repo_conversions.php` | Processes legacy-folder conversions and delivery-model repository scaffolds |
 | `content_index` | `tools/content-index.php` | Indexes scanned text files' content and links into the content inventory DB |
 | `repo_index` | `tools/repo-index.php` | Enumerates org repos and indexes course-attached / tagged repos' content and links |
+| `survey_course_sync` | `tools/survey-course-sync.php` | Adds pending surveys for Active courses' CHEFS form IDs |
 
 The iCalendar publisher is documented separately under [Calendar Feed Publisher](#calendar-feed-publisher).
 
