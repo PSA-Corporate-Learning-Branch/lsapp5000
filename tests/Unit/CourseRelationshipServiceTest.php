@@ -20,6 +20,16 @@ class CourseRelationshipServiceTest extends TestCase
         $this->seriesId = (int)$this->db->query("SELECT id FROM relationship_types WHERE slug = 'series'")->fetchColumn();
     }
 
+    private function admin(): \Actor
+    {
+        return new \Actor('TEST002', 2, 2);
+    }
+
+    private function user(): \Actor
+    {
+        return new \Actor('TEST001', 1, 0);
+    }
+
     private function countEdges(): int
     {
         return (int)$this->db->query("SELECT COUNT(*) FROM courses_related_courses")->fetchColumn();
@@ -39,8 +49,9 @@ class CourseRelationshipServiceTest extends TestCase
 
     public function testAddCourseRelationshipLinksTwoCourses(): void
     {
-        $result = addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
-        $this->assertSame('success', $result['type']);
+        $result = addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('Prerequisite relationship added.', $result['message']);
 
         $row = $this->db->query("SELECT * FROM courses_related_courses")->fetch();
         $this->assertSame('COURSE001', $row['course_id']);
@@ -50,37 +61,54 @@ class CourseRelationshipServiceTest extends TestCase
 
     public function testAddRejectsSelfRelationship(): void
     {
-        $result = addCourseRelationship($this->db, 'COURSE001', 'COURSE001', $this->prereqId);
-        $this->assertSame('danger', $result['type']);
+        $result = addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE001', $this->prereqId);
+        $this->assertSame('validation_failed', $result['status']);
         $this->assertSame(0, $this->countEdges());
     }
 
-    public function testAddEmptyRelatedCourseIsSilentNoop(): void
+    public function testAddWithNothingChosenFailsValidationInsteadOfSilentNoop(): void
     {
-        $result = addCourseRelationship($this->db, 'COURSE001', '', $this->prereqId);
-        $this->assertSame('', $result['message']);
-        $this->assertSame('', $result['type']);
+        $result = addCourseRelationship($this->db, $this->admin(), 'COURSE001', '', $this->prereqId);
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertNotSame('', $result['message']);
         $this->assertSame(0, $this->countEdges());
+    }
+
+    public function testNonAdminCannotAddOrRemove(): void
+    {
+        $this->assertSame('forbidden', addCourseRelationship($this->db, $this->user(), 'COURSE001', 'COURSE002', $this->prereqId)['status']);
+        $this->assertSame(0, $this->countEdges());
+
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $this->assertSame('forbidden', removeCourseRelationship($this->db, $this->user(), 'COURSE001', 'COURSE002', $this->prereqId)['status']);
+        $this->assertSame(1, $this->countEdges());
+    }
+
+    public function testAdminActorAddsWithoutASession(): void
+    {
+        $_SESSION = [];
+        $this->assertSame('success', addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId)['status']);
     }
 
     public function testAddRejectsUnknownRelatedCourse(): void
     {
-        $result = addCourseRelationship($this->db, 'COURSE001', 'NOPE999', $this->prereqId);
-        $this->assertSame('danger', $result['type']);
+        $result = addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'NOPE999', $this->prereqId);
+        $this->assertSame('not_found', $result['status']);
         $this->assertSame(0, $this->countEdges());
     }
 
     public function testAddRejectsUnknownType(): void
     {
-        $result = addCourseRelationship($this->db, 'COURSE001', 'COURSE002', 99999);
-        $this->assertSame('danger', $result['type']);
+        $result = addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', 99999);
+        $this->assertSame('validation_failed', $result['status']);
         $this->assertSame(0, $this->countEdges());
     }
 
     public function testAddIsIdempotent(): void
     {
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $again = addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $this->assertSame('unchanged', $again['status']);
         $this->assertSame(1, $this->countEdges());
     }
 
@@ -88,7 +116,7 @@ class CourseRelationshipServiceTest extends TestCase
 
     public function testGetRelatedReturnsOutgoingAndIncoming(): void
     {
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
 
         $forA = getRelatedCoursesForCourse($this->db, 'COURSE001');
         $this->assertCount(1, $forA);
@@ -107,8 +135,8 @@ class CourseRelationshipServiceTest extends TestCase
     public function testSymmetricSeriesAppearsOnBothCoursesAsSingleCanonicalRow(): void
     {
         // Added from the "higher" course id to prove canonicalization dedups.
-        $result = addCourseRelationship($this->db, 'COURSE002', 'COURSE001', $this->seriesId);
-        $this->assertSame('success', $result['type']);
+        $result = addCourseRelationship($this->db, $this->admin(), 'COURSE002', 'COURSE001', $this->seriesId);
+        $this->assertSame('success', $result['status']);
         $this->assertSame(1, $this->countEdges());
 
         $row = $this->db->query("SELECT course_id, related_course_id FROM courses_related_courses")->fetch();
@@ -124,8 +152,8 @@ class CourseRelationshipServiceTest extends TestCase
 
     public function testSymmetricAddIsIdempotentRegardlessOfOrder(): void
     {
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->seriesId);
-        addCourseRelationship($this->db, 'COURSE002', 'COURSE001', $this->seriesId);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->seriesId);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE002', 'COURSE001', $this->seriesId);
         $this->assertSame(1, $this->countEdges());
     }
 
@@ -133,27 +161,29 @@ class CourseRelationshipServiceTest extends TestCase
 
     public function testRemoveDirectionalRemovesOwnedEdge(): void
     {
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
-        $result = removeCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
-        $this->assertSame('warning', $result['type']);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $result = removeCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('Relationship removed.', $result['message']);
         $this->assertSame(0, $this->countEdges());
     }
 
-    public function testRemoveDirectionalFromTargetSideIsNoop(): void
+    public function testRemoveDirectionalFromTargetSideIsNotFound(): void
     {
         // A->B prerequisite is owned by A; B (the target) cannot remove it.
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
-        $result = removeCourseRelationship($this->db, 'COURSE002', 'COURSE001', $this->prereqId);
-        $this->assertSame('', $result['type']);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
+        $result = removeCourseRelationship($this->db, $this->admin(), 'COURSE002', 'COURSE001', $this->prereqId);
+        $this->assertSame('not_found', $result['status']);
+        $this->assertNotSame('', $result['message']);
         $this->assertSame(1, $this->countEdges());
     }
 
     public function testRemoveSymmetricFromEitherSide(): void
     {
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->seriesId);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->seriesId);
         // Remove from the "high" side; canonicalization still finds the row.
-        $result = removeCourseRelationship($this->db, 'COURSE002', 'COURSE001', $this->seriesId);
-        $this->assertSame('warning', $result['type']);
+        $result = removeCourseRelationship($this->db, $this->admin(), 'COURSE002', 'COURSE001', $this->seriesId);
+        $this->assertSame('success', $result['status']);
         $this->assertSame(0, $this->countEdges());
     }
 
@@ -161,7 +191,7 @@ class CourseRelationshipServiceTest extends TestCase
 
     public function testInsertWritesAuditRowAgainstTheCourse(): void
     {
-        addCourseRelationship($this->db, 'COURSE001', 'COURSE002', $this->prereqId);
+        addCourseRelationship($this->db, $this->admin(), 'COURSE001', 'COURSE002', $this->prereqId);
         $row = $this->db->query(
             "SELECT entity_type, entity_id FROM audit_log WHERE event_type = 'courses_related_courses.inserted'"
         )->fetch();

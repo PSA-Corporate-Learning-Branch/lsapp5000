@@ -117,7 +117,7 @@ class CourseOutcomesRequestTest extends TestCase
             ['REMOTE_USER' => 'IDIR\\TEST002'],
             ['csrf_token' => 'valid-csrf']
         );
-        $this->assertFlashMessage($response, 'removed', 'success');
+        $this->assertFlashMessage($response, 'removed', 'warning');
         $this->assertSame(0, $this->attachedCount());
         // Shared taxonomy row survives the detach.
         $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM learning_outcomes WHERE id = {$id}")->fetchColumn());

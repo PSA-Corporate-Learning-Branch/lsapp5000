@@ -57,6 +57,11 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Related courses explain what happened.** (#509) Adding with nothing chosen,
+  a non-admin attempting a change, or removing a relationship that no longer
+  exists now shows a message instead of silently doing nothing. Removing a
+  learning outcome now confirms in the same warning style as every other
+  removal on the course page.
 - **Only admins can retire course team members.** (#509) The Retire button
   was admin-only, but the action behind it never checked, so a crafted request
   from any user could retire an assignment. Adding someone already in a role

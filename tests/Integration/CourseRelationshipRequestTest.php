@@ -52,7 +52,7 @@ class CourseRelationshipRequestTest extends TestCase
 
     public function testNonAdminCannotAddRelationship(): void
     {
-        $this->requestPage(
+        $response = $this->requestPage(
             'course.php',
             ['id' => 'COURSE001'],
             [
@@ -65,6 +65,54 @@ class CourseRelationshipRequestTest extends TestCase
             ['csrf_token' => 'valid-csrf']
         );
         $this->assertSame(0, $this->edgeCount());
+        // Refused out loud, not a silent no-op (#509).
+        $this->assertRedirectsTo($response, '/course.php?id=COURSE001');
+        $this->assertFlashMessage($response, 'Only admins', 'danger');
+    }
+
+    public function testAddWithNothingChosenExplains(): void
+    {
+        $response = $this->requestPage(
+            'course.php',
+            ['id' => 'COURSE001'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_related', 'related_course_id' => '', 'relationship_type_id' => (string)$this->prereqId()],
+            ['REMOTE_USER' => 'IDIR\\TEST002'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertRedirectsTo($response, '/course.php?id=COURSE001');
+        $this->assertFlashMessage($response, 'Choose a relationship and a course', 'danger');
+    }
+
+    public function testHtmxAddReturnsOnlyTheRelatedSection(): void
+    {
+        $response = $this->requestPage(
+            'course.php',
+            ['id' => 'COURSE001'],
+            ['csrf_token' => 'valid-csrf', 'action' => 'add_related', 'related_course_id' => 'COURSE002', 'relationship_type_id' => (string)$this->prereqId()],
+            ['REMOTE_USER' => 'IDIR\\TEST002', 'HTTP_HX_REQUEST' => 'true'],
+            ['csrf_token' => 'valid-csrf']
+        );
+        $this->assertPageRenders($response);
+        $body = $response['body'];
+        $this->assertHtmlContainsOnce($body, 'id="course-related-section"');
+        $this->assertStringContainsString('Prerequisite relationship added.', $body);
+        $this->assertStringContainsString('hx-swap-oob', $body, 'screen-reader announcement kept');
+        $this->assertStringContainsString('Test Course 2', $body);
+        $this->assertStringNotContainsString('<html', $body);
+        $this->assertStringNotContainsString('id="course-links-section"', $body);
+    }
+
+    public function testNonAdminSeesRelationshipsButNoControls(): void
+    {
+        $prereqId = $this->prereqId();
+        $this->db->exec("INSERT INTO courses_related_courses (course_id, related_course_id, relationship_type_id) VALUES ('COURSE001', 'COURSE002', $prereqId)");
+
+        $html = $this->renderPage('course.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST001']);
+
+        $this->assertStringContainsString('Test Course 2', $html);
+        $this->assertStringNotContainsString('remove_related', $html);
+        $this->assertStringNotContainsString('add_related', $html);
+        $this->assertStringNotContainsString('id="add-related-course"', $html, 'no candidate list for viewers who cannot add');
     }
 
     public function testAdminCanRemoveRelationship(): void
