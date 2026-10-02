@@ -57,6 +57,9 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Course publishing actions explain refusals.** (#509) A non-admin request to
+  publish, sync, unpublish or convert a course's content was silently ignored;
+  it is now refused with a message.
 - **Course scheduling is only reachable where the Scheduling tab is.** (#509)
   The tab was hidden while the feature is off (and for courses without live
   sessions), but its forms were not: a crafted request could still add

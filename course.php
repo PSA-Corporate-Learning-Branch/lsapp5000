@@ -25,6 +25,7 @@ require_once __DIR__ . '/includes/course/_overview.php';
 require_once __DIR__ . '/includes/course/_actions.php';
 require_once __DIR__ . '/includes/course/_facts.php';
 require_once __DIR__ . '/includes/course/_scheduling.php';
+require_once __DIR__ . '/includes/course/_publishing.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
@@ -50,7 +51,6 @@ $schedulingBlocked = false; // a scheduling action this viewer/course cannot rea
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
     $action = $_POST['action'] ?? '';
-    $currentUser = getAuthenticatedUser();
     $result = ['message' => '', 'type' => ''];
     $sectionResult = null;
 
@@ -274,40 +274,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             break;
         case 'sync_repo':
-            if (isAdmin()) {
-                require_once __DIR__ . '/includes/course_publish_service.php';
-                $result = publishCourseRepo($db, $courseId, $_POST['publish_target'] ?? '');
-            }
+            $sectionResult = syncCourseRepoAction($db, Actor::fromUserRow($_SESSION['user_data']), (string)$courseId, (string)($_POST['publish_target'] ?? ''));
             break;
         case 'unpublish_repo':
-            if (isAdmin()) {
-                require_once __DIR__ . '/includes/course_publish_service.php';
-                $result = unpublishCourseRepo($db, $courseId);
-            }
+            $sectionResult = unpublishCourseRepoAction($db, Actor::fromUserRow($_SESSION['user_data']), (string)$courseId);
             break;
         case 'set_publish_target':
-            if (isAdmin()) {
-                require_once __DIR__ . '/includes/course_publish_service.php';
-                $result = setCoursePublishTarget($db, $courseId, $_POST['publish_target'] ?? '');
-            }
+            $sectionResult = setCoursePublishTargetAction($db, Actor::fromUserRow($_SESSION['user_data']), (string)$courseId, (string)($_POST['publish_target'] ?? ''));
             break;
         case 'convert_to_repo':
-            if (isAdmin()) {
-                require_once __DIR__ . '/includes/course_repo_convert_service.php';
-                // Enqueue only — packaging a real folder (hundreds–thousands of
-                // files) runs in the background worker, not the web request.
-                $result = enqueueCourseRepoConversion(
-                    $db,
-                    $courseId,
-                    trim($_POST['repo_name'] ?? ''),
-                    sanitizeText(trim($_POST['repo_description'] ?? '')),
-                    is_string($currentUser) ? $currentUser : null
-                );
-            }
+            $sectionResult = convertCourseFolderAction(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['repo_name'] ?? ''),
+                (string)($_POST['repo_description'] ?? '')
+            );
             break;
     }
 
-    // Section actions (notes, links, related, outcomes, team) return an outcome status; the alert class is chosen here.
+    // Section actions return an outcome status; the alert class is chosen here.
     if ($sectionResult !== null) {
         $result = [
             'message' => $sectionResult['message'],
@@ -570,28 +556,14 @@ $syncChanges = $syncStmt->fetchAll();
 $parsedown = new Parsedown();
 $parsedown->setSafeMode(true);
 
-// The published course site (this course's repo deployed to the private/public
-// course hosts). It feeds the "View Hosted Content" action and the Repository
-// sidebar panel's admin sync section.
-require_once __DIR__ . '/includes/course_publish_service.php';
-$publishTarget = $course['repo_publish_target'] ?? '';
-$publishSlug = coursePublishSlug($course['repository_url'] ?? '');
-$isPublished = in_array($publishTarget, ['private', 'public'], true) && $publishSlug !== null;
-$targetLabel = '';
-$siteUrl = '';
-if ($isPublished) {
-    $targetLabel = $publishTarget === 'private' ? 'IDIR-protected' : 'Public';
-    $siteBase = $publishTarget === 'private'
-        ? (COURSES_PRIVATE_URL !== '' ? COURSES_PRIVATE_URL : ($base . '/courses'))
-        : COURSES_PUBLIC_URL;
-    $siteUrl = $siteBase !== '' ? rtrim($siteBase, '/') . '/' . rawurlencode($publishSlug) . '/' : '';
-}
-// Only linkable once the site has actually been deployed (reachable to all viewers).
-$publishedSiteUrl = ($isPublished && !empty($course['repo_published_at']) && $siteUrl !== '') ? $siteUrl : null;
+// Sidebar Publishing group: hosting, repository + published course site,
+// content folder, LearningHUB, Open Access (#509). Its published-site URL
+// also feeds the "View Hosted Content" action below.
+$coursePublishing = coursePublishingLoad($db, $course, Actor::fromUserRow($_SESSION['user_data']), $base);
 
 // Sidebar actions and registration status: where a learner enrols, hosted
 // content, and the registration/PSALS/activation warnings (#509).
-$courseActions = courseActionsLoad($db, $course, Actor::fromUserRow($_SESSION['user_data']), $hasCalendarDelivery, $publishedSiteUrl);
+$courseActions = courseActionsLoad($db, $course, Actor::fromUserRow($_SESSION['user_data']), $hasCalendarDelivery, $coursePublishing['publish']['publishedSiteUrl']);
 
 // Look up survey if course has a CHEFS form ID
 $surveyLink = null;
@@ -619,20 +591,10 @@ $courseReviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
 $courseKeyDetails = courseKeyDetailsLoad($db, $course);
 $courseOverview = courseOverview($course);
 
-// Hosting platforms for the sidebar Publishing group.
-$courseHostingPlatforms = getHostingPlatformsForCourse($db, $course['course_id']);
 
 // Learning outcomes panel on Course Info (#509).
 $courseOutcomesData = courseOutcomesLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));
 
-// Fetch GitHub repo stats if repository_url is set
-$repoStats = null;
-if (!empty($course['repository_url'])) {
-    $repoParts = parseGitHubRepoUrl($course['repository_url']);
-    if ($repoParts) {
-        $repoStats = getCachedRepoStats($repoParts['owner'], $repoParts['repo']);
-    }
-}
 
 $page_title = $course['course_name'];
 
@@ -734,232 +696,7 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
 
             <!-- Publishing: hosting / repo / content folder / LearningHUB / Open Access -->
-            <?php $showPublishing = !empty($courseHostingPlatforms) || !empty($course['repository_url']) || !empty($course['legacy_content_folder']) || isAdmin(); ?>
-            <?php if ($showPublishing) : ?>
-            <h2 class="h6 text-body-secondary text-uppercase mt-4 mb-2">Publishing<?= docInfoIcon('docs/guides/course-repo-publishing.md', 'About course repo publishing') ?></h2>
-            <div class="card mb-3" data-pf-anchor="course-publishing">
-                <div class="list-group list-group-flush">
-
-            <!-- Hosting Platform(s): where the course content lives/runs -->
-                <?php if (!empty($courseHostingPlatforms)) : ?>
-            <div class="list-group-item py-2 d-flex flex-wrap align-items-baseline gap-2" data-pf-anchor="course-hosting-platform">
-                <span class="text-body-secondary small"><i class="bi bi-hdd-stack me-1" aria-hidden="true"></i>Hosting</span>
-                <span class="fw-semibold small"><?= htmlspecialchars(implode(', ', array_column($courseHostingPlatforms, 'name'))) ?></span>
-            </div>
-                <?php endif; ?>
-
-                <?php if (!empty($course['repository_url'])) : ?>
-            <div class="list-group-item py-2" id="course-repository" data-pf-anchor="course-repository">
-                <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-github me-1" aria-hidden="true"></i>Repository</div>
-                    <?php if ($repoStats) : ?>
-                    <div class="small">
-                        <a href="<?= htmlspecialchars($repoStats['html_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($repoStats['full_name']) ?></a>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2 mt-1 small text-body-secondary">
-                        <?php if ($repoStats['language']) : ?>
-                            <span><?= htmlspecialchars($repoStats['language']) ?></span>
-                        <?php endif; ?>
-                        <?php if ($repoStats['open_issues_count']) : ?>
-                            <span><?= number_format($repoStats['open_issues_count']) ?> issues</span>
-                        <?php endif; ?>
-                    </div>
-                    <?php else : ?>
-                    <div class="small">
-                        <?php if (isSafeExternalUrl($course['repository_url'])) : ?>
-                            <a href="<?= htmlspecialchars($course['repository_url']) ?>" target="_blank" rel="noopener" class="text-decoration-none"><?= htmlspecialchars($course['repository_url']) ?></a>
-                        <?php else : ?>
-                            <span class="text-break"><?= htmlspecialchars($course['repository_url']) ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-
-                    <?php /* The public "view site" link is the sidebar "View Hosted Content"
-                         action; admins flip the publish target inline here. The target is
-                         set (and folders reconciled) without a download — deploy/refresh is
-                         the separate Sync repo button. */ ?>
-
-                    <?php if (isAdmin() && $publishSlug !== null) : ?>
-                    <div class="border-top mt-2 pt-2 small">
-                        <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="mb-2">
-                            <?= csrfField() ?>
-                            <input type="hidden" name="action" value="set_publish_target">
-                            <label for="publish_target_select" class="form-label mb-1 text-body-secondary">Course site</label>
-                            <div class="d-flex gap-1">
-                                <select class="form-select form-select-sm" id="publish_target_select" name="publish_target">
-                                    <option value="" <?= $isPublished ? '' : 'selected' ?>>Not published</option>
-                                    <option value="private" <?= $publishTarget === 'private' ? 'selected' : '' ?>>Private (IDIR-protected)</option>
-                                    <option value="public" <?= $publishTarget === 'public' ? 'selected' : '' ?>>Public</option>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">Apply</button>
-                            </div>
-                        </form>
-                        <?php if ($isPublished) : ?>
-                            <div class="text-body-secondary mb-2">
-                                <?php if (!empty($course['repo_published_at'])) : ?>
-                                    Last synced <?= htmlspecialchars($course['repo_published_at']) ?>
-                                <?php else : ?>
-                                    Not yet synced.
-                                <?php endif; ?>
-                            </div>
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="sync_repo">
-                                <input type="hidden" name="publish_target" value="<?= htmlspecialchars($publishTarget) ?>">
-                                <button type="submit" class="btn btn-sm btn-primary w-100">
-                                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Sync repo
-                                </button>
-                            </form>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-            </div>
-                <?php endif; ?>
-
-                <?php if (!empty($course['legacy_content_folder'])) :
-                    $contentSource = $course['legacy_content_source'] ?? 'learning';
-                    $contentSourceCfg = getContentInventorySource($contentSource);
-                    $contentBaseUrl = $contentSourceCfg['base_url'] ?? LEARNING_INVENTORY_BASE_URL;
-                    $contentSourceLabel = $contentSourceCfg['label'] ?? 'Learning (Intranet)';
-                    ?>
-            <div class="list-group-item py-2" id="course-content-folder" data-pf-anchor="course-content-folder">
-                <div class="text-body-secondary fw-semibold mb-1"><i class="bi bi-folder me-1" aria-hidden="true"></i>Content Folder</div>
-                <div class="small mb-1"><code><?= htmlspecialchars($course['legacy_content_folder']) ?></code></div>
-                <div class="small text-body-secondary mb-2"><?= htmlspecialchars($contentSourceLabel) ?></div>
-                <div class="d-flex flex-column gap-1">
-                    <a href="<?= $base ?>/content-inventory/folder-detail.php?path=<?= urlencode($course['legacy_content_folder']) ?>&amp;source=<?= urlencode($contentSource) ?>" class="btn btn-sm btn-outline-primary btn-sm">
-                        <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Browse
-                    </a>
-                    <a href="<?= htmlspecialchars($contentBaseUrl . $course['legacy_content_folder']) ?>/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary btn-sm">
-                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open on Server
-                    </a>
-                </div>
-                    <?php if (isAdmin() && empty($course['repository_url'])) :
-                        require_once __DIR__ . '/includes/course_repo_convert_service.php';
-                        $convJob = latestCourseRepoConversion($db, $courseId);
-                        $convActive = $convJob && in_array($convJob['status'], ['pending', 'running'], true);
-                        ?>
-                        <?php if ($convActive) : ?>
-                        <div class="border-top mt-2 pt-2 small">
-                            <div class="d-flex align-items-center gap-2 text-body-emphasis">
-                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                                Converting <code><?= htmlspecialchars($convJob['repo_name']) ?></code> to a GitHub repo…
-                            </div>
-                            <div class="text-body-secondary mt-1">
-                                Queued <?= htmlspecialchars((string)$convJob['created_at']) ?>. This runs in the background —
-                                <a href="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>#course-content-folder">reload</a> to check.
-                            </div>
-                        </div>
-                        <?php else :
-                        // Suggest a repo name from the course short code, falling back to the folder.
-                            $suggestSource = (string)($course['course_short'] ?? '') !== '' ? $course['course_short'] : $course['legacy_content_folder'];
-                            $suggestedRepo = strtolower(trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $suggestSource), '-'));
-                            $convertOrg = getGitHubConfig()['org'] ?? 'the org';
-                            ?>
-                            <?php if ($convJob && $convJob['status'] === 'error') : ?>
-                            <div class="alert alert-warning py-2 small mt-2 mb-0" role="alert">
-                                Last conversion failed: <?= htmlspecialchars((string)$convJob['message']) ?>
-                            </div>
-                            <?php endif; ?>
-                        <details class="border-top mt-2 pt-2 small">
-                            <summary class="text-body-secondary" style="cursor: pointer;">
-                                <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to GitHub repo
-                            </summary>
-                            <p class="text-body-secondary mt-2 mb-2">
-                                Packages this folder's contents into a new private repository in
-                                <code><?= htmlspecialchars($convertOrg) ?></code>, then links it to this course so you can publish it as a course site. Runs in the background — you'll see the link here when it finishes.
-                            </p>
-                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="action" value="convert_to_repo">
-                                <div class="mb-2">
-                                    <label for="repo_name" class="form-label mb-1">Repository name</label><?= docInfoIcon('docs/guides/course-repo-scaffolding.md', 'About course repo scaffolding') ?>
-                                    <input type="text" class="form-control form-control-sm" id="repo_name" name="repo_name"
-                                           value="<?= htmlspecialchars($suggestedRepo) ?>"
-                                           pattern="[A-Za-z0-9._-]+" required
-                                           aria-describedby="repo_name_help">
-                                    <div id="repo_name_help" class="form-text">Letters, numbers, dots, dashes, underscores.</div>
-                                </div>
-                                <div class="mb-2">
-                                    <label for="repo_description" class="form-label mb-1">Description <span class="text-body-secondary">(optional)</span></label>
-                                    <input type="text" class="form-control form-control-sm" id="repo_description" name="repo_description"
-                                           value="<?= htmlspecialchars((string)($course['course_name'] ?? '')) ?>" maxlength="350">
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-primary w-100"
-                                        onclick="return confirm('Queue this content folder to be converted into a new GitHub repository?');">
-                                    <i class="bi bi-github me-1" aria-hidden="true"></i>Convert to repository
-                                </button>
-                            </form>
-                        </details>
-                        <?php endif; ?>
-                    <?php endif; ?>
-            </div>
-                <?php endif; ?>
-
-            <!-- LearningHUB Status -->
-                <?php
-                $hubInclude = (int)($course['hub_published'] ?? 0) === 1;
-                $hubPersist = (int)($course['hub_persistent'] ?? 0) === 1;
-                $hubSync = !empty($course['hub_include_sync']);
-                ?>
-                <?php if (isAdmin()) : ?>
-            <div class="list-group-item py-2" data-pf-anchor="course-learninghub">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-semibold small">LearningHUB</span>
-                    <?php if ($hubInclude) : ?>
-                        <span class="badge bg-success-subtle text-success-emphasis">Published</span>
-                    <?php else : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Published</span>
-                    <?php endif; ?>
-                </div>
-                <div class="small text-body-secondary">
-                    <?php if ($hubSync) : ?>
-                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Managed by sync
-                    <?php else : ?>
-                        <i class="bi bi-hand-index me-1" aria-hidden="true"></i>Manually managed
-                    <?php endif; ?>
-                    <?php if ($hubPersist) : ?>
-                        <span class="ms-2"><i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Persistent</span>
-                    <?php endif; ?>
-                </div>
-                    <?php if ($hubPersist && ($course['hub_persist_state'] ?? '') === 'inactive') : ?>
-                    <div class="small text-body-secondary mt-1">
-                        <span class="badge bg-warning-subtle text-warning-emphasis">Retired</span>
-                        <span class="ms-1">Launch button replaced by the message below</span>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($hubPersist && !empty($course['hub_persist_message'])) : ?>
-                    <div class="small text-body-secondary mt-1 fst-italic"><?= htmlspecialchars($course['hub_persist_message']) ?></div>
-                    <?php endif; ?>
-                    <?php if (!empty($course['hub_expires_at'])) : ?>
-                    <div class="small text-body-secondary mt-1">Expires: <?= htmlspecialchars($course['hub_expires_at']) ?></div>
-                    <?php endif; ?>
-                    <?php if ($hubInclude && $course['course_name_slug']) : ?>
-                    <div class="small mt-1">
-                        <a href="https://corporatelearning.gww.gov.bc.ca/learninghub/course/<?= htmlspecialchars($course['course_name_slug']) ?>/" target="_blank" rel="noopener" class="text-decoration-none">
-                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>View on LearningHUB
-                        </a>
-                    </div>
-                    <?php endif; ?>
-            </div>
-
-            <!-- Open Access -->
-                    <?php
-                    $openAccess = !empty($course['open_access_optin']);
-                    ?>
-            <div class="list-group-item py-2" data-pf-anchor="course-open-access">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold small">Open Access<?= docInfoIcon('docs/guides/open-access.md', 'About Open Access') ?></span>
-                    <?php if ($openAccess) : ?>
-                        <span class="badge bg-primary-subtle text-primary-emphasis">Opted In</span>
-                    <?php else : ?>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Not Opted In</span>
-                    <?php endif; ?>
-                </div>
-            </div>
-                <?php endif; ?>
-                </div>
-            </div>
-            <?php endif; ?>
+            <?php coursePublishingRender($coursePublishing, ['base' => $base, 'courseId' => (string)$courseId, 'csrfToken' => generateCSRFToken()]); ?>
 
             <!-- Links -->
             <?php courseLinksRender($courseLinksData, [
