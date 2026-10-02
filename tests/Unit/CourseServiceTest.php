@@ -16,63 +16,148 @@ class CourseServiceTest extends TestCase
     }
 
     // ── Notes ────────────────────────────────────────────────────────────
+    //
+    // Actors: TEST001 (id 1) is a plain user, TEST002 (id 2) is super, TEST003
+    // (id 3) is a plain user. The actor is passed explicitly — no test here
+    // populates $_SESSION, which is the point: the actions must not read it (#509).
+
+    private function user(): \Actor
+    {
+        return new \Actor('TEST001', 1, 0);
+    }
+
+    private function otherUser(): \Actor
+    {
+        return new \Actor('TEST003', 3, 0);
+    }
+
+    private function admin(): \Actor
+    {
+        return new \Actor('TEST002', 2, 2);
+    }
+
+    private function insertNote(string $courseId, int $authorId, string $text = 'Original'): int
+    {
+        $stmt = $this->db->prepare('INSERT INTO courses_notes (course_id, note, created_by_id) VALUES (?, ?, ?)');
+        $stmt->execute([$courseId, $text, $authorId]);
+        return (int)$this->db->lastInsertId();
+    }
+
+    private function noteText(int $noteId): string|false
+    {
+        $stmt = $this->db->prepare('SELECT note FROM courses_notes WHERE id = ?');
+        $stmt->execute([$noteId]);
+        return $stmt->fetchColumn();
+    }
 
     public function testAddCourseNote(): void
     {
-        $result = addCourseNote($this->db, 'COURSE001', 'A test note', 'TEST001');
+        $result = addCourseNote($this->db, $this->user(), 'COURSE001', 'A test note');
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Note added.', $result['message']);
-        $this->assertSame('success', $result['type']);
 
         $note = $this->db->query("SELECT note, created_by_id FROM courses_notes WHERE course_id = 'COURSE001'")->fetch();
         $this->assertSame('A test note', $note['note']);
         $this->assertSame(1, (int)$note['created_by_id']);
     }
 
-    public function testAddCourseNoteEmptyTextReturnsEmpty(): void
+    public function testAddCourseNoteEmptyTextFailsValidationWithoutWriting(): void
     {
-        $result = addCourseNote($this->db, 'COURSE001', '', 'TEST001');
-        $this->assertSame('', $result['message']);
+        $result = addCourseNote($this->db, $this->user(), 'COURSE001', "  \u{00A0} ");
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertNotSame('', $result['message']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM courses_notes')->fetchColumn());
+    }
+
+    public function testAddCourseNoteToUnknownCourseIsNotFound(): void
+    {
+        $result = addCourseNote($this->db, $this->user(), 'NO_SUCH_COURSE', 'Orphan');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM courses_notes')->fetchColumn());
     }
 
     public function testEditCourseNoteByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Original', 1)");
-        $noteId = (int)$this->db->lastInsertId();
+        $noteId = $this->insertNote('COURSE001', 1);
 
-        $result = editCourseNote($this->db, $noteId, 'Updated text', 'TEST001');
+        $result = editCourseNote($this->db, $this->user(), 'COURSE001', $noteId, 'Updated text');
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Note updated.', $result['message']);
-
-        $note = $this->db->prepare("SELECT note FROM courses_notes WHERE id = ?");
-        $note->execute([$noteId]);
-        $this->assertSame('Updated text', $note->fetchColumn());
+        $this->assertSame('Updated text', $this->noteText($noteId));
     }
 
-    public function testEditCourseNoteByNonOwnerReturnsEmpty(): void
+    public function testEditCourseNoteByNonOwnerIsForbidden(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'Original', 2)");
-        $noteId = (int)$this->db->lastInsertId();
+        $noteId = $this->insertNote('COURSE001', 2);
 
-        // TEST001 is not admin (role_level 0) and not the owner
-        $result = editCourseNote($this->db, $noteId, 'Hacked', 'TEST001');
-        $this->assertSame('', $result['message']);
+        $result = editCourseNote($this->db, $this->user(), 'COURSE001', $noteId, 'Hacked');
+        $this->assertSame('forbidden', $result['status']);
+        $this->assertNotSame('', $result['message']);
+        $this->assertSame('Original', $this->noteText($noteId));
+    }
 
-        $note = $this->db->prepare("SELECT note FROM courses_notes WHERE id = ?");
-        $note->execute([$noteId]);
-        $this->assertSame('Original', $note->fetchColumn());
+    public function testAdminActorCanEditAnotherUsersNoteWithoutASession(): void
+    {
+        // Proves the admin override comes from the Actor, not a hidden isAdmin()
+        // reading $_SESSION — the session is empty here.
+        $_SESSION = [];
+        $noteId = $this->insertNote('COURSE001', 1);
+
+        $result = editCourseNote($this->db, $this->admin(), 'COURSE001', $noteId, 'Admin edit');
+        $this->assertSame('success', $result['status']);
+        $this->assertSame('Admin edit', $this->noteText($noteId));
+    }
+
+    public function testEditCourseNoteOnAnotherCourseIsNotFoundEvenForAdmin(): void
+    {
+        $noteId = $this->insertNote('COURSE002', 2);
+
+        $result = editCourseNote($this->db, $this->admin(), 'COURSE001', $noteId, 'Cross-course');
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame('Original', $this->noteText($noteId));
+    }
+
+    public function testEditCourseNoteEmptyTextFailsValidation(): void
+    {
+        $noteId = $this->insertNote('COURSE001', 1);
+
+        $result = editCourseNote($this->db, $this->user(), 'COURSE001', $noteId, '   ');
+        $this->assertSame('validation_failed', $result['status']);
+        $this->assertSame('Original', $this->noteText($noteId));
+    }
+
+    public function testEditMissingCourseNoteIsNotFound(): void
+    {
+        $result = editCourseNote($this->db, $this->admin(), 'COURSE001', 999, 'Ghost');
+        $this->assertSame('not_found', $result['status']);
     }
 
     public function testDeleteCourseNoteByOwner(): void
     {
-        $this->db->exec("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES ('COURSE001', 'To delete', 1)");
-        $noteId = (int)$this->db->lastInsertId();
+        $noteId = $this->insertNote('COURSE001', 1, 'To delete');
 
-        $result = deleteCourseNote($this->db, $noteId, 'TEST001');
+        $result = deleteCourseNote($this->db, $this->user(), 'COURSE001', $noteId);
+        $this->assertSame('success', $result['status']);
         $this->assertSame('Note deleted.', $result['message']);
-        $this->assertSame('warning', $result['type']);
+        $this->assertFalse($this->noteText($noteId));
+    }
 
-        $count = $this->db->prepare("SELECT COUNT(*) FROM courses_notes WHERE id = ?");
-        $count->execute([$noteId]);
-        $this->assertSame(0, (int)$count->fetchColumn());
+    public function testDeleteCourseNoteByNonOwnerIsForbidden(): void
+    {
+        $noteId = $this->insertNote('COURSE001', 1);
+
+        $result = deleteCourseNote($this->db, $this->otherUser(), 'COURSE001', $noteId);
+        $this->assertSame('forbidden', $result['status']);
+        $this->assertSame('Original', $this->noteText($noteId));
+    }
+
+    public function testDeleteCourseNoteOnAnotherCourseIsNotFoundEvenForAdmin(): void
+    {
+        $noteId = $this->insertNote('COURSE002', 1);
+
+        $result = deleteCourseNote($this->db, $this->admin(), 'COURSE001', $noteId);
+        $this->assertSame('not_found', $result['status']);
+        $this->assertSame('Original', $this->noteText($noteId));
     }
 
     // ── Links ────────────────────────────────────────────────────────────

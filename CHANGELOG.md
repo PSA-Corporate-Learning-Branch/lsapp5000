@@ -48,6 +48,13 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Course notes: authors can manage their own notes again.** (#509) Edit and
+  delete controls showed only for admins because the page checked a column
+  that no longer exists; authors now see them on their own notes. Editing opens
+  in a disclosure that works without JavaScript. Refused, empty or stale note
+  actions now explain what happened instead of doing nothing, and a note can
+  only be changed through the course it belongs to. Adding, editing or deleting
+  a note no longer duplicates the "Request Notes" card beside the notes list.
 - **CLP admins can make courses inactive without setting an expiration date.** (#495)
   The LearningHUB partner dashboard now offers Active/Inactive controls for approved
   non-ELM courses, with a CLP Admin Guide linked from the dashboard.

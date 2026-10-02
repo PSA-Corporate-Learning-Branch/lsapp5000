@@ -14,6 +14,7 @@ require_once __DIR__ . '/includes/course_technology_service.php';
 require_once __DIR__ . '/includes/hosting_platform_service.php';
 require_once __DIR__ . '/includes/course_relationship_service.php';
 require_once __DIR__ . '/includes/course_outcome_service.php';
+require_once __DIR__ . '/includes/course/_notes.php';
 
 requireAuth();
 
@@ -36,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $currentUser = getAuthenticatedUser();
     $result = ['message' => '', 'type' => ''];
+    $noteResult = null;
 
     // Map actions to service calls and htmx swap targets
     $targetMap = [
@@ -57,13 +59,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     switch ($action) {
         case 'add_note':
-            $result = addCourseNote($db, $courseId, $_POST['note'] ?? '', $currentUser);
+            $noteResult = addCourseNote(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['note'] ?? '')
+            );
             break;
         case 'edit_note':
-            $result = editCourseNote($db, (int)($_POST['note_id'] ?? 0), $_POST['note'] ?? '', $currentUser);
+            $noteResult = editCourseNote(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (int)($_POST['note_id'] ?? 0),
+                (string)($_POST['note'] ?? '')
+            );
             break;
         case 'delete_note':
-            $result = deleteCourseNote($db, (int)($_POST['note_id'] ?? 0), $currentUser);
+            $noteResult = deleteCourseNote(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (int)($_POST['note_id'] ?? 0)
+            );
             break;
         case 'add_link':
             $result = addCourseLink($db, $courseId, $_POST['url'] ?? '', (int)($_POST['link_type_id'] ?? 0), $_POST['description'] ?? '', $currentUser);
@@ -184,6 +202,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
     }
 
+    // Note actions return an outcome status; the alert class is chosen here.
+    if ($noteResult !== null) {
+        $result = [
+            'message' => $noteResult['message'],
+            'type' => courseNoteAlertType($action, $noteResult['status']),
+        ];
+    }
+
     $noteMessage = $result['message'];
     $noteMessageType = $result['type'];
     $htmxSwapTarget = $targetMap[$action] ?? '';
@@ -237,6 +263,22 @@ $course = $courseStmt->fetch();
 
 if (!$course) {
     header("Location: $base/courses.php");
+    exit;
+}
+
+// htmx notes action: respond with the notes section alone, chosen before any
+// page output so nothing else can leak into the swap (#509).
+if ($isHtmxPost && $htmxSwapTarget === 'notes') {
+    courseNotesRender(
+        courseNotesLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data'])),
+        [
+            'base' => $base,
+            'courseId' => (string)$courseId,
+            'csrfToken' => generateCSRFToken(),
+            'message' => $noteMessage,
+            'messageType' => $noteMessageType,
+        ]
+    );
     exit;
 }
 
@@ -395,16 +437,7 @@ $candStmt = $db->prepare("SELECT course_id, course_name FROM courses WHERE cours
 $candStmt->execute([$courseId]);
 $relationshipCandidates = $candStmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Get course notes
-$notesStmt = $db->prepare("
-    SELECT cn.*, p.name AS author_name, p.preferred_name, p.last_name
-    FROM courses_notes cn
-    LEFT JOIN people p ON p.id = cn.created_by_id
-    WHERE cn.course_id = ?
-    ORDER BY cn.created_at DESC
-");
-$notesStmt->execute([$courseId]);
-$courseNotes = $notesStmt->fetchAll();
+$courseNotesData = courseNotesLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));
 
 // Sync history for this course
 $syncStmt = $db->prepare("
@@ -2061,10 +2094,6 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
 
                 <div class="col-md-4">
                     
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
-                        ob_end_clean();
-                    } ?>
-                    
                     <!-- Request Notes -->
                     <?php if ($course['course_notes']) : ?>
                         <div class="card mb-3">
@@ -2081,96 +2110,14 @@ $changeTotalCount = count($activeChanges) + count($completedChanges ?? []);
                     <?php endif; ?>
                     
                     <!-- Notes -->
-                    <div class="card mb-3" id="course-notes-section">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <h2 class="h6 mb-0">Notes
-                                <?php if (count($courseNotes) > 0) : ?>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis"><?= count($courseNotes) ?></span>
-                                <?php endif; ?>
-                            </h2>
-                        </div>
-                        <div class="card-body">
-                            <?php if ($noteMessage && $htmxSwapTarget === 'notes') : ?>
-                                <div class="alert alert-<?= htmlspecialchars($noteMessageType) ?> py-2 small" role="alert">
-                                    <?= htmlspecialchars($noteMessage) ?>
-                                </div>
-                            <?php endif; ?>
-
-                            <details class="mb-3">
-                                <summary class="btn btn-sm btn-outline-success">Add a note</summary>
-                                <div class="p-2 mt-2 border rounded">
-                                    <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
-                                          hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-notes-section" hx-swap="outerHTML">
-                                        <?= csrfField() ?>
-                                        <input type="hidden" name="action" value="add_note">
-                                        <div class="mb-2">
-                                            <textarea name="note" class="form-control form-control-sm" rows="3" placeholder="Write a note..." aria-label="Course note" data-easymde data-easymde-min-height="100px"></textarea>
-                                        </div>
-                                        <button type="submit" class="btn btn-sm btn-success">Add Note</button>
-                                    </form>
-                                </div>
-                            </details>
-
-                            <?php foreach ($courseNotes as $note) :
-                                $authorDisplay = '';
-                                if ($note['preferred_name'] && $note['last_name']) {
-                                    $authorDisplay = $note['preferred_name'] . ' ' . $note['last_name'];
-                                } elseif ($note['author_name']) {
-                                    $authorDisplay = $note['author_name'];
-                                } else {
-                                    $authorDisplay = $note['created_by'] ?: 'Unknown';
-                                }
-                                $isOwner = ($note['created_by'] === getAuthenticatedUser());
-                                $editId = 'edit-note-' . $note['id'];
-                                ?>
-                                <div class="mb-2 p-2 bg-body-secondary rounded small">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <strong><?= htmlspecialchars($authorDisplay) ?></strong>
-                                        <div class="d-flex gap-1">
-                                            <span class="text-body-tertiary" style="font-size: 0.75rem;">
-                                                <?= date('M j, Y g:ia', strtotime($note['created_at'])) ?>
-                                                <?= $note['updated_at'] ? ' (edited)' : '' ?>
-                                            </span>
-                                            <?php if ($isOwner || isAdmin()) : ?>
-                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0"
-                                                        onclick="document.getElementById('<?= $editId ?>').classList.toggle('d-none')"
-                                                        aria-label="Edit note"><i class="bi bi-pencil"></i></button>
-                                                <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" class="d-inline"
-                                                      hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-notes-section" hx-swap="outerHTML">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="delete_note">
-                                                    <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0"
-                                                            aria-label="Delete note"><i class="bi bi-trash"></i></button>
-                                                </form>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    <div class="text-body-secondary"><?= $parsedown->text($note['note']) ?></div>
-
-                                    <?php if ($isOwner || isAdmin()) : ?>
-                                        <div id="<?= $editId ?>" class="d-none mt-2">
-                                            <form method="post" action="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>"
-                                                  hx-post="<?= $base ?>/course.php?id=<?= urlencode($courseId) ?>" hx-target="#course-notes-section" hx-swap="outerHTML">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="action" value="edit_note">
-                                                <input type="hidden" name="note_id" value="<?= $note['id'] ?>">
-                                                <textarea name="note" class="form-control form-control-sm mb-1" rows="2" aria-label="Edit course note" data-easymde data-easymde-min-height="100px"><?= htmlspecialchars($note['note']) ?></textarea>
-                                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                                            </form>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-
-                            <?php if (empty($courseNotes)) : ?>
-                                <p class="text-body-secondary small mb-0">No notes yet.</p>
-                            <?php endif; ?>
-                        </div>
-                    </div><!-- /#course-notes-section -->
-                    <?php if ($isHtmxPost && $htmxSwapTarget === 'notes') {
-                        exit;
-                    } ?>
+                    <?php courseNotesRender($courseNotesData, [
+                        'base' => $base,
+                        'courseId' => (string)$courseId,
+                        'csrfToken' => generateCSRFToken(),
+                        // A non-htmx result arrives as a flash, shown at the top of the page.
+                        'message' => '',
+                        'messageType' => '',
+                    ]); ?>
                 </div>
             </div>
 

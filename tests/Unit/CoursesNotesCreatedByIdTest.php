@@ -31,8 +31,8 @@ class CoursesNotesCreatedByIdTest extends TestCase
 
     public function testAddCourseNoteWritesCreatedByIdOnly(): void
     {
-        $result = addCourseNote($this->db, 'COURSE001', 'A pilot note', 'TEST002');
-        $this->assertSame('success', $result['type']);
+        $result = addCourseNote($this->db, new \Actor('TEST002', 2, 2), 'COURSE001', 'A pilot note');
+        $this->assertSame('success', $result['status']);
 
         $row = $this->db->query("SELECT created_by_id FROM courses_notes WHERE note = 'A pilot note'")->fetch();
         $this->assertSame(2, (int)$row['created_by_id']);
@@ -41,7 +41,7 @@ class CoursesNotesCreatedByIdTest extends TestCase
     public function testAuditCapturesCreatedById(): void
     {
         $this->db->exec("DELETE FROM audit_log WHERE entity_type = 'courses_notes'");
-        addCourseNote($this->db, 'COURSE001', 'Audit probe note', 'TEST002');
+        addCourseNote($this->db, new \Actor('TEST002', 2, 2), 'COURSE001', 'Audit probe note');
 
         $row = $this->db->query("
             SELECT context_json FROM audit_log
@@ -56,17 +56,18 @@ class CoursesNotesCreatedByIdTest extends TestCase
 
     public function testEditOwnershipCheckResolvesViaCreatedById(): void
     {
-        addCourseNote($this->db, 'COURSE001', 'Owned note', 'TEST002');
+        // Both actors are plain users, so ownership alone decides the outcome.
+        addCourseNote($this->db, new \Actor('TEST003', 3, 0), 'COURSE001', 'Owned note');
         $noteId = (int)$this->db->lastInsertId();
 
         // TEST001 is not the author and not admin — must be denied
-        $result = editCourseNote($this->db, $noteId, 'Edit attempt by TEST001', 'TEST001');
-        $this->assertSame('', $result['type']);
+        $result = editCourseNote($this->db, new \Actor('TEST001', 1, 0), 'COURSE001', $noteId, 'Edit attempt by TEST001');
+        $this->assertSame('forbidden', $result['status']);
 
-        // TEST002 (the canonical owner) is allowed
-        $result = editCourseNote($this->db, $noteId, 'Edit by TEST002', 'TEST002');
-        $this->assertSame('success', $result['type']);
+        // TEST003 (the canonical owner) is allowed
+        $result = editCourseNote($this->db, new \Actor('TEST003', 3, 0), 'COURSE001', $noteId, 'Edit by TEST003');
+        $this->assertSame('success', $result['status']);
         $note = $this->db->query("SELECT note FROM courses_notes WHERE id = $noteId")->fetchColumn();
-        $this->assertSame('Edit by TEST002', $note);
+        $this->assertSame('Edit by TEST003', $note);
     }
 }

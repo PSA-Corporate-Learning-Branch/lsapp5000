@@ -4,81 +4,95 @@
  * Course Service
  *
  * Business logic for course detail page actions: notes, links, and team members.
- * Each function returns ['message' => string, 'type' => string] for the caller
- * to display or flash. Authorization checks (ownership, isAdmin) are handled here.
+ * Links and team members return ['message' => string, 'type' => string] for the
+ * caller to display or flash; notes return an outcome status instead (see the
+ * Notes section). Authorization checks (ownership, isAdmin) are handled here.
  */
 
 // resolvePersonId() etc. — normally auto-loaded via config.php, but declared
 // here too so direct includers (CLI tools, seed scripts, tests) work standalone.
 require_once __DIR__ . '/people_picker_service.php';
+require_once __DIR__ . '/actor.php';
+
+// ── Notes (#509) ────────────────────────────────────────────────────────────
+//
+// The note actions take the Actor explicitly and return an outcome status
+// instead of a Bootstrap class; course.php maps the status to an alert via
+// courseNoteAlertType(). Every outcome carries a message, so no failure is
+// silent. Edit/delete are scoped to the course in the URL: a note id from
+// another course is not_found, even for an admin.
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'not_found', message: string}
  */
-function addCourseNote(PDO $db, int|string $courseId, string $text, string $userId): array
+function addCourseNote(PDO $db, Actor $actor, string $courseId, string $text): array
 {
     $text = sanitizeText($text);
-    if (!$text) {
-        return ['message' => '', 'type' => ''];
+    if ($text === '') {
+        return ['status' => 'validation_failed', 'message' => 'Write a note before adding it.'];
     }
-    $personIdStmt = $db->prepare("SELECT id FROM people WHERE idir = ? COLLATE NOCASE");
-    $personIdStmt->execute([$userId]);
-    $personId = $personIdStmt->fetchColumn();
-    if ($personId === false) {
-        return ['message' => 'Author not found.', 'type' => 'danger'];
+    $courseStmt = $db->prepare("SELECT 1 FROM courses WHERE course_id = ?");
+    $courseStmt->execute([$courseId]);
+    if ($courseStmt->fetchColumn() === false) {
+        return ['status' => 'not_found', 'message' => 'That course no longer exists.'];
     }
     $stmt = $db->prepare("INSERT INTO courses_notes (course_id, note, created_by_id) VALUES (?, ?, ?)");
-    $stmt->execute([$courseId, $text, (int)$personId]);
-    return ['message' => 'Note added.', 'type' => 'success'];
+    $stmt->execute([$courseId, $text, $actor->personId]);
+    return ['status' => 'success', 'message' => 'Note added.'];
 }
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'validation_failed'|'forbidden'|'not_found', message: string}
  */
-function editCourseNote(PDO $db, int $noteId, string $text, string $userId): array
+function editCourseNote(PDO $db, Actor $actor, string $courseId, int $noteId, string $text): array
 {
+    $denied = courseNoteAccessDenial($db, $actor, $courseId, $noteId);
+    if ($denied !== null) {
+        return $denied;
+    }
     $text = sanitizeText($text);
-    if (!$noteId || !$text) {
-        return ['message' => '', 'type' => ''];
+    if ($text === '') {
+        return ['status' => 'validation_failed', 'message' => 'A note cannot be empty. Delete it instead.'];
     }
-    $ownerStmt = $db->prepare("
-        SELECT p.idir FROM courses_notes cn
-        LEFT JOIN people p ON p.id = cn.created_by_id
-        WHERE cn.id = ?
-    ");
-    $ownerStmt->execute([$noteId]);
-    $owner = $ownerStmt->fetchColumn();
-    if ($owner === $userId || isAdmin()) {
-        $stmt = $db->prepare(
-            "UPDATE courses_notes SET note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
-        );
-        $stmt->execute([$text, $noteId]);
-        return ['message' => 'Note updated.', 'type' => 'success'];
-    }
-    return ['message' => '', 'type' => ''];
+    $stmt = $db->prepare(
+        "UPDATE courses_notes SET note = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+    );
+    $stmt->execute([$text, $noteId]);
+    return ['status' => 'success', 'message' => 'Note updated.'];
 }
 
 /**
- * @return array{message: string, type: string}
+ * @return array{status: 'success'|'forbidden'|'not_found', message: string}
  */
-function deleteCourseNote(PDO $db, int $noteId, string $userId): array
+function deleteCourseNote(PDO $db, Actor $actor, string $courseId, int $noteId): array
 {
-    if (!$noteId) {
-        return ['message' => '', 'type' => ''];
+    $denied = courseNoteAccessDenial($db, $actor, $courseId, $noteId);
+    if ($denied !== null) {
+        return $denied;
     }
-    $ownerStmt = $db->prepare("
-        SELECT p.idir FROM courses_notes cn
-        LEFT JOIN people p ON p.id = cn.created_by_id
-        WHERE cn.id = ?
-    ");
-    $ownerStmt->execute([$noteId]);
-    $owner = $ownerStmt->fetchColumn();
-    if ($owner === $userId || isAdmin()) {
-        $stmt = $db->prepare("DELETE FROM courses_notes WHERE id = ?");
-        $stmt->execute([$noteId]);
-        return ['message' => 'Note deleted.', 'type' => 'warning'];
+    $stmt = $db->prepare("DELETE FROM courses_notes WHERE id = ?");
+    $stmt->execute([$noteId]);
+    return ['status' => 'success', 'message' => 'Note deleted.'];
+}
+
+/**
+ * Null when $actor may change the note; otherwise the failure to return.
+ * The note must belong to $courseId, and the actor must be its author or an admin.
+ *
+ * @return array{status: 'forbidden'|'not_found', message: string}|null
+ */
+function courseNoteAccessDenial(PDO $db, Actor $actor, string $courseId, int $noteId): ?array
+{
+    $stmt = $db->prepare("SELECT created_by_id FROM courses_notes WHERE id = ? AND course_id = ?");
+    $stmt->execute([$noteId, $courseId]);
+    $authorId = $stmt->fetchColumn();
+    if ($authorId === false) {
+        return ['status' => 'not_found', 'message' => 'That note no longer exists.'];
     }
-    return ['message' => '', 'type' => ''];
+    if ((int)$authorId !== $actor->personId && !$actor->isAdmin()) {
+        return ['status' => 'forbidden', 'message' => 'You can only change or delete your own notes.'];
+    }
+    return null;
 }
 
 /**
