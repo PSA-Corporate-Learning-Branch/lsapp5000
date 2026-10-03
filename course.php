@@ -21,6 +21,7 @@ require_once __DIR__ . '/includes/course/_outcomes.php';
 require_once __DIR__ . '/includes/course/_team.php';
 require_once __DIR__ . '/includes/course/_related.php';
 require_once __DIR__ . '/includes/course/_key_details.php';
+require_once __DIR__ . '/includes/course/_offerings.php';
 require_once __DIR__ . '/includes/course/_overview.php';
 require_once __DIR__ . '/includes/course/_actions.php';
 require_once __DIR__ . '/includes/course/_facts.php';
@@ -284,6 +285,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'set_publish_target':
             $sectionResult = setCoursePublishTargetAction($db, Actor::fromUserRow($_SESSION['user_data']), (string)$courseId, (string)($_POST['publish_target'] ?? ''));
             break;
+        case 'add_offering':
+            $sectionResult = createCourseOffering(
+                $db,
+                Actor::fromUserRow($_SESSION['user_data']),
+                (string)$courseId,
+                (string)($_POST['offering_code'] ?? ''),
+                (string)($_POST['offering_start_date'] ?? ''),
+                !empty($_POST['close_current'])
+            );
+            break;
         case 'convert_to_repo':
             $sectionResult = convertCourseFolderAction(
                 $db,
@@ -521,6 +532,10 @@ $courseReviews = courseReviewsLoad($db, (string)$courseId);
 
 // "Key Details" grid and text panels on Course Info (#509).
 $courseKeyDetails = courseKeyDetailsLoad($db, $course);
+
+// Self-paced courses have no Classes section; their one running ELM class is
+// shown as the "current offering" in the Registration card instead (#441).
+$courseOfferings = courseOfferingsLoad($db, $course, Actor::fromUserRow($_SESSION['user_data']));
 $courseOverview = courseOverview($course);
 
 
@@ -570,7 +585,7 @@ $hasSurvey = !empty($surveyLink);
 // routine renders it for the full page and for an htmx tab switch, which
 // responds with the region alone before any page output (#509) — replacing
 // the buffer-and-discard at the nav.
-$renderMainTabs = function () use ($hasSurvey, $base, $changesView, $classesData, $classesView, $courseChanges, $courseId, $courseKeyDetails, $courseNotesData, $courseOutcomesData, $courseOverview, $courseReviews, $courseSchedulingData, $hasCalendarDelivery, $mainTab, $showSchedulingTab, $surveyLink): void {
+$renderMainTabs = function () use ($hasSurvey, $base, $changesView, $classesData, $classesView, $courseChanges, $courseId, $courseKeyDetails, $courseNotesData, $courseOfferings, $courseOutcomesData, $courseOverview, $courseReviews, $courseSchedulingData, $hasCalendarDelivery, $mainTab, $showSchedulingTab, $surveyLink): void {
     ?>
             <div id="course-main-tabs">
             <?php courseNavRender(courseNavItems($mainTab, [
@@ -591,7 +606,14 @@ $renderMainTabs = function () use ($hasSurvey, $base, $changesView, $classesData
             } ?>
 
             <?php if ($mainTab === 'info') : ?>
-                <?php courseKeyDetailsRender($courseKeyDetails, ['base' => $base]); ?>
+                <?php courseKeyDetailsRender($courseKeyDetails, [
+                    'base' => $base,
+                    'offering' => $courseOfferings === null ? null : [
+                        'data' => $courseOfferings,
+                        'courseId' => (string)$courseId,
+                        'csrfToken' => generateCSRFToken(),
+                    ],
+                ]); ?>
 
             <div class="row">
             <div class="col-md-8">

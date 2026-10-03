@@ -18,6 +18,7 @@
 require_once __DIR__ . '/../helpers.php'; // docInfoIcon()
 require_once __DIR__ . '/../completion_model_service.php';
 require_once __DIR__ . '/../course_technology_service.php';
+require_once __DIR__ . '/_offerings.php';
 
 /**
  * @param array<string, mixed> $course The course row as course.php loads it (taxonomy names/descriptions joined in).
@@ -104,8 +105,11 @@ function courseKeyDetailsCards(array $course, ?array $model, array $technologies
 }
 
 /**
+ * $ctx['offering'] is an optional slot: a self-paced course's current offering
+ * (#441), drawn inside the Registration card beside the ELM codes it extends.
+ *
  * @param list<array<string, mixed>> $cards
- * @param array{base: string} $ctx
+ * @param array{base: string, offering?: ?array{data: array<string, mixed>, courseId: string, csrfToken: string}} $ctx
  */
 function courseKeyDetailsRender(array $cards, array $ctx): void
 {
@@ -161,13 +165,24 @@ function courseKeyDetailsRender(array $cards, array $ctx): void
                                 <?php endforeach; ?>
                             </span>
                         <?php endif; ?>
+                        <?php if ($item['description'] !== '') : ?>
+                            <div class="text-body-secondary small mb-0"><?= $e($item['description']) ?></div>
+                        <?php endif; ?>
                     </div>
+                        <?php if (($ctx['offering'] ?? null) !== null) {
+                            courseOfferingsRender($ctx['offering']['data'], [
+                                'base' => $ctx['base'],
+                                'courseId' => $ctx['offering']['courseId'],
+                                'csrfToken' => $ctx['offering']['csrfToken'],
+                            ]);
+                        } ?>
                     <?php elseif ($item['href'] !== null) : ?>
                     <div class="fw-semibold mb-1"><a href="<?= $href($item['href']) ?>" class="text-body text-decoration-none"><?= $e($item['name']) ?></a></div>
                     <?php else : ?>
                     <div class="fw-semibold mb-1 <?= $item['tone'] === 'warning' ? 'text-warning-emphasis' : '' ?>"><?= $e($item['name']) ?></div>
                     <?php endif; ?>
-                    <?php if ($item['description'] !== '') : ?>
+                    <?php // Registration draws its description beside the platform, above. ?>
+                    <?php if ($card['layout'] !== 'registration' && $item['description'] !== '') : ?>
                     <div class="<?= $card['layout'] === 'plain' ? 'small mb-0 ' . $tone : 'text-body-secondary small mb-0' ?>"><?= $e($item['description']) ?></div>
                     <?php endif; ?>
                 <?php endif; ?>

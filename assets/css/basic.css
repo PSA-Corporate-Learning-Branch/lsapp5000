@@ -741,6 +741,27 @@ button.doc-info-icon {
 }
 
 /* ============================================================================
+ * .app-dialog — a small native <dialog> form (e.g. the course page's New
+ * offering modal, #441). Opened with invoker commands (command="show-modal"),
+ * so it needs no script; Bootstrap's .modal is not involved.
+ * ========================================================================== */
+.app-dialog {
+    width: min(28rem, 92vw);
+    max-height: 90vh;
+    overflow: auto;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: var(--bs-border-radius-lg);
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    box-shadow: var(--bs-box-shadow-lg);
+}
+
+.app-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================================================
  * Popover fallback guard
  * ----------------------------------------------------------------------------
  * .doc-help-pop relies on the UA's `[popover] { display: none }` rule to stay

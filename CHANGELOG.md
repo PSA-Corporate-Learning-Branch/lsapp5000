@@ -14,6 +14,13 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **eLearning courses show their current ELM offering.** (#441) Self-paced
+  (eLearning and Curated Pathway) courses on the PSA Learning System now show
+  their active class code in the Registration card on the course page, with a
+  copy button, the date it went live, and a list of earlier offerings. A
+  warning appears when an active course has no active offering, or more than
+  one. Admins record a new revision from a **New offering…** dialog that
+  suggests the next code and closes the current offering by default.
 - **New course surveys are picked up automatically again.** (#525) An hourly
   scheduled task (`survey_course_sync`) adds a *pending* survey for every Active
   course whose CHEFS form ID has no survey yet — the job the legacy
