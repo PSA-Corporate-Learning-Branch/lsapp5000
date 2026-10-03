@@ -151,4 +151,17 @@ class CourseKeyDetailsTest extends TestCase
         $this->assertStringContainsString('<div class="fw-semibold mb-1 text-warning-emphasis">Undefined</div>', $html);
         $this->assertStringContainsString('About completion models', $html, 'Completion keeps its help icon');
     }
+
+    public function testEveryCardRendersItsDescriptionOnce(): void
+    {
+        $cards = courseKeyDetailsCards($this->course(), $this->model('cohort'), []);
+        ob_start();
+        courseKeyDetailsRender($cards, ['base' => '/lsapp']);
+        $html = (string)ob_get_clean();
+
+        // One per layout: registration, link (Delivery/Topic/Audience), plain (Completion).
+        foreach (['The ELM.', 'Live online.', 'Leading people.', 'Everyone.', 'How it completes.'] as $description) {
+            $this->assertSame(1, substr_count($html, $description), $description);
+        }
+    }
 }
