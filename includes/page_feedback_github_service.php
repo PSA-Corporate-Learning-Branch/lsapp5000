@@ -491,9 +491,24 @@ function persistPageFeedbackThreadGitHubMetadata(PDO $db, int $threadId, string 
         }
     }
 
+    // A poll is not a thread edit. Keep the activity timestamp stable unless
+    // metadata or sync health changed; last_synced_at still advances every time.
     $stmt = $db->prepare("
         UPDATE page_feedback_threads
-        SET github_owner = :owner,
+        SET updated_at = CASE WHEN
+                github_owner IS NOT :owner
+                OR github_repo IS NOT :repo
+                OR github_issue_number IS NOT :issue_number
+                OR github_issue_url IS NOT :issue_url
+                OR github_issue_node_id IS NOT :node_id
+                OR github_state IS NOT :state
+                OR github_labels_json IS NOT :labels_json
+                OR github_assignees_json IS NOT :assignees_json
+                OR github_milestone_number IS NOT :milestone_number
+                OR sync_status IS NOT 'synced'
+                OR sync_error IS NOT NULL
+            THEN :updated_at ELSE updated_at END,
+            github_owner = :owner,
             github_repo = :repo,
             github_issue_number = :issue_number,
             github_issue_url = :issue_url,
@@ -504,8 +519,7 @@ function persistPageFeedbackThreadGitHubMetadata(PDO $db, int $threadId, string 
             github_milestone_number = :milestone_number,
             github_last_synced_at = :synced_at,
             sync_status = 'synced',
-            sync_error = NULL,
-            updated_at = :updated_at
+            sync_error = NULL
         WHERE id = :id
     ");
     $stmt->execute([
@@ -898,6 +912,7 @@ function markPageFeedbackThreadSyncStatus(PDO $db, int $threadId, string $status
             sync_error = :error,
             updated_at = :updated_at
         WHERE id = :id
+          AND (sync_status IS NOT :status OR sync_error IS NOT :error)
     ");
     $stmt->execute([
         ':status' => $status,
