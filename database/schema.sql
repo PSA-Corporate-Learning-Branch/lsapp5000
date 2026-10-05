@@ -3127,9 +3127,10 @@ CREATE TRIGGER audit_page_feedback_threads_ins AFTER INSERT ON page_feedback_thr
 END;
 CREATE TRIGGER audit_page_feedback_threads_upd AFTER UPDATE ON page_feedback_threads BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
-    VALUES ('page_feedback_threads.updated', 'page_feedback_threads', CAST(NEW.id AS TEXT), 'update',
-        audit_actor(), audit_ip(),
-        audit_diff(
+    SELECT 'page_feedback_threads.updated', 'page_feedback_threads', CAST(NEW.id AS TEXT), 'update',
+        audit_actor(), audit_ip(), changes
+    FROM (
+        SELECT audit_diff(
             json_object(
                 'page_url', OLD.page_url, 'page_path', OLD.page_path, 'page_title', OLD.page_title,
                 'selector', OLD.selector, 'selector_text', OLD.selector_text, 'selector_hash', OLD.selector_hash,
@@ -3153,7 +3154,9 @@ CREATE TRIGGER audit_page_feedback_threads_upd AFTER UPDATE ON page_feedback_thr
                 'priority', NEW.priority, 'status', NEW.status,
                 'visibility', NEW.visibility, 'updated_at', NEW.updated_at, 'resolved_at', NEW.resolved_at,
                 'resolved_by', NEW.resolved_by, 'sync_status', NEW.sync_status, 'sync_error', NEW.sync_error
-            )));
+            )) AS changes
+    )
+    WHERE changes IS NOT NULL AND json_remove(changes, '$.updated_at') <> '{}';
 END;
 CREATE TRIGGER audit_page_feedback_threads_del AFTER DELETE ON page_feedback_threads BEGIN
     INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)

@@ -605,6 +605,83 @@ class PageFeedbackGitHubSyncTest extends TestCase
         return getPageFeedbackThread($this->db, (int)$thread['id']);
     }
 
+    public function testUnchangedPullRefreshesSyncTimeWithoutAuditNoise(): void
+    {
+        $thread = $this->makeLinkedThread();
+        $id = (int)$thread['id'];
+        $issue = [
+            'number' => 142,
+            'html_url' => $thread['github_issue_url'],
+            'state' => 'open',
+        ];
+        persistPageFeedbackThreadGitHubMetadata(
+            $this->db,
+            $id,
+            $thread['github_owner'],
+            $thread['github_repo'],
+            $issue
+        );
+        $this->db->exec("UPDATE page_feedback_threads
+            SET updated_at = '2020-01-01 00:00:00', github_last_synced_at = '2020-01-02 00:00:00'
+            WHERE id = $id");
+        $this->db->exec('DELETE FROM audit_log');
+        $this->installHook([
+            ['status' => 200, 'body' => $issue],
+            ['status' => 200, 'body' => []],
+        ]);
+
+        $result = pullPageFeedbackThreadFromGitHub($this->db, $id);
+
+        $this->assertTrue($result['ok']);
+        $reloaded = getPageFeedbackThread($this->db, $id);
+        $this->assertSame('2020-01-01 00:00:00', $reloaded['updated_at']);
+        $this->assertNotSame('2020-01-02 00:00:00', $reloaded['github_last_synced_at']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM audit_log')->fetchColumn());
+    }
+
+    public function testRepeatedSyncErrorIsQuietButRecoveryIsAudited(): void
+    {
+        $thread = $this->makeLinkedThread();
+        $id = (int)$thread['id'];
+        $this->db->exec('DELETE FROM audit_log');
+        markPageFeedbackThreadSyncStatus($this->db, $id, 'error', 'GitHub unavailable');
+        $changes = json_decode($this->db->query('SELECT changes_json FROM audit_log')->fetchColumn(), true);
+        $this->assertSame('error', $changes['sync_status']['new']);
+        $this->assertSame('GitHub unavailable', $changes['sync_error']['new']);
+
+        $this->db->exec("UPDATE page_feedback_threads SET updated_at = '2020-01-01 00:00:00' WHERE id = $id");
+        $this->db->exec('DELETE FROM audit_log');
+        markPageFeedbackThreadSyncStatus($this->db, $id, 'error', 'GitHub unavailable');
+        $this->assertSame('2020-01-01 00:00:00', getPageFeedbackThread($this->db, $id)['updated_at']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM audit_log')->fetchColumn());
+
+        persistPageFeedbackThreadGitHubMetadata(
+            $this->db,
+            $id,
+            $thread['github_owner'],
+            $thread['github_repo'],
+            ['number' => 142, 'html_url' => $thread['github_issue_url'], 'state' => 'open']
+        );
+        $changes = json_decode($this->db->query('SELECT changes_json FROM audit_log')->fetchColumn(), true);
+        $this->assertSame(['old' => 'error', 'new' => 'synced'], $changes['sync_status']);
+        $this->assertNull($changes['sync_error']['new']);
+    }
+
+    public function testThreadAuditSkipsTimestampOnlyChangesButKeepsRealEdits(): void
+    {
+        $id = (int)$this->makeLinkedThread()['id'];
+        $this->db->exec('DELETE FROM audit_log');
+        $this->db->exec("UPDATE page_feedback_threads SET updated_at = '2020-01-01 00:00:00' WHERE id = $id");
+        $this->db->exec("UPDATE page_feedback_threads SET note_body = note_body WHERE id = $id");
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM audit_log')->fetchColumn());
+
+        $this->db->exec("UPDATE page_feedback_threads
+            SET note_body = 'Revised feedback', updated_at = '2020-01-02 00:00:00' WHERE id = $id");
+        $changes = json_decode($this->db->query('SELECT changes_json FROM audit_log')->fetchColumn(), true);
+        $this->assertSame('Revised feedback', $changes['note_body']['new']);
+        $this->assertSame('2020-01-02 00:00:00', $changes['updated_at']['new']);
+    }
+
     public function testStatusMapperClosesOpenThreadWhenIssueClosed(): void
     {
         // GitHub close maps every active local status to closed.

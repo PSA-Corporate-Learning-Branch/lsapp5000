@@ -334,7 +334,25 @@ The doc hub uses `?path=docs/foo.md` as its URL for all docs. Without the doc-hu
 
 ## Audit trail
 
-`page_feedback_threads` and `page_feedback_comments` are both audited by triggers in `database/schema.sql` (lines 2280+). The audit log captures inserts, updates, and deletes with a `json_object()` snapshot of the row.
+`page_feedback_threads` and `page_feedback_comments` are both audited by triggers in `database/schema.sql`. The audit log captures inserts, updates, and deletes with a `json_object()` snapshot of the row.
+
+Thread updates only create audit entries when an audited field other than
+`updated_at` changes. Empty updates and timestamp-only activity are skipped;
+real edits, status changes, and sync errors/recovery retain their full diff.
+GitHub polling always refreshes `github_last_synced_at`, but only advances
+`updated_at` when metadata or sync health changes. Repeated identical errors
+leave the thread unchanged. Sync runs remain recorded in `page_feedback_sync_runs`.
+
+For an existing database, run `php tools/migrate_page_feedback_audit_noise.php`
+after deploying the code. This replaces only the thread update trigger and
+preserves existing audit history.
+
+To remove historical polling noise, back up the database, then preview with
+`php tools/cleanup_page_feedback_audit_noise.php --dry-run` and apply with
+`php tools/cleanup_page_feedback_audit_noise.php`. The cleanup only removes
+`page_feedback_threads.updated` entries from actor `cli` whose sole changed
+field is `updated_at`. Human activity, real field changes, and empty or invalid
+payloads are preserved. Both tools accept `--db=/path/to/database.db`.
 
 If you add a column to either table, update its audit triggers in:
 
