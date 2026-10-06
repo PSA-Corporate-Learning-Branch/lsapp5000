@@ -120,7 +120,7 @@ function categoryDisabledReason(string $category, array $course): ?string
     $isActive = ($course['status'] ?? '') === 'Active';
     $isMoodle = !empty($course['is_moodle']);
     $isCuratedPathway = (int)($course['delivery_method_id'] ?? 0) === 4;
-    $hasSurvey = trim((string)($course['alchemer'] ?? '')) !== '';
+    $hasSurvey = trim((string)($course['chefs_form_id'] ?? '')) !== '';
 
     return match ($category) {
         'Open Course'             => $isActive ? 'This course is already Active.' : null,
