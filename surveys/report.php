@@ -49,7 +49,7 @@ if ($endDate) {
     $params[] = $endDate . ' 23:59:59';
 }
 
-$sql = "SELECT r.response_json, r.class_code, r.submitted_at FROM responses r WHERE " . implode(' AND ', $where) . " ORDER BY r.submitted_at DESC";
+$sql = "SELECT r.response_json FROM responses r WHERE " . implode(' AND ', $where) . " ORDER BY r.submitted_at DESC";
 $stmt = $sDb->prepare($sql);
 $stmt->execute($params);
 $responses = $stmt->fetchAll();
@@ -238,7 +238,6 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
-
 <?php if (!empty($responses)) : ?>
 <script src="<?= $base ?>/assets/vendor/chartjs/chart.umd.min.js"></script>
 <script>
@@ -255,17 +254,31 @@ require_once __DIR__ . '/../includes/header.php';
             $values[] = $compiled[$key]['values'][$optKey] ?? 0;
         }
         ?>
-new Chart(document.getElementById(<?= json_encode('chart-' . $key) ?>), {
-    type: 'pie',
-    data: {
-        labels: <?= json_encode($labels) ?>,
-        datasets: [{
-            data: <?= json_encode($values) ?>,
-            backgroundColor: <?= json_encode(array_slice($chartColors, 0, count($labels))) ?>
-        }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } } }
-});
+        <?php if ($q['inputType'] === 'checkbox') : ?>
+            new Chart(document.getElementById(<?= json_encode('chart-' . $key) ?>), {
+                type: 'bar',
+                data: {
+                    labels: <?= json_encode($labels) ?>,
+                    datasets: [{
+                        data: <?= json_encode($values) ?>,
+                        backgroundColor: <?= json_encode(array_slice($chartColors, 0, count($labels))) ?>
+                    }]
+                },
+                options: { responsive: true, scales: { x: { ticks: { display: false } } }, plugins: { legend: { display: false } } }
+            });
+        <?php else : ?>
+            new Chart(document.getElementById(<?= json_encode('chart-' . $key) ?>), {
+                type: 'pie',
+                data: {
+                    labels: <?= json_encode($labels) ?>,
+                    datasets: [{
+                        data: <?= json_encode($values) ?>,
+                        backgroundColor: <?= json_encode(array_slice($chartColors, 0, count($labels))) ?>
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } } }
+            });
+        <?php endif; ?>
     <?php endforeach; ?>
 </script>
 <?php endif; ?>
