@@ -323,14 +323,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     INSERT INTO courses_changes (
                         changeid, courseid, assign_to_id, crm_ticket_reference, category,
                         description, scope, approval_status, urgent, progress,
-                        date_created, date_modified, created_by_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        date_created, date_modified, created_by_id, modified_by_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
 
                 $stmt->execute([
                     $changeId, $courseid, $assignToId, $crmTicket, $category,
                     $description, $scope, $approvalStatus, $urgent, 'Not Started',
-                    $currentTime, $currentTime, $actorId
+                    $currentTime, $currentTime, $actorId, $actorId
                 ]);
 
                 // Add creation timeline entry
