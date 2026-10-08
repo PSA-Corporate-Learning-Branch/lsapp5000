@@ -24,39 +24,6 @@ function courseSurveyView(array $get): array
 }
 
 /**
- * Tally responses per question: choice questions count each value, text
- * questions collect the answers. Blank answers and unreadable rows are skipped.
- *
- * @param array<string, array<string, mixed>> $questions
- * @param list<string> $responseJson
- * @return array<string, array{total: int, values: array<int|string, mixed>}>
- */
-function courseSurveyCompile(array $questions, array $responseJson): array
-{
-    $compiled = [];
-    foreach ($responseJson as $json) {
-        $data = json_decode($json, true);
-        if (!$data) {
-            continue;
-        }
-        foreach ($questions as $key => $q) {
-            $value = $data[$key] ?? null;
-            if ($value === null || $value === '') {
-                continue;
-            }
-            $compiled[$key] ??= ['total' => 0, 'values' => []];
-            $compiled[$key]['total']++;
-            if ($q['inputType'] === 'text') {
-                $compiled[$key]['values'][] = $value;
-            } else {
-                $compiled[$key]['values'][$value] = ($compiled[$key]['values'][$value] ?? 0) + 1;
-            }
-        }
-    }
-    return $compiled;
-}
-
-/**
  * @param array{class: string, start: string, end: string} $view
  * @return array{surveyId: int, name: string, questions: array<string, array<string, mixed>>, responseCount: int, compiled: array<string, array{total: int, values: array<int|string, mixed>}>, classCodes: list<string>, view: array{class: string, start: string, end: string}}|null
  */
@@ -101,7 +68,6 @@ function courseSurveyLoad(PDO $svDb, int $surveyId, array $view): ?array
         'questions' => $questions,
         'responseCount' => count($responseJson),
         'compiled' => compileSurveyResponses($responseJson, $questions),
-        // 'compiled' => courseSurveyCompile($questions, array_map('strval', $responseJson)),
         'classCodes' => array_map('strval', $codes->fetchAll(PDO::FETCH_COLUMN)),
         'view' => $view,
     ];
