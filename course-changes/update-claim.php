@@ -50,10 +50,10 @@ try {
     // Claiming assigns the change to the current user (people.id FK).
     $updateStmt = $db->prepare("
         UPDATE courses_changes
-        SET assign_to_id = ?, date_modified = ?
+        SET assign_to_id = ?, date_modified = ?, modified_by_id = ?
         WHERE changeid = ?
     ");
-    $updateStmt->execute([$actorId, time(), $changeid]);
+    $updateStmt->execute([$actorId, time(), $actorId, $changeid]);
 
     // Add timeline entry (before = previous assignee's name, after = claimer).
     $timelineStmt = $db->prepare("
