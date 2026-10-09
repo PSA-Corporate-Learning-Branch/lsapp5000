@@ -594,7 +594,10 @@ include 'includes/header.php';
                             <div class="col-md-6">
                                 <label for="effective_date" class="form-label">Effective Date</label>
                                 <input type="date" class="form-control" id="effective_date" name="effective_date" value="<?= htmlspecialchars($draft['effective_date'] ?? date('Y-m-d')) ?>">
-                                <div class="form-text">Date this course becomes active</div>
+                                <div class="form-text alert alert-warning">
+                                    <div class="pb-1">Date this course should become searchable in the catalog.</div>
+                                    <div><strong>Note</strong>: This is <u>not</u> when the offering(s) become available for registration, which are managed through class requests.</div>
+                                </div>
                             </div>
                             <div class="col-md-6">
                                 <label for="keywords" class="form-label">Keywords</label>
