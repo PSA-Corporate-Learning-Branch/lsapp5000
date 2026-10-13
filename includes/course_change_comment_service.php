@@ -29,8 +29,8 @@ function addChangeComment(PDO $db, string $changeid, string $comment, ?int $acto
     $stmt->execute([$changeid, sanitizeText($comment), $actorId, time()]);
     $id = (int) $db->lastInsertId();
 
-    $touch = $db->prepare("UPDATE courses_changes SET date_modified = ? WHERE changeid = ?");
-    $touch->execute([time(), $changeid]);
+    $touch = $db->prepare("UPDATE courses_changes SET date_modified = ?, modified_by_id = ? WHERE changeid = ?");
+    $touch->execute([time(), $actorId, $changeid]);
 
     return ['id' => $id];
 }

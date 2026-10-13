@@ -38,26 +38,26 @@ try {
         exit;
     }
 
+    // Get the authenticated user (persist the people.id FK).
+    $authenticatedUser = getAuthenticatedUser();
+    $userData = getUserData($authenticatedUser);
+    $actorId = $userData['id'] ?? null;
+
     $db->beginTransaction();
 
     // Update progress
     $updateStmt = $db->prepare("
         UPDATE courses_changes
-        SET progress = ?, date_modified = ?
+        SET progress = ?, date_modified = ?, modified_by_id = ?
         WHERE changeid = ?
     ");
-    $updateStmt->execute([$progress, time(), $changeid]);
+    $updateStmt->execute([$progress, time(), $actorId, $changeid]);
 
     // Add timeline entry
     $timelineStmt = $db->prepare("
         INSERT INTO courses_changes_timeline (changeid, field, previous_value, new_value, changed_by_id, changed_at)
         VALUES (?, ?, ?, ?, ?, ?)
     ");
-    // Get the authenticated user (persist the people.id FK).
-    $authenticatedUser = getAuthenticatedUser();
-    $userData = getUserData($authenticatedUser);
-    $actorId = $userData['id'] ?? null;
-
     $timelineStmt->execute([
         $changeid,
         'progress',
