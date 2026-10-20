@@ -84,6 +84,7 @@ function appNavigation(): array
     $colleagues = [
         ['key' => 'people',              'label' => 'All People',           'href' => $base . '/people.php'],
         ['key' => 'teams',               'label' => 'CLB Teams',            'href' => $base . '/teams.php'],
+        ['key' => 'ministries',          'label' => 'Ministries',           'href' => $base . '/ministries.php'],
         ['key' => 'partners',            'label' => 'Corporate Partners',   'href' => $base . '/partners/'],
         ['key' => 'partners-development', 'label' => 'Development Partners', 'href' => $base . '/partners-development/'],
     ];

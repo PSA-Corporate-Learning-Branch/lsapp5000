@@ -30,12 +30,12 @@ class CourseFeedbackTest extends TestCase
 
     public function testCompileCountsChoicesAndCollectsText(): void
     {
-        $compiled = courseSurveyCompile($this->questions(), [
-            json_encode(['rating' => '2', 'comment' => 'Great']),
-            json_encode(['rating' => '2', 'comment' => '']),
-            json_encode(['rating' => '1']),
-            'not json',
-        ]);
+        $compiled = compileSurveyResponses([
+            ['response_json' => json_encode(['rating' => '2', 'comment' => 'Great'])],
+            ['response_json' => json_encode(['rating' => '2', 'comment' => ''])],
+            ['response_json' => json_encode(['rating' => '1'])],
+            ['response_json' => 'not json'],
+        ], $this->questions());
 
         $this->assertSame(['total' => 3, 'values' => ['2' => 2, '1' => 1]], $compiled['rating']);
         $this->assertSame(['total' => 1, 'values' => ['Great']], $compiled['comment']);

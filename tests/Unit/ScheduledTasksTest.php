@@ -13,6 +13,9 @@ class ScheduledTasksTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        if (!defined('PHP_CLI')) {
+            define('PHP_CLI', PHP_BINARY);
+        }
         require_once __DIR__ . '/../../includes/scheduler.php';
     }
 
@@ -27,7 +30,7 @@ class ScheduledTasksTest extends TestCase
     public function testScheduledTasksSeedsExpectedCount(): void
     {
         $count = (int)$this->db->query("SELECT COUNT(*) FROM scheduled_tasks")->fetchColumn();
-        $this->assertSame(24, $count);
+        $this->assertSame(25, $count);
     }
 
     public function testScheduledTasksSeedKeys(): void
@@ -58,6 +61,7 @@ class ScheduledTasksTest extends TestCase
             'content_index',
             'repo_index',
             'survey_course_sync',
+            'ministry_sync',
         ];
         $this->assertSame($expected, $keys);
     }
@@ -86,6 +90,19 @@ class ScheduledTasksTest extends TestCase
 
         $this->assertSame('Process Newsletter Email Queue', $task['label']);
         $this->assertSame([PHP_BINARY, $projectRoot . 'newsletters/process_email_queue.php'], $task['command']);
+    }
+
+    public function testMinistrySyncRunsWeeklyOnAllPlatforms(): void
+    {
+        $task = scheduledTaskRegistry()['ministry_sync'];
+        $projectRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
+
+        $this->assertSame([PHP_BINARY, $projectRoot . 'tools/ministry-sync.php'], $task['command']);
+        $this->assertSame('0 5 * * 1', $task['schedule']);
+        $this->assertSame('any', $task['platform']);
+        $row = $this->db->query("SELECT schedule, enabled FROM scheduled_tasks WHERE key = 'ministry_sync'")->fetch();
+        $this->assertSame($task['schedule'], $row['schedule']);
+        $this->assertSame(1, (int)$row['enabled']);
     }
 
     public function testSqliteBackupTaskReturnsTrustedCommandArguments(): void

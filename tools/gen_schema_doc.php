@@ -46,7 +46,7 @@ $GROUPS = [
         'topics', 'audiences', 'delivery_methods', 'link_types', 'relationship_types',
         'completion_models', 'hosting_platforms', 'course_technologies', 'learning_outcomes',
         'courses_hosting_platforms', 'courses_course_technologies', 'courses_learning_outcomes',
-        'courses_related_courses',
+        'courses_related_courses', 'ministries',
     ],
     'Partners & platforms' => [
         'partners', 'partner_aliases', 'partner_contacts', 'platforms',
@@ -271,6 +271,10 @@ function renderTable(string $name, array $info): string
 $mainDb = new PDO('sqlite::memory:');
 $mainDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $mainDb->exec('PRAGMA foreign_keys = OFF;');
+// Seed statements can fire audit triggers already declared earlier in the schema.
+$mainDb->sqliteCreateFunction('audit_actor', static fn () => 'schema-doc', 0);
+$mainDb->sqliteCreateFunction('audit_ip', static fn () => 'cli', 0);
+$mainDb->sqliteCreateFunction('audit_diff', static fn ($old, $new) => null, 2);
 $mainDb->exec(file_get_contents($schemaPath));
 $main = introspect($mainDb);
 
