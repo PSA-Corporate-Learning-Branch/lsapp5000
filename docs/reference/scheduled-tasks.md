@@ -116,6 +116,7 @@ scheduled_tasks (
 | `content_index` | `*/10 * * * *` | Windows | Index content and links of scanned text files (waits for a completed scan per source) |
 | `repo_index` | `*/15 * * * *` | Any | Enumerate org repos daily; index course-attached / `lsapp-index`-tagged repos on push |
 | `survey_course_sync` | `0 * * * *` | Any | Add a pending survey for each Active course's CHEFS form ID that has none |
+| `ministry_sync` | `0 5 * * 1` | Any | Sync the ministry directory from the public JSON feed weekly |
 
 ---
 
@@ -213,6 +214,44 @@ Adds a `pending` survey to `surveys.db` for every Active course whose CHEFS form
 
 **Database:** `surveys.db` (`surveys`), reads `course_management.db` (`courses`)
 **See also:** [Surveys](../guides/surveys.md#course-survey-sync)
+
+---
+
+### Ministry Directory Sync
+
+**Key:** `ministry_sync`
+**Script:** `tools/ministry-sync.php`
+**Default schedule:** Monday at 5am, America/Vancouver (`0 5 * * 1`)
+
+Syncs the public [BC ministry names feed](https://raw.githubusercontent.com/bcgov/ministry-org-names/refs/heads/main/ministry-names.json) into `course_management.db` (`ministries`) for shared lookups (#547). No GitHub credentials are required. The existing scheduler registers the task automatically; its schedule, enabled state, output, and **Run Now** action are available in **Settings > Scheduled Tasks**.
+
+Authenticated users can browse the directory at **Colleagues > Ministries** (`/ministries.php`). The read-only view groups ministries by sector and lists names, acronyms, and active/inactive status. Sectors and the ministries within them are alphabetized.
+
+Deploy the table before the scheduler runs the new task, then populate it:
+
+```bash
+php tools/migrate_ministries.php
+php tools/ministry-sync.php --dry-run
+php tools/ministry-sync.php
+```
+
+The migration is safe to repeat. Fresh databases created from `database/schema.sql` already have the table. No additional cron entry is needed.
+
+`acronym` is the unique, case-insensitive sync and lookup key, stored uppercase by the sync. Each row also has a stable local numeric `id`, `name`, `sector`, `is_active`, `created_at`, and `updated_at`. Existing acronyms retain their IDs when names or sectors change. Missing entries become inactive; returning acronyms reactivate the same row. An acronym change creates a new row and leaves the former acronym inactive: the feed has no permanent upstream identifiers with which to infer continuity.
+
+The full response must be valid, non-empty JSON with non-empty string fields and unique acronyms before any writes occur. HTTP/network errors, malformed feeds, and database failures leave the previous directory intact and produce a nonzero exit status. Changes are transactional and audited; identical snapshots make no writes. Dry runs report proposed additions, updates (including reactivations), and deactivations without writing. The scheduler records the last run time, exit status, and output for monitoring.
+
+Shared lookup helpers in `includes/ministry_service.php` accept the main application's PDO connection:
+
+```php
+require_once __DIR__ . '/includes/ministry_service.php';
+
+$ministries = getMinistries($db); // Active entries, sorted by name.
+$ministry = getMinistryByAcronym($db, 'CITZ'); // Includes inactive historical entries.
+$allMinistries = getMinistries($db, true);
+```
+
+Newsletter subscriber and survey respondent fields can use this directory in subsequent work; they are not populated or changed by this task. The HTTP adapter is separate from persistence so a future API can replace the temporary JSON source.
 
 ---
 

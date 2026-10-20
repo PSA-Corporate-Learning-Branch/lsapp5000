@@ -2,12 +2,12 @@
 
 > This page is generated from `database/schema.sql` by `tools/gen_schema_doc.php`. Do not edit it by hand — re-run the generator after a schema change. `database/schema.sql` is the canonical source.
 
-The application uses SQLite. The main database holds 94 tables plus 3 FTS5 search tables. Audit triggers (`audit_*`) mirror row changes into `audit_log`; they are numerous and generated alongside the tables, so they are not enumerated here — see the `CREATE TRIGGER audit_*` statements in `database/schema.sql`.
+The application uses SQLite. The main database holds 97 tables plus 3 FTS5 search tables and 1 views. Audit triggers (`audit_*`) mirror row changes into `audit_log`; they are numerous and generated alongside the tables, so they are not enumerated here — see the `CREATE TRIGGER audit_*` statements in `database/schema.sql`.
 
 ## Table groups
 
 - **Core** — `classes`, `classes_notes`, `classes_people`, `courses`, `courses_links`, `courses_notes`, `courses_people`, `people`, `venues`
-- **Taxonomies** — `audiences`, `completion_models`, `course_technologies`, `courses_course_technologies`, `courses_hosting_platforms`, `courses_learning_outcomes`, `courses_related_courses`, `delivery_methods`, `hosting_platforms`, `learning_outcomes`, `link_types`, `relationship_types`, `topics`
+- **Taxonomies** — `audiences`, `completion_models`, `course_technologies`, `courses_course_technologies`, `courses_hosting_platforms`, `courses_learning_outcomes`, `courses_related_courses`, `delivery_methods`, `hosting_platforms`, `learning_outcomes`, `link_types`, `ministries`, `relationship_types`, `topics`
 - **Partners & platforms** — `courses_development_partners`, `development_partners`, `partner_aliases`, `partner_contacts`, `partners`, `platforms`
 - **Teams & functions** — `course_team_roles`, `functions`, `functions_people`, `functions_teams`, `teams`
 - **Change requests** — `classes_changes`, `courses_changes`, `courses_changes_categories`, `courses_changes_comments`, `courses_changes_files`, `courses_changes_links`, `courses_changes_timeline`
@@ -22,7 +22,7 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 - **GitHub repo index** — `github_repos`, `repo_files`, `repo_index_runs`, `repo_links`
 - **Documentation & tasks** — `course_repo_conversion_jobs`, `documentation_write_limits`, `github_docs`, `scheduled_tasks`
 - **Other domains** — `resource_reviews`, `saved_queries`
-- **Other tables** — `doc_section_pages`, `doc_section_teams`, `doc_sections`, `documentation_bookmarks`, `documentation_page_owners`, `functions_documentation`
+- **Other tables** — `change_notification_bundles`, `doc_section_pages`, `doc_section_teams`, `doc_sections`, `documentation_bookmarks`, `documentation_page_owners`, `elm_course_stats`, `functions_documentation`
 
 ## Core
 
@@ -277,6 +277,7 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 | `email_notification_mode` | TEXT | NOT NULL | `'instant'` |  |
 | `annual_vacation_days` | INTEGER | NOT NULL | `20` |  |
 | `is_external` | INTEGER | NOT NULL | `0` |  |
+| `account_type` | TEXT | NOT NULL | `'staff'` |  |
 | `dashboard_widgets` | TEXT |  |  |  |
 
 **Constraints:**
@@ -284,6 +285,7 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 - `CHECK(role_level IN (0, 1, 2))`
 - `CHECK(email_notification_mode IN ('instant', 'daily_digest'))`
 - `CHECK(is_external IN (0, 1))`
+- `CHECK(account_type IN ('staff', 'partner', 'external'))`
 
 **Indexes:** `idx_people_idir_nocase`, `idx_people_role`
 
@@ -476,6 +478,24 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 **Constraints:**
 - `CHECK(url_type IN ('url', 'path'))`
 
+### `ministries`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | INTEGER |  |  | PK |
+| `acronym` | TEXT | NOT NULL |  |  |
+| `name` | TEXT | NOT NULL |  |  |
+| `sector` | TEXT | NOT NULL |  |  |
+| `is_active` | INTEGER | NOT NULL | `1` |  |
+| `created_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
+| `updated_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
+
+**Constraints:**
+- `CHECK(length(trim(acronym)) > 0)`
+- `CHECK(length(trim(name)) > 0)`
+- `CHECK(length(trim(sector)) > 0)`
+- `CHECK(is_active IN (0, 1))`
+
 ### `relationship_types`
 
 | Column | Type | Null | Default | Key |
@@ -552,16 +572,12 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 |---|---|---|---|---|
 | `id` | INTEGER |  |  | PK |
 | `partner_id` | INTEGER |  |  | → partners(id) |
-| `idir` | TEXT |  |  |  |
-| `person_id` | INTEGER |  |  | → people(id) |
-| `email` | TEXT |  |  |  |
-| `name` | TEXT |  |  |  |
-| `title` | TEXT |  |  |  |
+| `person_id` | INTEGER | NOT NULL |  | → people(id) |
 | `role` | TEXT |  |  |  |
 | `added_at` | TEXT |  |  |  |
 | `retired_at` | TEXT |  |  |  |
 
-**Indexes:** `idx_partner_contacts_partner_id`, `idx_partner_contacts_person_id`
+**Indexes:** `idx_partner_contacts_partner_id`, `idx_partner_contacts_person_id`, `uq_partner_contacts_active`
 
 ### `partners`
 
@@ -793,6 +809,8 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 |---|---|---|---|---|
 | `id` | INTEGER |  |  | PK |
 | `idir` | TEXT | NOT NULL |  |  |
+| `kind` | TEXT | NOT NULL | `'staff'` |  |
+| `partner_id` | INTEGER |  |  | → partners(id) |
 | `name` | TEXT |  |  |  |
 | `email` | TEXT |  |  |  |
 | `title` | TEXT |  |  |  |
@@ -807,9 +825,10 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 | `created_at` | TEXT | NOT NULL | `datetime('now', 'localtime')` |  |
 
 **Constraints:**
+- `CHECK(kind IN ('staff', 'partner_contact'))`
 - `CHECK(status IN ('Pending', 'Approved', 'Denied'))`
 
-**Indexes:** `idx_access_requests_idir`, `idx_access_requests_status`
+**Indexes:** `idx_access_requests_idir`, `idx_access_requests_kind`, `idx_access_requests_status`, `uq_access_requests_scope`
 
 ### `app_settings`
 
@@ -1743,6 +1762,27 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 
 ## Other tables
 
+### `change_notification_bundles`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | INTEGER |  |  | PK |
+| `changeid` | TEXT | NOT NULL |  |  |
+| `recipient_email` | TEXT | NOT NULL |  |  |
+| `person_id` | INTEGER |  |  |  |
+| `window_start` | INTEGER | NOT NULL |  |  |
+| `due_at` | INTEGER | NOT NULL |  |  |
+| `payload_json` | TEXT | NOT NULL |  |  |
+| `status` | TEXT | NOT NULL | `'pending'` |  |
+| `email_queue_id` | INTEGER |  |  |  |
+| `digest_item_id` | INTEGER |  |  |  |
+| `last_error` | TEXT |  |  |  |
+
+**Constraints:**
+- `CHECK(status IN ('pending', 'queued', 'digest', 'skipped'))`
+
+**Indexes:** `idx_change_notification_due`, `idx_change_notification_recipient`
+
 ### `doc_section_pages`
 
 | Column | Type | Null | Default | Key |
@@ -1793,6 +1833,43 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 
 **Indexes:** `idx_documentation_page_owners_person`
 
+### `elm_course_stats`
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | INTEGER |  |  | PK |
+| `sync_run_id` | INTEGER | NOT NULL |  | → sync_runs(sync_id) |
+| `captured_at` | TEXT | NOT NULL |  |  |
+| `item_code` | TEXT | NOT NULL |  |  |
+| `course_item_code` | TEXT |  |  |  |
+| `course_name` | TEXT |  |  |  |
+| `start_date` | TEXT |  |  |  |
+| `end_date` | TEXT |  |  |  |
+| `type` | TEXT |  |  |  |
+| `facility` | TEXT |  |  |  |
+| `city` | TEXT |  |  |  |
+| `class_status` | TEXT |  |  |  |
+| `min_enroll` | INTEGER |  |  |  |
+| `max_enroll` | INTEGER |  |  |  |
+| `enrolled` | INTEGER |  | `0` |  |
+| `reserved_seats` | INTEGER |  | `0` |  |
+| `pending_approval` | INTEGER |  | `0` |  |
+| `waitlisted` | INTEGER |  | `0` |  |
+| `dropped` | INTEGER |  | `0` |  |
+| `denied` | INTEGER |  | `0` |  |
+| `completed` | INTEGER |  | `0` |  |
+| `not_completed` | INTEGER |  | `0` |  |
+| `in_progress` | INTEGER |  | `0` |  |
+| `planned` | INTEGER |  | `0` |  |
+| `waived` | INTEGER |  | `0` |  |
+| `enroll_date` | TEXT |  |  |  |
+| `drop_date` | TEXT |  |  |  |
+| `reminder_date` | TEXT |  |  |  |
+| `last_waitlist_date` | TEXT |  |  |  |
+| `raw_json` | TEXT |  |  |  |
+
+**Indexes:** `idx_elm_course_stats_course_item`, `idx_elm_course_stats_item`, `idx_elm_course_stats_run`
+
 ### `functions_documentation`
 
 | Column | Type | Null | Default | Key |
@@ -1806,6 +1883,10 @@ The application uses SQLite. The main database holds 94 tables plus 3 FTS5 searc
 FTS5 virtual tables backing global and per-subsystem search. Each mirrors columns from its base table and is kept in sync by triggers.
 
 `courses_fts`, `github_docs_fts`, `repo_files_fts`
+
+## Views
+
+`elm_course_stats_latest`
 
 ## Separate databases
 

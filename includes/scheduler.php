@@ -201,6 +201,13 @@ function scheduledTaskRegistry(): array
             'platform' => 'any',
             'sort_order' => 24,
         ],
+        'ministry_sync' => [
+            'label' => 'Ministry Directory Sync',
+            'command' => [PHP_CLI, $projectRoot . 'tools/ministry-sync.php'],
+            'schedule' => '0 5 * * 1',
+            'platform' => 'any',
+            'sort_order' => 25,
+        ],
     ];
 }
 

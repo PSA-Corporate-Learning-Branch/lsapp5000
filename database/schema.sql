@@ -1472,6 +1472,18 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log(actor);
 
 
+-- Shared ministry directory (#547). Acronym is the feed key; IDs remain stable.
+-- Missing ministries are marked inactive, never deleted by the weekly sync.
+CREATE TABLE IF NOT EXISTS ministries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    acronym TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(acronym)) > 0),
+    name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+    sector TEXT NOT NULL CHECK(length(trim(sector)) > 0),
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
 -- =====================================================
 -- SCHEDULED TASKS
 -- =====================================================
@@ -1517,7 +1529,8 @@ INSERT OR IGNORE INTO scheduled_tasks (key, label, command, schedule, platform, 
     ('ical_publish',             'Calendar Feed Publisher',       'tools/publish_ical_feeds.php',                '*/5 * * * *', 'any',     21),
     ('content_index',            'Content Index',                 'tools/content-index.php',                     '*/10 * * * *','windows', 22),
     ('repo_index',               'GitHub Repo Index',             'tools/repo-index.php',                        '*/15 * * * *','any',     23),
-    ('survey_course_sync',       'Course Survey Sync',            'tools/survey-course-sync.php',                '0 * * * *',   'any',     24);
+    ('survey_course_sync',       'Course Survey Sync',            'tools/survey-course-sync.php',                '0 * * * *',   'any',     24),
+    ('ministry_sync',            'Ministry Directory Sync',        'tools/ministry-sync.php',                     '0 5 * * 1',   'any',     25);
 
 -- Course "convert legacy content folder to GitHub repo" job queue.
 -- Each row is a one-off background job: the course page enqueues it (instant);
@@ -4737,3 +4750,25 @@ VALUES ('course-change-updated', 'course.change.updated', 'Course Change Updated
     '<p>The change request for {{course_name}} was updated.</p><p><a href="{{view_url}}">View request</a></p>',
     'The change request for {{course_name}} was updated. View: {{view_url}}',
     'dynamic', 'Corporate.Learning.NoReply@gov.bc.ca');
+
+-- Ministry directory audit trail.
+CREATE TRIGGER audit_ministries_ins AFTER INSERT ON ministries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('ministries.inserted', 'ministries', CAST(NEW.id AS TEXT), 'insert', audit_actor(), audit_ip(),
+        json_object('acronym', NEW.acronym, 'name', NEW.name, 'sector', NEW.sector, 'is_active', NEW.is_active));
+END;
+CREATE TRIGGER audit_ministries_upd AFTER UPDATE ON ministries
+WHEN OLD.acronym IS NOT NEW.acronym OR OLD.name IS NOT NEW.name
+    OR OLD.sector IS NOT NEW.sector OR OLD.is_active IS NOT NEW.is_active
+BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json)
+    VALUES ('ministries.updated', 'ministries', CAST(NEW.id AS TEXT), 'update', audit_actor(), audit_ip(),
+        audit_diff(
+            json_object('acronym', OLD.acronym, 'name', OLD.name, 'sector', OLD.sector, 'is_active', OLD.is_active),
+            json_object('acronym', NEW.acronym, 'name', NEW.name, 'sector', NEW.sector, 'is_active', NEW.is_active)));
+END;
+CREATE TRIGGER audit_ministries_del AFTER DELETE ON ministries BEGIN
+    INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+    VALUES ('ministries.deleted', 'ministries', CAST(OLD.id AS TEXT), 'delete', audit_actor(), audit_ip(),
+        json_object('acronym', OLD.acronym, 'name', OLD.name, 'sector', OLD.sector, 'is_active', OLD.is_active));
+END;
