@@ -77,6 +77,8 @@ Any LSApp administrator (role level 1 or 2) can open **Partners → Migrate Cour
 
 The move marks source learning partners inactive and preserves their records and contacts. Administrator access is not transferred; new administrators request access to the destination through LearningHUB. An inactive partner's old portal URL no longer accepts course changes or new access requests.
 
+The source partner's detail page displays **Decommissioned**, with the date, administrator, successor partner, and number of courses transferred. This is recorded even for partners with no courses. Earlier migrations can recover their successor from course-history entries matching the decommissioning audit event. If an older inactive partner has no recorded details, the page says **Not recorded** rather than inventing a date or successor.
+
 Old partner names and import aliases are redirected to the destination so later ELM imports retain the new assignment. Ambiguous aliases or duplicate development partner names must be resolved before migration. Everything is saved in one transaction; a failure leaves the original data intact.
 
 Each course shows **Partner assignment history** below its partner details in the sidebar. It records the previous partner, new partner, date, and actor for migrations and subsequent individual reassignments. Names are saved as they were at the time, so history stays readable after a partner is renamed or deleted. History begins when the schema migration is installed; it does not reconstruct earlier changes.

@@ -54,6 +54,13 @@ class PartnerMigrationRequestTest extends TestCase
         $this->assertStringContainsString('Partner assignment history (1)', $course['body']);
         $this->assertStringContainsString('Previous Learning Partner', $course['body']);
         $this->assertStringContainsString('Destination Learning Partner', $course['body']);
+        $partner = $this->requestPage('partner_view.php', ['id' => '9001']);
+        $this->assertPageRenders($partner);
+        $this->assertStringContainsString('This learning partner has been decommissioned', $partner['body']);
+        $this->assertStringContainsString('Successor partner', $partner['body']);
+        $this->assertStringContainsString('Destination Learning Partner', $partner['body']);
+        $this->assertStringContainsString('partner_view.php?id=9002', $partner['body']);
+        $this->assertStringContainsString('Courses transferred', $partner['body']);
 
         $replay = $this->post($fields);
         $this->assertPageRenders($replay);
@@ -151,5 +158,16 @@ class PartnerMigrationRequestTest extends TestCase
         $result = createPartnerContactRequest($this->db, 9001, ['idir' => 'TEST001', 'name' => 'Test User', 'email' => 'test@example.com']);
         $this->assertSame('danger', $result['type']);
         $this->assertFalse($result['queued']);
+    }
+
+    public function testInactivePartnerWithNoAuditHistoryShowsUnknownDetails(): void
+    {
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 9001;
+            DELETE FROM audit_log WHERE entity_type = 'partners' AND entity_id = '9001'");
+        $response = $this->requestPage('partner_view.php', ['id' => '9001']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('This learning partner has been decommissioned', $response['body']);
+        $this->assertStringContainsString('Not recorded', $response['body']);
+        $this->assertStringContainsString('No successor partner recorded.', $response['body']);
     }
 }

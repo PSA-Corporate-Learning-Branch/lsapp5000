@@ -211,6 +211,10 @@ function migratePartnerCourses(
               WHERE learninghub_partner_id = ?"
         );
         $retire = $db->prepare("UPDATE partners SET status = 'inactive' WHERE id = ?");
+        $recordDecommission = $db->prepare(
+            "INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+             VALUES ('partners.decommissioned', 'partners', ?, 'decommission', ?, audit_ip(), ?)"
+        );
         $linkDevelopment = $db->prepare(
             'INSERT INTO courses_development_partners (course_id, development_partner_id)
              SELECT course_id, ? FROM courses WHERE learninghub_partner_id = ?
@@ -238,6 +242,17 @@ function migratePartnerCourses(
             // The assignment-history trigger records every course's old/new partner.
             $move->execute([$targetId, $actor->personId, $partner['id']]);
             $retire->execute([$partner['id']]);
+            // Record the partner transition explicitly, even when it has no courses.
+            $recordDecommission->execute([
+                (string)$partner['id'],
+                $actor->idir,
+                json_encode([
+                    'partner_name' => $partner['name'],
+                    'successor_partner_id' => $targetId,
+                    'successor_partner_name' => $plan['target']['name'],
+                    'courses_moved' => count($source['courses']),
+                ], JSON_THROW_ON_ERROR),
+            ]);
         }
 
         $alias = $db->prepare(

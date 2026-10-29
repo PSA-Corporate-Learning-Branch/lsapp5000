@@ -1007,3 +1007,74 @@ function deletePartner(PDO $db, int $id): array
 
     return ['message' => "Partner \"{$name}\" deleted.", 'type' => 'success'];
 }
+
+/**
+ * Latest recorded decommissioning, used on inactive partner detail pages.
+ * Prefer the explicit migration event. For migrations predating that event,
+ * recover the successor only from course changes matching the actual inactive
+ * audit event's timestamp and actor. Never guess from today's alias mapping.
+ *
+ * @return array<string, mixed>|null
+ */
+function partnerDecommissionDetails(PDO $db, int $partnerId): ?array
+{
+    $stmt = $db->prepare(
+        "SELECT id, created_at, actor, context_json, event_type
+           FROM audit_log
+          WHERE entity_type = 'partners' AND entity_id = ?
+            AND (event_type = 'partners.decommissioned'
+                 OR json_extract(CASE WHEN json_valid(changes_json) THEN changes_json ELSE '{}' END, '$.status.new') = 'inactive')
+          ORDER BY id DESC LIMIT 1"
+    );
+    $stmt->execute([(string)$partnerId]);
+    $event = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($event === false) {
+        return null;
+    }
+
+    $context = json_decode((string)($event['context_json'] ?? '{}'), true) ?: [];
+    $successorId = $context['successor_partner_id'] ?? null;
+    $successorName = $context['successor_partner_name'] ?? null;
+    $coursesMoved = $context['courses_moved'] ?? null;
+    $recovered = false;
+    if ($event['event_type'] !== 'partners.decommissioned'
+        && $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'course_partner_history'")->fetchColumn()
+    ) {
+        $history = $db->prepare(
+            'SELECT to_partner_id, to_partner_name, COUNT(*) AS courses_moved
+               FROM course_partner_history
+              WHERE from_partner_id = ? AND changed_at = ? AND changed_by = ?
+                AND NOT EXISTS (
+                    SELECT 1 FROM audit_log
+                     WHERE entity_type = \'partners\' AND entity_id = ? AND event_type = \'partners.decommissioned\'
+                )
+              GROUP BY to_partner_id, to_partner_name'
+        );
+        $history->execute([$partnerId, $event['created_at'], $event['actor'], (string)$partnerId]);
+        $matches = $history->fetchAll(PDO::FETCH_ASSOC);
+        if (count($matches) === 1) {
+            $successorId = $matches[0]['to_partner_id'];
+            $successorName = $matches[0]['to_partner_name'];
+            $coursesMoved = (int)$matches[0]['courses_moved'];
+            $recovered = true;
+        }
+    }
+
+    $successor = $db->prepare('SELECT id FROM partners WHERE id = ?');
+    $successor->execute([$successorId]);
+    $successorExists = $successor->fetchColumn() !== false;
+    $person = $db->prepare('SELECT idir, name, preferred_name, last_name FROM people WHERE idir = ? COLLATE NOCASE');
+    $person->execute([$event['actor']]);
+    $actor = $person->fetch(PDO::FETCH_ASSOC);
+
+    return [
+        'decommissioned_at' => $event['created_at'],
+        'actor' => $event['actor'],
+        'actor_name' => $actor === false ? null : partnerContactDisplayName($actor),
+        'actor_idir' => $actor === false ? null : $actor['idir'],
+        'successor_id' => $successorExists ? (int)$successorId : null,
+        'successor_name' => $successorName,
+        'courses_moved' => $coursesMoved,
+        'recovered_from_course_history' => $recovered,
+    ];
+}

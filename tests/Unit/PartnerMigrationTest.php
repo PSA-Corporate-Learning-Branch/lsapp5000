@@ -12,6 +12,7 @@ class PartnerMigrationTest extends TestCase
     {
         parent::setUp();
         require_once __DIR__ . '/../../includes/partner_migration_service.php';
+        require_once __DIR__ . '/../../includes/partner_service.php';
         require_once __DIR__ . '/../../includes/course/_partner_history.php';
         require_once __DIR__ . '/../../sync/includes/partner_resolver.php';
         $this->db->exec('PRAGMA foreign_keys = ON');
@@ -76,6 +77,14 @@ class PartnerMigrationTest extends TestCase
         $this->assertSame('New Partner', $entry['to_partner_name']);
         $this->assertSame('MIGRATOR', $entry['changed_by']);
         $this->assertNotEmpty($entry['changed_at']);
+        $decommission = partnerDecommissionDetails($this->db, 9001);
+        $this->assertSame('MIGRATOR', $decommission['actor']);
+        $this->assertSame('Migration Admin', $decommission['actor_name']);
+        $this->assertSame(9003, $decommission['successor_id']);
+        $this->assertSame('New Partner', $decommission['successor_name']);
+        $this->assertSame(1, $decommission['courses_moved']);
+        $this->assertNotEmpty($decommission['decommissioned_at']);
+        $this->assertFalse($decommission['recovered_from_course_history']);
         foreach (['OA', 'oa', 'OB', 'Old A', 'Old B'] as $alias) {
             $this->assertSame([9003, 'New Partner'], resolvePartnerAlias($this->db, $alias));
         }
@@ -114,6 +123,75 @@ class PartnerMigrationTest extends TestCase
         $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM development_partners')->fetchColumn());
         $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM courses_development_partners')->fetchColumn());
         $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM audit_log WHERE event_type = 'partners.decommissioned'")->fetchColumn());
+    }
+
+    public function testEmptyPartnerStillRecordsDecommissionDateActorAndSuccessor(): void
+    {
+        $plan = previewPartnerMigration($this->db, [9004], 9003, []);
+        $result = migratePartnerCourses(
+            $this->db,
+            $this->actor,
+            [9004],
+            9003,
+            [],
+            partnerMigrationReviewToken($plan, 'session-key'),
+            'session-key'
+        );
+        $this->assertSame('success', $result['type']);
+        $decommission = partnerDecommissionDetails($this->db, 9004);
+        $this->assertSame(0, $decommission['courses_moved']);
+        $this->assertSame('MIGRATOR', $decommission['actor']);
+        $this->assertSame(9003, $decommission['successor_id']);
+        $this->assertNotEmpty($decommission['decommissioned_at']);
+    }
+
+    public function testEarlierMigrationDetailsCanBeRecoveredFromMatchingHistory(): void
+    {
+        $this->assertSame('success', $this->move()['type']);
+        $this->db->exec("DELETE FROM audit_log WHERE event_type = 'partners.decommissioned';
+            UPDATE audit_log SET created_at = '2026-10-29 10:00:00' WHERE entity_type = 'partners' AND action = 'update';
+            UPDATE course_partner_history SET changed_at = '2026-10-29 10:00:00'");
+        $decommission = partnerDecommissionDetails($this->db, 9002);
+        $this->assertSame('2026-10-29 10:00:00', $decommission['decommissioned_at']);
+        $this->assertSame('MIGRATOR', $decommission['actor']);
+        $this->assertSame(9003, $decommission['successor_id']);
+        $this->assertSame(2, $decommission['courses_moved']);
+        $this->assertTrue($decommission['recovered_from_course_history']);
+
+        $this->db->exec("UPDATE course_partner_history SET changed_by = 'someone-else'");
+        $this->assertNull(partnerDecommissionDetails($this->db, 9002)['successor_name']);
+    }
+
+    public function testDecommissionKeepsSuccessorNameAfterPartnerIsDeleted(): void
+    {
+        $this->assertSame('success', $this->move()['type']);
+        $this->db->exec('UPDATE courses SET learninghub_partner_id = NULL WHERE learninghub_partner_id = 9003;
+            DELETE FROM partner_aliases WHERE partner_id = 9003;
+            DELETE FROM partners WHERE id = 9003');
+        $decommission = partnerDecommissionDetails($this->db, 9001);
+        $this->assertNull($decommission['successor_id']);
+        $this->assertSame('New Partner', $decommission['successor_name']);
+    }
+
+    public function testManualDecommissionDoesNotInventSuccessorOrMissingHistory(): void
+    {
+        $this->assertNull(partnerDecommissionDetails($this->db, 9004));
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 9004");
+        $decommission = partnerDecommissionDetails($this->db, 9004);
+        $this->assertSame('MIGRATOR', $decommission['actor']);
+        $this->assertNull($decommission['successor_name']);
+        $this->assertNull($decommission['courses_moved']);
+    }
+
+    public function testLaterManualDecommissionSupersedesEarlierMigration(): void
+    {
+        $this->assertSame('success', $this->move()['type']);
+        $this->db->exec("UPDATE partners SET status = 'active' WHERE id = 9001;
+            UPDATE partners SET status = 'inactive' WHERE id = 9001");
+        $decommission = partnerDecommissionDetails($this->db, 9001);
+        $this->assertSame('MIGRATOR', $decommission['actor']);
+        $this->assertNull($decommission['successor_name']);
     }
 
     public function testNonAdminCannotMigrateEvenWithValidReview(): void
