@@ -52,14 +52,15 @@ function learningHubProbeResolveUrl(string $base, string $reference): string
 }
 
 /**
- * Read only the two named secrets; never execute a dotenv file as shell or PHP.
+ * Read only the requested credential keys; never execute a dotenv file as shell or PHP.
  * @return array<string, string>
  */
-function learningHubProbeCredentials(?string $file): array
+function learningHubProbeCredentials(?string $file, bool $wordpress = false): array
 {
     $values = [];
+    $required = $wordpress ? ['IDIR_USER', 'IDIR_PASS', 'LH_USER', 'LH_PASS'] : ['IDIR_USER', 'IDIR_PASS'];
     if ($file === null) {
-        foreach (['IDIR_USER', 'IDIR_PASS'] as $name) {
+        foreach ($required as $name) {
             $values[$name] = getenv($name) ?: '';
         }
     } else {
@@ -68,11 +69,14 @@ function learningHubProbeCredentials(?string $file): array
             throw new RuntimeException('Cannot read the specified credentials file.');
         }
         foreach (preg_split('/\r\n|\n|\r/', $contents) ?: [] as $line) {
-            if (!preg_match('/^\s*(?:export\s+)?(IDIR_USER|IDIR_PASS)\s*=\s*(.*)$/', $line, $match)) {
+            if (!preg_match('/^\s*(?:export\s+)?(IDIR_USER|IDIR_PASS|LH_USER|LH_PASS)\s*=\s*(.*)$/', $line, $match)) {
+                continue;
+            }
+            if (!in_array($match[1], $required, true)) {
                 continue;
             }
             if (isset($values[$match[1]])) {
-                throw new RuntimeException('Duplicate IDIR key in credentials file.');
+                throw new RuntimeException('Duplicate credential key in credentials file.');
             }
             $value = trim($match[2]);
             if (str_starts_with($value, '"') || str_starts_with($value, "'")) {
@@ -88,6 +92,9 @@ function learningHubProbeCredentials(?string $file): array
     }
     if (($values['IDIR_USER'] ?? '') === '' || ($values['IDIR_PASS'] ?? '') === '') {
         throw new RuntimeException('Set both IDIR_USER and IDIR_PASS before attempting login.');
+    }
+    if ($wordpress && (($values['LH_USER'] ?? '') === '' || ($values['LH_PASS'] ?? '') === '')) {
+        throw new RuntimeException('Set both LH_USER and LH_PASS before attempting WordPress login.');
     }
     return $values;
 }
@@ -369,7 +376,6 @@ function learningHubProbeRun(callable $request, callable $log, ?array $credentia
         $log(($fields === null ? 'GET ' : 'POST ') . $label . ': HTTP ' . (int) $response['status']);
         if (learningHubProbeIsWordPress($response, $url)) {
             $log('PASS: received the WordPress REST index as JSON. No sync was run.');
-            $log('This proves gateway access only; WordPress administrator/API authorization is still untested.');
             return 0;
         }
         if (in_array($response['status'], [301, 302, 303, 307, 308], true)) {
