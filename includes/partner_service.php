@@ -438,6 +438,12 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
  */
 function createPartnerContactRequest(PDO $db, int $partnerId, array $data): array
 {
+    $partnerStatus = $db->prepare('SELECT status FROM partners WHERE id = ?');
+    $partnerStatus->execute([$partnerId]);
+    if ($partnerStatus->fetchColumn() === 'inactive') {
+        return ['message' => 'This learning partner is inactive. Request access to an active partner instead.', 'type' => 'danger', 'queued' => false];
+    }
+
     $idir = strtolower(trim((string)($data['idir'] ?? '')));
     $name = sanitizeText(trim((string)($data['name'] ?? '')));
     $email = trim((string)($data['email'] ?? ''));

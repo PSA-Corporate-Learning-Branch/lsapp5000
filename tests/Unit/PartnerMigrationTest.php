@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Tests\Unit;
+
+use App\Tests\TestCase;
+
+class PartnerMigrationTest extends TestCase
+{
+    private \Actor $actor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        require_once __DIR__ . '/../../includes/partner_migration_service.php';
+        require_once __DIR__ . '/../../includes/course/_partner_history.php';
+        require_once __DIR__ . '/../../sync/includes/partner_resolver.php';
+        $this->db->exec('PRAGMA foreign_keys = ON');
+        $this->db->exec("INSERT INTO people (id, idir, name, role_level) VALUES (99001, 'MIGRATOR', 'Migration Admin', 1)");
+        $this->actor = new \Actor('MIGRATOR', 99001, 1);
+        $this->db->sqliteCreateFunction('audit_actor', fn () => 'MIGRATOR', 0);
+        $this->db->exec(
+            "INSERT INTO partners (id, name, slug, status) VALUES
+                (9001, 'Old A', 'old-a', 'active'), (9002, 'Old B', 'old-b', 'active'),
+                (9003, 'New Partner', 'new-partner', 'active'), (9004, 'Unrelated', 'unrelated', 'active');
+             INSERT INTO courses (course_id, course_name, learninghub_partner_id, status, hub_published, course_name_slug, registration_link) VALUES
+                ('MA', 'Active A', 9001, 'Active', 1, 'active-a', 'https://example.com/a'),
+                ('MB', 'Draft B', 9002, 'Draft', 1, 'draft-b', 'https://example.com/b'),
+                ('MC', 'Inactive B', 9002, 'Inactive', 0, 'inactive-b', 'https://example.com/c'),
+                ('MT', 'Target course', 9003, 'Active', 1, 'target-course', 'https://example.com/t');
+             INSERT INTO partner_aliases (alias, partner_id) VALUES ('OA', 9001), ('OB', 9002);
+             INSERT INTO partner_contacts (partner_id, person_id, role) VALUES (9001, 99001, 'Admin');
+             INSERT INTO development_partners (id, name, status) VALUES (9901, 'Existing credit', 'active');
+             INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('MB', 9901);"
+        );
+    }
+
+    private function move(?array $plan = null): array
+    {
+        $plan ??= previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        return migratePartnerCourses(
+            $this->db,
+            $this->actor,
+            [9001, 9002],
+            9003,
+            [9002],
+            partnerMigrationReviewToken($plan, 'session-key'),
+            'session-key'
+        );
+    }
+
+    public function testMovesEveryStatusPreservingCourseIdentityAccessAndExistingCredits(): void
+    {
+        $before = $this->db->query('SELECT * FROM courses ORDER BY course_id')->fetchAll();
+        $plan = previewPartnerMigration($this->db, [9002, 9001, 9001], 9003, [9002]);
+        $this->assertSame(3, $plan['course_count']);
+        $this->assertSame(1, $plan['hub_count']);
+        $this->assertSame('success', $this->move($plan)['type']);
+        $after = $this->db->query('SELECT * FROM courses ORDER BY course_id')->fetchAll();
+        foreach ($before as $i => $course) {
+            if ($course['course_id'] !== 'MT') {
+                $this->assertSame(9003, (int)$after[$i]['learninghub_partner_id']);
+                $this->assertSame(99001, (int)$after[$i]['modified_by_person_id']);
+                $this->assertNotEmpty($after[$i]['modified_at']);
+                foreach (['learninghub_partner_id', 'modified_by_person_id', 'modified_at'] as $field) {
+                    unset($before[$i][$field], $after[$i][$field]);
+                }
+            }
+        }
+        $this->assertSame($before, $after);
+        $this->assertSame(['inactive', 'inactive', 'active', 'active'], $this->db->query('SELECT status FROM partners ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
+        $this->assertSame(9001, (int)$this->db->query('SELECT partner_id FROM partner_contacts')->fetchColumn());
+        $this->assertSame(3, (int)$this->db->query('SELECT COUNT(*) FROM courses_development_partners')->fetchColumn());
+        $this->assertSame(3, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+        $entry = coursePartnerHistoryLoad($this->db, 'MA')[0];
+        $this->assertSame('Old A', $entry['from_partner_name']);
+        $this->assertSame('New Partner', $entry['to_partner_name']);
+        $this->assertSame('MIGRATOR', $entry['changed_by']);
+        $this->assertNotEmpty($entry['changed_at']);
+        foreach (['OA', 'oa', 'OB', 'Old A', 'Old B'] as $alias) {
+            $this->assertSame([9003, 'New Partner'], resolvePartnerAlias($this->db, $alias));
+        }
+        $this->assertSame([], $this->db->query('PRAGMA foreign_key_check')->fetchAll());
+    }
+
+    public function testReusesAndReactivatesDevelopmentPartnerWithoutDuplicateCredit(): void
+    {
+        $this->db->exec("INSERT INTO development_partners (id, name, status) VALUES (9902, 'old b', 'inactive');
+            INSERT INTO courses_development_partners (course_id, development_partner_id) VALUES ('MB', 9902)");
+        $this->assertSame('success', $this->move()['type']);
+        $this->assertSame(2, (int)$this->db->query('SELECT COUNT(*) FROM development_partners')->fetchColumn());
+        $this->assertSame('active', $this->db->query('SELECT status FROM development_partners WHERE id = 9902')->fetchColumn());
+        $this->assertSame(3, (int)$this->db->query('SELECT COUNT(*) FROM courses_development_partners')->fetchColumn());
+    }
+
+    public function testChangedCoursesRequireAnotherReviewAndReplayDoesNothing(): void
+    {
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        $this->db->exec("INSERT INTO courses (course_id, learninghub_partner_id) VALUES ('LATE', 9001)");
+        $this->assertSame('warning', $this->move($plan)['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        $this->assertSame('success', $this->move($plan)['type']);
+        $this->assertSame('warning', $this->move($plan)['type']);
+        $this->assertSame(4, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public function testFailureRollsBackCoursesPartnersDevelopmentAliasesAndHistory(): void
+    {
+        $this->db->exec("CREATE TRIGGER fail_alias BEFORE INSERT ON partner_aliases BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+        $result = $this->move();
+        $this->assertSame('danger', $result['type']);
+        $this->assertSame([9001, 9002, 9002, 9003], array_map('intval', $this->db->query('SELECT learninghub_partner_id FROM courses ORDER BY course_id')->fetchAll(\PDO::FETCH_COLUMN)));
+        $this->assertSame(4, (int)$this->db->query("SELECT COUNT(*) FROM partners WHERE status = 'active'")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM development_partners')->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM courses_development_partners')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public function testNonAdminCannotMigrateEvenWithValidReview(): void
+    {
+        $this->actor = new \Actor('MIGRATOR', 99001, 0);
+        $this->assertSame('danger', $this->move()['type']);
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MA'")->fetchColumn());
+    }
+
+    public function testHistoryTracksOrdinaryReassignmentsAndSurvivesPartnerDeletion(): void
+    {
+        $this->db->exec("UPDATE courses SET learninghub_partner_id = 9004 WHERE course_id = 'MA';
+            UPDATE courses SET learninghub_partner_id = 9004 WHERE course_id = 'MA';
+            UPDATE courses SET learninghub_partner_id = NULL WHERE course_id = 'MA';
+            DELETE FROM partners WHERE id = 9004");
+        $history = coursePartnerHistoryLoad($this->db, 'MA');
+        $this->assertCount(2, $history);
+        $this->assertSame('Unrelated', $history[0]['from_partner_name']);
+        $this->assertNull($history[0]['from_partner_id']);
+        $this->assertNull($history[0]['to_partner_name']);
+        $this->assertSame('Unrelated', $history[1]['to_partner_name']);
+        $this->assertNull($history[1]['to_partner_id']);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidSelections')]
+    public function testInvalidSelectionIsRejected(array $sources, int $target, array $development): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        previewPartnerMigration($this->db, $sources, $target, $development);
+    }
+
+    public static function invalidSelections(): array
+    {
+        return [
+            'empty' => [[], 9003, []],
+            'self' => [[9001], 9001, []],
+            'missing target' => [[9001], 99999, []],
+            'missing source' => [[99999], 9003, []],
+            'malformed' => [['9001oops'], 9003, []],
+            'nested' => [[[9001]], 9003, []],
+            'unselected development' => [[9001], 9003, [9002]],
+        ];
+    }
+
+    public function testInactiveDestinationIsRejected(): void
+    {
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 9003");
+        $this->expectException(\InvalidArgumentException::class);
+        previewPartnerMigration($this->db, [9001], 9003, []);
+    }
+
+    public function testConflictingAliasIsNotStolenFromAnotherPartner(): void
+    {
+        $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('old a', 9004)");
+        $this->expectException(\InvalidArgumentException::class);
+        previewPartnerMigration($this->db, [9001], 9003, []);
+    }
+}

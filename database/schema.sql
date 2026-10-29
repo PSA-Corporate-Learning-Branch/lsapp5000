@@ -509,6 +509,37 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_partner_contacts_active
     ON partner_contacts(partner_id, person_id) WHERE retired_at IS NULL;
 
 -- Development Partners table (from CSV)
+-- BEGIN course partner assignment history
+-- Partner names are snapshots: keep the history readable after rename/deletion.
+-- This is a history ledger itself, not another audit_* table.
+CREATE TABLE IF NOT EXISTS course_partner_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL REFERENCES courses(course_id) ON DELETE CASCADE,
+    from_partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    from_partner_name TEXT,
+    to_partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    to_partner_name TEXT,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    changed_by TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_course_partner_history_course ON course_partner_history(course_id, id);
+CREATE TRIGGER IF NOT EXISTS course_partner_assignment_history
+AFTER UPDATE OF learninghub_partner_id ON courses
+WHEN OLD.learninghub_partner_id IS NOT NEW.learninghub_partner_id
+BEGIN
+    INSERT INTO course_partner_history (
+        course_id, from_partner_id, from_partner_name, to_partner_id, to_partner_name, changed_by
+    ) VALUES (
+        NEW.course_id,
+        OLD.learninghub_partner_id,
+        (SELECT name FROM partners WHERE id = OLD.learninghub_partner_id),
+        NEW.learninghub_partner_id,
+        (SELECT name FROM partners WHERE id = NEW.learninghub_partner_id),
+        audit_actor()
+    );
+END;
+-- END course partner assignment history
+
 CREATE TABLE development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive')),

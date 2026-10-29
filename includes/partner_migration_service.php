@@ -1,0 +1,271 @@
+<?php
+
+/** Bulk learning-partner reassignment, including import aliases and development credit. */
+
+require_once __DIR__ . '/actor.php';
+require_once __DIR__ . '/config.php';
+
+function partnerHistoryReady(PDO $db): bool
+{
+    return (int)$db->query(
+        "SELECT COUNT(*) FROM sqlite_master
+          WHERE (type = 'table' AND name = 'course_partner_history')
+             OR (type = 'trigger' AND name = 'course_partner_assignment_history')"
+    )->fetchColumn() === 2;
+}
+
+/** @return list<array<string, mixed>> */
+function partnerMigrationOptions(PDO $db): array
+{
+    return $db->query(
+        "SELECT p.*, COUNT(c.course_id) AS course_count
+           FROM partners p
+           LEFT JOIN courses c ON c.learninghub_partner_id = p.id
+          GROUP BY p.id ORDER BY p.name COLLATE NOCASE, p.id"
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * @param array<mixed> $values
+ * @return list<int>
+ */
+function partnerMigrationIds(array $values): array
+{
+    $ids = [];
+    foreach ($values as $value) {
+        $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            throw new InvalidArgumentException('Choose valid partners from the list.');
+        }
+        $ids[] = $id;
+    }
+    $ids = array_values(array_unique($ids));
+    sort($ids);
+    return $ids;
+}
+
+/**
+ * Read-only review, also rebuilt inside the write transaction before applying.
+ * Includes the actual course identities, not only counts, so an incoming course
+ * or an edit after review requires another review. No preview is stored in a URL.
+ *
+ * @param array<mixed> $sourceIds
+ * @param array<mixed> $developmentIds Source partners to retain as development partners.
+ * @return array<string, mixed>
+ */
+function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array $developmentIds): array
+{
+    if (!partnerHistoryReady($db)) {
+        throw new RuntimeException('Partner assignment history must be installed before migrating courses.');
+    }
+    $sourceIds = partnerMigrationIds($sourceIds);
+    $developmentIds = partnerMigrationIds($developmentIds);
+    if ($sourceIds === []) {
+        throw new InvalidArgumentException('Select at least one partner to move courses from.');
+    }
+    if (in_array($targetId, $sourceIds, true)) {
+        throw new InvalidArgumentException('The destination cannot also be a source partner.');
+    }
+    if (array_diff($developmentIds, $sourceIds) !== []) {
+        throw new InvalidArgumentException('Select the source partner before keeping it as a development partner.');
+    }
+
+    $partners = [];
+    foreach (partnerMigrationOptions($db) as $partner) {
+        $partners[(int)$partner['id']] = $partner;
+    }
+    $target = $partners[$targetId] ?? null;
+    if ($target === null || $target['status'] !== 'active') {
+        throw new InvalidArgumentException('Choose an active destination partner.');
+    }
+    foreach ($sourceIds as $id) {
+        if (!isset($partners[$id])) {
+            throw new InvalidArgumentException('A selected partner no longer exists. Review your selection.');
+        }
+    }
+
+    $normalize = static fn (string $name): string => mb_strtolower(trim($name));
+    $aliases = $db->query('SELECT * FROM partner_aliases ORDER BY alias')->fetchAll(PDO::FETCH_ASSOC);
+    $aliasNames = [];
+    foreach ($aliases as $alias) {
+        if (in_array((int)$alias['partner_id'], $sourceIds, true)) {
+            $aliasNames[] = (string)$alias['alias'];
+        }
+    }
+    foreach ($sourceIds as $id) {
+        $aliasNames[] = (string)$partners[$id]['name'];
+    }
+    $aliasNames = array_values(array_unique($aliasNames));
+    sort($aliasNames);
+    $normalizedAliases = array_map($normalize, $aliasNames);
+    $allowedIds = [...$sourceIds, $targetId];
+    $affectedAliases = [];
+    foreach ($aliases as $alias) {
+        if (in_array($normalize((string)$alias['alias']), $normalizedAliases, true)) {
+            if (!in_array((int)$alias['partner_id'], $allowedIds, true)) {
+                throw new InvalidArgumentException('The alias "' . $alias['alias'] . '" belongs to another partner. Resolve it in Aliases first.');
+            }
+            $affectedAliases[] = $alias;
+            $aliasNames[] = (string)$alias['alias'];
+        }
+    }
+    foreach ($partners as $id => $partner) {
+        if (!in_array($id, $allowedIds, true) && in_array($normalize((string)$partner['name']), $normalizedAliases, true)) {
+            throw new InvalidArgumentException('The name "' . $partner['name'] . '" would redirect another partner. Resolve the duplicate name first.');
+        }
+    }
+    $aliasNames = array_values(array_unique($aliasNames));
+    sort($aliasNames);
+
+    $developmentPartners = $db->query('SELECT * FROM development_partners ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $courseQuery = $db->prepare(
+        "SELECT course_id, course_name, status, hub_published, modified_at,
+                CASE WHEN status = 'Active' AND hub_published = 1
+                     AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
+                     AND (effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))
+                     THEN 1 ELSE 0 END AS on_hub
+           FROM courses WHERE learninghub_partner_id = ? ORDER BY course_id"
+    );
+    $sources = [];
+    $courseCount = 0;
+    $hubCount = 0;
+    foreach ($sourceIds as $id) {
+        $partner = $partners[$id];
+        $courseQuery->execute([$id]);
+        $courses = $courseQuery->fetchAll(PDO::FETCH_ASSOC);
+        $keepDevelopment = in_array($id, $developmentIds, true);
+        $developmentPartner = null;
+        if ($keepDevelopment) {
+            $matches = array_values(array_filter(
+                $developmentPartners,
+                static fn (array $dp): bool => $normalize((string)$dp['name']) === $normalize((string)$partner['name'])
+            ));
+            if (count($matches) > 1) {
+                throw new InvalidArgumentException('More than one development partner is named "' . $partner['name'] . '". Resolve the duplicate first.');
+            }
+            $developmentPartner = $matches[0] ?? null;
+        }
+        $sourceHubCount = array_sum(array_column($courses, 'on_hub'));
+        $sources[] = [
+            'partner' => $partner,
+            'courses' => $courses,
+            'hub_count' => $sourceHubCount,
+            'keep_development' => $keepDevelopment,
+            'development_partner' => $developmentPartner,
+        ];
+        $courseCount += count($courses);
+        $hubCount += $sourceHubCount;
+    }
+
+    return [
+        'target' => $target,
+        'source_ids' => $sourceIds,
+        'development_ids' => $developmentIds,
+        'sources' => $sources,
+        'aliases' => $affectedAliases,
+        'alias_names' => $aliasNames,
+        'course_count' => $courseCount,
+        'hub_count' => $hubCount,
+    ];
+}
+
+/** @param array<string, mixed> $plan */
+function partnerMigrationReviewToken(array $plan, string $sessionKey): string
+{
+    return hash_hmac('sha256', json_encode($plan, JSON_THROW_ON_ERROR), $sessionKey);
+}
+
+/**
+ * Apply a reviewed migration atomically. Contacts/access requests stay attached
+ * to the original partners; no access is granted on the destination.
+ *
+ * @param array<mixed> $sourceIds
+ * @param array<mixed> $developmentIds
+ * @return array{message: string, type: string}
+ */
+function migratePartnerCourses(
+    PDO $db,
+    Actor $actor,
+    array $sourceIds,
+    int $targetId,
+    array $developmentIds,
+    string $reviewToken,
+    string $sessionKey
+): array {
+    if (!$actor->isAdmin()) {
+        return ['message' => 'Only administrators can migrate partner courses.', 'type' => 'danger'];
+    }
+    // This operation owns its transaction, including its review and history.
+    if ($db->inTransaction()) {
+        throw new LogicException('Partner migration requires its own transaction.');
+    }
+    try {
+        $db->beginTransaction();
+        $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds);
+        if (!hash_equals(partnerMigrationReviewToken($plan, $sessionKey), $reviewToken)) {
+            throw new InvalidArgumentException('The selection or its data changed since review. Review the migration again before moving courses.');
+        }
+
+        $move = $db->prepare(
+            "UPDATE courses SET learninghub_partner_id = ?, modified_at = datetime('now', 'localtime'), modified_by_person_id = ?
+              WHERE learninghub_partner_id = ?"
+        );
+        $retire = $db->prepare("UPDATE partners SET status = 'inactive' WHERE id = ?");
+        $linkDevelopment = $db->prepare(
+            'INSERT INTO courses_development_partners (course_id, development_partner_id)
+             SELECT course_id, ? FROM courses WHERE learninghub_partner_id = ?
+             ON CONFLICT(course_id, development_partner_id) DO NOTHING'
+        );
+        foreach ($plan['sources'] as $source) {
+            $partner = $source['partner'];
+            if ($source['keep_development']) {
+                if ($source['development_partner'] !== null) {
+                    $developmentId = (int)$source['development_partner']['id'];
+                    $db->prepare("UPDATE development_partners SET status = 'active' WHERE id = ?")->execute([$developmentId]);
+                } else {
+                    $db->prepare(
+                        "INSERT INTO development_partners (name, description, url, status, type)
+                         VALUES (?, ?, ?, 'active', 'development')"
+                    )->execute([
+                        sanitizeText((string)$partner['name']),
+                        sanitizeText((string)($partner['description'] ?? '')),
+                        $partner['link'],
+                    ]);
+                    $developmentId = (int)$db->lastInsertId();
+                }
+                $linkDevelopment->execute([$developmentId, $partner['id']]);
+            }
+            // The assignment-history trigger records every course's old/new partner.
+            $move->execute([$targetId, $actor->personId, $partner['id']]);
+            $retire->execute([$partner['id']]);
+        }
+
+        $alias = $db->prepare(
+            "INSERT INTO partner_aliases (alias, partner_id, source)
+             VALUES (?, ?, 'partner_migration')
+             ON CONFLICT(alias) DO UPDATE SET partner_id = excluded.partner_id"
+        );
+        foreach ($plan['alias_names'] as $name) {
+            $alias->execute([$name, $targetId]);
+        }
+        $db->commit();
+        unset($GLOBALS['__partner_resolver_cache']);
+
+        return [
+            'message' => $plan['course_count'] . ' courses moved to ' . $plan['target']['name'] . '. '
+                . count($plan['sources']) . ' source partners decommissioned. Partner history saved. '
+                . 'LearningHUB will reflect the changes after the next feed publish and WordPress sync.',
+            'type' => 'success',
+        ];
+    } catch (Throwable $e) {
+        // PDO state changed after the guard above; PHPStan caches the earlier result.
+        if ($db->inTransaction()) { // @phpstan-ignore if.alwaysFalse
+            $db->rollBack();
+        }
+        if ($e instanceof InvalidArgumentException) {
+            return ['message' => $e->getMessage(), 'type' => 'warning'];
+        }
+        app_log('error', 'Partner migration failed', ['error' => $e->getMessage()]);
+        return ['message' => 'The migration could not be completed. Nothing was changed. Please review and try again.', 'type' => 'danger'];
+    }
+}

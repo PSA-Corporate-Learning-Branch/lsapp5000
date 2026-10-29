@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Tests\Integration;
+
+use App\Tests\TestCase;
+
+class PartnerMigrationRequestTest extends TestCase
+{
+    protected bool $usesFileDatabase = true;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->loadFixture('basic_data.sql');
+        $this->db->exec("UPDATE people SET role_level = 1 WHERE idir = 'TEST001';
+            INSERT INTO partners (id, name, slug, status) VALUES
+                (9001, 'Previous Learning Partner', 'previous-learning-partner', 'active'),
+                (9002, 'Destination Learning Partner', 'destination-learning-partner', 'active');
+            INSERT INTO courses (course_id, course_name, status, hub_published, learninghub_partner_id, course_name_slug, registration_link)
+                VALUES ('MIGRATE1', 'Migration Course', 'Active', 1, 9001, 'migration-course', 'https://example.com/register');");
+    }
+
+    private function post(array $fields, array $session = ['csrf_token' => 'tok']): array
+    {
+        return $this->requestPage('partners/migrate.php', [], $fields, ['REMOTE_USER' => 'IDIR\\TEST001'], $session);
+    }
+
+    private function selection(string $action = 'preview'): array
+    {
+        return ['action' => $action, 'source_ids' => ['9001'], 'target_id' => '9002', 'development_ids' => ['9001'], 'csrf_token' => 'tok'];
+    }
+
+    private function reviewedSelection(): array
+    {
+        $response = $this->post($this->selection());
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Move 1 courses', $response['body']);
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+        preg_match('/name="review_token" value="([a-f0-9]+)"/', $response['body'], $matches);
+        $this->assertNotEmpty($matches[1] ?? '');
+        return $this->selection('migrate') + ['review_token' => $matches[1]];
+    }
+
+    public function testLevelOneAdminReviewsAppliesAndSeesCourseHistory(): void
+    {
+        $fields = $this->reviewedSelection();
+        $response = $this->post($fields);
+        $this->assertRedirectsTo($response, '/partners/migrate.php');
+        $this->assertFlashMessage($response, '1 courses moved to Destination Learning Partner');
+        $this->assertSame(9002, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+        $course = $this->requestPage('course.php', ['id' => 'MIGRATE1']);
+        $this->assertPageRenders($course);
+        $this->assertStringContainsString('Partner assignment history (1)', $course['body']);
+        $this->assertStringContainsString('Previous Learning Partner', $course['body']);
+        $this->assertStringContainsString('Destination Learning Partner', $course['body']);
+
+        $replay = $this->post($fields);
+        $this->assertPageRenders($replay);
+        $this->assertStringContainsString('changed since review', $replay['body']);
+        $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public function testOrdinaryUserCannotReadOrSubmitMigration(): void
+    {
+        $fields = $this->reviewedSelection();
+        $this->db->exec("UPDATE people SET role_level = 0 WHERE idir = 'TEST001'");
+        $this->assertSame(403, $this->requestPage('partners/migrate.php')['status']);
+        $this->assertSame(403, $this->post($fields)['status']);
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+    }
+
+    public function testPartnerAccountCannotUseMigrationEvenWithAdminRoleLevel(): void
+    {
+        $this->db->exec("UPDATE people SET account_type = 'partner', role_level = 2 WHERE idir = 'TEST001'");
+        $response = $this->post($this->selection('migrate'));
+        $this->assertNull($response['error']);
+        $this->assertSame('', trim($response['body']));
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public function testMissingCsrfAndMissingOrTamperedReviewCannotMigrate(): void
+    {
+        $fields = $this->reviewedSelection();
+        $this->assertSame(403, $this->post(array_replace($fields, ['csrf_token' => 'wrong']))['status']);
+        unset($fields['review_token']);
+        $this->assertStringContainsString('changed since review', $this->post($fields)['body']);
+        $fields['review_token'] = str_repeat('0', 64);
+        $this->assertStringContainsString('changed since review', $this->post($fields)['body']);
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+    }
+
+    public function testPublisherExportsNewPartnerAndDevelopmentCreditWithoutChangingCourseIdentity(): void
+    {
+        $this->post($this->reviewedSelection());
+        $dir = sys_get_temp_dir() . '/partner-feed-' . bin2hex(random_bytes(8)) . '/';
+        mkdir($dir);
+        $code = 'define("DATABASE_PATH", ' . var_export($this->dbPath(), true) . '); '
+            . 'define("PUBLISH_DIR", ' . var_export($dir, true) . '); '
+            . 'require ' . var_export(dirname(__DIR__, 2) . '/sync/feed-publish.php', true) . ';';
+        try {
+            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output, $exitCode);
+            $this->assertSame(0, $exitCode, implode("\n", $output));
+            $feed = json_decode(file_get_contents($dir . 'bcps-corporate-learning-courses.json'), true, 512, JSON_THROW_ON_ERROR);
+            $matches = array_values(array_filter($feed['items'], fn ($course) => $course['_course_id'] === 'MIGRATE1'));
+            $this->assertCount(1, $matches);
+            $this->assertSame('Destination Learning Partner', $matches[0]['_learning_partner']);
+            $this->assertSame('Destination Learning Partner', $matches[0]['author']);
+            $this->assertSame('migration-course', $matches[0]['_slug']);
+            $this->assertSame('https://example.com/register', $matches[0]['url']);
+            $this->assertSame('Previous Learning Partner', $matches[0]['_development_partners'][0]['name']);
+            $partners = json_decode(file_get_contents($dir . 'bcps-corporate-learning-partners.json'), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertContains(9002, array_column($partners, 'id'));
+            $this->assertNotContains(9001, array_column($partners, 'id'));
+            $developers = json_decode(file_get_contents($dir . 'bcps-development-partners.json'), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertContains('Previous Learning Partner', array_column($developers, 'name'));
+        } finally {
+            foreach (glob($dir . '*.json') as $file) {
+                unlink($file);
+            }
+            rmdir($dir);
+        }
+    }
+
+    public function testHistoryMigrationCanRunTwiceWithoutChangingAssignments(): void
+    {
+        $this->db->exec('DROP TRIGGER course_partner_assignment_history; DROP TABLE course_partner_history');
+        $response = $this->requestPage('partners/migrate.php');
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('needs to be installed', $response['body']);
+        $code = 'define("DATABASE_PATH", ' . var_export($this->dbPath(), true) . '); '
+            . 'require ' . var_export(dirname(__DIR__, 2) . '/tools/migrate_course_partner_history.php', true) . ';';
+        for ($i = 0; $i < 2; $i++) {
+            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output, $exitCode);
+            $this->assertSame(0, $exitCode, implode("\n", $output));
+        }
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+        $this->post($this->reviewedSelection());
+        $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public function testOldPortalCannotAcceptCoursesOrNewAccessAfterMigration(): void
+    {
+        $this->post($this->reviewedSelection());
+        $response = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9001']);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('This learning partner is inactive', $response['body']);
+        $response = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9001'], ['action' => 'create_course']);
+        $this->assertPageRenders($response, 403);
+        require_once __DIR__ . '/../../includes/partner_service.php';
+        $result = createPartnerContactRequest($this->db, 9001, ['idir' => 'TEST001', 'name' => 'Test User', 'email' => 'test@example.com']);
+        $this->assertSame('danger', $result['type']);
+        $this->assertFalse($result['queued']);
+    }
+}

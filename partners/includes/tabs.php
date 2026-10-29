@@ -6,7 +6,7 @@
  * Expects in scope:
  *   $db                PDO      main database connection
  *   $base              string   APP_BASE_PATH
- *   $activePartnersTab string   'partners' | 'courses' | 'requests' | 'aliases'
+ *   $activePartnersTab string   'partners' | 'courses' | 'requests' | 'aliases' | 'migrate'
  *
  * Badge counts are queried here so every page in the area shows the same
  * numbers regardless of what data it loads for its own content.
@@ -52,5 +52,8 @@ $tabRequestBadge = $tabPendingRequestCount + $tabContactRequestCount;
     </li>
     <li class="nav-item">
         <a class="nav-link <?= $activePartnersTab === 'aliases' ? 'active' : '' ?>" href="<?= $base ?>/partners/aliases.php">Aliases</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link <?= $activePartnersTab === 'migrate' ? 'active' : '' ?>" href="<?= $base ?>/partners/migrate.php">Migrate Courses</a>
     </li>
 </ul>

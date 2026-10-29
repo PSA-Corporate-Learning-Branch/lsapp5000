@@ -30,6 +30,7 @@ require_once __DIR__ . '/includes/course/_publishing.php';
 require_once __DIR__ . '/includes/course/_feedback.php';
 require_once __DIR__ . '/includes/course/_changes.php';
 require_once __DIR__ . '/includes/course/_partner_contacts.php';
+require_once __DIR__ . '/includes/course/_partner_history.php';
 require_once __DIR__ . '/includes/course/_nav.php';
 require_once __DIR__ . '/includes/course/_classes.php';
 
@@ -763,6 +764,7 @@ if ($isHtmxRequest || $isHtmxPost) {
 
             <!-- People: corporate partner + development partners + course team -->
             <?php coursePartnersRender($courseFacts, ['base' => $base]); ?>
+            <?php coursePartnerHistoryRender(coursePartnerHistoryLoad($db, (string)$courseId), $base); ?>
 
             <!-- Course Team, or Partner Contacts when an external partner manages the course -->
             <?php if ($isExternalPartner) {

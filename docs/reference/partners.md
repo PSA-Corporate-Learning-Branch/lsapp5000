@@ -19,6 +19,7 @@ It is distinct from [Development Partners](development-partners.md), which track
 | Surface | Purpose |
 |---------|---------|
 | `partners/index.php` | Main browser/admin workflow for partners, pending requests, and partner-submitted courses |
+| `partners/migrate.php` | Admin selection, review, and bulk course migration to a single partner |
 | `learninghub/partners/new-partner-form.php` | Public/partner-side request submission flow |
 | `learninghub/partners/dashboard.php` | Partner-facing dashboard for approved partners |
 | `partner_view.php` | Course/partner relationship display surface used elsewhere in the app |
@@ -26,8 +27,8 @@ It is distinct from [Development Partners](development-partners.md), which track
 ## Access Model
 
 - any authenticated user can view active partner records
-- super users can approve, reject, create, update, and delete (all mutating actions and the courses/requests tabs are `isSuperUser()`-gated)
-- non-super users do not see requested or rejected partner records in normal partner listing flows
+- admins (role level 1 or 2) can approve, reject, create, update, delete, and migrate partner courses
+- ordinary staff have read-only access to active partners; partner accounts use the LearningHUB portal
 
 ## Core Data
 
@@ -36,6 +37,16 @@ Main tables involved:
 - `partners`
 - `partner_contacts`
 - `courses` via `learninghub_partner_id`
+- `partner_aliases` for ELM name/code resolution, redirected by partner migrations
+- `course_partner_history` for assignment changes, with saved names, timestamp, and actor
+
+### Migration and History
+
+`includes/partner_migration_service.php` validates and previews migrations, signs the review using the session CSRF secret, and revalidates the complete plan inside the write transaction. It updates course ownership and modification metadata, decommissions sources, redirects their names and aliases, and optionally creates/reuses development partners and course credits. It does not grant or transfer contact access.
+
+The `course_partner_assignment_history` SQLite trigger records changes to `courses.learninghub_partner_id`, including changes made outside the bulk UI. History has nullable partner foreign keys with `ON DELETE SET NULL` and immutable name snapshots; deleting a partner does not erase its historical name. History rows cascade only when their course is deleted. The table is itself a history ledger rather than another audited business table.
+
+Existing databases need `php tools/migrate_course_partner_history.php`. Fresh databases and tests include the same definitions. The course sidebar reads history through `includes/course/_partner_history.php`. See the [migration workflow](../guides/partners.md#migrating-courses-between-partners) for publishing and operating instructions.
 
 ### `partners`
 

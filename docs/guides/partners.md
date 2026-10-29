@@ -17,13 +17,14 @@ This area is distinct from [Development Partners](development-partners.md), whic
 ## Access
 
 - browse partner records and partner view pages: authenticated users
-- approve, reject, create, edit, delete: **Super-only** actions (the page sets `$isAdmin = isSuperUser()`)
+- approve, reject, create, edit, delete, migrate courses: **Admin** actions (role level 1 or 2)
 
 ## Key Pages
 
 | Page | Purpose |
 |------|---------|
-| `/partners/` | Super list with four tabs: Partners, Aliases, Course Submissions, Requests |
+| `/partners/` | Partner list with admin tabs for Partners, Aliases, Course Submissions, Requests, and Migrate Courses |
+| `/partners/migrate.php` | Select source partners, review, and migrate their courses to one destination |
 | `/partners/?edit=<id>` | Edit partner details, manage contacts |
 | `/partners/?create` | Create a new partner (with optional primary contact) |
 | `/partner_view.php?id=<id>` | Public-facing partner detail: courses grouped by platform, contacts, links |
@@ -63,6 +64,36 @@ Users who are not listed as a contact for a partner see an **Access Restricted**
 The self-service form at `/learninghub/partners/new-partner-form.php` pre-fills the primary contact section using the same lookup pattern (partner_contacts → people table → session cache → async demographic API via `lookup-person.php`). Changing the IDIR field triggers a new lookup via htmx.
 
 ## Admin Workflows
+
+### Migrating Courses Between Partners
+
+Any LSApp administrator (role level 1 or 2) can open **Partners → Migrate Courses** at `/partners/migrate.php`.
+
+1. Choose the active destination learning partner.
+2. Check each source partner. All its courses will move, including drafts, requests, inactive courses, and courses outside LearningHUB.
+3. For a source continuing as a development partner, check **Keep as development partner**. The migration creates a development partner with the same name, description, and website, or reuses an existing same-name record. It credits that development partner on every course moved from that source, preserving other development credits.
+4. Click **Review migration** to see the exact course counts, destination, and development partner changes. Expand **View all courses** to inspect individual courses. Review makes no changes.
+5. Click **Move courses**. If a selection or its data has changed since review, review it again before proceeding.
+
+The move marks source learning partners inactive and preserves their records and contacts. Administrator access is not transferred; new administrators request access to the destination through LearningHUB. An inactive partner's old portal URL no longer accepts course changes or new access requests.
+
+Old partner names and import aliases are redirected to the destination so later ELM imports retain the new assignment. Ambiguous aliases or duplicate development partner names must be resolved before migration. Everything is saved in one transaction; a failure leaves the original data intact.
+
+Each course shows **Partner assignment history** below its partner details in the sidebar. It records the previous partner, new partner, date, and actor for migrations and subsequent individual reassignments. Names are saved as they were at the time, so history stays readable after a partner is renamed or deleted. History begins when the schema migration is installed; it does not reconstruct earlier changes.
+
+For the Connected Services BC Learning transition, choose destination **897**, select the retiring partners, and retain **Service BC** and **Behavioural Insights** as development partners. In the October 29 snapshot, eight matching source partners own 156 courses; 76 currently qualify for the LearningHUB feed. There is no separate **Service Content Design** partner in that snapshot; confirm its ownership before treating the transition as complete.
+
+### Publishing After a Migration
+
+The next normal `sync/feed-publish.php` run exports the new `_learning_partner` and `author`, omits inactive partners from the learning partner feed, and includes the development credits. Course IDs, slugs, registration links, statuses, and publishing flags are preserved. The WordPress LearningHUB **Systems Sync** then updates the existing course taxonomy assignments and cleans up retired source-backed partner terms. Publishing and WordPress sync are separate from saving the migration; the UI does not run either automatically.
+
+For deployment, back up the database and install the additive history schema before using the UI:
+
+```bash
+php tools/migrate_course_partner_history.php
+```
+
+This command is safe to repeat and does not reassign courses. No WordPress plugin change or feed format change is required.
 
 ### Requests Tab
 
