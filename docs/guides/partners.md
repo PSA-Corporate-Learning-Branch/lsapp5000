@@ -72,10 +72,12 @@ Any LSApp administrator (role level 1 or 2) can open **Partners → Migrate Cour
 1. Choose the active destination learning partner.
 2. Check each source partner. All its courses will move, including drafts, requests, inactive courses, and courses outside LearningHUB.
 3. For a source continuing as a development partner, check **Keep as development partner**. The migration creates a development partner with the same name, description, and website, or reuses an existing same-name record. It credits that development partner on every course moved from that source, preserving other development credits.
-4. Click **Review migration** to see the exact course counts, destination, and development partner changes. Expand **View all courses** to inspect individual courses. Review makes no changes.
+4. Click **Review migration** to see the exact course and contact counts, destination, and development partner changes. Expand **View all courses** to inspect individual courses. Review makes no changes.
 5. Click **Move courses**. If a selection or its data has changed since review, review it again before proceeding.
 
-The move marks source learning partners inactive and preserves their records and contacts. Administrator access is not transferred; new administrators request access to the destination through LearningHUB. An inactive partner's old portal URL no longer accepts course changes or new access requests.
+The move marks source learning partners inactive and retires all their active contact memberships, regardless of role. Contact records remain as history. Administrators must request access to the destination through LearningHUB and receive approval. Their people records and independently granted memberships on other partners stay intact. An inactive partner's old portal URL no longer accepts course changes or new access requests.
+
+The same retirement rule applies when an administrator manually changes a partner to inactive. Contacts cannot be added or restored on a decommissioned partner, and pending requests for it cannot be approved. Reactivating the partner does not automatically restore its old contacts.
 
 The source partner's detail page displays **Decommissioned**, with the date, administrator, successor partner, and number of courses transferred. This is recorded even for partners with no courses. Earlier migrations can recover their successor from course-history entries matching the decommissioning audit event. If an older inactive partner has no recorded details, the page says **Not recorded** rather than inventing a date or successor.
 
@@ -89,13 +91,14 @@ For the Connected Services BC Learning transition, choose destination **897**, s
 
 The next normal `sync/feed-publish.php` run exports the new `_learning_partner` and `author`, omits inactive partners from the learning partner feed, and includes the development credits. Course IDs, slugs, registration links, statuses, and publishing flags are preserved. The WordPress LearningHUB **Systems Sync** then updates the existing course taxonomy assignments and cleans up retired source-backed partner terms. Publishing and WordPress sync are separate from saving the migration; the UI does not run either automatically.
 
-For deployment, back up the database and install the additive history schema before using the UI:
+For deployment, back up the database and install the history and contact retirement rules before using the UI:
 
 ```bash
 php tools/migrate_course_partner_history.php
+php tools/migrate_partner_decommission_access.php
 ```
 
-This command is safe to repeat and does not reassign courses. No WordPress plugin change or feed format change is required.
+Both commands are safe to repeat and do not reassign courses. The access migration also retires active contact memberships on all already-inactive partners. It audits those retirements at the time they occur and preserves existing retirement dates. No WordPress plugin change or feed format change is required.
 
 ### Requests Tab
 
@@ -119,7 +122,7 @@ On the partner edit page (`/partners/?edit=<id>`, super users) each active conta
 
 - **Edit** — change the Name, Email, IDIR, Title, or Role and click **Save**. IDIR is re-resolved to a `people` record on save (so internal staff contacts stay linked). Role is a fixed dropdown — **CLP Admin** or **CLP Committee member**, or *— None —*; any other legacy value shows as *— None —* and is cleared when the row is saved.
 - **Retire** — soft-removes a contact: they drop out of course pages, `partner_view.php`, global search, partner-approval email recipients, the dashboards, and the LearningHUB partner portal (a retired contact can no longer manage the partner there), but the record is kept. Retired contacts collapse into a **Retired contacts** list.
-- **Restore** — brings a retired contact back to active from the Retired contacts list.
+- **Restore** — brings a retired contact back to active from the Retired contacts list, provided the partner is not decommissioned.
 - **Remove** — permanently deletes the contact (irreversible). Prefer **Retire** for anyone who may return.
 
 All of these are handled by `includes/partner_service.php` and audited via the `partner_contacts` triggers.

@@ -49,12 +49,13 @@ class PartnerMigrationTest extends TestCase
         );
     }
 
-    public function testMovesEveryStatusPreservingCourseIdentityAccessAndExistingCredits(): void
+    public function testMovesEveryStatusPreservingCourseIdentityAndRetiringSourceAccess(): void
     {
         $before = $this->db->query('SELECT * FROM courses ORDER BY course_id')->fetchAll();
         $plan = previewPartnerMigration($this->db, [9002, 9001, 9001], 9003, [9002]);
         $this->assertSame(3, $plan['course_count']);
         $this->assertSame(1, $plan['hub_count']);
+        $this->assertSame(1, $plan['contact_count']);
         $this->assertSame('success', $this->move($plan)['type']);
         $after = $this->db->query('SELECT * FROM courses ORDER BY course_id')->fetchAll();
         foreach ($before as $i => $course) {
@@ -70,6 +71,8 @@ class PartnerMigrationTest extends TestCase
         $this->assertSame($before, $after);
         $this->assertSame(['inactive', 'inactive', 'active', 'active'], $this->db->query('SELECT status FROM partners ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
         $this->assertSame(9001, (int)$this->db->query('SELECT partner_id FROM partner_contacts')->fetchColumn());
+        $this->assertNotEmpty($this->db->query('SELECT retired_at FROM partner_contacts')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 9003')->fetchColumn());
         $this->assertSame(3, (int)$this->db->query('SELECT COUNT(*) FROM courses_development_partners')->fetchColumn());
         $this->assertSame(3, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
         $entry = coursePartnerHistoryLoad($this->db, 'MA')[0];
@@ -124,6 +127,63 @@ class PartnerMigrationTest extends TestCase
         $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM courses_development_partners')->fetchColumn());
         $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM audit_log WHERE event_type = 'partners.decommissioned'")->fetchColumn());
+        $this->assertNull($this->db->query('SELECT retired_at FROM partner_contacts')->fetchColumn());
+    }
+
+    public function testSourceContactsRetireAcrossRolesWithoutChangingOtherMembershipsOrPeople(): void
+    {
+        $this->db->exec("INSERT INTO people (id, idir, name, role_level, account_type)
+                VALUES (99002, 'FORMER', 'Former Admin', 0, 'partner'), (99003, 'RETIRED', 'Already Retired', 0, 'partner');
+            INSERT INTO partner_contacts (partner_id, person_id, role) VALUES
+                (9001, 99002, 'CLP Admin'), (9002, 99002, ''), (9002, 99001, 'CLP Committee member'),
+                (9003, 99002, 'CLP Admin'), (9004, 99001, 'CLP Admin');
+            INSERT INTO partner_contacts (partner_id, person_id, retired_at) VALUES (9001, 99003, '2025-01-01 10:00:00')");
+        $people = $this->db->query('SELECT * FROM people ORDER BY id')->fetchAll();
+        $this->assertSame('success', $this->move()['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id IN (9001, 9002) AND retired_at IS NULL')->fetchColumn());
+        $this->assertSame(2, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id IN (9003, 9004) AND retired_at IS NULL')->fetchColumn());
+        $this->assertSame('2025-01-01 10:00:00', $this->db->query('SELECT retired_at FROM partner_contacts WHERE person_id = 99003')->fetchColumn());
+        $this->assertSame($people, $this->db->query('SELECT * FROM people ORDER BY id')->fetchAll());
+        $events = $this->db->query("SELECT context_json FROM audit_log WHERE event_type = 'partners.decommissioned'")->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertSame(4, array_sum(array_map(fn ($json) => json_decode($json, true)['contacts_retired'], $events)));
+    }
+
+    public function testContactAddedAfterReviewRequiresAnotherReview(): void
+    {
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        $this->db->exec("INSERT INTO partner_contacts (partner_id, person_id) VALUES (9002, 99001)");
+        $this->assertSame('warning', $this->move($plan)['type']);
+        $this->assertSame(2, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE retired_at IS NULL')->fetchColumn());
+    }
+
+    public function testManualDecommissionRetiresContactsAndBlocksNewGrantsAndRestores(): void
+    {
+        $contactId = (int)$this->db->query('SELECT id FROM partner_contacts')->fetchColumn();
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 9001");
+        $this->assertNotEmpty($this->db->query('SELECT retired_at FROM partner_contacts')->fetchColumn());
+        $this->assertSame('danger', restorePartnerContact($this->db, 9001, $contactId)['type']);
+        $this->assertSame('danger', createLinkedPartnerContact($this->db, 9001, ['idir' => 'NEW', 'name' => 'New Admin'])['type']);
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM people WHERE idir = 'NEW'")->fetchColumn());
+
+        $this->db->exec("UPDATE partners SET status = 'active' WHERE id = 9001");
+        $this->assertNotEmpty($this->db->query('SELECT retired_at FROM partner_contacts')->fetchColumn(), 'Reactivation must not silently restore access.');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('inactiveGrantWrites')]
+    public function testDatabaseRejectsDirectActiveGrantsOnInactivePartner(string $sql): void
+    {
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 9001");
+        $this->expectException(\PDOException::class);
+        $this->expectExceptionMessage('Cannot grant access to an inactive partner');
+        $this->db->exec($sql);
+    }
+
+    public static function inactiveGrantWrites(): array
+    {
+        return [
+            ['INSERT INTO partner_contacts (partner_id, person_id) VALUES (9001, 99001)'],
+            ['UPDATE partner_contacts SET retired_at = NULL WHERE partner_id = 9001'],
+        ];
     }
 
     public function testEmptyPartnerStillRecordsDecommissionDateActorAndSuccessor(): void

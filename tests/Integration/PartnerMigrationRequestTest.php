@@ -170,4 +170,112 @@ class PartnerMigrationRequestTest extends TestCase
         $this->assertStringContainsString('Not recorded', $response['body']);
         $this->assertStringContainsString('No successor partner recorded.', $response['body']);
     }
+
+    public function testFormerAdministratorMustRequestAndReceiveSuccessorAccess(): void
+    {
+        $this->db->exec("UPDATE people SET account_type = 'partner', role_level = 0 WHERE id = 3;
+            INSERT INTO partner_contacts (partner_id, person_id, role) VALUES (9001, 3, 'CLP Admin')");
+        $formerAdmin = ['REMOTE_USER' => 'IDIR\\TEST003'];
+        $before = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9001'], [], $formerAdmin);
+        $this->assertPageRenders($before);
+        $this->assertStringNotContainsString('Access Restricted', $before['body']);
+
+        $this->post($this->reviewedSelection());
+        $this->assertNotEmpty($this->db->query('SELECT retired_at FROM partner_contacts WHERE partner_id = 9001')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 9002')->fetchColumn());
+        $oldContacts = $this->requestPage('partners/index.php', ['edit' => '9001']);
+        $this->assertPageRenders($oldContacts);
+        $this->assertStringContainsString('Retired contacts (1)', $oldContacts['body']);
+        $this->assertStringContainsString('Its contact memberships are retired', $oldContacts['body']);
+        $this->assertStringNotContainsString('value="restore_contact"', $oldContacts['body']);
+        $this->assertStringNotContainsString('value="add_contact"', $oldContacts['body']);
+        $destination = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9002'], [], $formerAdmin);
+        $this->assertPageRenders($destination);
+        $this->assertStringContainsString('Access Restricted', $destination['body']);
+        $this->assertStringContainsString('Request Access', $destination['body']);
+
+        $attempt = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9002'], [
+            'action' => 'update',
+            'CourseID' => 'MIGRATE1',
+            'CourseName' => 'Unauthorized change',
+            'csrf_token' => 'tok',
+        ], $formerAdmin, ['csrf_token' => 'tok']);
+        $this->assertStringContainsString('Access Restricted', $attempt['body']);
+        $this->assertSame('Migration Course', $this->db->query("SELECT course_name FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+
+        $request = $this->requestPage('learninghub/partners/contact-request.php', [], [
+            'partner_id' => '9002',
+            'partner_name' => 'Destination Learning Partner',
+            'name' => 'Test User 3',
+            'email' => 'test3@example.com',
+            'idir' => 'TEST003',
+            'csrf_token' => 'tok',
+        ], $formerAdmin, ['csrf_token' => 'tok']);
+        $this->assertNull($request['error']);
+        $this->assertSame(302, $request['status']);
+        $pending = $this->db->query("SELECT id, status FROM access_requests WHERE partner_id = 9002")->fetch(\PDO::FETCH_ASSOC);
+        $this->assertSame('Pending', $pending['status']);
+        $waiting = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9002'], [], $formerAdmin);
+        $this->assertStringContainsString('Access Restricted', $waiting['body']);
+
+        $approval = $this->requestPage('partners/index.php', ['tab' => 'requests'], [
+            'action' => 'approve_contact_request',
+            'request_id' => (string)$pending['id'],
+            'csrf_token' => 'tok',
+        ], ['REMOTE_USER' => 'IDIR\\TEST001'], ['csrf_token' => 'tok']);
+        $this->assertNull($approval['error']);
+        $this->assertSame('Approved', $this->db->query('SELECT status FROM access_requests WHERE partner_id = 9002')->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 9002 AND person_id = 3 AND retired_at IS NULL')->fetchColumn());
+        $approved = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9002'], [], $formerAdmin);
+        $this->assertPageRenders($approved);
+        $this->assertStringNotContainsString('Access Restricted', $approved['body']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 9001 AND retired_at IS NULL')->fetchColumn());
+    }
+
+    public function testPendingOldPartnerRequestCannotRecreateRetiredAccess(): void
+    {
+        $this->db->exec("INSERT INTO access_requests (idir, kind, partner_id, name, email, status)
+            VALUES ('TEST003', 'partner_contact', 9001, 'Test User 3', 'test3@example.com', 'Pending')");
+        $requestId = (int)$this->db->lastInsertId();
+        $this->post($this->reviewedSelection());
+        $approval = $this->requestPage('partners/index.php', ['tab' => 'requests'], [
+            'action' => 'approve_contact_request',
+            'request_id' => (string)$requestId,
+            'csrf_token' => 'tok',
+        ], ['REMOTE_USER' => 'IDIR\\TEST001'], ['csrf_token' => 'tok']);
+        $this->assertNull($approval['error']);
+        $this->assertStringContainsString('This partner is decommissioned', $approval['body']);
+        $this->assertSame('Pending', $this->db->query('SELECT status FROM access_requests WHERE partner_id = 9001')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts')->fetchColumn());
+    }
+
+    public function testAccessMigrationRetiresLegacyMembershipsOnceAndPreservesOtherAccess(): void
+    {
+        $this->db->exec("DROP TRIGGER partner_decommission_retire_contacts;
+            DROP TRIGGER partner_contacts_reject_inactive_insert;
+            DROP TRIGGER partner_contacts_reject_inactive_restore;
+            UPDATE partners SET status = 'inactive' WHERE id = 9001;
+            INSERT INTO partner_contacts (partner_id, person_id) VALUES (9001, 1), (9002, 1);
+            INSERT INTO partner_contacts (partner_id, person_id, retired_at) VALUES (9001, 3, '2025-01-01 10:00:00')");
+        $response = $this->requestPage('partners/migrate.php');
+        $this->assertStringContainsString('migrate_partner_decommission_access.php', $response['body']);
+        $people = $this->db->query('SELECT * FROM people ORDER BY id')->fetchAll();
+        $auditStart = (int)$this->db->query('SELECT MAX(id) FROM audit_log')->fetchColumn();
+        $code = 'define("DATABASE_PATH", ' . var_export($this->dbPath(), true) . '); '
+            . 'require ' . var_export(dirname(__DIR__, 2) . '/tools/migrate_partner_decommission_access.php', true) . ';';
+        for ($i = 0; $i < 2; $i++) {
+            $output = [];
+            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output, $exitCode);
+            $this->assertSame(0, $exitCode, implode("\n", $output));
+            $this->assertStringContainsString('Retired ' . (1 - $i) . ' active contact memberships', implode("\n", $output));
+        }
+        require_once __DIR__ . '/../../includes/partner_migration_service.php';
+        $this->assertTrue(partnerDecommissionAccessReady($this->db));
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE partner_id = 9001 AND retired_at IS NULL')->fetchColumn());
+        $this->assertNull($this->db->query('SELECT retired_at FROM partner_contacts WHERE partner_id = 9002')->fetchColumn());
+        $this->assertSame('2025-01-01 10:00:00', $this->db->query('SELECT retired_at FROM partner_contacts WHERE person_id = 3')->fetchColumn());
+        $this->assertSame($people, $this->db->query('SELECT * FROM people ORDER BY id')->fetchAll());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'partner_contacts' AND action = 'update' AND id > $auditStart")->fetchColumn());
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+    }
 }

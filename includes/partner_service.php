@@ -28,6 +28,13 @@ require_once __DIR__ . '/people_picker_service.php';
  */
 const PARTNER_CONTACT_ROLES = ['CLP Admin', 'CLP Committee member'];
 
+function partnerIsDecommissioned(PDO $db, int $partnerId): bool
+{
+    $stmt = $db->prepare('SELECT status FROM partners WHERE id = ?');
+    $stmt->execute([$partnerId]);
+    return $stmt->fetchColumn() === 'inactive';
+}
+
 /**
  * Normalize a submitted role to one of the canonical values, or '' if it is
  * not a recognized role.
@@ -164,12 +171,12 @@ function partnerContactsForDisplay(PDO $db, int $partnerId): array
 }
 
 /**
- * Identity of an existing contact, found by IDIR across any partner.
+ * Identity of a current or former contact, found by IDIR across any partner.
  *
  * Used by the LearningHUB to pre-fill a request form without an API round trip.
  * Resolves through `people` rather than the copy that used to sit on
- * partner_contacts (#453 phase 3b) — which also means it now finds anyone in the
- * directory pattern-matched by IDIR, current as of the last audit.
+ * partner_contacts (#453 phase 3b). Retired contacts can reuse their directory
+ * identity when requesting access to a new partner. Prefilling grants no access.
  *
  * @return array{name:string,email:string,title:string,idir:string}|null
  */
@@ -184,7 +191,7 @@ function partnerContactIdentityByIdir(PDO $db, string $idir): ?array
         "SELECT pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir
            FROM partner_contacts pc
            INNER JOIN people pe ON pe.id = pc.person_id
-          WHERE pe.idir = ? COLLATE NOCASE AND pc.retired_at IS NULL
+          WHERE pe.idir = ? COLLATE NOCASE
           LIMIT 1"
     );
     $stmt->execute([$idir]);
@@ -438,9 +445,7 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
  */
 function createPartnerContactRequest(PDO $db, int $partnerId, array $data): array
 {
-    $partnerStatus = $db->prepare('SELECT status FROM partners WHERE id = ?');
-    $partnerStatus->execute([$partnerId]);
-    if ($partnerStatus->fetchColumn() === 'inactive') {
+    if (partnerIsDecommissioned($db, $partnerId)) {
         return ['message' => 'This learning partner is inactive. Request access to an active partner instead.', 'type' => 'danger', 'queued' => false];
     }
 
@@ -735,6 +740,10 @@ function resolveOrCreatePartnerPerson(PDO $db, string $idir, array $profile): ?i
  */
 function createLinkedPartnerContact(PDO $db, int $partnerId, array $data): array
 {
+    if (partnerIsDecommissioned($db, $partnerId)) {
+        return ['message' => 'This partner is decommissioned. Administrators must request access to an active partner.', 'type' => 'danger'];
+    }
+
     $idir = strtolower(trim((string)($data['idir'] ?? '')));
     $name = sanitizeText(trim((string)($data['name'] ?? '')));
     $email = trim((string)($data['email'] ?? ''));
@@ -885,9 +894,14 @@ function retirePartnerContact(PDO $db, int $partnerId, int $contactId): array
  */
 function restorePartnerContact(PDO $db, int $partnerId, int $contactId): array
 {
+    if (partnerIsDecommissioned($db, $partnerId)) {
+        return ['message' => 'This partner is decommissioned. Administrators must request access to an active partner.', 'type' => 'danger'];
+    }
+
     $stmt = $db->prepare(
         "UPDATE partner_contacts SET retired_at = NULL
           WHERE id = ? AND partner_id = ? AND retired_at IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM partners WHERE id = partner_contacts.partner_id AND status = 'inactive')
             AND NOT EXISTS (
                 SELECT 1 FROM partner_contacts active
                  WHERE active.partner_id = partner_contacts.partner_id

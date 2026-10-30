@@ -218,6 +218,14 @@ include 'includes/header.php';
                             <dd class="col-sm-9"><?= (int)$decommission['courses_moved'] ?></dd>
                         <?php endif; ?>
                     </dl>
+                    <p class="mb-0 mt-2">
+                        Administrator access for this partner is retired.
+                        <?php if (!empty($decommission['successor_id'])) : ?>
+                            Administrators must <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= (int)$decommission['successor_id'] ?>">request access to the successor partner</a>.
+                        <?php else : ?>
+                            Administrators must request access to an active learning partner.
+                        <?php endif; ?>
+                    </p>
                     <?php if (!empty($decommission['recovered_from_course_history'])) : ?>
                         <p class="small mb-0 mt-2">Transfer details recovered from the recorded course assignment history.</p>
                     <?php endif; ?>

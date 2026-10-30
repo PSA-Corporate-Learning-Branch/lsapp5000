@@ -14,6 +14,17 @@ function partnerHistoryReady(PDO $db): bool
     )->fetchColumn() === 2;
 }
 
+function partnerDecommissionAccessReady(PDO $db): bool
+{
+    return (int)$db->query(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN (
+            'partner_decommission_retire_contacts',
+            'partner_contacts_reject_inactive_insert',
+            'partner_contacts_reject_inactive_restore'
+        )"
+    )->fetchColumn() === 3;
+}
+
 /** @return list<array<string, mixed>> */
 function partnerMigrationOptions(PDO $db): array
 {
@@ -57,6 +68,9 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
 {
     if (!partnerHistoryReady($db)) {
         throw new RuntimeException('Partner assignment history must be installed before migrating courses.');
+    }
+    if (!partnerDecommissionAccessReady($db)) {
+        throw new RuntimeException('Partner contact retirement must be installed before migrating courses.');
     }
     $sourceIds = partnerMigrationIds($sourceIds);
     $developmentIds = partnerMigrationIds($developmentIds);
@@ -129,10 +143,14 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
     $sources = [];
     $courseCount = 0;
     $hubCount = 0;
+    $contactCount = 0;
+    $contactQuery = $db->prepare('SELECT id, person_id, role FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL ORDER BY id');
     foreach ($sourceIds as $id) {
         $partner = $partners[$id];
         $courseQuery->execute([$id]);
         $courses = $courseQuery->fetchAll(PDO::FETCH_ASSOC);
+        $contactQuery->execute([$id]);
+        $contacts = $contactQuery->fetchAll(PDO::FETCH_ASSOC);
         $keepDevelopment = in_array($id, $developmentIds, true);
         $developmentPartner = null;
         if ($keepDevelopment) {
@@ -149,12 +167,14 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
         $sources[] = [
             'partner' => $partner,
             'courses' => $courses,
+            'contacts' => $contacts,
             'hub_count' => $sourceHubCount,
             'keep_development' => $keepDevelopment,
             'development_partner' => $developmentPartner,
         ];
         $courseCount += count($courses);
         $hubCount += $sourceHubCount;
+        $contactCount += count($contacts);
     }
 
     return [
@@ -166,6 +186,7 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
         'alias_names' => $aliasNames,
         'course_count' => $courseCount,
         'hub_count' => $hubCount,
+        'contact_count' => $contactCount,
     ];
 }
 
@@ -176,8 +197,8 @@ function partnerMigrationReviewToken(array $plan, string $sessionKey): string
 }
 
 /**
- * Apply a reviewed migration atomically. Contacts/access requests stay attached
- * to the original partners; no access is granted on the destination.
+ * Apply a reviewed migration atomically. Source contacts are retired by the
+ * partner lifecycle trigger; no access is granted on the destination.
  *
  * @param array<mixed> $sourceIds
  * @param array<mixed> $developmentIds
@@ -251,6 +272,7 @@ function migratePartnerCourses(
                     'successor_partner_id' => $targetId,
                     'successor_partner_name' => $plan['target']['name'],
                     'courses_moved' => count($source['courses']),
+                    'contacts_retired' => count($source['contacts']),
                 ], JSON_THROW_ON_ERROR),
             ]);
         }
@@ -269,6 +291,7 @@ function migratePartnerCourses(
         return [
             'message' => $plan['course_count'] . ' courses moved to ' . $plan['target']['name'] . '. '
                 . count($plan['sources']) . ' source partners decommissioned. Partner history saved. '
+                . $plan['contact_count'] . ' contact memberships retired; administrators must request access to the destination. '
                 . 'LearningHUB will reflect the changes after the next feed publish and WordPress sync.',
             'type' => 'success',
         ];

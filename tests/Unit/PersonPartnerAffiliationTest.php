@@ -183,14 +183,17 @@ class PersonPartnerAffiliationTest extends TestCase
     }
 
     /**
-     * An inactive partner still explains who someone is — hiding the affiliation
-     * would make the person look like staff again, which is the whole bug.
+     * Decommissioning retires the affiliation, while the person's account stays
+     * a partner account and must not gain internal staff access.
      */
-    public function testAffiliationToAnInactivePartnerIsStillReturned(): void
+    public function testDecommissionRetiresAffiliationWithoutChangingAccountType(): void
     {
-        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 901");
         $this->addContact(901, 601, 'CLP Admin');
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 901");
 
-        $this->assertCount(1, personPartnerAffiliations($this->db, 601));
+        $this->assertSame([], personPartnerAffiliations($this->db, 601));
+        $this->assertSame([], partnerAffiliationsByPerson($this->db));
+        $this->assertNotEmpty($this->db->query('SELECT retired_at FROM partner_contacts WHERE person_id = 601')->fetchColumn());
+        $this->assertSame('partner', $this->db->query('SELECT account_type FROM people WHERE id = 601')->fetchColumn());
     }
 }

@@ -12,7 +12,7 @@ $developmentIds = [];
 $targetId = 0;
 $plan = null;
 $message = getFlash();
-$ready = partnerHistoryReady($db);
+$ready = partnerHistoryReady($db) && partnerDecommissionAccessReady($db);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCSRFToken();
@@ -67,8 +67,9 @@ include __DIR__ . '/../includes/header.php';
 
     <?php if (!$ready) : ?>
         <div class="alert alert-warning">
-            Partner assignment history needs to be installed before courses can be migrated.
-            Run <code>php tools/migrate_course_partner_history.php</code> during deployment, then reload this page.
+            Partner migration setup needs to be installed before courses can be migrated.
+            Run <code>php tools/migrate_course_partner_history.php</code> and
+            <code>php tools/migrate_partner_decommission_access.php</code> during deployment, then reload this page.
         </div>
     <?php elseif ($plan !== null) : ?>
         <h2 class="h4">Review migration</h2>
@@ -88,7 +89,7 @@ include __DIR__ . '/../includes/header.php';
                         <th scope="row"><?= $e((string)$source['partner']['name']) ?></th>
                         <td><?= count($source['courses']) ?></td>
                         <td>
-                            Learning partner decommissioned.
+                            Learning partner decommissioned; <?= count($source['contacts']) ?> contact memberships retired.
                             <?php if ($source['keep_development']) : ?>
                                 <?php if ($source['development_partner'] === null) : ?>
                                     Create a development partner with the same name and credit it on these courses.
@@ -107,7 +108,7 @@ include __DIR__ . '/../includes/header.php';
             <li>All course statuses are included. Course IDs, links, publication settings, and existing development credits stay the same.</li>
             <li>Source partners become inactive and remain available for history. Each course records its previous and new partner, date, and actor.</li>
             <li>Old partner names and <?= count($plan['aliases']) ?> existing import aliases will resolve to the destination.</li>
-            <li>Administrator access stays with the original partners. New administrators request access to the destination through LearningHUB.</li>
+            <li>All <?= $plan['contact_count'] ?> active contact memberships on the source partners will be retired. Their administrators must request access to the destination through LearningHUB.</li>
             <li>LearningHUB changes appear after the next feed publish and WordPress sync.</li>
         </ul>
         <details class="mb-4">
@@ -202,7 +203,7 @@ include __DIR__ . '/../includes/header.php';
                     </table>
                 </div>
             </fieldset>
-            <p class="text-body-secondary">All courses move together, including drafts and inactive courses. Administrator accounts are not transferred.</p>
+            <p class="text-body-secondary">All courses move together, including drafts and inactive courses. Source partner contacts are retired; administrators must request access to the destination.</p>
             <button type="submit" name="action" value="preview" class="btn btn-primary">Review migration</button>
         </form>
     <?php endif; ?>

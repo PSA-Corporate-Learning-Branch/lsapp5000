@@ -24,6 +24,10 @@ class PartnerContactBackfillTest extends TestCase
         $this->db->exec('DROP TRIGGER IF EXISTS audit_partner_contacts_ins');
         $this->db->exec('DROP TRIGGER IF EXISTS audit_partner_contacts_upd');
         $this->db->exec('DROP TRIGGER IF EXISTS audit_partner_contacts_del');
+        // These lifecycle rules were introduced after this legacy schema.
+        $this->db->exec('DROP TRIGGER IF EXISTS partner_decommission_retire_contacts');
+        $this->db->exec('DROP TRIGGER IF EXISTS partner_contacts_reject_inactive_insert');
+        $this->db->exec('DROP TRIGGER IF EXISTS partner_contacts_reject_inactive_restore');
         $this->db->exec('DROP TABLE partner_contacts');
         $this->db->exec("
             CREATE TABLE partner_contacts (
