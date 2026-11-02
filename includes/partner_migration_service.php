@@ -4,6 +4,7 @@
 
 require_once __DIR__ . '/actor.php';
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/partner_migration_report.php';
 
 function partnerHistoryReady(PDO $db): bool
 {
@@ -26,12 +27,14 @@ function partnerDecommissionAccessReady(PDO $db): bool
 }
 
 /** @return list<array<string, mixed>> */
-function partnerMigrationOptions(PDO $db): array
+function partnerMigrationOptions(PDO $db, bool $includeNonActive = false): array
 {
     return $db->query(
-        "SELECT p.*, COUNT(c.course_id) AS course_count
+        "SELECT p.*, COUNT(c.course_id) AS course_count,
+                SUM(CASE WHEN c.platform = 'PSA Learning System' THEN 1 ELSE 0 END) AS psals_count
            FROM partners p
            LEFT JOIN courses c ON c.learninghub_partner_id = p.id
+          " . ($includeNonActive ? '' : "WHERE p.status = 'active'") . "
           GROUP BY p.id ORDER BY p.name COLLATE NOCASE, p.id"
     )->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -85,7 +88,7 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
     }
 
     $partners = [];
-    foreach (partnerMigrationOptions($db) as $partner) {
+    foreach (partnerMigrationOptions($db, true) as $partner) {
         $partners[(int)$partner['id']] = $partner;
     }
     $target = $partners[$targetId] ?? null;
@@ -134,6 +137,7 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
     $developmentPartners = $db->query('SELECT * FROM development_partners ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     $courseQuery = $db->prepare(
         "SELECT course_id, course_name, status, hub_published, modified_at,
+                platform, item_code, elm_course_id, hub_include_sync,
                 CASE WHEN status = 'Active' AND hub_published = 1
                      AND (hub_expires_at IS NULL OR hub_expires_at = '' OR DATE(hub_expires_at) > DATE('now'))
                      AND (effective_date IS NULL OR effective_date = '' OR DATE(effective_date) IS NULL OR DATE(effective_date) <= DATE('now'))
@@ -144,11 +148,26 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
     $courseCount = 0;
     $hubCount = 0;
     $contactCount = 0;
+    $psalsCourses = [];
     $contactQuery = $db->prepare('SELECT id, person_id, role FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL ORDER BY id');
     foreach ($sourceIds as $id) {
         $partner = $partners[$id];
         $courseQuery->execute([$id]);
         $courses = $courseQuery->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($courses as $course) {
+            if ($course['platform'] === 'PSA Learning System') {
+                $psalsCourses[] = [
+                    'course_id' => $course['course_id'],
+                    'course_name' => $course['course_name'],
+                    'status' => $course['status'],
+                    'item_code' => $course['item_code'],
+                    'elm_course_id' => $course['elm_course_id'],
+                    'hub_include_sync' => (int)$course['hub_include_sync'],
+                    'source_partner_id' => $id,
+                    'source_partner_name' => $partner['name'],
+                ];
+            }
+        }
         $contactQuery->execute([$id]);
         $contacts = $contactQuery->fetchAll(PDO::FETCH_ASSOC);
         $keepDevelopment = in_array($id, $developmentIds, true);
@@ -187,6 +206,7 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
         'course_count' => $courseCount,
         'hub_count' => $hubCount,
         'contact_count' => $contactCount,
+        'psals_courses' => $psalsCourses,
     ];
 }
 
@@ -202,7 +222,7 @@ function partnerMigrationReviewToken(array $plan, string $sessionKey): string
  *
  * @param array<mixed> $sourceIds
  * @param array<mixed> $developmentIds
- * @return array{message: string, type: string}
+ * @return array{message: string, type: string, report_id?: int}
  */
 function migratePartnerCourses(
     PDO $db,
@@ -285,6 +305,17 @@ function migratePartnerCourses(
         foreach ($plan['alias_names'] as $name) {
             $alias->execute([$name, $targetId]);
         }
+        // Keep the ELM handoff available after ownership has moved. This
+        // snapshot belongs to the same transaction as the migration itself.
+        $db->prepare(
+            "INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, context_json)
+             VALUES ('partners.courses_migrated', 'partners', ?, 'migrate', ?, audit_ip(), ?)"
+        )->execute([
+            (string)$targetId,
+            $actor->idir,
+            json_encode(partnerMigrationChecklist($plan), JSON_THROW_ON_ERROR),
+        ]);
+        $reportId = (int)$db->lastInsertId();
         $db->commit();
         unset($GLOBALS['__partner_resolver_cache']);
 
@@ -294,6 +325,7 @@ function migratePartnerCourses(
                 . $plan['contact_count'] . ' contact memberships retired; administrators must request access to the destination. '
                 . 'LearningHUB will reflect the changes after the next feed publish and WordPress sync.',
             'type' => 'success',
+            'report_id' => $reportId,
         ];
     } catch (Throwable $e) {
         // PDO state changed after the guard above; PHPStan caches the earlier result.

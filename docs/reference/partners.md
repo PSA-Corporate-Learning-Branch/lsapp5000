@@ -50,6 +50,12 @@ The `course_partner_assignment_history` SQLite trigger records changes to `cours
 
 The `partner_decommission_retire_contacts` SQLite trigger retires all active source memberships whenever a partner is set inactive, including ordinary partner edits. The `partner_contacts_reject_inactive_insert` and `partner_contacts_reject_inactive_restore` triggers prevent active grants on inactive partners. Existing contact audit triggers record each retirement. People records and memberships on other partners are unaffected. Service guards provide friendly errors for adding, restoring, or approving contacts on inactive partners.
 
+`partnerMigrationOptions()` defaults to active partners; preview validation explicitly loads all statuses so an administrator can opt into older source partners. The review includes each course's platform, Item Code, ELM Course ID, and sync flag in its signed plan. PSALS courses are enumerated separately across all statuses. Changing these fields after review requires a fresh review.
+
+`includes/partner_migration_report.php` builds and exports the ELM checklist. A `partners.courses_migrated` audit event stores the snapshot in the migration transaction. Its audit ID opens the admin-only receipt at `partners/migrate.php?report=<id>`; `&download=psals` exports the stored CSV. Preview downloads require CSRF and the current review signature. The CSV uses the shared formula-escaping helper. `partners/includes/migration_psals.php` renders the same instructions and course inventory before and after migration.
+
+The ELM handoff documents the type-1039 Learning Partner keyword requirement in `sync/process.php`, the aliases retained for continuity, and the fresh catalog/keyword exports needed to verify the update. It never edits ELM, changes sync exclusions, or treats a partner alias as evidence of a course's current ELM keyword. Integration coverage runs the actual CSV processor and course sync after migration with both legacy and replacement keywords.
+
 Existing databases need `php tools/migrate_course_partner_history.php` and `php tools/migrate_partner_decommission_access.php`. The second migration also retires active memberships on already-inactive partners, without backdating or overwriting earlier retirement dates. Fresh databases and tests include the same definitions. The course sidebar reads history through `includes/course/_partner_history.php`. See the [migration workflow](../guides/partners.md#migrating-courses-between-partners) for publishing and operating instructions.
 
 ### `partners`

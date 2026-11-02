@@ -11,6 +11,8 @@ $sourceIds = [];
 $developmentIds = [];
 $targetId = 0;
 $plan = null;
+$showAll = ($_POST['show_all'] ?? $_GET['show_all'] ?? '') === '1';
+$savedReport = null;
 $message = getFlash();
 $ready = partnerHistoryReady($db) && partnerDecommissionAccessReady($db);
 
@@ -35,11 +37,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 generateCSRFToken()
             );
             if ($result['type'] === 'success') {
-                redirectWithFlash($base . '/partners/migrate.php', $result['message'], 'success');
+                redirectWithFlash($base . '/partners/migrate.php?report=' . $result['report_id'], $result['message'], 'success');
             }
             $message = $result;
         } elseif ($action === 'preview') {
             $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds);
+        } elseif ($action === 'download_psals') {
+            $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds);
+            if (!is_string($_POST['review_token'] ?? null)
+                || !hash_equals(partnerMigrationReviewToken($plan, generateCSRFToken()), $_POST['review_token'])) {
+                throw new InvalidArgumentException('The selection or its data changed since review. Review it again before downloading.');
+            }
+            downloadPartnerMigrationChecklist(partnerMigrationChecklist($plan));
         } elseif ($action !== 'edit') {
             throw new InvalidArgumentException('Choose Review migration to continue.');
         }
@@ -48,7 +57,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$partners = partnerMigrationOptions($db);
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['report'])) {
+    $savedReport = partnerMigrationReport($db, (int)filter_var($_GET['report'], FILTER_VALIDATE_INT));
+    if ($savedReport === null) {
+        http_response_code(404);
+        $message = ['message' => 'Migration checklist not found.', 'type' => 'danger'];
+    } elseif (($_GET['download'] ?? '') === 'psals') {
+        downloadPartnerMigrationChecklist($savedReport['checklist'], $savedReport['id']);
+    }
+}
+
+$partners = partnerMigrationOptions($db, $showAll);
+$recentReports = recentPartnerMigrationReports($db);
 $e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES);
 $page_title = 'Migrate Partner Courses';
 include __DIR__ . '/../includes/header.php';
@@ -65,7 +85,20 @@ include __DIR__ . '/../includes/header.php';
         <div class="alert alert-<?= $e($message['type']) ?>" role="status"><?= $e($message['message']) ?></div>
     <?php endif; ?>
 
-    <?php if (!$ready) : ?>
+    <?php if ($savedReport !== null) : ?>
+        <?php $elmChecklist = $savedReport['checklist']; ?>
+        <h2 class="h4">Migration completed</h2>
+        <p>
+            <?= (int)$elmChecklist['course_count'] ?> courses moved to <strong><?= $e((string)$elmChecklist['target']['name']) ?></strong>
+            on <?= $e((string)$savedReport['created_at']) ?> by <?= $e((string)$savedReport['actor']) ?>.
+            This checklist records the courses and identifiers at the time of migration.
+        </p>
+        <?php if ($elmChecklist['psals_courses'] !== []) : ?>
+            <a class="btn btn-outline-primary mb-3" href="<?= $base ?>/partners/migrate.php?report=<?= $savedReport['id'] ?>&amp;download=psals">Download ELM checklist (CSV)</a>
+        <?php endif; ?>
+        <?php include __DIR__ . '/includes/migration_psals.php'; ?>
+        <p><a href="<?= $base ?>/partners/migrate.php">Start another migration</a></p>
+    <?php elseif (!$ready) : ?>
         <div class="alert alert-warning">
             Partner migration setup needs to be installed before courses can be migrated.
             Run <code>php tools/migrate_course_partner_history.php</code> and
@@ -81,13 +114,14 @@ include __DIR__ . '/../includes/header.php';
         <div class="table-responsive">
             <table class="table align-middle">
                 <thead>
-                    <tr><th scope="col">Source partner</th><th scope="col">Courses</th><th scope="col">After migration</th></tr>
+                    <tr><th scope="col">Source partner</th><th scope="col">Courses</th><th scope="col">PSALS</th><th scope="col">After migration</th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($plan['sources'] as $source) : ?>
                     <tr>
                         <th scope="row"><?= $e((string)$source['partner']['name']) ?></th>
                         <td><?= count($source['courses']) ?></td>
+                        <td><?= (int)$source['partner']['psals_count'] ?></td>
                         <td>
                             Learning partner decommissioned; <?= count($source['contacts']) ?> contact memberships retired.
                             <?php if ($source['keep_development']) : ?>
@@ -111,6 +145,11 @@ include __DIR__ . '/../includes/header.php';
             <li>All <?= $plan['contact_count'] ?> active contact memberships on the source partners will be retired. Their administrators must request access to the destination through LearningHUB.</li>
             <li>LearningHUB changes appear after the next feed publish and WordPress sync.</li>
         </ul>
+        <?php if ($plan['psals_courses'] !== []) : ?>
+            <button type="submit" form="migration-review" name="action" value="download_psals" class="btn btn-outline-primary mb-3">Download ELM checklist (CSV)</button>
+        <?php endif; ?>
+        <?php $elmChecklist = partnerMigrationChecklist($plan);
+        include __DIR__ . '/includes/migration_psals.php'; ?>
         <details class="mb-4">
             <summary>View all <?= $plan['course_count'] ?> courses</summary>
             <?php foreach ($plan['sources'] as $source) : ?>
@@ -129,8 +168,9 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             <?php endforeach; ?>
         </details>
-        <form method="post" action="<?= $base ?>/partners/migrate.php" class="d-flex gap-2">
+        <form id="migration-review" method="post" action="<?= $base ?>/partners/migrate.php" class="d-flex flex-wrap gap-2">
             <?= csrfField() ?>
+            <input type="hidden" name="show_all" value="<?= $showAll ? '1' : '0' ?>">
             <input type="hidden" name="target_id" value="<?= $targetId ?>">
             <input type="hidden" name="review_token" value="<?= $e(partnerMigrationReviewToken($plan, generateCSRFToken())) ?>">
             <?php foreach ($sourceIds as $id) : ?>
@@ -143,8 +183,29 @@ include __DIR__ . '/../includes/header.php';
             <button type="submit" name="action" value="edit" class="btn btn-outline-secondary">Change selection</button>
         </form>
     <?php else : ?>
+        <?php if ($recentReports !== []) : ?>
+            <details class="mb-4">
+                <summary>Recent migration checklists</summary>
+                <ul class="mt-2">
+                    <?php foreach ($recentReports as $report) : ?>
+                        <li><a href="<?= $base ?>/partners/migrate.php?report=<?= (int)$report['id'] ?>"><?= $e((string)$report['created_at']) ?> — <?= $e((string)$report['actor']) ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+        <?php endif; ?>
+        <form method="get" action="<?= $base ?>/partners/migrate.php" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+            <div>
+                <label for="show_all" class="form-label">Source partner status</label>
+                <select id="show_all" name="show_all" class="form-select">
+                    <option value="0" <?= !$showAll ? 'selected' : '' ?>>Active partners only</option>
+                    <option value="1" <?= $showAll ? 'selected' : '' ?>>All statuses</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Apply filter</button>
+        </form>
         <form method="post" action="<?= $base ?>/partners/migrate.php">
             <?= csrfField() ?>
+            <input type="hidden" name="show_all" value="<?= $showAll ? '1' : '0' ?>">
             <div class="card mb-4">
                 <div class="card-body">
                     <h2 class="h5">1. Choose the destination</h2>
@@ -175,6 +236,7 @@ include __DIR__ . '/../includes/header.php';
                                 <th scope="col">Partner</th>
                                 <th scope="col">Status</th>
                                 <th scope="col">Courses</th>
+                                <th scope="col">PSALS</th>
                                 <th scope="col">Keep as development partner</th>
                             </tr>
                         </thead>
@@ -192,6 +254,7 @@ include __DIR__ . '/../includes/header.php';
                                 </th>
                                 <td><?= $e(ucfirst((string)$partner['status'])) ?></td>
                                 <td><?= (int)$partner['course_count'] ?></td>
+                                <td><?= (int)$partner['psals_count'] ?></td>
                                 <td>
                                     <input type="checkbox" class="form-check-input" name="development_ids[]" value="<?= $id ?>" id="development-<?= $id ?>"
                                            <?= in_array($id, $developmentIds, true) ? 'checked' : '' ?>>

@@ -69,10 +69,12 @@ The self-service form at `/learninghub/partners/new-partner-form.php` pre-fills 
 
 Any LSApp administrator (role level 1 or 2) can open **Partners → Migrate Courses** at `/partners/migrate.php`.
 
+The panel defaults to **Active partners only**. Use **Source partner status → All statuses** when you need to move courses from an already-inactive partner. The destination must always be active. The source list shows both total course counts and PSA Learning System (PSALS) counts.
+
 1. Choose the active destination learning partner.
 2. Check each source partner. All its courses will move, including drafts, requests, inactive courses, and courses outside LearningHUB.
 3. For a source continuing as a development partner, check **Keep as development partner**. The migration creates a development partner with the same name, description, and website, or reuses an existing same-name record. It credits that development partner on every course moved from that source, preserving other development credits.
-4. Click **Review migration** to see the exact course and contact counts, destination, and development partner changes. Expand **View all courses** to inspect individual courses. Review makes no changes.
+4. Click **Review migration** to see the exact course and contact counts, destination, and development partner changes. Review the **PSALS: ELM follow-up** checklist and download its CSV for the ELM administrator. Expand **View all courses** to inspect the full selection. Review and download make no changes.
 5. Click **Move courses**. If a selection or its data has changed since review, review it again before proceeding.
 
 The move marks source learning partners inactive and retires all their active contact memberships, regardless of role. Contact records remain as history. Administrators must request access to the destination through LearningHUB and receive approval. Their people records and independently granted memberships on other partners stay intact. An inactive partner's old portal URL no longer accepts course changes or new access requests.
@@ -87,9 +89,22 @@ Each course shows **Partner assignment history** below its partner details in th
 
 For the Connected Services BC Learning transition, choose destination **897**, select the retiring partners, and retain **Service BC** and **Behavioural Insights** as development partners. In the October 29 snapshot, eight matching source partners own 156 courses; 76 currently qualify for the LearningHUB feed. There is no separate **Service Content Design** partner in that snapshot; confirm its ownership before treating the transition as complete.
 
+### Updating PSA Learning System Courses in ELM
+
+LSApp migration changes course ownership and redirects the old partner names and aliases. It does not edit ELM. The review enumerates every PSALS course in the selection, including inactive courses and those with **Include in sync** disabled. It gives the previous partner, status, Item Code, ELM Course ID, sync setting, and an ELM edit link when the ID is available. Missing identifiers are flagged for confirmation.
+
+1. Confirm the destination's **Learning Partner keyword** in ELM. Map its exact text to the destination in **Partners → Aliases**, adding an alias first if needed.
+2. Open each listed course in ELM and replace its old **Learning Partner keyword (keyword type 1039)** with the destination keyword. Leave exactly one keyword of that type. Preserve other keyword types and the existing Item Code and ELM Course ID.
+3. Keep the redirected old aliases during the transition. Old keyword values continue to resolve to the destination, but a course with no type-1039 keyword is excluded by the catalog processor. Multiple partner keywords are ambiguous: the current processor takes the last one in the keyword export.
+4. Re-export both `GBC_ATWORK_CATALOG_KEYWORDS` and `GBC_LEARNINGHUB_SYNC2`, then run **Course Catalog Sync** with the fresh files. Check unresolved aliases and confirm the expected courses still sync under the new partner. Preserve intentional sync exclusions and review inactive courses before reactivation.
+
+The completed migration page retains the checklist and CSV. Reopen it through **Recent migration checklists** on the migration panel. These snapshots preserve the reviewed course names, identifiers, source partners, and sync settings; they do not claim that the ELM work has been completed. Saved checklists are available for migrations performed after this feature was installed. No additional database migration is needed.
+
 ### Publishing After a Migration
 
 The next normal `sync/feed-publish.php` run exports the new `_learning_partner` and `author`, omits inactive partners from the learning partner feed, and includes the development credits. Course IDs, slugs, registration links, statuses, and publishing flags are preserved. The WordPress LearningHUB **Systems Sync** then updates the existing course taxonomy assignments and cleans up retired source-backed partner terms. Publishing and WordPress sync are separate from saving the migration; the UI does not run either automatically.
+
+WordPress terms without an LSApp source ID are not removed by that cleanup. After the updated feeds are published and a fresh WordPress sync finishes, verify the successor's courses and manually delete any remaining retired **Learning Partners**. Preserve **Service BC** and **Behavioural Insights** under **Development Partners**.
 
 For deployment, back up the database and install the history and contact retirement rules before using the UI:
 

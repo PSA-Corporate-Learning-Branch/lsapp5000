@@ -303,6 +303,80 @@ class PartnerMigrationTest extends TestCase
         previewPartnerMigration($this->db, [9001], 9003, []);
     }
 
+    public function testPartnerChoicesDefaultToActiveAndCanIncludeOtherStatuses(): void
+    {
+        $this->db->exec("UPDATE partners SET status = 'inactive' WHERE id = 9001;
+            UPDATE partners SET status = 'requested' WHERE id = 9002;
+            UPDATE partners SET status = 'rejected' WHERE id = 9004");
+        $this->assertSame([9003], array_column(partnerMigrationOptions($this->db), 'id'));
+        $this->assertCount(4, partnerMigrationOptions($this->db, true));
+        $this->assertSame(1, previewPartnerMigration($this->db, [9001], 9003, [])['course_count']);
+    }
+
+    public function testPsalsChecklistIncludesInactiveAndExcludedCoursesAndSurvivesLaterEdits(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', item_code = 'ITEM-A', elm_course_id = '123', hub_include_sync = 1 WHERE course_id = 'MA';
+            UPDATE courses SET platform = 'PSA Learning System', status = 'Inactive', hub_include_sync = 0 WHERE course_id = 'MB'");
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        $this->assertCount(2, $plan['psals_courses']);
+        $this->assertSame(['MA', 'MB'], array_column($plan['psals_courses'], 'course_id'));
+        $this->assertSame([1, 0], array_column($plan['psals_courses'], 'hub_include_sync'));
+        $this->assertSame(['Old A', 'Old B'], array_column($plan['psals_courses'], 'source_partner_name'));
+        $result = $this->move($plan);
+        $this->assertSame('success', $result['type']);
+        $report = partnerMigrationReport($this->db, $result['report_id']);
+        $this->assertSame('MIGRATOR', $report['actor']);
+        $this->assertSame(partnerMigrationChecklist($plan), $report['checklist']);
+        $this->db->exec("UPDATE courses SET course_name = 'Renamed', elm_course_id = '999' WHERE course_id = 'MA';
+            UPDATE partners SET name = 'Renamed destination' WHERE id = 9003");
+        $this->assertSame($report, partnerMigrationReport($this->db, $result['report_id']));
+        $this->assertSame($result['report_id'], (int)recentPartnerMigrationReports($this->db)[0]['id']);
+        $this->assertNull(partnerMigrationReport($this->db, 999999));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('psalsReviewFields')]
+    public function testPsalsMetadataChangedAfterReviewRequiresAnotherReview(string $field, string $value): void
+    {
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        $this->db->prepare("UPDATE courses SET $field = ? WHERE course_id = 'MA'")->execute([$value]);
+        $this->assertSame('warning', $this->move($plan)['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public static function psalsReviewFields(): array
+    {
+        return [['platform', 'PSA Learning System'], ['item_code', 'ITEM-CHANGED'], ['elm_course_id', '12345'], ['hub_include_sync', '1']];
+    }
+
+    public function testChecklistCsvKeepsIdentifiersAndEscapesSpreadsheetFormulas(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', course_name = '=1+1', item_code = 'ITEM-A', elm_course_id = '123' WHERE course_id = 'MA'");
+        $checklist = partnerMigrationChecklist(previewPartnerMigration($this->db, [9001], 9003, []));
+        $stream = fopen('php://memory', 'w+');
+        writePartnerMigrationChecklistCsv($stream, $checklist);
+        rewind($stream);
+        $headers = fgetcsv($stream, 0, ',', '"', '');
+        $row = array_combine($headers, fgetcsv($stream, 0, ',', '"', ''));
+        fclose($stream);
+        $this->assertSame("\t=1+1", $row['Course']);
+        $this->assertSame('MA', $row['LSApp course ID']);
+        $this->assertSame('ITEM-A', $row['ELM Item Code']);
+        $this->assertSame('123', $row['ELM Course ID']);
+        $this->assertStringEndsWith('LM_CI_ID=123', $row['ELM edit link']);
+        $this->assertStringContainsString('type 1039', $row['Required action']);
+    }
+
+    public function testChecklistFailureRollsBackTheMigration(): void
+    {
+        $this->db->exec("CREATE TRIGGER fail_checklist BEFORE INSERT ON audit_log WHEN NEW.event_type = 'partners.courses_migrated'
+            BEGIN SELECT RAISE(ABORT, 'checklist failure'); END");
+        $this->assertSame('danger', $this->move()['type']);
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MA'")->fetchColumn());
+        $this->assertSame('active', $this->db->query('SELECT status FROM partners WHERE id = 9001')->fetchColumn());
+        $this->assertNull($this->db->query('SELECT retired_at FROM partner_contacts')->fetchColumn());
+        $this->assertSame([], recentPartnerMigrationReports($this->db));
+    }
+
     public function testConflictingAliasIsNotStolenFromAnotherPartner(): void
     {
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('old a', 9004)");

@@ -42,6 +42,55 @@ class PartnerMigrationRequestTest extends TestCase
         return $this->selection('migrate') + ['review_token' => $matches[1]];
     }
 
+    public function testSelectionDefaultsToActivePartnersAndPreservesAllStatusesWhenEditing(): void
+    {
+        $this->db->exec("INSERT INTO partners (id, name, status) VALUES (9003, 'Already Decommissioned', 'inactive')");
+        $response = $this->requestPage('partners/migrate.php');
+        $this->assertStringNotContainsString('id="source-9003"', $response['body']);
+        $all = $this->requestPage('partners/migrate.php', ['show_all' => '1']);
+        $this->assertStringContainsString('id="source-9003"', $all['body']);
+        $edited = $this->post($this->selection('edit') + ['show_all' => '1']);
+        $this->assertStringContainsString('id="source-9003"', $edited['body']);
+        $this->assertStringContainsString('name="show_all" value="1"', $edited['body']);
+    }
+
+    public function testPsalsReviewDownloadAndSavedChecklistWorkBeforeAndAfterMigration(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', item_code = 'ITEM-PSALS', elm_course_id = '123', hub_include_sync = 1 WHERE course_id = 'MIGRATE1';
+            INSERT INTO partner_aliases (alias, partner_id) VALUES ('PREVIOUS-KEYWORD', 9001)");
+        $review = $this->post($this->selection());
+        $this->assertPageRenders($review);
+        $this->assertStringContainsString('1 PSALS courses need their Learning Partner keyword reviewed in ELM', $review['body']);
+        $this->assertStringContainsString('ITEM-PSALS', $review['body']);
+        $this->assertStringContainsString('LM_CI_ID=123', $review['body']);
+        $this->assertStringContainsString('1039', $review['body']);
+        $this->assertStringContainsString('PREVIOUS-KEYWORD', $review['body']);
+        $this->assertStringContainsString('GBC_ATWORK_CATALOG_KEYWORDS', $review['body']);
+        $fields = $this->reviewedSelection();
+        $download = $this->post(array_replace($fields, ['action' => 'download_psals']));
+        $this->assertNull($download['error']);
+        $this->assertStringContainsString('ITEM-PSALS', $download['body']);
+        $this->assertStringContainsString('Required action', $download['body']);
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+        $this->assertSame(403, $this->post(array_replace($fields, ['action' => 'download_psals', 'csrf_token' => 'wrong']))['status']);
+
+        $this->post($fields);
+        $reportId = (int)$this->db->query("SELECT id FROM audit_log WHERE event_type = 'partners.courses_migrated'")->fetchColumn();
+        $saved = $this->requestPage('partners/migrate.php', ['report' => (string)$reportId]);
+        $this->assertPageRenders($saved);
+        $this->assertStringContainsString('Migration completed', $saved['body']);
+        $this->assertStringContainsString('ITEM-PSALS', $saved['body']);
+        $this->assertStringContainsString('Previous Learning Partner', $saved['body']);
+        $this->assertStringContainsString('report=' . $reportId, $this->requestPage('partners/migrate.php')['body']);
+        $csv = $this->requestPage('partners/migrate.php', ['report' => (string)$reportId, 'download' => 'psals']);
+        $this->assertSame($download['body'], $csv['body']);
+        $this->assertSame(404, $this->requestPage('partners/migrate.php', ['report' => '999999'])['status']);
+
+        $this->db->exec("UPDATE people SET role_level = 0 WHERE idir = 'TEST001'");
+        $this->assertSame(403, $this->requestPage('partners/migrate.php', ['report' => (string)$reportId])['status']);
+        $this->assertSame(403, $this->requestPage('partners/migrate.php', ['report' => (string)$reportId, 'download' => 'psals'])['status']);
+    }
+
     public function testLevelOneAdminReviewsAppliesAndSeesCourseHistory(): void
     {
         $fields = $this->reviewedSelection();
