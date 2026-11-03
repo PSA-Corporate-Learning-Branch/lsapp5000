@@ -19,6 +19,7 @@ function partnerMigrationChecklist(array $plan): array
         'course_count' => $plan['course_count'],
         'alias_names' => $plan['alias_names'],
         'psals_courses' => $plan['psals_courses'],
+        'admin_notifications' => $plan['admin_notifications'],
     ];
 }
 

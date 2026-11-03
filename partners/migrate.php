@@ -12,6 +12,7 @@ $developmentIds = [];
 $targetId = 0;
 $plan = null;
 $showAll = ($_POST['show_all'] ?? $_GET['show_all'] ?? '') === '1';
+$notifyAdmins = ($_POST['notify_admins'] ?? '') === '1';
 $savedReport = null;
 $message = getFlash();
 $ready = partnerHistoryReady($db) && partnerDecommissionAccessReady($db);
@@ -34,16 +35,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $targetId,
                 $developmentIds,
                 is_string($_POST['review_token'] ?? null) ? $_POST['review_token'] : '',
-                generateCSRFToken()
+                generateCSRFToken(),
+                $notifyAdmins
             );
             if ($result['type'] === 'success') {
                 redirectWithFlash($base . '/partners/migrate.php?report=' . $result['report_id'], $result['message'], 'success');
             }
             $message = $result;
         } elseif ($action === 'preview') {
-            $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds);
+            $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds, $notifyAdmins);
         } elseif ($action === 'download_psals') {
-            $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds);
+            $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds, $notifyAdmins);
             if (!is_string($_POST['review_token'] ?? null)
                 || !hash_equals(partnerMigrationReviewToken($plan, generateCSRFToken()), $_POST['review_token'])) {
                 throw new InvalidArgumentException('The selection or its data changed since review. Review it again before downloading.');
@@ -93,6 +95,9 @@ include __DIR__ . '/../includes/header.php';
             on <?= $e((string)$savedReport['created_at']) ?> by <?= $e((string)$savedReport['actor']) ?>.
             This checklist records the courses and identifiers at the time of migration.
         </p>
+        <?php $migrationChecklist = $elmChecklist;
+        $migrationCompleted = true;
+        include __DIR__ . '/includes/migration_notifications.php'; ?>
         <?php if ($elmChecklist['psals_courses'] !== []) : ?>
             <a class="btn btn-outline-primary mb-3" href="<?= $base ?>/partners/migrate.php?report=<?= $savedReport['id'] ?>&amp;download=psals">Download ELM checklist (CSV)</a>
         <?php endif; ?>
@@ -145,6 +150,9 @@ include __DIR__ . '/../includes/header.php';
             <li>All <?= $plan['contact_count'] ?> active contact memberships on the source partners will be retired. Their administrators must request access to the destination through LearningHUB.</li>
             <li>LearningHUB changes appear after the next feed publish and WordPress sync.</li>
         </ul>
+        <?php $migrationChecklist = partnerMigrationChecklist($plan);
+        $migrationCompleted = false;
+        include __DIR__ . '/includes/migration_notifications.php'; ?>
         <?php if ($plan['psals_courses'] !== []) : ?>
             <button type="submit" form="migration-review" name="action" value="download_psals" class="btn btn-outline-primary mb-3">Download ELM checklist (CSV)</button>
         <?php endif; ?>
@@ -170,6 +178,7 @@ include __DIR__ . '/../includes/header.php';
         </details>
         <form id="migration-review" method="post" action="<?= $base ?>/partners/migrate.php" class="d-flex flex-wrap gap-2">
             <?= csrfField() ?>
+            <input type="hidden" name="notify_admins" value="<?= $notifyAdmins ? '1' : '0' ?>">
             <input type="hidden" name="show_all" value="<?= $showAll ? '1' : '0' ?>">
             <input type="hidden" name="target_id" value="<?= $targetId ?>">
             <input type="hidden" name="review_token" value="<?= $e(partnerMigrationReviewToken($plan, generateCSRFToken())) ?>">
@@ -267,6 +276,21 @@ include __DIR__ . '/../includes/header.php';
                 </div>
             </fieldset>
             <p class="text-body-secondary">All courses move together, including drafts and inactive courses. Source partner contacts are retired; administrators must request access to the destination.</p>
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h5">3. Notify retired admins (optional)</h2>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="notify_admins" name="notify_admins" value="1"
+                               aria-describedby="notify-admins-help" <?= $notifyAdmins ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="notify_admins">Email retired admins about the merge</label>
+                    </div>
+                    <p id="notify-admins-help" class="text-body-secondary mt-2 mb-0">
+                        Tell each person their previous partner has merged and their admin access has been turned off.
+                        Include the new partner’s dashboard link so they can re-request access.
+                        You can review recipients and an example email before moving the courses.
+                    </p>
+                </div>
+            </div>
             <button type="submit" name="action" value="preview" class="btn btn-primary">Review migration</button>
         </form>
     <?php endif; ?>

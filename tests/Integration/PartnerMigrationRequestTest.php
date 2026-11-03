@@ -91,6 +91,86 @@ class PartnerMigrationRequestTest extends TestCase
         $this->assertSame(403, $this->requestPage('partners/migrate.php', ['report' => (string)$reportId, 'download' => 'psals'])['status']);
     }
 
+    private function addNotificationRecipient(): void
+    {
+        $this->db->exec("INSERT INTO people (id, idir, name, email, account_type, role_level)
+            VALUES (99011, 'MAILTEST', 'Alex Recipient', 'alex@example.test', 'partner', 0);
+            INSERT INTO partner_contacts (partner_id, person_id, role) VALUES (9001, 99011, 'CLP Admin')");
+    }
+
+    public function testNotificationOptionDefaultsOffAndOrdinaryMigrationQueuesNoEmail(): void
+    {
+        $this->addNotificationRecipient();
+        $response = $this->requestPage('partners/migrate.php');
+        preg_match('/<input[^>]+id="notify_admins"[^>]*>/', $response['body'], $matches);
+        $this->assertNotEmpty($matches[0] ?? '');
+        $this->assertStringNotContainsString('checked', $matches[0]);
+        $fields = $this->reviewedSelection();
+        $this->post($fields);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertNotEmpty($this->db->query('SELECT retired_at FROM partner_contacts WHERE person_id = 99011')->fetchColumn());
+    }
+
+    public function testNotificationReviewEditDownloadAndMigrationUseTheReviewedChoice(): void
+    {
+        $this->addNotificationRecipient();
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', item_code = 'ITEM-PSALS', elm_course_id = '123' WHERE course_id = 'MIGRATE1'");
+        $fields = $this->selection() + ['notify_admins' => '1'];
+        $preview = $this->post($fields);
+        $this->assertPageRenders($preview);
+        $this->assertStringContainsString('Hello, Alex Recipient,', $preview['body']);
+        $this->assertStringContainsString('Your admin access has been turned off.', $preview['body']);
+        $this->assertStringContainsString('will be queued when you move the courses.', $preview['body']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $edited = $this->post(array_replace($fields, ['action' => 'edit']));
+        $this->assertMatchesRegularExpression('/<input[^>]+id="notify_admins"[^>]+checked/', $edited['body']);
+        preg_match('/name="review_token" value="([a-f0-9]+)"/', $preview['body'], $matches);
+        $fields['review_token'] = $matches[1];
+        $download = $this->post(array_replace($fields, ['action' => 'download_psals']));
+        $this->assertNull($download['error']);
+        $this->assertStringContainsString('ITEM-PSALS', $download['body']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+
+        $tampered = $this->post(array_replace($fields, ['action' => 'migrate', 'notify_admins' => '0']));
+        $this->assertStringContainsString('changed since review', $tampered['body']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MIGRATE1'")->fetchColumn());
+
+        $result = $this->post(array_replace($fields, ['action' => 'migrate']));
+        $this->assertNull($result['error']);
+        $queued = $this->db->query('SELECT * FROM email_queue')->fetchAll();
+        $this->assertCount(1, $queued);
+        $this->assertSame('alex@example.test', $queued[0]['recipient_email']);
+        $this->assertSame('Alex Recipient', $queued[0]['recipient_name']);
+        $this->assertSame('pending', $queued[0]['status']);
+        $this->assertStringContainsString($queued[0]['body_html'], $preview['body']);
+        $this->assertStringContainsString('/learninghub/partners/dashboard.php?partnerid=9002', $queued[0]['body_text']);
+
+        $reportId = (int)$this->db->query("SELECT id FROM audit_log WHERE event_type = 'partners.courses_migrated'")->fetchColumn();
+        $receipt = $this->requestPage('partners/migrate.php', ['report' => (string)$reportId]);
+        $this->assertPageRenders($receipt);
+        $this->assertStringContainsString('queued for delivery.', $receipt['body']);
+        $this->assertStringContainsString('alex@example.test', $receipt['body']);
+        $this->assertStringContainsString('Recipients queued by this migration', $receipt['body']);
+
+        $dashboard = $this->requestPage('learninghub/partners/dashboard.php', ['partnerid' => '9002'], [], ['REMOTE_USER' => 'IDIR\\MAILTEST']);
+        $this->assertPageRenders($dashboard);
+        $this->assertStringContainsString('Request Access', $dashboard['body']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE person_id = 99011 AND retired_at IS NULL')->fetchColumn());
+    }
+
+    public function testOldMigrationReceiptWithoutNotificationSnapshotStillRenders(): void
+    {
+        $this->post($this->reviewedSelection());
+        $report = $this->db->query("SELECT id, context_json FROM audit_log WHERE event_type = 'partners.courses_migrated'")->fetch();
+        $context = json_decode($report['context_json'], true);
+        unset($context['admin_notifications']);
+        $this->db->prepare('UPDATE audit_log SET context_json = ? WHERE id = ?')->execute([json_encode($context), $report['id']]);
+        $response = $this->requestPage('partners/migrate.php', ['report' => (string)$report['id']]);
+        $this->assertPageRenders($response);
+        $this->assertStringContainsString('Migration completed', $response['body']);
+    }
+
     public function testLevelOneAdminReviewsAppliesAndSeesCourseHistory(): void
     {
         $fields = $this->reviewedSelection();

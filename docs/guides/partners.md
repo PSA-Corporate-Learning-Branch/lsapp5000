@@ -74,10 +74,13 @@ The panel defaults to **Active partners only**. Use **Source partner status → 
 1. Choose the active destination learning partner.
 2. Check each source partner. All its courses will move, including drafts, requests, inactive courses, and courses outside LearningHUB.
 3. For a source continuing as a development partner, check **Keep as development partner**. The migration creates a development partner with the same name, description, and website, or reuses an existing same-name record. It credits that development partner on every course moved from that source, preserving other development credits.
-4. Click **Review migration** to see the exact course and contact counts, destination, and development partner changes. Review the **PSALS: ELM follow-up** checklist and download its CSV for the ELM administrator. Expand **View all courses** to inspect the full selection. Review and download make no changes.
-5. Click **Move courses**. If a selection or its data has changed since review, review it again before proceeding.
+4. Optionally select **Email retired admins about the merge** (off by default). Each person receives one personalized email naming their former partner and the destination, explaining that their admin access has been turned off, and linking to the destination's LearningHUB dashboard to re-request access. People with memberships on multiple selected partners receive one email naming all those partners.
+5. Click **Review migration** to see the exact course and contact counts, destination, and development partner changes. When emails are selected, review the recipients and example message; missing or invalid email addresses are listed for manual follow-up. Review the **PSALS: ELM follow-up** checklist and download its CSV for the ELM administrator. Expand **View all courses** to inspect the full selection. Review and download make no changes.
+6. Click **Move courses**. If a selection, recipient, or other reviewed data has changed, review it again before proceeding.
 
 The move marks source learning partners inactive and retires all their active contact memberships, regardless of role. Contact records remain as history. Administrators must request access to the destination through LearningHUB and receive approval. Their people records and independently granted memberships on other partners stay intact. An inactive partner's old portal URL no longer accepts course changes or new access requests.
+
+Optional notifications use the existing email queue and normal CHES delivery process. Emails become available for delivery only when the migration commits; a queue failure rolls back the migration. The receipt records who was queued and who needs manual follow-up. Already-retired contacts and contacts on unselected partners are not notified. The notification option requires no additional database migration.
 
 The same retirement rule applies when an administrator manually changes a partner to inactive. Contacts cannot be added or restored on a decommissioned partner, and pending requests for it cannot be approved. Reactivating the partner does not automatically restore its old contacts.
 

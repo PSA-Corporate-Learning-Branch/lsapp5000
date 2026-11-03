@@ -45,7 +45,8 @@ class PartnerMigrationTest extends TestCase
             9003,
             [9002],
             partnerMigrationReviewToken($plan, 'session-key'),
-            'session-key'
+            'session-key',
+            $plan['admin_notifications']['enabled']
         );
     }
 
@@ -382,5 +383,140 @@ class PartnerMigrationTest extends TestCase
         $this->db->exec("INSERT INTO partner_aliases (alias, partner_id) VALUES ('old a', 9004)");
         $this->expectException(\InvalidArgumentException::class);
         previewPartnerMigration($this->db, [9001], 9003, []);
+    }
+
+    public function testAdminEmailIsOffByDefaultEvenWhenContactsHaveEmail(): void
+    {
+        $this->db->exec("UPDATE people SET email = 'admin@example.test' WHERE id = 99001");
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002]);
+        $this->assertFalse($plan['admin_notifications']['enabled']);
+        $this->assertSame('success', $this->move($plan)['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+    }
+
+    public function testAdminEmailsArePersonalizedAndGroupedByPersonAcrossRetiredMemberships(): void
+    {
+        $this->db->exec("UPDATE people SET email = 'admin@example.test', preferred_name = 'Alex', last_name = 'Smith' WHERE id = 99001;
+            INSERT INTO people (id, idir, name, email) VALUES
+                (99002, 'COMMITTEE', 'Committee Member', 'committee@example.test'),
+                (99003, 'RETIRED', 'Already Retired', 'retired@example.test'),
+                (99004, 'OTHER', 'Other Partner', 'other@example.test');
+            INSERT INTO partner_contacts (partner_id, person_id, role, retired_at) VALUES
+                (9002, 99001, 'Unknown', NULL),
+                (9001, 99002, 'CLP Committee member', NULL),
+                (9001, 99003, 'CLP Admin', '2026-01-01'),
+                (9003, 99004, 'CLP Admin', NULL),
+                (9004, 99004, 'CLP Admin', NULL)");
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002], true);
+        $notifications = $plan['admin_notifications'];
+        $this->assertSame(3, $plan['contact_count']);
+        $this->assertCount(2, $notifications['recipients']);
+        $this->assertSame([], $notifications['skipped']);
+        $this->assertSame('Alex Smith', $notifications['recipients'][0]['name']);
+        $this->assertSame(['Old A', 'Old B'], array_column($notifications['recipients'][0]['source_partners'], 'name'));
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+
+        $result = $this->move($plan);
+        $this->assertSame('success', $result['type']);
+        $this->assertStringContainsString('2 admin emails queued.', $result['message']);
+        $queued = $this->db->query('SELECT * FROM email_queue ORDER BY id')->fetchAll();
+        $this->assertSame(['admin@example.test', 'committee@example.test'], array_column($queued, 'recipient_email'));
+        $this->assertSame(['pending', 'pending'], array_column($queued, 'status'));
+        $this->assertSame([0, 0], array_map('intval', array_column($queued, 'attempts')));
+        $this->assertStringContainsString('Hello, Alex Smith,', $queued[0]['body_text']);
+        $this->assertStringContainsString('Corporate Learning Partners Old A; Old B', $queued[0]['body_text']);
+        $this->assertStringContainsString('have been merged with New Partner.', $queued[0]['body_text']);
+        $this->assertStringContainsString('Your admin access has been turned off.', $queued[0]['body_text']);
+        $this->assertStringContainsString('Thank you for your service.', $queued[0]['body_text']);
+        $this->assertStringContainsString('Corporate Learning Partner Old A that you were associated with has been merged', $queued[1]['body_text']);
+        $this->assertStringContainsString(absoluteUrl(LEARNINGHUB_BASE_PATH . '/partners/dashboard.php?partnerid=9003'), $queued[0]['body_text']);
+        $context = json_decode($queued[0]['context_json'], true);
+        $this->assertSame('partners.admin_retired', $context['event_trigger']);
+        $this->assertSame([9001, 9002], $context['source_partner_ids']);
+        $this->assertSame(9003, $context['target_partner_id']);
+        $this->assertSame('MIGRATOR', $context['initiated_by']);
+        $this->assertSame($notifications, partnerMigrationReport($this->db, $result['report_id'])['checklist']['admin_notifications']);
+        $this->assertSame('warning', $this->move($plan)['type']);
+        $this->assertSame(2, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+    }
+
+    public function testMissingAndInvalidEmailsAreReportedAndAccessStillRetires(): void
+    {
+        $this->db->exec("INSERT INTO people (id, idir, name, email) VALUES (99002, 'INVALID', 'Invalid Address', 'not-an-address');
+            INSERT INTO partner_contacts (partner_id, person_id) VALUES (9002, 99002)");
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002], true);
+        $this->assertSame([], $plan['admin_notifications']['recipients']);
+        $this->assertSame(['No email address recorded', 'Invalid email address'], array_column($plan['admin_notifications']['skipped'], 'reason'));
+        $result = $this->move($plan);
+        $this->assertSame('success', $result['type']);
+        $this->assertStringContainsString('2 people could not be emailed', $result['message']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE retired_at IS NULL')->fetchColumn());
+    }
+
+    public function testChangingNotificationChoiceRequiresAnotherReview(): void
+    {
+        foreach ([false, true] as $reviewedChoice) {
+            $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002], $reviewedChoice);
+            $result = migratePartnerCourses($this->db, $this->actor, [9001, 9002], 9003, [9002], partnerMigrationReviewToken($plan, 'key'), 'key', !$reviewedChoice);
+            $this->assertSame('warning', $result['type']);
+        }
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('notificationIdentityFields')]
+    public function testRecipientChangesRequireAnotherReview(string $field): void
+    {
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002], true);
+        $this->db->prepare("UPDATE people SET $field = ? WHERE id = 99001")->execute(['changed@example.test']);
+        $this->assertSame('warning', $this->move($plan)['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+    }
+
+    public static function notificationIdentityFields(): array
+    {
+        return [['email'], ['name'], ['preferred_name'], ['last_name']];
+    }
+
+    public function testEmailQueueFailureRollsBackTheMigrationAndEarlierQueuedEmails(): void
+    {
+        $this->db->exec("UPDATE people SET email = 'admin@example.test' WHERE id = 99001;
+            INSERT INTO people (id, idir, name, email) VALUES (99002, 'SECOND', 'Second Admin', 'fail@example.test');
+            INSERT INTO partner_contacts (partner_id, person_id) VALUES (9002, 99002);
+            CREATE TRIGGER fail_mail BEFORE INSERT ON email_queue WHEN NEW.recipient_email = 'fail@example.test'
+            BEGIN SELECT RAISE(ABORT, 'test email queue failure'); END");
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002], true);
+        $this->assertSame('danger', $this->move($plan)['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertSame(9001, (int)$this->db->query("SELECT learninghub_partner_id FROM courses WHERE course_id = 'MA'")->fetchColumn());
+        $this->assertSame(2, (int)$this->db->query('SELECT COUNT(*) FROM partner_contacts WHERE retired_at IS NULL')->fetchColumn());
+        $this->assertSame('active', $this->db->query('SELECT status FROM partners WHERE id = 9001')->fetchColumn());
+        $this->assertSame([], recentPartnerMigrationReports($this->db));
+    }
+
+    public function testFailureAfterQueuingLeavesNoEmailsToDeliver(): void
+    {
+        $this->db->exec("UPDATE people SET email = 'admin@example.test' WHERE id = 99001;
+            CREATE TRIGGER fail_receipt BEFORE INSERT ON audit_log WHEN NEW.event_type = 'partners.courses_migrated'
+            BEGIN SELECT RAISE(ABORT, 'test receipt failure'); END");
+        $plan = previewPartnerMigration($this->db, [9001, 9002], 9003, [9002], true);
+        $this->assertSame('danger', $this->move($plan)['type']);
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM email_queue')->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM course_partner_history')->fetchColumn());
+        $this->assertNull($this->db->query('SELECT retired_at FROM partner_contacts')->fetchColumn());
+    }
+
+    public function testEmailEscapesNamesInHtmlAndPreservesReadablePlainText(): void
+    {
+        $recipient = ['name' => 'Alex <Admin>', 'source_partners' => [['name' => 'Old & Co <script>alert(1)</script>']]];
+        $message = partnerMigrationAdminEmail($recipient, 'New <Partner>', 'https://example.test/learninghub/partners/dashboard.php?partnerid=897');
+        $this->assertStringContainsString('Hello, Alex <Admin>,', $message['body_text']);
+        $this->assertStringContainsString('Hello, Alex &lt;Admin&gt;,', $message['body_html']);
+        $this->assertStringContainsString('Old &amp; Co &lt;script&gt;', $message['body_html']);
+        $this->assertStringContainsString('New &lt;Partner&gt;', $message['body_html']);
+        $this->assertStringNotContainsString('<script>', $message['body_html']);
+        $this->assertStringContainsString('href="https://example.test/learninghub/partners/dashboard.php?partnerid=897"', $message['body_html']);
     }
 }

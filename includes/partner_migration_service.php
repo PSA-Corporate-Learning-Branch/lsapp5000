@@ -5,6 +5,7 @@
 require_once __DIR__ . '/actor.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/partner_migration_report.php';
+require_once __DIR__ . '/partner_migration_notifications.php';
 
 function partnerHistoryReady(PDO $db): bool
 {
@@ -67,7 +68,7 @@ function partnerMigrationIds(array $values): array
  * @param array<mixed> $developmentIds Source partners to retain as development partners.
  * @return array<string, mixed>
  */
-function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array $developmentIds): array
+function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array $developmentIds, bool $notifyAdmins = false): array
 {
     if (!partnerHistoryReady($db)) {
         throw new RuntimeException('Partner assignment history must be installed before migrating courses.');
@@ -149,7 +150,11 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
     $hubCount = 0;
     $contactCount = 0;
     $psalsCourses = [];
-    $contactQuery = $db->prepare('SELECT id, person_id, role FROM partner_contacts WHERE partner_id = ? AND retired_at IS NULL ORDER BY id');
+    $contactQuery = $db->prepare(
+        'SELECT pc.id, pc.person_id, pc.role, pe.name, pe.preferred_name, pe.last_name, pe.idir, pe.email
+           FROM partner_contacts pc LEFT JOIN people pe ON pe.id = pc.person_id
+          WHERE pc.partner_id = ? AND pc.retired_at IS NULL ORDER BY pc.id'
+    );
     foreach ($sourceIds as $id) {
         $partner = $partners[$id];
         $courseQuery->execute([$id]);
@@ -207,6 +212,7 @@ function previewPartnerMigration(PDO $db, array $sourceIds, int $targetId, array
         'hub_count' => $hubCount,
         'contact_count' => $contactCount,
         'psals_courses' => $psalsCourses,
+        'admin_notifications' => partnerMigrationNotifications($sources, $targetId, $notifyAdmins),
     ];
 }
 
@@ -231,7 +237,8 @@ function migratePartnerCourses(
     int $targetId,
     array $developmentIds,
     string $reviewToken,
-    string $sessionKey
+    string $sessionKey,
+    bool $notifyAdmins = false
 ): array {
     if (!$actor->isAdmin()) {
         return ['message' => 'Only administrators can migrate partner courses.', 'type' => 'danger'];
@@ -242,7 +249,7 @@ function migratePartnerCourses(
     }
     try {
         $db->beginTransaction();
-        $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds);
+        $plan = previewPartnerMigration($db, $sourceIds, $targetId, $developmentIds, $notifyAdmins);
         if (!hash_equals(partnerMigrationReviewToken($plan, $sessionKey), $reviewToken)) {
             throw new InvalidArgumentException('The selection or its data changed since review. Review the migration again before moving courses.');
         }
@@ -305,6 +312,7 @@ function migratePartnerCourses(
         foreach ($plan['alias_names'] as $name) {
             $alias->execute([$name, $targetId]);
         }
+        $emailsQueued = queuePartnerMigrationNotifications($db, $plan, $actor);
         // Keep the ELM handoff available after ownership has moved. This
         // snapshot belongs to the same transaction as the migration itself.
         $db->prepare(
@@ -323,6 +331,9 @@ function migratePartnerCourses(
             'message' => $plan['course_count'] . ' courses moved to ' . $plan['target']['name'] . '. '
                 . count($plan['sources']) . ' source partners decommissioned. Partner history saved. '
                 . $plan['contact_count'] . ' contact memberships retired; administrators must request access to the destination. '
+                . ($notifyAdmins ? $emailsQueued . ' admin emails queued. '
+                    . (count($plan['admin_notifications']['skipped']) > 0
+                        ? count($plan['admin_notifications']['skipped']) . ' people could not be emailed; see the migration receipt. ' : '') : '')
                 . 'LearningHUB will reflect the changes after the next feed publish and WordPress sync.',
             'type' => 'success',
             'report_id' => $reportId,
