@@ -756,29 +756,84 @@ include 'includes/header.php';
                         </div>
                     </div>
                 </div>
+                
+                <!-- Check that we either have a venue id assigned, or enough class venue details to show -->
+                <?php $hasVenue = $class['venue_id'] || ($class['venue_name'] && $class['venue_city']) ?>
 
-                <?php if ($class['venue_name_live']) : ?>
-                <div class="mb-4 p-3 bg-body-tertiary rounded">
+                <?php if ($hasVenue) : ?>
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
-                    <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name_live']) ?></strong></div>
-                    <?php if ($class['address']) : ?>
-                    <div class="text-body-secondary small mb-1">
-                        <?= htmlspecialchars($class['address']) ?><br>
-                        <?= htmlspecialchars($class['city'] ?? '') ?>, <?= htmlspecialchars($class['state_province'] ?? '') ?> <?= htmlspecialchars($class['zip_postal'] ?? '') ?>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($class['contact_name']) : ?>
-                    <div class="small mt-2">
-                        <?= htmlspecialchars($class['contact_name']) ?>
-                        <?php if ($class['business_phone']) : ?>
-                        <br><?= htmlspecialchars($class['business_phone']) ?>
-                        <?php endif; ?>
-                        <?php if ($class['venue_email_live']) : ?>
-                        <br><a href="mailto:<?= htmlspecialchars($class['venue_email_live']) ?>"><?= htmlspecialchars($class['venue_email_live']) ?></a>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
+                    <div class="mb-4 p-3 bg-body-tertiary border border-light-subtle rounded">
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name_live'] ?? $class['venue_name']) ?></strong></div>
+                            <div class="text-body-secondary small">
+                                <?php if ($class['address'] || $class['venue_address']) : ?>
+                                    <?= htmlspecialchars($class['address'] ?? $class['venue_address']) ?><br>
+                                <?php endif; ?>
+                                <?= htmlspecialchars(implode(', ', array_filter([
+                                    $class['city'] ?? $class['venue_city'] ?? '',
+                                    $class['state_province'] ?? '',
+                                    $class['zip_postal'] ?? $class['venue_postal_code'] ?? ''
+                                ]))); ?>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <?php if ($class['venue_contact_name'] == $class['contact_name'] && $class['venue_phone'] == $class['business_phone'] && $class['venue_email'] == $class['venue_email_live']) : ?>
+                                <?php if ($class['venue_contact_name'] || $class['venue_phone'] || $class['venue_email']) : ?>
+                                <div class="col">
+                                    <div class="small">
+                                        <strong>Venue/class contact details</strong>
+                                        <?php if ($class['venue_contact_name']) : ?>
+                                            <br><?= htmlspecialchars($class['venue_contact_name']) ?>
+                                        <?php endif; ?>
+                                        <?php if ($class['venue_phone']) : ?>
+                                            <br><?= htmlspecialchars($class['venue_phone']) ?>
+                                        <?php endif; ?>
+                                        <?php if ($class['venue_email']) : ?>
+                                            <br><a href="mailto:<?= htmlspecialchars($class['venue_email']) ?>"><?= htmlspecialchars($class['venue_email']) ?></a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <?php $spacer = 0; ?>
+                                <?php if ($class['venue_contact_name'] || $class['venue_phone'] || $class['venue_email']) : ?>
+                                    <?php $spacer = 3; ?>
+                                    <div class="col">
+                                        <div class="small">
+                                            <strong>Class contact details</strong>
+                                            <?php if ($class['venue_contact_name']) : ?>
+                                                <br><?= htmlspecialchars($class['venue_contact_name']) ?>
+                                            <?php endif; ?>
+                                            <?php if ($class['venue_phone']) : ?>
+                                                <br><?= htmlspecialchars($class['venue_phone']) ?>
+                                            <?php endif; ?>
+                                            <?php if ($class['venue_email']) : ?>
+                                                <br><a href="mailto:<?= htmlspecialchars($class['venue_email']) ?>"><?= htmlspecialchars($class['venue_email']) ?></a>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ($class['contact_name'] || $class['business_phone'] || $class['venue_email_live']) : ?>
+                                <div class="col">
+                                    <div class="small mt-<?= $spacer ?>">
+                                        <strong>Venue contact details</strong>
+                                        <?php if ($class['contact_name']) : ?>
+                                            <br><?= htmlspecialchars($class['contact_name']) ?>
+                                        <?php endif; ?>
+                                        <?php if ($class['business_phone']) : ?>
+                                            <br><?= htmlspecialchars($class['business_phone']) ?>
+                                        <?php endif; ?>
+                                        <?php if ($class['venue_email_live']) : ?>
+                                            <br><a href="mailto:<?= htmlspecialchars($class['venue_email_live']) ?>"><?= htmlspecialchars($class['venue_email_live']) ?></a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
+                    </div> <!-- /row -->
+                    </div> 
                 <?php endif; ?>
 
                 <div class="row g-3 mb-4">
