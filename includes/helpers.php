@@ -63,8 +63,8 @@ function classLocation(array $class): string
         return 'Self-paced';
     }
 
-    $venue = $class['venue_name'] ?? '';
-    $city = $class['venue_city'] ?? $class['city'] ?? '';
+    $venue = $class['venue_name_live'] ?? $class['venue_name'] ?? '';
+    $city = $class['city'] ?? $class['venue_city'] ?? '';
 
     if ($venue && $city) {
         return $venue . ', ' . $city;
