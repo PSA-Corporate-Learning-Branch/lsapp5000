@@ -460,7 +460,6 @@ CREATE INDEX idx_partner_contacts_person_id ON partner_contacts(person_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_partner_contacts_active
     ON partner_contacts(partner_id, person_id) WHERE retired_at IS NULL;
 
--- Development Partners table
 -- BEGIN decommissioned partner access
 -- Every active contact grants portal access, regardless of its role label.
 CREATE TRIGGER IF NOT EXISTS partner_decommission_retire_contacts
@@ -520,6 +519,7 @@ BEGIN
 END;
 -- END course partner assignment history
 
+-- Development Partners table
 CREATE TABLE development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     status TEXT DEFAULT 'active' CHECK(status IN ('active', 'inactive')),

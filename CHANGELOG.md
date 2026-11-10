@@ -44,8 +44,27 @@ history and closed PRs.
   to see all of them, as before. **Draft** is also filterable now — it is a real
   course status that previously had no checkbox, so those courses could not be
   found from this page.
+- **Move every course from one learning partner to another.** (#566) Admins can
+  open **Partners → Migrate Courses**, pick a destination and one or more source
+  partners, review the exact courses and contacts affected, and move them in one
+  step. Source partners are decommissioned and can optionally be kept as
+  development partners. Their old names and aliases redirect to the destination,
+  so later ELM imports keep the new assignment. The review includes a PSA
+  Learning System checklist (with CSV) of the ELM keyword updates still needed,
+  saved for later under **Recent migration checklists**. Retired partner admins
+  can optionally be emailed. Each course now shows its **Partner assignment
+  history**, and a decommissioned partner's page shows when it was retired, by
+  whom, and its successor.
 
 ### Changed
+- **Decommissioning a partner turns off its admins' access.** (#566) Setting a
+  partner to inactive, whether by migration or by an ordinary edit, retires all
+  of its active contact memberships. Contacts can't be added or restored on an
+  inactive partner, and pending access requests for it can't be approved.
+  Reactivating a partner does not bring its old contacts back.
+- **Admins can now manage learning partners.** (#566) Approving, rejecting,
+  creating, editing and deleting partners was super-only; it now needs admin
+  (role level 1).
 - **The course page is easier to find your way around.** (#509) Its sections now
   sit in one short row — Course Info, Classes, Feedback, Scheduling, Course
   Changes — and a section with several views shows them in a lighter row
