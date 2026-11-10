@@ -70,6 +70,7 @@ function courseSurveyLoad(PDO $svDb, int $surveyId, array $view): ?array
         'compiled' => compileSurveyResponses($responseJson, $questions),
         'classCodes' => array_map('strval', $codes->fetchAll(PDO::FETCH_COLUMN)),
         'view' => $view,
+        'lastSyncDate' => $survey['last_responses_synced_at'],
     ];
 }
 
@@ -92,10 +93,18 @@ function courseSurveyRender(array $data, array $ctx): void
     <div class="row">
         <!-- Report content -->
         <div class="col-md-9">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
                 <h2 class="h5 mb-0"><?= $e($data['name'] ?: 'Survey Report') ?></h2>
                 <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= $data['responseCount'] ?> responses</span>
             </div>
+            <?php if ($data['lastSyncDate']) : ?>
+                <span class="d-flex text-secondary small m-2">
+                    <?php $lastWeek = new DateTime('-7 days'); ?>
+                    <?php $lastSyncDate = new DateTime($data['lastSyncDate']); ?>
+                    Last sync date: <?= $lastSyncDate->format('Y-m-d H:i:s') ?>
+                    <?= $lastSyncDate < $lastWeek ? ' <span class="badge bg-warning-subtle text-warning-emphasis ms-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Sync needed</span>' : ''; ?>
+                </span>
+            <?php endif; ?>
 
             <?php if (!$hasResponses) : ?>
                 <div class="card">
