@@ -30,6 +30,9 @@ if (!isAdmin() && ($partner['status'] ?? '') !== 'active') {
     exit('Partner not found');
 }
 
+$isDecommissioned = $partner['status'] === 'inactive';
+$decommission = $isDecommissioned ? partnerDecommissionDetails($db, (int)$partner_id) : null;
+
 // Partner contacts, identity resolved from `people` (#453 phase 3b).
 $contacts = partnerContactsForDisplay($db, (int)$partner_id);
 
@@ -79,7 +82,7 @@ include 'includes/header.php';
                 <h1 class="h5 text-center mb-1"><?= htmlspecialchars($partner['name']) ?><?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h1>
                 <p class="text-center">
                     <span class="badge bg-<?= $partner['status'] === 'active' ? 'success' : 'secondary' ?>">
-                        <?= htmlspecialchars(ucfirst($partner['status'] ?? '')) ?>
+                        <?= $isDecommissioned ? 'Decommissioned' : htmlspecialchars(ucfirst($partner['status'] ?? '')) ?>
                     </span>
                 </p>
                 </div><!-- /[data-pf-anchor="partner-identity"] -->
@@ -185,6 +188,50 @@ include 'includes/header.php';
                     <p class="text-body-secondary mb-0"><?= count($activeCourses) ?> active course<?= count($activeCourses) !== 1 ? 's' : '' ?> across <?= count($coursesByPlatform) ?> platform<?= count($coursesByPlatform) !== 1 ? 's' : '' ?></p>
                 </div>
 
+                <?php if ($isDecommissioned) : ?>
+                <section class="alert alert-secondary mb-4" aria-labelledby="decommission-heading" data-pf-anchor="partner-decommission">
+                    <h2 class="h5" id="decommission-heading">This learning partner has been decommissioned</h2>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-3">When</dt>
+                        <dd class="col-sm-9"><?= htmlspecialchars((string)($decommission['decommissioned_at'] ?? 'Not recorded')) ?></dd>
+                        <dt class="col-sm-3">By</dt>
+                        <dd class="col-sm-9">
+                            <?php if (!empty($decommission['actor_idir'])) : ?>
+                                <a href="<?= $base ?>/person.php?id=<?= urlencode($decommission['actor_idir']) ?>"><?= htmlspecialchars($decommission['actor_name']) ?></a>
+                                (<?= htmlspecialchars($decommission['actor']) ?>)
+                            <?php else : ?>
+                                <?= htmlspecialchars((string)($decommission['actor'] ?? 'Not recorded')) ?>
+                            <?php endif; ?>
+                        </dd>
+                        <dt class="col-sm-3">Successor partner</dt>
+                        <dd class="col-sm-9">
+                            <?php if (!empty($decommission['successor_id'])) : ?>
+                                <a href="<?= $base ?>/partner_view.php?id=<?= (int)$decommission['successor_id'] ?>"><?= htmlspecialchars($decommission['successor_name']) ?></a>
+                            <?php elseif (!empty($decommission['successor_name'])) : ?>
+                                <?= htmlspecialchars($decommission['successor_name']) ?> (partner record removed)
+                            <?php else : ?>
+                                No successor partner recorded.
+                            <?php endif; ?>
+                        </dd>
+                        <?php if (isset($decommission['courses_moved'])) : ?>
+                            <dt class="col-sm-3">Courses transferred</dt>
+                            <dd class="col-sm-9"><?= (int)$decommission['courses_moved'] ?></dd>
+                        <?php endif; ?>
+                    </dl>
+                    <p class="mb-0 mt-2">
+                        Administrator access for this partner is retired.
+                        <?php if (!empty($decommission['successor_id'])) : ?>
+                            Administrators must <a href="<?= LEARNINGHUB_BASE_PATH ?>/partners/dashboard.php?partnerid=<?= (int)$decommission['successor_id'] ?>">request access to the successor partner</a>.
+                        <?php else : ?>
+                            Administrators must request access to an active learning partner.
+                        <?php endif; ?>
+                    </p>
+                    <?php if (!empty($decommission['recovered_from_course_history'])) : ?>
+                        <p class="small mb-0 mt-2">Transfer details recovered from the recorded course assignment history.</p>
+                    <?php endif; ?>
+                </section>
+                <?php endif; ?>
+
                 <?php if ($partner['description']) : ?>
                 <div class="card mb-4">
                     <div class="card-body">
@@ -236,7 +283,7 @@ include 'includes/header.php';
                 <?php if (empty($coursesByPlatform) && empty($draftCourses) && empty($inactiveCourses)) : ?>
                 <div class="card mb-4">
                     <div class="card-body">
-                        <p class="text-body-secondary mb-0">No courses associated with this partner.</p>
+                        <p class="text-body-secondary mb-0"><?= $isDecommissioned ? 'No courses remain assigned to this decommissioned partner.' : 'No courses associated with this partner.' ?></p>
                     </div>
                 </div>
                 <?php endif; ?>

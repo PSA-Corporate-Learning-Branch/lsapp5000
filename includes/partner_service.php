@@ -28,6 +28,13 @@ require_once __DIR__ . '/people_picker_service.php';
  */
 const PARTNER_CONTACT_ROLES = ['CLP Admin', 'CLP Committee member'];
 
+function partnerIsDecommissioned(PDO $db, int $partnerId): bool
+{
+    $stmt = $db->prepare('SELECT status FROM partners WHERE id = ?');
+    $stmt->execute([$partnerId]);
+    return $stmt->fetchColumn() === 'inactive';
+}
+
 /**
  * Normalize a submitted role to one of the canonical values, or '' if it is
  * not a recognized role.
@@ -164,12 +171,12 @@ function partnerContactsForDisplay(PDO $db, int $partnerId): array
 }
 
 /**
- * Identity of an existing contact, found by IDIR across any partner.
+ * Identity of a current or former contact, found by IDIR across any partner.
  *
  * Used by the LearningHUB to pre-fill a request form without an API round trip.
  * Resolves through `people` rather than the copy that used to sit on
- * partner_contacts (#453 phase 3b) — which also means it now finds anyone in the
- * directory pattern-matched by IDIR, current as of the last audit.
+ * partner_contacts (#453 phase 3b). Retired contacts can reuse their directory
+ * identity when requesting access to a new partner. Prefilling grants no access.
  *
  * @return array{name:string,email:string,title:string,idir:string}|null
  */
@@ -184,7 +191,7 @@ function partnerContactIdentityByIdir(PDO $db, string $idir): ?array
         "SELECT pe.name, pe.preferred_name, pe.last_name, pe.email, pe.title, pe.idir
            FROM partner_contacts pc
            INNER JOIN people pe ON pe.id = pc.person_id
-          WHERE pe.idir = ? COLLATE NOCASE AND pc.retired_at IS NULL
+          WHERE pe.idir = ? COLLATE NOCASE
           LIMIT 1"
     );
     $stmt->execute([$idir]);
@@ -438,6 +445,10 @@ function normalizePartnerContactAddedAt(?string $addedAt): ?string
  */
 function createPartnerContactRequest(PDO $db, int $partnerId, array $data): array
 {
+    if (partnerIsDecommissioned($db, $partnerId)) {
+        return ['message' => 'This learning partner is inactive. Request access to an active partner instead.', 'type' => 'danger', 'queued' => false];
+    }
+
     $idir = strtolower(trim((string)($data['idir'] ?? '')));
     $name = sanitizeText(trim((string)($data['name'] ?? '')));
     $email = trim((string)($data['email'] ?? ''));
@@ -729,6 +740,10 @@ function resolveOrCreatePartnerPerson(PDO $db, string $idir, array $profile): ?i
  */
 function createLinkedPartnerContact(PDO $db, int $partnerId, array $data): array
 {
+    if (partnerIsDecommissioned($db, $partnerId)) {
+        return ['message' => 'This partner is decommissioned. Administrators must request access to an active partner.', 'type' => 'danger'];
+    }
+
     $idir = strtolower(trim((string)($data['idir'] ?? '')));
     $name = sanitizeText(trim((string)($data['name'] ?? '')));
     $email = trim((string)($data['email'] ?? ''));
@@ -879,9 +894,14 @@ function retirePartnerContact(PDO $db, int $partnerId, int $contactId): array
  */
 function restorePartnerContact(PDO $db, int $partnerId, int $contactId): array
 {
+    if (partnerIsDecommissioned($db, $partnerId)) {
+        return ['message' => 'This partner is decommissioned. Administrators must request access to an active partner.', 'type' => 'danger'];
+    }
+
     $stmt = $db->prepare(
         "UPDATE partner_contacts SET retired_at = NULL
           WHERE id = ? AND partner_id = ? AND retired_at IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM partners WHERE id = partner_contacts.partner_id AND status = 'inactive')
             AND NOT EXISTS (
                 SELECT 1 FROM partner_contacts active
                  WHERE active.partner_id = partner_contacts.partner_id
@@ -1000,4 +1020,75 @@ function deletePartner(PDO $db, int $id): array
     }
 
     return ['message' => "Partner \"{$name}\" deleted.", 'type' => 'success'];
+}
+
+/**
+ * Latest recorded decommissioning, used on inactive partner detail pages.
+ * Prefer the explicit migration event. For migrations predating that event,
+ * recover the successor only from course changes matching the actual inactive
+ * audit event's timestamp and actor. Never guess from today's alias mapping.
+ *
+ * @return array<string, mixed>|null
+ */
+function partnerDecommissionDetails(PDO $db, int $partnerId): ?array
+{
+    $stmt = $db->prepare(
+        "SELECT id, created_at, actor, context_json, event_type
+           FROM audit_log
+          WHERE entity_type = 'partners' AND entity_id = ?
+            AND (event_type = 'partners.decommissioned'
+                 OR json_extract(CASE WHEN json_valid(changes_json) THEN changes_json ELSE '{}' END, '$.status.new') = 'inactive')
+          ORDER BY id DESC LIMIT 1"
+    );
+    $stmt->execute([(string)$partnerId]);
+    $event = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($event === false) {
+        return null;
+    }
+
+    $context = json_decode((string)($event['context_json'] ?? '{}'), true) ?: [];
+    $successorId = $context['successor_partner_id'] ?? null;
+    $successorName = $context['successor_partner_name'] ?? null;
+    $coursesMoved = $context['courses_moved'] ?? null;
+    $recovered = false;
+    if ($event['event_type'] !== 'partners.decommissioned'
+        && $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'course_partner_history'")->fetchColumn()
+    ) {
+        $history = $db->prepare(
+            'SELECT to_partner_id, to_partner_name, COUNT(*) AS courses_moved
+               FROM course_partner_history
+              WHERE from_partner_id = ? AND changed_at = ? AND changed_by = ?
+                AND NOT EXISTS (
+                    SELECT 1 FROM audit_log
+                     WHERE entity_type = \'partners\' AND entity_id = ? AND event_type = \'partners.decommissioned\'
+                )
+              GROUP BY to_partner_id, to_partner_name'
+        );
+        $history->execute([$partnerId, $event['created_at'], $event['actor'], (string)$partnerId]);
+        $matches = $history->fetchAll(PDO::FETCH_ASSOC);
+        if (count($matches) === 1) {
+            $successorId = $matches[0]['to_partner_id'];
+            $successorName = $matches[0]['to_partner_name'];
+            $coursesMoved = (int)$matches[0]['courses_moved'];
+            $recovered = true;
+        }
+    }
+
+    $successor = $db->prepare('SELECT id FROM partners WHERE id = ?');
+    $successor->execute([$successorId]);
+    $successorExists = $successor->fetchColumn() !== false;
+    $person = $db->prepare('SELECT idir, name, preferred_name, last_name FROM people WHERE idir = ? COLLATE NOCASE');
+    $person->execute([$event['actor']]);
+    $actor = $person->fetch(PDO::FETCH_ASSOC);
+
+    return [
+        'decommissioned_at' => $event['created_at'],
+        'actor' => $event['actor'],
+        'actor_name' => $actor === false ? null : partnerContactDisplayName($actor),
+        'actor_idir' => $actor === false ? null : $actor['idir'],
+        'successor_id' => $successorExists ? (int)$successorId : null,
+        'successor_name' => $successorName,
+        'courses_moved' => $coursesMoved,
+        'recovered_from_course_history' => $recovered,
+    ];
 }

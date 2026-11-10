@@ -460,6 +460,65 @@ CREATE INDEX idx_partner_contacts_person_id ON partner_contacts(person_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_partner_contacts_active
     ON partner_contacts(partner_id, person_id) WHERE retired_at IS NULL;
 
+-- BEGIN decommissioned partner access
+-- Every active contact grants portal access, regardless of its role label.
+CREATE TRIGGER IF NOT EXISTS partner_decommission_retire_contacts
+AFTER UPDATE OF status ON partners
+WHEN NEW.status = 'inactive'
+BEGIN
+    UPDATE partner_contacts
+       SET retired_at = datetime('now', 'localtime')
+     WHERE partner_id = NEW.id AND retired_at IS NULL;
+END;
+
+CREATE TRIGGER IF NOT EXISTS partner_contacts_reject_inactive_insert
+BEFORE INSERT ON partner_contacts
+WHEN NEW.retired_at IS NULL
+ AND EXISTS (SELECT 1 FROM partners WHERE id = NEW.partner_id AND status = 'inactive')
+BEGIN
+    SELECT RAISE(ABORT, 'Cannot grant access to an inactive partner');
+END;
+
+CREATE TRIGGER IF NOT EXISTS partner_contacts_reject_inactive_restore
+BEFORE UPDATE OF partner_id, retired_at ON partner_contacts
+WHEN NEW.retired_at IS NULL
+ AND EXISTS (SELECT 1 FROM partners WHERE id = NEW.partner_id AND status = 'inactive')
+BEGIN
+    SELECT RAISE(ABORT, 'Cannot grant access to an inactive partner');
+END;
+-- END decommissioned partner access
+
+-- BEGIN course partner assignment history
+-- Partner names are snapshots: keep the history readable after rename/deletion.
+-- This is a history ledger itself, not another audit_* table.
+CREATE TABLE IF NOT EXISTS course_partner_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id TEXT NOT NULL REFERENCES courses(course_id) ON DELETE CASCADE,
+    from_partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    from_partner_name TEXT,
+    to_partner_id INTEGER REFERENCES partners(id) ON DELETE SET NULL,
+    to_partner_name TEXT,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    changed_by TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_course_partner_history_course ON course_partner_history(course_id, id);
+CREATE TRIGGER IF NOT EXISTS course_partner_assignment_history
+AFTER UPDATE OF learninghub_partner_id ON courses
+WHEN OLD.learninghub_partner_id IS NOT NEW.learninghub_partner_id
+BEGIN
+    INSERT INTO course_partner_history (
+        course_id, from_partner_id, from_partner_name, to_partner_id, to_partner_name, changed_by
+    ) VALUES (
+        NEW.course_id,
+        OLD.learninghub_partner_id,
+        (SELECT name FROM partners WHERE id = OLD.learninghub_partner_id),
+        NEW.learninghub_partner_id,
+        (SELECT name FROM partners WHERE id = NEW.learninghub_partner_id),
+        audit_actor()
+    );
+END;
+-- END course partner assignment history
+
 -- Development Partners table
 CREATE TABLE development_partners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

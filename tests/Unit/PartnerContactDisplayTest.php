@@ -116,6 +116,17 @@ class PartnerContactDisplayTest extends TestCase
         $this->assertSame([], partnerContactsForDisplay($this->db, 990));
     }
 
+    public function testFormerContactIdentityCanPrefillANewAccessRequest(): void
+    {
+        $this->link(851, 'CLP Admin', '2026-02-01 00:00:00');
+
+        $identity = partnerContactIdentityByIdir($this->db, 'ZOE');
+        $this->assertSame('Zoe Zebra', $identity['name']);
+        $this->assertSame('zoe@gov.bc.ca', $identity['email']);
+        $this->assertSame([], partnerContactsForDisplay($this->db, 990));
+        $this->assertSame([], partnerContactEmails($this->db, 990));
+    }
+
     /**
      * Search matched a copy of the directory held on partner_contacts. After the
      * narrowing there is only one copy, so it matches people — which also means a

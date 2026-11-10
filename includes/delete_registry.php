@@ -116,6 +116,7 @@ function deleteRegistry(): array
                 'courses_course_technologies',
                 'courses_hosting_platforms',
                 'courses_learning_outcomes',
+                'course_partner_history',
             ],
             // Leaves-first. Order is load-bearing: every NO ACTION descendant must
             // go before its parent (foreign_keys is ON), and the no-FK orphan

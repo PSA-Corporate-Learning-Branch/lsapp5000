@@ -382,6 +382,10 @@ function deleteCountsCourse(PDO $db, string $id): array
         'resource reviews'           => 'SELECT COUNT(*) FROM resource_reviews WHERE course_id = ?',
         'change request attachments' => 'SELECT COUNT(*) FROM courses_changes_files WHERE changeid IN (SELECT changeid FROM courses_changes WHERE courseid = ?)',
     ];
+    // Keep deletion available while the additive partner-history migration is deploying.
+    if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'course_partner_history'")->fetchColumn()) {
+        $queries['partner assignment history'] = 'SELECT COUNT(*) FROM course_partner_history WHERE course_id = ?';
+    }
     $counts = [];
     foreach ($queries as $label => $sql) {
         $stmt = $db->prepare($sql);

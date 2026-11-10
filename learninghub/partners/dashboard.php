@@ -23,6 +23,23 @@ if (!$partner) {
     exit;
 }
 
+// Decommissioned partners remain in LSApp for history, but cannot acquire new
+// courses through a bookmarked portal URL (including an internal admin's URL).
+if ($partner['status'] === 'inactive') {
+    http_response_code($_SERVER['REQUEST_METHOD'] === 'POST' ? 403 : 200);
+    $page_title = 'Partner Inactive';
+    include __DIR__ . '/../includes/header.php';
+    ?>
+    <div class="container py-5">
+        <h1 class="h3"><?= htmlspecialchars($partner['name']) ?></h1>
+        <p>This learning partner is inactive. Courses and administrator access can no longer be added here.</p>
+        <a href="<?= $hubBase ?>/" class="btn btn-primary">Choose an active learning partner</a>
+    </div>
+    <?php
+    include __DIR__ . '/../includes/footer.php';
+    exit;
+}
+
 // Check authorization
 $canManage = hubCanManagePartner($partnerId);
 $accessDenied = !$canManage;

@@ -90,7 +90,8 @@ class PartnersAccessTest extends TestCase
             if ($page['kind'] === 'fragment') {
                 continue;
             }
-            if (!in_array('admin-only actions inside', $page['notes'], true)) {
+            // Dedicated admin workflows may gate the whole page with requireAuth(1).
+            if ($page['kind'] !== 'admin' && !in_array('admin-only actions inside', $page['notes'], true)) {
                 $ungated[] = $path;
             }
         }

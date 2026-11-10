@@ -49,7 +49,7 @@ class ElmCsvPipelineTest extends TestCase
         }
     }
 
-    private function writeInputs(): void
+    private function writeInputs(string $partnerKeyword = 'PSA'): void
     {
         $catalog = [['Course Code' => 'ITEM-1', 'Course Name' => 'Métis learning',
             'Course Description' => 'Description, with "quotes"', 'Delivery Method' => 'Webinar',
@@ -57,7 +57,7 @@ class ElmCsvPipelineTest extends TestCase
             'Available Classes' => '0', 'Link to ELM Search' => 'https://example.test/course',
             'Course Last Modified' => '2026-09-08', 'Course Owner Org' => 'PSA',
             'Course ID' => '123', 'Short Name' => 'Audience']];
-        $keywords = [['Course Code' => 'ITEM-1', 'Keyword' => 'PSA', 'Keyword Type ID' => '1039']];
+        $keywords = [['Course Code' => 'ITEM-1', 'Keyword' => $partnerKeyword, 'Keyword Type ID' => '1039']];
         foreach (['GBC_LEARNINGHUB_SYNC2' => $catalog, 'GBC_ATWORK_CATALOG_KEYWORDS' => $keywords] as $query => $rows) {
             $file = fopen($this->storage . '/sync/' . $query . '.csv', 'wb');
             fputcsv($file, array_keys($rows[0]), ',', '"', '');
@@ -112,6 +112,34 @@ class ElmCsvPipelineTest extends TestCase
         $this->assertSame(0, (int)$missing['hub_include_sync']);
         $this->assertSame('Métis learning', $this->db->query("SELECT course_name FROM courses WHERE course_id='KEEP'")->fetchColumn());
         $this->assertSame(2, (int)$this->db->query("SELECT COUNT(*) FROM courses WHERE course_id IN ('KEEP', 'MISSING')")->fetchColumn());
+    }
+
+    public function testPartnerMigrationKeepsCoursesSyncingWithOldAndReplacementKeywords(): void
+    {
+        require_once __DIR__ . '/../../includes/partner_migration_service.php';
+        $this->db->exec("INSERT INTO people (id, idir, role_level) VALUES (11, 'MIGRATOR', 1);
+            INSERT INTO partners (id, name, status) VALUES (2, 'New Learning Partner', 'active');
+            INSERT INTO partner_aliases (alias, partner_id) VALUES ('OLD-KEYWORD', 1), ('NEW-KEYWORD', 2);
+            UPDATE courses SET learninghub_partner_id = 1 WHERE course_id = 'KEEP'");
+        $plan = previewPartnerMigration($this->db, [1], 2, []);
+        $result = migratePartnerCourses($this->db, new \Actor('MIGRATOR', 11, 1), [1], 2, [], partnerMigrationReviewToken($plan, 'key'), 'key');
+        $this->assertSame('success', $result['type']);
+
+        foreach (['PSA', 'OLD-KEYWORD', 'NEW-KEYWORD', 'New Learning Partner'] as $keyword) {
+            $this->writeInputs($keyword);
+            [$status, $output] = $this->runStage('process.php');
+            $this->assertSame(0, $status, $output);
+            $this->assertStringContainsString('New Learning Partner: 1 courses', $output);
+            [$status, $output] = $this->runStage('elm-course-sync.php');
+            $this->assertSame(0, $status, $output);
+            $course = $this->db->query("SELECT course_id, item_code, elm_course_id, learninghub_partner_id, hub_published, hub_include_sync FROM courses WHERE course_id = 'KEEP'")->fetch(\PDO::FETCH_ASSOC);
+            $this->assertSame('ITEM-1', $course['item_code']);
+            $this->assertSame('123', $course['elm_course_id']);
+            $this->assertSame(2, (int)$course['learninghub_partner_id']);
+            $this->assertSame(1, (int)$course['hub_published']);
+            $this->assertSame(1, (int)$course['hub_include_sync']);
+            $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM courses WHERE item_code = 'ITEM-1'")->fetchColumn());
+        }
     }
 
     public function testWindows1252AndUtf8BomExportsPreserveAccentedNames(): void

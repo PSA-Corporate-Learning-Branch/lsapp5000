@@ -757,12 +757,13 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                             <div class="col-md-3 mb-3">
                                 <label for="edit_status" class="form-label">Status</label>
-                                <select class="form-select" id="edit_status" name="status">
+                                <select class="form-select" id="edit_status" name="status" aria-describedby="edit_status_help">
                                     <option value="active" <?= ($editPartner['status'] ?? '') === 'active' ? 'selected' : '' ?>>Active</option>
                                     <option value="inactive" <?= ($editPartner['status'] ?? '') === 'inactive' ? 'selected' : '' ?>>Inactive</option>
                                     <option value="requested" <?= ($editPartner['status'] ?? '') === 'requested' ? 'selected' : '' ?>>Requested</option>
                                     <option value="rejected" <?= ($editPartner['status'] ?? '') === 'rejected' ? 'selected' : '' ?>>Rejected</option>
                                 </select>
+                                <p class="form-text mb-0" id="edit_status_help">Setting this partner to Inactive retires all its contact memberships.</p>
                             </div>
                         </div>
 
@@ -807,12 +808,20 @@ include __DIR__ . '/../includes/header.php';
                     <h2 class="h5 mb-0">Contacts for <?= htmlspecialchars($editPartner['name']) ?></h2>
                 </div>
                 <div class="card-body">
+                    <?php if ($editPartner['status'] === 'inactive') : ?>
+                    <p class="alert alert-info">
+                        This partner is decommissioned. Its contact memberships are retired and cannot be restored here.
+                        Administrators must request access to an active learning partner.
+                        <a href="<?= $base ?>/partner_view.php?id=<?= (int)$editPartner['id'] ?>">View decommissioning and successor details</a>.
+                    </p>
+                    <?php else : ?>
                     <p class="text-body-secondary small mb-3">
                         Set a contact's <strong>Role</strong> and <strong>Save</strong>. Their name, email and
                         title come from the employee directory. <strong>Retire</strong> hides a contact
                         from course pages, search, and partner emails but keeps them for the record (reversible).
                         <strong>Remove</strong> deletes permanently.
                     </p>
+                    <?php endif; ?>
 
                     <?php if (!empty($editContacts)) : ?>
                         <?php foreach ($editContacts as $contact) :
@@ -905,7 +914,9 @@ include __DIR__ . '/../includes/header.php';
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="contact_id" value="<?= (int)$contact['id'] ?>">
                                                 <input type="hidden" name="partner_id" value="<?= (int)$editPartner['id'] ?>">
-                                                <button type="submit" name="action" value="restore_contact" class="btn btn-sm btn-outline-success">Restore</button>
+                                                <?php if ($editPartner['status'] !== 'inactive') : ?>
+                                                    <button type="submit" name="action" value="restore_contact" class="btn btn-sm btn-outline-success">Restore</button>
+                                                <?php endif; ?>
                                                 <button type="submit" name="action" value="delete_contact" class="btn btn-sm btn-outline-danger" onclick="return confirm('Permanently remove this contact? This cannot be undone.')">Remove</button>
                                             </form>
                                         </td>
@@ -917,6 +928,7 @@ include __DIR__ . '/../includes/header.php';
                     </details>
                     <?php endif; ?>
 
+                    <?php if ($editPartner['status'] !== 'inactive') : ?>
                     <h3 class="h6 mb-3">Add Contact</h3>
                     <form method="post">
                         <?= csrfField() ?>
@@ -953,6 +965,7 @@ include __DIR__ . '/../includes/header.php';
                             </div>
                         </div>
                     </form>
+                    <?php endif; ?>
                 </div>
             </div>
 
