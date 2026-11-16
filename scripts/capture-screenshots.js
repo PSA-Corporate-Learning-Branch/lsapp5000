@@ -306,7 +306,7 @@ const pages = [
     // =========================================================================
     {
         name: 'venues-list',
-        path: '/venues.php',
+        path: '/venues/',
         description: 'Venues',
         section: 'Venues',
         waitFor: '.container-fluid',

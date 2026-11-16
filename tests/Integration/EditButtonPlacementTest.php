@@ -116,4 +116,16 @@ class EditButtonPlacementTest extends TestCase
         $this->assertNotFalse($cardPos);
         $this->assertLessThan($cardPos, $editPos, 'edit sits in the page header, above the details card');
     }
+
+    public function testVenueEditSitsUpperRightAboveDetailsCard(): void
+    {
+        $html = $this->renderPage('venues/view.php', ['id' => '1'], [], self::SUPER);
+
+        $editPos = strpos($html, 'data-pf-anchor="venue-actions"');
+        $this->assertNotFalse($editPos, 'upper-right actions anchor must render');
+        $cardPos = strpos($html, 'data-pf-anchor="venue-details"');
+        $this->assertNotFalse($cardPos);
+        $this->assertLessThan($cardPos, $editPos, 'edit sits in the page header, above the details card');
+        $this->assertSame(1, substr_count($html, 'venues/edit.php?id=1'), 'one edit link, in the header');
+    }
 }

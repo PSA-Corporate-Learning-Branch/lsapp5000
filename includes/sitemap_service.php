@@ -64,6 +64,7 @@ function sitemapGroups(): array
         ['key' => 'surveys', 'dir' => 'surveys', 'label' => 'Surveys', 'recursive' => true],
         ['key' => 'sync', 'dir' => 'sync', 'label' => 'Data Sync', 'recursive' => true],
         ['key' => 'timeoff', 'dir' => 'timeoff', 'label' => 'Leave Calendar', 'recursive' => true],
+        ['key' => 'venues', 'dir' => 'venues', 'label' => 'Venues', 'recursive' => true],
     ];
 }
 

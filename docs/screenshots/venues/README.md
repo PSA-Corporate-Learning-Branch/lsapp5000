@@ -2,7 +2,7 @@
 
 ## Venues
 
-**Path:** `/venues.php`
+**Path:** `/venues/`
 
 ![Venues](venues-list.png)
 

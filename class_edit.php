@@ -353,7 +353,7 @@ include 'includes/header.php';
                             </select>
                             <?php if ($class['venue_active'] === 0) : ?>
                                 <div class="alert alert-warning py-1 mt-1" role="alert">
-                                    Current assigned <a href="<?= $base ?>/venue.php?id=<?= htmlspecialchars(urlencode($class['venue_id'])) ?>">venue</a> is inactive.
+                                    Current assigned <a href="<?= $base ?>/venues/view.php?id=<?= (int)$class['venue_id'] ?>">venue</a> is inactive.
                                 </div>
                             <?php endif; ?>
                         </div>

@@ -765,7 +765,13 @@ include 'includes/header.php';
                     <div class="mb-4 p-3 bg-body-tertiary border border-light-subtle rounded">
                     <div class="row">
                         <div class="col-6">
-                            <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name_live'] ?? $class['venue_name']) ?></strong></div>
+                            <div class="mb-1"><strong>
+                                <?php if ($class['venue_name_live'] !== null) : ?>
+                                    <a href="<?= APP_BASE_PATH ?>/venues/view.php?id=<?= (int)$class['venue_id'] ?>"><?= htmlspecialchars($class['venue_name_live']) ?></a>
+                                <?php else : ?>
+                                    <?= htmlspecialchars($class['venue_name'] ?? '') ?>
+                                <?php endif; ?>
+                            </strong></div>
                             <div class="text-body-secondary small">
                                 <?php if ($class['address'] || $class['venue_address']) : ?>
                                     <?= htmlspecialchars($class['address'] ?? $class['venue_address']) ?><br>

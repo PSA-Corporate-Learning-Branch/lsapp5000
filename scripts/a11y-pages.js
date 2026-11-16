@@ -51,8 +51,10 @@ function buildAuditPages(openAccessCode) {
         { path: '/partners-development/view.php?id=1', name: 'Dev Partner View' },
         { path: '/partners-development/edit.php?id=1', name: 'Dev Partner Edit' },
 
-        { path: '/venues.php', name: 'Venues List' },
-        { path: '/venue.php?id=1', name: 'Venue View' },
+        { path: '/venues/', name: 'Venues List' },
+        { path: '/venues/view.php?id=1', name: 'Venue View' },
+        { path: '/venues/create.php', name: 'Venue Create' },
+        { path: '/venues/edit.php?id=1', name: 'Venue Edit' },
 
         { path: '/course-changes/', name: 'Change Requests List' },
         { path: '/course-changes/guidance.php', name: 'Change Request Guidance' },

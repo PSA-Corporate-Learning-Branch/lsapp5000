@@ -211,7 +211,7 @@ if (strlen($q) >= 2) {
 
     // --- Venues ---
     $stmt = $db->prepare("
-        SELECT venue_id, venue_name, city, contact_name
+        SELECT venue_id, venue_name, city, contact_name, active
         FROM venues
         WHERE venue_name LIKE :q OR city LIKE :q OR contact_name LIKE :q OR address LIKE :q
         ORDER BY venue_name
@@ -632,15 +632,20 @@ require_once 'includes/header.php';
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h2 class="h6 mb-0"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Venues <span class="text-body-secondary fw-normal">(<?= count($results['venues']) ?>)</span></h2>
                         <?php if (count($results['venues']) > $resultLimit) : ?>
-                            <a href="<?= $base ?>/venues.php" class="btn btn-sm btn-outline-primary">View all <?= count($results['venues']) ?></a>
+                            <a href="<?= $base ?>/venues/?search=<?= htmlspecialchars(urlencode($q)) ?>" class="btn btn-sm btn-outline-primary">View all <?= count($results['venues']) ?></a>
                         <?php endif; ?>
                     </div>
                     <div class="list-group list-group-flush">
                         <?php foreach (array_slice($results['venues'], 0, $resultLimit) as $venue) : ?>
-                        <a href="<?= $base ?>/venues.php?highlight=<?= urlencode($venue['venue_id']) ?>&hl=<?= htmlspecialchars(urlencode($q)) ?>"
+                        <a href="<?= $base ?>/venues/view.php?id=<?= (int)$venue['venue_id'] ?>"
                            class="list-group-item list-group-item-action">
                             <div class="d-flex justify-content-between align-items-center">
-                                <strong><?= highlightTerms($venue['venue_name'], $q) ?></strong>
+                                <span>
+                                    <strong><?= highlightTerms($venue['venue_name'], $q) ?></strong>
+                                    <?php if ((int)$venue['active'] !== 1) : ?>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">Inactive</span>
+                                    <?php endif; ?>
+                                </span>
                                 <?php if ($venue['city']) : ?>
                                     <span class="text-body-secondary"><?= highlightTerms($venue['city'], $q) ?></span>
                                 <?php endif; ?>

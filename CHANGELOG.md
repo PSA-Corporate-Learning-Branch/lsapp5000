@@ -14,6 +14,16 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Venues can be added, edited, and deactivated.** (#564) Venues moved to a
+  new **More → Venues** section (`/venues/`). Admins can add a venue (name and
+  city required; region chosen from a fixed list of six), edit any venue, and
+  deactivate or reactivate it from the venue's page. Deactivated venues stay on
+  past classes but are no longer offered when assigning a venue to a class.
+  A venue's page now shows clearly whether it is **Active** or **Inactive**,
+  shows union status as Yes/No instead of `TRUE`/`FALSE`, and class pages link
+  to their venue. Old `venues.php` and `venue.php` links redirect to the new
+  pages. Permanent deletion is unchanged (super users, only for venues with no
+  classes).
 - **eLearning courses show their current ELM offering.** (#441) Self-paced
   (eLearning and Curated Pathway) courses on the PSA Learning System now show
   their active class code in the Registration card on the course page, with a
