@@ -25,7 +25,7 @@ function courseSurveyView(array $get): array
 
 /**
  * @param array{class: string, start: string, end: string} $view
- * @return array{surveyId: int, name: string, questions: array<string, array<string, mixed>>, responseCount: int, compiled: array<string, array{total: int, values: array<int|string, mixed>}>, classCodes: list<string>, view: array{class: string, start: string, end: string}}|null
+ * @return array{surveyId: int, name: string, questions: array<string, array<string, mixed>>, responseCount: int, compiled: array<string, array{total: int, values: array<int|string, mixed>}>, classCodes: list<string>, view: array{class: string, start: string, end: string}, lastSyncDate: string|null}|null
  */
 function courseSurveyLoad(PDO $svDb, int $surveyId, array $view): ?array
 {
@@ -75,7 +75,7 @@ function courseSurveyLoad(PDO $svDb, int $surveyId, array $view): ?array
 }
 
 /**
- * @param array{surveyId: int, name: string, questions: array<string, array<string, mixed>>, responseCount: int, compiled: array<string, array{total: int, values: array<int|string, mixed>}>, classCodes: list<string>, view: array{class: string, start: string, end: string}} $data
+ * @param array{surveyId: int, name: string, questions: array<string, array<string, mixed>>, responseCount: int, compiled: array<string, array{total: int, values: array<int|string, mixed>}>, classCodes: list<string>, view: array{class: string, start: string, end: string}, lastSyncDate: string|null} $data
  * @param array{base: string, courseId: string, csrfToken: string, canManage: bool} $ctx
  */
 function courseSurveyRender(array $data, array $ctx): void
