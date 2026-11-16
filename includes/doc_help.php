@@ -38,7 +38,7 @@ function docHelpEntry(string $docPath): ?array
             ],
             'docs/guides/venues.md' => [
                 'title' => 'About Venues',
-                'blurb' => "Venues are reusable training locations you assign to classes, storing address, contact, and policy details in one shared record so an update appears on every class held there. Inactive venues stay in history but drop off assignment lists.",
+                'blurb' => "Venues are reusable training locations you assign to classes, storing address, contact, and policy details in one shared record. Admins can add, edit, and deactivate venues; inactive venues stay on past classes but drop off assignment lists.",
             ],
             'docs/guides/partners.md' => [
                 'title' => 'Learning Partners',

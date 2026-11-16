@@ -760,7 +760,7 @@ include 'includes/header.php';
                 <?php if ($class['venue_name_live']) : ?>
                 <div class="mb-4 p-3 bg-body-tertiary rounded">
                     <h2 class="h6 text-body-secondary text-uppercase mb-2">Venue</h2>
-                    <div class="mb-1"><strong><?= htmlspecialchars($class['venue_name_live']) ?></strong></div>
+                    <div class="mb-1"><strong><a href="<?= APP_BASE_PATH ?>/venues/view.php?id=<?= (int)$class['venue_id'] ?>"><?= htmlspecialchars($class['venue_name_live']) ?></a></strong></div>
                     <?php if ($class['address']) : ?>
                     <div class="text-body-secondary small mb-1">
                         <?= htmlspecialchars($class['address']) ?><br>

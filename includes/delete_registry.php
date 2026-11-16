@@ -207,8 +207,8 @@ function deleteRegistry(): array
             // denormalized venue_name snapshot, so the venue row is safe to keep).
             'blockers'         => 'deleteBlockersVenue',
             'confirm_token'    => 'pk',
-            'list_url'         => '/venues.php',
-            'record_url'       => '/venue.php?id=',
+            'list_url'         => '/venues/',
+            'record_url'       => '/venues/view.php?id=',
         ],
         'development_partner' => [
             'label'            => 'Development Partner',

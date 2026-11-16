@@ -323,12 +323,12 @@ class DeleteEndpointTest extends TestCase
         $confirm = $this->requestPage('delete.php', ['type' => 'venue', 'id' => '9102']);
         $this->assertStringContainsString('Permanently delete', $confirm['body']);
 
-        $admin = $this->requestPage('venue.php', ['id' => '9102']);
+        $admin = $this->requestPage('venues/view.php', ['id' => '9102']);
         $this->setRole(1);
-        $admin = $this->requestPage('venue.php', ['id' => '9102']);
+        $admin = $this->requestPage('venues/view.php', ['id' => '9102']);
         $this->assertStringNotContainsString('Delete Venue', $admin['body'], 'admins must not see the venue delete control');
         $this->setRole(2);
-        $super = $this->requestPage('venue.php', ['id' => '9102']);
+        $super = $this->requestPage('venues/view.php', ['id' => '9102']);
         $this->assertStringContainsString('Delete Venue', $super['body'], 'supers must see the venue delete control');
     }
 }

@@ -100,7 +100,7 @@ function appNavigation(): array
     }
     $more[] = ['key' => 'resource-reviews',  'label' => 'Resource Reviews',  'href' => (defined('RESOURCE_REVIEW_BASE_PATH') ? RESOURCE_REVIEW_BASE_PATH : '') . '/'];
     $more[] = ['key' => 'taxonomy',          'label' => 'Taxonomy',          'href' => $base . '/taxonomy.php'];
-    $more[] = ['key' => 'venues',            'label' => 'Venues',            'href' => $base . '/venues.php'];
+    $more[] = ['key' => 'venues',            'label' => 'Venues',            'href' => $base . '/venues/'];
 
     $sections = [
         ['key' => 'classes',    'label' => 'Classes',    'admin' => false, 'items' => $classes],

@@ -85,8 +85,8 @@ The application follows a traditional PHP architecture with direct database quer
 
 Individual PHP files in root directory. Key patterns:
 - **Dashboard** (`index.php`): A thin dispatcher over a per-user widget system (#264). Each section is a widget in `includes/dashboard/_<slug>.php` defining exactly two functions — `dashboardLoad<Camel>(PDO, array $ctx): array` (owns every query) and `dashboardRender<Camel>(array $data, array $ctx): void` (pure presentation, must not touch the DB). Only enabled widgets' loaders run. The layout is an ordered `slug:width` CSV in `people.dashboard_widgets`; widths are registry-fixed for now. Editor at `/?edit=1` (also served in a `<dialog>` overlay). Adding a widget = a registry entry in `includes/dashboard_widgets.php` + the partial; `DashboardWidgetsTest` pins the registry list deliberately, so it fails until you update it.
-- **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues.php`): Standard sidebar+filters layout with tables
-- **Detail pages** (`course.php`, `class.php`, `person.php`, `venue.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners, and a "Course site" panel for publishing/syncing a course's GitHub repo (see [Course Repo Publishing guide](docs/guides/course-repo-publishing.md)). `partner_view.php` shows courses grouped by platform.
+- **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues/index.php`): Standard sidebar+filters layout with tables
+- **Detail pages** (`course.php`, `class.php`, `person.php`, `venues/view.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners, and a "Course site" panel for publishing/syncing a course's GitHub repo (see [Course Repo Publishing guide](docs/guides/course-repo-publishing.md)). `partner_view.php` shows courses grouped by platform.
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
 - **Search** (`search.php`): Global FTS5 across courses, people, and classes
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
@@ -115,6 +115,7 @@ Standalone directories with own auth/header/footer:
 - `scheduling/`: Tentative class scheduling — term-based planning with facilitator confirmation workflow, series management, and submit-to-operations bridge. See [Class Scheduling Guide](docs/guides/class-scheduling.md). **Hidden behind a feature flag**: the whole sub-app, its navbar link, and the course-page Scheduling tab are gated by `scheduling_enabled` (`app_settings`, default off) via `includes/scheduling_gate.php`; super users can preview while it is off. Toggle at `/settings/scheduling.php` (super only).
 - `feedback/`: Page feedback system — pinned-note UI on documentation pages, kanban/table dashboard, thread detail with comments, GitHub Issues two-way sync, file attachments, thread relationships. See [Page Feedback guide](docs/guides/page-feedback.md).
 - `surveys/`: CHEFS survey integration — survey config, API sync, response reports, CSV export (separate SQLite: `surveys.db`). See [Surveys guide](docs/guides/surveys.md).
+- `venues/`: Venue (training location) CRUD (#564) — browse/view open to all, create/edit/deactivate admin, hard delete stays in the super-only delete harness. Region is a fixed list (`VENUE_REGIONS`, the legacy six); off-list legacy codes (SVI, HG) are kept on edit but can't be newly chosen. Root `venues.php`/`venue.php` are redirect shims. Logic in `includes/venue_service.php`.
 - `timeoff/`: Leave calendar — team absence visibility, personal time-off entry, flex schedule (EDO) auto-rendering, stat holiday overlay, spreadsheet import. See [Leave Calendar Guide](docs/guides/leave-calendar.md).
 
 ### Helper Libraries (`includes/`)
@@ -319,6 +320,7 @@ Existing service files and their scope:
 | `includes/profile_image_service.php` | Photo upload, EXIF rotation, crop, resize, deletion |
 | `includes/person_service.php` | Admin people operations — IDIR rename with cascade |
 | `includes/dashboard_service.php` | Dashboard layout persistence — read/save/reset `people.dashboard_widgets` |
+| `includes/venue_service.php` | Venue CRUD — validate/create/update/(de)activate, browse + detail queries, region list, legacy URL mapping |
 | `includes/partner_service.php` | Partner contact CRUD — add/update/retire/restore/delete with partner-ownership scoping and role normalization |
 | `includes/email_service.php` | Email templating, recipient resolution, queue management |
 | `includes/digest_service.php` | Daily notification digest staging and processing |
