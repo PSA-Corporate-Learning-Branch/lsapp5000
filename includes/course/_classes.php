@@ -65,7 +65,12 @@ function courseClassesAnnouncement(string $tab): string
  */
 function courseClassesLoad(PDO $db, string $courseId, array $view, string $today): array
 {
-    $stmt = $db->prepare("SELECT c.* FROM classes c WHERE c.course_id = ? ORDER BY c.start_date DESC");
+    $stmt = $db->prepare("
+        SELECT c.*, v.venue_name AS venue_name_live, v.city
+        FROM classes c
+        LEFT JOIN venues v ON c.venue_id = v.venue_id
+        WHERE c.course_id = ?
+        ORDER BY c.start_date DESC");
     $stmt->execute([$courseId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

@@ -33,7 +33,7 @@ $authUser = getCurrentUser();
 $userIdir = $authUser['idir'] ?? '';
 
 $deliveryMethod = $course['method'] ?? '';
-$isClassroom = $deliveryMethod === 'Classroom' || str_starts_with($deliveryMethod, 'Blended');
+$isClassroom = $deliveryMethod === 'Classroom' || str_starts_with($deliveryMethod, 'Blended Classroom');
 $isOnline = $deliveryMethod !== 'Classroom';
 $isElearning = $deliveryMethod === 'eLearning' || $deliveryMethod === 'Curated Pathway';
 
