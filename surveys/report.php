@@ -143,11 +143,18 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Report content -->
         <div class="col-md-9 col-lg-10">
-            <div class="d-flex justify-content-between align-items-start mb-4">
+            <div class="d-flex justify-content-between align-items-start mb-2">
                 <div>
                     <h1 class="h4 mb-1"><?= htmlspecialchars($survey['name'] ?: 'Survey Report') ?></h1>
                     <?php if ($courseName) : ?>
-                    <p class="text-body-secondary mb-0"><?= htmlspecialchars($courseName) ?></p>
+                        <p class="text-body-secondary mb-0"><?= htmlspecialchars($courseName) ?></p>
+                    <?php endif; ?>
+                    <?php if ($survey['last_responses_synced_at']) : ?>
+                        <?php $lastWeek = new DateTime('-7 days'); ?>
+                        <?php $lastSyncDate = new DateTime($survey['last_responses_synced_at']); ?>
+                        <p class="text-secondary small my-1">Last sync date: <?= $lastSyncDate->format('Y-m-d H:i:s') ?>
+                            <?= $lastSyncDate < $lastWeek ? ' <span class="badge bg-warning-subtle text-warning-emphasis ms-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Sync needed</span>' : ''; ?>
+                        </p>
                     <?php endif; ?>
                 </div>
                 <span class="badge bg-primary-subtle text-primary-emphasis fs-6"><?= count($responses) ?> responses</span>

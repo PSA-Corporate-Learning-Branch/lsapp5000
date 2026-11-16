@@ -40,10 +40,10 @@ function personFromPrefix(array $person, string $prefix): array
 
 function classLocation(array $class): string
 {
-    $method = strtolower($class['delivery_method'] ?? $class['DeliveryMethod'] ?? '');
-    $link = $class['webinar_link'] ?? $class['WebinarLink'] ?? '';
+    $method = trim(strtolower($class['delivery_method'] ?? ''));
+    $link = $class['webinar_link'] ?? '';
 
-    if (str_contains($method, 'webinar') || str_contains($method, 'virtual')) {
+    if (str_contains($method, 'webinar') || $method == 'blended') {
         if ($link) {
             if (str_contains($link, 'teams.microsoft.com')) {
                 return 'Microsoft Teams';
@@ -59,12 +59,12 @@ function classLocation(array $class): string
         return 'Online (no link)';
     }
 
-    if (str_contains($method, 'elearning') || str_contains($method, 'e-learning')) {
+    if (str_contains($method, 'elearning') || str_contains($method, 'curated pathway')) {
         return 'Self-paced';
     }
 
-    $venue = $class['venue_name'] ?? $class['VenueName'] ?? '';
-    $city = $class['venue_city'] ?? $class['city'] ?? $class['VenueCity'] ?? '';
+    $venue = $class['venue_name_live'] ?? $class['venue_name'] ?? '';
+    $city = $class['city'] ?? $class['venue_city'] ?? '';
 
     if ($venue && $city) {
         return $venue . ', ' . $city;

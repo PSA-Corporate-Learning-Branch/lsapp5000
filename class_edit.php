@@ -124,16 +124,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Load class
 $classStmt = $db->prepare("
     SELECT cl.*, c.course_name, c.course_short,
-           (SELECT GROUP_CONCAT(p.id, ',')
-              FROM classes_people cp JOIN people p ON p.id = cp.person_id
-              WHERE cp.class_id = cl.class_id AND cp.role = 'Facilitator' AND cp.ended_at IS NULL) AS facilitating_ids,
-           assigned_p.idir AS assigned_idir,
-           rb_p.idir AS requested_by_idir,
-           rb_p.name AS requested_by_name
+        (SELECT GROUP_CONCAT(p.id, ',')
+            FROM classes_people cp 
+            JOIN people p ON p.id = cp.person_id
+            WHERE cp.class_id = cl.class_id 
+            AND cp.role = 'Facilitator' 
+            AND cp.ended_at IS NULL) AS facilitating_ids,
+        assigned_p.idir AS assigned_idir,
+        rb_p.idir AS requested_by_idir,
+        rb_p.name AS requested_by_name,
+        v.venue_name AS venue_name_live,
+        v.contact_name,
+        v.business_phone,
+        v.address,
+        v.city,
+        v.state_province,
+        v.zip_postal,
+        v.email AS venue_email_live,
+        v.active AS venue_active
     FROM classes cl
     JOIN courses c ON cl.course_id = c.course_id
     LEFT JOIN people assigned_p ON assigned_p.id = cl.assigned_person_id
     LEFT JOIN people rb_p ON rb_p.id = cl.requested_by_person_id
+    LEFT JOIN venues v ON cl.venue_id = v.venue_id
     WHERE cl.class_id = :id
 ");
 $classStmt->execute([':id' => $classId]);
@@ -145,7 +158,7 @@ if (!$class) {
 }
 
 // Load venues for dropdown
-$venues = $db->query("SELECT venue_id, venue_name, city FROM venues WHERE active = 1 ORDER BY venue_name")->fetchAll(PDO::FETCH_ASSOC);
+$venues = $db->query("SELECT venue_id, venue_name, city, active FROM venues ORDER BY venue_name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Delivery methods
 $deliveryMethods = $db->query("SELECT name FROM delivery_methods ORDER BY display_order")->fetchAll(PDO::FETCH_COLUMN);
@@ -322,15 +335,27 @@ include 'includes/header.php';
                     <div class="p-3 bg-body-tertiary-subtle rounded">
                         <div class="mb-3">
                             <label for="VenueSelect" class="form-label">Select Venue</label>
+                            <?= $class['venue_active'] === 0 ? '<i class="bi bi-exclamation-triangle text-warning-emphasis"></i>' : '' ?>
+                            <?php $city = $class['city'] ?? ''; ?>
                             <select class="form-select" id="VenueSelect" name="VenueID">
                                 <option value="">— Custom / TBD —</option>
                                 <?php foreach ($venues as $v) : ?>
-                                    <option value="<?= (int)$v['venue_id'] ?>"
-                                            <?= (int)($class['venue_id'] ?? 0) === (int)$v['venue_id'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($v['venue_name']) ?> (<?= htmlspecialchars($v['city']) ?>)
-                                    </option>
+                                    <?php if (!empty($city) && $v['city'] !== $city) {
+                                        continue;
+                                    } ?>
+                                    <?php if ($v['active'] === 1 || (int)($class['venue_id'] ?? 0) === (int)$v['venue_id']) : ?>
+                                        <option value="<?= (int)$v['venue_id'] ?>"
+                                                <?= (int)($class['venue_id'] ?? 0) === (int)$v['venue_id'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($v['venue_name']) ?> (<?= htmlspecialchars($v['city']) ?>)
+                                        </option>
+                                    <?php endif; ?>
                                 <?php endforeach; ?>
                             </select>
+                            <?php if ($class['venue_active'] === 0) : ?>
+                                <div class="alert alert-warning py-1 mt-1" role="alert">
+                                    Current assigned <a href="<?= $base ?>/venues/view.php?id=<?= (int)$class['venue_id'] ?>">venue</a> is inactive.
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="mb-2">
