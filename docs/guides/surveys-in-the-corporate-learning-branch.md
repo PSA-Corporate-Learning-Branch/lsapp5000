@@ -1,41 +1,48 @@
 # Surveys in the Corporate Learning Branch
 
-There are two purposes for surveys in the Corporate Learning Branch.
+The Corporate Learning Branch uses surveys for two purposes:
 
-1.  to gather information about learners to analyze their needs; and,
-2.  to gather feedback on a course.
+1.       To gather information about learners so we can analyze their needs.
 
-We have pilot surveys that ask questions to help us make the product better before we launch it, and course evaluations, which help us understand how a course in operation is serving our learners.\
-\
-The Corporate Learning Branch includes course evaluations in every active course, whether that is eLearning or a live, facilitated session. If you have another purpose for running a survey, contact the Planning, Evaluation and Governance (PEG) team to discuss.
+2.       To gather feedback on a course.
+
+We run pilot surveys to improve a product before launch, and course evaluations to understand how a course in operation is serving learners. Every active course, whether eLearning or a live, facilitated session, includes a course evaluation. If you want to run a survey for any other purpose, contact the Planning, Evaluation and Governance (PEG) team to discuss it.
 
 **Survey Tools**\
-Currently, the branch uses the CHEFS tool for our course evaluations. Facilitators can ask formative assessment questions in-session using the Menti.com tool, but course evaluation questions are delivered through the CEA survey in CHEFS. (Note: Asking survey questions in the flow of a live session does not require a PIA process, as this is considered a course activity.)
+The branch currently uses CHEFS for course evaluations. Facilitators can ask formative assessment questions during a live session using Menti.com, but course evaluation questions must be delivered through the CEA survey in CHEFS.
+
+*Note: Asking survey questions in the flow of a live session does not require a Privacy Impact Assessment (PIA), because it is considered a course activity.*
 
 **Course Evaluation Surveys**\
-Our course evaluation surveys are created from the Consistent Evaluation (CEA) Template found on our LAN:\
-Z:\14. Planning Evaluation & Governance\Evaluations 1735-03\Consistent Evaluation Approach\Survey question bank and instructions.xlsx\
-\
-**Process for Creating a Course Evaluation Survey**\
-If your survey is using the CEA Template, you do not need to submit a request through the PSA Survey Process. These questions have all been through the Privacy Impact Assessment review.\
-\
-If you will ask any questions that are different from the CEA Template questions (excluding Likert responses to course-specific outcome statements), you will need to submit a request through the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/). If this applies, reach out to the Planning, Evaluation and Governance Team, as they are the Data Insights Office point of contact for the survey process. If required, they can help you draft questions that align to the [PSA Survey guidelines](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Guide.pdf) and will manage the submission to Research & Measurement.\
-\
-**Creating a Learner Research Survey**\
-If you need to do a survey for learner research, bring your draft of survey questions to the PEG team, who can help you refine the questions so they are ready for the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/).\
-\
-**What to know about creating a “new” (non-CEA) survey**\
-You will have a back-and-forth process to refine your survey questions with the Measurement and Research Branch. Review can take a week or more and then you may have to resubmit revisions, so leave enough time for the process in your project planning. Research and Measurement will coordinate with the Privacy Office to approve your Collection Statement, where you make transparent your purpose for collection.
+Course evaluation surveys are built from the Consistent Evaluation Approach (CEA) template, which is saved on our LAN at:
 
-- Connect with the Curriculum and Evaluation Lead in PEG to have your request to Research & Measurement.
-- Know WHEN you want to issue your survey. Note: Your survey can only be open for 2 weeks unless it is a CEA Course Evaluation.
-- Know how many people you wish to survey. Use the [Survey Population and Sample Guide](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Population-and-Sample-Guide.pdf)[ ](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Population-and-Sample-Guide.pdf)(PDF, 35KB) for information on sample size.
+Z:\14. Planning Evaluation & Governance\Evaluations 1735-03\Consistent Evaluation Approach\Survey question bank and instructions.xlsx
 
-**Getting your survey live**\
-Currently, Shannon Mitchell is filling in for Adelaide Ababio as our survey programmer. Once your survey is ready (either you’ve assembled your questions using the template for a CEA Course Evaluation, or you have approval from the PSA Survey and Measurement process), send your final draft questions to the PEG Team, who will get your survey ready in CHEFs.
+**If you use the CEA template as written**\
+You do not need to submit a request through the PSA Survey Process. All CEA template questions have already been through the Privacy Impact Assessment review.
+
+**If you add or change questions**\
+If any of your questions differ from the CEA template, submit a request through the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/). The only exception is Likert-scale responses to course-specific outcome statements, which do not require a request.
+
+Contact the PEG team first. PEG is the Data Insights Office point of contact for the survey process. PEG can help you draft questions that align with the [PSA Survey guidelines](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Guide.pdf) and will manage the submission to Research & Measurement.\
+\
+**Learner Research Surveys**\
+If you need a survey for learner research, bring your draft questions to the PEG team. They will help you refine the questions so they are ready for the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/).\
+\
+**Creating a New (Non-CEA) Survey**\
+Before you start:
+- Contact the Curriculum and Evaluation Lead in PEG, who will submit your request to Research & Measurement.
+- Decide when you want to issue your survey. Your survey can be open for only 2 weeks, unless it is a CEA Course Evaluation.
+- Decide how many people you want to survey. See the [Survey Population and Sample Guide](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Population-and-Sample-Guide.pdf)[ ](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Population-and-Sample-Guide.pdf)(PDF, 35KB) for sample size guidance.
+
+**Getting Your Survey Live**\
+Amelia Giesbrecht is currently programming surveys. Your survey is ready to be programmed when either:
+- you have assembled your questions from the CEA template for a course evaluation; or
+-  you have approval through the PSA Surveys and Measurement process.
+
+When your survey is ready, submit a Change Request in LSApp (Change Request → Survey) and assign it to Amelia. This notifies her that your survey is ready to be programmed in CHEFS.
 
 **Getting information out of your surveys**\
-PEG will share a report of your survey results with you at the conclusion of a learner research survey.\
-Regular CEA Course Evaluation results are found on the Survey Report tab in on the course record in LSApp.
-
-If you are interested in combining survey results from multiple courses or live sessions of a course outside of regular steward review periods, contact the Planning, Evaluation and Governance (PEG) Team with your request for an on-demand report.
+- **CEA course evaluations:** Results are on the Survey Report tab of the course record in LSApp.\
+- **Learner research surveys:** PEG will share a report of your results when the survey closes.
+- **Combined or on-demand reports:** To combine results from multiple courses, or from multiple sessions of a course, outside the regular steward review periods, send PEG a request for an on-demand report.
