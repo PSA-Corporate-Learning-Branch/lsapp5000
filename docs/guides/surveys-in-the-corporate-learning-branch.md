@@ -24,10 +24,10 @@ You do not need to submit a request through the PSA Survey Process. All CEA temp
 **If you add or change questions**
 If any of your questions differ from the CEA template, submit a request through the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/). The only exception is Likert-scale responses to course-specific outcome statements, which do not require a request.
 
-Contact the PEG team first. PEG is the Data Insights Office point of contact for the survey process. PEG can help you draft questions that align with the [PSA Survey guidelines](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Guide.pdf) and will manage the submission to Research & Measurement.\
+Contact the PEG team first. PEG is the Data Insights Office point of contact for the survey process. PEG can help you draft questions that align with the [PSA Survey guidelines](https://insider.gww.gov.bc.ca/wp-content/uploads/2024/02/Survey-Guide.pdf) and will manage the submission to Research & Measurement.
 
 **Learner Research Surveys**
-If you need a survey for learner research, bring your draft questions to the PEG team. They will help you refine the questions so they are ready for the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/).\
+If you need a survey for learner research, bring your draft questions to the PEG team. They will help you refine the questions so they are ready for the [PSA Surveys and Measurement process](https://insider.gww.gov.bc.ca/surveys-measurement/).
 
 **Creating a New (Non-CEA) Survey**
 Before you start:
