@@ -8,7 +8,7 @@ Menu names can differ slightly between Matomo versions.
 
 - **Check when tracking started.** Open Visitors > Overview by day for the site and find the first day with data. Anything before that is missing. Say so in the report and in the event's notes.
 - **Date range:** use a custom range from the start of promotion (or the first day of data) to the day you pull the numbers. Also pull event week on its own, so recording views after the event don't blur the event numbers.
-- **Unique visitors:** use the figure for the whole range. Adding up daily unique visitors counts the same person more than once.
+- **Unique visitors:** adding up daily unique visitors counts the same person more than once. Our Matomo doesn't calculate unique visitors for custom date ranges, only for days, weeks (Monday to Sunday) and months. Use the **Week** period for event week, and report visits for longer ranges.
 - **Sync the list.** In the Emailer, run **Sync** on the newsletter so the latest form submissions are included.
 - **Export:** each Matomo report has an export icon at the bottom (CSV or Excel). Keep the raw numbers with the evaluation, not in this repository.
 
