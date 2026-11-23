@@ -107,8 +107,8 @@ Use the Emailer for the list numbers and CHEFS for when people signed up. When a
 | How people joined | Emailer subscription history (export from the dashboard), by source | Whether people came through the form (API sync), a CSV import or a manual add. |
 | Unsubscribes | Emailer > the newsletter dashboard: unsubscribed count, plus List Activity | People who left the list, through the form or by hand. |
 | Audit and reconfirmation removals | Emailer > the newsletter dashboard: Recent Audit Removals | People removed because they left government or didn't reconfirm. Report these separately from unsubscribes, since they aren't a reaction to the newsletter. |
-| Sign-ups over time | CHEFS > the form > Submissions, exported to CSV | The date of each form submission, including the promotion period before the event. |
-| Subscribe and unsubscribe requests | CHEFS export, counted by the action field | How many people used the form to join or leave. |
+| Sign-ups over time | CHEFS > the form > Submissions, exported to CSV, if you have access to the form. Otherwise, use the Emailer subscription history export, which dates each sign-up by when Sync ran. | The date of each form submission, including the promotion period before the event. |
+| Subscribe and unsubscribe requests | CHEFS export, counted by the action field, if you have access | How many people used the form to join or leave. A report for this in the Emailer is requested in issue #574. |
 
 The CHEFS and Emailer numbers won't match:
 
