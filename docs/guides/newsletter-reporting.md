@@ -27,7 +27,16 @@ The posted browser copies of the newsletters don't have Matomo tracking, so view
 
 ## Website stats
 
-Select the event's site in the site selector, with no segment applied.
+Select the Matomo site that holds the event pages. If it also holds other sites, as the shared Corporate Learning site does, add a segment for the event first (see below).
+
+### When the event shares a Matomo site
+
+Make a segment with **Behaviour > Page URL** contains the event's folder, including the slashes (for example, `/latww2026/`). Check the exact folder in a real page address first.
+
+- **Visit-level numbers include other pages.** The segment keeps every visit that viewed at least one event page, along with everything else that visitor did. Visits, time on site, outlinks and downloads can include pages outside the event.
+- **For page counts, skip the segment.** In Behaviour > Pages, open the event folder in the hierarchical view. Its pageviews only count event pages.
+- **For visits that started on the event site,** use **Entry page URL** contains the folder instead of Page URL.
+- **Outlinks and downloads:** check the URLs in the segmented reports and leave out any that don't come from event pages.
 
 | Stat | Where to find it | What it shows |
 | --- | --- | --- |
@@ -73,7 +82,7 @@ A segment limited to pages on the event site misses newsletter visits that went 
 | Link goes to | How to report on it |
 | --- | --- |
 | **The event site** | Use the campaign segment. Entry pages ranks these links. |
-| **Another government site that has Matomo tracking** | Use the campaign segment **without** a page restriction. If the site is in the same Matomo site as the event site, it shows in the same Entry pages report. If not, switch sites with the site selector and apply the same segment there. |
+| **Another government site that has Matomo tracking** | Use the campaign segment **without** a page restriction. If the site is in the same Matomo site as the event pages (such as the shared Corporate Learning site), it shows in the same Entry pages report. If not, switch sites with the site selector and apply the same segment there. |
 | **An external site, or one without Matomo** (including the learning system registration pages) | Matomo can't count these clicks. Use a stand-in measure from the list below. |
 
 To check which Matomo site a destination is in, ask the Matomo admin or check **All websites**. You can also view the destination page's source and search for `idSite` or `setSiteId`.
