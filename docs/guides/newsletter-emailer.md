@@ -350,6 +350,7 @@ Adds the four columns, seeds `confirmed_at` for existing subscribers, and create
 
 ## Cross-References
 
+- To report on a campaign's results, see [Reporting on newsletters and event websites](newsletter-reporting.md)
 - CHES credentials are configured in [Application Settings](admin/settings.md)
 - Saved queries for CSV attachments are created in [Saved Queries](admin/saved-queries.md)
 - The automatic email notification system is separate — see [Automatic Email Notifications](auto-email-system.md)

@@ -1,0 +1,140 @@
+# Reporting on newsletters and event websites
+
+Use this guide to pull the numbers for an evaluation or report on a newsletter campaign, and on the website it promotes. It covers the website (Matomo), the newsletter issues (Matomo and the [Emailer](newsletter-emailer.md)) and the subscriber list (the Emailer and CHEFS). Keep notes for a specific event, such as campaign codes and tracking gaps, with that event's own files.
+
+Menu names can differ slightly between Matomo versions.
+
+## Before you start
+
+- **Check when tracking started.** Open Visitors > Overview by day for the site and find the first day with data. Anything before that is missing. Say so in the report and in the event's notes.
+- **Date range:** use a custom range from the start of promotion (or the first day of data) to the day you pull the numbers. Also pull event week on its own, so recording views after the event don't blur the event numbers.
+- **Unique visitors:** use the figure for the whole range. Adding up daily unique visitors counts the same person more than once.
+- **Sync the list.** In the Emailer, run **Sync** on the newsletter so the latest form submissions are included.
+- **Export:** each Matomo report has an export icon at the bottom (CSV or Excel). Keep the raw numbers with the evaluation, not in this repository.
+
+## What Matomo can and can't see
+
+Matomo counts a **visit** when someone lands on a page that runs Matomo tracking. It doesn't see the email itself.
+
+| Matomo can report | Matomo can't report |
+| --- | --- |
+| Visits that arrive from a link tagged with `mtm_campaign` | How many people received or opened the email |
+| Which page each visit landed on (entry page) | Clicks on links to sites without Matomo tracking |
+| What visitors did next: pages viewed, time on site, outbound links clicked | Clicks on untagged links (they show as direct traffic or a referring site) |
+| Which link was used, if each link has its own `mtm_content` value | Whether the same person clicked more than once in 30 minutes (that's still one visit) |
+
+The posted browser copies of the newsletters don't have Matomo tracking, so views of them aren't counted. Clicks from a browser copy to the site are counted, since they use the same tagged links.
+
+## Website stats
+
+Select the event's site in the site selector, with no segment applied.
+
+| Stat | Where to find it | What it shows |
+| --- | --- | --- |
+| Visits, unique visitors, pageviews | Visitors > Overview | Overall reach. Visits are sessions, unique visitors are roughly people (one per browser), and pageviews are every page loaded. |
+| Visits by day | Visitors > Overview, with the period set to Day | When interest peaked. Compare the peaks with session days and newsletter send times. |
+| Engagement | Visitors > Overview: actions per visit, average visit duration, bounce rate | How much people did once they arrived. A bounce is a visit that viewed one page and left. |
+| New and returning visitors | Visitors > Engagement | Whether people came back, for example to register for more sessions or watch recordings. |
+| Top pages | Behaviour > Pages, with the table set to flat | Which pages drew the most views. Session pages show interest in each session. Also check pages such as the schedule, registration instructions and recordings index. |
+| Entry pages | Behaviour > Entry pages | Where people first landed. It shows which links (in newsletters, emails or intranet posts) brought people in. |
+| Traffic sources | Acquisition > All channels | How people got to the site: direct (bookmarks and links in emails without a campaign tag), websites, search engines or campaigns. |
+| Referring websites | Acquisition > Websites | Which sites sent visitors, such as the intranet, SharePoint or other gov.bc.ca pages. |
+| Register and other outbound clicks | Behaviour > Outlinks | Clicks from the site to other sites. Clicks to the learning system are a stand-in for registration intent. Clicks to the CART link show captioning use. |
+| Downloads | Behaviour > Downloads | Files people opened, such as slide decks, participant resources, transcripts and caption files. |
+| Recording views | Behaviour > Pages for each recording page, or Behaviour > Media if the Media Analytics plugin is installed | Interest in recordings after each session. Without the plugin, Matomo counts page views, not whether the video was played. |
+| Time of day | Visitors > Times | When people visit. Useful for setting the newsletter send time. Check whether it's in site time or server time. |
+| Devices | Visitors > Devices | Desktop compared with mobile use, which helps decide how much to test on phones. |
+
+## Newsletter stats
+
+### Set up the campaign segment
+
+1. **Find the campaign names.** Go to **Acquisition > Campaigns**. The Campaign Names report lists each `mtm_campaign` value and its visits. Check the event's notes for the codes used.
+2. **Make a campaign segment.** Open the segment editor (**All visits > Add new segment**). Choose **Referrers > Referrer type** is `Campaign`, and **Referrer name** starts with the campaign code (for example, `latww27day` for the L@WW 2027 daily newsletters). Under "This segment is visible to", choose **all websites** so you can use it on other sites.
+3. **Check for the content report.** If Acquisition > Campaigns also shows **Campaign Content** or **Campaign Name - Content**, the Marketing Campaigns Reporting plugin is installed and ranks each tagged link directly. If not, use Entry pages, or the keyword under each campaign name if `mtm_kwd` was used.
+
+### Stats to pull
+
+| Stat | Where to find it | What it shows |
+| --- | --- | --- |
+| Recipients, failed sends | Emailer > the newsletter > Campaign details for each send | How many people each issue reached. This is the base for every rate below. |
+| Visits from each issue | Acquisition > Campaigns (Campaign Names), with no segment | How many site visits each day's newsletter produced. Compare days to see which issues worked best. |
+| Visits per 100 recipients | Visits from each issue divided by recipients, times 100 | A response rate you can compare across issues and years. It's visits, not people, so treat it as approximate. |
+| Newsletter share of site traffic | Visits from all issues divided by total visits in Visitors > Overview | How much of the site's traffic came from the newsletters. |
+| Top links in each issue | Campaign segment, then Behaviour > Entry pages (or Campaign Content, if the plugin is installed) | Which links people followed, ranked by visits. On Entry pages, each landing page stands in for the link that led to it, so two links to the same page can't be split. |
+| Engagement of newsletter visitors | Campaign segment, then Visitors > Overview | Actions per visit, time on site and bounce rate for newsletter visits. Compare with the whole site to see if newsletter readers explored more. |
+| Register clicks after a newsletter visit | Campaign segment, then Behaviour > Outlinks | How many newsletter visits went on to the learning system. The closest measure of registrations from the newsletters. |
+| Visits over time | Acquisition > Campaigns, then the row evolution icon on a campaign row | How long each issue kept bringing visits after it was sent. |
+
+### Links that go to different places
+
+A segment limited to pages on the event site misses newsletter visits that went elsewhere.
+
+| Link goes to | How to report on it |
+| --- | --- |
+| **The event site** | Use the campaign segment. Entry pages ranks these links. |
+| **Another government site that has Matomo tracking** | Use the campaign segment **without** a page restriction. If the site is in the same Matomo site as the event site, it shows in the same Entry pages report. If not, switch sites with the site selector and apply the same segment there. |
+| **An external site, or one without Matomo** (including the learning system registration pages) | Matomo can't count these clicks. Use a stand-in measure from the list below. |
+
+To check which Matomo site a destination is in, ask the Matomo admin or check **All websites**. You can also view the destination page's source and search for `idSite` or `setSiteId`.
+
+Stand-in measures for links Matomo can't track:
+
+- **Outlink clicks from your pages.** When people go from an event page to the learning system, Matomo records it under Behaviour > Outlinks. A **goal** for clicks on links to the learning system credits registrations to the newsletter campaign.
+- **Registration numbers.** Compare enrolments in the learning system before and after each send.
+- **Route the link through a tracked page.** Link to the session's page on the event site, which has the Register button, instead of straight to the registration page. This adds a click for readers, so use it where tracking matters most.
+- **Emailer data.** The Emailer doesn't track clicks. It can add an open-tracking pixel, but the pixel address includes each recipient's email address, so check privacy requirements first. Opens are also undercounted when Outlook blocks images.
+
+Give every tagged link a unique `mtm_content` value so each link can be reported on its own, and only tag links to sites with Matomo tracking. Keep a spreadsheet of each issue's links and tags. It makes the report much faster to build.
+
+## Subscription stats
+
+Use the Emailer for the list numbers and CHEFS for when people signed up. When a newsletter's sign-up form is a CHEFS form, each submission is a subscribe or unsubscribe request, and **Sync** in the Emailer pulls them into the list.
+
+| Stat | Where to find it | What it shows |
+| --- | --- | --- |
+| Active subscribers | Emailer > the newsletter dashboard (summary cards) | The current list size. Note the number on each send date too, from Campaign details. |
+| Subscriptions and removals by month | Emailer > the newsletter dashboard > List Activity | Sign-ups, removals and net change for each month. |
+| How people joined | Emailer subscription history (export from the dashboard), by source | Whether people came through the form (API sync), a CSV import or a manual add. |
+| Unsubscribes | Emailer > the newsletter dashboard: unsubscribed count, plus List Activity | People who left the list, through the form or by hand. |
+| Audit and reconfirmation removals | Emailer > the newsletter dashboard: Recent Audit Removals | People removed because they left government or didn't reconfirm. Report these separately from unsubscribes, since they aren't a reaction to the newsletter. |
+| Sign-ups over time | CHEFS > the form > Submissions, exported to CSV | The date of each form submission, including the promotion period before the event. |
+| Subscribe and unsubscribe requests | CHEFS export, counted by the action field | How many people used the form to join or leave. |
+
+The CHEFS and Emailer numbers won't match:
+
+- People who submit the form twice count twice in CHEFS but once in the Emailer.
+- The Emailer list also includes people added by CSV import or by hand, and removes people through the audit and reconfirmation.
+- New CHEFS submissions only reach the Emailer when someone runs Sync.
+
+For list size, report the Emailer numbers. Use CHEFS to show when interest picked up.
+
+## What these tools can't tell you
+
+| Gap | Where to get it instead |
+| --- | --- |
+| Registrations and attendance per session | The learning system and Teams attendance reports. Matomo only shows clicks toward registration. |
+| Email opens | Only if the Emailer's open-tracking pixel was turned on, and even then undercounted. |
+| Clicks on links to untracked sites | Not available. See the stand-in measures above. |
+| Views of the newsletter browser copies | Not available, since the posted files don't have Matomo tracking. |
+| Whether recordings were actually watched | Media Analytics plugin, if the Matomo admin can add it. Otherwise, report recording page views. |
+| Anything before tracking started | Not recoverable. Use learning system registrations and CHEFS sign-ups for that period. |
+
+## Metrics checklist
+
+Report these for each issue and for the campaign as a whole.
+
+- [ ] **Website reach**: visits, unique visitors and pageviews, for event week and the full range
+- [ ] **Top pages**, including session pages and recordings
+- [ ] **Traffic sources**, including the newsletter share of visits
+- [ ] **Register clicks**: outlinks to the learning system, or goal conversions if a goal is set up
+- [ ] **Registrations**: enrolments per session in the learning system, compared with send dates
+- [ ] **Visits from each newsletter issue**, and visits per 100 recipients
+- [ ] **Top links in each issue**
+- [ ] **Engagement** of newsletter visitors compared with the whole site
+- [ ] **List size**, sign-ups, unsubscribes and audit removals
+- [ ] **Gaps**: when tracking started, and links that couldn't be tracked
+
+## Related guides
+
+- [Newsletter and Campaign Emailer](newsletter-emailer.md)

@@ -37,6 +37,7 @@ The [Administrator Guide](guides/administrator-guide.md) is the starting point, 
 |     [Email Templates](guides/email/templates.md) | Managing and editing notification templates |
 |     [Email Log](guides/email/email-log.md) | Filterable send history, statuses, troubleshooting |
 | [Newsletter Emailer](guides/newsletter-emailer.md) | Newsletter campaigns, subscriber management, subscriber audit |
+| [Newsletter Reporting](guides/newsletter-reporting.md) | Stats to pull from Matomo, the Emailer and CHEFS for evaluating a newsletter campaign and its website |
 | [Partners](guides/partners.md) | Corporate partner request approval and partner record management |
 | [CLP Admin Guide](guides/clp-admin-guide.md) | Partner portal access, course submissions, editing, and active/inactive availability |
 | [Development Partners](guides/development-partners.md) | Development partner directory and course-link management |
