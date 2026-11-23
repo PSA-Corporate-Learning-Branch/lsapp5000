@@ -35,7 +35,7 @@ Make a segment with **Behaviour > Page URL** contains the event's folder, includ
 
 - **Visit-level numbers include other pages.** The segment keeps every visit that viewed at least one event page, along with everything else that visitor did. Visits, time on site, outlinks and downloads can include pages outside the event.
 - **For page counts, skip the segment.** In Behaviour > Pages, open the event folder in the hierarchical view. Its pageviews only count event pages.
-- **For visits that started on the event site,** use **Entry page URL** contains the folder instead of Page URL.
+- **For traffic sources, use a second segment.** Make one with **Entry page URL** contains the folder, and use it for Acquisition reports (All channels, Websites, Campaigns). A visit's source belongs to the page it landed on, so this keeps other sites' traffic out of the event's sources. Use the Page URL segment for everything else.
 - **Outlinks and downloads:** check the URLs in the segmented reports and leave out any that don't come from event pages.
 
 | Stat | Where to find it | What it shows |
