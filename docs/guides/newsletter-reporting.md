@@ -10,7 +10,24 @@ Menu names can differ slightly between Matomo versions.
 - **Date range:** use a custom range from the start of promotion (or the first day of data) to the day you pull the numbers. Also pull event week on its own, so recording views after the event don't blur the event numbers.
 - **Unique visitors:** adding up daily unique visitors counts the same person more than once. Our Matomo doesn't calculate unique visitors for custom date ranges, only for days, weeks (Monday to Sunday) and months. Use the **Week** period for event week, and report visits for longer ranges.
 - **Sync the list.** In the Emailer, run **Sync** on the newsletter so the latest form submissions are included.
-- **Export:** each Matomo report has an export icon at the bottom (CSV or Excel). Keep the raw numbers with the evaluation, not in this repository.
+- **Export:** each Matomo report has an export icon at the bottom. Choose CSV, Standard report, clear **Format metrics** and set the row limit to **All**. Matomo saves these CSV files in UTF-16, so open them in Excel instead of a plain text editor. Keep the raw numbers with the evaluation, not in this repository. To get many reports at once, use a scheduled report (see below).
+
+### Export many reports at once with a scheduled report
+
+Exporting each report one at a time is slow and easy to get wrong. A scheduled report bundles all the reports you choose into one file.
+
+1. Go to **Administration (gear icon) > Personal > Email Reports** and select **Create and schedule a report**.
+2. Give it a name that says which segment it uses, for example "L@WW 2026 – any page – reach and behaviour".
+3. Choose the segment.
+4. Set **Email schedule** to **Never**, so it doesn't send itself.
+5. Set **Report period** to **Week**. The only choices are day, week, month and year, so a custom range isn't possible. Week also gives you unique visitors.
+6. Set **Report format** to **CSV**.
+7. Check the reports you want, such as Visits overview, Visits over time, Pages, Entry pages, Outlinks, Downloads, Channel type, Websites, Campaigns, Devices and Visits per local time.
+8. Save the report.
+
+To download it, set the calendar at the top of the page to a day in the week you want, then select **Download** next to the report. Repeat for each week, and name the files by week (for example, `week1`, `week2`). You can add up the weeks for a longer range, except unique visitors, which can't be added.
+
+Matomo can't duplicate a scheduled report. To make the second report (for example, "L@WW 2026 – landed on – traffic sources" with the Entry page URL segment), either create it from scratch or edit the first one, change the segment and name, download the weeks, and then change it back.
 
 ## What Matomo can and can't see
 
