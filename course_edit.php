@@ -620,7 +620,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Course Identifiers Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
+                            <div class="card mb-4">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Course identifiers</h2>
                                 </div>
@@ -691,7 +691,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Taxonomy Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4 course-taxonomy-card">
+                            <div class="card mb-4 course-taxonomy-card">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Taxonomy</h2>
                                 </div>
@@ -842,7 +842,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Description Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
+                            <div class="card mb-4">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Description</h2>
                                 </div>
@@ -865,7 +865,7 @@ include 'includes/header.php';
                             </div>
                             
                             <!-- Course Details Card (hidden when delivery method is eLearning) -->
-                            <div class="card bg-body-tertiary-subtle mb-4 course-details-card">
+                            <div class="card mb-4 course-details-card">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Course Details</h2>
                                 </div>
@@ -917,7 +917,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Pre-work / Post-work Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
+                            <div class="card mb-4">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Pre-work &amp; Post-work</h2>
                                 </div>
@@ -943,8 +943,8 @@ include 'includes/header.php';
                             </div>
 
                     <!-- Submit Section -->
-                    <div class="card bg-body-tertiary-subtle">
-                        <div class="card-body text-center">
+                    <div class="mb-3 sticky-bottom">
+                        <div class="p-3 border rounded-bottom bg-body text-center">
                             <?php // Quiet-save: supers can update without emailing the course team (#383). ?>
                             <?php if ($courseId && isSuperUser()) : ?>
                             <div class="form-check d-inline-flex align-items-center gap-2 mb-3">
