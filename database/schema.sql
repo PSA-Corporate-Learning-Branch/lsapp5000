@@ -262,7 +262,7 @@ CREATE TABLE courses (
     registration_link TEXT,
     course_name_slug TEXT,
     open_access_optin INTEGER DEFAULT 0 CHECK(open_access_optin IN (0, 1)),
-    hub_include_sync INTEGER DEFAULT 0 CHECK(hub_include_sync IN (0, 1)),
+    hub_include_sync INTEGER NOT NULL DEFAULT 1 CHECK(hub_include_sync IN (0, 1)),  -- PSALS only: 1 = the ELM sync manages this course; 0 = a person excluded it. Only the course edit form changes it — the sync reads it, never writes it (#575).
     hub_persistent INTEGER NOT NULL DEFAULT 0 CHECK(hub_persistent IN (0, 1)),
     hub_persist_state TEXT CHECK(hub_persist_state IN ('active', 'inactive')),
     hub_persist_message TEXT,

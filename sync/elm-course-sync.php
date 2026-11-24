@@ -188,7 +188,7 @@ try {
     fwrite($log, "  • Unchanged: {$stats['unchanged']}\n");
     fwrite($log, "  • Removed from Hub: {$stats['removed_from_hub']}\n");
     fwrite($log, "  • Persisted (inactive): {$stats['persisted_inactive']}\n");
-    fwrite($log, "  • Manually managed (left on Hub): {$stats['skipped_manual']}\n");
+    fwrite($log, "  • Excluded from sync (left untouched): {$stats['skipped_manual']}\n");
     fwrite($log, "  • Duplicates skipped: {$stats['skipped_duplicate']}\n");
     fwrite($log, "  • Ambiguous item codes skipped: {$stats['ambiguous']}\n");
 

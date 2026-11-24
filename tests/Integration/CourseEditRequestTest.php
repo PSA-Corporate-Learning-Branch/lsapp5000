@@ -47,6 +47,11 @@ class CourseEditRequestTest extends TestCase
                 'class_days' => 'Mon Tue',
                 'start_time' => '09:00',
                 'end_time' => '16:00',
+                // PSALS + excluded from the sync, so the admin's Include in HUB
+                // is honoured (a sync-managed PSALS course's hub presence is the
+                // sync's call — #575). The unticked checkbox posts nothing; the
+                // _set sentinel is what tells the page it was on the form.
+                'hub_include_sync_set' => '1',
                 'hub_include' => 'Yes',
                 'registration_link' => 'https://example.com/register',
                 'repository_url' => 'https://github.com/bcgov/lsapp5000',
@@ -74,7 +79,7 @@ class CourseEditRequestTest extends TestCase
                    registration_link, repository_url, legacy_content_folder, legacy_content_source,
                    hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                    learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_message,
-                   completion_model
+                   completion_model, hub_include_sync
             FROM courses
             WHERE course_id = 'COURSE001'
         ")->fetch();
@@ -108,6 +113,7 @@ class CourseEditRequestTest extends TestCase
         $this->assertSame('09:00', $course['start_time']);
         $this->assertSame('16:00', $course['end_time']);
         $this->assertSame(1, $course['hub_published']);
+        $this->assertSame(0, $course['hub_include_sync'], 'unticked sync checkbox (sentinel present) excludes the course');
         $this->assertSame('https://example.com/register', $course['registration_link']);
         $this->assertSame('https://github.com/bcgov/lsapp5000', $course['repository_url']);
         $this->assertSame('BRIW/Module1', $course['legacy_content_folder']);
@@ -132,6 +138,31 @@ class CourseEditRequestTest extends TestCase
         ")->fetchColumn();
         $this->assertSame('moodle', $hostingSlug);
         $this->assertSame('TEST002', $developer, 'Course edit should not alter course team assignments.');
+    }
+
+    /**
+     * #575: a PSALS course carries a "managed by the ELM sync" checkbox — the only
+     * way hub_include_sync is ever changed. While it is ticked the sync owns
+     * Include in HUB (disabled); unticked, the admin owns it. Other platforms
+     * never show it.
+     */
+    public function testCourseEditShowsSyncCheckboxOnlyForPsalsCourses(): void
+    {
+        $this->db->exec("UPDATE courses SET platform = 'PSA Learning System', hub_include_sync = 1 WHERE course_id = 'COURSE001'");
+        $body = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002'])['body'];
+        $this->assertMatchesRegularExpression('/<input[^>]*id="hub_include_sync"[^>]*\bchecked\b/', $body, 'ticked while in the sync');
+        $this->assertStringContainsString('name="hub_include_sync_set"', $body);
+        $this->assertMatchesRegularExpression('/<input[^>]*id="hub_include"[^>]*\bdisabled\b/', $body, 'sync owns Include in HUB');
+
+        $this->db->exec("UPDATE courses SET hub_include_sync = 0 WHERE course_id = 'COURSE001'");
+        $body = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002'])['body'];
+        $this->assertDoesNotMatchRegularExpression('/<input[^>]*id="hub_include_sync"[^>]*\bchecked\b/', $body, 'unticked when excluded');
+        $this->assertDoesNotMatchRegularExpression('/<input[^>]*id="hub_include"[^>]*\bdisabled\b/', $body, 'admin owns Include in HUB');
+
+        $this->db->exec("UPDATE courses SET platform = 'Moodle', hub_include_sync = 1 WHERE course_id = 'COURSE001'");
+        $body = $this->requestPage('course_edit.php', ['id' => 'COURSE001'], [], ['REMOTE_USER' => 'IDIR\\TEST002'])['body'];
+        $this->assertStringNotContainsString('id="hub_include_sync"', $body, 'not shown off PSALS');
+        $this->assertStringNotContainsString('name="hub_include_sync_set"', $body);
     }
 
     /**

@@ -234,6 +234,23 @@ class FeedPublishTest extends TestCase
         $this->assertStringNotContainsString('LM_CI_ID=18239', $url, 'manual course must not get the constructed deep link');
     }
 
+    public function testSyncManagedCourseWithoutElmIdFallsBackToRegistrationLink(): void
+    {
+        // New courses default to sync-managed (#575), including PSALS courses
+        // created in LSApp or the partner portal before ELM has assigned them a
+        // Course ID. A deep link needs that id — without it the link would point
+        // at LM_CI_ID= (nothing), so use the registration link instead.
+        foreach (['', '   ', null] as $blank) {
+            $course = [
+                'platform' => 'PSA Learning System',
+                'hub_include_sync' => 1,
+                'elm_course_id' => $blank,
+                'registration_link' => 'https://example.com/interim',
+            ];
+            $this->assertSame('https://example.com/interim', buildFeedRegistrationUrl($course), var_export($blank, true));
+        }
+    }
+
     public function testManualFlagWorksWithSqliteStringValues(): void
     {
         // PDO/SQLite returns integer columns as numeric strings — '0' must be

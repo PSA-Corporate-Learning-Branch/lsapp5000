@@ -59,6 +59,74 @@ class CourseEditServicePersistTest extends TestCase
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    private function fetchHub(string $courseId): array
+    {
+        $stmt = $this->db->prepare("SELECT hub_published, hub_include_sync FROM courses WHERE course_id = ?");
+        $stmt->execute([$courseId]);
+        return array_map('intval', $stmt->fetch(PDO::FETCH_ASSOC));
+    }
+
+    // ── hub_include_sync (#575): only a person sets it, via the edit form ────
+
+    public function testNewCourseIsInTheSyncByDefault(): void
+    {
+        $id = saveCourse($this->db, $this->baseData(), null, 'cli');
+        $this->assertSame(1, $this->fetchHub($id)['hub_include_sync']);
+    }
+
+    public function testExcludingFromTheSyncIsSavedAndNotResetByOtherForms(): void
+    {
+        $id = saveCourse($this->db, $this->baseData(), null, 'cli');
+
+        saveCourse($this->db, $this->baseData(['hub_include_sync' => 0]), $id, 'cli');
+        $this->assertSame(0, $this->fetchHub($id)['hub_include_sync'], 'unticking excludes the course');
+
+        // A save that doesn't carry the field (e.g. a non-PSALS form render)
+        // must leave the decision alone rather than default it back.
+        saveCourse($this->db, $this->baseData(), $id, 'cli');
+        $this->assertSame(0, $this->fetchHub($id)['hub_include_sync'], 'absent field leaves it unchanged');
+
+        saveCourse($this->db, $this->baseData(['hub_include_sync' => 1]), $id, 'cli');
+        $this->assertSame(1, $this->fetchHub($id)['hub_include_sync'], 'ticking puts it back in the sync');
+    }
+
+    public function testSyncOwnsHubPresenceOfAPsalsCourseInTheSync(): void
+    {
+        // Ticking "Include in HUB" on a new PSALS course must not publish it:
+        // the sync publishes it once ELM carries it. (Publishing early is what
+        // used to silently opt courses out of the sync.)
+        $id = saveCourse($this->db, $this->baseData([
+            'platform' => 'PSA Learning System', 'hub_include' => '1',
+        ]), null, 'cli');
+        $this->assertSame(['hub_published' => 0, 'hub_include_sync' => 1], $this->fetchHub($id));
+
+        // The sync publishes it; a later save — even with a stale or blank
+        // hub_include — must not undo that.
+        $this->db->exec("UPDATE courses SET hub_published = 1 WHERE course_id = " . $this->db->quote($id));
+        saveCourse($this->db, $this->baseData(['platform' => 'PSA Learning System', 'hub_include' => '']), $id, 'cli');
+        $this->assertSame(1, $this->fetchHub($id)['hub_published'], 'the form cannot unpublish a sync-managed course');
+    }
+
+    public function testAdminControlsHubPresenceOfAnExcludedPsalsCourse(): void
+    {
+        $id = saveCourse($this->db, $this->baseData([
+            'platform' => 'PSA Learning System', 'hub_include_sync' => 0, 'hub_include' => '1',
+        ]), null, 'cli');
+        $this->assertSame(['hub_published' => 1, 'hub_include_sync' => 0], $this->fetchHub($id));
+
+        saveCourse($this->db, $this->baseData([
+            'platform' => 'PSA Learning System', 'hub_include_sync' => 0, 'hub_include' => '',
+        ]), $id, 'cli');
+        $this->assertSame(0, $this->fetchHub($id)['hub_published']);
+    }
+
+    public function testAdminControlsHubPresenceOfNonPsalsCourses(): void
+    {
+        // The flag is meaningless off PSALS: the default 1 must not lock the hub.
+        $id = saveCourse($this->db, $this->baseData(['platform' => 'Moodle', 'hub_include' => '1']), null, 'cli');
+        $this->assertSame(['hub_published' => 1, 'hub_include_sync' => 1], $this->fetchHub($id));
+    }
+
     public function testPersistActiveByDefaultWhenChecked(): void
     {
         $id = saveCourse($this->db, $this->baseData(['hub_include_persist' => '1']), null, 'cli');

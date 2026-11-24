@@ -102,6 +102,15 @@ function runCourseSync(PDO $db, array $feedRows, array $opts = []): array
 
         if ($match['result'] === 'matched') {
             $existing = $match['course'];
+            $seen[(string) $existing['course_id']] = true;
+
+            // Excluded from the sync by a person: matched (so it is never
+            // inserted again as a duplicate) but left entirely untouched.
+            if (isExcludedFromSync($existing)) {
+                recordExcludedSkip($db, $existing, $syncId, $stats, $events, 'Course in PSA Learning System feed but excluded from the sync — left untouched');
+                continue;
+            }
+
             applyMatchedCourse(
                 $db,
                 $existing,
@@ -115,7 +124,6 @@ function runCourseSync(PDO $db, array $feedRows, array $opts = []): array
                 $events,
                 $conflicts
             );
-            $seen[(string) $existing['course_id']] = true;
             continue;
         }
 
@@ -280,8 +288,39 @@ function nameIdMap(PDO $db, string $sql): array
 }
 
 /**
+ * Has a person excluded this course from the sync? `hub_include_sync = 0` means
+ * exactly that and nothing else (#575): only the course edit form sets it, and
+ * the sync only ever reads it. An excluded course is skipped entirely — no
+ * field refresh, no (re)publishing, no sweep — whether or not it is published.
+ *
+ * @param array<string, mixed> $course
+ */
+function isExcludedFromSync(array $course): bool
+{
+    return (int) ($course['hub_include_sync'] ?? 1) === 0;
+}
+
+/**
+ * Count, log and surface one skipped excluded course.
+ *
+ * @param array<string, mixed> $course
+ * @param array<string, int> $stats
+ * @param list<array<string, mixed>> $events
+ */
+function recordExcludedSkip(PDO $db, array $course, int|string|null $syncId, array &$stats, array &$events, string $reason): void
+{
+    $stats['skipped_manual']++;
+    if ($syncId !== null) {
+        logCourseChange($db, $syncId, (string) $course['course_id'], (string) ($course['elm_course_id'] ?? ''), (string) $course['course_name'], 'skipped_manual', null, null, null, $reason);
+    }
+    $events[] = ['type' => 'skipped_manual', 'course_id' => (string) $course['course_id'], 'course_name' => $course['course_name']];
+}
+
+/**
  * Update a matched course: field sync (as before) plus identity reconciliation
  * (backfill blank ids; feed wins for elm_course_id, DB wins for item_code).
+ * Never called for a course excluded from the sync, and never writes
+ * hub_include_sync (#575).
  *
  * @param array<string, mixed> $existing
  * @param array<string, string> $row
@@ -321,15 +360,6 @@ function applyMatchedCourse(
 
     $wasInactive = $existing['status'] === 'Inactive';
 
-    // A published course with hub_include_sync=0 is manually managed: the admin
-    // owns its hub presence and its hand-entered registration URL. A feed match
-    // must not pull it back under sync management (legacy never wrote
-    // HubIncludeSync on match). Everything else — including previously swept
-    // courses, which sit at 0/0 — returns to the sync-managed 1/1 state.
-    $manuallyManaged = (int) ($existing['hub_published'] ?? 0) === 1
-        && (int) ($existing['hub_include_sync'] ?? 0) === 0;
-    $newIncludeSync = $manuallyManaged ? 0 : 1;
-
     // Identity reconciliation.
     $identity = reconcileCourseIdentity($existing, (string) ($row['Course Code'] ?? ''), (string) ($row['Course ID'] ?? ''));
 
@@ -342,7 +372,6 @@ function applyMatchedCourse(
         ['audience_id', $existing['audience_id'], $newAudienceId],
         ['learninghub_partner_id', $existing['learninghub_partner_id'], $newPartner],
         ['hub_published', (int) ($existing['hub_published'] ?? 0), 1],
-        ['hub_include_sync', (int) ($existing['hub_include_sync'] ?? 0), $newIncludeSync],
     ];
 
     $hasFieldChanges = false;
@@ -369,7 +398,6 @@ function applyMatchedCourse(
         'hub_published = 1',
         'course_name_slug = :slug',
         "status = 'Active'",
-        'hub_include_sync = :include_sync',
     ];
     $params = [
         ':course_id'          => $courseId,
@@ -382,7 +410,6 @@ function applyMatchedCourse(
         ':partner'            => $newPartner,
         ':modified'           => $now,
         ':slug'               => $slug,
-        ':include_sync'       => $newIncludeSync,
     ];
 
     if ($identity['elm_course_id']['action'] !== 'keep') {
@@ -526,6 +553,9 @@ function insertNewCourse(
     $courseId = 'ELM_' . str_replace(['-', ':', ' '], '', $now) . '_' . str_pad((string) $counter, 4, '0', STR_PAD_LEFT);
     $name = html_entity_decode((string) ($row['Course Name'] ?? ''), ENT_QUOTES | ENT_HTML5);
 
+    // hub_include_sync = 1 restates the column default (#575) so a course the
+    // sync creates is sync-managed even on a database that hasn't had the
+    // default migrated yet. The sync never changes the flag afterwards.
     $stmt = $db->prepare("
         INSERT INTO courses (
             course_id, item_code, elm_course_id, status, course_name, course_description,
@@ -566,8 +596,9 @@ function insertNewCourse(
 
 /**
  * Handle a PSALS course no longer present in the feed: persistent courses get
- * their persist state flipped to inactive; others are stripped from the hub.
- * Faithful port of the pre-re-key sweep, now invoked per course_id.
+ * their persist state flipped to inactive; others are taken off the hub
+ * (hub_published = 0 only — the sync never writes hub_include_sync, #575).
+ * Invoked per course_id.
  *
  * @param array<string, mixed> $existing
  * @param array<string, int> $stats
@@ -578,19 +609,14 @@ function sweepMissingCourse(PDO $db, array $existing, int|string|null $syncId, s
     $courseId = (string) $existing['course_id'];
     $elmId = (string) ($existing['elm_course_id'] ?? '');
 
-    // Manually managed course: published on the hub with hub_include_sync=0.
-    // The admin owns its presence — the sweep never touches it. This is the
-    // legacy exemption (elm-course-sync skipped HubIncludeSync='no' courses),
-    // checked before persistence, as legacy did: a manual course is skipped
-    // outright, its persist state untouched. Needed for courses the ELM feed
-    // can never carry through Stage 1 (e.g. no partner keyword) that must
-    // stay on the hub anyway.
-    if ((int) ($existing['hub_published'] ?? 0) === 1 && (int) ($existing['hub_include_sync'] ?? 0) === 0) {
-        $stats['skipped_manual']++;
-        if ($syncId !== null) {
-            logCourseChange($db, $syncId, $courseId, $elmId, (string) $existing['course_name'], 'skipped_manual', null, null, null, 'Course not in PSA Learning System feed but manually managed — left on the hub');
-        }
-        $events[] = ['type' => 'skipped_manual', 'course_id' => $courseId, 'course_name' => $existing['course_name']];
+    // Excluded from the sync by a person: the admin owns its presence, so the
+    // sweep never touches it — published or not. This is the legacy exemption
+    // (elm-course-sync skipped HubIncludeSync='no' courses), checked before
+    // persistence as legacy did: its persist state is left alone too. Needed
+    // for courses the processed feed can never carry (e.g. Annual Review, no
+    // partner keyword) that must stay on the hub anyway.
+    if (isExcludedFromSync($existing)) {
+        recordExcludedSkip($db, $existing, $syncId, $stats, $events, 'Course not in PSA Learning System feed but excluded from the sync — left untouched');
         return;
     }
 
@@ -609,22 +635,15 @@ function sweepMissingCourse(PDO $db, array $existing, int|string|null $syncId, s
         return;
     }
 
-    $oldPublished = (int) ($existing['hub_published'] ?? 0);
-    $oldIncludeSync = (int) ($existing['hub_include_sync'] ?? 0);
-    if ($oldPublished === 0 && $oldIncludeSync === 0) {
-        return;
+    if ((int) ($existing['hub_published'] ?? 0) === 0) {
+        return; // already off the hub — nothing to remove
     }
 
-    $db->prepare("UPDATE courses SET hub_published = 0, hub_include_sync = 0, modified_at = :modified WHERE course_id = :course_id")
+    $db->prepare("UPDATE courses SET hub_published = 0, modified_at = :modified WHERE course_id = :course_id")
         ->execute([':course_id' => $courseId, ':modified' => $now]);
     $stats['removed_from_hub']++;
     if ($syncId !== null) {
-        if ($oldPublished !== 0) {
-            logCourseChange($db, $syncId, $courseId, $elmId, (string) $existing['course_name'], 'removed_from_hub', 'hub_published', (string) $oldPublished, '0', 'Course no longer in PSA Learning System feed but kept active');
-        }
-        if ($oldIncludeSync !== 0) {
-            logCourseChange($db, $syncId, $courseId, $elmId, (string) $existing['course_name'], 'removed_from_hub', 'hub_include_sync', (string) $oldIncludeSync, '0', 'Course no longer in PSA Learning System feed but kept active');
-        }
+        logCourseChange($db, $syncId, $courseId, $elmId, (string) $existing['course_name'], 'removed_from_hub', 'hub_published', '1', '0', 'Course no longer in PSA Learning System feed but kept active');
     }
     $events[] = ['type' => 'removed_from_hub', 'course_id' => $courseId, 'course_name' => $existing['course_name']];
 }

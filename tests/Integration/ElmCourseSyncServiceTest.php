@@ -276,7 +276,23 @@ class ElmCourseSyncServiceTest extends TestCase
 
         $this->assertSame(1, (int) $this->fetchCourse('C1')['hub_published'], 'matched course stays published');
         $this->assertSame(0, (int) $this->fetchCourse('C2')['hub_published'], 'unmatched course stripped from hub');
-        $this->assertSame(0, (int) $this->fetchCourse('C2')['hub_include_sync']);
+        $this->assertSame(1, (int) $this->fetchCourse('C2')['hub_include_sync'], 'the sweep never writes hub_include_sync (#575)');
+    }
+
+    public function testSweepOfUnpublishedSyncManagedCourseWritesNothing(): void
+    {
+        // Already off the hub and still sync-managed: nothing to remove, and the
+        // sweep must not "record" the absence by zeroing the flag (#575).
+        $this->seedCourse(['course_id' => 'C-OFF', 'item_code' => 'ITEM-OFF', 'elm_course_id' => '444', 'hub_published' => 0, 'hub_include_sync' => 1]);
+        $auditBefore = $this->courseUpdateAuditCount('C-OFF');
+
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-OTHER', 'Course ID' => '999', 'Course Name' => 'Unrelated'])]);
+
+        $c = $this->fetchCourse('C-OFF');
+        $this->assertSame(0, (int) $c['hub_published']);
+        $this->assertSame(1, (int) $c['hub_include_sync'], 'still sync-managed');
+        $this->assertSame($auditBefore, $this->courseUpdateAuditCount('C-OFF'), 'no write at all');
+        $this->assertSame(0, $result['stats']['removed_from_hub']);
     }
 
     public function testSweepKeyedByCourseIdSoBlankItemCodesDoNotCollide(): void
@@ -304,11 +320,13 @@ class ElmCourseSyncServiceTest extends TestCase
         $this->assertSame(0, $result['stats']['new']);
     }
 
-    // ── manually managed courses (hub_published=1, hub_include_sync=0) ───────
-    // Legacy parity: the old sync skipped HubIncludeSync='no' courses in its
-    // removal sweep ("Skipped setting HUBInclude to No"), so admins could keep
-    // a PSALS course on the HUB that the processed feed never contains (e.g.
-    // Annual Review, dropped by Stage 1 for having no partner keyword).
+    // ── courses excluded from the sync (hub_include_sync = 0) ────────────────
+    // hub_include_sync = 0 means exactly one thing: a person excluded this
+    // course from the sync (#575). The sync reads the flag and never writes it.
+    // An excluded course is skipped entirely — by the sweep (legacy parity:
+    // the old sync skipped HubIncludeSync='no' courses, so admins could keep a
+    // PSALS course on the HUB that the processed feed never contains, e.g.
+    // Annual Review) and by a feed match — whether or not it is published.
 
     public function testSweepSkipsManuallyManagedCourse(): void
     {
@@ -348,38 +366,119 @@ class ElmCourseSyncServiceTest extends TestCase
         $this->assertSame(1, $result['stats']['skipped_manual']);
     }
 
-    public function testMatchedManualCourseKeepsManualFlag(): void
+    public function testSweepSkipsExcludedCourseEvenWhenUnpublished(): void
     {
-        // If a manually managed course ever reappears in the processed feed,
-        // the match must not flip it back to sync management (that would
-        // clobber its hand-entered registration URL on the feed).
+        // Excluded AND off the hub: still the admin's call, so the sweep skips
+        // it outright — no write, logged like any other excluded course.
         $this->seedCourse([
-            'course_id' => 'C-MANUAL', 'item_code' => 'ITEM-956', 'elm_course_id' => '18239',
-            'hub_published' => 1, 'hub_include_sync' => 0,
+            'course_id' => 'C-OUT', 'item_code' => 'ITEM-OUT', 'elm_course_id' => '555',
+            'hub_published' => 0, 'hub_include_sync' => 0,
         ]);
+        $auditBefore = $this->courseUpdateAuditCount('C-OUT');
 
-        $this->runSync([$this->feedRow(['Course Code' => 'ITEM-956', 'Course ID' => '18239', 'Course Name' => 'Annual Review'])]);
+        $result = $this->runSync([$this->feedRow(['Course Code' => 'ITEM-OTHER', 'Course ID' => '999', 'Course Name' => 'Unrelated'])]);
 
-        $c = $this->fetchCourse('C-MANUAL');
-        $this->assertSame(1, (int) $c['hub_published']);
-        $this->assertSame(0, (int) $c['hub_include_sync'], 'manual flag survives a feed match');
+        $this->assertSame($auditBefore, $this->courseUpdateAuditCount('C-OUT'), 'no write at all');
+        $this->assertSame(1, $result['stats']['skipped_manual']);
+        $this->assertSame(0, $result['stats']['removed_from_hub']);
     }
 
-    public function testSweptCourseReturningToFeedIsRepublishedUnderSyncManagement(): void
+    public function testMatchedExcludedCourseIsLeftEntirelyUntouched(): void
     {
-        // A previously swept course (both flags zeroed) that returns to the
-        // feed goes back to full sync management — the manual-flag preservation
-        // must not leak 0 into this path.
+        // An excluded course that IS in the processed feed: matched (so it is
+        // never inserted again as a duplicate) but not updated in any way —
+        // not its fields, not its hub presence, not the flag. Covers both a
+        // published excluded course and an unpublished one, which the old
+        // inference (#303) would have republished and pulled back under sync.
+        $this->seedCourse([
+            'course_id' => 'C-OUT-PUB', 'item_code' => 'ITEM-956', 'elm_course_id' => '18239',
+            'course_name' => 'Hand-kept name', 'hub_published' => 1, 'hub_include_sync' => 0,
+        ]);
+        $this->seedCourse([
+            'course_id' => 'C-OUT-OFF', 'item_code' => 'ITEM-957', 'elm_course_id' => '18240',
+            'course_name' => 'Deliberately off the hub', 'hub_published' => 0, 'hub_include_sync' => 0,
+        ]);
+        $psalsBefore = $this->countPsals();
+        $auditBefore = [
+            'C-OUT-PUB' => $this->courseUpdateAuditCount('C-OUT-PUB'),
+            'C-OUT-OFF' => $this->courseUpdateAuditCount('C-OUT-OFF'),
+        ];
+
+        $result = $this->runSync([
+            $this->feedRow(['Course Code' => 'ITEM-956', 'Course ID' => '18239', 'Course Name' => 'Name From ELM']),
+            $this->feedRow(['Course Code' => 'ITEM-957', 'Course ID' => '18240', 'Course Name' => 'Another ELM Name']),
+        ]);
+
+        $pub = $this->fetchCourse('C-OUT-PUB');
+        $this->assertSame('Hand-kept name', $pub['course_name'], 'fields are not refreshed from ELM');
+        $this->assertSame(1, (int) $pub['hub_published']);
+        $this->assertSame(0, (int) $pub['hub_include_sync']);
+
+        $off = $this->fetchCourse('C-OUT-OFF');
+        $this->assertSame('Deliberately off the hub', $off['course_name']);
+        $this->assertSame(0, (int) $off['hub_published'], 'an excluded course is never republished by a match');
+        $this->assertSame(0, (int) $off['hub_include_sync'], 'and never pulled back under sync');
+
+        foreach ($auditBefore as $courseId => $count) {
+            $this->assertSame($count, $this->courseUpdateAuditCount($courseId), "{$courseId}: no write at all");
+        }
+        $this->assertSame($psalsBefore, $this->countPsals(), 'matched, so no duplicate insert');
+        $this->assertSame(0, $result['stats']['updated']);
+        $this->assertSame(0, $result['stats']['unchanged']);
+        $this->assertSame(0, $result['stats']['new']);
+        $this->assertSame(2, $result['stats']['skipped_manual']);
+
+        $logged = $this->db->prepare("SELECT COUNT(*) FROM course_changes WHERE sync_id = ? AND change_type = 'skipped_manual'");
+        $logged->execute([$this->syncId]);
+        $this->assertSame(2, (int) $logged->fetchColumn(), 'each skip is in the run log');
+    }
+
+    public function testSweptCourseReturningToFeedIsRepublished(): void
+    {
+        // A swept course is off the hub but still sync-managed (the sweep only
+        // clears hub_published). When it returns to the feed it is republished.
         $this->seedCourse([
             'course_id' => 'C-SWEPT', 'item_code' => 'ITEM-A', 'elm_course_id' => '111',
-            'hub_published' => 0, 'hub_include_sync' => 0,
+            'hub_published' => 0, 'hub_include_sync' => 1,
         ]);
 
         $this->runSync([$this->feedRow(['Course Code' => 'ITEM-A', 'Course ID' => '111', 'Course Name' => 'Back Again'])]);
 
         $c = $this->fetchCourse('C-SWEPT');
         $this->assertSame(1, (int) $c['hub_published'], 'republished');
-        $this->assertSame(1, (int) $c['hub_include_sync'], 'back under sync management');
+        $this->assertSame(1, (int) $c['hub_include_sync'], 'still sync-managed');
+    }
+
+    public function testSyncNeverLogsOrWritesIncludeSync(): void
+    {
+        // Run every path that used to touch the flag — insert, match, sweep —
+        // and confirm none of them wrote it or logged a change to it.
+        $this->seedCourse(['course_id' => 'C-MATCH', 'item_code' => 'ITEM-M', 'elm_course_id' => '701', 'hub_published' => 0, 'hub_include_sync' => 1, 'course_name' => 'Old']);
+        $this->seedCourse(['course_id' => 'C-GONE', 'item_code' => 'ITEM-G', 'elm_course_id' => '702', 'hub_published' => 1, 'hub_include_sync' => 1]);
+
+        $this->runSync([
+            $this->feedRow(['Course Code' => 'ITEM-M', 'Course ID' => '701', 'Course Name' => 'New']),
+            $this->feedRow(['Course Code' => 'ITEM-NEW', 'Course ID' => '703', 'Course Name' => 'Brand New']),
+        ]);
+
+        $logged = $this->db->prepare("SELECT COUNT(*) FROM course_changes WHERE sync_id = ? AND field_name = 'hub_include_sync'");
+        $logged->execute([$this->syncId]);
+        $this->assertSame(0, (int) $logged->fetchColumn(), 'no course_changes row for hub_include_sync');
+
+        $audited = (int) $this->db->query("SELECT COUNT(*) FROM audit_log
+            WHERE entity_type = 'courses' AND action = 'update'
+              AND json_extract(changes_json, '$.hub_include_sync') IS NOT NULL")->fetchColumn();
+        $this->assertSame(0, $audited, 'no update anywhere changed hub_include_sync');
+
+        $new = $this->db->query("SELECT hub_include_sync FROM courses WHERE item_code = 'ITEM-NEW'")->fetchColumn();
+        $this->assertSame(1, (int) $new, 'a course the sync creates starts sync-managed');
+    }
+
+    private function courseUpdateAuditCount(string $courseId): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'courses' AND entity_id = ? AND action = 'update'");
+        $stmt->execute([$courseId]);
+        return (int) $stmt->fetchColumn();
     }
 
     // ── Provenance + notifications (#317) ─────────────────────────────

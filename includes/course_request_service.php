@@ -55,7 +55,8 @@ function saveCourseRequest(PDO $db, array $draft, string $requesterIdir): array
                 requested_by_person_id, min_enroll, max_enroll, class_days,
                 start_time, end_time, requested, course_notes, platform, registration_link, learninghub_partner_id,
                 effective_date, repository_url, legacy_content_folder,
-                legacy_content_source, elm_course_id, chefs_form_id, completion_model
+                legacy_content_source, elm_course_id, chefs_form_id, completion_model,
+                hub_include_sync
             ) VALUES (
                 :course_id, 'Requested', :course_name, :course_short, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,
@@ -64,7 +65,8 @@ function saveCourseRequest(PDO $db, array $draft, string $requesterIdir): array
                 :min_enroll, :max_enroll, :class_days,
                 :start_time, :end_time, datetime('now', 'localtime'), :course_notes, :platform, :registration_link, :partner_id,
                 :effective_date, :repository_url, :content_folder,
-                :content_source, :elm_course_id, :chefs_form_id, :completion_model
+                :content_source, :elm_course_id, :chefs_form_id, :completion_model,
+                1 -- in the ELM sync unless a person excludes it (#575)
             )
         ");
         $stmt->execute([

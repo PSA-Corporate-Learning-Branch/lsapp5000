@@ -93,6 +93,22 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Publishing a PSA Learning System course no longer silently takes it out of
+  the ELM sync.** (#575) Ticking **Include in HUB** on a course the sync hadn't
+  picked up yet, or had just swept, used to exclude that course from the sync
+  permanently, with no warning. New courses are now always in the sync. A PSA
+  Learning System course leaves it only when an admin unticks the new **Managed
+  by the ELM sync** checkbox on the edit page. While the box is ticked, the sync
+  decides whether the course is on the HUB. Once it's unticked, the sync leaves
+  the course completely alone and the HUB links to the course's Registration
+  Link. A sync-managed course without an ELM Course ID now links to its
+  Registration Link instead of a broken ELM link. The course page says
+  "Excluded from the ELM sync" for those courses, and no longer labels
+  non-PSALS courses "Managed by sync". **Operational:** run
+  `php tools/migrate_hub_include_sync_default.php --apply`. It returns every
+  course to the sync except Annual Review and Fierce Conversations (Restricted
+  to Supervisors), and refuses to run on a database that fails
+  `PRAGMA quick_check`.
 - **The course activity timeline shows class notes in date order.** (#509)
   Class notes were sorted by their internal ID instead of their date, so they
   appeared undated and crowded the top of the timeline — on busy courses
