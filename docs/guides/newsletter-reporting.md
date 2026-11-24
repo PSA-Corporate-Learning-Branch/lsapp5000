@@ -7,6 +7,7 @@ Menu names can differ slightly between Matomo versions.
 ## Before you start
 
 - **Check when tracking started.** Open Visitors > Overview by day for the site and find the first day with data. Anything before that is missing. Say so in the report and in the event's notes.
+- **Check tracking early, not just at reporting time.** On the Corporate Learning WordPress network, tracking comes from a network-shared code snippet that has to be turned on for each new site. Check Visitors > Overview by day when the site is built, when registration opens and just before the event.
 - **Date range:** use a custom range from the start of promotion (or the first day of data) to the day you pull the numbers. Also pull event week on its own, so recording views after the event don't blur the event numbers.
 - **Unique visitors:** adding up daily unique visitors counts the same person more than once. Our Matomo doesn't calculate unique visitors for custom date ranges, only for days, weeks (Monday to Sunday) and months. Use the **Week** period for event week, and report visits for longer ranges.
 - **Sync the list.** In the Emailer, run **Sync** on the newsletter so the latest form submissions are included.
@@ -26,6 +27,10 @@ Exporting each report one at a time is slow and easy to get wrong. A scheduled r
 8. Save the report.
 
 To download it, set the calendar at the top of the page to a day in the week you want, then select **Download** next to the report. Repeat for each week, and name the files by week (for example, `week1`, `week2`). You can add up the weeks for a longer range, except unique visitors, which can't be added.
+
+Scheduled reports only list the top rows of each table and group the rest as "Others". In Campaigns, they list only the top sub-rows (campaign name with source), so the rows can add up to less than the Campaigns channel. For a full list, open the report in Matomo and use the table's search box, or export that one table with the row limit set to All.
+
+A segment you create now may come back empty for older dates, because Matomo may only process it from the day it's created. If a segment shows nothing for a past event, search the unsegmented report instead.
 
 Matomo can't duplicate a scheduled report. To make the second report (for example, "L@WW 2026 – landed on – traffic sources" with the Entry page URL segment), either create it from scratch or edit the first one, change the segment and name, download the weeks, and then change it back.
 
@@ -109,7 +114,7 @@ Stand-in measures for links Matomo can't track:
 - **Outlink clicks from your pages.** When people go from an event page to the learning system, Matomo records it under Behaviour > Outlinks. A **goal** for clicks on links to the learning system credits registrations to the newsletter campaign.
 - **Registration numbers.** Compare enrolments in the learning system before and after each send.
 - **Route the link through a tracked page.** Link to the session's page on the event site, which has the Register button, instead of straight to the registration page. This adds a click for readers, so use it where tracking matters most.
-- **Emailer data.** The Emailer doesn't track clicks. It can add an open-tracking pixel, but the pixel address includes each recipient's email address, so check privacy requirements first. Opens are also undercounted when Outlook blocks images.
+- **Emailer data.** The Emailer doesn't report clicks or open rates yet. Use its recipient count for each campaign, and divide campaign visits by recipients for a rough "visits per 100 recipients".
 
 Give every tagged link a unique `mtm_content` value so each link can be reported on its own, and only tag links to sites with Matomo tracking. Keep a spreadsheet of each issue's links and tags. It makes the report much faster to build.
 
@@ -140,7 +145,7 @@ For list size, report the Emailer numbers. Use CHEFS to show when interest picke
 | Gap | Where to get it instead |
 | --- | --- |
 | Registrations and attendance per session | The learning system and Teams attendance reports. Matomo only shows clicks toward registration. |
-| Email opens | Only if the Emailer's open-tracking pixel was turned on, and even then undercounted. |
+| Email opens | Not available. The Emailer doesn't report open rates yet. |
 | Clicks on links to untracked sites | Not available. See the stand-in measures above. |
 | Views of the newsletter browser copies | Not available, since the posted files don't have Matomo tracking. |
 | Whether recordings were actually watched | Media Analytics plugin, if the Matomo admin can add it. Otherwise, report recording page views. |
