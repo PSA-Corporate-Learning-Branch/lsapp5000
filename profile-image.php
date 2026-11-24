@@ -39,8 +39,21 @@ if ($realPath === false || $realUploadDir === false || strpos($realPath, $realUp
     exit;
 }
 
+// Discard anything already buffered before the binary body. A BOM-saved
+// include on the server (EF BB BF) otherwise lands ahead of the JPEG and the
+// browser reports the image as corrupt. Nested buffers are closed; the base
+// buffer (php.ini output_buffering) is emptied but kept, which is all a
+// stray-bytes guard needs.
+while (ob_get_level() > 1) {
+    ob_end_clean();
+}
+if (ob_get_level() === 1) {
+    ob_clean();
+}
+
 header('Content-Type: image/jpeg');
 header('Content-Length: ' . filesize($realPath));
 header('Content-Disposition: inline');
-header('Cache-Control: public, max-age=86400');
+// private: the photo is behind auth, so shared caches must not store it.
+header('Cache-Control: private, max-age=86400');
 readfile($realPath);

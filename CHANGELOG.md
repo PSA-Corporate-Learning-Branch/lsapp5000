@@ -93,6 +93,11 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Profile photos display again.** Photos showed as "the image cannot be
+  displayed because it contains errors" when a PHP file on the server had been
+  saved with a UTF-8 byte-order mark, because those three bytes were sent ahead
+  of the photo. The photo endpoint now discards any such output before sending
+  the image, and tells caches the photo is private.
 - **Publishing a PSA Learning System course no longer silently takes it out of
   the ELM sync.** (#575) Ticking **Include in HUB** on a course the sync hadn't
   picked up yet, or had just swept, used to exclude that course from the sync

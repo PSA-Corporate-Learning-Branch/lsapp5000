@@ -100,20 +100,29 @@ class FileFlowsRequestTest extends TestCase
         $this->assertStringContainsString('"newsletters.subscriptions":["id","email","status"', $response['body']);
     }
 
-    public function testProfileImageServesStoredJpeg(): void
+    /** Stores a minimal valid JPEG as TEST001's profile photo; returns its bytes. */
+    private function storeTestProfileJpeg(): string
     {
         $uploadDir = \UPLOADS_DIR . 'profile-images' . DIRECTORY_SEPARATOR;
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0777, true);
         }
 
+        $jpeg = (string)hex2bin('ffd8ffe000104a46494600010100000100010000ffdb004300010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101ffc0000b080001000101011100ffc40014000100000000000000000000000000000000ffda0008010100003f00d2cf20ffd9');
         $filename = 'TEST001_' . bin2hex(random_bytes(4)) . '.jpg';
         $path = $uploadDir . $filename;
-        file_put_contents($path, hex2bin('ffd8ffe000104a46494600010100000100010000ffdb004300010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101ffc0000b080001000101011100ffc40014000100000000000000000000000000000000ffda0008010100003f00d2cf20ffd9'));
+        file_put_contents($path, $jpeg);
         $this->cleanupPaths[] = $path;
 
         $stmt = $this->db->prepare("UPDATE people SET profile_image = ? WHERE IDIR = 'TEST001'");
         $stmt->execute([$filename]);
+
+        return $jpeg;
+    }
+
+    public function testProfileImageServesStoredJpeg(): void
+    {
+        $jpeg = $this->storeTestProfileJpeg();
 
         $response = $this->requestPage(
             'profile-image.php',
@@ -123,7 +132,29 @@ class FileFlowsRequestTest extends TestCase
         );
 
         $this->assertPageRenders($response);
-        $this->assertNotSame('', $response['body']);
+        $this->assertSame($jpeg, $response['body']);
+    }
+
+    /**
+     * Prod regression (2026-11-24): a BOM-saved include on the server put
+     * EF BB BF in the output buffer ahead of the JPEG, so browsers reported
+     * "the image contains errors". The response must be the file's bytes only.
+     */
+    public function testProfileImageDiscardsStrayOutputBeforeJpeg(): void
+    {
+        $jpeg = $this->storeTestProfileJpeg();
+
+        $response = $this->requestPage(
+            'profile-image.php',
+            ['id' => 'TEST001'],
+            [],
+            ['REMOTE_USER' => 'IDIR\\TEST001'],
+            [],
+            ['LSAPP_TEST_STRAY_OUTPUT_HEX' => 'efbbbf']
+        );
+
+        $this->assertPageRenders($response);
+        $this->assertSame(bin2hex($jpeg), bin2hex((string)$response['body']));
     }
 
     public function testNewsletterCsvImportProcessesValidUpload(): void
