@@ -107,11 +107,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$accessDenied) {
                 INSERT INTO courses (
                     course_id, status, course_name, course_description, delivery_method_id, platform,
                     registration_link, audience_id, topic_id, keywords, hub_expires_at,
-                    course_name_slug, learninghub_partner_id, hub_published, requested, requested_by_person_id, modified_at
+                    course_name_slug, learninghub_partner_id, hub_published, hub_include_sync, requested, requested_by_person_id, modified_at
                 ) VALUES (
                     :CourseID, :Status, :CourseName, :CourseDescription, :DeliveryMethodId, :Platform,
                     :RegistrationLink, :AudienceId, :TopicId, :Keywords, :hub_expires_at,
-                    :CourseNameSlug, :PartnerId, 1, :Requested, :RequestedById, :Modified
+                    :CourseNameSlug, :PartnerId, 1, 1, :Requested, :RequestedById, :Modified
                 )
             ");
 

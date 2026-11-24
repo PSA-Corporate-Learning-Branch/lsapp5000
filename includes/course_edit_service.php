@@ -251,10 +251,26 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
     // switch, removed on unpublish or repo change).
     $oldPublishState = null;
     if ($courseId) {
-        $prev = $db->prepare("SELECT repository_url, repo_publish_target FROM courses WHERE course_id = ?");
+        $prev = $db->prepare("SELECT repository_url, repo_publish_target, hub_published, hub_include_sync FROM courses WHERE course_id = ?");
         $prev->execute([$courseId]);
         $oldPublishState = $prev->fetch(PDO::FETCH_ASSOC) ?: null;
         $prev->closeCursor();
+    }
+
+    // hub_include_sync (#575): changed only when the form carries the "managed
+    // by the ELM sync" checkbox (PSALS courses). Otherwise an update leaves it
+    // alone and a new course gets the default, 1.
+    $includeSync = array_key_exists('hub_include_sync', $data)
+        ? (!empty($data['hub_include_sync']) ? 1 : 0)
+        : (int) ($oldPublishState['hub_include_sync'] ?? 1);
+    $params[':hub_include_sync'] = $includeSync;
+
+    // While the sync manages a PSALS course, its hub presence is the sync's
+    // call: the form keeps what is there (a new course starts unpublished and
+    // the sync publishes it once ELM carries it). Ticking "Include in HUB"
+    // early used to be what silently opted courses out of the sync.
+    if (($data['platform'] ?? '') === 'PSA Learning System' && $includeSync === 1) {
+        $params[':hub_published'] = (int) ($oldPublishState['hub_published'] ?? 0);
     }
 
     $db->beginTransaction();
@@ -283,6 +299,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 start_time = :start_time,
                 end_time = :end_time,
                 hub_published = :hub_published,
+                hub_include_sync = :hub_include_sync,
                 registration_link = :registration_link,
                 pre_work = :pre_work,
                 post_work = :post_work,
@@ -317,7 +334,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 course_id, status, effective_date, course_name, course_short, item_code, course_description, course_abstract,
                 topic_id, audience_id, delivery_method_id,
                 keywords, platform, min_enroll, max_enroll, class_days,
-                start_time, end_time, hub_published, registration_link, pre_work, post_work,
+                start_time, end_time, hub_published, hub_include_sync, registration_link, pre_work, post_work,
                 repository_url, repo_publish_target, legacy_content_folder, legacy_content_source,
                 hub_expires_at, open_access_optin, course_name_slug, chefs_form_id,
                 learninghub_partner_id, elm_course_id, hub_persistent, hub_persist_state, hub_persist_message,
@@ -327,7 +344,7 @@ function saveCourse(PDO $db, array $data, ?string $courseId, string $modifiedBy,
                 :course_id, :status, :effective_date, :course_name, :course_short, :item_code, :course_description, :course_abstract,
                 :topic_id, :audience_id, :delivery_method_id,
                 :keywords, :platform, :min_enroll, :max_enroll, :class_days,
-                :start_time, :end_time, :hub_published, :registration_link, :pre_work, :post_work,
+                :start_time, :end_time, :hub_published, :hub_include_sync, :registration_link, :pre_work, :post_work,
                 :repository_url, :repo_publish_target, :legacy_content_folder, :legacy_content_source,
                 :hub_expires_at, :open_access_optin, :course_name_slug, :chefs_form_id,
                 :learning_hub_partner, :elm_course_id, :hub_persistent, :hub_persist_state, :hub_persist_message,

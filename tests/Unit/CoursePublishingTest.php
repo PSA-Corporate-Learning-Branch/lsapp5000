@@ -140,6 +140,27 @@ class CoursePublishingTest extends TestCase
         $this->assertStringContainsString('learninghub/course/course-one/', $html);
     }
 
+    public function testManagedBySyncOnlyForPsalsCoursesInTheSync(): void
+    {
+        // hub_include_sync only means anything on a PSA Learning System course.
+        // Every course now defaults to 1 (#575), so a Moodle course must not be
+        // labelled "Managed by sync" — the ELM sync never touches it.
+        $psals = $this->build($this->course(['platform' => 'PSA Learning System', 'hub_include_sync' => 1]))['hub'];
+        $excluded = $this->build($this->course(['platform' => 'PSA Learning System', 'hub_include_sync' => 0]))['hub'];
+        $other = $this->build($this->course(['platform' => 'Moodle', 'hub_include_sync' => 1]))['hub'];
+
+        $this->assertTrue($psals['sync']);
+        $this->assertFalse($excluded['sync']);
+        $this->assertFalse($other['sync'], 'non-PSALS course is never sync-managed');
+
+        $html = $this->render($this->build($this->course(['platform' => 'Moodle', 'hub_include_sync' => 1])));
+        $this->assertStringNotContainsString('Managed by sync', $html);
+        $this->assertStringContainsString('Manually managed', $html);
+
+        $html = $this->render($this->build($this->course(['platform' => 'PSA Learning System', 'hub_include_sync' => 0])));
+        $this->assertStringContainsString('Excluded from the ELM sync', $html, 'an excluded PSALS course says so');
+    }
+
     public function testPublishControlsAreAdminOnly(): void
     {
         $course = $this->course(['repository_url' => 'https://github.com/PSA-Corporate-Learning-Branch/my-course', 'repo_publish_target' => 'private']);

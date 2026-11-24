@@ -115,7 +115,9 @@ function coursePublishing(array $course, Actor $actor, string $base, array $fetc
         'hub' => [
             'include' => (int)($course['hub_published'] ?? 0) === 1,
             'persistent' => $persistent,
-            'sync' => !empty($course['hub_include_sync']),
+            // The flag only means something on a PSALS course (#575).
+            'sync' => ($course['platform'] ?? '') === 'PSA Learning System' && !empty($course['hub_include_sync']),
+            'excluded' => ($course['platform'] ?? '') === 'PSA Learning System' && empty($course['hub_include_sync']),
             'retired' => $persistent && ($course['hub_persist_state'] ?? '') === 'inactive',
             'message' => $persistent ? (string)($course['hub_persist_message'] ?? '') : '',
             'expiresAt' => (string)($course['hub_expires_at'] ?? ''),
@@ -300,6 +302,8 @@ function coursePublishingRender(array $data, array $ctx): void
     <div class="small text-body-secondary">
         <?php if ($hub['sync']) : ?>
             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Managed by sync
+        <?php elseif ($hub['excluded']) : ?>
+            <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Excluded from the ELM sync
         <?php else : ?>
             <i class="bi bi-hand-index me-1" aria-hidden="true"></i>Manually managed
         <?php endif; ?>

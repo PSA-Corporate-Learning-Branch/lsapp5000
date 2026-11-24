@@ -166,7 +166,7 @@ The application uses SQLite. The main database holds 97 tables plus 3 FTS5 searc
 | `registration_link` | TEXT |  |  |  |
 | `course_name_slug` | TEXT |  |  |  |
 | `open_access_optin` | INTEGER |  | `0` |  |
-| `hub_include_sync` | INTEGER |  | `0` |  |
+| `hub_include_sync` | INTEGER | NOT NULL | `1` |  |
 | `hub_persistent` | INTEGER | NOT NULL | `0` |  |
 | `hub_persist_state` | TEXT |  |  |  |
 | `hub_persist_message` | TEXT |  |  |  |

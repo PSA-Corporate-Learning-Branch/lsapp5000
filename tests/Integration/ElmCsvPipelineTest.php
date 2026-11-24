@@ -109,7 +109,7 @@ class ElmCsvPipelineTest extends TestCase
         $missing = $this->db->query("SELECT status, hub_published, hub_include_sync FROM courses WHERE course_id='MISSING'")->fetch();
         $this->assertSame('Active', $missing['status']);
         $this->assertSame(0, (int)$missing['hub_published']);
-        $this->assertSame(0, (int)$missing['hub_include_sync']);
+        $this->assertSame(1, (int)$missing['hub_include_sync'], 'the sweep clears hub_published only (#575)');
         $this->assertSame('Métis learning', $this->db->query("SELECT course_name FROM courses WHERE course_id='KEEP'")->fetchColumn());
         $this->assertSame(2, (int)$this->db->query("SELECT COUNT(*) FROM courses WHERE course_id IN ('KEEP', 'MISSING')")->fetchColumn());
     }
