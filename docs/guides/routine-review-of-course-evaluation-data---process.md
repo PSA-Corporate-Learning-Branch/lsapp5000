@@ -11,7 +11,7 @@ Routine reviews are to occur ***twice a year*** 
 **Report content**
 (Use Ctrl-Click to open the links in a new tab.)
 
-For consistency, please use the  [Steward Report Template](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=w160608846f9846e48700c16ff412c083&csf=1&web=1&e=FdYkPW) provided. NEW: This template now includes the Change Recommendation Plan and settings for entering this in LSApp. 
+For consistency, please use the  [Steward Report Template]([Steward Report Template October 2026.docx](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Course%20Leads%20and%20Facilitators/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=wb08ae708806e432ea1d2186e29e98134&csf=1&web=1&e=a1WAHm)) provided. NEW: This template now includes the Change Recommendation Plan and settings for entering this in LSApp. 
 
 You are welcome to include any additional relevant insights to supplement the items detailed below.
 
