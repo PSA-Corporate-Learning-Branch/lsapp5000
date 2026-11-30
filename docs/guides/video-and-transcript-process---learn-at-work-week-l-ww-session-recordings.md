@@ -1,6 +1,6 @@
 # Video and transcript process - Learn at Work Week (L@WW) session recordings
 
-Last updated: 2026-11-26 by Nori Sinclair
+Last updated: 2026-11-30 by Nori Sinclair
 
 ## Purpose
 
@@ -97,11 +97,13 @@ The transcript is an HTML page that the theme links next to the video player. Th
 
 1. Fix the Word transcript so it matches the corrected captions. The Word download always comes from the original Teams transcript. It only includes fixes made in Stream's own transcript editor, not a VTT you uploaded, even if you download it afterwards. So make the same fixes in both. Delete anything you trimmed from the video, such as the chat before the session starts.
 2. Add what viewers need to see but isn't said, in square brackets on its own line, such as [Slide: 3 pillars of compassionate leadership]. To find it, give Copilot the slide deck and the Word transcript and ask it to list slide text that isn't spoken. See "Caption and transcript rules".
-3. For long sessions, add headings with Word's Heading 1 style, such as Questions.
-4. Put the script, the Word document and the VTT file in one folder. Right-click in the folder, select **Open in Terminal** and run: `python make_transcript.py "transcript.docx" --vtt "captions.vtt" --title "Session title" --date "Tuesday, October 27, 2026"`. Use the shifted VTT from step 4.
-5. Check the speaker names the script lists when it finishes. To fix a middle initial or a nickname, run it again with `--name "Name as listed=Correct name"`, such as `--name "Godofredo Lanuza=Gods Lanuza"`. Save each session's full command so you can run it again.
-6. Open the HTML file in a browser and read it over.
-7. Rename both new files to match the session's other files, such as `LWW2026-2-CompassionateLeadership-20261027.html`. The captions file the script makes ends in `_website.vtt`.
+3. Add a heading with Word's Heading 1 style at each main part of the session, such as Welcome, Panel discussion, Questions and Wrap-up. Use Heading 2 for parts inside a part, such as the steps of a model. The script turns the headings into a linked contents list at the top of the page, and shows when each part starts in the video.
+4. Explain each acronym in square brackets the first time it's said, such as "SDPR [Ministry of Social Development and Poverty Reduction]". Check the long form with the presenters or the slides rather than guessing. This goes in the transcript only, not the captions.
+5. Delete short agreement that interrupts another speaker, such as "Yeah.", "Mhm." or "Exactly.", and join that speaker's words back together. Keep agreement that adds something, such as an answer to a question. Leave it in the captions.
+6. Put the script, the Word document and the VTT file in one folder. Right-click in the folder, select **Open in Terminal** and run: `python make_transcript.py "transcript.docx" --vtt "captions.vtt" --title "Session title" --date "Tuesday, October 27, 2026"`. Use the shifted VTT from step 4. The script uses it for the time beside each heading and for the website captions, which it keeps to 2 lines of about 42 characters. A caption too long for 2 lines is split in 2.
+7. Check the speaker names the script lists when it finishes. To fix a middle initial or a nickname, run it again with `--name "Name as listed=Correct name"`, such as `--name "Godofredo Lanuza=Gods Lanuza"`. Save each session's full command so you can run it again.
+8. Open the HTML file in a browser and read it over. Check that the contents links go to the right parts and that the heading times match the trimmed video.
+9. Rename both new files to match the session's other files, such as `LWW2026-2-CompassionateLeadership-20261027.html`. The captions file the script makes ends in `_website.vtt`.
 
 If Python won't run, see "Details and troubleshooting".
 
@@ -133,6 +135,7 @@ Captions aren't done until a person has reviewed them.
 - Useful sound labels are included, such as [music] or [laughs]
 - Captions match the speech, including after the trim
 - Transcript is linked and follows the caption and transcript rules
+- Transcript has headings, a contents list with start times, and an explanation of each acronym the first time it's said
 - Video, captions and transcript are available to the right people (public or IDIR)
 
 ## Caption and transcript rules
@@ -147,6 +150,8 @@ Captions aren't done until a person has reviewed them.
 | Slide and on-screen descriptions | No | Yes |
 | Clarifications, such as a correct name in brackets | No | Yes |
 | Headings, such as Questions | No | Yes |
+| Explanations of acronyms, such as "PSA [BC Public Service Agency]" | No | Yes |
+| Short agreement that interrupts a speaker, such as "Yeah." or "Mhm." | Yes | No |
 
 - Transcribe what is said, and don't correct grammar or "clean up" what someone meant ([W3C: Transcribing audio to text](https://www.w3.org/WAI/media/av/transcribing/)). Leave out "um", coughs and false starts.
 - If you can't make out what someone says, write [unclear] rather than guessing. For words in another language that weren't transcribed, use … or a note such as [Greeting in Lək̓ʷəŋiʔnəŋ]. Check speakers' bios for the spelling of names and places.
@@ -154,7 +159,8 @@ Captions aren't done until a person has reviewed them.
 - If the recording starts mid-sentence, start the captions with "…" and add a note in the transcript, such as [The recording starts partway through the introduction.]
 - Describe visuals that matter and aren't spoken, such as a chart's key point, text on screen, poll results or a gesture. Skip slides the speaker reads aloud and decorative images. The transcript can also link to the slide deck.
 - Put music lyrics between music notes, such as ♪ lyrics ♪.
-- The video player doesn't show chapters, so use headings in the transcript instead.
+- The video player doesn't show chapters, so use headings in the transcript instead. The script shows when each part starts in the video.
+- The recordings don't have audio description, so slide content that isn't spoken is described in the transcript instead. The recordings page and each session page say so beside the video. WCAG 2.1 AA (success criterion 1.2.5) expects audio description when important visual content isn't spoken. To avoid needing it, ask presenters to read out or describe each slide, including text, images, polls and results, and include this in the speaker guidance and the tech rehearsal.
 - Presenters can make their fixes in Stream or in Word. Either way, the same fixes go into both the VTT and the Word document. Check the two against each other before publishing.
 
 ## Details and troubleshooting
