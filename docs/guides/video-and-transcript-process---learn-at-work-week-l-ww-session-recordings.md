@@ -14,7 +14,7 @@ Use this process to edit, caption and publish L@WW session recordings on the L@W
 
 ## What you need for each session
 
-Each recorded session needs 5 files before it's published.
+Each recorded session needs 4 files before it's published.
 
 | Item | Format | Limits and notes | WordPress custom field |
 |----|----|----|----|
