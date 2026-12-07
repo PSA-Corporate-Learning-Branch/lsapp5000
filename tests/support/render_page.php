@@ -37,6 +37,14 @@ require_once __DIR__ . '/../../includes/config.php';
 
 ob_start();
 
+// Simulates output that reached the buffer before the page ran: on prod, a
+// server-edited include saved with a UTF-8 BOM emits EF BB BF, and
+// output_buffering holds it back. Binary endpoints must discard it.
+$strayOutputHex = getenv('LSAPP_TEST_STRAY_OUTPUT_HEX');
+if (is_string($strayOutputHex) && $strayOutputHex !== '') {
+    echo hex2bin($strayOutputHex);
+}
+
 $emitResponse = static function () {
     $body = '';
     while (ob_get_level() > 0) {

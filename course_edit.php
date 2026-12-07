@@ -82,6 +82,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'hosting_platforms' => $_POST['hosting_platforms'] ?? [],
         'course_technologies' => $_POST['course_technologies'] ?? [],
     ];
+    // "Managed by the ELM sync" (#575) is only on the form for PSALS courses.
+    // An unticked checkbox posts nothing, so the _set sentinel tells "unticked"
+    // apart from "not on the form" — only the former changes the flag.
+    if (isset($_POST['hub_include_sync_set'])) {
+        $formData['hub_include_sync'] = !empty($_POST['hub_include_sync']) ? 1 : 0;
+    }
     if (getContentInventorySource($formData['legacy_content_source']) === null) {
         $formData['legacy_content_source'] = 'learning';
     }
@@ -256,11 +262,12 @@ include 'includes/header.php';
                 $isElmCourse = $courseId && ($course['platform'] ?? '') === 'PSA Learning System' && !empty($course['elm_course_id']);
                 $elmLock = $isElmCourse ? ' disabled' : '';
                 // "Include in HUB" is decided by the ELM sync for PSA Learning System
-                // courses that are under sync management (hub_include_sync = 1) — for
-                // those the checkbox is shown but disabled. A PSALS course with
-                // hub_include_sync = 0 is manually managed (the sweep leaves it alone,
+                // courses it manages (hub_include_sync = 1, the default) — for those
+                // the checkbox is shown but disabled. A person can exclude a PSALS
+                // course from the sync with the "Managed by the ELM sync" checkbox
+                // (hub_include_sync = 0, #575; the sync leaves it alone entirely,
                 // e.g. Annual Review, which Stage 1 always drops for having no partner
-                // keyword), so the admin must be able to publish/unpublish it here.
+                // keyword), and then publishes/unpublishes it here.
                 // Distinct from $isElmCourse, which also locks ELM-owned content fields
                 // and requires an actually-synced course.
                 $isPsalsCourse = ($course['platform'] ?? '') === 'PSA Learning System';
@@ -454,6 +461,22 @@ include 'includes/header.php';
                 <div class="bg-body-secondary rounded p-3 mb-3">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">LearningHUB<?= docInfoIcon('docs/guides/partners.md', 'About Learning Partners') ?></h2>
 
+                <?php if ($courseId && $isPsalsCourse) : ?>
+                <div class="form-check mb-1">
+                    <input type="hidden" name="hub_include_sync_set" value="1" form="course-form">
+                    <input type="checkbox" class="form-check-input" id="hub_include_sync" name="hub_include_sync" value="1" form="course-form"
+                           aria-describedby="hub_include_sync_help"<?= $hubManagedBySync ? ' checked' : '' ?>>
+                    <label for="hub_include_sync" class="form-check-label small">Managed by the ELM sync</label>
+                </div>
+                <div class="form-text small mb-3" id="hub_include_sync_help">
+                    <?php if ($hubManagedBySync) : ?>
+                        The sync puts this course on the HUB while it&rsquo;s in the ELM feed and takes it off when it leaves. Untick only if the sync must leave this course alone &mdash; e.g. the feed can&rsquo;t carry it, or its ELM link mustn&rsquo;t be public. After saving, <strong>Include in HUB</strong> and the Registration Link are yours to set.
+                    <?php else : ?>
+                        <strong>Excluded from the ELM sync.</strong> The sync won&rsquo;t update, publish or remove this course: you control <strong>Include in HUB</strong>, and the HUB links to the Registration Link instead of ELM. Tick to hand it back to the sync.
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+
                 <div class="form-check mb-3">
                     <?php if ($hubManagedBySync) : ?>
                         <input type="hidden" name="hub_include" value="<?= (int)($course['hub_published'] ?? 0) === 1 ? '1' : '0' ?>" form="course-form">
@@ -463,9 +486,9 @@ include 'includes/header.php';
                     <label for="hub_include" class="form-check-label small">Include in HUB</label>
                 </div>
                 <?php if ($hubManagedBySync) : ?>
-                    <div class="form-text small mb-3">Because this is a <strong>PSA Learning System</strong> course, whether it appears on the HUB is handled by the ELM sync &mdash; you can&rsquo;t set it here. The sync includes it while it&rsquo;s in the ELM feed and drops it when it leaves (unless <strong>Persist on HUB</strong> is set below).</div>
-                <?php elseif ($isPsalsCourse) : ?>
-                    <div class="form-text small mb-3">This <strong>PSA Learning System</strong> course is <strong>manually managed</strong> &mdash; the ELM sync doesn&rsquo;t control its HUB listing (it isn&rsquo;t carried through the processed ELM feed). Ticking <strong>Include in HUB</strong> publishes it with its Registration Link, and the sync will leave it there.</div>
+                    <div class="form-text small mb-3">Set by the ELM sync while <strong>Managed by the ELM sync</strong> is ticked. <strong>Persist on HUB</strong> below keeps it there after it leaves the feed.</div>
+                <?php elseif (!$courseId) : ?>
+                    <div class="form-text small mb-3">Not for <strong>PSA Learning System</strong> courses &mdash; the ELM sync puts those on the HUB once ELM carries them.</div>
                 <?php endif; ?>
                 <!-- URL Slug: auto-generated, not user-editable -->
                 <input type="hidden" name="course_name_slug" value="<?= htmlspecialchars($course['course_name_slug'] ?? '') ?>" form="course-form">
@@ -813,8 +836,8 @@ include 'includes/header.php';
                                     $registrationLinkMissing = $registrationLinkRequired && empty($course['registration_link']);
                                     ?>
                                     <?php
-                                    // The Registration Link stays editable on a manually managed
-                                    // PSALS course (hub_include_sync = 0): the feed publishes this
+                                    // The Registration Link stays editable on a PSALS course excluded
+                                    // from the sync (hub_include_sync = 0): the feed publishes this
                                     // field for those instead of constructing an ELM deep link
                                     // (e.g. Annual Review links to ELM search results). Sync-managed
                                     // ELM courses keep the lock — the feed ignores the field there.
@@ -830,7 +853,7 @@ include 'includes/header.php';
                                         <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Required &mdash; learners register through this link, so they can&rsquo;t enrol while it&rsquo;s blank.</div>
                                         <?php endif; ?>
                                         <?php if ($isElmCourse && !$hubManagedBySync) : ?>
-                                        <div class="form-text">This course is <strong>manually managed</strong>, so the HUB feed publishes this link instead of constructing an ELM deep link &mdash; point it wherever learners should land (e.g. an ELM search-results URL).</div>
+                                        <div class="form-text">This course is <strong>excluded from the ELM sync</strong>, so the HUB feed publishes this link instead of constructing an ELM deep link &mdash; point it wherever learners should land (e.g. an ELM search-results URL).</div>
                                         <?php else : ?>
                                         <div class="form-text">Where learners enrol. PSA Learning System courses register via ELM (from the ELM Course ID); &ldquo;No registration&rdquo; courses need none; otherwise paste the external registration URL.</div>
                                         <?php endif; ?>

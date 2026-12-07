@@ -346,7 +346,8 @@ class PartnerMigrationTest extends TestCase
 
     public static function psalsReviewFields(): array
     {
-        return [['platform', 'PSA Learning System'], ['item_code', 'ITEM-CHANGED'], ['elm_course_id', '12345'], ['hub_include_sync', '1']];
+        // hub_include_sync defaults to 1 (#575), so excluding the course is the change.
+        return [['platform', 'PSA Learning System'], ['item_code', 'ITEM-CHANGED'], ['elm_course_id', '12345'], ['hub_include_sync', '0']];
     }
 
     public function testChecklistCsvKeepsIdentifiersAndEscapesSpreadsheetFormulas(): void

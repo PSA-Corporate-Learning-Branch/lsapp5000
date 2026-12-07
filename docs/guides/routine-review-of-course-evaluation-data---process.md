@@ -11,7 +11,7 @@ Routine reviews are to occur ***twice a year*** 
 **Report content**
 (Use Ctrl-Click to open the links in a new tab.)
 
-For consistency, please use the  [Steward Report Template](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=w160608846f9846e48700c16ff412c083&csf=1&web=1&e=FdYkPW) provided. NEW: This template now includes the Change Recommendation Plan and settings for entering this in LSApp. 
+For consistency, please use the  [Steward Report Template]([Steward Report Template October 2026.docx](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Course%20Leads%20and%20Facilitators/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=wb08ae708806e432ea1d2186e29e98134&csf=1&web=1&e=a1WAHm)) provided. NEW: This template now includes the Change Recommendation Plan and settings for entering this in LSApp. 
 
 You are welcome to include any additional relevant insights to supplement the items detailed below.
 
@@ -35,7 +35,7 @@ You are welcome to include any additional relevant insights to supplement the it
     - The **Course Steward Dashboard** contains data on enrolment and attendance.  
     - The **Course Survey Reports** contain the learners’ course evaluation feedback. These reports include amalgamated survey results from your classes during the reporting period. 
     - **Any additional sources you wish to include **such as Menti polls, feedback/suggestions sheets, emails from learners, and input from facilitators.  
-3.  [**Download the Report Template (Word file**)](https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Stewards%20and%20Leads/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=w160608846f9846e48700c16ff412c083&csf=1&web=1&e=FdYkPW). 
+3.  [**Download the Report Template (Word file**)]https://bcgov.sharepoint.com/:w:/r/teams/00440/Shared%20Documents/CoP%20-%20Course%20Leads%20and%20Facilitators/Course%20Evaluation%20Routine%20Rollup%20Reports/Steward%20Report%20Template%20October%202026.docx?d=wb08ae708806e432ea1d2186e29e98134&csf=1&web=1&e=ULJ7pq. 
 4.  **Get the information from the current Dashboard for the first two parts of your report** (enrolment/attendance data)  
     - Access the current [Course Steward Dashboard](https://app.powerbi.com/groups/f2f7eb8d-368e-4817-b846-4bd70167ad67/reports/040ffce9-8a16-43ca-af37-cdd9ab6bddb1/8d2df91c2700040dab97?experience=power-bi).
     - Use the drop-down to search for your **Course Name** and select the course you are looking for, or

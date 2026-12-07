@@ -30,8 +30,8 @@ existing status-collapse service, preserving all buckets and source rows. The
 public JSON feeds produced by `feed-publish.php` keep the same external schema.
 
 Courses genuinely absent from a complete feed stay in LSApp while ordinary
-reconciliation clears `hub_published` and `hub_include_sync`. Manual and persistent
-course exceptions are preserved. Invalid input cannot be used for reconciliation.
+reconciliation clears `hub_published` (it never writes `hub_include_sync`, #575).
+Courses excluded from the sync and persistent courses are left alone. Invalid input cannot be used for reconciliation.
 Empty input/output requires explicit operator confirmation: after verifying that
 an empty feed is intentional, run the relevant CLI stages with
 `ELM_ALLOW_EMPTY_FEED=1`. This exception is unavailable through the upload UI.
