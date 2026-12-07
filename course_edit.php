@@ -10,6 +10,7 @@ require_once __DIR__ . '/includes/partner_service.php';
 
 // Require super user authentication to edit courses
 requireAuth(1);
+$base = APP_BASE_PATH;
 
 $courseId = $_GET['id'] ?? '';
 $success = false;
@@ -137,6 +138,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'suppressed_by' => getAuthenticatedUser(),
                 ]);
             }
+            redirectWithFlash(
+                $base . '/course.php?id=' . urlencode($courseId),
+                'Course details saved.',
+                'success'
+            );
         } catch (PDOException $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
