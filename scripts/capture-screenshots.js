@@ -450,6 +450,14 @@ const pages = [
         capture: 'viewport'
     },
     {
+        name: 'activity-feed',
+        path: '/activity.php',
+        description: 'Activity Feed',
+        section: 'Admin',
+        waitFor: '.list-group',
+        maxHeight: 2000
+    },
+    {
         name: 'taxonomy',
         path: '/taxonomy.php',
         description: 'Taxonomy Management',

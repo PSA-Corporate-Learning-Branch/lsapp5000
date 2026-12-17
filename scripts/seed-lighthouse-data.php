@@ -14,6 +14,10 @@ if (php_sapi_name() !== 'cli') {
     die('CLI only');
 }
 
+// The app's zone (includes/config.php), so seeded dates and times mean what the
+// pages take them to mean. The CI runners themselves are on UTC.
+date_default_timezone_set('America/Vancouver');
+
 echo "Seeding database for testing...\n";
 echo str_repeat('=', 60) . "\n\n";
 
@@ -57,9 +61,17 @@ $schema = file_get_contents($schemaFile);
 $db = new PDO("sqlite:$dbFile");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// Register custom SQLite functions required by audit triggers
-$db->sqliteCreateFunction('audit_actor', fn () => 'cli', 0);
-$db->sqliteCreateFunction('audit_ip', fn () => 'cli', 0);
+// Register custom SQLite functions required by audit triggers. The actor and
+// IP are variables so the activity-feed section can make its changes as
+// seeded people; everything before it is the seed itself, recorded as 'cli'.
+$auditActor = 'cli';
+$auditIp = 'cli';
+$db->sqliteCreateFunction('audit_actor', function () use (&$auditActor): string {
+    return $auditActor;
+}, 0);
+$db->sqliteCreateFunction('audit_ip', function () use (&$auditIp): string {
+    return $auditIp;
+}, 0);
 $db->sqliteCreateFunction('audit_diff', function (?string $oldJson, ?string $newJson): ?string {
     if ($oldJson === null || $newJson === null) {
         return null;
@@ -949,6 +961,74 @@ $db->exec("INSERT INTO courses_fts(courses_fts) VALUES('rebuild')");
 echo "  FTS index rebuilt\n";
 
 $db->commit();
+
+// =========================================================================
+// Activity feed (#581)
+// =========================================================================
+// The audit triggers stamp rows with SQLite's datetime('now', 'localtime'),
+// which follows the OS zone: UTC on the CI runners, hours ahead of the PHP
+// (America/Vancouver) "now" that ends the feed's window. Left alone, CI would
+// audit an empty feed and a laptop a full one. Every seeded row is restamped
+// from PHP's clock instead.
+//
+// The seed's own rows become an import 30 days ago: outside the default
+// 14-day window, inside ?days=90, where its long posts and the pagination get
+// audited. The recent activity is real writes made as seeded people (and one
+// ELM sync), so its rows have exactly the shape the triggers produce.
+echo "\nSeeding activity feed...\n";
+$seedRowsUpTo = (int)$db->query('SELECT COALESCE(MAX(id), 0) FROM audit_log')->fetchColumn();
+$db->prepare('UPDATE audit_log SET created_at = ? WHERE id <= ?')
+    ->execute([date('Y-m-d H:i:s', $now - 30 * 86400), $seedRowsUpTo]);
+
+// Runs $writes as $actor, then dates the audit rows they made $ago seconds
+// before now, one second apart in the order they were written.
+$asActor = function (string $actor, int $ago, callable $writes) use ($db, $now, &$auditActor, &$auditIp): void {
+    $from = (int)$db->query('SELECT COALESCE(MAX(id), 0) FROM audit_log')->fetchColumn();
+    $auditActor = $actor;
+    $auditIp = str_contains($actor, 'sync') ? 'cli' : '127.0.0.1';
+    $writes($db);
+    $auditActor = 'cli';
+    $auditIp = 'cli';
+    $db->prepare("UPDATE audit_log SET created_at = strftime('%Y-%m-%d %H:%M:%S', ?, '+' || (id - ?) || ' seconds') WHERE id > ?")
+        ->execute([date('Y-m-d H:i:s', $now - $ago), $from, $from]);
+};
+$personId = fn (string $idir): string => "(SELECT id FROM people WHERE IDIR = '$idir' COLLATE NOCASE)";
+$hour = 3600;
+$day = 86400;
+
+// An automated post, with the sync icon.
+$asActor('elm-enrolment-sync', 40 * 60, function (PDO $db): void {
+    $db->exec("UPDATE classes SET enrolled = enrolled + 1 WHERE class_id IN ('CLS-011', 'CLS-012', 'CLS-014', 'CLS-020')");
+});
+// One person, one course: a note plus a link-table row, which the audit log
+// files under entity_type 'courses'.
+$asActor('mhoskins', 2 * $hour, function (PDO $db) use ($personId, $now, $hour): void {
+    $db->prepare("INSERT INTO courses_notes (course_id, note, created_by_id, created_at) VALUES ('FCON', ?, {$personId('mhoskins')}, ?)")
+        ->execute(['Facilitator guide updated for the spring intake; slides follow next week.', date('Y-m-d H:i:s', $now - 2 * $hour)]);
+    $db->exec("INSERT INTO courses_hosting_platforms (course_id, hosting_platform_id) VALUES ('FCON', 3)");
+});
+// Several records of one kind in one session: a grouped post with details.
+$asActor('dtheriault', 26 * $hour, function (PDO $db): void {
+    $db->exec("UPDATE classes SET max_enroll = max_enroll + 4 WHERE class_id IN ('CLS-013', 'CLS-016', 'CLS-020')");
+});
+$asActor('tkessler', 3 * $day, function (PDO $db) use ($personId): void {
+    $db->exec("UPDATE courses_changes SET assign_to_id = {$personId('rpatel')}, progress = 'In Progress' WHERE changeid = 'CHG-TEST-002'");
+});
+$asActor('kboyko', 5 * $day, function (PDO $db) use ($personId, $now, $day): void {
+    $at = $now - 5 * $day;
+    $db->prepare("INSERT INTO classes_notes (id, class_id, date, noted_by_person_id, note) VALUES (?, 'CLS-014', ?, {$personId('kboyko')}, ?)")
+        ->execute(['kboyko-' . date('Ymd-His', $at), date('Y-m-d H:i:s', $at), 'Room booked for the full day; catering confirmed.']);
+});
+// A deleted record has no page to link to, so its name renders as plain text.
+$asActor('jmoreau', 6 * $day, function (PDO $db): void {
+    $db->exec("DELETE FROM classes_people WHERE class_id = 'CLS-027'");
+    $db->exec("DELETE FROM classes WHERE class_id = 'CLS-027'");
+});
+$asActor('obenoit', 9 * $day, function (PDO $db): void {
+    $db->exec("DELETE FROM courses_learning_outcomes WHERE rowid = (SELECT MIN(rowid) FROM courses_learning_outcomes WHERE course_id = 'CX-FRONTLINE')");
+});
+$activityRows = (int)$db->query('SELECT COUNT(*) FROM audit_log WHERE id > ' . $seedRowsUpTo)->fetchColumn();
+echo "  Restamped $seedRowsUpTo seed audit rows to 30 days ago; added $activityRows rows of recent activity\n";
 
 // =========================================================================
 // Content Inventory Database

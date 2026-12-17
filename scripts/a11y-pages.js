@@ -89,6 +89,13 @@ function buildAuditPages(openAccessCode) {
         { path: '/verify-import.php?tab=import', name: 'Import Verification Import Tab' },
         { path: '/verify-import.php?tab=cross', name: 'Import Verification Cross Tab' },
         { path: '/audit/', name: 'Audit Log' },
+        // Activity seeded by seed-lighthouse-data.php: people, a sync, a deletion
+        // and link-table rows in the default 14 days; the seed's own import in
+        // the 90-day view (long posts); no feedback-thread activity, so the
+        // thread filter shows the empty state.
+        { path: '/activity.php', name: 'Activity Feed' },
+        { path: '/activity.php?days=90', name: 'Activity Feed 90 Days' },
+        { path: '/activity.php?filtered=1&kind[]=thread', name: 'Activity Feed No Results' },
         { path: '/taxonomy.php', name: 'Taxonomy' },
         { path: '/taxonomy.php?tab=audiences', name: 'Taxonomy Audiences' },
         { path: '/taxonomy.php?tab=delivery_methods', name: 'Taxonomy Delivery Methods' },

@@ -61,6 +61,9 @@ function buildKeyboardPages() {
 
         { path: '/class.php?id=CLS-001', name: 'Class Detail' },
 
+        // Sidebar filter form, then posts with <details> disclosures and links.
+        { path: '/activity.php', name: 'Activity Feed' },
+
         // Person detail shares the same htmx tab pattern (#person-classes-tabs);
         // covered to keep its focus-restore + announcement in step with course.php.
         {

@@ -413,6 +413,9 @@ The accessibility and screenshot tools use seeded test data created by `scripts/
 - Content inventory records
 - Newsletter and survey secondary DBs (including an `email_queue` table and a valid `reconfirm_token` for the confirm page)
 - Resource reviews, page feedback threads, and saved queries
+- Activity for the activity feed (`/activity.php`): recent changes made as seeded people and one ELM enrolment sync, written through the real audit triggers. The seed's own audit rows are restamped to 30 days ago, so they appear only in the 90-day view
+
+The seed sets PHP's zone to `America/Vancouver`, the app's zone, and dates audit rows from PHP's clock. The triggers' own `datetime('now', 'localtime')` follows the OS zone, which is UTC on the CI runners, and would put the rows hours after the page's "now" and out of the feed's window.
 
 The seeded data uses predictable IDs the audit references: `FCON`, `CLS-001`, `jmoreau`, `CHG-TEST-001`, `RR-001`, scheduling term `4` / class `1` / series `SER-TEST-001`, newsletter / survey / campaign `1`.
 
