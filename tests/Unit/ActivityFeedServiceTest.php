@@ -176,6 +176,16 @@ class ActivityFeedServiceTest extends TestCase
         $this->assertSame('20210326100031', activityClassBaseId('20210326100031'));
     }
 
+    public function testOnlyATimestampIdHasSessions(): void
+    {
+        // Sessions are `<14-digit timestamp>-<n>`. An id in any other shape,
+        // like the accessibility seed's CLS-013, is one class: reading its
+        // number as a session merged every CLS-0NN into one class called CLS.
+        $this->assertSame('20240425111615', activityClassBaseId('20240425111615-6'));
+        $this->assertSame('CLS-013', activityClassBaseId('CLS-013'));
+        $this->assertSame('CLS-020', activityClassBaseId('CLS-020'));
+    }
+
     public function testChildInsertFindsItsParentInTheSnapshot(): void
     {
         $comment = $this->row(1, self::NOW, 'mstayber', 'courses_changes_comments', 'insert', '3870', null, ['id' => 3870, 'changeid' => 'CHG1']);

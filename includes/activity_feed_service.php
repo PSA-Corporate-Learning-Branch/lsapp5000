@@ -193,12 +193,14 @@ function activitySubjectKinds(): array
 
 /**
  * A multi-session class is stored as one `classes` row per session, ids
- * `<base>-0`, `<base>-1`, … Only a NUMERIC suffix is a session: legacy ids have
- * none and at least one real id ends in a hex tag (`…-e14b`).
+ * `<base>-0`, `<base>-1`, … where the base is an ELM timestamp id. Only a
+ * numeric suffix on a numeric base is a session: legacy ids have no suffix, at
+ * least one real id ends in a hex tag (`…-e14b`), and an id in another shape
+ * (`CLS-013`) is a class of its own, not session 13 of a class `CLS`.
  */
 function activityClassBaseId(string $classId): string
 {
-    return (string)preg_replace('/-\d+$/', '', $classId);
+    return (string)preg_replace('/^(\d+)-\d+$/', '$1', $classId);
 }
 
 /**

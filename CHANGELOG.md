@@ -119,6 +119,11 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **The activity feed names each class correctly when class ids aren't ELM
+  timestamps.** (#581) The feed read any id ending in a dash and a number as
+  one session of a longer class, so ids like `CLS-013` and `CLS-020` merged
+  into one class. Only ELM timestamp ids have sessions now. Real class ids
+  were not affected.
 - **Comments sorted to the bottom of a course's Timeline.** (#581) Every
   change request comment was listed below every course edit, however recent,
   so a comment from last week could appear under edits from months earlier.
