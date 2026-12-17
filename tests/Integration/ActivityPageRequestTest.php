@@ -19,13 +19,17 @@ class ActivityPageRequestTest extends TestCase
         $this->loadFixture('basic_data.sql');
         // Loading the fixture fires the audit triggers; start from a known log.
         $this->db->exec('DELETE FROM audit_log');
-        $this->db->exec("
-            INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json, created_at) VALUES
-            ('courses.updated', 'courses', 'COURSE001', 'update', 'test003', 'x',
-                '{\"status\":{\"old\":\"Draft\",\"new\":\"Active\"}}', datetime('now', 'localtime', '-2 hours')),
-            ('classes.updated', 'classes', 'CLASS002', 'update', 'elm-enrolment-sync', 'cli',
-                '{\"enrolled\":{\"old\":19,\"new\":20}}', datetime('now', 'localtime', '-1 hours'))
+        // Times come from PHP's clock (America/Vancouver), the one the page's
+        // window uses. SQLite's 'localtime' is the OS zone: UTC on CI, which
+        // put these rows hours in the page's future and out of the window.
+        $insert = $this->db->prepare("
+            INSERT INTO audit_log (event_type, entity_type, entity_id, action, actor, ip_address, changes_json, created_at)
+            VALUES (?, ?, ?, 'update', ?, ?, ?, ?)
         ");
+        $insert->execute(['courses.updated', 'courses', 'COURSE001', 'test003', 'x',
+            json_encode(['status' => ['old' => 'Draft', 'new' => 'Active']]), date('Y-m-d H:i:s', time() - 7200)]);
+        $insert->execute(['classes.updated', 'classes', 'CLASS002', 'elm-enrolment-sync', 'cli',
+            json_encode(['enrolled' => ['old' => 19, 'new' => 20]]), date('Y-m-d H:i:s', time() - 3600)]);
     }
 
     private function render(string $idir, array $get = []): string
