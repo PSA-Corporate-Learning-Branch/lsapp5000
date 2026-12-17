@@ -49,6 +49,9 @@ class DashboardWidgetsTest extends TestCase
                     "Widget '$slug' has a malformed 'added' date"
                 );
             }
+            if (array_key_exists('default', $def)) {
+                $this->assertIsBool($def['default'], "Widget '$slug': 'default' must be a bool");
+            }
         }
     }
 
@@ -198,6 +201,7 @@ class DashboardWidgetsTest extends TestCase
             'top-developers',
             'external-resources',
             'doc-bookmarks',
+            'activity-feed',
         ], array_keys(dashboardWidgetRegistry()));
     }
 
@@ -213,11 +217,43 @@ class DashboardWidgetsTest extends TestCase
 
     // ---------------- Default layout ----------------
 
-    public function testDefaultLayoutIsEveryWidgetInDocumentOrder(): void
+    public function testDefaultLayoutIsEveryDefaultWidgetInDocumentOrder(): void
     {
         // The out-of-the-box dashboard must reproduce the pre-#264 page, so a
-        // user who never opens the editor sees no change.
-        $this->assertSame(array_keys(dashboardWidgetRegistry()), $this->slugsOf(defaultDashboardLayout()));
+        // user who never opens the editor sees no change. Opt-in widgets
+        // ('default' => false) are the only ones left out.
+        $expected = [];
+        foreach (dashboardWidgetRegistry() as $slug => $def) {
+            if (($def['default'] ?? true) !== false) {
+                $expected[] = $slug;
+            }
+        }
+        $this->assertSame($expected, $this->slugsOf(defaultDashboardLayout()));
+    }
+
+    public function testTheActivityFeedIsOptIn(): void
+    {
+        // Ruled when the widget shipped: people enable it themselves, at least
+        // at first. It must not appear for anyone who never customized.
+        $this->assertNotContains('activity-feed', $this->slugsOf(defaultDashboardLayout()));
+        $this->assertNotContains('activity-feed', $this->slugsOf(resolveDashboardLayout([], null)['layout']));
+    }
+
+    public function testOptInWidgetsAreStillOfferedInThePalette(): void
+    {
+        // Left out of the default is not hidden: it must be in the editor
+        // palette for a user on the default layout, or nobody could enable it.
+        $this->assertContains('activity-feed', dashboardAvailableWidgets(defaultDashboardLayout()));
+    }
+
+    public function testOnlyTheActivityFeedIsOptIn(): void
+    {
+        // Pinned so a second opt-in widget is a deliberate decision.
+        $optIn = array_keys(array_filter(
+            dashboardWidgetRegistry(),
+            static fn (array $def): bool => ($def['default'] ?? true) === false
+        ));
+        $this->assertSame(['activity-feed'], $optIn);
     }
 
     public function testDefaultLayoutWidthsMatchTheRegistry(): void
@@ -560,6 +596,12 @@ class DashboardWidgetsTest extends TestCase
 
     public function testAvailableWidgetsIsEmptyWhenEverythingIsEnabled(): void
     {
-        $this->assertSame([], dashboardAvailableWidgets(defaultDashboardLayout()));
+        // Every REGISTERED widget — not the default layout, which leaves the
+        // opt-in ones out (see testOptInWidgetsAreStillOfferedInThePalette).
+        $everything = array_map(
+            static fn (string $slug): array => ['slug' => $slug, 'width' => 12],
+            array_keys(dashboardWidgetRegistry())
+        );
+        $this->assertSame([], dashboardAvailableWidgets($everything));
     }
 }

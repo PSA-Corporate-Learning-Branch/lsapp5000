@@ -497,7 +497,7 @@ $classesData = $hasCalendarDelivery
 
 // Course Changes tab: change requests, sync history, activity timeline (#509).
 // Loaded for every view — the nav shows the active-request count.
-$courseChanges = courseChangesLoad($db, (string)$courseId);
+$courseChanges = courseChangesLoad($db, (string)$courseId, isAdmin());
 $changesView = courseChangesView($_GET);
 
 $courseLinksData = courseLinksLoad($db, (string)$courseId, Actor::fromUserRow($_SESSION['user_data']));

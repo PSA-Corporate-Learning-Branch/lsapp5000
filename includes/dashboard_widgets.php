@@ -43,7 +43,11 @@ const DASHBOARD_WIDGET_WIDTHS = [12, 6];
  * to anyone — and dating them to #264 would badge the entire palette for a month,
  * making the badge worthless exactly when the genuinely new widgets need it.
  *
- * @return array<string, array{title: string, width: int, description: string, added: string|null}>
+ * 'default' is OPTIONAL and absent means true. `'default' => false` makes a
+ * widget opt-in: left out of defaultDashboardLayout(), so nobody gets it without
+ * choosing it, but still offered in the editor palette (with its New badge).
+ *
+ * @return array<string, array{title: string, width: int, description: string, added: string|null, default?: bool}>
  */
 function dashboardWidgetRegistry(): array
 {
@@ -168,12 +172,21 @@ function dashboardWidgetRegistry(): array
             'description' => 'Documentation pages you have bookmarked.',
             'added'       => '2026-07-25',
         ],
+        // Opt-in, at least at first: people enable it themselves.
+        'activity-feed' => [
+            'title'       => 'Activity feed',
+            'width'       => 6,
+            'description' => 'Recent changes across LSApp — courses, classes, change requests, docs — as a feed.',
+            'added'       => '2026-12-09',
+            'default'     => false,
+        ],
     ];
 }
 
 /**
- * The out-of-the-box layout: every widget, in registry order. A user who never
- * opens the editor sees the pre-#264 dashboard unchanged.
+ * The out-of-the-box layout: every widget, in registry order, except opt-in
+ * ones (`'default' => false`). A user who never opens the editor sees the
+ * pre-#264 dashboard unchanged.
  *
  * @return list<array{slug: string, width: int}>
  */
@@ -181,6 +194,9 @@ function defaultDashboardLayout(): array
 {
     $layout = [];
     foreach (dashboardWidgetRegistry() as $slug => $def) {
+        if (($def['default'] ?? true) === false) {
+            continue;
+        }
         $layout[] = ['slug' => $slug, 'width' => $def['width']];
     }
     return $layout;

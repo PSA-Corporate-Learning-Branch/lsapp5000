@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/Parsedown.php';
 require_once __DIR__ . '/../includes/course_change_comment_service.php';
 require_once __DIR__ . '/../includes/person_profile_service.php';
 require_once __DIR__ . '/../includes/course_change_file_service.php';
+require_once __DIR__ . '/../includes/course_change_timeline_service.php';
 
 requireAuth();
 
@@ -74,20 +75,8 @@ $filesStmt = $db->prepare("
 $filesStmt->execute([$id]);
 $files = $filesStmt->fetchAll();
 
-// Get timeline entries
-$timelineStmt = $db->prepare("
-    SELECT t.*,
-    ch.name,
-    ch.last_name,
-    ch.preferred_name,
-    ch.idir
-    FROM courses_changes_timeline t
-    LEFT JOIN people ch ON ch.id = t.changed_by_id
-    WHERE t.changeid = ?
-    ORDER BY t.changed_at ASC
-");
-$timelineStmt->execute([$id]);
-$timeline = $timelineStmt->fetchAll();
+// Timeline entries, newest first, read like the activity feed.
+$timeline = changeTimelineLoad($db, (string)$id);
 
 // Comments with additional name values
 $commentStmt = $db->prepare("
@@ -597,30 +586,9 @@ include __DIR__ . '/../includes/header.php';
                     <div class="card-header">
                         <h2 class="h5 mb-0">Timeline</h2>
                     </div>
-                    <div class="card-body">
-                        <?php foreach ($timeline as $entry) : ?>
-                            <?php if ($entry['field'] !== 'comment') : ?>
-                                <div class="border-bottom pb-2 mb-2">
-                                    <div class="fw-bold"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $entry['field']))) ?></div>
-                                    <?php if ($entry['previous_value'] && $entry['new_value']) : ?>
-                                        <div class="small">
-                                            <span class="text-body-secondary">From:</span> <?= htmlspecialchars($entry['previous_value']) ?><br>
-                                            <span class="text-body-secondary">To:</span> <?= htmlspecialchars($entry['new_value']) ?>
-                                        </div>
-                                    <?php else : ?>
-                                        <div class="small"><?= htmlspecialchars($entry['new_value']) ?></div>
-                                    <?php endif; ?>
-                                    <div class="text-body-secondary small">
-                                        <?= date('M j, Y g:i A', $entry['changed_at']) ?>
-                                        <?php $changedByNameShort = displayName($entry, 'short'); ?>
-                                        <?php if ($changedByNameShort) : ?>
-                                            by <?= htmlspecialchars($changedByNameShort) ?>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </div>
+                    <ul class="list-group list-group-flush">
+                        <?php renderActivityEntries($timeline, ['now' => time()]); ?>
+                    </ul>
                 </div>
             <?php endif; ?>
 
