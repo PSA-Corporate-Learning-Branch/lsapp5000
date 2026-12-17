@@ -10,6 +10,7 @@ require_once __DIR__ . '/includes/partner_service.php';
 
 // Require super user authentication to edit courses
 requireAuth(1);
+$base = APP_BASE_PATH;
 
 $courseId = $_GET['id'] ?? '';
 $success = false;
@@ -143,6 +144,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'suppressed_by' => getAuthenticatedUser(),
                 ]);
             }
+            redirectWithFlash(
+                $base . '/course.php?id=' . urlencode($courseId),
+                'Course details saved.',
+                'success'
+            );
         } catch (PDOException $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -643,7 +649,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Course Identifiers Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
+                            <div class="card mb-4">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Course identifiers</h2>
                                 </div>
@@ -714,7 +720,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Taxonomy Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4 course-taxonomy-card">
+                            <div class="card mb-4 course-taxonomy-card">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Taxonomy</h2>
                                 </div>
@@ -865,7 +871,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Description Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
+                            <div class="card mb-4">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Description</h2>
                                 </div>
@@ -888,7 +894,7 @@ include 'includes/header.php';
                             </div>
                             
                             <!-- Course Details Card (hidden when delivery method is eLearning) -->
-                            <div class="card bg-body-tertiary-subtle mb-4 course-details-card">
+                            <div class="card mb-4 course-details-card">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Course Details</h2>
                                 </div>
@@ -940,7 +946,7 @@ include 'includes/header.php';
                             </div>
 
                             <!-- Pre-work / Post-work Card -->
-                            <div class="card bg-body-tertiary-subtle mb-4">
+                            <div class="card mb-4">
                                 <div class="card-header">
                                     <h2 class="h5 mb-0">Pre-work &amp; Post-work</h2>
                                 </div>
@@ -966,8 +972,8 @@ include 'includes/header.php';
                             </div>
 
                     <!-- Submit Section -->
-                    <div class="card bg-body-tertiary-subtle">
-                        <div class="card-body text-center">
+                    <div id="sticky-bar" class="mb-3 pb-3 sticky-bottom justify-content-center">
+                        <div class="p-3 mx-3 border border-secondary-subtle rounded bg-body text-center">
                             <?php // Quiet-save: supers can update without emailing the course team (#383). ?>
                             <?php if ($courseId && isSuperUser()) : ?>
                             <div class="form-check d-inline-flex align-items-center gap-2 mb-3">
@@ -995,3 +1001,22 @@ include 'includes/header.php';
     </div>
 <?php include 'includes/easymde.php'; ?>
 <?php include 'includes/footer.php'; ?>
+
+<script>
+    // Toggle the submit div's shadow and border upon reaching its home location
+    const stickyBar = document.querySelector('#sticky-bar');
+    const observer = new IntersectionObserver(
+        ([entry]) => {
+            child = entry.target.firstElementChild;
+            if (child) {
+                child.style.transition = 'box-shadow 0.3s ease-in-out';
+                child.style.boxShadow = entry.intersectionRatio < 1
+                    ? '0 0 15px 3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.2)'
+                    : '0 0 15px 3px rgba(0, 0, 0, 0), 0 4px 6px -4px rgba(0, 0, 0, 0)';
+                child.classList.toggle('border', entry.intersectionRatio < 1);
+            }
+        }, { rootMargin: '0px 0px -1px 0px', threshold: [1] }
+    )
+    observer.observe(stickyBar);
+
+</script>
