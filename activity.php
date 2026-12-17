@@ -129,7 +129,7 @@ include 'includes/header.php';
                             <p class="text-body-secondary mb-0">Recent changes across LSApp, grouped by who made them and what they were working on.</p>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3">
-                            <span class="text-body-emphasis"><strong><?= $total ?></strong> post<?= $total === 1 ? '' : 's' ?></span>
+                            <span class="text-body-emphasis"><strong><?= htmlspecialchars((string)$total) ?></strong> post<?= $total === 1 ? '' : 's' ?></span>
                             <?php if (isAdmin()) : ?>
                                 <a href="<?= htmlspecialchars(APP_BASE_PATH) ?>/audit/" class="btn btn-sm btn-outline-secondary">
                                     <i class="bi bi-journal-code" aria-hidden="true"></i> Raw audit log
@@ -166,7 +166,7 @@ include 'includes/header.php';
                                 </li>
                                 <?php for ($p = max(1, $page - 3); $p <= min($pages, $page + 3); $p++) : ?>
                                     <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                                        <a class="page-link" href="<?= htmlspecialchars($pageUrl($p)) ?>" <?= $p === $page ? 'aria-current="page"' : '' ?>><?= $p ?></a>
+                                        <a class="page-link" href="<?= htmlspecialchars($pageUrl($p)) ?>" <?= $p === $page ? 'aria-current="page"' : '' ?>><?= htmlspecialchars((string)$p) ?></a>
                                     </li>
                                 <?php endfor; ?>
                                 <li class="page-item <?= $page >= $pages ? 'disabled' : '' ?>">
