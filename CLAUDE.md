@@ -84,7 +84,7 @@ The application follows a traditional PHP architecture with direct database quer
 ### UI Pages
 
 Individual PHP files in root directory. Key patterns:
-- **Dashboard** (`index.php`): A thin dispatcher over a per-user widget system (#264). Each section is a widget in `includes/dashboard/_<slug>.php` defining exactly two functions — `dashboardLoad<Camel>(PDO, array $ctx): array` (owns every query) and `dashboardRender<Camel>(array $data, array $ctx): void` (pure presentation, must not touch the DB). Only enabled widgets' loaders run. The layout is an ordered `slug:width` CSV in `people.dashboard_widgets`; widths are registry-fixed for now. Editor at `/?edit=1` (also served in a `<dialog>` overlay). Adding a widget = a registry entry in `includes/dashboard_widgets.php` + the partial; `DashboardWidgetsTest` pins the registry list deliberately, so it fails until you update it.
+- **Dashboard** (`index.php`): A thin dispatcher over a per-user widget system (#264). Each section is a widget in `includes/dashboard/_<slug>.php` defining exactly two functions — `dashboardLoad<Camel>(PDO, array $ctx): array` (owns every query) and `dashboardRender<Camel>(array $data, array $ctx): void` (pure presentation, must not touch the DB). Only enabled widgets' loaders run. The layout is an ordered `slug:width` CSV in `people.dashboard_widgets`; widths are registry-fixed for now. Editor at `/?edit=1` (also served in a `<dialog>` overlay). Adding a widget = a registry entry in `includes/dashboard_widgets.php` + the partial; `DashboardWidgetsTest` pins the registry list deliberately, so it fails until you update it. `'default' => false` makes a widget opt-in (left out of the default layout, still offered in the palette); only `activity-feed` is, and a test pins that too.
 - **Browse pages** (`courses.php`, `classes.php`, `people.php`, `venues/index.php`): Standard sidebar+filters layout with tables
 - **Detail pages** (`course.php`, `class.php`, `person.php`, `venues/view.php`): Sidebar + main content split. `course.php` shows partner contacts instead of course team for non-CLB partners, and a "Course site" panel for publishing/syncing a course's GitHub repo (see [Course Repo Publishing guide](docs/guides/course-repo-publishing.md)). `partner_view.php` shows courses grouped by platform.
 - **Edit pages** (`course_edit.php`, `class_edit.php`, `person_edit.php`): Admin forms
@@ -92,6 +92,7 @@ Individual PHP files in root directory. Key patterns:
 - **Teams** (`teams.php`, `teams_admin.php`): Team hierarchy with directors featured, ED pulled out above teams
 - **Functions** (`function-map.php`): Org function mapping
 - **Taxonomy** (`taxonomy.php`): Manage topics, audiences, delivery methods, platforms (admin)
+- **Activity** (`activity.php`): the audit log read as a social-style feed — posts grouped by actor + subject kind + session, with filters; open to all authenticated users. Same posts as the opt-in `activity-feed` dashboard widget. See [Activity feed guide](docs/guides/activity-feed.md).
 - **Other**: `course_request.php`, `requested_courses.php`, `class-bulk-insert.php`, `upcoming_classes.php`, `course_roles.php`, `course_team_roles_admin.php`, `partner_view.php`, `onboarding.php`, `admin.php`, `requests.php`, `open-access-code-manager.php`, `profile-image.php`, `verify-import.php`
 - **Calendar feed**: `ical/feed.php` (public, token-gated iCal endpoint served from the NonSSO host via a directory junction; reads a pre-published artifact — no database access) with the per-user token manager at `documentation/ical-subscribe.php`. See [Calendar and iCalendar Subscriptions](docs/guides/calendar.md#icalendar-subscriptions).
 
@@ -121,6 +122,7 @@ Standalone directories with own auth/header/footer:
 ### Helper Libraries (`includes/`)
 
 - `audit_service.php`: Audit logging service
+- `activity_feed_service.php`: Activity feed — turns `audit_log` into posts. **Allowlist** of feed-visible tables (`activityEntityRegistry()`; leave entries, people edits, settings etc. deliberately absent and pinned by `ActivityFeedServiceTest`), noise filtering (incl. delete+identical-reinsert re-saves; course link tables logged as `courses`, named only by `event_type`), root resolution (class sessions → base id, children → parent), deterministic append-stable grouping. Pure except `activityFeedLoad()` (option `subject` = one subject's whole history, used by the course Timeline) and `activityFeedActors()`. Markup in `activity_feed_render.php`: `renderActivityEntries()` is the ONE timeline entry renderer — the feed, the course Timeline and the change request Timeline all map onto its entry shape
 - `calendar_token_service.php`: Per-user, revocable bearer tokens for the public iCal feed — generate/revoke/list and the publish-eligibility query; tokens stored sha256-hashed (plaintext shown once)
 - `ches_client.php`: CHES email service client
 - `class_calendar.php`: Class calendar rendering
@@ -336,6 +338,8 @@ Existing service files and their scope:
 | `includes/calendar_token_service.php` | Calendar feed tokens — generate/validate/revoke/list per-user iCal subscription tokens |
 | `includes/ical_service.php` | iCalendar feed generation (`buildClassesIcal`) for the public token-gated feed |
 | `includes/ical_publish_service.php` | Publishes the feed artifact (`feed-data.json`) the public endpoint reads |
+| `includes/activity_feed_service.php` | Activity feed — audit log → grouped posts (allowlist, noise filter, grouping, loader) |
+| `includes/course_change_timeline_service.php` | Change request Timeline — `courses_changes_timeline` rows → activity entries (sentences, grouped like the feed) |
 
 **Pattern for new service functions:**
 ```php

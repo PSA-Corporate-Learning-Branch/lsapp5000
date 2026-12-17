@@ -2,7 +2,7 @@
 
 The dashboard is the LSApp landing page. It is built from **widgets** — the calendar, the team cards, the leaderboards, the charts — and you choose which ones appear and in what order. Your layout is saved against your profile, so it follows you to any browser or device, and nobody else sees it.
 
-If you never customize anything, the dashboard shows every widget in its standard order, exactly as it always has.
+If you never customize anything, the dashboard shows every standard widget in its standard order, exactly as it always has. A few widgets are **opt-in** — they never appear until you add them yourself (see the table below).
 
 ## Customizing your dashboard
 
@@ -47,8 +47,11 @@ Widgets marked **Half** take up half the page width and sit side by side with th
 | Top developers | Who develops the most active courses |
 | External resources | Managed links to platforms, support, and communications |
 | Bookmarked docs | Documentation pages you have bookmarked (half width) |
+| Activity feed | Recent changes across LSApp as a feed (half width, **opt-in**) |
 
 **Bookmarked docs** lists the documentation pages you've bookmarked — add one from the **Bookmark** button on any doc page. It's personal: it only ever shows your own bookmarks, and the same list appears on your profile.
+
+**Activity feed** shows what's been happening across LSApp — classes scheduled, change requests opened and moved along, courses edited, doc pages updated — grouped into short posts, with sync runs summarised in a single line. It's opt-in: add it from **Customize**. See [Activity feed](activity-feed.md).
 
 **External resources** used to live in the page footer. It now appears only as a widget, so if you remove it you won't find those links elsewhere — add it back from the editor.
 

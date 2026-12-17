@@ -5,18 +5,23 @@
  * requests, the ELM sync history, and the course activity timeline, under an
  * Active / Completed / Timeline sub-row whose views htmx swaps in place.
  *
- * courseChangesLoad() owns the queries (they ran at the top of course.php)
- * and shapes each timeline row with courseTimelineEvent(), a pure function;
+ * courseChangesLoad() owns the queries (they ran at the top of course.php);
  * the renderers present it. course.php also reads the counts for the nav.
  *
- * Deliberate change: class notes in the timeline are dated by their `date`
- * and credited to their author. The query used the note's id — a text slug —
- * as its timestamp, so class notes carried no date and, sorting as text
- * above every real date, crowded the top of the 50-item timeline.
+ * The Timeline reads like the activity feed and renders through the same
+ * entries (includes/activity_feed_render.php): the course's own history comes
+ * from the feed's engine scoped to this course (edits described field by
+ * field, one person's burst of edits as one entry, re-saves dropped), and
+ * change-request comments and class notes come from their own tables, which
+ * hold history from before the audit log began (2026-07-22). The three are
+ * merged and sorted in PHP: comment times are unix integers and audit times
+ * are text, and sorted together in SQL every comment fell below every edit.
  */
 
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../Parsedown.php';
+require_once __DIR__ . '/../activity_feed_service.php';
+require_once __DIR__ . '/../activity_feed_render.php';
 require_once __DIR__ . '/_nav.php'; // courseSubNavRender()
 
 /** @param array<string, mixed> $get */
@@ -36,15 +41,19 @@ function courseChangesAnnouncement(string $view): string
     };
 }
 
+/** Entries shown on the course Timeline, newest first. */
+const COURSE_TIMELINE_LIMIT = 50;
+
 /**
+ * @param bool $isAdmin Timeline entries from the audit log link to their raw rows
  * @return array{
  *     active: list<array<string, mixed>>,
  *     completed: list<array<string, mixed>>,
  *     sync: list<array<string, mixed>>,
- *     timeline: list<array{kind: string, icon: string, label: string, actor: string, ts: int, detail: string}>
+ *     timeline: list<array<string, mixed>>
  * }
  */
-function courseChangesLoad(PDO $db, string $courseId): array
+function courseChangesLoad(PDO $db, string $courseId, bool $isAdmin = false): array
 {
     $active = $db->prepare("
         SELECT changeid, category, description, scope, urgent, progress, date_created
@@ -81,97 +90,138 @@ function courseChangesLoad(PDO $db, string $courseId): array
     ");
     $sync->execute([$courseId]);
 
-    // Activity timeline: change-request comments, class notes, course audit
-    // entries and team changes, newest first.
-    $timeline = $db->prepare("
-        SELECT 'comment' AS type, cmt.created_at AS timestamp, ctp.name AS actor,
-               cmt.comment AS detail, cc.changeid AS ref_id, cc.category AS ref_label
-        FROM courses_changes_comments cmt
-        JOIN courses_changes cc ON cmt.changeid = cc.changeid
-        LEFT JOIN people ctp ON ctp.id = cmt.created_by_id
-        WHERE cc.courseid = :cid1
-        UNION ALL
-        SELECT 'class_note' AS type, cn.date AS timestamp, COALESCE(np.name, '') AS actor,
-               cn.note AS detail, cn.class_id AS ref_id, 'Class Note' AS ref_label
-        FROM classes_notes cn
-        JOIN classes cl ON cn.class_id = cl.class_id
-        LEFT JOIN people np ON np.id = cn.noted_by_person_id
-        WHERE cl.course_id = :cid2
-        UNION ALL
-        SELECT 'audit' AS type, al.created_at AS timestamp, al.actor AS actor,
-               COALESCE(al.changes_json, al.context_json) AS detail,
-               al.entity_id AS ref_id, al.action AS ref_label
-        FROM audit_log al
-        WHERE al.entity_type = 'courses' AND al.entity_id = :cid3
-        UNION ALL
-        SELECT 'team_change' AS type, al.created_at AS timestamp, al.actor AS actor,
-               al.context_json AS detail, al.entity_id AS ref_id, al.action AS ref_label
-        FROM audit_log al
-        WHERE al.entity_type = 'courses_people' AND al.context_json LIKE :cid4
-        ORDER BY timestamp DESC
-        LIMIT 50
-    ");
-    $timeline->execute([':cid1' => $courseId, ':cid2' => $courseId, ':cid3' => $courseId, ':cid4' => '%' . $courseId . '%']);
-
     return [
         'active' => $activeRows,
         'completed' => $completed->fetchAll(PDO::FETCH_ASSOC),
         'sync' => $sync->fetchAll(PDO::FETCH_ASSOC),
-        'timeline' => array_map('courseTimelineEvent', $timeline->fetchAll(PDO::FETCH_ASSOC)),
+        'timeline' => courseTimelineLoad($db, $courseId, $isAdmin),
     ];
 }
 
 /**
- * One timeline row as display data. The label is raw text; the template
- * escapes it once.
+ * The course Timeline as activity entries, newest first: the course's own
+ * history (the feed's engine scoped to the course), plus comments on its
+ * change requests and notes on its classes.
+ *
+ * @return list<array<string, mixed>>
+ */
+function courseTimelineLoad(PDO $db, string $courseId, bool $isAdmin = false): array
+{
+    $base = defined('APP_BASE_PATH') ? (string)APP_BASE_PATH : '';
+    $person = 'p.idir AS idir, p.name AS name, p.preferred_name AS preferred_name, p.last_name AS last_name, p.profile_image AS profile_image';
+
+    $entries = array_map(
+        static fn (array $post): array => activityPostEntry($post, ['is_admin' => $isAdmin, 'this' => ['id' => $courseId, 'text' => 'this course']]),
+        activityFeedLoad($db, ['subject' => ['kind' => 'course', 'id' => $courseId]])
+    );
+
+    $comments = $db->prepare("
+        SELECT cmt.id, cmt.comment, cmt.created_at, cc.changeid, cc.category, $person
+        FROM courses_changes_comments cmt
+        JOIN courses_changes cc ON cmt.changeid = cc.changeid
+        LEFT JOIN people p ON p.id = cmt.created_by_id
+        WHERE cc.courseid = ?
+        ORDER BY cmt.created_at DESC
+        LIMIT " . COURSE_TIMELINE_LIMIT);
+    $comments->execute([$courseId]);
+    foreach ($comments->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $entries[] = courseTimelineCommentEntry($row, $base);
+    }
+
+    $notes = $db->prepare("
+        SELECT cn.id, cn.note, cn.date, cn.class_id, cl.start_date, $person
+        FROM classes_notes cn
+        JOIN classes cl ON cn.class_id = cl.class_id
+        LEFT JOIN people p ON p.id = cn.noted_by_person_id
+        WHERE cl.course_id = ?
+        ORDER BY cn.date DESC
+        LIMIT " . COURSE_TIMELINE_LIMIT);
+    $notes->execute([$courseId]);
+    foreach ($notes->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $entries[] = courseTimelineClassNoteEntry($row, $base);
+    }
+
+    usort($entries, static fn (array $a, array $b): int => $b['last_ts'] <=> $a['last_ts']);
+    return array_slice($entries, 0, COURSE_TIMELINE_LIMIT);
+}
+
+/**
+ * A unix-integer or text timestamp as unix time (0 when unparseable).
+ */
+function courseTimelineTimestamp(mixed $value): int
+{
+    if (is_numeric($value)) {
+        return (int)$value;
+    }
+    return (int)strtotime((string)$value);
+}
+
+/**
+ * Actor for a comment or note row carrying the author's people columns.
  *
  * @param array<string, mixed> $row
- * @return array{kind: string, icon: string, label: string, actor: string, ts: int, detail: string}
+ * @return array<string, mixed>
  */
-function courseTimelineEvent(array $row): array
+function courseTimelineAuthor(array $row, string $base): array
 {
-    $type = (string)$row['type'];
-    $ref = (string)($row['ref_label'] ?? '');
-    $detail = (string)($row['detail'] ?? '');
+    $person = trim((string)($row['idir'] ?? '')) !== '' ? $row : null;
+    return activityActor($person, activityActorKey($person['idir'] ?? null), $base);
+}
 
-    if ($type === 'audit' && $detail !== '' && $detail[0] === '{') {
-        $changes = json_decode($detail, true);
-        if ($changes) {
-            $fields = array_keys($changes);
-            $detail = 'Changed: ' . implode(', ', array_slice($fields, 0, 5));
-            if (count($fields) > 5) {
-                $detail .= ' +' . (count($fields) - 5) . ' more';
-            }
-        }
-    }
-    if ($type === 'team_change' && $detail !== '' && $detail[0] === '{') {
-        $ctx = json_decode($detail, true);
-        if ($ctx) {
-            // New rows: snake_case ('role'); historical rows: PascalCase ('Role').
-            $detail = ($ctx['role'] ?? $ctx['Role'] ?? 'Role') . ': ' . ($ctx['IDIR'] ?? '');
-        }
-    }
+/**
+ * A change-request comment as a timeline entry.
+ *
+ * @param array<string, mixed> $row id, comment, created_at, changeid, category, and the author's people columns
+ * @return array<string, mixed>
+ */
+function courseTimelineCommentEntry(array $row, string $base): array
+{
+    $ts = courseTimelineTimestamp($row['created_at'] ?? null);
+    $category = trim((string)($row['category'] ?? ''));
 
-    $timestamp = $row['timestamp'] ?? '';
     return [
-        'kind' => $type,
-        'icon' => match ($type) {
-            'comment' => 'bi-chat-text',
-            'class_note' => 'bi-journal-text',
-            'audit' => 'bi-shield-check',
-            'team_change' => 'bi-people',
-            default => 'bi-circle',
-        },
-        'label' => match ($type) {
-            'comment' => 'Comment on ' . $ref,
-            'class_note' => 'Class note',
-            'audit' => ucfirst($ref !== '' ? $ref : 'change'),
-            'team_change' => 'Team member ' . ($ref === 'insert' ? 'added' : ($ref === 'delete' ? 'removed' : 'updated')),
-            default => $type,
-        },
-        'actor' => (string)($row['actor'] ?? ''),
-        'ts' => is_numeric($timestamp) ? (int)$timestamp : (int)strtotime((string)$timestamp),
-        'detail' => $detail,
+        'id'       => 'comment-' . $row['id'],
+        'actor'    => courseTimelineAuthor($row, $base),
+        'headline' => [
+            ['text' => 'commented on change request'],
+            ['text' => $category !== '' ? $category : (string)$row['changeid'], 'url' => $base . '/course-changes/view.php?id=' . rawurlencode((string)$row['changeid'])],
+        ],
+        'also'     => null,
+        'quote'    => (string)($row['comment'] ?? ''),
+        'icon'     => activitySubjectKinds()['change']['icon'],
+        'first_ts' => $ts,
+        'last_ts'  => $ts,
+        'links'    => [],
+        'details'  => null,
+    ];
+}
+
+/**
+ * A class note as a timeline entry. On the course's own page the class is
+ * named by its start date.
+ *
+ * @param array<string, mixed> $row id, note, date, class_id, start_date, and the author's people columns
+ * @return array<string, mixed>
+ */
+function courseTimelineClassNoteEntry(array $row, string $base): array
+{
+    $ts = courseTimelineTimestamp($row['date'] ?? null);
+    $start = courseTimelineTimestamp($row['start_date'] ?? null);
+
+    return [
+        'id'       => 'class-note-' . $row['id'],
+        'actor'    => courseTimelineAuthor($row, $base),
+        'headline' => [
+            ['text' => 'added a note to class'],
+            ['text' => $start > 0 ? date('M j, Y', $start) : (string)$row['class_id'], 'url' => $base . '/class.php?id=' . rawurlencode((string)$row['class_id'])],
+        ],
+        'also'     => null,
+        'quote'    => (string)($row['note'] ?? ''),
+        'icon'     => activitySubjectKinds()['class']['icon'],
+        'first_ts' => $ts,
+        'last_ts'  => $ts,
+        'links'    => [],
+        'details'  => null,
     ];
 }
 
@@ -193,7 +243,7 @@ function courseChangesHeaderRender(array $ctx): void
 /**
  * The sub-row and the selected view — the region htmx swaps.
  *
- * @param array{active: list<array<string, mixed>>, completed: list<array<string, mixed>>, sync: list<array<string, mixed>>, timeline: list<array{kind: string, icon: string, label: string, actor: string, ts: int, detail: string}>} $data
+ * @param array{active: list<array<string, mixed>>, completed: list<array<string, mixed>>, sync: list<array<string, mixed>>, timeline: list<array<string, mixed>>} $data
  * @param array{base: string, courseId: string, view: string} $ctx
  */
 function courseChangesTabsRender(array $data, array $ctx): void
@@ -298,28 +348,13 @@ function courseChangesTabsRender(array $data, array $ctx): void
     <?php if ($view === 'timeline') : ?>
         <?php if ($data['timeline']) : ?>
     <div class="card">
-        <div class="card-body p-0">
-            <div class="list-group list-group-flush">
-                <?php foreach ($data['timeline'] as $event) : ?>
-                <div class="list-group-item px-3 py-2">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <i class="bi <?= $event['icon'] ?> text-body-secondary me-1" aria-hidden="true"></i>
-                            <strong class="small"><?= $e($event['label']) ?></strong>
-                            <?php if ($event['actor'] !== '') : ?>
-                                <span class="text-body-secondary small">by <?= $e($event['actor']) ?></span>
-                            <?php endif; ?>
-                        </div>
-                        <small class="text-body-secondary text-nowrap"><?= $event['ts'] ? date('M j, Y g:ia', $event['ts']) : '' ?></small>
-                    </div>
-                    <?php if ($event['detail'] !== '') : ?>
-                        <div class="small text-body-secondary mt-1"><?= $e(mb_strimwidth($event['detail'], 0, 200, '...')) ?></div>
-                    <?php endif; ?>
-                </div>
-                <?php endforeach; ?>
-            </div>
-        </div>
+        <ul class="list-group list-group-flush">
+            <?php renderActivityEntries($data['timeline'], ['now' => time()]); ?>
+        </ul>
     </div>
+            <?php if (count($data['timeline']) >= COURSE_TIMELINE_LIMIT) : ?>
+    <p class="small text-body-secondary mt-2 mb-0">Showing the latest <?= COURSE_TIMELINE_LIMIT ?> entries.</p>
+            <?php endif; ?>
         <?php else : ?>
         <p class="text-body-secondary">No activity recorded yet.</p>
         <?php endif; ?>

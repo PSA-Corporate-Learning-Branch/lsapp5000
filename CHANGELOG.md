@@ -14,6 +14,18 @@ history and closed PRs.
 ## [Unreleased]
 
 ### Added
+- **Activity feed.** (#581) A new **Activity feed** dashboard widget shows recent
+  changes across LSApp as a feed: classes scheduled, change requests opened and
+  moved along, courses edited, doc pages updated. Related changes are grouped
+  into short posts (one person's session on one kind of record becomes one
+  post), and each sync or migration run is summarised in a single line. The
+  widget is **opt-in**: add it from **Customize** on the dashboard. **View all
+  activity** opens the full feed (`/activity.php`) with filters for time window,
+  person, kind of record, and automated activity. Only courses, classes, change
+  requests, page feedback, documentation and new people appear. Leave entries,
+  edits to people's records, settings and similar records never do. Admins get
+  links from each post to the matching rows in the raw audit log, which is
+  unchanged.
 - **Venues can be added, edited, and deactivated.** (#564) Venues moved to a
   new **More → Venues** section (`/venues/`). Admins can add a venue (name and
   city required; region chosen from a fixed list of six), edit any venue, and
@@ -67,6 +79,20 @@ history and closed PRs.
   whom, and its successor.
 
 ### Changed
+- **Course and change request timelines read like the activity feed.** (#581) The
+  **Timeline** under a course's **Course Changes** tab, and the **Timeline** on
+  a change request, now show who did what as sentences, with the person's photo
+  or initials and a relative time (the exact time on hover). For example,
+  "Sandra Flynn changed the status of this course to Active" or "Ben Novak
+  moved this request to In Progress". One person's run of edits is one entry,
+  with the individual changes, including before and after values, behind
+  **N changes**. Course edits name the fields that changed instead of
+  listing column names. Comments and class notes show their text. People
+  appear by name rather than IDIR, including on assignments recorded before
+  names were stored. Both timelines list the newest first. The course timeline
+  shows the latest 50 entries. A change request's timeline still covers its
+  whole history, including notifications sent and GitHub issues created.
+  Admins get an **Audit rows** link on each course timeline entry.
 - **Decommissioning a partner turns off its admins' access.** (#566) Setting a
   partner to inactive, whether by migration or by an ordinary edit, retires all
   of its active contact memberships. Contacts can't be added or restored on an
@@ -93,6 +119,10 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Comments sorted to the bottom of a course's Timeline.** (#581) Every
+  change request comment was listed below every course edit, however recent,
+  so a comment from last week could appear under edits from months earlier.
+  The timeline is now in date order.
 - **Profile photos display again.** Photos showed as "the image cannot be
   displayed because it contains errors" when a PHP file on the server had been
   saved with a UTF-8 byte-order mark, because those three bytes were sent ahead

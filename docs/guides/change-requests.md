@@ -74,7 +74,7 @@ Click any request to open its detail view.
 
 ![Change request detail view with comments and timeline](../screenshots/change-requests/change-request-view.png)
 
-The detail page shows the header (course, category, scope, urgent flag, progress, approval), the Markdown-rendered description, assignee, a field-level **timeline** of who changed what, and the **comments**, **files**, and **links** sections.
+The detail page shows the header (course, category, scope, urgent flag, progress, approval), the Markdown-rendered description, assignee, a **timeline** of who changed what (newest first, read like the [activity feed](activity-feed.md#timelines-on-course-and-change-request-pages)), and the **comments**, **files**, and **links** sections.
 
 - **Claim / assign** — any user can claim a request to themselves; supers can assign it to anyone.
 - **Update progress and approval** — the controls on the detail page; every change is recorded in the timeline with actor and timestamp.
