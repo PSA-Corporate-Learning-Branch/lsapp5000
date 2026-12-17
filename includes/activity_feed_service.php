@@ -1233,7 +1233,8 @@ function activityFeedLoad(PDO $db, array $opts = []): array
 
     $peopleByIdir = [];
     $peopleNames = [];
-    foreach ($db->query('SELECT id, idir, name, preferred_name, last_name, profile_image FROM people')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+    $everyone = $db->query('SELECT id, idir, name, preferred_name, last_name, profile_image FROM people')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($everyone as $p) {
         $peopleByIdir[activityActorKey((string)$p['idir'])] = $p;
         $peopleNames[(int)$p['id']] = activityPersonName($p);
     }
@@ -1359,7 +1360,8 @@ function activityFeedActors(PDO $db, int $days = ACTIVITY_FEED_DEFAULT_DAYS, ?in
     $stmt->execute(array_merge([date('Y-m-d H:i:s', $now - $days * 86400), date('Y-m-d H:i:s', $now)], $types));
 
     $people = [];
-    foreach ($db->query('SELECT idir, name, preferred_name, last_name FROM people')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+    $everyone = $db->query('SELECT idir, name, preferred_name, last_name FROM people')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($everyone as $p) {
         $people[activityActorKey((string)$p['idir'])] = $p;
     }
 
