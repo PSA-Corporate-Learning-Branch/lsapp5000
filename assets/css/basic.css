@@ -116,6 +116,28 @@ html:not([data-bs-theme]) .text-danger {
 }
 
 /* ============================================================================
+ * .link-secondary contrast in dark mode (WCAG 1.4.3)
+ * ============================================================================
+ * Bootstrap keeps `--bs-secondary-rgb` at #6c757d in dark mode, so a
+ * `.link-secondary` there is 3.29:1 on the dark body (#212529), and its hover
+ * and focus shade (#565e64) is darker still. Light mode passes (4.69:1 on
+ * white) and is left alone. #adb5bd = 7.43:1 and #dee2e6 = 11.85:1 on the dark
+ * body; #adb5bd is the grey the dark outline-secondary button already uses.
+ * Bootstrap sets these with `!important`, so we match it. Surfaced by Pa11y
+ * on the activity feed's "Audit rows" links (#581); axe could not resolve
+ * their background and left them as "needs review".
+ * ============================================================================ */
+[data-bs-theme="dark"] .link-secondary {
+    color: #adb5bd !important;
+    text-decoration-color: #adb5bd !important;
+}
+[data-bs-theme="dark"] .link-secondary:hover,
+[data-bs-theme="dark"] .link-secondary:focus {
+    color: #dee2e6 !important;
+    text-decoration-color: #dee2e6 !important;
+}
+
+/* ============================================================================
  * Bootstrap button colour table — comprehensive WCAG 2.1 AA compliance
  * ============================================================================
  *

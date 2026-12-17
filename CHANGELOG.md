@@ -119,6 +119,11 @@ history and closed PRs.
   margins, and a collapsed group shows how many of its options are selected.
 
 ### Fixed
+- **Grey links are readable in dark mode.** (#581) Bootstrap keeps its grey
+  `link-secondary` colour unchanged in dark mode, where it is too faint
+  against the dark background (3.29:1; WCAG AA needs 4.5:1). It now lightens
+  in dark mode. The activity feed's **Audit rows** and **Sync history** links
+  use it.
 - **The activity feed names each class correctly when class ids aren't ELM
   timestamps.** (#581) The feed read any id ending in a dash and a number as
   one session of a longer class, so ids like `CLS-013` and `CLS-020` merged
